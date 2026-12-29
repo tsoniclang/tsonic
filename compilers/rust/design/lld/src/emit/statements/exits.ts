@@ -4,8 +4,8 @@
  */
 
 import type { Arrive } from "@program/targets/control/cleanup";
-import type { ScopeRef } from "@core/bodies/structure";
-import type { Use, EntryKey } from "@program/targets/control/events";
+import type { ScopeRef, Point } from "@core/bodies/structure";
+import type { Use, EntryKey, Event } from "@program/targets/control/events";
 import type { Sequence } from "@core/bodies/statements";
 import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
@@ -77,6 +77,16 @@ export function afterEmpty(page: Source, first: EntryKey | Arrive): EntryKey | A
 }
 
 /** [lld] A read or literal with no saved observation or changes may stay in the native invocation. */
-export function inlineInput(page: Source, use: Use): boolean {
+export function inlineInput(frame: Frame, page: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Take a completed path from the selected event exactly once, including a projected NoWork with changes. ContinueHere has no entry. */
+export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
+    design();
+}
+
+/** [lld] Allow a native shorthand to omit a completed path only if it has no transfer work in this context. Test failed and left alternatives independently. */
+export function continues(frame: Frame, page: Source, event: Event): boolean {
     design();
 }
