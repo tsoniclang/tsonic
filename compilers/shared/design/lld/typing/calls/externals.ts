@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: `unsafe(() => …)`, and what a contract says about the inputs of a call
+ * Apply UNSAFE01 to an unacknowledged residual premise even when the reader
+ * supplied no wording. An acknowledgement covers only the chosen operation.
+ * An unavailable operation remains LINK10 with or without acknowledgement.
  * Excludes: Choosing the overload
  */
 
