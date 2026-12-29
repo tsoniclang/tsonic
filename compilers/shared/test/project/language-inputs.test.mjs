@@ -765,6 +765,39 @@ test("storage describes hidden class arguments only", () => {
     );
 });
 
+test("a generated worker refusal names the registration, transfer and thread-bound call", () => {
+    for (const thread of ["program", "any"]) {
+        const driver = `import { attr, native } from "lang:attributes";
+attr(native({ thread: "${thread}", requires: "nothing", fails: false, reenters: false }));
+declare function tied(): void;
+export function drive(job: owned<once<() => void>>): void {
+    /* 🦀 */ tied();
+    job();
+}
+export function drive(job: owned<once<() => Task<void>>>): void {}`;
+        const p = begin("export function main(): void {}", ["lang:all"], { "launch.ts": driver });
+        api.addDriver(p, "launch", "app", "launch.ts", "drive");
+        const result = api.checkSource(p);
+        const issue = result.issue;
+        const details = JSON.stringify([issue, result.diagnostics, result.limit]);
+        if (thread === "any") {
+            assert.ok(result.program, details);
+            continue;
+        }
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics, []);
+        assert.deepEqual([issue?.code, issue?.field, issue?.module], ["IN10", "SEND01", "launch.ts"], details);
+        assert.equal(issue.site.site.path, "<generated driver>");
+        assert.match(issue.site.value, /drive\(move\(job\)\)/);
+        const related = issue.related;
+        assert.equal(related.site.path, "src/launch.ts");
+        assert.equal(related.site.line, 4);
+        assert.equal(related.site.column, "    /* 🦀 */ ".length);
+        assert.equal(related.value, "tied()");
+        assert.equal(driver.slice(related.site.start, related.site.end), related.value);
+    }
+});
+
 test("a reader cannot assign conflicting storage to one type position", () => {
     for (const repeated of ["pending", "exposed", "absent"]) {
         const project = begin('import { Box } from "n"; export function f(b:Box<int32>):void {}', ["lang:all"]);
@@ -777,6 +810,10 @@ test("a reader cannot assign conflicting storage to one type position", () => {
         api.stateFact(project, "box", "type", 0, "storage", repeated);
         const issue = api.checkSource(project).issue;
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "box"]);
+        assert.equal(issue.site.site.instance, "lib");
+        assert.equal(issue.site.site.module, "n");
+        assert.ok(issue.site.site.line !== null);
+        assert.ok(issue.site.value.length > 0);
     }
 });
 

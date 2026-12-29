@@ -1,7 +1,8 @@
-import type { ImplicitlyCopyable } from "../platform/core.js";
+import { is, type ImplicitlyCopyable } from "../platform/core.js";
 import type { EnvelopeField, InputCode, InvalidField, RowField } from "../platform/vocabulary.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Budget } from "./dimensions.js";
+import type { Location } from "./location.js";
 
 // The id that is wrong in a description. The name in the library is only there for a finding in the text of an item.
 export class ItemLabel implements ImplicitlyCopyable {
@@ -14,6 +15,29 @@ export class ItemLabel implements ImplicitlyCopyable {
     }
 }
 
+// The value uses the span in the original text. The location uses the caller's units.
+export class InputSite implements ImplicitlyCopyable {
+    readonly location: Location;
+    readonly value: string | null;
+
+    constructor(location: Location, value: string | null) {
+        this.location = location;
+        this.value = value;
+    }
+}
+
+export class InputCause implements ImplicitlyCopyable {
+    readonly code: string;
+    readonly site: InputSite;
+    readonly related: InputSite | null;
+
+    constructor(code: string, site: InputSite, related: InputSite | null) {
+        this.code = code;
+        this.site = site;
+        this.related = related;
+    }
+}
+
 // The first thing that is wrong with a project. `key` is null if it is not about one module.
 export class InputIssue implements ImplicitlyCopyable {
     readonly code: InputCode;
@@ -23,18 +47,20 @@ export class InputIssue implements ImplicitlyCopyable {
     readonly path: string | null;
     // Only for a description.
     readonly item: ItemLabel | null;
+    readonly cause: InputCause | null;
 
     private constructor(
         code: InputCode,
         field: InvalidField,
         key: ModuleKey | null,
-        path: string | null,
+        detail: string | InputCause | null,
         item: ItemLabel | null,
     ) {
         this.code = code;
         this.field = field;
         this.key = key;
-        this.path = path;
+        this.path = is<string>(detail) ? detail : null;
+        this.cause = is<InputCause>(detail) ? detail : null;
         this.item = item;
     }
 
@@ -67,8 +93,8 @@ export class InputIssue implements ImplicitlyCopyable {
         return new InputIssue("IN10", field, key, null, null);
     }
     // A finding in the text of a described module.
-    static inside(key: ModuleKey, item: ItemLabel | null, code: string): InputIssue {
-        return new InputIssue("IN10", code, key, null, item);
+    static inside(key: ModuleKey, item: ItemLabel | null, cause: InputCause): InputIssue {
+        return new InputIssue("IN10", cause.code, key, cause, item);
     }
     // What a target has described. The field is the rule.
     static description(key: ModuleKey | null, item: string | null, rule: string): InputIssue {

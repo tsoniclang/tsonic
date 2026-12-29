@@ -1,5 +1,5 @@
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
-import { InputIssue, ItemLabel } from "../diagnostics/input.js";
+import { type InputCause, InputIssue, ItemLabel } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/bindings/closure.js";
@@ -38,8 +38,16 @@ function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome 
     return checkCollected(progress.collection, input, move(reports));
 }
 
+// Only the first refusal needs the source offsets and the text that explains it.
+function cause(syntax: Syntax, input: ProjectInput, reports: Reports, position: uint32): InputCause {
+    return reports.causeAt(position, new Places(syntax, input), span => {
+        const file = syntax.find(span.key());
+        return file === null ? null : syntax.file(file).parsed.unit().text().slice(span.start(), span.end());
+    });
+}
+
 // A finding in a described module is no fault of the program. It says that the description is wrong.
-function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue | null {
+function fault(admitted: Admitted, syntax: Syntax, reports: Reports, input: ProjectInput): InputIssue | null {
     if (admitted.described.count() === 0 && admitted.wrappers === null) {
         return null;
     }
@@ -48,7 +56,7 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
         const key = span.key();
         const wrappers = admitted.wrappers;
         if (wrappers !== null && wrappers.key.compare(key) === 0) {
-            return InputIssue.inside(wrappers.registration, null, reports.codeAt(position).name);
+            return InputIssue.inside(wrappers.registration, null, cause(syntax, input, reports, position));
         }
         for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
             if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) {
@@ -60,7 +68,7 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
             return InputIssue.inside(
                 key,
                 id === null ? null : new ItemLabel(id, native),
-                reports.codeAt(position).name,
+                cause(syntax, input, reports, position),
             );
         }
     }
@@ -83,7 +91,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (syntax === null) {
         return move(reports).limit(collection.admitted.catalog);
     }
-    const early = fault(collection.admitted, syntax, reports);
+    const early = fault(collection.admitted, syntax, reports, input);
     if (early !== null) {
         return move(early);
     }
@@ -96,7 +104,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
         return move(reports).limit(collection.admitted.catalog);
     }
     if (is<Syntax>(bindings)) {
-        const issue = fault(collection.admitted, bindings, reports);
+        const issue = fault(collection.admitted, bindings, reports, input);
         if (issue !== null) {
             return move(issue);
         }
@@ -107,7 +115,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (reports.stopped()) {
         return move(reports).limit(collection.admitted.catalog);
     }
-    const late = fault(collection.admitted, bindings.syntax(), reports);
+    const late = fault(collection.admitted, bindings.syntax(), reports, input);
     if (late !== null) {
         return move(late);
     }

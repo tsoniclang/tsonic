@@ -46,6 +46,11 @@ export interface DiagnosticRow {
     readonly applications: readonly ApplicationRow[];
 }
 
+export interface IssueSiteRow {
+    readonly site: SiteRow;
+    readonly value: string | null;
+}
+
 export interface IssueRow {
     readonly code: string;
     readonly field: string;
@@ -54,6 +59,8 @@ export interface IssueRow {
     readonly path: string | null;
     readonly item: string | null;
     readonly native: string | null;
+    readonly site: IssueSiteRow | null;
+    readonly related: IssueSiteRow | null;
 }
 
 export interface TrailRow {
