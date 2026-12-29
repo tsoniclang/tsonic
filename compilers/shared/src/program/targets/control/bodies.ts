@@ -154,14 +154,22 @@ export class CallEffects implements ImplicitlyCopyable {
 export class Invocation {
     readonly target: Target;
     readonly domain: Domain;
+    readonly device: uint32 | null;
     readonly signature: CallSignature | TypeId;
     readonly fails: boolean;
     readonly requiresExecutor: boolean;
     readonly acknowledged: boolean;
 
-    constructor(effects: CallEffects, target: owned<Target>, domain: Domain, signature: CallSignature | TypeId) {
+    constructor(
+        effects: CallEffects,
+        target: owned<Target>,
+        domain: Domain,
+        signature: CallSignature | TypeId,
+        device: uint32 | null,
+    ) {
         this.target = move(target);
         this.domain = domain;
+        this.device = device;
         this.signature = signature;
         this.fails = effects.fails;
         this.requiresExecutor = effects.requiresExecutor;
@@ -315,7 +323,9 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly owner: BodyStamp;
     readonly id: BodyId;
     readonly domain: Domain;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain) {
+    readonly number: uint32;
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
+        this.number = number;
         this.owner = owner;
         this.id = id;
         this.domain = domain;
@@ -342,6 +352,7 @@ export class SelectedBody {
     readonly owner: BodyStamp;
     readonly id: BodyId;
     readonly domain: Domain;
+    readonly number: uint32;
     readonly definition: Definition;
     readonly form: Form;
     readonly signature: Signature;
@@ -360,6 +371,7 @@ export class SelectedBody {
         this.owner = identity.owner;
         this.id = identity.id;
         this.domain = identity.domain;
+        this.number = identity.number;
         this.definition = move(definition);
         this.form = execution.form;
         this.signature = move(signature);
