@@ -209,7 +209,7 @@ export function install(
     detach: owned<Action>,
     question: owned<Question | null>,
     deliver: owned<Deliver>,
-): Action
+): origins<Action, never>
 ```
 
 Validate every supplied registration. Demand `install` at the first
