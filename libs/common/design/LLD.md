@@ -935,6 +935,13 @@ common:executor/loop to generated Future or coroutine adapters.
   numbers plus Wake. Swap the queue on admission. Signal outside the
   lock only on transition from empty. Ignore stale and duplicate wakes.
   Recheck this same queue under its lock before sleeping or retiring.
+  Construct the broker's queue at startup with its single shared
+  inbox. On ticket registration clone the queue right and the existing
+  writer together from that broker. Keep the native driver and the
+  JavaScript bell private to their forms of Wake in executor/drive.
+  Only the owner arms the loop's port. Obtaining a post right neither
+  arms a second pair nor looks up the owner again. Retiring the queue
+  signals its writer once after releasing the guard.
 * Use a FIFO for ready work and another for owned microtasks. Drain
   microtasks including additions. Admit worker posts and due timers.
   Use a binary heap ordered by absolute monotonic nanoseconds then
