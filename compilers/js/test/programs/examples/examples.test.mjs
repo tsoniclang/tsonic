@@ -148,7 +148,7 @@ client(
 client(
     "resources",
     "meter",
-    ["meter", "observe", "update", "read", "retain", "close"],
+    ["meter", "observe", "update", "read", "retain", "close", "closeWeak"],
     `
     const strong = meter(40);
     const weak = observe(strong);
@@ -158,6 +158,7 @@ client(
     assert.equal(read(weak), 42);
     close(saved);
     assert.equal(read(weak), null);
+    closeWeak(weak);
 `,
 );
 client(
