@@ -44,6 +44,8 @@ export class Frame {
     delegated: BindingRef | null;
     /** [lld] Lexically enclosing native source catch bodies while writing protected children, from outermost to innermost. */
     handlers: Uint32Vector;
+    /** [lld] Count native catches outside each finalizer before entering the protected child. */
+    finalizerDepth: PairIndex;
     /** [lld] Local rethrow binding by handler body, only for a failure transferred beyond that catch. */
     bypasses: PairIndex;
     /** [lld] Count the emitted offers guarded against close. A catch only needs a rethrow when this changes across its body. */

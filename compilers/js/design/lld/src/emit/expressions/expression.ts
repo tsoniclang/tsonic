@@ -67,7 +67,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Apply the exact conversion, numeric policy and delivery. Preserve supporting loans when adapting an interface or widening a union. */
+/** [lld] Observe the child once and complete the cast’s own acquisition and conversion guard changes. Preserve numeric checks, selected delivery and supporting loans. */
 export function writeCast(
     frame: mut<Frame>,
     source: Source,
@@ -189,7 +189,13 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
 }
 
 /** [lld] Finish the open operation. Apply replacement at this point even without direct failure. Supply the prepared invocation to EndRange, whose own failed-end route governs removed contents. Protect an ordinary operation with its direct failure. Its caller handles success at the selected observation or delivery. */
-function protectedOperation(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+export function protectedOperation(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    value: Stored,
+    effect: boolean,
+): Stored {
     design();
 }
 

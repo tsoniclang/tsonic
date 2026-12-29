@@ -55,12 +55,12 @@ function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): voi
     design();
 }
 
-/** [lld] After the selected completion cleanup of a waiting finalizer, use the active entry context and install the first arrival from the innermost Waiting.resume, when present. Native finally carries the pending completion. */
+/** [lld] On successful fallthrough of the active finalizer, after any local ends, use its entry row to set the next selector and mark any intervening native catches skipped by the resumed raise. */
 export function resumeWaiting(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Mark the native catches between the failing action and its supplied CatchAt or Finish. Only run after all its selected work has completed. */
-function bypass(frame: mut<Frame>, departure: Departure): void {
+/** [lld] Mark only the native handlers inside the supplied arrival. Resume a later leg only after its finalizer completes. */
+function bypass(frame: mut<Frame>, arrival: Arrival): void {
     design();
 }

@@ -40,7 +40,7 @@ export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
     design();
 }
 
-/** [lld] For a raised failure with a selected handler or routine exit, only the intervening native catches need to rethrow it. */
+/** [lld] A raised transfer skips native handlers inside the selected catch, finalizer or routine exit. */
 export function bypassesCatch(frame: Frame, departure: Departure): boolean {
     design();
 }
@@ -52,5 +52,10 @@ export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vecto
 
 /** [lld] A single unconditional installation of the named value, without preconditions or another step. Use for direct stores and both arms of a fallible end. */
 export function soleInstall(cleanup: Cleanup, start: StepRef, expected: EntryKey): boolean {
+    design();
+}
+
+/** [lld] Count the enclosing native handlers retained on arrival at a catch, finalizer or routine exit. */
+export function retainedHandlers(frame: Frame, arrival: Arrival): uint32 {
     design();
 }

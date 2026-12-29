@@ -24,7 +24,7 @@ export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: 
 }
 
 /** [lld] Apply the access at observe. Copy the required parts, keep backing for Lend, transfer only at handoff for MoveValue and omit the load for SelectOnly. */
-/** [lld] A borrowed callee needs the callable value itself. Exclusive invocation does not replace its storage. An ordinary argument still follows the formal passing convention. */
+/** [lld] Load a value read from a binding in its storage representation and convert to the selected expression type before copying. Keep a place or keyed loan in its native address representation. */
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }
