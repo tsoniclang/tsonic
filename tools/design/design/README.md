@@ -5,9 +5,12 @@ From the root run `npm run design -- check` after building the shared compiler.
 surface, including private constructors, storage that gives a result its borrowed
 origins and dependencies needed by constants.
 It uses the root formatter, inserts a call to `design()` in place of a body
-and opens each new file exclusively. It never updates an existing file.
+and opens each new file exclusively. It never updates an existing file. It keeps blank lines between declarations
+and members and separates the imports from the first declaration.
+`npm run design -- generate --check` compares file coverage and signatures
+without writing anything. It ignores differences in prose and function bodies.
 
-The default component is `shared compilers/shared/src compilers/shared/design/src`.
+The default component is `shared compilers/shared/src compilers/shared/design/lld`.
 Repeat `--component NAME SOURCE DESIGN` for other trees. Paths are relative to
 the working directory. A component supplies just these two paths under its
 name. Its high-level design is `HLD.md` beside the design source directory.

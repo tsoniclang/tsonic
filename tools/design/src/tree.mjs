@@ -23,7 +23,7 @@ export function modulePath(file, request) {
 }
 
 // No resolution against the checkout, the opposite tree or node_modules.
-export function tree(input) {
+export function tree(input, shared) {
     const options = { target: ts.ScriptTarget.Latest, noLib: true, types: [], skipLibCheck: true };
     const parsed = new Map();
     for (const [name, text] of input) {
@@ -35,19 +35,26 @@ export function tree(input) {
         }
         parsed.set(name, unit);
     }
+    const units = new Map(parsed);
+    for (const [path, text] of shared ?? []) {
+        const name = "@shared/" + path;
+        units.set(name, ts.createSourceFile(name, text, options.target, true));
+    }
     const host = {
-        getSourceFile: name => parsed.get(name),
+        getSourceFile: name => units.get(name),
         getDefaultLibFileName: () => "",
         getCurrentDirectory: () => "",
         useCaseSensitiveFileNames: () => true,
         getCanonicalFileName: name => name,
         getNewLine: () => "\n",
-        readFile: name => input.get(name),
-        fileExists: name => input.has(name),
+        readFile: name => units.get(name)?.text,
+        fileExists: name => units.has(name),
         resolveModuleNames: (requests, file) =>
             requests.map(request => {
-                const name = modulePath(file, request);
-                return parsed.has(name) ? { resolvedFileName: name, extension: ts.Extension.Ts } : undefined;
+                const name = request.startsWith("@")
+                    ? "@shared/" + request.slice(1) + ".ts"
+                    : modulePath(file, request);
+                return units.has(name) ? { resolvedFileName: name, extension: ts.Extension.Ts } : undefined;
             }),
     };
     const program = ts.createProgram([...parsed.keys()], options, host);
@@ -79,3 +86,9 @@ export const nameOf = node =>
         : ts.isVariableStatement(node)
           ? node.declarationList.declarations.map(d => d.name.getText()).join(",")
           : (node.name?.getText() ?? ts.SyntaxKind[node.kind]);
+
+export const attribute = node =>
+    ts.isExpressionStatement(node) &&
+    ts.isCallExpression(node.expression) &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === "attr";

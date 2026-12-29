@@ -3,7 +3,7 @@ import { dirname, join, posix } from "node:path";
 import ts from "typescript";
 import * as prettier from "prettier";
 import options from "../../../prettier.config.mjs";
-import { exposed, files, fn, target, tree, visible } from "./tree.mjs";
+import { attribute, exposed, files, fn, target, tree, visible } from "./tree.mjs";
 
 export const stub = 'export function design(): never { throw new Error("This is a design."); }';
 
@@ -99,7 +99,13 @@ function surface(file, kept) {
         ]);
         return ts.visitEachChild(node, c => (c === node.body ? block : c), ts.nullTransformationContext);
     }
+    const attrs = new Map();
+    let pending = [];
     function include(node) {
+        for (const a of attrs.get(node) ?? []) {
+            note(a);
+            declarations.set(a, a);
+        }
         if (ts.isClassDeclaration(node)) {
             ts.forEachChild(node, c => {
                 if (!node.members.includes(c)) {
@@ -126,6 +132,12 @@ function surface(file, kept) {
         if (ts.isImportDeclaration(node)) {
             continue;
         }
+        if (attribute(node)) {
+            pending.push(node);
+            continue;
+        }
+        attrs.set(node, pending);
+        pending = [];
         if (exposed(node)) {
             include(node);
         } else {
@@ -142,7 +154,38 @@ function surface(file, kept) {
             i = -1;
         }
     }
+    return render({ file, declarations, needsStub, used });
+}
+
+function separated(node, file) {
+    return /\n[ \t]*\r?\n/.test(file.text.slice(node.pos, node.getStart(file)));
+}
+
+function render({ file, declarations, needsStub, used }) {
     const printer = ts.createPrinter({ removeComments: true });
+    const print = n => printer.printNode(ts.EmitHint.Unspecified, n, file);
+    function declaration(node) {
+        if (!ts.isClassDeclaration(node) || !node.members.length) {
+            return print(node);
+        }
+        const head = ts.factory.updateClassDeclaration(
+            node,
+            node.modifiers,
+            node.name,
+            node.typeParameters,
+            node.heritageClauses,
+            [],
+        );
+        const parts = [print(head).replace(/\{\s*\}$/, "{")];
+        for (const member of node.members) {
+            if (parts.length > 1 && separated(member, file)) {
+                parts.push("");
+            }
+            parts.push(print(member));
+        }
+        return [...parts, "}"].join("\n");
+    }
+    let imports = true;
     const lines = [];
     if (needsStub) {
         const prefix = posix.relative(posix.dirname(file.fileName), ".") || ".";
@@ -169,7 +212,12 @@ function surface(file, kept) {
             }
         }
         if (node) {
-            lines.push(printer.printNode(ts.EmitHint.Unspecified, node, file));
+            const first = imports && !ts.isImportDeclaration(n);
+            if (lines.length && (first || separated(n, file))) {
+                lines.push("");
+            }
+            imports = imports && ts.isImportDeclaration(n);
+            lines.push(declaration(node));
         }
     }
     return lines.join("\n");
