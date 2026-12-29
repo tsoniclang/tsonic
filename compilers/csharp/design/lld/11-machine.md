@@ -6,10 +6,10 @@ Dispatch an intrinsic only through `MachineTarget`. Feed it
 the selected closed type, prepared operands in Taken order, source site,
 result destination, and the selected end and clone where applicable.
 Those operands are stable locals or already evaluated places. Changes
-to backing or cleanup must never repeat user expressions. Validate
-validMachineShape and validWord before laying out a call. The order
-matrix comes from shared. An unsupported or missing selected answer
-stops publication at that site.
+to backing or cleanup must never repeat user expressions. Shared validates
+call shapes, atomic elements and order pairs once before publication.
+C# checks whether the selected representation can implement the operation
+and refuses an unsupported representation at the demand site.
 
 Use `selection.index.target(bodyNumber, operationId, call)` for emission,
 placement and job preparation. Read operands in order from the verified
