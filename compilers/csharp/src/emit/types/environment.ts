@@ -32,7 +32,7 @@ export function environment(
     for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
         const value = captures[i];
         const item: borrow<Expression> = frame.routine.expressions[value];
-        const slot = is<Reference>(item) ? item.slot : null;
+        const slot = is<Reference>(item) && !item.constant ? item.slot : null;
         let home: uint32;
         if (slot !== null) {
             home = slot;

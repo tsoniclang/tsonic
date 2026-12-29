@@ -177,11 +177,6 @@ export class Runtime {
         }
         if (is<Environment>(value)) {
             this.bindings = true;
-            for (const field of value.captures) {
-                if (field.loan) {
-                    this.addresses = true;
-                }
-            }
         }
         if (is<TextLiteral>(value)) {
             this.operand(value);
