@@ -8,11 +8,15 @@ import { NativeFields } from "./item.js";
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
-    label: string;
+    exit: string;
+    advance: string;
+    advanceAt: uint32 | null;
     constructor(parent: uint32) {
         this.parent = parent;
         this.nodes = [];
-        this.label = "";
+        this.exit = "";
+        this.advance = "";
+        this.advanceAt = null;
     }
 }
 

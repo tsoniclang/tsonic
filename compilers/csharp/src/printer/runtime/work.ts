@@ -1,5 +1,5 @@
 import type { Routine } from "../../tree/routine.js";
-import { control } from "../control.js";
+import { control, actions } from "../control.js";
 import { typeName, type Symbols } from "../types.js";
 
 // A top-level action, including a whole tag test, is one resume point.
@@ -35,7 +35,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     lines.push("        switch (pending.Advance())");
     lines.push("        {");
-    control(symbols, lines, row, "                ", 0);
+    actions(symbols, lines, row);
     lines.push("            default: pending.Pop(); break;");
     lines.push("        }");
 }

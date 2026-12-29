@@ -365,8 +365,16 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     if (expanded && !node.testAfterBody) {
         testInBody(frame, check, condition);
     }
-    writeStatement(frame, source, node.body);
     const step = node.step;
+    const prefix = step !== null || (expanded && node.testAfterBody);
+    if (prefix) {
+        frame.routine.blocks[body].advanceAt = 0;
+    }
+    writeStatement(frame, source, node.body);
+    if (prefix) {
+        const position = frame.routine.blocks[body].nodes.len();
+        frame.routine.blocks[body].advanceAt = position;
+    }
     if (step !== null) {
         writeStatement(frame, source, step);
     }
@@ -527,15 +535,23 @@ function loopLabel(frame: mut<Frame>, loop: StatementRef, breaking: boolean): st
         }
         const count = frame.switches.len();
         const intercepted = breaking && count !== 0 && frame.switches[count - 1] > i;
-        if (!intercepted && i + 1 === frame.loops.len()) {
+        const block = frame.loopBlocks[i];
+        const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
+        if (!intercepted && !explicitStep && i + 1 === frame.loops.len()) {
             return "";
         }
-        const block = frame.loopBlocks[i];
-        if (frame.routine.blocks[block].label.isEmpty()) {
-            const name = distinct("outer", frame.routine.taken);
-            frame.routine.blocks[block].label = name;
+        if (breaking) {
+            if (frame.routine.blocks[block].exit.isEmpty()) {
+                const name = distinct("afterLoop", frame.routine.taken);
+                frame.routine.blocks[block].exit = name;
+            }
+            return frame.routine.blocks[block].exit;
         }
-        return frame.routine.blocks[block].label;
+        if (frame.routine.blocks[block].advance.isEmpty()) {
+            const name = distinct("nextIteration", frame.routine.taken);
+            frame.routine.blocks[block].advance = name;
+        }
+        return frame.routine.blocks[block].advance;
     }
     throw new Error("Loop exit outside its target");
 }

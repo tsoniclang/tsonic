@@ -8,6 +8,20 @@ import type { Symbols } from "./types.js";
 export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, indent: string, block: uint32): void {
     let stack: Piece[] = [];
     pushNodes(stack, row, indent, block);
+    render(symbols, lines, row, stack);
+}
+
+export function actions(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+    const nodes: borrow<uint32[]> = row.blocks[0].nodes;
+    for (let i: uint32 = 0; i < nodes.len(); i += 1) {
+        lines.push(`            case ${i}:`);
+        let stack: Piece[] = [new Piece("                ", "", nodes[i])];
+        render(symbols, lines, row, stack);
+        lines.push("                break;");
+    }
+}
+
+function render(symbols: Symbols, lines: mut<string[]>, row: Routine, stack: mut<Piece[]>): void {
     while (stack.len() !== 0) {
         const next = stack.pop();
         if (next === null) {
@@ -25,9 +39,9 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
             continue;
         }
         if (is<While | For | ForEach>(value)) {
-            const label = row.blocks[value.body].label;
+            const label = row.blocks[value.body].exit;
             if (!label.isEmpty()) {
-                lines.push(prefix + label + ":");
+                stack.push(new Piece(prefix, label + ": ;", null));
             }
         }
         lines.push(prefix + statement(symbols, row, value));
@@ -85,8 +99,16 @@ class Piece {
 
 function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
     const nodes: borrow<uint32[]> = row.blocks[block].nodes;
+    const label = row.blocks[block].advance;
+    const at = row.blocks[block].advanceAt ?? nodes.len();
     let i = nodes.len();
-    while (i !== 0) {
+    while (true) {
+        if (!label.isEmpty() && i === at) {
+            stack.push(new Piece(indent, label + ": ;", null));
+        }
+        if (i === 0) {
+            return;
+        }
         i -= 1;
         stack.push(new Piece(indent, "", nodes[i]));
     }
