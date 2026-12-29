@@ -468,3 +468,65 @@ $ build
 > Wrote out/x
 > Start it with x.
 = 0
+
+== only a selected public module brings in its private helper
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "internal": ["deep/helper"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/extra.y.ts
+import { two } from "./deep/helper";
+export function extra(): int32 { return two(); }
+-- src/deep/helper.ts
+export function two(): int32 { return "2"; }
+$ check
+> Checked 1 modules
+= 0
+-- src/extra.x.ts
+import { two } from "./deep/helper";
+export function extra(): int32 { return two(); }
+$ check
+! src/deep/helper.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
+!   related src/deep/helper.ts:1:24
+= 1
+-- src/deep/helper.ts
+export function two(): int32 { return 2; }
+$ check
+> Checked 3 modules
+= 0
+-- src/unused.ts
+export function two(): int32 { return "2"; }
+$ check
+! src/unused.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
+!   related src/unused.ts:1:24
+= 1
+
+== target directories and re-exports follow the same root rule
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"], "files": "{target}/{path}", "internal": ["helper", "other"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/y/extra.ts
+export { two } from "../helper";
+-- src/y/other.ts
+this file is private and only exists on y
+-- src/helper.ts
+export function two(): int32 { return "2"; }
+$ check
+> Checked 1 modules
+= 0
+-- src/x/extra.ts
+export { two } from "../helper";
+$ check
+! src/helper.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
+!   related src/helper.ts:1:24
+= 1
+
+== a private module cannot supply a missing library root
+-- tsonic.json
+{ "name": "acme", "targets": ["x"], "internal": ["helper"] }
+-- src/helper.ts
+export function one(): int32 { return 1; }
+$ check
+! tsonic.json SET03 There is no source in the folder of the sources.
+= 1
