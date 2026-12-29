@@ -1,0 +1,59 @@
+/** [lld]
+ * Owns: Read committed expression and call identities and print their original types
+ * Excludes: Type inference, call selection and instantiation
+ */
+import { design } from "../design.js";
+import type { InspectionView } from "./inspect.js";
+import type { uint32, owned } from "../platform/core.js";
+import type { List } from "../platform/list.js";
+
+export class ContextRow {
+    readonly index: uint32;
+    readonly owner: uint32;
+    readonly type: uint32;
+    readonly call: CallRow | null;
+
+    constructor(index: uint32, owner: uint32, type: uint32, call: owned<CallRow | null>) {
+        design();
+    }
+}
+
+export class CallRow {
+    readonly dispatch: string;
+    readonly declaration: uint32 | null;
+    readonly signature: uint32;
+    readonly receiver: uint32 | null;
+    actuals: List<uint32>;
+
+    constructor(dispatch: string, declaration: uint32 | null, signature: uint32, receiver: uint32 | null) {
+        design();
+    }
+}
+
+export class TypeInfoRow {
+    readonly kind: string;
+    readonly text: string;
+    declaration: uint32 | null;
+    parts: List<uint32>;
+    modes: List<string>;
+    result: uint32 | null;
+    members: List<MemberRow>;
+
+    constructor(kind: string, text: string) {
+        design();
+    }
+}
+
+export class MemberRow {
+    readonly name: string;
+    readonly declaration: uint32 | null;
+    readonly type: uint32 | null;
+
+    constructor(name: string, declaration: uint32 | null, type: uint32 | null) {
+        design();
+    }
+}
+
+export function inspectionContexts(view: InspectionView, node: uint32): List<ContextRow> | null { design(); }
+
+export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null { design(); }
