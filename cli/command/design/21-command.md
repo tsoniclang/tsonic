@@ -312,7 +312,40 @@ A target supplies files, findings and next steps through `Output`. The command a
 Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. Read `archiveUses()` from the checked program before selecting implementations. Compare each request against the declaring instance’s table. An undeclared key is SET03 at the `archive` field even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
 
 
-Mark the public shared modules of multi-target libraries for the [form check](../../../compilers/shared/design/lld/signatures/relations/portable.ts). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
+The package under check or build owns comparison of its common and
+target declarations. This includes application modules. For a library
+check each declared target before distribution, even for exports that
+no current application uses. Compare the exports, overloads, constants,
+ownership, origins, effects and native promises of each pair (LINK08).
+Read the imports needed to establish the common declarations and their
+constant values. A body displaced by a target implementation is never
+executed or required to link its private runtime dependencies for that
+target. Check that body on targets that select it.
+
+Mark the public common declarations of multi-target libraries for the
+[portability check](../../../compilers/shared/design/lld/signatures/relations/portable.ts).
+Use the declared target count, library role and internal module list.
+Mark the common form of a pair in the package under check and an
+unreplaced common module wherever it is selected. An application does
+not acquire library portability requirements.
+
+An installed dependency supplies one implementation of each reached
+module. This also applies to a dependency of a driver, a transitive
+dependency and a linked installation. Resolve the logical module name
+and target before collecting imports. Test for a common sibling to
+distinguish a replacement from a target-only module. When a replacement
+is selected, add only its source. Do not read the sibling as a form,
+collect its imports or check its body in the consuming program. Check
+the selected declarations, bodies, effects and native bindings as usual.
+An installed library being checked as the root owns its comparisons
+just like any other root library.
+
+Test a library whose replacement keeps the common signature and whose
+displaced implementation depends on a different platform. An installed
+consumer must succeed without that platform. The library check must
+reject a changed public result or constant with LINK08. Check LINK09
+for a common import of a target-only module in both roles. A missing
+dependency of the selected implementation must still fail.
 
 Resolve driver inputs with the same selected target and package
 identities as ordinary imports. Protect the installation from replacement
@@ -334,8 +367,8 @@ The package of the command is the instance `project`. One round answers every op
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
-- **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
-- **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
+- **File selection.** Apply [the file selection rules](../../../docs/handbook/modules/targets.md) to every package. For example, on C# select `sort.csharp.ts` if present. Supply `sort.ts` as its form only for a pair in the package under check. A target file without a common sibling remains restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
+- **Source contracts.** Supply the selected module and any form required for this package intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
