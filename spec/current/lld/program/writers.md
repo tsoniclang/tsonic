@@ -151,6 +151,13 @@ same ordinary import graph as a user root. They have no user export
 or ambient visibility merely by being roots. Select a driver only where
 the reached execution needs it. Use a single checked record.
 
+Before binding the driver roots, `DriverBindings.resolve` records the
+current layout count. After binding them and before requesting a wrapper
+or checking the first body, it asks `Demand.settle` to compute the loan
+facts for all layouts introduced by the driver types and external
+signatures. A failed settlement stops construction. The next demand
+starts after these layouts and may rely on their facts.
+
 ```text
 Driver = (start: InstanceId?, uncaught: ExternalId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
