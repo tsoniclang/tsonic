@@ -163,6 +163,8 @@ export class Frame {
     builder: Builder;
     occurrences: Occurrences;
     private loopStatements: List<StatementRef>;
+    private key: ExpressionId | null;
+    private subject: SlotId | null;
     // One plus the slot at each typed local. An outer name or an omitted declaration has no slot here.
     private locals: Uint32Vector;
     private captures: PairIndex;
@@ -192,6 +194,8 @@ export class Frame {
         this.steps = new IdList<Step>();
         this.occurrences = new Occurrences();
         this.loopStatements = createList<StatementRef>();
+        this.key = null;
+        this.subject = null;
         let builder = new Builder(owner);
         let locals = new Uint32Vector(0xffff_ffff);
         if (is<TypedBody>(body)) {
@@ -287,6 +291,24 @@ export class Frame {
 
     loopStatement(loop: LoopId): StatementRef {
         return rowAt(this.loopStatements, loop.position);
+    }
+
+    retain(this: mut<Frame>, operand: ExpressionId, slot: SlotId): void {
+        if (this.key !== null) {
+            throw new Error("Nested switch operand");
+        }
+        this.key = operand;
+        this.subject = slot;
+    }
+
+    retained(operand: ExpressionId): SlotId | null {
+        const key = this.key;
+        return key !== null && key.same(operand) ? this.subject : null;
+    }
+
+    release(this: mut<Frame>): void {
+        this.key = null;
+        this.subject = null;
     }
 
     loop(): LoopId | null {

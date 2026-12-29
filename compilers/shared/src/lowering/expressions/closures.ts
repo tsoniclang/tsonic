@@ -1,3 +1,7 @@
+import { Read as BindingRead } from "../../core/bodies/expressions.js";
+import { Id } from "../../base/identity/id.js";
+import { Slot } from "../../core/storage/slot.js";
+import { Acquire as AcquirePhase, Complete as CompletePhase } from "../../core/bodies/structure.js";
 import { transfer } from "../places/transfers.js";
 import { IdList } from "../../base/identity/list.js";
 import { Capture, ClosureBuild } from "../../core/operations/build.js";
@@ -163,11 +167,15 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         const value = frame.builder.loan(source.type, capture.access, scope);
         const origin = new Origin(arrow.arrow, roleWritten);
         const stored = frame.builder.rows.places.at(place).type;
+        frame.occurrences.expression(frame.builder, origin, source.type);
         if (is<Transfer>(form)) {
             transfer(frame, origin, place, value, form.moving);
         } else {
-            frame.emit(origin, new Borrow(value, place, capture.access, stored));
+            frame.emit(origin, new Borrow(value, place, capture.access, stored), new AcquirePhase());
         }
+        const root = frame.builder.rows.places.at(place).root;
+        const name = is<Id<Slot>>(root) ? new BindingRead(frame.builder.binding(root)) : new BindingRead(root);
+        frame.occurrences.endExpression(frame.builder, name, capture.access, null);
         captures.append(
             frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))),
         );
@@ -175,6 +183,10 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
     const run = frame.builder.rows.pool.run(captures);
     const result = frame.temporary(rows.expressions.at(id).type);
     const body = frame.closure(arrow.arrow);
-    frame.emit(new Origin(arrow.arrow, roleWritten), new ClosureBuild(result, body, run, rows.changes(id)));
+    frame.emit(
+        new Origin(arrow.arrow, roleWritten),
+        new ClosureBuild(result, body, run, rows.changes(id)),
+        new CompletePhase(),
+    );
     return result;
 }

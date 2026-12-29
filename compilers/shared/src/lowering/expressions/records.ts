@@ -1,3 +1,9 @@
+import {
+    Acquire as AcquirePhase,
+    Complete as CompletePhase,
+    Enter as EnterPhase,
+    Install as InstallPhase,
+} from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Begin, Complete } from "../../core/operations/build.js";
@@ -54,7 +60,7 @@ function fill(frame: mut<Frame>, result: SlotId, field: Filled, value: Taken | n
     const step = frame.builder.rows.steps.add(new FieldStep(field.place, field.type));
     const path = frame.builder.rows.pool.single(step);
     const place = frame.builder.rows.places.add(new Place(result, path, field.type));
-    frame.emit(new Origin(field.node, roleWritten), new Write(place, value, null));
+    frame.emit(new Origin(field.node, roleWritten), new Write(place, value, null), new InstallPhase());
 }
 
 // Leaves the source and after it each field that the literal takes, copied from a loan or taken out of a new value.
@@ -75,7 +81,7 @@ export function takeFields(
             slots.append(frame.temporary(rows.sourceField(source, at).type));
         }
         const parts = frame.builder.rows.pool.run(slots);
-        frame.emit(new Origin(row.node, roleWritten), new Unpack(held, parts));
+        frame.emit(new Origin(row.node, roleWritten), new Unpack(held, parts), new AcquirePhase());
     }
     appendRow<Taken | null>(values, held);
     for (let at: uint32 = 0; at < source.count; at += 1) {
@@ -122,7 +128,7 @@ export function buildRecord(
     }
     const result = frame.temporary(row.type);
     const origin = new Origin(row.node, roleWritten);
-    frame.emit(origin, new Begin(result, row.type));
+    frame.emit(origin, new Begin(result, row.type), new EnterPhase());
     let next = first;
     for (let position: uint32 = 0; position < literal.count; position += 1) {
         const part = rows.part(literal, position);
@@ -149,6 +155,6 @@ export function buildRecord(
     while (rowCount(values) > first) {
         popRow(values);
     }
-    frame.emit(origin, new Complete(result));
+    frame.emit(origin, new Complete(result), new CompletePhase());
     return result;
 }

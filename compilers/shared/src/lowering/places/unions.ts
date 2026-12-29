@@ -1,3 +1,4 @@
+import { Convert as ConvertPhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Widen } from "../../core/operations/build.js";
@@ -35,7 +36,7 @@ export function widen(
     }
     const scope = frame.scope();
     const result = mode === null || mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
-    frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value));
+    frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value), new ConvertPhase());
     return result;
 }
 
@@ -60,13 +61,17 @@ export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested,
     }
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject.node, roleCondition);
-    frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type));
+    frame.emit(
+        origin,
+        new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type),
+        new ObservePhase(),
+    );
     if (!deferred || !check.question.retain) {
         return result;
     }
     const present = frame.temporary(logical);
     const absent = frame.builder.place(result);
-    frame.emit(origin, new Not(present, absent));
+    frame.emit(origin, new Not(present, absent), new ObservePhase());
     return present;
 }
 

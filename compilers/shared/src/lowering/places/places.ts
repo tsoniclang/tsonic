@@ -30,6 +30,10 @@ import type { Frame } from "../frame/frame.js";
 
 // The slot of the closure that stands for this place. A view is a use of the place below it.
 function captured(frame: Frame, rows: TypedRows, id: ExpressionId): SlotId | null {
+    const subject = frame.retained(id);
+    if (subject !== null) {
+        return subject;
+    }
     if (!frame.encloses() || is<View>(rows.expressions.at(id).meaning)) {
         return null;
     }
