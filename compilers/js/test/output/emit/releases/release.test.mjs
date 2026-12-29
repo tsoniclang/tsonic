@@ -739,3 +739,55 @@ test("a failed end at yield passes the enclosing catch only on close", async () 
         );
     }
 });
+
+test("a test argument ends before either branch observes the result", async () => {
+    const { api, seen } = await host(`
+        function test(file: File, yes: boolean): boolean { return yes; }
+        export function run(yes: boolean): void {
+            if (test(new File(1), yes)) record(2);
+            else record(3);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(true)),
+        [1, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.run(false)),
+        [1, 3],
+    );
+});
+
+test("a failed numeric check ends earlier arguments before the handler", async () => {
+    const { api, seen } = await host(`
+        function take(file: owned<File>, n: int32): void { record(n); }
+        export function run(d: int32): void {
+            try { take(new File(1), 6 / d); }
+            catch { record(3); }
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(0)),
+        [1, 3],
+    );
+    assert.deepEqual(
+        seen(() => api.run(3)),
+        [2, 1],
+    );
+});
+
+test("a stopping index evaluates its effects and skips the incoming value", async () => {
+    const { api, seen } = await host(`
+        function stop(): never { record(2); throw new Error("index"); }
+        function next(): int32 { record(3); return 1; }
+        export function run(): void {
+            let items: int32[] = [1];
+            try { items[stop()] += next(); }
+            catch { record(items[0]); }
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.run()),
+        [2, 1],
+    );
+});

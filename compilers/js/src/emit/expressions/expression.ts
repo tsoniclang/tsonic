@@ -43,7 +43,7 @@ import {
 } from "@core/bodies/expressions";
 import { Acquire, BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import type { Outcome, Location, Suspension, Use } from "@program/targets/control/events";
+import { type Outcome, type Location, type Suspension, Use } from "@program/targets/control/events";
 import {
     Host,
     type Target,
@@ -75,7 +75,7 @@ import {
 import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
 import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
-import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
+import { eventAt, outcomesAt, samePoint, silent, silentTransfer } from "../frame/events.js";
 import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
@@ -259,8 +259,16 @@ export function writeCast(
     const to = source.body.expression(id).type;
     const numeric = node.numeric;
     if (numeric !== null) {
-        const site = fault(source, id, "Convert");
-        return new Stored(convert(frame, numeric, input.value, site), null);
+        const point = fault(source, id);
+        if (point === null) {
+            return new Stored(convert(frame, numeric, input.value, null), null);
+        }
+        const check = eventAt(source.body, point);
+        const outside = !silent(source.cleanup, outcomesAt(check, frame.context, source.cleanup).failed, frame.limits);
+        const raw = outside ? frame.keep(input.value, null) : input.value;
+        frame.enter();
+        const result = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
+        return protectedOperation(frame, source, check, new Stored(result, null), false);
     }
     const delivery = node.delivery;
     if (delivery !== null) {
@@ -302,13 +310,23 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
             value = single(frame, operation.operation, left.value);
         } else {
             const args = pair(frame, source, left.value, right);
-            value = arithmetic(
-                frame,
-                operation.operation,
-                args.at(0),
-                args.at(1),
-                fault(source, current, "Arithmetic"),
-            );
+            const point = fault(source, current);
+            if (point === null) {
+                value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
+            } else {
+                const check = eventAt(source.body, point);
+                const outside = !silent(
+                    source.cleanup,
+                    outcomesAt(check, frame.context, source.cleanup).failed,
+                    frame.limits,
+                );
+                const a = outside ? frame.keep(args.at(0), null) : args.at(0);
+                const b = outside ? frame.keep(args.at(1), null) : args.at(1);
+                frame.enter();
+                const site = new FaultSite("Arithmetic", check.site);
+                const raw = arithmetic(frame, operation.operation, a, b, site);
+                value = protectedOperation(frame, source, check, new Stored(raw, null), false).value;
+            }
         }
         height += 1;
         if (height === 100) {
@@ -347,8 +365,8 @@ export function writePrefix(
     passLocation: boolean,
 ): Stored {
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
-        const value = writeUse(frame, source, rowAt(node.effects, i));
-        frame.effect(value.value);
+        const value = writeValue(frame, source, rowAt(node.effects, i));
+        frame.effect(value);
     }
     return operand(frame, source, node.result, passLocation);
 }
@@ -361,7 +379,7 @@ export function writeConditional(
     passLocation: boolean,
 ): Stored {
     const given = writeUse(frame, source, node.test);
-    const test = decision(frame, source, node.test.decision, given, false);
+    const test = decision(frame, source, node.test, given, false);
     const type = source.body.expression(id).type;
     const known = knownDecision(frame, source, node.test.decision);
     if (known !== null) {
@@ -751,12 +769,12 @@ export function bounds(frame: mut<Frame>, source: Source, point: Point, base: Ex
     }
 }
 
-function fault(source: Source, id: ExpressionRef, name: string): FaultSite | null {
+function fault(source: Source, id: ExpressionRef): Point | null {
     const row = source.body.expression(id);
     for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
         const event = rowAt(row.events, i);
         if (event.reachable && event.check !== null) {
-            return new FaultSite(name, event.site);
+            return event.point;
         }
     }
     return null;
@@ -807,7 +825,7 @@ function shortcut(
     const right: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.right : node.fallback;
     const decisive: boolean | null = is<ShortCircuit<Use>>(node) ? node.decisive : null;
     const given = operand(frame, source, left, passLocation);
-    const initial = decision(frame, source, left.decision, given, decisive === null);
+    const initial = decision(frame, source, left, given, decisive === null);
     if (!source.body.expression(right.expression).reachable) {
         return initial;
     }
@@ -841,7 +859,7 @@ function shortcut(
     return result;
 }
 
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+function protectedOperation(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
     let items = frame.leave();
     if (!event.reachable) {
         for (let i: uint32 = 0; i < items.count(); i += 1) {
@@ -850,7 +868,6 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
         return value;
     }
     const outcomes = outcomesAt(event, frame.context, source.cleanup);
-    frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
     const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
     if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer, frame.limits)) {
@@ -868,6 +885,16 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
             frame.include(items.at(i));
         }
     }
+    return result;
+}
+
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+    let result = protectedOperation(frame, source, event, value, effect);
+    if (!event.reachable) {
+        return result;
+    }
+    const outcomes = outcomesAt(event, frame.context, source.cleanup);
+    frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
     if (!silent(source.cleanup, outcomes.completed, frame.limits)) {
         result = held(frame, result);
         onExit(frame, source, outcomes.completed);
@@ -942,28 +969,39 @@ export function knownDecision(frame: Frame, source: Source, point: Point | null)
 export function decision(
     frame: mut<Frame>,
     source: Source,
-    point: Point | null,
+    test: Use | Point,
     result: Stored,
     presence: boolean,
 ): Stored {
+    const point = is<Use>(test) ? test.decision : test;
     if (point === null) {
         return result;
     }
+    let input = result;
+    if (
+        is<Use>(test) &&
+        !samePoint(test.handoff, point) &&
+        !samePoint(test.handoff, test.observe) &&
+        !quiet(frame, source, test.handoff)
+    ) {
+        input = held(frame, result);
+        complete(frame, source, test.handoff);
+    }
     const event = eventAt(source.body, point);
     if (!event.reachable) {
-        return result;
+        return input;
     }
     const exits = outcomesAt(event, frame.context, source.cleanup);
     const yes = !silent(source.cleanup, exits.yes, frame.limits);
     const no = !silent(source.cleanup, exits.no, frame.limits);
     if (!yes && !no && silent(source.cleanup, exits.completed, frame.limits)) {
-        return result;
+        return input;
     }
-    const saved = held(frame, result);
+    const saved = held(frame, input);
     onExit(frame, source, exits.completed);
     if (yes || no) {
         const current = load(frame, saved);
-        const test = presence ? present(frame.link.tree, current) : current;
+        const branch = presence ? present(frame.link.tree, current) : current;
         frame.enter();
         onExit(frame, source, exits.yes);
         const first = frame.leave();
@@ -972,7 +1010,7 @@ export function decision(
         const second = frame.leave();
         const take = frame.link.tree.block(first);
         const skip = no ? frame.link.tree.block(second) : null;
-        frame.statement(new If(test, take, skip));
+        frame.statement(new If(branch, take, skip));
     }
     return saved;
 }

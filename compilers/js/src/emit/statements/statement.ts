@@ -140,8 +140,8 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
 }
 
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
-    const value = writeUse(frame, source, node.value);
-    frame.effect(value.value);
+    const value = writeValue(frame, source, node.value);
+    frame.effect(value);
 }
 
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
@@ -349,7 +349,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     const given = writeUse(frame, source, node.test);
-    const test = decision(frame, source, node.test.decision, given, false);
+    const test = decision(frame, source, node.test, given, false);
     const known = knownDecision(frame, source, node.test.decision);
     if (known !== null) {
         frame.effect(test.value);
@@ -682,7 +682,7 @@ function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
 function loopTest(frame: mut<Frame>, source: Source, test: Use): ExpressionId | null {
     frame.enter();
     const raw = writeUse(frame, source, test);
-    const value = decision(frame, source, test.decision, raw, false);
+    const value = decision(frame, source, test, raw, false);
     const prefix = frame.leave();
     if (prefix.count() === 0) {
         return value.value;
@@ -740,7 +740,7 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
             frame.enter();
             const use = rowAt(arm.keys, j);
             const raw = writeUse(frame, source, use);
-            const key = decision(frame, source, use.decision, raw, false);
+            const key = decision(frame, source, use, raw, false);
             const set = frame.link.tree.addExpression(new Assign(flag, key.value));
             frame.effect(set);
             const items = frame.leave();
@@ -751,7 +751,7 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         frame.enter();
         const guard: borrow<Use | null> = arm.guard;
         const raw = guard === null ? null : writeUse(frame, source, guard);
-        const test = guard === null || raw === null ? null : decision(frame, source, guard.decision, raw, false);
+        const test = guard === null || raw === null ? null : decision(frame, source, guard, raw, false);
         frame.enter();
         writeStatement(frame, source, arm.body);
         frame.statement(new Break(done));
