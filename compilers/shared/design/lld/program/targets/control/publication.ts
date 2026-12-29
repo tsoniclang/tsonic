@@ -33,6 +33,12 @@ import type { Observations } from "./observations.js";
  * executor and can suspend. Keeping the result pending across another
  * await does. Neither executor demand nor Suspension.immediate decides
  * retention. Do not infer retention from adjacency or task type.
+ * A successful invocation can return a task whose independent admission
+ * is refused. Keep its local failure answer unchanged. The package leaves
+ * no live registration. Preserve the error after cleanup on the task for
+ * delivery through the observing wait, including after forwarding.
+ * Only a background statement reports refusal through the driver report
+ * slot. The explicit task.background operation propagates it to its caller.
  */
 export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
     design();
