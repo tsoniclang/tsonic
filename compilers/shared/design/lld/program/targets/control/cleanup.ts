@@ -289,6 +289,7 @@ export class OrderedEnd {
 }
 
 /** [lld]
+ * Publish each common suffix with its active interval once per scope, keeping each exit's residual transfer and payload separate.
  * Every entry selects a suffix. Execute its enabled ends once in order,
  * retaining the most recent failure until the list is exhausted. Use
  * Entry.onFailure if any end failed, otherwise Entry.success.
