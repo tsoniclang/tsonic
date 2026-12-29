@@ -158,7 +158,9 @@ query. An expression with no completed typing has no type answer.
 Keep the owner and the original scalar positions private. The shared
 entry functions project the rows declared by the public LLD. The
 JavaScript package binding in `bootstrap/inspection.mjs` attaches opaque
-owner-scoped identities, validates reads and freezes detached records.
+owner-scoped identities and validates them against its private tables.
+Each query returns detached records with read-only declarations. A caller
+that mutates its copy cannot change another query or forge a handle.
 It contains no lexer, type rules, candidate selection or name lookup by
 spelling. Export the public declarations in `bootstrap/inspection.d.ts`
 beside the existing program interface. Validate the private entry arities
