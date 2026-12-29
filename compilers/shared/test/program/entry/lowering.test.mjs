@@ -1,4 +1,4 @@
-import { addExecutor, addFrame, frameSource, reportSource } from "./executor.mjs";
+import { withDriver, addExecutor, addFrame, frameSource, reportSource } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
@@ -9,7 +9,7 @@ before(async () => {
     api = await compileClient("test/program/entry/native.tsonic.ts", { roots: ["src/index.ts"] });
 });
 
-function compile(text, external = null, driver = null) {
+function compile(text, external = null, driver = false) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -21,33 +21,35 @@ function compile(text, external = null, driver = null) {
         api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(external.text, external.named)));
     }
     api.addRoot(project, "app", "entry.ts");
-    driver?.(api, project);
+    if (driver) {
+        return withDriver(api, project, "run");
+    }
     const result = api.checkSource(project);
     assert.deepEqual(
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]),
         [],
     );
-    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit]));
-    return result.assembly?.program;
+    assert.ok(result.assembly, JSON.stringify([result.issue, result.limit]));
+    return result.assembly;
 }
 
-function body(program, name) {
-    for (let i = 0; i < api.bodyCount(program); i += 1) {
-        if (api.bodyText(program, i) === name) {
+function body(assembly, name) {
+    for (let i = 0; i < api.bodyCount(assembly.program); i += 1) {
+        if (api.bodyText(assembly.program, i) === name) {
             return i;
         }
     }
     assert.fail("Missing body " + name);
 }
 
-function storageOf(program) {
-    const selected = api.selectedEntries(program, null);
+function storageOf(assembly) {
+    const selected = api.selectedEntries(assembly, null);
     assert.ok(selected);
-    const uses = api.listGroups(program, selected);
+    const uses = api.listGroups(assembly.program, selected);
     const representatives = [];
     return (name, local) => {
-        const number = body(program, name);
-        const node = api.listNode(program, selected, number, local);
+        const number = body(assembly, name);
+        const node = api.listNode(assembly.program, selected, number, local);
         let group = representatives.findIndex(previous => api.sameListGroup(uses, previous, node));
         if (group < 0) {
             group = representatives.length;
@@ -59,12 +61,12 @@ function storageOf(program) {
     };
 }
 
-function needs(program, name, local) {
-    return storageOf(program)(name, local).needs;
+function needs(assembly, name, local) {
+    return storageOf(assembly)(name, local).needs;
 }
 
 test("read views share a parameter without joining independent lists", () => {
-    const program = compile(`
+    const assembly = compile(`
         function sum(xs: int32[]): int32 { let n: int32 = 0; for (const x of xs) n += x; return n; }
         function grow(xs: mut<int32[]>): void { xs.push(4); }
         export function run(): int32 {
@@ -73,13 +75,13 @@ test("read views share a parameter without joining independent lists", () => {
             grow(ys);
             return sum(xs) + sum(ys);
         }`);
-    assert.deepEqual(needs(program, "run", "xs"), ["readProjection"]);
-    assert.deepEqual(needs(program, "run", "ys"), ["lengthChange", "readProjection"]);
-    assert.deepEqual(needs(program, "grow", "xs"), ["lengthChange", "readProjection"]);
+    assert.deepEqual(needs(assembly, "run", "xs"), ["readProjection"]);
+    assert.deepEqual(needs(assembly, "run", "ys"), ["lengthChange", "readProjection"]);
+    assert.deepEqual(needs(assembly, "grow", "xs"), ["lengthChange", "readProjection"]);
 });
 
 test("owners enter task and sequence frames in the same storage group as their callers", () => {
-    const program = compile(
+    const assembly = compile(
         `
         async function waitFor(xs: owned<int32[]>): Task<uint32> {
             let held = move(xs);
@@ -100,12 +102,9 @@ test("owners enter task and sequence frames in the same storage group as their c
             return size;
         }`,
         null,
-        (client, project) => {
-            addExecutor(client, project);
-            addFrame(client, project);
-        },
+        true,
     );
-    const at = storageOf(program);
+    const at = storageOf(assembly);
     for (const [caller, producer, need] of [
         ["first", "waitFor", "capacity"],
         ["second", "steps", "lengthChange"],
@@ -118,20 +117,20 @@ test("owners enter task and sequence frames in the same storage group as their c
 });
 
 test("a function value fixes the calling convention for its direct callers too", () => {
-    const program = compile(`
+    const assembly = compile(`
         function size(xs: owned<int32[]>): uint32 { return xs.len(); }
         function apply(f: (ys: owned<int32[]>) => uint32): uint32 { return f([1]); }
         export function run(): uint32 {
             let direct: int32[] = [1, 2];
             return size(move(direct)) + apply(size);
         }`);
-    const at = storageOf(program);
+    const at = storageOf(assembly);
     assert.equal(at("size", "xs").needs, null);
     assert.deepEqual(at("run", "direct"), at("size", "xs"));
 });
 
 test("element stores preserve length and whole transfers carry later needs back", () => {
-    const program = compile(`
+    const assembly = compile(`
         export function run(): int32 {
             let xs: int32[] = [1, 2];
             xs[0] = 4;
@@ -141,33 +140,33 @@ test("element stores preserve length and whole transfers carry later needs back"
             zs.remove(1);
             return xs[0] + zs[0];
         }`);
-    assert.deepEqual(needs(program, "run", "xs"), []);
+    assert.deepEqual(needs(assembly, "run", "xs"), []);
     for (const name of ["ys", "zs"]) {
-        assert.deepEqual(needs(program, "run", name), ["lengthChange", "capacity", "removal"]);
+        assert.deepEqual(needs(assembly, "run", name), ["lengthChange", "capacity", "removal"]);
     }
 });
 
 test("public inputs and escaping results require the general representation", () => {
-    const program = compile(`
+    const assembly = compile(`
         export function input(xs: int32[]): int32 { return xs[0]; }
         export function output(): int32[] { let xs: int32[] = [1, 2]; return move(xs); }`);
-    assert.equal(needs(program, "input", "xs"), null);
-    assert.equal(needs(program, "output", "xs"), null);
+    assert.equal(needs(assembly, "input", "xs"), null);
+    assert.equal(needs(assembly, "output", "xs"), null);
 });
 
 test("an immediate change through an element requires a projection but no growth", () => {
-    const program = compile(`
+    const assembly = compile(`
         function bump(x: mut<int32>): void { x += 1; }
         export function run(): int32 {
             let xs: int32[] = [1, 2];
             bump(xs[0]);
             return xs[0];
         }`);
-    assert.deepEqual(needs(program, "run", "xs"), ["changeProjection"]);
+    assert.deepEqual(needs(assembly, "run", "xs"), ["changeProjection"]);
 });
 
 test("a whole range passed as a slice needs a view and a saved loan stays unknown", () => {
-    const program = compile(`
+    const assembly = compile(`
         function size(xs: Slice<int32>): uint32 { return xs.len(); }
         export function run(): uint32 {
             const xs: int32[] = [1, 2];
@@ -175,12 +174,12 @@ test("a whole range passed as a slice needs a view and a saved loan stays unknow
             const saved: borrow<int32[]> = ys;
             return size(xs) + saved.len();
         }`);
-    assert.deepEqual(needs(program, "run", "xs"), ["readProjection"]);
-    assert.equal(needs(program, "run", "ys"), null);
+    assert.deepEqual(needs(assembly, "run", "xs"), ["readProjection"]);
+    assert.equal(needs(assembly, "run", "ys"), null);
 });
 
 test("a read-only forwarding cycle propagates an escaping projection", () => {
-    const program = compile(`
+    const assembly = compile(`
         function first(xs: int32[], stop: boolean): borrow<int32, xs> {
             if (stop) return xs[0];
             return first(xs, true);
@@ -189,7 +188,7 @@ test("a read-only forwarding cycle propagates an escaping projection", () => {
             const xs: int32[] = [1, 2];
             return first(xs, false);
         }`);
-    assert.equal(needs(program, "run", "xs"), null);
+    assert.equal(needs(assembly, "run", "xs"), null);
 });
 
 function registeredDriver(main, options = {}) {
@@ -225,10 +224,10 @@ function registeredDriver(main, options = {}) {
 test("the private launch pair resolves through an alias and stays out of synchronous entry demand", () => {
     const source = "function recurse(): void { recurse(); } export function main(): void { recurse(); }";
     const result = registeredDriver(source);
-    assert.ok(result.assembly?.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
-    assert.deepEqual(api.programEntries(result.assembly?.program), []);
-    assert.equal(api.driverState(result.assembly?.program), "unused");
-    assert.equal(api.driverState(registeredDriver(source, { absent: true }).assembly?.program), "absent");
+    assert.ok(result.assembly, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.deepEqual(api.programEntries(result.assembly.program), []);
+    assert.equal(api.driverState(result.assembly), "unused");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).assembly), "absent");
     for (const options of [{ repeat: true }, { name: "missing" }, { name: "a,b" }]) {
         assert.equal(registeredDriver(source, options).assembly, null);
     }
@@ -237,13 +236,10 @@ test("the private launch pair resolves through an alias and stays out of synchro
 test("task entry requires the synchronous launcher and ordinary recursion does not form a driver cycle", () => {
     const source = "export async function main(): Task<void> {}";
     const result = registeredDriver(source);
-    assert.ok(result.assembly?.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
-    assert.equal(api.driverState(result.assembly?.program), "selected");
-    assert.equal(
-        api.driverState(registeredDriver(source, { noFrame: true }).assembly?.program),
-        "Missing driver frame",
-    );
-    assert.equal(api.driverState(registeredDriver(source, { absent: true }).assembly?.program), "Missing driver start");
+    assert.ok(result.assembly, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.equal(api.driverState(result.assembly), "selected");
+    assert.equal(api.driverState(registeredDriver(source, { noFrame: true }).assembly), "Missing driver frame");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).assembly), "Missing driver start");
 });
 
 test("the case launcher enters both kinds of main without requiring an incoming executor", () => {
@@ -260,101 +256,16 @@ test("the case launcher enters both kinds of main without requiring an incoming 
         addExecutor(api, project);
         addFrame(api, project);
         const checked = api.checkSource(project);
-        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        assert.equal(api.driverState(checked.assembly?.program), "selected");
+        assert.ok(checked.assembly, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        assert.equal(api.driverState(checked.assembly), "selected");
     }
 });
 
-test("ordered choices keep one observation, distinct values and the original default", () => {
-    const program = compile(`
-        function side(x: int32): int32 { return x; }
-        export function run(x: int32): int32 {
-            if (x === 5) return 1; else if (4 === x) return 2; else if (x === 2) return 3; else return 4;
-        }
-        export function stop(x: int32): int32 {
-            if (x === 1) return 5; else if (x === 2) return 6; else if (side(x) === 3) return 7; else return 8;
-        }
-        export function two(x: int32, y: int32): int32 {
-            if (x === 1) return 1; else if (y === 2) return 2; else return 3;
-        }
-        export function duplicate(x: int32): int32 {
-            if (x === 5) return 1; else if (x === 5) return 2; else return 3;
-        }
-        export function text(x: string): int32 {
-            if (x === "a") return 1; else if (x === "b") return 2; else return 3;
-        }
-        export function tags(x: string | int32 | boolean): int32 {
-            if (is<string>(x)) return 1; else if (is<int32>(x)) return 2; else return 3;
-        }
-    `);
-    for (const delayed of [false, true]) {
-        for (const [name, count] of Object.entries({ run: 3, stop: 2, two: 0, duplicate: 0, text: 2, tags: 2 })) {
-            assert.equal(api.chainLength(program, body(program, name), delayed), count, name);
-        }
-    }
-});
-
-test("guards remain in the body or step under both read orders", () => {
-    const program = compile(`
-        export function before(a: int32, b: int32): int32 {
-            let n = a;
-            while (n < b) n += 1;
-            return n;
-        }
-        export function after(a: int32, b: int32): int32 {
-            let n = a;
-            do { n += 1; if (n === 3) continue; } while (n < b);
-            return n;
-        }`);
-    for (const delayed of [false, true]) {
-        assert.equal(api.loopPhase(program, body(program, "before"), delayed), "body");
-        assert.equal(api.loopPhase(program, body(program, "after"), delayed), "step");
-    }
-});
-
-test("a traversal and an independent break are not ordinary tests", () => {
-    const program = compile(`
-        export function each(xs: int32[]): int32 {
-            let n: int32 = 0;
-            for (const x of xs) n += x;
-            return n;
-        }
-        export function stop(a: int32): int32 {
-            let n = a;
-            for (;;) { n += 1; if (n > 3) break; }
-            return n;
-        }`);
-    for (const name of ["each", "stop"]) {
-        assert.equal(api.loopPhase(program, body(program, name), false), null);
-    }
-});
-
-test("the guard cannot subsume a suspension", () => {
-    const program = compile(`
-        async function more(): Task<boolean> { return false; }
-        export async function run(): Task<int32> {
-            let n: int32 = 0;
-            while (await more()) n += 1;
-            return n;
-        }`);
-    assert.equal(api.loopPhase(program, body(program, "run"), false), null);
-});
-
-test("a failing test keeps its own failure edge inside the handler", () => {
-    const program = compile(`
-        export function run(a: int32): int32 {
-            let n: int32 = 0;
-            try { while (10 / a > n) n += 1; } catch (e) { return -1; }
-            return n;
-        }`);
-    assert.equal(api.loopPhase(program, body(program, "run"), false), "body");
-});
-
-function immediate(program) {
-    const tasks = api.readyTasks(program);
+function immediate(assembly) {
+    const tasks = api.readyTasks(assembly.program);
     return (name, index = 0) => {
-        const answer = api.immediateTask(program, tasks, body(program, name), index);
-        return answer === null ? null : [api.bodyText(program, answer.callee), answer.requiresInlineResume];
+        const answer = api.immediateTask(assembly.program, tasks, body(assembly, name), index);
+        return answer === null ? null : [api.bodyText(assembly.program, answer.callee), answer.requiresInlineResume];
     };
 }
 
@@ -369,7 +280,7 @@ test("expand each chain of immediate awaits independently, including repeated an
         mixed: ["leaf", "right"],
         root: ["outer", "mixed"],
     };
-    const program = compile(
+    const assembly = compile(
         Object.entries(calls)
             .map(
                 ([name, children]) =>
@@ -380,7 +291,7 @@ test("expand each chain of immediate awaits independently, including repeated an
             )
             .join("\n"),
     );
-    const at = immediate(program);
+    const at = immediate(assembly);
     function finishes(name, chain) {
         return !chain.includes(name) && calls[name].every(child => finishes(child, [...chain, name]));
     }
@@ -393,19 +304,19 @@ test("expand each chain of immediate awaits independently, including repeated an
 });
 
 test("a task can finish with an execution error and be consumed under a handler", () => {
-    const program = compile(`
+    const assembly = compile(`
         async function fail(): Task<int32> { throw new Error("early"); }
         async function caught(): Task<int32> {
             try { return await fail(); } catch (e) { return 7; }
         }
         export async function run(): Task<int32> { return await caught(); }`);
-    const at = immediate(program);
+    const at = immediate(assembly);
     assert.deepEqual(at("caught"), ["fail", false]);
     assert.deepEqual(at("run"), ["caught", true]);
 });
 
 test("a saved task, a synchronous factory and an unknown task cannot prove completion", () => {
-    const program = compile(`
+    const assembly = compile(`
         async function seed(): Task<int32> { return 1; }
         function effect(): int32 { return 2; }
         function factory(): Task<int32> { return seed(); }
@@ -416,7 +327,7 @@ test("a saved task, a synchronous factory and an unknown task cannot prove compl
             const b = await factory();
             return a + b + await hold(seed());
         }`);
-    const at = immediate(program);
+    const at = immediate(assembly);
     assert.equal(at("saved"), null);
     assert.equal(at("hold"), null);
     for (let i = 0; i < 3; i += 1) {
@@ -425,7 +336,7 @@ test("a saved task, a synchronous factory and an unknown task cannot prove compl
 });
 
 test("finalizers and handlers participate even when the main path has no wait", () => {
-    const program = compile(`
+    const assembly = compile(`
         async function seed(): Task<int32> { return 1; }
         function unknown(): Task<int32> { return seed(); }
         async function done(): Task<int32> { try { return 3; } finally { await seed(); } }
@@ -438,7 +349,7 @@ test("finalizers and handlers participate even when the main path has no wait", 
             const b = await close();
             return a + b + await recover(1);
         }`);
-    const at = immediate(program);
+    const at = immediate(assembly);
     assert.deepEqual(at("done"), ["seed", false]);
     assert.deepEqual(at("app"), ["done", true]);
     assert.equal(at("app", 1), null);
@@ -446,7 +357,7 @@ test("finalizers and handlers participate even when the main path has no wait", 
 });
 
 test("a waiting producer prevents proof and a background call supplies no await", () => {
-    const program = compile(`
+    const assembly = compile(`
         async function* items(): AsyncSequence<int32> { yield 1; }
         async function sum(): Task<int32> {
             let n: int32 = 0;
@@ -459,13 +370,13 @@ test("a waiting producer prevents proof and a background call supplies no await"
             const n = await sum();
             return n + await leaf();
         }`);
-    const at = immediate(program);
+    const at = immediate(assembly);
     assert.equal(at("app"), null);
     assert.deepEqual(at("app", 1), ["leaf", false]);
 });
 
 test("walk each holder independently to compare groups and directed read demands", () => {
-    const program = compile(`
+    const assembly = compile(`
         function size(xs: int32[]): uint32 { return xs.len(); }
         function grow(values: mut<int32[]>): void { values.resize(5, 0); }
         function relay(arg: mut<int32[]>): void { grow(arg); }
@@ -480,7 +391,7 @@ test("walk each holder independently to compare groups and directed read demands
             c.reserve(8);
             return size(c) + size(dest) + d.len();
         }`);
-    const at = storageOf(program);
+    const at = storageOf(assembly);
     const holders = ["run.a", "run.b", "run.dest", "run.c", "run.d", "relay.arg", "grow.values", "size.xs"];
     const results = new Map(holders.map(key => [key, at(...key.split("."))]));
     const transfers = [
@@ -528,7 +439,7 @@ test("walk each holder independently to compare groups and directed read demands
 });
 
 test("field, capture, indirect call and external change all require general list storage", () => {
-    const program = compile(
+    const assembly = compile(
         `
         import { update } from "./native.js";
         class Bag {
@@ -562,75 +473,14 @@ test("field, capture, indirect call and external change all require general list
             ],
         },
     );
-    const at = storageOf(program);
+    const at = storageOf(assembly);
     for (const name of ["field", "captured", "indirect", "outside"]) {
         assert.equal(at("run", name).needs, null, name);
     }
 });
 
-test("a header preserves the first check, a nonempty step and the destinations of labelled exits", () => {
-    const program = compile(`
-        function more(n: int32): boolean { return n < 4; }
-        export function zero(): int32 {
-            let n = 5;
-            while (n < 4) n += 1;
-            return n;
-        }
-        export function tested(a: int32): int32 {
-            let n = a;
-            while (more(n)) n += 1;
-            return n;
-        }
-        export function steps(n: int32): int32 {
-            let sum = 0;
-            for (let i = 0; i < n; i += 1) { if (i === 2) continue; sum += i; }
-            return sum;
-        }
-        export function labelled(n: int32): int32 {
-            let i = 0;
-            outer: while (i < n) {
-                for (;;) { if (i === 3) break outer; i += 1; break; }
-            }
-            return i;
-        }
-        export function replaced(n: int32): int32 {
-            let i = 0;
-            do {
-                i += 1;
-                try { continue; } finally { if (i === 3) break; }
-            } while (i < n);
-            return i;
-        }`);
-    for (const delayed of [false, true]) {
-        for (const name of ["zero", "steps", "labelled", "replaced"]) {
-            assert.equal(api.headerCount(program, body(program, name), delayed), 1, name);
-        }
-        assert.equal(api.loopPhase(program, body(program, "replaced"), delayed), "step");
-    }
-    // The ordered placement permits the call in the test. A late read
-    // may require a separate statement before it.
-    assert.equal(api.loopPhase(program, body(program, "tested"), false), "body");
-});
-
-test("the false path cannot bypass the end of a temporary in the condition", () => {
-    const program = compile(`
-        class Check {
-            n: int32;
-            constructor(n: int32) { this.n = n; }
-            @drop end(this: mut<Check>): void { this.n += 1; }
-        }
-        function more(x: Check): boolean { return x.n > 0; }
-        export function run(): void {
-            let n: int32 = 3;
-            while (more(new Check(n))) n -= 1;
-        }`);
-    for (const delayed of [false, true]) {
-        assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);
-    }
-});
-
 test("a complete infallible end has a grant only at the actual whole action", () => {
-    const program = compile(`
+    const assembly = compile(`
 class Light { constructor() {} @drop close(this: mut<Light>): void {} }
 export function run(stop: boolean): void {
     const simple = new Light();
@@ -641,7 +491,7 @@ export function run(stop: boolean): void {
     if (stop) return;
     throw new Error("leave");
 }`);
-    const ends = name => api.endsOf(program, body(program, "run"), name);
+    const ends = name => api.endsOf(assembly.program, body(assembly, "run"), name);
     assert.match(ends("simple"), /^\++$/);
     // Replacement ends only b. After repairing a, the exit can end the complete record.
     assert.match(ends("parts"), /-/);
@@ -650,7 +500,7 @@ export function run(stop: boolean): void {
 });
 
 test("a live returned loan identifies its call and the actual selected index in the producer", () => {
-    const program = compile(`
+    const assembly = compile(`
 async function pause(): Task<void> {}
 function element(rows: int32[], i: uint32): borrow<int32, rows> { return rows[i]; }
 export async function through(rows: owned<int32[]>, i: uint32): Task<int32> {
@@ -663,9 +513,9 @@ export async function direct(rows: owned<int32[]>, i: uint32): Task<int32> {
     await pause();
     return item;
 }`);
-    assert.equal(api.returnedPath(program, body(program, "through"), true), true);
-    assert.equal(api.returnedPath(program, body(program, "element"), false), true);
-    assert.equal(api.returnedPath(program, body(program, "direct"), true), false);
+    assert.equal(api.returnedPath(assembly.program, body(assembly, "through"), true), true);
+    assert.equal(api.returnedPath(assembly.program, body(assembly, "element"), false), true);
+    assert.equal(api.returnedPath(assembly.program, body(assembly, "direct"), true), false);
 });
 
 const waitTypes = `
@@ -731,18 +581,15 @@ function withInstallation(options = {}) {
 
 test("only a selected suspension reaches its registered package body, also through a function value", () => {
     const normal = withInstallation({ normal: true });
-    assert.ok(normal.assembly?.program, JSON.stringify(normal.diagnostics));
-    assert.equal(api.installation(normal.assembly?.program, 0), "unused");
+    assert.ok(normal.assembly, JSON.stringify(normal.diagnostics));
+    assert.equal(api.installation(normal.assembly, 0), "unused");
     for (const live of [false, true]) {
         for (const indirect of [false, true]) {
             for (const missing of [false, true]) {
                 const result = withInstallation({ live, indirect, missing });
-                assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-                assert.equal(api.installation(result.assembly?.program, 0), "unused");
-                assert.equal(
-                    api.installation(result.assembly?.program, 1),
-                    missing ? "Missing driver install" : "attach",
-                );
+                assert.ok(result.assembly, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+                assert.equal(api.installation(result.assembly, 0), "unused");
+                assert.equal(api.installation(result.assembly, 1), missing ? "Missing driver install" : "attach");
             }
         }
     }
@@ -806,8 +653,8 @@ function frameProgram(source, registration = frameSource, normal = false, report
 
 function selectedFrame(source, registration, normal = false) {
     const result = frameProgram(source, registration, normal);
-    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-    return api.rootFrame(result.assembly?.program, 0);
+    assert.ok(result.assembly, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+    return api.rootFrame(result.assembly, 0);
 }
 
 test("one root entry for exposed work, none for a child's private wait or ordinary call", () => {
@@ -840,8 +687,8 @@ test("one root entry for exposed work, none for a child's private wait or ordina
 test("a kept task owns a root while the following direct await stays on the current chain", () => {
     function marks(source) {
         const result = frameProgram(source);
-        assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-        return api.retainedCalls(result.assembly?.program, 0);
+        assert.ok(result.assembly, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+        return api.retainedCalls(result.assembly, 0);
     }
     const callbacks = "first: () => Task<void>, second: () => Task<void>";
     assert.equal(
@@ -877,9 +724,9 @@ test("ending a list of tasks in a producer uses the selected task executor for t
         [source.replace("await child();", ""), "----"],
     ]) {
         const checked = frameProgram(input, "package");
-        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        const program = checked.assembly?.program;
-        assert.equal(api.taskCleanup(program, body(program, "start"), body(program, "items")), expected);
+        assert.ok(checked.assembly, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        const assembly = checked.assembly;
+        assert.equal(api.taskCleanup(assembly, body(assembly, "start"), body(assembly, "items")), expected);
     }
 });
 
@@ -898,9 +745,12 @@ test("advancing and closing use the executor of just the selected sequence produ
     `;
     function check(text, entry, producer, expected) {
         const checked = frameProgram(text, "package");
-        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        const program = checked.assembly?.program;
-        assert.equal(api.producerExecutor(program, entry, body(program, producer), body(program, "consume")), expected);
+        assert.ok(checked.assembly, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        const assembly = checked.assembly;
+        assert.equal(
+            api.producerExecutor(assembly, entry, body(assembly, producer), body(assembly, "consume")),
+            expected,
+        );
     }
     check(source, 0, "items", "PEC");
     check(source, 1, "plain", "---");
@@ -917,9 +767,9 @@ test("the owner reaches a pending root through both package calls to poll and en
     `;
     function check(source, expected) {
         const checked = frameProgram(source, "package");
-        assert.ok(checked.assembly?.program, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-        assert.equal(api.frameExecutor(checked.assembly?.program, 0), expected);
-        return checked.assembly?.program;
+        assert.ok(checked.assembly, JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+        assert.equal(api.frameExecutor(checked.assembly, 0), expected);
+        return checked.assembly;
     }
     assert.equal(api.retainedCalls(check(pending, "V-V-RF"), 0), "R");
     check("export function g(child: () => Task<int32>): void { const t = child(); }", "V-V-RF");
@@ -960,16 +810,13 @@ test("a background call hands off once and a reached handoff value selects the s
     }`;
     const value = prefix + `export function run(): void { const transfer = hand; }`;
     for (const source of [direct, saved, value]) {
-        assert.equal(
-            api.backgroundReport(frameProgram(source, frameSource, false, null).assembly?.program, 0),
-            "unused",
-        );
-        assert.equal(api.frameExecutor(frameProgram(source, "package").assembly?.program, 0), "V-V-RF");
+        assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).assembly, 0), "unused");
+        assert.equal(api.frameExecutor(frameProgram(source, "package").assembly, 0), "V-V-RF");
         assert.equal(selectedFrame(source, null), "Missing driver frame");
         assert.equal(selectedFrame(source, frameSource), "accept");
     }
-    assert.equal(api.retainedCalls(frameProgram(direct).assembly?.program, 0), "---");
-    assert.equal(api.retainedCalls(frameProgram(saved).assembly?.program, 0), "R--");
+    assert.equal(api.retainedCalls(frameProgram(direct).assembly, 0), "---");
+    assert.equal(api.retainedCalls(frameProgram(saved).assembly, 0), "R--");
     assert.equal(selectedFrame(prefix + "export function run(): void {}", null), "unused");
 });
 
@@ -982,10 +829,10 @@ test("a reached background statement selects both the frame and the private admi
     assert.equal(selectedFrame(entry, null), "Missing driver frame");
     assert.equal(selectedFrame(entry, frameSource), "accept");
     assert.equal(selectedFrame(entry, "package"), "frame");
-    assert.equal(api.backgroundReport(frameProgram(entry).assembly?.program, 0), "notify");
-    assert.equal(api.backgroundReport(frameProgram(entry, "package").assembly?.program, 0), "reportUncaught");
+    assert.equal(api.backgroundReport(frameProgram(entry).assembly, 0), "notify");
+    assert.equal(api.backgroundReport(frameProgram(entry, "package").assembly, 0), "reportUncaught");
     assert.equal(
-        api.backgroundReport(frameProgram(entry, frameSource, false, null).assembly?.program, 0),
+        api.backgroundReport(frameProgram(entry, frameSource, false, null).assembly, 0),
         "Missing driver report",
     );
 });
@@ -996,17 +843,14 @@ test("no implicit report call for a retained task, an unreached statement or an 
         "function hidden(first: () => Task<void>): void { first(); } export function run(): void {}",
         "export async function run(): Task<void> {}",
     ]) {
-        assert.equal(
-            api.backgroundReport(frameProgram(source, frameSource, false, null).assembly?.program, 0),
-            "unused",
-        );
-        assert.equal(api.backgroundReport(frameProgram(source).assembly?.program, 0), "unused");
+        assert.equal(api.backgroundReport(frameProgram(source, frameSource, false, null).assembly, 0), "unused");
+        assert.equal(api.backgroundReport(frameProgram(source).assembly, 0), "unused");
     }
     const ordinary =
         'import { notify } from "other:report"; export function run(error: owned<Error>): void { notify(move(error), true); }';
     const direct = frameProgram(ordinary, frameSource, true);
-    assert.ok(direct.assembly?.program, JSON.stringify([direct.issue, direct.limit, direct.diagnostics]));
-    assert.equal(api.backgroundReport(direct.assembly?.program, 0), "unused");
+    assert.ok(direct.assembly, JSON.stringify([direct.issue, direct.limit, direct.diagnostics]));
+    assert.equal(api.backgroundReport(direct.assembly, 0), "unused");
 });
 
 test("the driver rejects malformed reporters before selection", () => {

@@ -1,7 +1,5 @@
-import { selectedFacts } from "../selected-facts.tsonic.js";
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { wholeEnd } from "../../../src/program/targets/control/releases.js";
-import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -43,19 +41,23 @@ import type { Run, VerifiedPool } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
-import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
-import { ById, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
+import {
+    ById,
+    type Choice,
+    select,
+    type Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/control/select.js";
 import { storage, type StorageNeeds, type StorageUses } from "../../../src/program/targets/selection/storage.js";
-import { guard, type LoopGuard } from "../../../src/program/reads/guard.js";
-import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Callers, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames } from "../../../src/program/targets/control/frames.js";
 import { type Immediate, makerOf, ready, type ReadyTasks } from "../../../src/program/targets/selection/ready.js";
-import type { Program } from "../../../src/program/rows/program.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
@@ -296,22 +298,22 @@ export function entryCount(program: Program): uint32 {
     return program.entries();
 }
 
-export function selectedEntries(program: Program, only: uint32 | null): Facts | null {
+export function selectedEntries(assembly: mut<Assembly>, only: uint32 | null): Selection | null {
     let choices = createList<Choice>();
     if (only !== null) {
         appendRow<Choice>(choices, new ById(new Id<Entry>(only)));
-    } else if (program.main === null) {
-        for (let i: uint32 = 0; i < program.entries(); i += 1) {
+    } else if (assembly.program.main === null) {
+        for (let i: uint32 = 0; i < assembly.program.entries(); i += 1) {
             appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
         }
     }
-    const selected = selectedFacts(program, choices);
+    const selected = select(assembly, choices);
     if (is<SelectionIssue>(selected)) {
-        if (program.main === null && only === null) {
-            if (program.entries() === 0 && selected.reason === "NoLibraryEntry") {
+        if (assembly.program.main === null && only === null) {
+            if (assembly.program.entries() === 0 && selected.reason === "NoLibraryEntry") {
                 return null;
             }
-            if (program.entries() > 1 && selected.reason === "Repeated") {
+            if (assembly.program.entries() > 1 && selected.reason === "Repeated") {
                 return null;
             }
         }
@@ -320,26 +322,26 @@ export function selectedEntries(program: Program, only: uint32 | null): Facts | 
     return move(selected);
 }
 
-export function owners(_program: Program, selected: Facts): borrow<Outside, selected> {
-    return selected.outside;
+export function owners(_program: Program, selected: Selection): borrow<Outside, selected> {
+    return selected.facts.outside;
 }
 export function cross(owners: Outside, type: uint32): boolean {
     return owners.crosses(new Id<TypeRow>(type));
 }
 
 // No type has something of the platform.
-export function releases(program: Program, selected: Facts, type: uint32): boolean {
-    const releasing = new Releasing(program, selected, zeros(program.types.count()));
+export function releases(program: Program, selected: Selection, type: uint32): boolean {
+    const releasing = new Releasing(program, selected.facts, zeros(program.types.count()));
     return releasing.has(new Id<TypeRow>(type));
 }
-export function throwing(selected: Facts, type: uint32): boolean {
-    return selected.contents.throws(new Id<TypeRow>(type));
+export function throwing(selected: Selection, type: uint32): boolean {
+    return selected.facts.contents.throws(new Id<TypeRow>(type));
 }
-export function hookThrowing(selected: Facts, type: uint32): boolean {
-    return selected.contents.hookThrows(new Id<TypeRow>(type));
+export function hookThrowing(selected: Selection, type: uint32): boolean {
+    return selected.facts.contents.hookThrows(new Id<TypeRow>(type));
 }
-export function releaseGroup(selected: Facts, type: uint32): uint32 | null {
-    return selected.contents.group(new Id<TypeRow>(type));
+export function releaseGroup(selected: Selection, type: uint32): uint32 | null {
+    return selected.facts.contents.group(new Id<TypeRow>(type));
 }
 
 export function interfaceCount(program: Program): uint32 {
@@ -408,16 +410,16 @@ export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32
     return program.types.binding(signature.origins).at(0).parameter;
 }
 
-export function listGroups(program: Program, selected: Facts): StorageUses {
-    return storage(program, selected);
+export function listGroups(program: Program, selected: Selection): StorageUses {
+    return storage(program, selected.facts);
 }
 
-export function listNode(program: Program, selected: Facts, body: uint32, name: string): uint32 {
-    const code: borrow<Verified> = selected.bodies.code(program, body);
+export function listNode(program: Program, selected: Selection, body: uint32, name: string): uint32 {
+    const code: borrow<Verified> = selected.facts.bodies.code(program, body);
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
         if (called(code.body.slot(slot), name)) {
-            return selected.loans.nodes.slot(body, slot);
+            return selected.facts.loans.nodes.slot(body, slot);
         }
     }
     throw new Error("Expected a named slot");
@@ -431,71 +433,19 @@ export function groupNeeds(uses: StorageUses, body: uint32, node: uint32): Stora
     return uses.needs(body, node);
 }
 
-export function driverState(program: Program): string {
-    const result = selectedFacts(program, createList<Choice>());
+export function driverState(assembly: mut<Assembly>): string {
+    const result = select(assembly, createList<Choice>());
     if (is<SelectionIssue>(result)) {
         return result.reason;
     }
-    if (program.driverRoots.start === null) {
+    if (assembly.program.driverRoots.start === null) {
         return "absent";
     }
-    if (result.driver.start === null) {
+    if (result.facts.driver.start === null) {
         return "unused";
     }
-    const start = result.bodies.instance(result.driver.start);
-    return result.needsExecutor(start) ? "cycle" : "selected";
-}
-
-export function chainLength(program: Program, body: uint32, delayed: boolean): uint32 {
-    const code: borrow<Verified> = new BodyList(program).code(program, body);
-    const placement = nesting(code, delayed ? late : ordered);
-    // Follow the written order, independent of the numbering of nested blocks.
-    for (let i: uint32 = 0; i < code.body.root.count; i += 1) {
-        const id = code.body.operation(code.body.root, i);
-        if (!is<Choose>(code.body.row(id).operation)) {
-            continue;
-        }
-        const found = chain(program, code, placement, id);
-        if (found === null) {
-            return 0;
-        }
-        let next = id;
-        for (let j: uint32 = 0; j < found.count(); j += 1) {
-            const row = found.at(j);
-            const op = code.body.row(next).operation;
-            if (!is<Choose>(op) || !row.choice.same(next) || !code.reached(row.test)) {
-                throw new Error("Wrong test");
-            }
-            if (row.body.first !== op.yes.first || row.body.count !== op.yes.count) {
-                throw new Error("Wrong arm");
-            }
-            if (j + 1 < found.count()) {
-                next = code.body.operation(op.no, op.no.count - 1);
-            } else if (found.otherwise.first !== op.no.first || found.otherwise.count !== op.no.count) {
-                throw new Error("Wrong default");
-            }
-        }
-        return found.count();
-    }
-    throw new Error("Missing choice");
-}
-
-export function loopPhase(program: Program, body: uint32, delayed: boolean): string | null {
-    const code: borrow<Verified> = new BodyList(program).code(program, body);
-    const placement = nesting(code, delayed ? late : ordered);
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const loop = code.body.row(id).operation;
-        if (!is<Loop>(loop)) {
-            continue;
-        }
-        const found = guard(code, placement, id);
-        if (found === null) {
-            return null;
-        }
-        checkHeader(code, loop, found);
-        return is<LoopBody>(found.phase) ? "body" : "step";
-    }
-    throw new Error("Expected a reached loop");
+    const start = result.facts.bodies.instance(result.facts.driver.start);
+    return result.facts.needsExecutor(start) ? "cycle" : "selected";
 }
 
 export function readyTasks(program: Program): ReadyTasks {
@@ -522,128 +472,6 @@ export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32,
         seen += 1;
     }
     throw new Error("Expected a reached await");
-}
-
-// Check the two exits a native header would use against the checked routes.
-// Scan the original flag writes directly, independently of the placement index.
-function silent(code: Verified, start: StartId): void {
-    const answer = code.answer(start);
-    if (!is<Possible>(answer)) {
-        return;
-    }
-    const before = code.start(start);
-    const site = before.site;
-    if (is<Edge>(site) && site.way.same(wayFailed)) {
-        return;
-    }
-    if (code.route(answer.route).first !== null) {
-        throw new Error("A header lost cleanup");
-    }
-    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
-        const at = code.change(new Id<FlagChange>(i)).at;
-        if (is<Id<Start>>(at) && at.same(start)) {
-            throw new Error("A header lost a flag write");
-        }
-    }
-    const after = code.arrival(answer.route);
-    const waiting = before.waiting;
-    const closing = before.closing;
-    const pending = after.waiting;
-    const close = after.closing;
-    if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) {
-        throw new Error("Changed pending exit");
-    }
-    if (closing === null ? close !== null : close === null || !closing.same(close)) {
-        throw new Error("Changed close");
-    }
-}
-
-function checkHeader(code: Verified, loop: Loop, header: LoopGuard): void {
-    const phase = header.phase;
-    if (is<LoopBody>(phase) && !phase.loop.same(loop.mark)) {
-        throw new Error("Wrong body owner");
-    }
-    if (is<LoopStep>(phase) && !phase.loop.same(loop.mark)) {
-        throw new Error("Wrong step owner");
-    }
-    const before = is<LoopBody>(phase);
-    const block = before ? loop.body : loop.step;
-    const at: uint32 = before ? 0 : block.count - 1;
-    if (!code.body.operation(block, at).same(header.scope)) {
-        throw new Error("Skipped body or step");
-    }
-    const scope = code.body.row(header.scope).operation;
-    const choice = code.body.row(header.choice).operation;
-    const leave = code.body.row(header.exit).operation;
-    if (!is<Scope>(scope) || !is<Choose>(choice) || !is<Leave>(leave)) {
-        throw new Error("Missing guard operations");
-    }
-    if (!code.body.operation(scope.body, scope.body.count - 1).same(header.choice)) {
-        throw new Error("Moved test");
-    }
-    if (choice.yes.count !== 0 || choice.no.count !== 1 || !code.body.operation(choice.no, 0).same(header.exit)) {
-        throw new Error("A header discarded an arm");
-    }
-    const reason = leave.exit;
-    if (!is<BreakExit>(reason) || !reason.loop.same(loop.mark)) {
-        throw new Error("Wrong break target");
-    }
-    const boundaries = code.boundaries(scope.mark);
-    for (let i: uint32 = 0; i < boundaries.count; i += 1) {
-        silent(code, code.at(boundaries, i));
-    }
-    for (let i: uint32 = 0; i < scope.body.count; i += 1) {
-        const starts = code.starts(code.body.operation(scope.body, i));
-        for (let j: uint32 = 0; j < starts.count; j += 1) {
-            silent(code, code.at(starts, j));
-        }
-    }
-    for (let arm: uint32 = 0; arm < 2; arm += 1) {
-        const starts = code.starts(arm === 0 ? header.exit : header.scope);
-        for (let j: uint32 = 0; j < starts.count; j += 1) {
-            const start = code.at(starts, j);
-            silent(code, start);
-            const answer = code.answer(start);
-            if (!is<Possible>(answer)) {
-                continue;
-            }
-            const to = code.route(answer.route).to;
-            if (arm === 0) {
-                if (!is<AfterLoop>(to) || !to.loop.same(loop.mark)) {
-                    throw new Error("Wrong false exit");
-                }
-            } else if (!before) {
-                if (!is<LoopBody>(to) || !to.loop.same(loop.mark)) {
-                    throw new Error("Step did not reach the next round");
-                }
-            } else if (block.count === 1) {
-                if (!is<LoopStep>(to) || !to.loop.same(loop.mark)) {
-                    throw new Error("Empty round skipped a step");
-                }
-            } else if (!is<Next>(to) || !to.operation.same(code.body.operation(block, 1))) {
-                throw new Error("Wrong true exit");
-            }
-        }
-    }
-}
-
-export function headerCount(program: Program, body: uint32, delayed: boolean): uint32 {
-    const code: borrow<Verified> = new BodyList(program).code(program, body);
-    const placement = nesting(code, delayed ? late : ordered);
-    let count: uint32 = 0;
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.row(id).operation;
-        const header = guard(code, placement, id);
-        if (header === null) {
-            continue;
-        }
-        if (!is<Loop>(op)) {
-            throw new Error("Guard on a non-loop");
-        }
-        checkHeader(code, op, header);
-        count += 1;
-    }
-    return count;
 }
 
 export function endsOf(program: Program, body: uint32, name: string): string {
@@ -729,22 +557,22 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
     return false;
 }
 
-export function installation(program: Program, entry: uint32): string {
-    return registration(program, entry, false);
+export function installation(assembly: mut<Assembly>, entry: uint32): string {
+    return registration(assembly, entry, false);
 }
 
-export function retainedCalls(program: Program, entry: uint32): string {
-    const selected = selectedEntries(program, entry);
+export function retainedCalls(assembly: mut<Assembly>, entry: uint32): string {
+    const selected = selectedEntries(assembly, entry);
     if (selected === null) {
         throw new Error("Missing selection");
     }
-    const body = selected.bodies.instance(program.entry(entry).instance);
-    const code = selected.bodies.code(program, body);
+    const body = selected.facts.bodies.instance(assembly.program.entry(entry).instance);
+    const code = selected.facts.bodies.code(assembly.program, body);
     let result = createText();
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        const root = selected.index.retainsTask(body, id);
-        if (root && (!is<Call>(op) || selected.driver.frame === null || !selected.needsExecutor(body))) {
+        const root = selected.facts.index.retainsTask(body, id);
+        if (root && (!is<Call>(op) || selected.facts.driver.frame === null || !selected.facts.needsExecutor(body))) {
             throw new Error("Incomplete retained task registration");
         }
         if (is<Call>(op)) {
@@ -754,72 +582,72 @@ export function retainedCalls(program: Program, entry: uint32): string {
     return finishText(result);
 }
 
-export function rootFrame(program: Program, entry: uint32): string {
-    return registration(program, entry, true);
+export function rootFrame(assembly: mut<Assembly>, entry: uint32): string {
+    return registration(assembly, entry, true);
 }
 
-export function taskCleanup(program: Program, producer: uint32, consumer: uint32): string {
-    const selected = selectedEntries(program, 0);
+export function taskCleanup(assembly: mut<Assembly>, producer: uint32, consumer: uint32): string {
+    const selected = selectedEntries(assembly, 0);
     if (selected === null) {
         throw new Error("Missing selection");
     }
-    const task = program.instance(new Id<InstanceKey>(producer)).signature.result;
-    const signature = program.instance(new Id<InstanceKey>(consumer)).signature;
-    const list = program.input(program.at(signature.inputs, 0)).type;
+    const task = assembly.program.instance(new Id<InstanceKey>(producer)).signature.result;
+    const signature = assembly.program.instance(new Id<InstanceKey>(consumer)).signature;
+    const list = assembly.program.input(assembly.program.at(signature.inputs, 0)).type;
     let result = createText();
-    appendText(result, selected.needsExecutorRelease(task) ? "T" : "-");
-    appendText(result, selected.needsExecutorRelease(list) ? "L" : "-");
-    appendText(result, selected.needsExecutor(consumer) ? "C" : "-");
-    appendText(result, selected.needsExecutorRelease(signature.result) ? "S" : "-");
+    appendText(result, selected.facts.needsExecutorRelease(task) ? "T" : "-");
+    appendText(result, selected.facts.needsExecutorRelease(list) ? "L" : "-");
+    appendText(result, selected.facts.needsExecutor(consumer) ? "C" : "-");
+    appendText(result, selected.facts.needsExecutorRelease(signature.result) ? "S" : "-");
     return finishText(result);
 }
 
 // Query both the incoming frame values and their package callers. The wake
 // travels in the opposite direction and can run on a thread without the owner.
-export function producerExecutor(program: Program, entry: uint32, producer: uint32, consumer: uint32): string {
-    const selected = selectedEntries(program, entry);
+export function producerExecutor(assembly: mut<Assembly>, entry: uint32, producer: uint32, consumer: uint32): string {
+    const selected = selectedEntries(assembly, entry);
     if (selected === null) {
         throw new Error("Missing selection");
     }
-    const sequence = program.instance(new Id<InstanceKey>(producer)).signature.result;
+    const sequence = assembly.program.instance(new Id<InstanceKey>(producer)).signature.result;
     let result = createText();
-    appendText(result, selected.needsExecutor(producer) ? "P" : "-");
-    appendText(result, selected.needsExecutorRelease(sequence) ? "E" : "-");
-    appendText(result, selected.needsExecutor(consumer) ? "C" : "-");
+    appendText(result, selected.facts.needsExecutor(producer) ? "P" : "-");
+    appendText(result, selected.facts.needsExecutorRelease(sequence) ? "E" : "-");
+    appendText(result, selected.facts.needsExecutor(consumer) ? "C" : "-");
     return finishText(result);
 }
 
-export function frameExecutor(program: Program, entry: uint32): string {
+export function frameExecutor(assembly: mut<Assembly>, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    const selected = selectedFacts(program, choices);
+    const selected = select(assembly, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
-    const frame = selected.driver.frame;
+    const frame = selected.facts.driver.frame;
     if (frame === null) {
         return "unused";
     }
-    const signature = program.instance(frame).signature;
-    const wakeField = program.types.fieldPosition(signature.result, "wake");
+    const signature = assembly.program.instance(frame).signature;
+    const wakeField = assembly.program.types.fieldPosition(signature.result, "wake");
     if (wakeField === null) {
         return "missing wake";
     }
-    const wake = program.types.argument(signature.result, wakeField);
-    if (selected.needsExecutorValue(wake) || selected.needsExecutorRelease(wake)) {
+    const wake = assembly.program.types.argument(signature.result, wakeField);
+    if (selected.facts.needsExecutorValue(wake) || selected.facts.needsExecutorRelease(wake)) {
         return "wake needs owner";
     }
     let result = createText();
     for (let i: uint32 = 0; i < 2; i += 1) {
-        const input = program.input(program.at(signature.inputs, i)).type;
-        appendText(result, selected.needsExecutorValue(input) ? "V" : "-");
-        appendText(result, selected.needsExecutorRelease(input) ? "E" : "-");
+        const input = assembly.program.input(assembly.program.at(signature.inputs, i)).type;
+        appendText(result, selected.facts.needsExecutorValue(input) ? "V" : "-");
+        appendText(result, selected.facts.needsExecutorRelease(input) ? "E" : "-");
     }
     let resume = false;
     let finish = false;
-    for (let body: uint32 = 0; body < selected.bodies.instances; body += 1) {
-        if (selected.index.body(body) && selected.needsExecutor(body)) {
-            const name = program.instance(new Id<InstanceKey>(body)).name;
+    for (let body: uint32 = 0; body < selected.facts.bodies.instances; body += 1) {
+        if (selected.facts.index.body(body) && selected.facts.needsExecutor(body)) {
+            const name = assembly.program.instance(new Id<InstanceKey>(body)).name;
             if (name === "resume") {
                 resume = true;
             }
@@ -833,67 +661,67 @@ export function frameExecutor(program: Program, entry: uint32): string {
     return finishText(result);
 }
 
-export function backgroundReport(program: Program, entry: uint32): string {
+export function backgroundReport(assembly: mut<Assembly>, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    const selected = selectedFacts(program, choices);
+    const selected = select(assembly, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
-    const target = selected.driver.report;
+    const target = selected.facts.driver.report;
     if (target === null) {
         return "unused";
     }
-    const root = program.driverRoots.report;
+    const root = assembly.program.driverRoots.report;
     if (
         root === null ||
         !target.same(root) ||
-        !selected.index.body(selected.bodies.instance(target)) ||
-        selected.index.entry(target)
+        !selected.facts.index.body(selected.facts.bodies.instance(target)) ||
+        selected.facts.index.entry(target)
     ) {
         return "wrong body";
     }
-    return program.instance(target).name;
+    return assembly.program.instance(target).name;
 }
 
 // Either installer is an ordinary selected body, private to the driver.
-function registration(program: Program, entry: uint32, frame: boolean): string {
+function registration(assembly: mut<Assembly>, entry: uint32, frame: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    const selected = selectedFacts(program, choices);
+    const selected = select(assembly, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
-    const target = frame ? selected.driver.frame : selected.driver.install;
+    const target = frame ? selected.facts.driver.frame : selected.facts.driver.install;
     if (target === null) {
         return "unused";
     }
-    const body = selected.bodies.instance(target);
-    const root = frame ? program.driverRoots.frame : program.driverRoots.install;
-    if (root === null || !target.same(root) || !selected.index.body(body) || selected.index.entry(target)) {
+    const body = selected.facts.bodies.instance(target);
+    const root = frame ? assembly.program.driverRoots.frame : assembly.program.driverRoots.install;
+    if (root === null || !target.same(root) || !selected.facts.index.body(body) || selected.facts.index.entry(target)) {
         return "wrong body";
     }
-    const signature = program.instance(target).signature;
+    const signature = assembly.program.instance(target).signature;
     const slot: uint32 = frame ? 0 : 3;
-    const callback = program.input(program.at(signature.inputs, slot)).type;
+    const callback = assembly.program.input(assembly.program.at(signature.inputs, slot)).type;
     if (frame) {
-        const close = program.input(program.at(signature.inputs, 1)).type;
-        if (!selected.outside.gives(close)) {
+        const close = assembly.program.input(assembly.program.at(signature.inputs, 1)).type;
+        if (!selected.facts.outside.gives(close)) {
             return "missing end";
         }
         for (let i: uint32 = 0; i < 2; i += 1) {
-            const right = program.types.argument(signature.result, i);
-            if (!selected.outside.crosses(right) || !selected.index.release(right)) {
+            const right = assembly.program.types.argument(signature.result, i);
+            if (!selected.facts.outside.crosses(right) || !selected.facts.index.release(right)) {
                 return "missing right";
             }
         }
     }
     if (
-        !selected.outside.gives(callback) ||
-        !selected.outside.crosses(signature.result) ||
-        !selected.index.release(signature.result)
+        !selected.facts.outside.gives(callback) ||
+        !selected.facts.outside.crosses(signature.result) ||
+        !selected.facts.index.release(signature.result)
     ) {
         return "missing boundary";
     }
-    return program.instance(target).name;
+    return assembly.program.instance(target).name;
 }

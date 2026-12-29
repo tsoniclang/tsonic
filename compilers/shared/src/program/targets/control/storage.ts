@@ -1,26 +1,67 @@
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { Compare as Comparison, Read } from "../../../core/bodies/expressions.js";
-import type { Child } from "../../../core/bodies/links.js";
+import {
+    Compare as Comparison,
+    Call as Invoke,
+    type ExpressionKind,
+    Field,
+    Projection,
+    Read,
+} from "../../../core/bodies/expressions.js";
+import type { Child, OpenScalar, OpenQuotation, Pause } from "../../../core/bodies/links.js";
 import { Choose } from "../../../core/bodies/statements.js";
-import { BindingRef } from "../../../core/bodies/structure.js";
+import {
+    Acquire,
+    BindingRef,
+    ExpressionRef,
+    type Phase,
+    Point,
+    SelectPlace,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
-import { rowAt, rowCount } from "../../../platform/list.js";
-import { ClosureBuild } from "../../../core/operations/build.js";
+import { type List, rowAt, rowCount } from "../../../platform/list.js";
+import { ClosureBuild, Widen } from "../../../core/operations/build.js";
 import { resultOf } from "../../../core/bodies/inputs.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import { Install, Possible } from "../../../core/bodies/release.js";
-import { type Subject, type Use, type Verified, useEnd, usePut, useRead } from "../../../core/bodies/verified.js";
-import { Call, ValueTarget } from "../../../core/operations/call.js";
+import { Install, Possible, type SupportId } from "../../../core/bodies/release.js";
+import {
+    type Subject,
+    type Use,
+    type Verified,
+    useChange,
+    useEnd,
+    useLend,
+    usePut,
+    useRead,
+    useTake,
+} from "../../../core/bodies/verified.js";
+import { Call, type Target, ValueTarget } from "../../../core/operations/call.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/operations/compute.js";
-import { Scope } from "../../../core/operations/control.js";
+import { Choose as Branch, Loop, Protect, Scope } from "../../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
-import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
-import { is, move, type uint32 } from "../../../platform/core.js";
+import {
+    ArmStep,
+    ElementStep,
+    FieldStep,
+    TargetStep,
+    Place,
+    type PlaceId,
+    selector,
+} from "../../../core/storage/place.js";
+import { InputSlot, type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
+import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
+
+import { Unpack } from "../../../core/operations/parts.js";
+import { roleImplicitCopy } from "../../../core/storage/origin.js";
+import { suspends } from "../../../core/bodies/walk.js";
+import { type Outline, Spot } from "../../rows/outline.js";
+import type { Program } from "../../rows/program.js";
+import type { Facts } from "../selection/facts.js";
+import { type Access, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
 
 // A widened loan retains its backing. Compare storage with the type actually
 // delivered, never with the narrowed view at the original borrow.
@@ -333,21 +374,6 @@ export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
 
 // The retained loan is private to one acquisition. A second use outside
 // the predicates, even one attached to cleanup, still needs that home.
-function consumers(code: Verified): Uint32Vector {
-    let counts = zeros(code.body.slotCount());
-    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
-        const use = code.use(new Id<Use>(i));
-        if (!use.action.same(usePut)) {
-            const slot = slotOf(code, use.subject);
-            if (slot !== null) {
-                const previous = counts.at(slot.position);
-                counts.replace(slot.position, previous + 1);
-            }
-        }
-    }
-    return move(counts);
-}
-
 function original(code: Verified, points: PointUses, child: Child): PlaceId | null {
     const tree = code.body.structure();
     const row = rowAt(tree.expressions, child.expression.position);
@@ -397,10 +423,9 @@ function predicates(code: Verified, choice: Choose<Child>, held: SlotId): Uint32
     return move(reads);
 }
 
-export function directSubjects(code: Verified, points: PointUses): Uint32Vector {
+export function directSubjects(code: Verified, points: PointUses, counts: Uint32Vector): Uint32Vector {
     const tree = code.body.structure();
     let sources = zeros(rowCount(tree.expressions));
-    let counts: Uint32Vector | null = null;
     if (points.valid) {
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const choice = rowAt(tree.statements, i);
@@ -421,9 +446,6 @@ export function directSubjects(code: Verified, points: PointUses): Uint32Vector 
             if (reads === null) {
                 continue;
             }
-            if (counts === null) {
-                counts = consumers(code);
-            }
             if (counts.at(held.position) === reads.count()) {
                 sources.replace(choice.kind.subject.expression.position, place.position + 1);
                 for (let j: uint32 = 0; j < reads.count(); j += 1) {
@@ -433,4 +455,406 @@ export function directSubjects(code: Verified, points: PointUses): Uint32Vector 
         }
     }
     return move(sources);
+}
+
+function useAccess(code: Verified, use: Use, program: Program, type: TypeId): Access | null {
+    if (use.action.same(usePut) || use.action.same(useChange)) {
+        return new SelectOnly();
+    }
+    if (use.action.same(useLend) || (use.action.same(useTake) && !use.access.owned())) {
+        return new Lend();
+    }
+    const subject = use.subject;
+    if (is<Id<Slot>>(subject) && !code.body.slot(subject).content.owned()) {
+        return new Lend();
+    }
+    if (use.action.same(useTake)) {
+        return new MoveValue();
+    }
+    if (use.action.same(useRead)) {
+        return program.implicit(type) ? new CopyValue() : new Lend();
+    }
+    return null;
+}
+
+// A take of the result slot says nothing about whether the operand
+// copied or consumed its source. A destructive load has its own take.
+function consumesPlace(code: Verified, id: OperationId, operation: Move): boolean {
+    const source = code.body.place(operation.place);
+    const root = source.root;
+    if (!is<Id<Slot>>(root) || !code.body.slot(root).content.owned()) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < source.steps.count; i += 1) {
+        if (is<TargetStep>(code.body.step(code.body.at(source.steps, i)))) {
+            return false;
+        }
+    }
+    const uses = code.uses(id);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = code.use(code.at(uses, i));
+        const subject = use.subject;
+        const result = use.recipient;
+        if (is<Id<Place>>(subject) && subject.same(operation.place)) {
+            return (
+                use.action.same(useTake) && use.access.owned() && is<Id<Slot>>(result) && result.same(operation.result)
+            );
+        }
+    }
+    return false;
+}
+
+// No separate load is needed for a retained binding or a slot
+// already delivered by decomposition of its owned source.
+function retainedTake(code: Verified, makers: Fillers, ref: ExpressionRef, slot: SlotId): boolean {
+    const tree = code.body.structure();
+    const expression = rowAt(tree.expressions, ref.position);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+    if (is<Read>(kind)) {
+        return is<BindingRef>(kind.root) && rowAt(tree.bindings, kind.root.position).slot.same(slot);
+    }
+    if (!is<Projection<Child>>(kind) || !is<Field>(kind.part)) {
+        return false;
+    }
+    const source = makers.only(slot);
+    const base = rowAt(tree.expressions, kind.base.expression.position);
+    if (!is<Unpack>(source) || !is<Read>(base.kind) || !is<BindingRef>(base.kind.root)) {
+        return false;
+    }
+    return (
+        code.body.slot(source.value).content.owned() &&
+        rowAt(tree.bindings, base.kind.root.position).slot.same(source.value) &&
+        kind.part.position < source.parts.count &&
+        code.body.at(source.parts, kind.part.position).same(slot)
+    );
+}
+
+export function modeOf(
+    program: Program,
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    child: Child,
+): Access | null {
+    const tree = code.body.structure();
+    const ref = child.expression;
+    const take = child.take;
+    const parent = take.node;
+    if (
+        is<StatementRef>(parent) &&
+        is<SelectPlace>(rowAt(rowAt(tree.statements, parent.position).site.phases, take.phase))
+    ) {
+        return new SelectOnly();
+    }
+    if (
+        is<ExpressionRef>(parent) &&
+        is<SelectPlace>(rowAt(rowAt(tree.expressions, parent.position).site.phases, take.phase))
+    ) {
+        return new SelectOnly();
+    }
+    const expression = rowAt(tree.expressions, ref.position);
+    const at = points.observed(ref);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+    const load = is<Read>(kind) || is<Projection<Child>>(kind);
+    if (load) {
+        const phases: borrow<List<Phase>> = expression.site.phases;
+        for (let j: uint32 = 0; j <= at.phase; j += 1) {
+            const index = at.phase - j;
+            if (j !== 0 && !is<Acquire>(rowAt(phases, index))) {
+                continue;
+            }
+            const point = new Point(ref, index);
+            for (let i: uint32 = 0; i < points.count(point); i += 1) {
+                const id = points.operation(point, i);
+                const op = code.body.row(id).operation;
+                if (is<Copy>(op)) {
+                    return new CopyValue();
+                }
+                if (is<Move>(op)) {
+                    return consumesPlace(code, id, op) ? new MoveValue() : null;
+                }
+                if (is<Borrow>(op)) {
+                    return new Lend();
+                }
+            }
+        }
+    }
+    const ids = points.takes(ref);
+    if (ids.count() !== 0) {
+        const use = code.use(ids.at(0));
+        const subject = use.subject;
+        if (is<Id<Slot>>(subject)) {
+            const maker = makers.only(subject);
+            if (is<Copy>(maker)) {
+                return new CopyValue();
+            }
+        }
+        const action = useAccess(code, use, program, expression.type);
+        if (load && is<MoveValue>(action) && (!is<Id<Slot>>(subject) || !retainedTake(code, makers, ref, subject))) {
+            return null;
+        }
+        return action;
+    }
+    if (!child.mode.owned()) {
+        return new Lend();
+    }
+    if (program.implicit(expression.type)) {
+        return new CopyValue();
+    }
+    // An owned result can be delivered directly into its destination,
+    // including at resume. A place still needs a verified load.
+    if (load || is<OpenScalar>(kind) || is<OpenQuotation>(kind)) {
+        return null;
+    }
+    return new MoveValue();
+}
+
+function unchanged(selected: Facts, number: uint32, source: SlotId): boolean {
+    let seen = zeros(selected.loans.nodes.count());
+    let pending = new Uint32Vector(selected.loans.nodes.count());
+    const first = selected.loans.nodes.slot(number, source);
+    seen.replace(first, 1);
+    pending.append(first);
+    while (pending.count() !== 0) {
+        const node = pending.pop();
+        if (selected.loans.changed(node) || selected.loans.replaced(node)) {
+            return false;
+        }
+        for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
+            const next = selected.loans.edge(edge - 1).to;
+            if (seen.at(next) === 0) {
+                seen.replace(next, 1);
+                pending.append(next);
+            }
+        }
+        for (let edge = selected.loans.firstTo(node); edge !== 0; edge = selected.loans.nextTo(edge)) {
+            const next = selected.loans.edge(edge - 1).from;
+            if (seen.at(next) === 0) {
+                seen.replace(next, 1);
+                pending.append(next);
+            }
+        }
+    }
+    return true;
+}
+
+export function unchangedSource(
+    code: Verified,
+    points: PointUses,
+    selected: Facts,
+    number: uint32,
+    source: Child | SlotId,
+): boolean {
+    if (is<Id<Slot>>(source)) {
+        return unchanged(selected, number, source);
+    }
+    const expression = rowAt(code.body.structure().expressions, source.expression.position);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+    if (!is<Invoke<Child, Target>>(kind) || kind.receiver === null) {
+        return false;
+    }
+    const keys = points.takes(kind.receiver.expression);
+    if (keys.count() !== 1) {
+        return false;
+    }
+    const subject = code.use(keys.at(0)).subject;
+    return is<Id<Slot>>(subject) && unchanged(selected, number, subject);
+}
+
+// The read argument can be a loan of a widened copy. Each temporary
+// must belong to this chain alone, including its use by the call.
+export function borrowedCopy(
+    code: Verified,
+    makers: Fillers,
+    counts: Uint32Vector,
+    maker: OperationId,
+): OperationId | null {
+    const op = code.body.row(maker).operation;
+    if (
+        !is<Borrow>(op) ||
+        !op.access.read() ||
+        !isTemporary(code.body.slot(op.result)) ||
+        counts.at(op.result.position) !== 1
+    ) {
+        return null;
+    }
+    let slot = wholeSlot(code.body, op.place);
+    for (let i: uint32 = 0; i < code.body.slotCount() && slot !== null; i += 1) {
+        if (!isTemporary(code.body.slot(slot)) || counts.at(slot.position) !== 1) {
+            return null;
+        }
+        const source = makers.source(slot);
+        if (source === null || !code.reached(source)) {
+            return null;
+        }
+        const operation = code.body.row(source).operation;
+        if (is<Copy>(operation)) {
+            return source;
+        }
+        if (!is<Widen>(operation) || !is<Id<Slot>>(operation.value)) {
+            return null;
+        }
+        slot = operation.value;
+    }
+    return null;
+}
+
+function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
+    const op = code.body.row(id).operation;
+    const uses = code.uses(id);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = code.use(code.at(uses, i));
+        const transfer = use.action.same(useTake) || use.action.same(usePut);
+        const changes = use.action.same(useChange) || use.access.mutable();
+        if (changes || transfer) {
+            const changed = slotOf(code, use.subject);
+            if (changed !== null && changed.same(slot)) {
+                return false;
+            }
+        }
+        // A read loan can enter or leave its slot without changing its backing.
+        const indirect = changes || (transfer && !(use.access.read() && is<Id<Slot>>(use.subject)));
+        if (!indirect && !is<Call>(op)) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < use.support.count; j += 1) {
+            const first = code.at(use.support, j);
+            // A call may receive a change loan inside another input.
+            if (!indirect && !code.support(first).access.mutable()) {
+                continue;
+            }
+            let next: SupportId | null = first;
+            while (next !== null) {
+                const right = code.support(next);
+                const backing = slotOf(code, right.backing);
+                if (backing !== null && backing.same(slot)) {
+                    return false;
+                }
+                next = right.parent;
+            }
+        }
+    }
+    return true;
+}
+
+// The copy may read through the incoming right. It cannot keep a local
+// reborrow alive, or carry a loan in the value produced by the copy.
+function protectedRoot(code: Verified, from: OperationId, place: PlaceId): boolean {
+    const view = code.body.place(place);
+    const root = view.root;
+    const inputs = code.uses(from);
+    let supported = false;
+    let read = false;
+    for (let j: uint32 = 0; j < inputs.count; j += 1) {
+        const use = code.use(code.at(inputs, j));
+        if (use.until.count !== 0) {
+            return false;
+        }
+        if (use.support.count === 0) {
+            continue;
+        }
+        if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) {
+            return false;
+        }
+        for (let k: uint32 = 0; k < use.support.count; k += 1) {
+            const right = code.support(code.at(use.support, k));
+            const baseSlot = wholeSlot(code.body, right.backing);
+            if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) {
+                return false;
+            }
+            if (right.parent !== null || right.needsParent || right.through.count !== 0) {
+                return false;
+            }
+            supported = true;
+            if (right.access.read()) {
+                read = true;
+            }
+        }
+    }
+    if (!is<Id<Slot>>(root)) {
+        return true;
+    }
+    const slot = code.body.slot(root);
+    if (slot.content.owned()) {
+        return !supported;
+    }
+    if (!is<InputSlot>(slot.role) || view.steps.count === 0) {
+        return false;
+    }
+    if (!slot.content.read() && !supported) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < view.steps.count; i += 1) {
+        const step = code.body.step(code.body.at(view.steps, i));
+        if (i === 0) {
+            if (!is<TargetStep>(step)) {
+                return false;
+            }
+        } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Include the handoff itself. A sibling can have obtained a mutable
+// right earlier and activate it only when the call begins.
+export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
+    const row = code.body.row(source);
+    const copy = row.operation;
+    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy) || !protectedRoot(code, source, copy.place)) {
+        return false;
+    }
+    const first = outline.spot(source);
+    const last = outline.spot(handoff);
+    if (first.block !== last.block || first.position >= last.position) {
+        return false;
+    }
+    const view = code.body.place(copy.place);
+    const root = view.root;
+    for (let i = first.position + 1; i <= last.position; i += 1) {
+        const by = outline.operation(code.body, new Spot(first.block, i));
+        if (!code.reached(by)) {
+            continue;
+        }
+        const op = code.body.row(by).operation;
+        if (suspends(op) || is<Branch | Loop | Scope | Protect>(op)) {
+            return false;
+        }
+        if (is<Id<Slot>>(root) && !preserved(code, root, by)) {
+            return false;
+        }
+        for (let k: uint32 = 0; k < view.steps.count; k += 1) {
+            const index = selector(code.body.step(code.body.at(view.steps, k)));
+            if (index !== null && !preserved(code, index, by)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+export function requiresSave(
+    code: Verified,
+    outline: Outline,
+    maker: OperationId,
+    site: OperationId,
+    suspended: boolean,
+): boolean {
+    const from = outline.spot(maker);
+    const to = outline.spot(site);
+    if (from.block !== to.block || to.position <= from.position || suspended) {
+        return true;
+    }
+    for (let i = from.position + 1; i < to.position; i += 1) {
+        const next = outline.operation(code.body, new Spot(from.block, i));
+        if (!code.reached(next)) {
+            continue;
+        }
+        const op = code.body.row(next).operation;
+        if (code.fails(next) || !code.completes(next) || !is<Copy | Borrow>(op)) {
+            return true;
+        }
+    }
+    return false;
 }

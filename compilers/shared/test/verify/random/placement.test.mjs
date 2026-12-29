@@ -7,11 +7,7 @@ test("Ticket places the test at Choose and keeps the request in its own frame", 
     const api = await compileClient("test/verify/random/placement.tsonic.ts");
     for (const failure of [false, true]) {
         assert.equal(api.ticketPrefixes(failure), true);
-    }
-    for (const failure of [false, true]) {
-        for (const late of [false, true]) {
-            assert.equal(api.placedTicket(failure, late), true, JSON.stringify({ failure, late }));
-        }
+        assert.equal(api.placedTicket(failure), true);
     }
 });
 
@@ -21,7 +17,7 @@ const source = () =>
     });
 let client;
 
-async function runner() {
+async function runner(whole = false) {
     const api = await (client ??= source());
     return function trace(text, inspect = api.constructionTrace) {
         const project = api.createProject(false);
@@ -38,7 +34,7 @@ async function runner() {
             throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));
         }
         assert.ok(result.assembly, JSON.stringify(result.issue ?? result.limit));
-        return inspect(result.assembly.program);
+        return inspect(whole ? result.assembly : result.assembly.program);
     };
 }
 
@@ -104,7 +100,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ],
         [
             "export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }",
-            "[push:append append+:build:borrow build borrow ]",
+            "[push:append append+:build:borrow build borrow ] whole x",
         ],
         [
             'function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
@@ -142,7 +138,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ],
         [
             "export function f():int32[] { let x:int32[] = []; let y:int32[] = []; x = [...y, 1]; return move(x); }",
-            "[push:append append:build:borrow build borrow ]",
+            "[push:append append:build:borrow build borrow ] whole y",
         ],
     ];
     const failures = [];
@@ -194,15 +190,21 @@ test("a later spread can read the same list, including through a slice", async (
     assert.equal(list("xs=[...xs,...xs.slice(1)]", partCount), 1);
     assert.equal(list("xs=[...xs,...xs]", partCount), 0);
     const end = ":build:borrow build borrow ]";
-    assert.equal(list("xs=[...xs,...xs]"), "[append:append append" + end);
-    assert.equal(list("xs=[...xs,...xs.slice(1)]"), "[append:append append" + end);
-    assert.equal(list("xs=[...xs,1,...xs,2]"), "[push:append append:push push:append append" + end);
-    assert.equal(list("let ys:int32[]=[2]; xs=[...xs,...ys]"), "[append:append append+" + end);
-    assert.equal(list("let a:int32[]|null=[1]; if(a!==null) a=[...a,2]"), "[widen:push push:append append+" + end);
+    assert.equal(list("xs=[...xs,...xs]"), "[append:append append" + end + " whole xs whole xs");
+    assert.equal(list("xs=[...xs,...xs.slice(1)]"), "[append:append append" + end + " whole xs slice xs");
+    assert.equal(
+        list("xs=[...xs,1,...xs,2]"),
+        "[push:append append:push push:append append" + end + " whole xs whole xs",
+    );
+    assert.equal(list("let ys:int32[]=[2]; xs=[...xs,...ys]"), "[append:append append+" + end + " whole xs whole ys");
+    assert.equal(
+        list("let a:int32[]|null=[1]; if(a!==null) a=[...a,2]"),
+        "[widen:push push:append append+" + end + " whole a",
+    );
     const next = "function next(v:int32[]):int32 { return v[0]; }";
     assert.equal(
         trace(next + "export function f():void { let xs:int32[]=[1]; xs=[...xs,next(xs)]; }"),
-        "[push:append append+" + end,
+        "[push:append append+" + end + " whole xs",
     );
 });
 
@@ -344,7 +346,8 @@ test("a moved producer retains its own delayed failure independently of the othe
 });
 
 test("an unchanged input supplies its field through widening while an explicit copy stays", async () => {
-    const trace = await runner();
+    const trace = await runner(true);
+    const api = await client;
     const prefix =
         "type Field = { text: string }; " +
         'function measure(text: string | null): uint32 { return text === null || text === "" ? 0 : 1; } ';
@@ -354,7 +357,11 @@ test("an unchanged input supplies its field through widening while an explicit c
         ["Field", "field.text.clone()", false],
     ]) {
         const source = prefix + "export function run(field: " + type + "): uint32 { return measure(" + field + "); }";
-        assert.equal(trace(source, (await client).widenedField), expected, source);
+        assert.equal(
+            trace(source, assembly => api.readsOriginalArgument(assembly, 0)),
+            expected,
+            source,
+        );
     }
 });
 
@@ -368,9 +375,9 @@ test("closing an await ends the outstanding request even when its result require
 });
 
 test("reading a sibling preserves an incoming field, while a later change requires the snapshot", async () => {
-    const trace = await runner();
+    const trace = await runner(true);
     const { readsOriginalArgument } = await client;
-    const observe = program => readsOriginalArgument(program, 0);
+    const observe = assembly => readsOriginalArgument(assembly, 0);
     const measure = 'function measure(s: string, n: uint32): uint32 { return s === "" ? 0 : n; } ';
     for (const field of ["source: string", "readonly source: borrow<string, source>"]) {
         const receiver =
@@ -400,9 +407,9 @@ test("reading a sibling preserves an incoming field, while a later change requir
 });
 
 test("an incoming element uses the saved index and requires a stable list through the call", async () => {
-    const trace = await runner();
+    const trace = await runner(true);
     const { readsOriginalArgument } = await client;
-    const observe = program => readsOriginalArgument(program, 0);
+    const observe = assembly => readsOriginalArgument(assembly, 0);
     const source = `function read(s: string, n: uint32): uint32 { return s === \"\" ? 0 : n; }
         function shift(i: mut<uint32>): uint32 { i += 1; return i; }
         function index(i: uint32): uint32 { return i; }
@@ -420,7 +427,7 @@ test("an incoming element uses the saved index and requires a stable list throug
 });
 
 test("a checked payload supplies a read until the union can change", async () => {
-    const trace = await runner();
+    const trace = await runner(true);
     const { readsOriginalArgument } = await client;
     const types = `class A implements Copy { readonly name: string; constructor(s: string) { this.name = s; } }
         class B implements Copy { readonly tag: int32; constructor(n: int32) { this.tag = n; } }
@@ -438,7 +445,7 @@ test("a checked payload supplies a read until the union can change", async () =>
             return false;
         }`;
         assert.equal(
-            trace(source, program => readsOriginalArgument(program, 1)),
+            trace(source, assembly => readsOriginalArgument(assembly, 1)),
             expected,
             source,
         );
@@ -451,13 +458,13 @@ test("a checked payload supplies a read until the union can change", async () =>
             return false;
         }`;
     assert.equal(
-        trace(change, program => readsOriginalArgument(program, 0)),
+        trace(change, assembly => readsOriginalArgument(assembly, 0)),
         false,
     );
 });
 
 test("borrowing the receiver for a second argument leaves a read of its field intact", async () => {
-    const trace = await runner();
+    const trace = await runner(true);
     const { readsOriginalArgument } = await client;
     const source = `function unit(text: string, offset: uint32): uint32 { return text === "" ? 0 : offset; }
         class Reader {
@@ -467,7 +474,7 @@ test("borrowing the receiver for a second argument leaves a read of its field in
             reset(this: mut<Reader>): uint32 { this.source = ""; return 0; }
         }
         export function run(x: Reader): uint32 { return unit(x.source, x.index()); }`;
-    const observe = program => readsOriginalArgument(program, 0);
+    const observe = assembly => readsOriginalArgument(assembly, 0);
     assert.equal(trace(source, observe), true);
     assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false);
     assert.equal(
@@ -477,7 +484,7 @@ test("borrowing the receiver for a second argument leaves a read of its field in
 });
 
 test("a call checks the simultaneous change loans at the read in this round", async () => {
-    const trace = await runner();
+    const trace = await runner(true);
     const { readsOriginalArgument } = await client;
     for (const [name, order, expected] of [
         ["loop", 0, true],
@@ -490,7 +497,7 @@ test("a call checks the simultaneous change loans at the read in this round", as
     ]) {
         const source = types + "export function run(): int32 { " + programs[name][0] + " }";
         assert.equal(
-            trace(source, program => readsOriginalArgument(program, order)),
+            trace(source, assembly => readsOriginalArgument(assembly, order)),
             expected,
             name,
         );
