@@ -45,12 +45,12 @@ export function follow(reading: Reading, frame: mut<Frame>, edge: Outcome | null
     design();
 }
 
-/** [lld] Follow the selected normal edge in this context. Only the projected entry may change a guard. Apply this rule on returns, replacements and sequence fallthrough too. */
+/** [lld] Follow the selected normal edge in this context. Only the projected entry may change a guard. Apply this rule on returns, replacements and sequence fallthrough too. Record completed only, after following it. */
 export function complete(reading: Reading, frame: mut<Frame>, point: Point): void {
     design();
 }
 
-/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. */
+/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. Record the supplied left or completed edge at the actual departure. */
 export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, value: ExpressionId | null): boolean {
     design();
 }
@@ -65,7 +65,7 @@ export function onFailure(
     design();
 }
 
-/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. */
+/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. */
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -76,7 +76,7 @@ export function callResult(
     design();
 }
 
-/** [lld] Emit the supplied bound or fault policy at its event. For a MeasuredLength, use the evaluated base once at length.at. Save its count into length.binding and supply that same length to the host or device. A Proven bound needs no measurement. */
+/** [lld] Emit the supplied bound or fault policy at its event. For a MeasuredLength, use the evaluated base once at length.at. Save its count into length.binding and supply that same length to the host or device. A Proven bound needs no measurement. Account for failed at the emitted or policy-controlled check. */
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
     design();
 }

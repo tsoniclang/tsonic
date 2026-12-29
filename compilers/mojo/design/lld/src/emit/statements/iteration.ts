@@ -32,7 +32,7 @@ export function deliver(
     design();
 }
 
-/** [lld] Follow the exhausted exit without creating or ending a phantom item. */
+/** [lld] Follow the exhausted exit without creating or ending a phantom item. Record exhausted or completed as supplied. Account for a request failure at propagation or explicit protection. */
 export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     design();
 }

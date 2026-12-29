@@ -9,12 +9,12 @@ import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Suspension, Resumption } from "@program/targets/control/events";
 
-/** [lld] Follow the closed outcome at the initial point in its selected context without starting the producer. Consume only owned inputs still present. */
+/** [lld] Follow the closed outcome at the initial point in its selected context without starting the producer. Consume only owned inputs still present. Record closed for this unopened state. */
 export function closeUnopened(reading: Reading, frame: mut<Frame>, initial: Suspension): void {
     design();
 }
 
-/** [lld] Invalidate before detaching, close the held child and follow closed at this event in the saved context. Apply EndOffer only when held. */
+/** [lld] Invalidate before detaching, close the held child and follow closed at this event in the saved context. Apply EndOffer only when held. Record closed for this paused context. */
 export function closePaused(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     design();
 }

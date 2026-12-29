@@ -3,13 +3,13 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Event, Guard } from "@program/targets/control/events";
 import type { StatementRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
 import { createList, type List } from "@platform/list";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
-import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
@@ -24,6 +24,8 @@ import type { Type } from "../../tree/type.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
+    /** [lld] One independent obligation record from this selected body. Only the operation implementing an outcome records it. */
+    emission: Emission;
     /** [lld] The root scope whose ordered ends are emitted once in driver close for a suspended body or in nested native finalizers for a synchronous body. Null when each entry emits its own work. */
     terminal: ScopeRef | null;
     /** [lld] Kernel position belongs to the individual device routine input, never the module or variant. */

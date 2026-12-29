@@ -39,8 +39,17 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. On a successful read or projection complete its own non-null acquire once, before the enclosing observation or handoff. */
+/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. On a successful read or projection complete its own non-null acquire once, before the enclosing observation or handoff. After writing a reachable form, account for its inline native sequencing and decisions with inlinePhases. A skipped form gets no credit. */
 export function writeExpression(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    use: Use | null,
+): ExpressionId | null {
+    design();
+}
+/** [lld] Dispatch one reachable form. The caller owns inline sequencing after the native form is written. */
+function writeExpressionForm(
     reading: Reading,
     frame: mut<Frame>,
     id: ExpressionRef,

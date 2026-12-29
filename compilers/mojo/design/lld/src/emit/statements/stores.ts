@@ -47,7 +47,7 @@ export function install(
     design();
 }
 
-/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. */
+/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. Record replacement at the actual installation plan. */
 function replaceAt(
     reading: Reading,
     frame: mut<Frame>,
