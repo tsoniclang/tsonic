@@ -1,44 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { api, inspect, platform, syntax } from "./compiler.mjs";
 import ts from "typescript";
 import { componentModule, modulePath, tree } from "./tree.mjs";
-import { describe, enclosing, issue, lineAt } from "./contract.mjs";
+import { describe, enclosing, issue } from "./contract.mjs";
 
 const root = process.cwd();
-const host = process.env.TSONIC_DESIGN_HOST ?? resolve(root, "compilers/shared");
-const load = path => import(pathToFileURL(resolve(host, path)));
-let ready;
-async function compiler() {
-    if (!existsSync(resolve(host, "dist/index.js"))) {
-        throw Error(
-            "Missing " +
-                resolve(host, "dist/index.js") +
-                ". Build the shared compiler first with npm --prefix compilers/shared run build",
-        );
-    }
-    const api = await load("dist/index.js");
-    const { build, outcomeOf } = await load("test/cases/current.mjs");
-    const { limits } = await load("test/cases/read.mjs");
-    const { catalog } = await load("bootstrap/catalog.mjs");
-    const { declarations } = await load("bootstrap/declarations.mjs");
-    const { inlineDeclarations } = await load("bootstrap/statements.mjs");
-    const { formats } = await load("bootstrap/target-sources.mjs");
-    const { unpack } = await load("bootstrap/archive.mjs");
-    const { loadCompiler } = await load("bootstrap/load.mjs");
-    const temp = resolve(import.meta.dirname, "../.temp");
-    const platform = await catalog(await loadCompiler(await unpack(temp)), temp);
-    return {
-        api,
-        build,
-        outcomeOf,
-        limits,
-        platform: declarations(platform, false).map(inlineDeclarations),
-        format: formats(),
-    };
-}
-
-const imports = text => ts.preProcessFile(text, true, true).importedFiles.map(f => f.fileName);
 
 // Resolve names at the common library's public modules. A skeleton uses only
 // selected exports. Following the declaring modules keeps unused providers out.
@@ -49,8 +16,8 @@ function commonSources(directory) {
     for (const file of pending) {
         const text = readFileSync(resolve(directory, file), "utf8");
         files.set(file, text);
-        const paths = imports(text)
-            .map(request => modulePath(file, request))
+        const paths = syntax({ fileName: file, text })
+            .paths.map(({ request }) => modulePath(file, request))
             .filter(Boolean);
         dependencies.set(file, paths);
         for (const path of paths) {
@@ -152,7 +119,6 @@ function commonModules(components, add, maps, ambients) {
 
 function inputs(components, environment) {
     const modules = [],
-        roots = [],
         maps = [],
         ambients = [],
         keys = new Set();
@@ -162,8 +128,7 @@ function inputs(components, environment) {
             throw Error("Duplicate design module " + key);
         }
         keys.add(key);
-        modules.push({ instance, module: path, path, logical: key, bytes: Buffer.from(text) });
-        roots.push([instance, path]);
+        modules.push({ instance, module: path, logical: key, bytes: Buffer.from(text) });
     }
     const ambient = instance => {
         for (const specifier of ["lang:defaults", "lang:classes", "lang:capabilities"]) {
@@ -175,7 +140,7 @@ function inputs(components, environment) {
         const requests = new Set();
         for (const [file, unit] of design.parsed) {
             add(name, file, unit.text);
-            for (const request of imports(unit.text)) {
+            for (const { request } of syntax(unit).paths) {
                 requests.add(request);
             }
         }
@@ -202,29 +167,21 @@ function inputs(components, environment) {
     if (commonModules(components, add, maps, ambients)) {
         ambient("common");
     }
-    return { modules, roots, maps, ambients, library: true, limits: environment.limits };
+    return { modules, maps, ambients };
 }
 
 export async function compile(components) {
-    ready ??= compiler();
-    const env = await ready;
-    const project = inputs(components, env);
+    const project = inputs(components, await platform());
     const missing = [];
     const known = new Set(project.modules.map(m => m.instance + "/" + m.module));
     for (const [name, request, [owner, path]] of project.maps) {
         if (request.startsWith("@") && !known.has(owner + "/" + path)) {
             const design = components.find(c => c.name === name).design;
             for (const [file, unit] of design.parsed) {
-                for (const n of unit.statements) {
-                    if (n.moduleSpecifier?.text === request) {
+                for (const site of syntax(unit).paths) {
+                    if (site.request === request) {
                         missing.push({
-                            ...issue(
-                                1,
-                                file,
-                                n.importClause?.getText() ?? request,
-                                "missing " + owner + " module " + path,
-                                lineAt(unit, n.getStart()),
-                            ),
+                            ...issue(1, file, site.spelling, "missing " + owner + " module " + path, site.line),
                             component: name,
                         });
                     }
@@ -235,14 +192,13 @@ export async function compile(components) {
     if (missing.length) {
         return missing;
     }
-    const input = env.build(env.api, project);
-
-    const result = env.api.checkSource(input);
-    const outcome = env.outcomeOf(env.api, result);
-    if (outcome.accepted) {
+    const view = inspect(project);
+    const outcome = api.outcome(view);
+    if (outcome.kind === "Checked") {
         return [];
     }
-    if (!outcome.refused?.length) {
+    const findings = api.findings(view);
+    if (outcome.kind !== "Rejected" || !findings.length) {
         return [
             issue(
                 1,
@@ -252,15 +208,14 @@ export async function compile(components) {
             ),
         ];
     }
-    return outcome.refused.map(row => {
-        const [name, file] = row.module ?? ["?", "<project>"];
+    return findings.map(row => {
+        const { instance: name, module: file, start: pos } = row.site;
         const unit = components.find(c => c.name === name)?.design.parsed.get(file);
-        const pos = unit ? Buffer.from(unit.text).subarray(0, row.start).toString().length : 0;
         const entry = unit && enclosing(describe(unit, false).entries, pos);
         const label = entry?.label ?? "<module>";
-        const message = [row.code, row.reason, unit?.text.slice(pos, pos + 50).split("\n")[0]]
+        const message = [row.code, row.message, row.reason, unit?.text.slice(pos, pos + 50).split("\n")[0]]
             .filter(Boolean)
             .join(" ");
-        return { ...issue(1, file, label, message, unit ? lineAt(unit, pos) : 1), component: name };
+        return { ...issue(1, file, label, message, (row.site.line ?? 0) + 1), component: name };
     });
 }
