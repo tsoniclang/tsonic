@@ -448,6 +448,14 @@ export class Storage {
      * requirement along the entire forwarding path. A closed contents-only
      * use establishes no whole replacement.
      *
+     * Preserve a mutable input's location at selected entries and indirect
+     * suppliers, and at native and indirect calls, even without replacement.
+     * Include the whole actual and forwarding inputs. A contents-only slice
+     * passes its view. JavaScript uses the original base and key for such a
+     * location. C#, Rust and Mojo can supply it directly with ref, &mut and
+     * mut respectively. This requirement alone never demands a heap box,
+     * a stored pointer or an additional field.
+     *
      * Also require the original location for a scalar whose loan is
      * stored in a keyed field, including the whole actual lent through
      * a temporary or a forwarding input. A copy of the scalar cannot
