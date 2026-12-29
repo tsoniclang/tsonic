@@ -1302,7 +1302,10 @@ export class Observations {
         if (is<StatementRef>(parent)) {
             const row = rowAt(tree.statements, parent.position);
             traversal =
-                is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.source.expression.position === ref.position;
+                is<Traversal<Child, Pause, Point>>(row.kind) &&
+                (row.kind.source.expression.position === ref.position ||
+                    (is<Cursor<Child>>(row.kind.protocol) &&
+                        row.kind.protocol.advance.expression.position === ref.position));
             retained =
                 traversal ||
                 (is<Choose<Child>>(row.kind) &&
