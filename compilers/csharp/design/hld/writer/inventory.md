@@ -1,7 +1,7 @@
 # C# source inventory and projected size
 
 The baseline is `compilers/csharp/src` at `9befefcc98`. Each destination
-has its declaration at the corresponding path under [lld/src](../lld/src).
+has its declaration at the corresponding path under [lld/src](../../lld/src).
 The entries below omit `.ts`. Count every direct file and child directory
 once. A dash means the directory disappears. The move table identifies
 the source of every moved unit. Revising a file includes changing a

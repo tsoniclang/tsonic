@@ -614,7 +614,7 @@ unsafe blocks disabled.
 
 ## Typed body writer gate
 
-Enforce the [file inventory](inventory.md) and the [shared outline](../../../shared/design/hld/writers.md#common-writer-outline).
+Enforce the [file inventory](writer/inventory.md) and the [shared outline](../../../shared/design/hld/writers.md#common-writer-outline).
 No source, utility, printing, layout or test-only path in the writer
 can inspect verification instructions, construct a proof, follow a loan
 graph to infer backing, recover control or repeat an effect decision.
