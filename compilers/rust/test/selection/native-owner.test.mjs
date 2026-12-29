@@ -393,13 +393,15 @@ test("public bindings identify foreign owners independently of class names", () 
 });
 
 function workerProject(worker = "worker") {
+    const local = worker === "boxed-once";
+    const type = local ? "once<() => void>" : "once<() => void> & Send";
     const entry = input(
         "entry",
         `
         import { submit, note } from "edge";
         import { Send } from "lang:capabilities";
         import { drop } from "lang:classes";
-        type Job = once<() => void> & Send;
+        type Job = ${type};
         type Work = { run: Job };
         class Ticket {
             readonly fail: boolean;
@@ -420,9 +422,11 @@ function workerProject(worker = "worker") {
             }) });
         }`,
     );
-    const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+    const job = local
+        ? { keeps: true, calls: ["later"], accepts: "native" }
+        : { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
     const edge = [
-        ["submit", "job: owned<once<() => void> & Send>", job],
+        ["submit", "job: owned<" + type + ">", job],
         ["note", "n: int32", {}],
     ].map(([name, args, facts]) => ({
         name,
@@ -493,4 +497,91 @@ fn main() {
 test("an ordinary native closure has no outcome path for a stored consuming job", () => {
     const { diagnostic } = workerProject("once(direct)");
     assert.equal(diagnostic.code, "RUST_LINK");
+});
+
+test("a boxed action keeps its failure on invocation and releases its captures on discard", () => {
+    const { project, diagnostic } = workerProject("boxed-once");
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    project.files.find(file => file.path === "lib.rs").text += `
+pub mod native {
+    use std::sync::atomic::{AtomicI32, Ordering::SeqCst};
+    use tsonic_runtime::Failure;
+    pub static SEEN: AtomicI32 = AtomicI32::new(0);
+    pub fn note(n: i32) { SEEN.fetch_add(n, SeqCst); }
+    type Retire = Box<dyn FnOnce() -> Result<(), Failure>>;
+    pub fn submit(job: Retire) -> Result<(), Failure> {
+        if SEEN.load(SeqCst) < 0 {
+            drop(job);
+            return Ok(());
+        }
+        job()
+    }
+}`;
+    runClient(
+        project,
+        `
+use library::native::SEEN;
+use std::sync::atomic::Ordering::SeqCst;
+fn main() {
+    SEEN.store(-10, SeqCst);
+    library::run(false).unwrap();
+    assert_eq!(SEEN.load(SeqCst), -8);
+    SEEN.store(0, SeqCst);
+    assert_eq!(library::run(false).unwrap_err().message().as_str(), "call");
+    assert_eq!(SEEN.load(SeqCst), 3);
+}`,
+    );
+});
+
+test("a bound on a type witness transfers no release duty until an owned value crosses", () => {
+    for (const mode of ["witness", "borrow", "owned"]) {
+        const value = mode !== "witness";
+        const moving = mode === "owned";
+        const parameter = moving ? "item: owned<T>" : value ? "item: T" : "";
+        const argument = moving ? "move(item)" : value ? "item" : "";
+        const entry = input(
+            "entry",
+            `
+            import { reserve } from "edge";
+            import { drop } from "lang:classes";
+            class Ticket {
+                live: boolean;
+                constructor() { this.live = true; }
+                @drop close(this: mut<Ticket>): void { this.live = false; }
+            }
+            export function run(): void {
+                ${value ? "const item = new Ticket();" : ""}
+                reserve<Ticket>(${argument});
+            }`,
+        );
+        const edge = {
+            name: "reserve",
+            id: "edge#reserve",
+            text: "export declare function reserve<T>(" + parameter + "): void;",
+            facts: {
+                fails: false,
+                requires: "nothing",
+                thread: "any",
+                types: [{ takes: "any" }],
+                inputs: value ? [moving ? {} : { escapes: "no" }] : [],
+            },
+        };
+        const checked = api.checkSource(edgeProject(entry, [edge]));
+        assert.ok(checked.program, mode + JSON.stringify(checked.issue ?? checked.diagnostics));
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        api.linkFunction(options, edge.id, "native::reserve");
+        if (value) {
+            api.linkValue(options, moving ? "direct" : "&");
+        }
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null, null, "safe");
+        api.linkActual(options, 0, 0, "'static");
+        const { diagnostic } = api.emitRust(checked.program, options);
+        if (moving) {
+            assert.match(JSON.stringify(diagnostic), /needs planned release/);
+        } else {
+            assert.equal(diagnostic, null, mode);
+        }
+    }
 });
