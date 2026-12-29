@@ -167,6 +167,12 @@ export class Departures {
      * proof point, including when the visible completion is owned by
      * an enclosing sequence. Compare these deliveries before sharing.
      * Preserve the originating module and full range for events and faults.
+     * Publish the verified priorWrite for the write at its Store.install
+     * or Update.install, including through a folded replacement. At a
+     * Part.acquire or PatternDelivery.acquire use the destination's own
+     * installation. A fresh declaration or staging slot has no earlier
+     * write. Do not count the staged value as a write to its destination.
+     * Keep the answer independent of projection and context sharing.
      *
      * Project each verified canGive prefix through its recorded links to the
      * matching AppendRange.install and Store. Follow the proven direct or

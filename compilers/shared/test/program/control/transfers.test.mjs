@@ -5,6 +5,7 @@ import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
 import { followCleanup } from "../bodies/selected-cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
+import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
 
@@ -17,6 +18,9 @@ before(async () => {
         "test/program/bodies/coverage.tsonic.ts",
     ]);
 });
+
+test("write history survives a move and expires at each fresh declaration", () => priorAssignments(compile));
+test("a constructor tracks prior installations independently for each field", () => fieldAssignments(api));
 
 test("a specialized conversion keeps its staging write apart from the destination", () => specializedStores(api));
 
