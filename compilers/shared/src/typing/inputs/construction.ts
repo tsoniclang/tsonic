@@ -42,7 +42,7 @@ export function checkConstructors(bindings: Bindings, headers: Headers, reports:
     return reports.findingCount() === before;
 }
 
-export function enclosingType(context: Context): TypeId {
+function enclosingType(context: Context): TypeId {
     const owner = context.bindings.parent(context.declaration);
     const header = owner === null ? null : context.headers.at(owner);
     if (!is<ClassHeader>(header)) {

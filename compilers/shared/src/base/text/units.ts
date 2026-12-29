@@ -1,6 +1,6 @@
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { scalarAt, unitLength } from "../../platform/strings.js";
-import { unitWidth, usesUtf16, width8, width16 } from "../../platform/text.js";
+import { scalarAt } from "../../platform/strings.js";
+import { unitWidth, usesUtf16, width16 } from "../../platform/text.js";
 import { Uint32Vector } from "../identity/uint32-vector.js";
 
 // A place in a text outside of the compiler, in units of UTF-16.
@@ -70,58 +70,4 @@ export class Units {
     extent(start: uint32, end: uint32): Extent {
         return new Extent(this.outside(start), this.outside(end));
     }
-}
-
-// One place without rows for its text.
-export class Converted implements ImplicitlyCopyable {
-    // Null if no character begins there and the text does not end there.
-    readonly offset: uint32 | null;
-    // The units of the text that were looked at for it.
-    readonly read: uint32;
-
-    constructor(offset: uint32 | null, read: uint32) {
-        this.offset = offset;
-        this.read = read;
-    }
-}
-
-function unchanged(text: string, offset: uint32): Converted {
-    return new Converted(offset === unitLength(text) || scalarAt(text, offset) !== null ? offset : null, 0);
-}
-
-// The first place in a text that does not come before one of two offsets, in both units.
-class Walk {
-    readonly inner: uint32;
-    readonly outer: uint32;
-
-    constructor(text: string, inside: uint32, outside: uint32, utf16: boolean) {
-        let inner: uint32 = 0;
-        let outer: uint32 = 0;
-        while (inner < inside && outer < outside) {
-            const scalar = scalarAt(text, inner);
-            if (scalar === null) {
-                break;
-            }
-            inner += unitWidth(scalar);
-            outer += utf16 ? width16(scalar) : width8(scalar);
-        }
-        this.inner = inner;
-        this.outer = outer;
-    }
-}
-
-export function toOutside(text: string, offset: uint32, utf16: boolean): Converted {
-    if (usesUtf16() === utf16) {
-        return unchanged(text, offset);
-    }
-    const end = new Walk(text, offset, 0xffff_ffff, utf16);
-    return new Converted(end.inner === offset ? end.outer : null, end.inner);
-}
-
-export function toInside(text: string, offset: uint32, utf16: boolean): Converted {
-    if (usesUtf16() === utf16) {
-        return unchanged(text, offset);
-    }
-    const end = new Walk(text, 0xffff_ffff, offset, utf16);
-    return new Converted(end.outer === offset ? end.inner : null, end.inner);
 }
