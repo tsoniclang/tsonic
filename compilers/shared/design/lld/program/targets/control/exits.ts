@@ -23,6 +23,9 @@ export class Actions {
     /** [lld]
      * Classify using the selected end supplier, effect and duty before native
      * retention. A required install or observable end survives every layout.
+     * A closure with no observable end of its own or of any selected
+     * capture contributes no EndValue. A retained environment alone is
+     * not an end effect. Preserve required guard changes independently.
      * Only a purely physical duty can become ReleaseStorage.
      */
     semantic(id: ActionId): boolean {
