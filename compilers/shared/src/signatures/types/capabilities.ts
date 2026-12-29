@@ -290,6 +290,8 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
     return move(claims);
 }
 
+// An external class promising Clone without Copy must supply a checked [operators.clone]
+// even when unused. Only a class of the program can derive an explicit clone from its fields.
 export function checkCapabilities(
     bindings: Bindings,
     bounds: ThreadBounds,
@@ -319,15 +321,20 @@ export function checkCapabilities(
             }
             continue;
         }
-        // The operator contract checks the sole read receiver and owned Self result.
-        if (
-            is<CopyRequirement>(requirement) &&
-            !requirement.grant.implicit() &&
-            bindings.operatorFamily(bindings.declarationAt(claim.owner), slotClone) !== null
-        ) {
-            continue;
-        }
         const foreign = externalClass(syntax.production(definition));
+        if (is<CopyRequirement>(requirement) && !requirement.grant.implicit()) {
+            // The operator contract checks the sole read receiver and owned Self result.
+            if (bindings.operatorFamily(bindings.declarationAt(claim.owner), slotClone) !== null) {
+                continue;
+            }
+            if (foreign) {
+                const advice = "An external class that promises Clone must declare [operators.clone].";
+                if (!reports.report(Finding.hinted(issueCAP02, syntax.span(claim.name), null, advice))) {
+                    return false;
+                }
+                continue;
+            }
+        }
         const native = foreign && syntax.fileOf(syntax.definition(claim.owner)).parsed.unit().described();
         for (
             let member = claim.owner + 1;
