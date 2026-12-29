@@ -1,10 +1,13 @@
+import type { BodyStamps } from "../core/bodies/structure.js";
+import { Occurrences } from "./occurrences.js";
+import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { Body, BodyRows } from "../core/bodies/body.js";
 import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
-import { type Operation, OperationRow } from "../core/operations/operation.js";
+import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
 import type { NamedElement } from "../core/operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../core/storage/place.js";
 import { Borrow, Copy, Move } from "../core/operations/transfer.js";
@@ -34,7 +37,7 @@ function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<
 
 // Apply exactly the same storage read and Widen as for a multi-arm
 // narrowing known before instantiation. Keep the original destination.
-function converted(rows: mut<BodyRows>, origin: Origin, op: Operation): void {
+function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occurrences, id: OperationId): void {
     const place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : null;
     const output = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : is<Move>(op) ? op.result : null;
     if (output === null || place === null) {
@@ -48,17 +51,18 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation): void {
         : is<Copy>(op)
           ? new Copy(input, place)
           : new Move(input, place);
-    rows.operations.add(new OperationRow(origin, read));
+    rows.record(new OperationRow(origin, read), ids.link(id, 0));
     const result = new Widen(output, storage, target.type, input);
-    rows.operations.add(new OperationRow(new Origin(origin.node, roleWritten), result));
+    rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
 }
 
 // Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
 // functions do not change.
-export function tidy(body: Body, kept: Kept, uses: Uses): Body {
+export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
     const rows: borrow<BodyRows> = body.rows;
     const numbers = new Renumbering(rows, uses, kept);
-    let result = new BodyRows();
+    let result = new BodyRows(stamps.next());
+    const ids = new Occurrences(body, result, numbers);
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         if (uses.slots.at(i) === 0) {
             continue;
@@ -105,15 +109,19 @@ export function tidy(body: Body, kept: Kept, uses: Uses): Body {
         }
         const row = rows.operations.at(id);
         const operation = numbers.operation(result, id, row.operation);
+        if (numbers.first(id).position !== result.operations.count()) {
+            throw new Error("Inconsistent operation position in compaction");
+        }
         if (kept.width(id) === 2) {
-            converted(result, row.origin, operation);
+            converted(result, row.origin, operation, ids, id);
         } else {
-            result.operations.add(new OperationRow(row.origin, operation));
+            result.record(new OperationRow(row.origin, operation), ids.link(id, 0));
         }
     }
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
     const captures = numbers.slotsOf(result.pool, body.captures);
+    sealStructure(ids, result);
     return new Body(move(result), inputs, captures, body.result, root);
 }
 
@@ -135,18 +143,18 @@ function placed(rows: BodyRows): boolean {
 }
 
 // For a body that was just written. Only a declared name can be idle there, with the rows for it. It reserves nothing.
-export function withoutIdleNames(body: owned<Body>): Body {
+export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Body {
     if (placed(body.rows)) {
         return move(body);
     }
     const all = allOf(body);
-    return withoutIdleRows(move(body), all);
+    return withoutIdleRows(move(body), all, stamps);
 }
 
 // Closing a body can leave rows idle, including transfers of a result that has become void.
-export function withoutIdleRows(body: owned<Body>, kept: Kept): Body {
+export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     const uses = new Uses(body, kept);
     return !kept.expanded && kept.count === body.rows.operations.count() && complete(uses)
         ? move(body)
-        : tidy(body, kept, uses);
+        : tidy(body, kept, uses, stamps);
 }

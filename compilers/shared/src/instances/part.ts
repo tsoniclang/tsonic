@@ -1,3 +1,9 @@
+import type { Target } from "../core/operations/call.js";
+import type { Pause } from "../core/bodies/links.js";
+import type { Field, Element, ThroughLoan, ExpressionKind } from "../core/bodies/expressions.js";
+import { ArmValue, Cast, FunctionValue, Projection, SharedField, TypeTest } from "../core/bodies/expressions.js";
+import { type Child, OpenScalar } from "../core/bodies/links.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
 import { OperatorBound } from "../types/formation/bounds.js";
 import {
     Atomic,
@@ -237,8 +243,46 @@ export class References {
         }
     }
 
+    private structure(this: mut<References>, body: Body): void {
+        const tree = body.structure();
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            const row = rowAt(tree.expressions, i);
+            this.type(row.type);
+            const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar> = row.kind;
+            if (is<Projection<Child>>(op)) {
+                const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = op.part;
+                if (is<ArmValue>(part)) {
+                    this.type(part.type);
+                } else if (is<SharedField>(part)) {
+                    this.type(part.type);
+                    for (let j: uint32 = 0; j < rowCount(part.members); j += 1) {
+                        this.type(rowAt(part.members, j).type);
+                    }
+                }
+            } else if (is<TypeTest<Child>>(op)) {
+                for (let j: uint32 = 0; j < rowCount(op.types); j += 1) {
+                    this.asked.append(rowAt(op.types, j));
+                }
+            } else if (is<Cast<Child>>(op)) {
+                if (op.delivery !== null) {
+                    this.deliveries.append(op.delivery);
+                }
+            } else if (is<OpenScalar>(op)) {
+                this.type(op.operation.type);
+            } else if (is<FunctionValue<Child>>(op)) {
+                const key = op.functionId;
+                if (is<Id<InstanceKey>>(key)) {
+                    appendRow(this.calls, new BodyUse(key, row.site.origin));
+                } else if (is<Id<ExternalKey>>(key)) {
+                    appendRow(this.externals, new ExternalUse(key, row.site.origin));
+                }
+            }
+        }
+    }
+
     collect(this: mut<References>, body: Body): void {
         const rows: borrow<BodyRows> = body.rows;
+        this.structure(body);
         // A body that never returns has no slot of its result type.
         const result = body.result;
         if (result !== null) {
@@ -339,10 +383,13 @@ export class Part implements Codes {
         return rowCount(this.codes);
     }
     body(position: uint32): borrow<Body, this> {
-        return rowAt(this.codes, position).body;
+        return this.code(position).body;
+    }
+    code(position: uint32): borrow<Code, this> {
+        return rowAt(this.codes, position);
     }
     ways(position: uint32): borrow<Ways, this> {
-        return rowAt(this.codes, position).ways;
+        return this.code(position).ways;
     }
 }
 
@@ -373,6 +420,7 @@ export class Selection {
         closures: IdList<ClosureKey>,
         constants: Arena<Constant>,
         range: Run<Constant, DirectRows>,
+        stamps: mut<BodyStamps>,
     ): Part {
         let left = createList<Code>();
         let arrows = new IdList<ClosureKey>();
@@ -383,7 +431,7 @@ export class Selection {
             if (row === null) {
                 continue;
             }
-            const body = tidy(codes.body(i), row.kept, row.uses);
+            const body = tidy(codes.body(i), row.kept, row.uses, stamps);
             references.collect(body);
             let ways = new Ways();
             row.kept.project(codes.ways(i), ways);
