@@ -36,7 +36,7 @@ export function errorFrom(value, place = "") {
 // The function `made` stands for `value`, and with it for what `value` owns.
 export function keepRelease(made, value) {
     if (value.release !== void 0) {
-        made.release = () => value.release();
+        made.release = owner => value.release(owner);
     }
     return made;
 }
@@ -49,41 +49,99 @@ export function uncaught(reason) {
     });
 }
 
-export function background(task, release = null) {
-    if (release === null) {
-        task.catch(uncaught);
-    } else {
-        task.then(release).catch(uncaught);
+// Only an installed subscription has an owning close action.
+export const closeWait = Symbol("closeWait");
+
+// One observer transfers the result to the next poll. The package owns
+// admission and retirement. It never runs poll or end inside admit.
+export function background(task, release, admit, owner, report) {
+    let rights;
+    let retired = false;
+    let ready = false;
+    let pending = true;
+    let failed = false;
+    let outcome;
+
+    function consume() {
+        const value = outcome;
+        outcome = undefined;
+        ready = false;
+        if (failed) {
+            report(value, owner);
+        } else if (release !== null) {
+            try {
+                release(value, owner);
+            } catch (error) {
+                report(error, owner);
+            }
+        }
+    }
+
+    function publish(error, value) {
+        pending = false;
+        failed = error;
+        outcome = value;
+        ready = true;
+        if (retired) {
+            consume();
+        } else {
+            rights.wake();
+        }
+    }
+
+    function poll() {
+        if (!ready) {
+            return false;
+        }
+        consume();
+        return true;
+    }
+
+    function end() {
+        if (retired) {
+            return;
+        }
+        retired = true;
+        const held = rights;
+        rights = undefined;
+        try {
+            if (ready) {
+                consume();
+            } else if (pending) {
+                task[closeWait]?.();
+            }
+        } finally {
+            try {
+                held?.wake.release?.(owner);
+            } finally {
+                held?.stop.release?.(owner);
+            }
+        }
+    }
+
+    task.then(
+        value => publish(false, value),
+        error => publish(true, error),
+    );
+    try {
+        rights = admit(poll, end, false, owner);
+    } catch (error) {
+        end();
+        throw error;
     }
 }
 
-// Only a subscription created by this runtime supplies a close operation.
-export const closeWait = Symbol("closeWait");
-
-export function startBackground(task) {
-    background(task);
-    return () => {
-        const current = task;
-        task = null;
-        try {
-            current?.[closeWait]?.();
-        } catch (error) {
-            uncaught(error);
-        }
-    };
-}
-
-export function microtask(callback) {
+export function microtask(callback, owner) {
     try {
         queueMicrotask(() => {
             try {
-                callback();
+                callback(owner);
             } finally {
-                callback.release?.();
+                callback.release?.(owner);
             }
         });
     } catch (error) {
-        callback.release?.();
+        callback.release?.(owner);
         throw error;
     }
 }
