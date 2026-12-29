@@ -27,8 +27,8 @@ import {
     Initializer as FieldInput,
     AppendRange,
 } from "@core/bodies/expressions";
-import { Path, Finish, Raise, Lend, Immediate } from "@program/targets/control/events";
-import { NoWork } from "@program/targets/control/cleanup";
+import { Path, Raise, Lend, Immediate, CopyValue } from "@program/targets/control/events";
+import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import {
     Binary,
@@ -65,7 +65,7 @@ import { plain, invocationEffect } from "../adapters/plain.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
 import { applyChanges } from "../cleanup/ends.js";
-import { depart } from "../statements/exits.js";
+import { depart, directFinish } from "../statements/exits.js";
 import { ArmSource, common, selectArm, pack } from "../values/arm.js";
 import { tag } from "../values/union.js";
 import { constant, zeros } from "../values/constant.js";
@@ -213,9 +213,18 @@ function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: N
     return frame.expression(new Negated(value));
 }
 
+function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
+    if (use.save !== null || !is<CopyValue>(use.access)) return operand(frame, page, use);
+    const value = writeExpression(frame, page, use.expression);
+    if (value === null) throw new Error("Missing Rust comparison operand");
+    applyChanges(frame, eventAt(page.body, use.observe).changes);
+    if (use.observe.phase !== use.handoff.phase) applyChanges(frame, eventAt(page.body, use.handoff).changes);
+    return frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
+}
+
 function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
-    const left = operand(frame, page, node.left);
-    const right = operand(frame, page, node.right);
+    const left = comparisonOperand(frame, page, node.left);
+    const right = comparisonOperand(frame, page, node.right);
     return frame.expression(new Binary(left, relation(node.relation), right));
 }
 
@@ -383,12 +392,10 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
         if (!is<Path>(outcome)) continue;
         const exit: borrow<Departure> = outcome.transfer;
-        const entry = rowAt(page.cleanup.entries, exit.entry.position);
         if (
-            is<Finish>(exit.arrival) &&
             is<Raise>(exit.pending.reason) &&
-            is<NoWork>(entry.start) &&
-            rowCount(exit.changes) === 0
+            directFinish(page, exit) &&
+            !is<Task | SequenceBody | AsyncSequence>(page.body.form)
         )
             return value;
         frame.begin();

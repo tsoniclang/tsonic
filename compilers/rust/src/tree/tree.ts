@@ -311,17 +311,8 @@ export class Tree {
         return this.observed.lookup(id.position, 0) !== null;
     }
 
-    // The first write initializes a separately declared constructor part.
-    // Any later change or mutable address needs a mutable binding.
-    place(this: mut<Tree>, id: Id<Binding>, write: boolean, part: boolean): Id<Expression> {
-        if (write && (part || this.receiver(id) || this.bindings.at(id).local !== null)) {
-            const repeated = !part && this.repeating;
-            this.writeBinding(id, repeated);
-            if (this.bindings.at(id).local !== null) {
-                return this.expressions.add(new Variable(id));
-            }
-        }
-        return this.read(id);
+    markWrite(this: mut<Tree>, id: Id<Binding>): void {
+        if (!this.reference(id)) this.writeBinding(id, true);
     }
 
     private writeBinding(this: mut<Tree>, id: Id<Binding>, repeated: boolean): void {

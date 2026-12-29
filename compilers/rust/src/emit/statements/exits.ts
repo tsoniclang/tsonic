@@ -1,5 +1,5 @@
 import type { Source } from "../frame/source.js";
-import { is, type uint32 } from "@platform/core";
+import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Point } from "@core/bodies/structure";
 import { SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
@@ -31,17 +31,23 @@ import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Departure, Pending, Arrival } from "@program/targets/control/events";
 
+export function directFinish(page: Source, exit: Departure): boolean {
+    if (!is<Finish>(exit.arrival) || rowCount(exit.changes) !== 0) return false;
+    let key = exit.entry;
+    for (let i: uint32 = 0; i < rowCount(page.cleanup.entries); i += 1) {
+        const entry = rowAt(page.cleanup.entries, key.position);
+        if (!is<NoWork>(entry.start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) return false;
+        const next = entry.success;
+        if (is<Arrive>(next)) return true;
+        key = next;
+    }
+    return false;
+}
+
 export function depart(frame: mut<Frame>, page: Source, exit: Departure): void {
     const payload = exit.pending.payload;
     const saved = frame.result;
-    const entry = rowAt(page.cleanup.entries, exit.entry.position);
-    const direct =
-        is<Finish>(exit.arrival) &&
-        is<NoWork>(entry.start) &&
-        is<Arrive>(entry.success) &&
-        rowCount(entry.sample) === 0 &&
-        rowCount(entry.changes) === 0 &&
-        rowCount(exit.changes) === 0;
+    const direct = directFinish(page, exit);
     if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
         const target = frame.name(payload);
         frame.statement(new Hold(target, saved));
@@ -60,11 +66,7 @@ export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pendin
         frame.statement(new CatchError(target));
         return;
     }
-    if (is<FinalizeAt>(arrival)) {
-        const index = frame.routes.count();
-        frame.statement(new Pause(arrival.body.position, index, is<Raise>(reason)));
-        return;
-    }
+    if (is<FinalizeAt>(arrival)) throw new Error("Missing Rust finalizer continuation");
     if (is<BreakTo>(reason)) {
         frame.statement(exitLoop(reason.loop.position));
         return;
@@ -88,17 +90,27 @@ export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pendin
 }
 
 export function finishInterval(frame: mut<Frame>, page: Source, exit: Departure): void {
-    const arrival = exit.arrival;
-    if (is<FinalizeAt>(arrival)) {
-        const index = frame.routes.count();
-        frame.begin();
-        if (rowCount(exit.continuation) > 0) arrive(frame, page, rowAt(exit.continuation, 0), exit.pending);
-        const continuation = frame.end();
-        const failed = is<Raise>(exit.pending.reason);
-        frame.routes.append(frame.tree.addStatement(new Resume(index, continuation, failed)));
-        frame.routeLabels.append(arrival.body.position);
-        frame.statement(new Pause(arrival.body.position, index, failed));
+    continueAt(frame, page, exit, exit.arrival, 0);
+}
+
+function continueAt(frame: mut<Frame>, page: Source, exit: Departure, arrival: Arrival, next: uint32): void {
+    if (!is<FinalizeAt>(arrival)) {
+        arrive(frame, page, arrival, exit.pending);
         return;
     }
-    arrive(frame, page, arrival, exit.pending);
+    const label = arrival.body.position;
+    const failed = is<Raise>(exit.pending.reason);
+    const source = exit.pending.payload;
+    const payload = is<ReturnResult>(exit.pending.reason) && source !== null ? frame.name(source) : null;
+    if (payload !== null) frame.carrying.insert(label, 0, 1);
+    frame.begin();
+    if (next < rowCount(exit.continuation)) {
+        continueAt(frame, page, exit, rowAt(exit.continuation, next), next + 1);
+    }
+    const continuation = frame.end();
+    const index = frame.routes.count();
+    const resume = new Resume(index, continuation, failed, payload);
+    frame.routes.append(frame.tree.addStatement(resume));
+    frame.routeLabels.append(label);
+    frame.statement(new Pause(label, index, failed, payload));
 }

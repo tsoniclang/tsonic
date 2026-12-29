@@ -9,13 +9,14 @@ import { is, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { Callable, DispatchSlot } from "@program/targets/control/bodies";
-import { Lend } from "@program/targets/control/events";
+import { Lend, Immediate, MoveValue } from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
 import { externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { callerArgument } from "../../layout/driver.js";
 import { eventAt } from "../frame/events.js";
 import { machineCall } from "../operations/machine.js";
+import { Hold } from "../../tree/statement.js";
 import { operand } from "./expression.js";
 import { applyChanges } from "../cleanup/ends.js";
 
@@ -38,9 +39,17 @@ export function prepareCall(
     const dest = callee === null ? frame.expression(new Truth(false)) : operand(frame, page, callee);
     const receiver: borrow<Use | null> = call.receiver;
     if (receiver !== null) values.append(operand(frame, page, receiver));
+    let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
-        const value = operand(frame, page, rowAt(call.inputs, i));
-        values.append(jobAt(frame, page, call.target, i, value));
+        const use = rowAt(call.inputs, i);
+        const value = operand(frame, page, use);
+        if (holdsOwner && use.save === null && use.place === null && !use.mode.mutable()) {
+            const name = frame.fresh();
+            frame.statement(new Hold(name, value));
+            const observed = frame.tree.read(name);
+            values.append(jobAt(frame, page, call.target, i, observed));
+        } else values.append(jobAt(frame, page, call.target, i, value));
+        if (is<MoveValue>(use.access) && use.save !== null) holdsOwner = true;
     }
     return dest;
 }
@@ -55,7 +64,7 @@ export function handoff(
     const offset: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
-        if (use.activation !== null && is<Lend>(use.access)) {
+        if (is<Lend>(use.access) && !is<Immediate>(use.activation)) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
             if (pointer(page.program, type, use.mode, page.layout) && !frame.tree.isReference(value))

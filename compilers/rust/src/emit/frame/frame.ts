@@ -40,6 +40,7 @@ export class Frame {
     sample: PairIndex;
     routes: IdList<Statement>;
     routeLabels: Uint32Vector;
+    carrying: PairIndex;
     currentLoop: uint32;
     result: ExpressionId | null;
     environment: Id<Binding> | null;
@@ -89,6 +90,7 @@ export class Frame {
         this.replacement = null;
         this.replacementPlace = null;
         this.routes = new IdList<Statement>();
+        this.carrying = new PairIndex();
         this.routeLabels = new Uint32Vector(0xffff_ffff);
         this.currentLoop = 0;
         this.result = null;

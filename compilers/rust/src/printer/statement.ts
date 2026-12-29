@@ -185,7 +185,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return cases(out, tree, row);
     }
     if (is<Pause>(row)) {
-        return pause(out, row);
+        return pause(out, tree, row);
     }
     if (is<Handled>(row)) {
         return handled(out, tree, row);
@@ -392,40 +392,40 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
 
 function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
-    out.text("let (_ts0_route");
+    out.text("let _ts0_pending");
     out.text(label);
-    out.text(", _ts0_pending");
-    out.text(label);
-    out.text("): (u32, Option<tsonic_runtime::Failure>) = 'finish");
+    out.text(": (u32, Result<Option<");
+    out.text(row.carries ? "_" : "()");
+    out.text(">, tsonic_runtime::Failure>) = 'finish");
     out.text(label);
     out.text(": ");
     block(out, tree, row.body);
     out.text(";");
     out.line();
-    block(out, tree, row.finalizer);
+    sequence(out, tree, row.finalizer);
 }
 
 function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
-    const label = decimal(row.label);
-    out.text("match _ts0_route");
-    out.text(label);
+    out.text("match _ts0_pending");
+    out.text(decimal(row.label));
     out.text(" {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         const arm = tree.statement(row.arms, i);
-        if (!is<Resume>(arm)) {
-            throw new Error("Expected a waiting arm");
-        }
+        if (!is<Resume>(arm)) throw new Error("Expected a waiting arm");
         out.line();
+        out.text("(");
         out.text(decimal(arm.number));
-        out.text(" => { ");
-        if (arm.error) {
-            out.text("let ts0_error = _ts0_pending");
-            out.text(label);
-            out.text('.expect("waiting error"); ');
+        const payload = arm.payload;
+        if (arm.error) out.text(", Err(ts0_error)");
+        else if (payload === null) out.text(", Ok(None)");
+        else {
+            out.text(", Ok(Some(");
+            out.text(binding(tree, payload));
+            out.text("))");
         }
-        sequence(out, tree, arm.body);
-        out.text("}");
+        out.text(") => ");
+        block(out, tree, arm.body);
     }
     out.line();
     out.text("_ => unreachable!(),");
@@ -670,12 +670,19 @@ function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {
     }
 }
 
-function pause(out: mut<Writer>, row: Pause): void {
+function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
     out.text("break 'finish");
     out.text(decimal(row.target));
     out.text(" (");
     out.text(decimal(row.number));
-    out.text(row.failure ? "u32, Some(ts0_error));" : "u32, None);");
+    const payload = row.payload;
+    if (row.failure) out.text("u32, Err(ts0_error));");
+    else if (payload === null) out.text("u32, Ok(None));");
+    else {
+        out.text("u32, Ok(Some(");
+        out.text(binding(tree, payload));
+        out.text(")));");
+    }
 }
 
 function caught(out: mut<Writer>, row: CatchError): void {

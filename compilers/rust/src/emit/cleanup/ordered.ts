@@ -18,15 +18,22 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
     const remember = frame.rememberFailure;
     frame.begin();
     const empty = frame.end();
-    if (failure !== null) frame.begin();
+    const combined = failure !== null && start.index + 1 < rowCount(order.ends);
+    let failed = empty;
+    if (failure !== null) {
+        frame.begin();
+        depart(frame, page, failure);
+        failed = frame.end();
+    }
+    if (combined) frame.begin();
     for (let i: uint32 = start.index; i < rowCount(order.ends); i += 1) {
         const action = rowAt(order.ends, i);
         const guard = action.condition;
         const test = guard === null ? null : sampled(frame, guard);
         if (test !== null) frame.begin();
         applyChanges(frame, action.before);
-        frame.selectedFailure = action.fails ? empty : null;
-        frame.rememberFailure = action.fails;
+        frame.selectedFailure = action.fails ? (combined ? empty : failed) : null;
+        frame.rememberFailure = combined && action.fails;
         writeEnd(frame, page, action.work, action.site);
         if (test !== null) {
             const yes = frame.end();
@@ -35,11 +42,8 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
     }
     frame.selectedFailure = before;
     frame.rememberFailure = remember;
-    if (failure !== null) {
+    if (combined) {
         const ends = frame.end();
-        frame.begin();
-        depart(frame, page, failure);
-        const failed = frame.end();
         frame.statement(new Endings(ends, failed));
     }
 }

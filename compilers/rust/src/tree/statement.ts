@@ -473,7 +473,9 @@ export class Pause implements ImplicitlyCopyable {
     readonly target: uint32;
     readonly number: uint32;
     readonly failure: boolean;
-    constructor(target: uint32, number: uint32, failure: boolean) {
+    readonly payload: Id<Binding> | null;
+    constructor(target: uint32, number: uint32, failure: boolean, payload: Id<Binding> | null) {
+        this.payload = payload;
         this.target = target;
         this.number = number;
         this.failure = failure;
@@ -484,7 +486,9 @@ export class Resume implements ImplicitlyCopyable {
     readonly number: uint32;
     readonly body: Block;
     readonly error: boolean;
-    constructor(number: uint32, body: Block, error: boolean) {
+    readonly payload: Id<Binding> | null;
+    constructor(number: uint32, body: Block, error: boolean, payload: Id<Binding> | null) {
+        this.payload = payload;
         this.number = number;
         this.body = body;
         this.error = error;
@@ -504,7 +508,9 @@ export class Finalized implements ImplicitlyCopyable {
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;
-    constructor(label: uint32, body: Block, finalizer: Block) {
+    readonly carries: boolean;
+    constructor(label: uint32, body: Block, finalizer: Block, carries: boolean) {
+        this.carries = carries;
         this.label = label;
         this.body = body;
         this.finalizer = finalizer;

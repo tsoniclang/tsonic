@@ -57,6 +57,7 @@ import { arithmetic, checked } from "../values/number.js";
 import { finishScope } from "../cleanup/entries.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { suspend } from "../suspension/resume.js";
+import { save } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { request, deliver, close } from "./iteration.js";
 import { depart } from "./exits.js";
@@ -228,7 +229,8 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
 function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Update<Use>): void {
     const place = operand(frame, page, node.place);
     point(frame, page, node.old);
-    const old = place;
+    const saved = node.saved;
+    const old = saved === null ? place : save(frame, saved, place);
     const right = operand(frame, page, node.right);
     const event = eventAt(page.body, node.compute);
     const op = arithmetic(node.operation);
@@ -373,7 +375,8 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     protectedBody(frame, page, node);
     const body = frame.end();
     const cleanup = block(frame, page, finalizer);
-    frame.statement(new Finalized(finalizer.position, body, cleanup));
+    const carries = frame.carrying.lookup(finalizer.position, 0) !== null;
+    frame.statement(new Finalized(finalizer.position, body, cleanup, carries));
     let routes = new IdList<Statement>();
     for (let i: uint32 = start; i < frame.routes.count(); i += 1) {
         if (frame.routeLabels.at(i) === finalizer.position) routes.append(frame.routes.at(i));
@@ -517,5 +520,7 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     frame.statement(new Local(new Parameter(name, type)));
     const body = block(frame, page, node.body);
     const caught = block(frame, page, handler.body);
-    frame.statement(new Handled(name, body, caught, true));
+    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(node.body).kind;
+    const completes = !is<Sequence>(kind) || eventAt(page.body, kind.fallthrough).reachable;
+    frame.statement(new Handled(name, body, caught, completes));
 }

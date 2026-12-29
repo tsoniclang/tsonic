@@ -2,7 +2,16 @@ import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { FieldPath, SavedIndex, ArmPath, Deref, Lend, CopyValue } from "@program/targets/control/events";
+import {
+    SelectOnly,
+    Immediate,
+    FieldPath,
+    SavedIndex,
+    ArmPath,
+    Deref,
+    Lend,
+    CopyValue,
+} from "@program/targets/control/events";
 import { Address, Cloned, Element, Field, Global, Load } from "../../tree/expression.js";
 import { Hold } from "../../tree/statement.js";
 import { fieldPath } from "../../layout/packed.js";
@@ -12,7 +21,7 @@ import { ArmSource, selectArm, common } from "../values/arm.js";
 import { eventAt } from "../frame/events.js";
 import { applyChanges } from "../cleanup/ends.js";
 
-import type { mut } from "@platform/core";
+import type { borrow, mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { Location, Use } from "@program/targets/control/events";
@@ -76,29 +85,32 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     applyChanges(frame, observation.changes);
-    const place = use.place;
-    if (place !== null && use.mode.mutable()) {
+    const place: borrow<Location | null> = use.place;
+    if (place !== null && (is<SelectOnly>(use.access) || use.mode.mutable())) {
         const root = place.root;
         if (is<BindingRef>(root)) {
             const name = frame.name(root);
-            if (!frame.tree.reference(name)) frame.tree.place(name, true, false);
+            frame.tree.markWrite(name);
+            if (rowCount(place.path) === 0 && is<SelectOnly>(use.access) && frame.tree.reference(name))
+                return frame.tree.dereference(value);
         }
     }
     if (is<Lend>(use.access)) {
-        if (use.activation !== null || frame.tree.isReference(value)) return value;
+        if (!is<Immediate>(use.activation) || frame.tree.isReference(value)) return value;
         const type = page.body.expression(use.expression).type;
         if (!pointer(page.program, type, use.mode, page.layout)) return value;
         return frame.expression(new Address(value, use.mode.mutable(), false));
     }
+    const observed = frame.tree.isReference(value) && is<CopyValue>(use.access) ? frame.tree.dereference(value) : value;
     if (
         is<CopyValue>(use.access) &&
         !use.last &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
         use.place !== null
     ) {
-        return frame.expression(new Cloned(value));
+        return frame.expression(new Cloned(observed));
     }
-    return value;
+    return observed;
 }
 
 export function save(frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
