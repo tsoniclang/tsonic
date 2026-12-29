@@ -22,7 +22,6 @@ const support = `${frames}
 from std.ffi import external_call
 from std.memory import bitcast
 from tsonic_runtime.frame import Task, StepFrame, CloseFrame, pollframe, endframe, taketask
-from native.loop import Executor
 from tsonic_runtime.place import Planned
 
 
@@ -33,31 +32,34 @@ def finish[E: AnyType, //, T: Movable](
     var root = task^.takeover(executor, close)
     try:
         while not pollframe(root, executor, step):
-            if not stepCase(True):
-                raise Failure("unresolved test suspension", "join")
+            comptime if E == Executor:
+                if not stepCase(True, rebind[Executor](executor)):
+                    raise Failure("unresolved test suspension", "join")
+            else:
+                abort("a task with no executor suspended")
     except failure:
         endframe(root, executor, close)
         raise failure^
     return taketask[T](root, executor, close)
 
 
-def drainFrames():
+def drainFrames(executor: Executor):
     try:
-        while stepCase(False):
+        while stepCase(False, executor):
             pass
     except failure:
         thrown(failure)
     var ticket = lastTicket()
     while ticket:
         try:
-            stopFrame(ticket.take())
+            stopFrame(ticket.take(), executor)
         except failure:
             thrown(failure)
         ticket = lastTicket()
 
 
 def retire(mut executor: Executor):
-    drainFrames()
+    drainFrames(executor)
     try:
         executor.close()
     except failure:
@@ -366,9 +368,17 @@ function writeCall({ files, exports }, folder, row, position, shared) {
               "    except failure:\n        thrown(failure)\n"
             : lines.map(line => "    " + line + "\n").join("");
     const external = shared && owned;
+    const boundary = files.find(file => file.path === "tsonic_program/boundary.mojo");
+    const saved = boundary?.text.includes("def releaseSaved(");
+    const release = boundary ? "reset_boundary_" + position : null;
+    const cleanup = saved ? "release_saved_" + position : null;
     return {
         executor: external,
+        release,
+        cleanup,
         head:
+            (release ? "from " + folder + ".boundary import notes as " + release + "\n" : "") +
+            (cleanup ? "from " + folder + ".boundary import releaseSaved as " + cleanup + "\n" : "") +
             inputs.map(input => input.head ?? "").join("") +
             "from " +
             placed(module, folder) +
@@ -484,6 +494,15 @@ function together(rows) {
             at = last;
         } else {
             result += "    " + row.line;
+        }
+        if (row.cleanup) {
+            result +=
+                "        try:\n            " +
+                row.cleanup +
+                "()\n        except failure:\n            thrown(failure)\n";
+        }
+        if (row.release) {
+            result += "        _ = " + row.release + "()\n";
         }
         result += "        left(open)\n";
     }

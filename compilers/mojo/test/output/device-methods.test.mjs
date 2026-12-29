@@ -109,7 +109,7 @@ export function choose<T extends uint32 | int32>(self: Lane, value: T, site: uin
         ["observe", "", "observe"],
     ]) {
         api.linkFunction(options, "test#" + name, "gpu_test", owner, member);
-        api.linkNeeds(options, false, false, "");
+        api.linkNeeds(options, false);
     }
     const { project: output, diagnostic } = emit(project, options);
     assert.ok(output, JSON.stringify(diagnostic));

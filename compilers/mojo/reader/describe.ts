@@ -8,7 +8,7 @@ import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf }
 import { find, Installation } from "./find";
 import { Omission, wholeNumbers } from "./forms";
 import { freeName, functionId, has, modulePath } from "./homes";
-import { Before, CallbackLink, HandleLink, NativeLink, Requirement } from "./links";
+import { CallbackLink, HandleLink, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
 import { SourceHandle, sourceHandle, sourceMember } from "./structures";
 import { typeText } from "./signatures";
@@ -451,7 +451,7 @@ function handleOf(home: DocModule, name: string, methods: boolean): borrow<DocSt
 }
 
 function linked(id: string, module: string, row: DocFunction, owner: string, overload: Overload): NativeLink {
-    let link = new NativeLink(id, module, owner, row, new Before(0, false, ""));
+    let link = new NativeLink(id, module, owner, row);
     if (overload.resultKind) {
         link.required.push(new Requirement(row.inputs.len(), [], "DType", 0));
     }
@@ -792,7 +792,7 @@ function boundedFunction(
     const overload = new Overload(text, form, [], [], false);
     let described = new DescribedFunction(home.path, row, overload, "", false);
     described.boundary = form;
-    let link = new NativeLink(described.id, home.path, "", row, new Before(0, false, ""));
+    let link = new NativeLink(described.id, home.path, "", row);
     link.boundary = form;
     link.conversions.push("");
     link.conversions.push("");

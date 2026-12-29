@@ -62,22 +62,6 @@ export function conversionOf(name: string): uint32 {
     throw new Error("Unknown conversion");
 }
 
-// What a call needs beside the inputs of the program.
-export class Needs implements ImplicitlyCopyable {
-    readonly raises: boolean;
-    readonly looped: boolean;
-    // The struct of its module with what stays between two calls.
-    readonly state: string | null;
-
-    constructor(raises: boolean, looped: boolean, state: string | null) {
-        this.raises = raises;
-        this.looped = looped;
-        this.state = state;
-    }
-}
-
-const nothing = new Needs(false, false, null);
-
 // The function of Mojo behind a function without a body. `module` is a path of names with points between them.
 export class FunctionLink implements ImplicitlyCopyable {
     readonly module: string;
@@ -87,25 +71,25 @@ export class FunctionLink implements ImplicitlyCopyable {
     readonly name: string;
     // The position of the conversion of its first input. That of the result is the last one.
     readonly conversions: uint32;
-    readonly needs: Needs;
+    readonly raises: boolean;
 
-    constructor(module: string, owner: string | null, name: string, conversions: uint32, needs: Needs) {
+    constructor(module: string, owner: string | null, name: string, conversions: uint32, raises: boolean) {
         this.module = module;
         this.owner = owner;
         this.name = name;
         this.conversions = conversions;
-        this.needs = needs;
+        this.raises = raises;
     }
 }
 
 // A checked operation has no companion file, native parameter list or conversions.
 export class RuntimeLink implements ImplicitlyCopyable {
     readonly role: RuntimeRole;
-    readonly needs: Needs;
+    readonly raises: boolean;
 
-    constructor(role: RuntimeRole, needs: Needs) {
+    constructor(role: RuntimeRole, raises: boolean) {
         this.role = role;
-        this.needs = needs;
+        this.raises = raises;
     }
 }
 
@@ -119,11 +103,8 @@ export class ArchiveLink implements ImplicitlyCopyable {
 }
 
 function operation(role: RuntimeRole): RuntimeLink | null {
-    if (roleTaskSuspend.same(role) || roleTaskBackground.same(role)) {
-        return new RuntimeLink(role, new Needs(true, true, null));
-    }
-    if (roleFailureHost.same(role)) {
-        return new RuntimeLink(role, new Needs(true, false, null));
+    if (roleTaskSuspend.same(role) || roleTaskBackground.same(role) || roleFailureHost.same(role)) {
+        return new RuntimeLink(role, true);
     }
     if (
         rolePointerCopyPrefix.same(role) ||
@@ -135,7 +116,7 @@ function operation(role: RuntimeRole): RuntimeLink | null {
         rolePointerWrite.same(role) ||
         rolePointerOffset.same(role)
     ) {
-        return new RuntimeLink(role, nothing);
+        return new RuntimeLink(role, false);
     }
     return null;
 }
@@ -257,7 +238,7 @@ export class SuppliedLinks {
     add(this: mut<SuppliedLinks>, id: string, module: string, owner: string | null, name: string): void {
         appendRow(this.signatures, "");
         appendRow(this.ids, id);
-        appendRow(this.rows, new FunctionLink(module, owner, name, this.conversions.count(), nothing));
+        appendRow(this.rows, new FunctionLink(module, owner, name, this.conversions.count(), false));
     }
 
     callback(this: mut<SuppliedLinks>, input: uint32, trait: TypeLink): void {
@@ -317,11 +298,11 @@ export class SuppliedLinks {
         this.conversions.append(conversion);
     }
 
-    // What a call of the last function needs beside its inputs.
-    needs(this: mut<SuppliedLinks>, needs: Needs): void {
+    // Whether the last function can raise a foreign error.
+    needs(this: mut<SuppliedLinks>, raises: boolean): void {
         const last = rowCount(this.rows) - 1;
         const row = rowAt(this.rows, last);
-        const link = new FunctionLink(row.module, row.owner, row.name, row.conversions, needs);
+        const link = new FunctionLink(row.module, row.owner, row.name, row.conversions, raises);
         replaceRow(this.rows, last, link);
     }
 
@@ -388,7 +369,6 @@ export class FunctionLinks {
     // By class of the program: the position of its struct plus one.
     private classes: Uint32Vector;
     private types: List<TypeLink>;
-    private states: TextIndex;
     edges: List<Edge>;
     private wrapped: PairIndex;
     private devices: PairIndex;
@@ -404,7 +384,6 @@ export class FunctionLinks {
         }
         this.classes = zeros(program.types.count());
         this.types = createList<TypeLink>();
-        this.states = new TextIndex(0xffff_fff0);
         this.edges = createList<Edge>();
         this.wrapped = new PairIndex();
         this.devices = new PairIndex();
@@ -415,13 +394,6 @@ export class FunctionLinks {
     add(this: mut<FunctionLinks>, id: ExternalId, link: FunctionLink | RuntimeLink | ArchiveLink): void {
         appendRow(this.rows, link);
         this.positions.replace(id.position, rowCount(this.rows));
-        if (!is<FunctionLink>(link)) {
-            return;
-        }
-        const state = link.needs.state;
-        if (state !== null) {
-            this.states.intern(concat(concat(link.module, "."), state));
-        }
     }
 
     bind(this: mut<FunctionLinks>, id: ExternalId, input: uint32, edge: Edge): boolean {
@@ -570,18 +542,18 @@ export class FunctionLinks {
     // A runtime raise already has the selected report. Only foreign errors need a translation.
     translates(id: ExternalId): boolean {
         const row = this.binding(id);
-        return is<FunctionLink>(row) && row.needs.raises;
+        return is<FunctionLink>(row) && row.raises;
     }
 
-    needs(id: ExternalId): Needs {
+    raises(id: ExternalId): boolean {
         const row = this.binding(id);
         if (is<ArchiveLink>(row)) {
-            return nothing;
+            return false;
         }
         if (is<RuntimeLink>(row)) {
-            return row.needs;
+            return row.raises;
         }
-        return row.needs;
+        return row.raises;
     }
 
     at(id: ExternalId): FunctionLink {
@@ -614,15 +586,6 @@ export class FunctionLinks {
         return rowAt(this.types, position - 1);
     }
 
-    // The number of a state among all states of the output.
-    state(module: string, name: string): uint32 {
-        const position = this.states.lookup(concat(concat(module, "."), name));
-        if (position === null) {
-            throw new Error("A state that was not found before");
-        }
-        return position;
-    }
-
     // Keep the runtime and failure requirements of the selected native entries.
     calls(): NativeCalls {
         let result = new NativeCalls(this.positions.count());
@@ -631,8 +594,7 @@ export class FunctionLinks {
             if (row === 0) {
                 continue;
             }
-            const needs = this.needs(new Id<ExternalKey>(position));
-            if (!needs.raises) {
+            if (!this.raises(new Id<ExternalKey>(position))) {
                 result.nonraising.replace(position, 1);
             }
         }
