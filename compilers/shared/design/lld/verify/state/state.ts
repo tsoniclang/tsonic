@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Loose`, `Spent`, `Left`, and how two of them are joined
+ * Owns: Occupancy, duty, prior installation and arrival comparisons for one subject and their joins
  * Excludes: Subjects
  */
 
@@ -15,7 +15,26 @@ export class State implements ImplicitlyCopyable {
 
 export type StateId = Id<State>;
 
+/** [lld] Vacant at a fresh declaration, before any successful installation. */
 export function empty(): StateId {
+    design();
+}
+/** [lld]
+ * Vacant after an earlier installation in this lifetime. Keep the
+ * absence bit and distinguish this case in the same StateId. It
+ * includes empty() for absence tests, has no occupant or duty and
+ * cannot by itself make presence uncertain. A later refill takes
+ * fresh acquisition rank. Arrival comparisons are independent.
+ */
+export function vacated(): StateId {
+    design();
+}
+/** [lld]
+ * Some incoming arm has already installed a value in this lifetime.
+ * An occupied arm, including an idle one, or vacated() suffices.
+ * The relative order of two field arrivals is never a write.
+ */
+export function priorWrite(state: StateId): boolean {
     design();
 }
 export function idle(): StateId {
@@ -37,6 +56,7 @@ export function possible(): StateId {
     design();
 }
 
+/** [lld] Union of cases. Joining two kinds of absence preserves the earlier write and remains vacant. */
 export function joined(one: StateId, two: StateId): StateId {
     design();
 }

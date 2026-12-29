@@ -39,6 +39,10 @@ export class Publication {
      * settled point. Preserve the conditional case under that same start when
      * some visits were already whole. Fieldless entry is unconditional. Neither
      * evaluation failures nor replacement starts carry that proof.
+     * For each reached write, union priorWrite of Replacement.before
+     * across its settled starts. Include trivial types and installs after
+     * failed ends. FirstStore answers only whether there is an old occupant.
+     * A move followed by a refill can have both FirstStore and a prior write.
      */
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         design();
