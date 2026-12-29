@@ -261,6 +261,7 @@ export class SlotState {
     changed: boolean;
     conditional: boolean;
     partial: boolean;
+    takesWholeCapture: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -274,6 +275,7 @@ export class SlotState {
         this.changed = false;
         this.conditional = false;
         this.partial = false;
+        this.takesWholeCapture = false;
         this.suspended = false;
         this.advance = null;
         this.escapes = false;
@@ -363,12 +365,15 @@ function storageFacts(
             counts.replace(source.position, count + 1);
         }
         const subject = use.subject;
-        if (
-            is<Id<Place>>(subject) &&
-            code.body.place(subject).steps.count !== 0 &&
-            (use.action.same(useTake) || use.action.same(useEnd))
-        ) {
-            editRow(states, source.position).partial = true;
+        if (is<Id<Place>>(subject) && code.body.place(subject).steps.count !== 0) {
+            if (use.action.same(useTake) || use.action.same(useEnd)) {
+                editRow(states, source.position).partial = true;
+            }
+        } else if (use.action.same(useTake) && use.access.owned()) {
+            const slot = code.body.slot(source);
+            if (is<CaptureSlot>(slot.role) && slot.content.owned()) {
+                editRow(states, source.position).takesWholeCapture = true;
+            }
         }
     }
     for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {

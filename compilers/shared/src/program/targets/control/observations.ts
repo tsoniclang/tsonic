@@ -45,6 +45,7 @@ import { Advance, Element, Loop, Scalar } from "../../../core/operations/control
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
+import type { ClosureKey } from "../../../core/storage/key.js";
 import {
     ArmStep,
     ElementStep,
@@ -62,7 +63,17 @@ import { readPassing } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
-import { Binding, DeclarationSite, Device, type Domain, type InputHome, Lifetime, Sharing, Storage } from "./bodies.js";
+import {
+    Binding,
+    DeclarationSite,
+    Device,
+    type Domain,
+    type InputHome,
+    Lifetime,
+    Occupancy,
+    Sharing,
+    Storage,
+} from "./bodies.js";
 import {
     type Access,
     type Activation,
@@ -434,6 +445,9 @@ export class Observations {
     }
 
     bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
+        const identity = this.selected.bodies.identity(this.number);
+        const reusable =
+            is<Id<ClosureKey>>(identity) && !this.program.callableOnce(this.program.closure(identity).type);
         let result = createList<Binding>();
         for (let i: uint32 = 0; i < this.homes.slots.count(); i += 1) {
             const slot = new Id<Slot>(this.homes.slots.at(i));
@@ -449,8 +463,7 @@ export class Observations {
                 !row.content.owned() && storage.storedLoan(node),
             );
             const lifetime = new Lifetime(
-                state.conditional,
-                state.partial,
+                new Occupancy(state.conditional, state.partial, reusable && state.takesWholeCapture),
                 state.suspended,
                 state.escapes,
                 this.selected.dispatch.directCallOnly(this.number, slot),
@@ -480,7 +493,12 @@ export class Observations {
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
             const sharing = new Sharing(true, false, false, false, false);
-            const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false, false);
+            const lifetime = new Lifetime(
+                new Occupancy(false, false, false),
+                this.code.frameRowCount() !== 0,
+                false,
+                false,
+            );
             const required = new Storage(sharing, lifetime, createList<Support>(), null, false);
             appendRow(result, new Binding(source, executor, readPassing, false, move(required)));
         }
