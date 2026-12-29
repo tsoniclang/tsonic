@@ -48,15 +48,22 @@ export function nativeHandle(program: Program, type: TypeId): boolean {
 
 // Source handles store their closed arguments without owning them on each copy.
 // Runtime primitives such as pointers keep their own layout.
+export function storedSlot(program: Program, type: TypeId, index: uint32): boolean {
+    const storage = program.types.hiddenArgument(type, index);
+    return storage !== null && storage.present() && !storage.pending();
+}
+
 export function storedHandle(program: Program, type: TypeId): boolean {
     const row: borrow<ClassLayout | null> = program.classLayout(type);
-    return (
-        row !== null &&
-        row.form.runtime === null &&
-        program.types.argumentCount(type) !== 0 &&
-        nativeHandle(program, type) &&
-        !clrHandle(program, type)
-    );
+    if (row === null || row.form.runtime !== null || !nativeHandle(program, type) || clrHandle(program, type)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        if (storedSlot(program, type, i)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Native value declarations with a type argument and a static width

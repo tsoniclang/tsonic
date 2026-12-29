@@ -25,6 +25,7 @@ import {
     inlineCount,
     nativeHandle,
     storedHandle,
+    storedSlot,
     platformOwner,
 } from "./class.js";
 import type { Program } from "@program/rows/program";
@@ -311,7 +312,12 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
         let args: string[] = [];
         for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
             const part = elementType(shapes, program.types.argument(id, i));
-            if (part === null || part.view || (!stored && part.storage()) || part.keyword === "void") {
+            if (
+                part === null ||
+                part.view ||
+                (part.storage() && (!stored || !storedSlot(program, id, i))) ||
+                part.keyword === "void"
+            ) {
                 return null;
             }
             args.push(part.keyword);

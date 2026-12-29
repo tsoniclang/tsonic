@@ -303,13 +303,13 @@ export class TextLiteral implements ImplicitlyCopyable {
 export class TextCall {
     integerAt: uint32 | null;
     owner: string;
-    brain: boolean[];
+    formats: string[];
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
         this.integerAt = null;
         this.owner = "global::Tsonic.Runtime.Text";
-        this.brain = [];
+        this.formats = [];
         this.method = method;
         this.arguments = [];
     }

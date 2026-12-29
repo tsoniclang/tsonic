@@ -17,7 +17,7 @@ import { backedElement, wide, sequenceType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import type { Type } from "../tree/type.js";
-import { storedHandle } from "../layout/class.js";
+import { storedHandle, storedSlot } from "../layout/class.js";
 import { resultType } from "../layout/loan.js";
 
 // The frontend checks the declared bounds. Descriptor storage needs
@@ -130,7 +130,7 @@ export function storedArgument(program: Program, owner: TypeId | null, id: TypeI
         return false;
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-        if (program.types.argument(owner, i).same(id)) {
+        if (storedSlot(program, owner, i) && program.types.argument(owner, i).same(id)) {
             return true;
         }
     }
@@ -153,7 +153,7 @@ export function storedResult(program: Program, layout: mut<Layout>, row: Externa
         }
         if (output.address) {
             part.conversion = "ReceiverLoan";
-        } else if (!item.scalar) {
+        } else if (!item.scalar && !output.borrowed) {
             return null;
         }
     }

@@ -6,6 +6,12 @@ import { printRuntime } from "./runtime/operations.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
+    if (input.conversion === "Transfer") {
+        return name + ".Take()";
+    }
+    if (input.conversion === "Descriptor") {
+        return name;
+    }
     if (input.conversion === "ClrScalar") {
         return `checked((${input.spelling})${name})`;
     }
@@ -35,12 +41,6 @@ export function converted(input: Transport, name: string): string {
     }
     if (input.type.keyword === "global::Tsonic.Runtime.BFloat") {
         return `(float)(double)${name}`;
-    }
-    if (input.conversion === "Transfer") {
-        return name + ".Take()";
-    }
-    if (input.conversion === "Descriptor") {
-        return name;
     }
     const keyword = input.scalar.keyword;
     if (input.conversion === "Inline") {
@@ -100,6 +100,9 @@ export function converted(input: Transport, name: string): string {
 }
 
 export function returned(output: Transport, call: string): string {
+    if (output.conversion === "ReceiverLoan" || output.conversion === "Descriptor") {
+        return call;
+    }
     if (output.conversion === "ClrScalar") {
         return `checked((${output.scalar.keyword})${call})`;
     }
@@ -123,9 +126,6 @@ export function returned(output: Transport, call: string): string {
     }
     if (output.type.keyword === "global::Tsonic.Runtime.BFloat") {
         return `global::Tsonic.Runtime.SmallFloat.ToBFloat((double)${call})`;
-    }
-    if (output.conversion === "ReceiverLoan" || output.conversion === "Descriptor") {
-        return call;
     }
     if (output.conversion === "Range") {
         return `${typeName(output.type)}.Restore(${call})`;

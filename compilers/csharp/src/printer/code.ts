@@ -403,11 +403,9 @@ function runtimeExpression(symbols: Symbols, call: TextCall, site: string): stri
     for (let i: uint32 = 0; i < call.arguments.len(); i += 1) {
         const text = operand(symbols, call.arguments[i]);
         if (call.method === "Concat") {
-            parts.push(
-                call.brain[i]
-                    ? `${symbols.support("Text")}.Part.Brain((${text}).Bits)`
-                    : `${symbols.support("Text")}.Part.Of(${text})`,
-            );
+            const format = call.formats[i];
+            const input = format === "Brain" ? `(${text}).Bits` : text;
+            parts.push(`${symbols.support("Text")}.Part.${format}(${input})`);
         } else {
             parts.push(text);
         }

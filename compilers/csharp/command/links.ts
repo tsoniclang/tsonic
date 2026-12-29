@@ -104,6 +104,9 @@ export function publish(modules: Library[], pointer: SourceType, answer: mut<Ans
     let published = new Set<string>();
     for (const lib of modules) {
         answer.module(assemblyInstance, lib.module, lib.module, lib.content);
+        for (const binding of lib.bindings) {
+            answer.binding(binding.id, binding.owner, binding.name, binding.form, binding.arity);
+        }
         pointerType(lib, pointer, answer);
         for (const row of lib.references) {
             if (row.type) {

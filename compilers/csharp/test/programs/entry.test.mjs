@@ -162,3 +162,15 @@ export function main(): void {
 `),
     );
 });
+
+test("text joins preserve the scalar kind across constants and arguments", () => {
+    succeeds(
+        compile(`function format(c: char, n: uint32): string {
+    return \`\${char(98)}\${c}\${n}\`;
+}
+export function main(): void {
+    if (format(char(0x1F332), 98) !== "b🌲98") { throw new Error("character"); }
+}
+`),
+    );
+});

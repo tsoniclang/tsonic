@@ -286,7 +286,7 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
     }
 }
 
-function requireStaticUse(source: Assembly, method: uint32, name: string): void {
+export function requireStaticUse(source: Assembly, method: uint32, name: string): void {
     if ((source.doc.get(6, method, 2) & 2048) !== 0 && name.startsWith("op_")) {
         throw new Error("CLR operator " + name + " cannot be called as a C# method");
     }
@@ -336,7 +336,6 @@ export function methodItem(
 ): Item {
     const source: borrow<Assembly> = scope.source;
     const name = source.doc.text(6, method, 3);
-    requireStaticUse(source, method, name);
     let item = new Item(new Link(source.id, owner, name, method));
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";
@@ -344,12 +343,8 @@ export function methodItem(
     item.link.defaults = defaults;
     item.rank = defaults === 0 ? 0 : 2;
     const generic = genericParameters(source, method, sig.generic);
-    let native: string[] = [];
-    for (let i: uint32 = 0; i < sig.inputs.len(); i += 1) {
-        native.push(sig.inputs[i].native());
-        if (i < sig.inputs.len() - defaults) {
-            params.add(item, scope, sig.inputs[i], i);
-        }
+    for (let i: uint32 = 0; i < sig.inputs.len() - defaults; i += 1) {
+        params.add(item, scope, sig.inputs[i], i);
     }
     const row = parameter(source.doc, method, 0);
     if (callback(sig.result)) {
@@ -363,7 +358,7 @@ export function methodItem(
             item.facts.push(new Fact("type", i, "takes", "any", ""));
         }
     }
-    item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
+    item.link.signature = sig.native();
     item.id += `:${item.link.signature}:${defaults}`;
     if (params.objectInput) {
         item.id += ":object-handle";

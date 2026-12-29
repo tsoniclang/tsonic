@@ -4,7 +4,7 @@ import { Spellings } from "./packages/identity";
 import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly, Stamp } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
-import { Item } from "./links";
+import { Item, Link, SourceBinding } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
 import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
@@ -38,6 +38,7 @@ export class Library {
     readonly module: string;
     content: string;
     items: Item[];
+    bindings: SourceBinding[];
     omissions: Omission[];
     references: Item[];
     private known: Set<string>;
@@ -47,6 +48,7 @@ export class Library {
         this.module = module;
         this.content = "";
         this.items = [];
+        this.bindings = [];
         this.omissions = [];
         this.references = [];
         this.known = new Set<string>();
@@ -75,6 +77,12 @@ export class Library {
         if (!inherited) {
             this.items.push(head(source, path, scope.names));
             this.known.insert(path);
+        }
+        const project = source.project && !dependency && !inherited;
+        if (project) {
+            const name = scope.names.name(path);
+            const link = new Link(source.id, path, "", 0);
+            this.bindings.push(new SourceBinding(null, name, "class", 0, move(link)));
         }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
@@ -111,7 +119,13 @@ export class Library {
             if (!selected(names, name)) {
                 continue;
             }
-            group.read(scope, path, i);
+            group.read(scope, path, i, project);
+        }
+        while (group.bindings.len() > 0) {
+            const binding = group.bindings.pop();
+            if (binding !== null && !group.ambiguous.contains(binding.link.name)) {
+                this.bindings.push(move(binding));
+            }
         }
         if (!dependency && !inherited && valueType(source.doc, row) && base(source.doc, row) !== "System.Enum") {
             group.defaultConstructor(source, path);

@@ -1,10 +1,10 @@
 import { Scope } from "./find";
 import { Assembly } from "./packages/assemblies";
 import { Signature, Type } from "./packages/signatures";
-import { Item, Link } from "./links";
+import { Item, Link, SourceBinding } from "./links";
 import { scalar } from "./forms";
 import { Omission } from "./reasons";
-import { parameter, methodItem, optional, variadic, Parameters } from "./signatures";
+import { parameter, methodItem, requireStaticUse, optional, variadic, Parameters } from "./signatures";
 
 function objectInput(sig: Signature, omitted: uint32): boolean {
     let found = false;
@@ -23,11 +23,17 @@ function objectInput(sig: Signature, omitted: uint32): boolean {
 
 export class Group {
     items: Item[];
+    bindings: SourceBinding[];
+    private seen: Set<string>;
+    ambiguous: Set<string>;
     omissions: Omission[];
     private keys: Map<string, uint32>;
     constructor() {
         this.keys = new Map<string, uint32>();
         this.items = [];
+        this.bindings = [];
+        this.seen = new Set<string>();
+        this.ambiguous = new Set<string>();
         this.omissions = [];
     }
 
@@ -81,11 +87,32 @@ export class Group {
         this.items = move(kept);
     }
 
-    read(this: mut<Group>, scope: Scope, owner: string, method: uint32): void {
+    private bind(this: mut<Group>, scope: Scope, path: string, method: uint32, name: string, sig: Signature): void {
+        const source: borrow<Assembly> = scope.source;
+        const constructor = name === ".ctor";
+        const instance = !constructor && (sig.convention & 32) !== 0;
+        const form = constructor ? "constructor" : instance ? "method" : "static";
+        let link = new Link(source.id, path, name, method);
+        link.signature = sig.native();
+        link.instance = instance;
+        link.raw =
+            source.raw || source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute");
+        const exported = constructor ? "constructor" : name;
+        this.bindings.push(new SourceBinding(scope.names.name(path), exported, form, sig.inputs.len(), move(link)));
+    }
+
+    read(this: mut<Group>, scope: Scope, owner: string, method: uint32, project: boolean): void {
         const source: borrow<Assembly> = scope.source;
         const name = source.doc.text(6, method, 3);
+        if (project && !this.seen.insert(name)) {
+            this.ambiguous.insert(name);
+        }
         try {
+            requireStaticUse(source, method, name);
             const sig = new Signature(source.doc, method);
+            if (project && (name === ".ctor" || (source.doc.get(6, method, 2) & 2048) === 0)) {
+                this.bind(scope, owner, method, name, sig);
+            }
             const count = optional(source, method, sig.inputs.len());
             const params = variadic(source, method, sig);
             for (let n: uint32 = 0; n <= count; n += 1) {

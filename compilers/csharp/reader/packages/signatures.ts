@@ -125,6 +125,14 @@ export class Signature {
     readonly generic: uint32;
     readonly result: Type;
     inputs: Type[];
+    native(): string {
+        let parameters: string[] = [];
+        for (const input of this.inputs) {
+            parameters.push(input.native());
+        }
+        return `${this.convention}/${this.generic}(${parameters.join(",")}):${this.result.native()}`;
+    }
+
     constructor(doc: Document, method: uint32) {
         let cursor = doc.blob(doc.get(6, method, 4));
         this.convention = cursor.take();

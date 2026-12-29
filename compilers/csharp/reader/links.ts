@@ -1,5 +1,24 @@
 import type { ConditionEvidence } from "@source/conditions";
 
+// A source export can be described without projecting its CLR signature
+// into an ordinary source declaration. Keep the defining metadata token.
+export class SourceBinding {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly form: string;
+    readonly arity: uint32;
+    readonly link: Link;
+    constructor(owner: string | null, name: string, form: string, arity: uint32, link: owned<Link>) {
+        this.id = link.bindingId();
+        this.owner = owner;
+        this.name = name;
+        this.form = form;
+        this.arity = arity;
+        this.link = move(link);
+    }
+}
+
 export class Fact {
     readonly subject: string;
     readonly position: uint32;
@@ -33,6 +52,10 @@ export class Link {
     exclusive: boolean;
     raw: boolean;
     defaults: uint32;
+    bindingId(): string {
+        const suffix = this.method === 0 ? "" : `#${this.method}`;
+        return `${this.assembly}::${this.owner}::binding${suffix}`;
+    }
     constructor(assembly: string, owner: string, name: string, method: uint32) {
         this.assembly = assembly;
         this.owner = owner;

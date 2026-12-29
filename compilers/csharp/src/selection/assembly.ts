@@ -472,6 +472,81 @@ function inputsOf(
     return true;
 }
 
+// Stored parameters keep their closed physical representation, including
+// function bindings and non-CLR records. Match all positions together so
+// equal arguments at different generic indices remain interchangeable.
+function storageName(program: Program, type: TypeId, owner: TypeId, home: Name, args: Name[]): string | null {
+    if (type.same(owner)) {
+        return home.signature;
+    }
+    for (let i: uint32 = 0; i < args.len(); i += 1) {
+        if (type.same(program.types.argument(owner, i))) {
+            return args[i].signature;
+        }
+    }
+    const scalar = transport(program, type);
+    if (scalar === null) {
+        return null;
+    }
+    return metadata(scalar);
+}
+
+export function storageMatches(
+    program: Program,
+    layout: mut<Layout>,
+    row: External,
+    owner: TypeId,
+    link: Supplier,
+): boolean {
+    const sig = row.signature;
+    const signature = link.signature;
+    const ctor = link.access === "constructor";
+    const declaration = program.classLayout(owner);
+    if (
+        signature === null ||
+        row.application.actuals.count !== 0 ||
+        sig.receiver !== link.instance ||
+        ctor !== row.constructs() ||
+        declaration === null
+    ) {
+        return false;
+    }
+    const key = declaration.form.external;
+    const target = key === null ? null : layout.shapes.declarations.get(key);
+    if (target === null || target !== link.owner) {
+        return false;
+    }
+    let args: Name[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+        const id = program.types.argument(owner, i);
+        const item = layout.select(program, id);
+        if (item === null) {
+            return false;
+        }
+        args.push(new Name(item.keyword, item.keyword));
+    }
+    const home = constructed(link.owner, args);
+    if (home === null) {
+        return false;
+    }
+    let inputs: string[] = [];
+    for (let i: uint32 = sig.receiver ? 1 : 0; i < sig.inputs.count; i += 1) {
+        const input = program.input(program.at(sig.inputs, i));
+        const type = storageName(program, input.type, owner, home, args);
+        if (type === null || input.content.mutable()) {
+            return false;
+        }
+        inputs.push(type);
+    }
+    const output = ctor ? "System.Void" : storageName(program, sig.result, owner, home, args);
+    if (output === null || (ctor && !sig.result.same(owner))) {
+        return false;
+    }
+    const ref = sig.content.owned() ? "" : "&";
+    const convention = ctor || sig.receiver ? "32" : "0";
+    return close(signature, [], args) === `${convention}/0(${inputs.join(",")}):${ref}${output}`;
+}
+
 export function assemblyAdapter(
     program: Program,
     layout: mut<Layout>,

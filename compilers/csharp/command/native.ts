@@ -27,11 +27,14 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
 }
 
 export function assemblySupplier(row: Item, id: string): Supplier {
-    const link: borrow<Link> = row.link;
+    return supplied(row.link, row.name, id);
+}
+
+function supplied(link: Link, exported: string, id: string): Supplier {
     const property = link.access === "read" || link.access === "write";
     const array = link.result.startsWith("array:");
     const create = link.name === ".ctor";
-    const member = property ? row.name : link.name;
+    const member = property ? exported : link.name;
     const name = create ? "" : qualified(member);
     const supported = name !== null && (array || create || link.method !== 0 || link.field !== 0);
     let supplier = new Supplier(id, name ?? "", link.assembly, link.signature, supported);
@@ -65,9 +68,38 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     return move(supplier);
 }
 
+// A method's typed offer can be absent, for example a borrowed generic
+// field. In that case its physical metadata must still match the call.
+function sourceBindings(module: Library, names: mut<OutputNames>, known: mut<Set<string>>): void {
+    if (module.bindings.len() === 0) {
+        return;
+    }
+    let projected = new Map<string, uint32>();
+    for (let i: uint32 = 0; i < module.items.len(); i += 1) {
+        const typed: borrow<Link> = module.items[i].link;
+        if (typed.method !== 0 && typed.defaults === 0 && typed.access === "method" && !module.items[i].vectors) {
+            projected.set(typed.bindingId(), i);
+        }
+    }
+    for (const binding of module.bindings) {
+        if (binding.owner === null) {
+            names.declarations.set(binding.id, binding.link.owner);
+        } else if (known.insert(binding.id)) {
+            const index = projected.get(binding.id);
+            let supplier =
+                index === null
+                    ? supplied(binding.link, binding.name, binding.id)
+                    : assemblySupplier(module.items[index], binding.id);
+            supplier.raw = binding.link.raw;
+            names.suppliers.push(move(supplier));
+        }
+    }
+}
+
 export function metadata(modules: Library[], names: mut<OutputNames>): void {
     let known = new Set<string>();
     for (const module of modules) {
+        sourceBindings(module, names, known);
         for (const row of module.items) {
             describe(row, names, known);
         }
