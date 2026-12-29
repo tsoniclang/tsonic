@@ -101,8 +101,7 @@ export function written(frame: mut<Frame>, page: Source, event: Event, signal: S
 
 function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, row: uint32 | NativeGroup): void {
     const answer = event.at(is<NativeGroup>(row) ? row.representative : row);
-    const outcome: borrow<Outcome | null> =
-        signal.bit === signalCompleted.bit ? answer.completed : signal.bit === signalYes.bit ? answer.yes : answer.no;
+    const outcome: borrow<Outcome | null> = signal.outcome(answer);
     if (outcome === null) {
         return;
     }

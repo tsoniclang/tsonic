@@ -2,13 +2,7 @@ import { Type } from "../../tree/type.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { PendingPart, Excluded } from "../../tree/expression.js";
 import { Match, MatchArm } from "../../tree/statement.js";
-import {
-    type Signal,
-    signalReplacement,
-    writtenSignal,
-    impossibleSignal,
-    nativeSignal,
-} from "@program/targets/control/bodies";
+import { type Signal, writtenSignal, impossibleSignal, nativeSignal } from "@program/targets/control/bodies";
 import { written, nativeFlow } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { type borrow } from "@platform/core";
@@ -480,7 +474,7 @@ export function splitSignal(
         const selected = event.at(group.representative);
         frame.context = new FinalizeAt(active.body, rowAt(selected.context.waiting, 0).entry);
         frame.begin();
-        if (signal.bit === signalReplacement.bit) {
+        if (signal.replacing()) {
             const replacement = selected.replacement;
             if (replacement === null || is<Suspension>(input)) {
                 throw new Error("Missing waiting replacement");
@@ -488,7 +482,7 @@ export function splitSignal(
             entryBlock(frame, page, replacement, input);
             frame.emission.handle(event, group, signal, writtenSignal);
         } else {
-            const outcome: borrow<Outcome | null> = signal.bit === signalFailed.bit ? selected.failed : selected.closed;
+            const outcome: borrow<Outcome | null> = signal.outcome(selected);
             if (outcome === null) {
                 throw new Error("Missing waiting outcome");
             }
