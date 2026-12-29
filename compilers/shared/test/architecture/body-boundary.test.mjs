@@ -68,6 +68,8 @@ function sample(text, other = []) {
 
 test("aliases, exports, import types and literal dependencies cannot bring back proof inputs", () => {
     const illegal = [
+        'import type { OperandSources } from "@core/bodies/operands";',
+        'export type { LoopId } from "@core/storage/marks";',
         'import type { SlotId as Position } from "@core/storage/slot";',
         'export type { BlockId as Loop } from "../../shared/src/core/bodies/ways.js";',
         'type Handle=import("@core/operations/operation").OperationId;',

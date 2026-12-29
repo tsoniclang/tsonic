@@ -99,7 +99,6 @@ allow(
     `hidden resource laidOut FieldDeclaration Field ClassForm ClassLayout RecordLayout InterfaceLayout Requirement
     FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType EndKind NoEnd Storage Cleanup`,
 );
-allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
 allow(
     "core/storage/origin",
     `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
