@@ -140,6 +140,7 @@ class Parts {
     changes: Uint32Vector;
     functions: Uint32Vector;
     interfaces: Uint32Vector;
+    restricted: Uint32Vector;
 
     constructor(count: uint32) {
         this.rows = createList<TypeEdge>();
@@ -153,6 +154,7 @@ class Parts {
         this.changes = zeros(count);
         this.functions = zeros(count);
         this.interfaces = zeros(count);
+        this.restricted = zeros(count);
     }
 
     add(this: mut<Parts>, type: TypeId, edge: TypeEdge): void {
@@ -207,6 +209,9 @@ class Parts {
         if (fields !== null) {
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field = program.field(program.at(fields, i));
+                if (field.restricted) {
+                    this.restricted.replace(type.position, 1);
+                }
                 this.add(type, new TypeEdge(new FieldPart(i), field.type, field.content, true, false));
             }
         }
@@ -295,6 +300,7 @@ class Parts {
         this.named.spread(this.changes);
         this.owned.spread(this.functions);
         this.owned.spread(this.interfaces);
+        this.owned.spread(this.restricted);
     }
 }
 
@@ -319,6 +325,7 @@ class Duties {
     finish: Uint32Vector;
     visible: Uint32Vector;
     hooks: Uint32Vector;
+    explicit: Uint32Vector;
     failures: Uint32Vector;
 
     constructor(program: Program, parts: Parts) {
@@ -327,6 +334,7 @@ class Duties {
         this.finish = zeros(count);
         this.visible = zeros(count);
         this.hooks = zeros(count);
+        this.explicit = zeros(count);
         this.failures = zeros(count);
         let empty = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -356,6 +364,7 @@ class Duties {
                 continue;
             }
             this.visible.replace(i, 1);
+            this.explicit.replace(i, 1);
             if (program.instance(hook).code.effect().same(neverFails)) {
                 continue;
             }
@@ -374,6 +383,7 @@ class Duties {
         }
         // A block owns its storage, but its implicit release has no live slots.
         // The explicit End call selects the element release at the point of removal.
+        parts.owned.spread(this.explicit);
         parts.owned.spreadExcept(this.finish, empty);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
@@ -430,6 +440,12 @@ export class TypeContents {
     }
     interfaces(type: TypeId): boolean {
         return this.found.interfaces.at(type.position) !== 0;
+    }
+    hasRestrictedField(type: TypeId): boolean {
+        return this.found.restricted.at(type.position) !== 0;
+    }
+    hasExplicitHook(type: TypeId): boolean {
+        return this.duties.explicit.at(type.position) !== 0;
     }
     directDuty(type: TypeId): boolean {
         return this.duties.direct.at(type.position) !== 0;
