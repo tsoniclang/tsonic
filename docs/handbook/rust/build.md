@@ -22,8 +22,8 @@ use `build-essential`. On macOS use the Xcode command line tools.
 The Mac host reported by `rustc -vV` should be `aarch64-apple-darwin`.
 Check the [library requirements](libraries.md#native-dependencies) for any native dependencies.
 
-To read imported crate types Tsonic needs Cargo and `rustdoc` from
-the selected toolchain. For standard library imports, install the
+Both `check` and `build` require Cargo and `rustc`. Reading imported
+crates also needs `rustdoc` from the selected toolchain. For standard library imports, install the
 matching sources with `rustup component add rust-src`. The reader can
 also use matching `rust-docs-json` for the host when available.
 
@@ -72,11 +72,15 @@ binary you can set `panic = "abort"` under `[profile.release]` in the
 root manifest. A Rust panic will then end the process without unwinding.
 Ordinary Tsonic failures still use the generated error path.
 
-Add the runtime from the installed backend. Use the same runtime path
-for [native libraries](libraries.md).
+Add the runtime and the platform package from the npm installation.
+Generated Rust calls `libc` directly, so the application needs its own
+dependency on that crate. Use the same runtime path for
+[native libraries](libraries.md).
 
 ```sh
 cargo add --path node_modules/@tsonic/rust/runtime
+cargo add --path node_modules/@tsonic/platform-rust
+cargo add libc@0.2
 cargo fetch
 ```
 

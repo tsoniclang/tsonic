@@ -475,3 +475,135 @@ When no call or end requires an executor, no hidden parameter is necessary. Ther
 host loop, implicit current owner or alternative scheduling route. Process entry converts only the
 checked launch result to exit status. Tests own their native waits and drive the checked test frame.
 Keep traversal as the direct sequence protocol.
+
+## 17. Callable and concurrent owners
+
+This table completes the 1,852 openings measured in
+[part 3 §15](03-loans-and-releases.md#15-removing-raw-operations-from-ordinary-output).
+It accounts for 468. A change of signature removes the raw obligation
+from all its ordinary callers, including installations and cleanup.
+Keep library code, generated callers and runtime support under their
+own respective owners.
+
+| Current use | Blocks | Safe form or decision |
+| --- | ---: | --- |
+| Guard construction, dereference and mutable dereference | 166 | The granted guard owns the lock interval. Reborrow through the guard for the selected field. |
+| Mutex lock | 64 | Borrow the actual mutex. Return the typed guard tied to that borrow, preserving the selected failure and contention semantics. |
+| Local and atomic shared handles | 89 | Borrow from the live strong handle. Carry that borrow through results. Upgrade a weak right only at the selected operation. |
+| Function construction, environment, invocation | 44 | Use the typed cases below for ten constructions, nine capture accesses (one feeds a handle dereference) and twenty-five invocations. |
+| Allocation header, value, take and release | 92 | Preserve the separate header and payload lifetimes. Decide the exact allocation requirements below. |
+| Process or executor reservation and publication | 12 | Six typed reservations and six consuming publications. Bind the payload type and owner at reservation. |
+| Native lock leave | 1 | End the actual guard once at the prescribed release. |
+
+### Lowering and lifetime
+
+1. Use [part 4 §6](04-functions.md#6-function-values) for the whole
+   callable signature. A function without an environment uses a safe
+   `fn`. Pass a local closure with its actual lifetime and capture modes.
+   A stored callable owns its typed environment. Use an enum for closed
+   alternatives, or a typed trait object for the declared open interface.
+   The invocation takes the selected shared, exclusive or consuming
+   receiver. The environment and call function cannot be substituted
+   independently. Move prepared captures exactly once. Preserve both
+   the uncalled end and the body end under §16. A recursive group uses
+   the same owned walk as part 3. No erased environment pointer, unsafe
+   function type, raw end callback or independent release stack remains.
+2. Keep a movable pending handle separate from the pinned future. Use
+   `Box::pin` for an escaping future, a local pin for the proven local
+   interval and `Pin::as_mut` when polling. Keep suspended locals in
+   their owning future or in a typed frame. For a delayed place retain
+   the saved selection and backing from part 3. Do not introduce an
+   independent reference into the same movable frame. Deliver a pending
+   item by taking its typed slot. Keep the guarded take, wake withdrawal,
+   child close and failure precedence of §§6 and 15 on every route.
+3. For an ordinary mutex the standard guard travels with the protected
+   data. Transfer it through a condition wait and recover the guard on
+   return. Preserve the library's failure result and reentry policy.
+   Project the protected field through that guard. Do not store an
+   erased guard with an invented lifetime in the lock. A guard local
+   to one thread cannot become the wake right or cross a thread handoff.
+   When a guard has an external owner, tie it to that owner's actual
+   lifetime. When the handle owns its own backing, first try a scoped
+   borrow or the checked owner plus a saved selection. Preserve a lock
+   required across a wait. Dropping it and locking again changes the
+   observable exclusion interval.
+4. Use native `Rc`, `Arc` and their weak or unique operations only
+   where the library contract permits those representations. Keep the
+   library's allocation identity, count behavior, final strong end,
+   weak lifetime and observable allocation failure. A native
+   `try_unwrap` is suitable only for a proven last strong transfer with
+   the same semantics. Do not add a second counter to implement an
+   existing one. Require actual `Send` and `Sync` at the handoff for
+   the concrete fields, trait object and result. The only part sent for
+   a local task is its wake right. Derive bounds from storage. Remove
+   unconditional and conditional unsafe marker implementations.
+5. Keep an owner's registration as a typed occupied or vacant entry
+   through all transitions. Publish consumes the corresponding live
+   reservation. On refusal, release the unpublished owner once. A
+   duplicate or stale ticket cannot take a later occupant. An erased
+   process slot can use a checked type identity for an owned static
+   value. Keep nonstatic or thread-local payloads under their actual
+   owner. Never cast the same integer key to an unchecked payload type.
+
+### Cases to return to core
+
+The 92 allocation operations are 19 header reads, 25 payload reads,
+24 takes and 24 final releases. A copied address alone gives Rust no
+proof of either lifetime. If the required representation keeps a
+separately managed header live after taking the payload, give core one
+specific case per needed operation with the count transition, remaining
+loans, allocator and failure path. A copied identity is never an
+independent right to take or free. A reservation whose ABI must store a
+type-erased address needs a separate proof for publication and retirement.
+A lock that must retain a guard borrowing its own movable owner needs a
+concrete lifetime decision if a scoped safe representation cannot keep
+the full interval. Show which source observation rules out the safe
+alternative. Refer any remaining claim for a marker implementation to
+core with the concrete type and thread invariant. No new exception is
+granted here. Continue to admit the source operation. Never add a
+blanket implementation or a safe entry accepting unproved identities.
+
+### Order and completion
+
+Apply the changes by responsibility in one implementation batch.
+
+1. Select the place, backing, lifetime, storage and callable forms
+   first. Change definitions and users together. Retire the printer's
+   broad unsafe flags for ordinary expressions, declarations and calls.
+2. Finish construction, replacement and release with the same forms.
+   Replace the erased recursive walk and callback storage. Then carry
+   the typed owners through suspension, invocation, close and transfer.
+3. Resolve the storage and native cases with the proof owner. Isolate
+   only the individually approved instructions as siblings. Every safe
+   generated and runtime tree starts with `#![forbid(unsafe_code)]`.
+   A wholly safe crate starts there too. Keep the permanent approvals
+   and the open inventory separate.
+4. Check the entire batch. In the reference output also account for 167
+   unsafe function occurrences (145 direct, seven closure bodies,
+   seven function types and eight release steps) and 21 unsafe impls
+   (eight steps, eight Send and five Sync). These are additional syntax
+   forms, not extra blocks. Check raw types and address expressions even
+   if the lint would allow them. In the same program the starting counts
+   are 1,092 const and 425 mutable pointer types and 594 const and 352
+   mutable raw borrows.
+
+The source inventory at this measurement has 312 open lines. Account
+for each line once. Runtime owns 193 (function 63, steps 52, space 19,
+slice 18, place 14, block 12, machine 12 and releases 3). The writer
+owns 65 (44 place, release and representation lines and 21 in routine,
+driver, frame, module and types). The reader packages own 22 (memory
+8 and pointers 14). Test fixtures and assertions own 32, including 16
+in the native callback fixture. Replace assertions for superseded forms
+with assertions on the corresponding safe form. Keep negative fixtures
+and their exact refusal. A row leaves the open list only with its use
+gone or a matching independent approval.
+
+Compile the actual safe trees including macro expansions in debug and
+release. Include the channel queue, its asynchronous, blocking and
+worker variants, atomic workers, broadcast, publication, mutex workers
+and scoped condition. Keep binding, packed and wide at zero. Exercise
+close while a grant is live, a failed installation, last-strong release
+with a surviving weak right, repeated and abandoned callbacks, and deep
+recursive release after failure. Verify order, counts, output and
+failure sites. An unlisted operation, a missing forbidden root or an
+attempt to weaken the lint fails the check.
