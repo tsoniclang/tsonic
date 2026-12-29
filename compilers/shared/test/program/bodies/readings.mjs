@@ -420,6 +420,106 @@ export function capturedAddress(api) {
     }
 }
 
+function syntheticFlags(plan, lexical, count) {
+    const regions = plan.regions.filter(region => region !== null && region.initial.length > 0);
+    assert.equal(regions.length, 1);
+    const region = regions[0];
+    assert.ok(!lexical.includes(region.scope.position));
+    assert.equal(region.initial.length, count);
+    for (const { guard, value } of region.initial) {
+        assert.deepEqual(guard.scope, region.scope);
+        assert.equal(value, false);
+        const same = bit => bit.scope.position === guard.scope.position && bit.position === guard.position;
+        assert.ok(
+            plan.entries.some(entry => entry.sample.some(same)),
+            "guard sampled before cleanup",
+        );
+        const updates = plan.entries.flatMap(entry => entry.changes).filter(change => same(change.guard));
+        assert.ok(
+            updates.some(update => update.value),
+            "guard set when the duty becomes live",
+        );
+    }
+}
+
+export function syntheticActivation(api) {
+    const suspended = `
+        import { later } from "./turn";
+        class C { n: int32; constructor() { this.n = 6; } }
+        async function w(): Task<int32> { await later(); return 1; }
+        function two(a: C, b: int32): int32 { return a.n + b; }
+        async function f(b: boolean): Task<int32> { return two(b ? new C() : new C(), await w()); }
+        export async function run(): Task<int32> {
+            const a = await f(true);
+            const b = await f(false);
+            return a + b;
+        }
+    `;
+    const task = selection(api, { library: true, source: suspended, turn: true }, "run");
+    const f = api.textBody(task, "f", null);
+    const root = api.textStatement(f, f.root).kind.value;
+    const none = api.textCleanup(f);
+    const all = api.textFullCleanup(f);
+    assert.ok(none.regions.every(region => region === null));
+    assert.ok(none.entries.every(entry => entry.changes.length === 0 && entry.sample.length === 0));
+    syntheticFlags(all, [root.scope.position], 2);
+
+    const generator = `
+        function* steps(): Sequence<int32> {
+            try { yield 1; yield 2; } finally { throw new Error("close"); }
+        }
+        function bad(): void { for (const x of steps()) { break; } }
+        function f(): void { try { bad(); } finally { throw new Error("again"); } }
+        export function run(n: int32): int32 {
+            let k: int32 = n;
+            try { try { f(); } finally { k += 10; } }
+            catch (e) { return e.message === "again" ? k + 1 : k + 2; }
+            return k;
+        }
+    `;
+    const selected = selection(api, { library: true, source: generator }, "run");
+    const bad = api.textBody(selected, "bad", null);
+    const outer = api.textStatement(bad, bad.root).kind.value;
+    const loop = api.textStatement(bad, outer.children[0]).kind.value;
+    const inner = api.textStatement(bad, loop.body).kind.value;
+    for (const plan of [api.textCleanup(bad), api.textFullCleanup(bad)]) {
+        syntheticFlags(plan, [outer.scope.position, inner.scope.position], 1);
+        assert.ok(
+            plan.entries.some(entry => entry.changes.some(change => !change.value)),
+            "clear on exhaustion",
+        );
+    }
+}
+
+export function projectedChanges(api) {
+    const source = `
+        type reference = boolean;
+        @reference class Link {}
+        function same(a: Link, b: Link): reference { return a === b; }
+        export function run(): boolean {
+            const link = new Link();
+            const alias: borrow<Link> = link;
+            return same(alias, link) && !same(link, new Link());
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const none = api.textCleanup(body);
+    const all = api.textFullCleanup(body);
+    assert.ok(none.regions.every(region => region === null));
+    assert.ok(none.entries.every(entry => entry.changes.length === 0 && entry.sample.length === 0));
+    const setters = all.entries.filter(entry => entry.changes.some(change => change.value));
+    assert.ok(setters.length > 0);
+    for (const entry of setters) {
+        const omitted = none.entries[entry.key.position];
+        assert.deepEqual(entry.key, omitted.key);
+        for (const change of entry.changes) {
+            const region = all.regions[change.guard.scope.position];
+            assert.ok(region.initial.some(bit => bit.guard.position === change.guard.position));
+        }
+    }
+}
+
 export function entryHomes(api) {
     const source = `
         async function tick(): Task<int32> { return 2; }

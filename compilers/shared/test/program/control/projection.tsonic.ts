@@ -1,4 +1,4 @@
-import { BindingRef, BodyStamp, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
+import { BindingRef, BodyStamp, type Enter, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
 import { is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { SourceSite } from "../../../src/program/rows/program.js";
@@ -41,10 +41,10 @@ import {
 import { CleanupPlan } from "../../../src/program/targets/control/projection.js";
 import { ownedPassing } from "../../../src/types/rows/type-rows.js";
 
-function acquisitions(): List<Point | null> {
-    let result = createList<Point | null>();
-    appendRow<Point | null>(result, null);
-    appendRow<Point | null>(result, null);
+function acquisitions(): List<Enter | Point | null> {
+    let result = createList<Enter | Point | null>();
+    appendRow<Enter | Point | null>(result, null);
+    appendRow<Enter | Point | null>(result, null);
     return move(result);
 }
 
@@ -58,6 +58,7 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
     const owner = new BodyStamp(8);
     const scope = new ScopeRef(owner, 0);
     const bit = new Guard(scope, 0);
+    const skip = new Guard(scope, 1);
     const plan = new GeneralRef(owner, 0);
     const root = new EntryKey(owner, 0);
     const tail = new EntryKey(owner, 1);
@@ -90,11 +91,18 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
     const first = new EntryRoute(root, scope, start, tail, new Handler());
     appendRow(entries, new Entry(first, move(sample), move(changes), null, null));
     const last = new EntryRoute(tail, scope, next === null ? new NoWork() : next, new Arrive(), new PassOn());
-    appendRow(entries, new Entry(last, createList<Guard>(), createList<Change>(), null, null));
+    let tailChanges = createList<Change>();
+    if (physicalOnly) {
+        appendRow(tailChanges, new Change(bit, true, skip));
+    }
+    appendRow(entries, new Entry(last, createList<Guard>(), move(tailChanges), null, null));
     const install = new EntryRoute(local, scope, new StepRef(replacement, 0), new Arrive(), null);
     appendRow(entries, new Entry(install, createList<Guard>(), createList<Change>(), null, null));
     let flags = createList<InitialFlag>();
     appendRow(flags, new InitialFlag(bit, true));
+    if (physicalOnly) {
+        appendRow(flags, new InitialFlag(skip, false));
+    }
     let regions = createList<Region | null>();
     appendRow<Region | null>(regions, new Region(scope, move(flags), plan));
     return new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), acquisitions());
@@ -152,6 +160,31 @@ export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): 
     return physicalOnly ? is<NoWork>(last.start) : is<OrderedStart>(last.start) && last.start.index === count - 1;
 }
 
+export function noWorkSnapshot(): boolean {
+    const plan = example(false, true);
+    let retained = createList<BindingRef>();
+    appendRow(retained, new BindingRef(new BodyStamp(8), 1));
+    const full = plan.project(retained);
+    const empty = plan.project(createList<BindingRef>());
+    const set = rowAt(full.entries, 1);
+    const gone = rowAt(empty.entries, 1);
+    const region = rowAt(full.regions, 0);
+    return (
+        is<NoWork>(set.start) &&
+        region !== null &&
+        rowCount(region.initial) === 2 &&
+        rowCount(set.changes) === 1 &&
+        rowAt(set.changes, 0).guard.position === 0 &&
+        rowCount(set.sample) === 1 &&
+        rowAt(set.sample, 0).position === 1 &&
+        is<EnterCleanup>(set.failure) &&
+        set.failure.entry.position === set.key.position &&
+        rowCount(gone.sample) === 0 &&
+        rowCount(gone.changes) === 0 &&
+        is<PassOn>(gone.failure)
+    );
+}
+
 export function invalid(serial: uint32, index: uint32): uint32 {
     let kept = createList<BindingRef>();
     appendRow(kept, new BindingRef(new BodyStamp(serial), index));
@@ -165,7 +198,7 @@ function failed(key: EntryKey, inside: boolean): Departure {
     if (inside) {
         appendRow(scopes, new ScopeRef(key.owner, 0));
     }
-    return new Departure(transfer, move(context), move(scopes), createList<Change>(), createList<Arrival>());
+    return new Departure(transfer, move(context), move(scopes), createList<Arrival>());
 }
 
 export function failures(skip: boolean): boolean {

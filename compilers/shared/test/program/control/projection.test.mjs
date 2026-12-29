@@ -17,6 +17,9 @@ test("removing the only physical end removes its flag and preserves the handler 
     assert.equal(client.checked(false, false, true), true);
     assert.equal(client.checked(true, false, true), true);
 });
+test("a retained NoWork transfer samples unless and cannot pass an error through", () => {
+    assert.equal(client.noWorkSnapshot(), true);
+});
 test("a choice between distinct tails requires explicit steps", () => {
     assert.equal(client.checked(true, true, false), true);
     assert.equal(client.checked(false, true, false), true);

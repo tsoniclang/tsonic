@@ -20,7 +20,6 @@ function fixture(serial, base) {
             {
                 point,
                 site,
-                changes: [],
                 phase: variant("Enter"),
                 reachable: true,
                 outcomes: variant("Outcomes", {
@@ -52,6 +51,8 @@ function fixture(serial, base) {
     };
     const reads = [];
     const api = {
+        variantStart: value => value.tag,
+        variantSuccess: value => value.tag,
         textStatement(_, ref) {
             reads.push(ref.position);
             return [row, end][ref.position - base];
@@ -64,7 +65,17 @@ function fixture(serial, base) {
         },
         phaseName: p => p.tag,
     };
-    for (const family of ["Statement", "Form", "Body", "Domain", "Occurrence", "Region", "Contexts", "Outcome"]) {
+    for (const family of [
+        "Statement",
+        "Form",
+        "Body",
+        "Domain",
+        "Occurrence",
+        "Region",
+        "Acquisition",
+        "Contexts",
+        "Outcome",
+    ]) {
         api["variant" + family] = x => x.tag;
     }
     return { read: () => bodyText(api, body), body, row, plan, reads, point, id, end };
@@ -97,6 +108,53 @@ test("body text follows each occurrence once, normalizes local references and pr
     assert.notEqual(changed.read(), expected);
 });
 
+test("a NoWork entry still records the sampled flags and transfer writes in order", () => {
+    function reading(serial, base) {
+        const { read, row, plan, id } = fixture(serial, base);
+        const scope = row.kind.value.scope;
+        const guard = { scope, position: 0 };
+        const other = { scope, position: 1 };
+        const key = id(0);
+        const entry = {
+            key,
+            scope,
+            sample: [guard],
+            changes: [
+                { guard, value: true, unless: null },
+                { guard: other, value: false, unless: guard },
+            ],
+            start: { tag: "NoWork", value: {} },
+            success: { tag: "Arrive", value: {} },
+            onFailure: null,
+            failure: null,
+            install: null,
+        };
+        plan.regions[0] = {
+            scope,
+            initial: [
+                { guard, value: false },
+                { guard: other, value: true },
+            ],
+            form: { tag: "Ordered", value: { ends: [{ condition: guard }, { condition: other }] } },
+        };
+        plan.entries.push(entry);
+        row.events[0].outcomes.value.completed = { tag: "Path", value: { transfer: { entry: key, crossed: [] } } };
+        const expected = read();
+        entry.sample = [];
+        assert.notEqual(read(), expected);
+        entry.sample = [guard];
+        entry.changes[1].unless = null;
+        assert.notEqual(read(), expected);
+        entry.changes[1].unless = guard;
+        entry.changes.reverse();
+        assert.notEqual(read(), expected);
+        entry.changes = [];
+        assert.notEqual(read(), expected);
+        return expected;
+    }
+    assert.equal(reading(4, 5), reading(7, 21));
+});
+
 test("a stale child and an unclassified union both invalidate text", () => {
     const foreign = fixture(7, 0);
     foreign.row.kind.value.children[0].owner = { serial: 4 };
@@ -110,7 +168,8 @@ test("cleanup intervals and pattern transfers use occurrence and binding names",
     function reading(serial, base) {
         const { read, plan, row, point, body, id, end } = fixture(serial, base);
         const scope = row.kind.value.scope;
-        const active = { activeFrom: point };
+        const acquired = { tag: "Point", value: point };
+        const active = { activeFrom: acquired };
         plan.regions[0] = { scope, initial: [], form: { tag: "Ordered", value: { ends: [active] } } };
         body.bindings.push({ name: "temporary" }, { name: "destination" });
         const delivery = { staged: id(0), binding: id(1), acquire: point };
@@ -118,7 +177,11 @@ test("cleanup intervals and pattern transfers use occurrence and binding names",
         const text = read();
         active.activeFrom = null;
         assert.notEqual(read(), text);
-        active.activeFrom = point;
+        const absent = read();
+        active.activeFrom = { tag: "Enter", value: {} };
+        assert.notEqual(read(), absent);
+        assert.notEqual(read(), text);
+        active.activeFrom = acquired;
         delivery.binding = delivery.staged;
         assert.notEqual(read(), text);
         return text;

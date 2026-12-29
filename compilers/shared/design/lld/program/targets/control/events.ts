@@ -417,7 +417,11 @@ export class Transfer implements ImplicitlyCopyable {
 
 /** [lld] Preserve an exit even when it crosses no physical work. */
 export class Departure {
-    /** [lld] Initial projected cleanup entry. */
+    /** [lld]
+     * First entry for this checked start in every projection. Resolve it
+     * even for a transfer that crosses no scope. Only the projection knows
+     * which guard writes survive the native storage choice.
+     */
     readonly entry: EntryKey;
     /** [lld] Waiting and closing state at transfer. */
     readonly context: Context;
@@ -425,8 +429,6 @@ export class Departure {
     readonly pending: Pending;
     /** [lld] Scopes left in execution order. */
     readonly crossed: List<ScopeRef>;
-    /** [lld] Changes belonging to this departure alone. */
-    readonly changes: List<Change>;
     /** [lld] First destination after cleanup. */
     readonly arrival: Arrival;
     /** [lld] Later destinations through intervening protected regions. */
@@ -436,7 +438,6 @@ export class Departure {
         transfer: Transfer,
         context: owned<Context>,
         crossed: owned<List<ScopeRef>>,
-        changes: owned<List<Change>>,
         continuation: owned<List<Arrival>>,
     ) {
         design();
@@ -458,7 +459,7 @@ export class Path {
     }
 }
 
-/** [lld] Advance locally without crossing cleanup. */
+/** [lld] Advance locally. An outcome that changes a guard must enter its projected path instead. */
 export class ContinueHere implements ImplicitlyCopyable {
     /** [lld] Next semantic point within the construct. */
     readonly next: Point;
@@ -642,8 +643,6 @@ export class Event {
     readonly resumesWaiting: boolean;
     /** [lld] Exact bound operands and policy, another selected fault, or no check. */
     readonly check: Fault | BoundCheck | null;
-    /** [lld] Changes performed on completion of the phase. */
-    readonly changes: List<Change>;
     /** [lld] One row directly. Distinct entries can have the same context. Keep two or more entries as a list. */
     readonly outcomes: Outcomes | List<Outcomes>;
     /** [lld]
@@ -655,7 +654,6 @@ export class Event {
     constructor(
         source: EventSite,
         check: owned<Fault | BoundCheck | null>,
-        changes: owned<List<Change>>,
         outcomes: owned<Outcomes | List<Outcomes>>,
         giveTo: StatementRef | null,
     ) {
