@@ -1,19 +1,26 @@
 export class Lock {
-    #held = false;
+    #held = null;
 
     enter() {
-        if (this.#held) return false;
-        this.#held = true;
-        return true;
+        if (this.#held !== null) throw new Error("The lock is already held");
+        return this.#held = new Grant(this);
     }
 
-    leave() { this.#held = false; }
+    release(grant) {
+        if (this.#held === grant) this.#held = null;
+    }
+}
+
+export class Grant {
+    constructor(lock) { this.lock = lock; }
+    leave() { this.lock.release(this); }
 }
 
 export class WaitSet {
     #lock = null;
 
-    wait(lock) {
+    wait(grant) {
+        const lock = grant.lock;
         if (this.#lock === null) this.#lock = lock;
         if (this.#lock !== lock) return false;
         // No other thread can notify us. Fail with the caller's grant intact.

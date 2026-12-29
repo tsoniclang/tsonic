@@ -1,7 +1,7 @@
-import { Lock as HostLock, WaitSet as HostWaitSet } from "./native/threads.js";
+import { Grant as HostGrant, Lock as HostLock, WaitSet as HostWaitSet } from "./native/threads.js";
 import { attr, native } from "lang:attributes";
-import { Send, Sync } from "lang:capabilities";
-import { once } from "lang:ownership";
+import { Send, Sync, ThreadBound, MustNotSuspend } from "lang:capabilities";
+import { mut, once } from "lang:ownership";
 import { Unsafe } from "lang:unsafe";
 
 // A detached handle retires only the native execution. The job and
@@ -40,23 +40,33 @@ export declare class Group {
 attr(native({ thread: "any", requires: "nothing" }), { body: native({ region: "fresh" }) });
 export declare function scope(body: (s: Group) => void): void;
 
-// Each Lock tracks the actual execution holding it. enter returns false
-// only for reentry. Another execution waits until the grant is returned.
+// Only a successful acquisition returns a grant. The lock outlives it.
 attr(native({ binds: HostLock, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    enter: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
-    leave: native({
-        receiver: { escapes: "no" },
+    enter: native({
+        receiver: { escapes: "result" },
         thread: "any",
-        fails: false,
+        requires: "nothing",
+        fails: true,
         reenters: false,
-        requires: { text: "Release this execution's current grant once after its last use." },
     }),
 });
 export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    enter(): boolean;
-    leave(): void;
+    enter(): origins<Grant, this>;
+}
+
+attr(native({ binds: HostGrant, category: "owner", release: "platform" }), {
+    leave: native({
+        receiver: { escapes: "no", writes: ["contents", "none"] },
+        thread: "any",
+        fails: false,
+        reenters: false,
+        requires: "nothing",
+    }),
+});
+export declare class Grant implements ThreadBound, MustNotSuspend {
+    leave(this: mut<Grant>): void;
 }
 
 // The first wait records the lock identity. Return false for another
@@ -70,9 +80,9 @@ attr(native({ binds: HostWaitSet, category: "owner", release: "platform" }), {
             thread: "any",
             fails: true,
             reenters: false,
-            requires: { text: "Hold the current grant with no content loans." },
+            requires: "nothing",
         }),
-        { lock: native({ escapes: "no" }) },
+        { grant: native({ escapes: "no", writes: ["contents", "contents"] }) },
     ],
     notifyOne: native({
         receiver: { escapes: "no" },
@@ -91,7 +101,7 @@ attr(native({ binds: HostWaitSet, category: "owner", release: "platform" }), {
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    wait(lock: Lock): boolean;
+    wait(grant: mut<Grant>): boolean;
     notifyOne(): void;
     notifyAll(): void;
 }
