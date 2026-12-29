@@ -1,5 +1,5 @@
 {
-  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights (JS_PROVIDER)",
+  "rule": "JS 6 §8. A missing native provider stops linking at its first demanding call (JS_PROVIDER)",
   "arguments": [
     "build"
   ],
@@ -14,19 +14,7 @@
     "diagnostics": [
       {
         "code": "JS_PROVIDER",
-        "place": "foreign.ts:1:1"
-      },
-      {
-        "code": "JS_PROVIDER",
-        "place": "foreign.ts:2:1"
-      },
-      {
-        "code": "JS_PROVIDER",
-        "place": "foreign.ts:3:1"
-      },
-      {
-        "code": "JS_PROVIDER",
-        "place": "foreign.ts:4:1"
+        "place": "main.ts:8:62"
       }
     ]
   }
