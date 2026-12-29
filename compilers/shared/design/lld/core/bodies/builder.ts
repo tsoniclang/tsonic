@@ -98,6 +98,14 @@ export class Builder {
     }
 
     /** [lld]
+     * A read or projection keeps the unique Acquire point of its open site,
+     * null if absent. Its base and selector belong to separate sites.
+     */
+    acquisition(): Point | null {
+        design();
+    }
+
+    /** [lld]
      * Observe the result before its Test. Reserve one Test on the evaluating
      * child before it closes. Keep this
      * point outstanding until the corresponding choice is appended after

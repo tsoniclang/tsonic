@@ -83,10 +83,10 @@ export class Observations {
     }
 
     /** [lld]
-     * Retain the point from the same verified load that determines the access.
+     * Translate the checked Acquire of the same load that determines the access.
      * A destructive load at Acquire before observation discharges its source
-     * there, independently of the later handoff. Translate it into this body's
-     * owner. No such acquisition follows from a take of the result alone.
+     * there, independently of the later handoff. A loan also keeps its own
+     * acquisition. No such acquisition follows from a take of the result alone.
      */
     acquisition(expression: ExpressionRef): Point | null {
         design();
