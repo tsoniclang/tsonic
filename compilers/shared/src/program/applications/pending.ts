@@ -41,10 +41,13 @@ export class Facts {
 // The operations of a closed application are numbered after selection.
 // Its proof uses those numbers, including those of each surviving arrow.
 export class Projected {
+    // Only a requested inspection keeps this completed substitution until publication.
+    relocation: PairIndex | null;
     bodies: List<Body>;
     readonly ways: List<Ways> | null;
 
     constructor(bodies: owned<List<Body>>, ways: owned<List<Ways> | null>) {
+        this.relocation = null;
         this.bodies = move(bodies);
         this.ways = move(ways);
     }

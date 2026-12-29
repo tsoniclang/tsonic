@@ -249,13 +249,17 @@ export const contexts = read("node", (v, node) => {
     for (const row of answers) {
         const handle = v.handle("context", row.index);
         const context = v.ids.get(handle);
-        context.owner = row.owner;
-        if (!context.nodes) {
-            context.nodes = new Map();
+        if (!context.description) {
+            context.description = Object.freeze({
+                declaration: v.handle("declaration", row.owner),
+                specialized: row.specialized,
+                instance: v.handle("instance", row.instance),
+                receiver: v.handle("type", row.receiver),
+                actuals: rows(row.actuals.map(n => v.handle("type", n))),
+            });
         }
-        if (!result.includes(handle)) {
-            result.push(handle);
-        }
+        if (!context.nodes) context.nodes = new Map();
+        if (!result.includes(handle)) result.push(handle);
         const prior = context.nodes.get(node);
         context.nodes.set(node, { type: row.type, call: row.call ?? prior?.call ?? null });
     }
@@ -263,7 +267,7 @@ export const contexts = read("node", (v, node) => {
 });
 export const contextInfo = read("context", (v, index) => {
     const info = v.ids.get(v.handle("context", index));
-    return value(Object.freeze({ declaration: v.handle("declaration", info.owner) }));
+    return value(info.description);
 });
 function expression(v, node, handle) {
     const context = v.ids.get(handle);
@@ -294,6 +298,7 @@ export const callInfo = read("node", (v, node, context) => {
     return value(
         Object.freeze({
             dispatch: call.dispatch,
+            instance: v.handle("instance", call.instance),
             declaration: v.handle("declaration", call.declaration),
             signature: v.signature(call.signature, call.declaration),
             receiver: v.handle("type", call.receiver),
