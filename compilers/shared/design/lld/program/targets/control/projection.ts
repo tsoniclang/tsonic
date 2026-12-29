@@ -27,7 +27,10 @@ export class CleanupPlan {
      * Prove the unfiltered orders using the same rule as project. The
      * acquisition table has one row per binding. Publish Enter or the unique
      * completed acquisition only for a whole, unconditional owner duty
-     * in its region. Removing storage cannot strengthen this proof.
+     * in its region. Read that same proof for ReleaseStorage of a retained
+     * binding and for EndValue of the whole binding. A guard or a partial
+     * location cannot certify an interval. Removing storage cannot strengthen
+     * this proof.
      */
     constructor(all: owned<Cleanup>, acquisitions: owned<List<Enter | Point | null>>) {
         design();

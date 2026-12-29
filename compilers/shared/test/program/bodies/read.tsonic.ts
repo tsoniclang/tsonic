@@ -114,6 +114,10 @@ export function textCleanup(body: SelectedBody): Cleanup {
     return body.cleanup(createList<BindingRef>());
 }
 
+export function textRetainedCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
+    return body.cleanup(retained);
+}
+
 export function textFullCleanup(body: SelectedBody): Cleanup {
     return body.cleanup(allBindings(body));
 }
