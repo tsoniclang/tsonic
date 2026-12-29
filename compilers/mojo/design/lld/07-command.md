@@ -25,6 +25,11 @@ owns duplicate removal and checks both the spelling and real path before replace
 
 `command` is the only folder that knows both `src` and `libraries`.
 
+The command implements `emit(this: mut<Mojo>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void`.
+Pass the accepted assembly to shared selection once. Borrow its program after
+selection and use the returned bodies for the entire output. The target never
+allocates a stamp source.
+
 ## 2. Settings
 
 For both `check` and `build` pass the command test setting to the Mojo options. Embedding defaults to false. Use the one Bound rule in part 4 §2 on both host and device.

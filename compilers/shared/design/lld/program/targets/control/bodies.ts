@@ -174,7 +174,7 @@ export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callab
 
 /** [lld] A selected callback and the separate effects of invoking it and ending its environment. */
 export class CallbackSupplier implements ImplicitlyCopyable {
-    /** [lld] Body number for selection.body in the call's domain. */
+    /** [lld] Body number for selection.body in the domain of the call or fixed capture. */
     readonly invocation: uint32;
     /** [lld] Invoking this supplier requires an executor. */
     readonly callExecutor: boolean;
@@ -264,6 +264,43 @@ export class Statement {
     }
 }
 
+/** [lld] A host helper with the supplier environment selected for this occurrence. */
+export class Forward implements ImplicitlyCopyable {
+    /** [lld] Read this number in the Host domain, including for a function-valued helper. */
+    readonly number: uint32;
+
+    constructor(number: uint32) {
+        design();
+    }
+}
+
+/** [lld] A host invocation that submits one or more kernels. */
+export class Submissions {
+    /** [lld]
+     * Index by formal position in Call.inputs. Each present number indexes
+     * Facts.kernels.launches in this selection. Null denotes an ordinary input.
+     */
+    readonly launches: List<uint32 | null>;
+
+    constructor(launches: owned<List<uint32 | null>>) {
+        design();
+    }
+}
+
+/** [lld] The source and selected result before attaching executable children. */
+export class ExpressionSite {
+    /** [lld] Supply Expression.site including the original module and range. */
+    readonly site: SourceSite;
+    /** [lld] Supply Expression.type after closing its arguments. */
+    readonly type: TypeId;
+    /** [lld] Transfer the evaluated location, if any, to Expression.place. */
+    place: Location | null;
+
+    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>) {
+        design();
+    }
+}
+
 /** [lld] One selected evaluation with its result and owned phases. */
 export class Expression {
     /** [lld] Original location even after substitution. */
@@ -277,10 +314,16 @@ export class Expression {
     /** [lld] Phases belonging directly to this occurrence. */
     readonly events: List<Event>;
 
+    /** [lld]
+     * Host only. Forward selects a specialized helper at Call or FunctionValue.
+     * Submissions belongs to the submitting Call. No answer on an ordinary
+     * expression. A direct device call uses Invocation.device instead.
+     */
+    readonly kernel: Forward | Submissions | null;
+
     constructor(
-        site: SourceSite,
-        type: TypeId,
-        place: owned<Location | null>,
+        source: owned<ExpressionSite>,
+        kernel: owned<Forward | Submissions | null>,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
         events: owned<List<Event>>,
     ) {
@@ -359,7 +402,15 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly name: string | null;
     /** [lld] Supply `Binding.scope` at construction. */
     readonly scope: ScopeRef;
-    constructor(site: SourceSite, declaration: StatementRef | null, name: string | null, scope: ScopeRef) {
+    /** [lld] Supply the fixed capture's Binding.supplier before any call is visited. */
+    readonly supplier: CallbackSupplier | null;
+    constructor(
+        site: SourceSite,
+        declaration: StatementRef | null,
+        name: string | null,
+        scope: ScopeRef,
+        supplier: CallbackSupplier | null,
+    ) {
         design();
     }
 }
@@ -382,6 +433,13 @@ export class Binding {
     readonly mutable: boolean;
     /** [lld] Lifetime, backing and suspension requirements. */
     readonly storage: Storage;
+    /** [lld]
+     * The fixed supplier of a function-valued device capture. Read the binding
+     * at Signature.captures[i] to lay out nested environments before emitting
+     * calls. Its invocation is a number in the same Device domain. Null for a
+     * capture without a fixed function and for ordinary bindings.
+     */
+    readonly supplier: CallbackSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         design();

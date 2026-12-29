@@ -28,6 +28,26 @@ export class SelectedKernels {
         design();
     }
 
+    /** [lld]
+     * Register each selected host instance once before following its outgoing
+     * edges. Register unbound roots first. The first binding of each proof
+     * body keeps its BodyList number. Further distinct bindings get fresh
+     * numbers starting at bodyCount. Recursion reuses the reservation.
+     */
+    includeHost(this: mut<SelectedKernels>, index: uint32, body: uint32, bodyCount: uint32): void {
+        design();
+    }
+
+    /** [lld] Return the selected host number for this exact kernel host instance. */
+    hostNumber(index: uint32): uint32 {
+        design();
+    }
+
+    /** [lld] Reverse hostNumber for publication. Null for an ordinary host with no kernel environment. */
+    hostInstance(number: uint32): uint32 | null {
+        design();
+    }
+
     /** [lld] Reserve one dense number per distinct selected kernel instance, even for a shared proof body. */
     includeDevice(this: mut<SelectedKernels>, index: uint32): void {
         design();
