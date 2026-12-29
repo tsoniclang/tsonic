@@ -238,7 +238,13 @@ export class Use {
     readonly place: Location | null;
     /** [lld] Event where the child selects its place or observes its value, including a required save. */
     readonly observe: Point;
-    /** [lld] Save into this binding at observe. Null permits using the observed result directly. */
+    /** [lld]
+     * Save into this binding at observe. Null permits direct use at the
+     * original operand position. Preserve the observation exactly once
+     * and in order. If native evaluation order or a native reference
+     * requires a local, bind it there. Never infer permission to defer
+     * a read, repeat a child or omit a required save.
+     */
     readonly save: BindingRef | null;
     /** [lld]
      * Exact point where the parent implicitly converts this observed
