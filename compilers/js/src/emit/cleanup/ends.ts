@@ -31,7 +31,7 @@ export function initialize(frame: mut<Frame>, source: Source, scope: ScopeRef): 
         const initial = rowAt(region.initial, i);
         const id = frame.link.tree.bindings.add(new Binding("live"));
         frame.guards.insert(initial.guard.scope.position, initial.guard.position, id.position);
-        const value = frame.link.tree.expressions.add(new TruthLiteral(initial.value));
+        const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
         frame.statement(new Variable(id, value));
     }
 }
@@ -74,8 +74,8 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
         const change = rowAt(changes, i);
         const dest = flag(frame, change.guard);
-        const value = frame.link.tree.expressions.add(new TruthLiteral(change.value));
-        const write = frame.link.tree.expressions.add(new Assign(dest, value));
+        const value = frame.link.tree.addExpression(new TruthLiteral(change.value));
+        const write = frame.link.tree.addExpression(new Assign(dest, value));
         if (change.unless === null) {
             frame.effect(write);
         } else {

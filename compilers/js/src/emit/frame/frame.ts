@@ -2,20 +2,11 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
-import { Binary, Element, type Expression, Reference } from "../../tree/expression.js";
-import {
-    type Keyword,
-    FloatLiteral,
-    IntegerLiteral,
-    TextLiteral,
-    TruthLiteral,
-    WideLiteral,
-} from "../../tree/literal.js";
+import { Element, type Expression } from "../../tree/expression.js";
 import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
@@ -102,28 +93,9 @@ export class Frame {
         return reference(this.link.tree, binding);
     }
 
-    // Whether the value can be used twice, and later, without a difference.
-    stable(value: ExpressionId): boolean {
-        if (this.link.tree.expressions.reserved(value)) {
-            return false;
-        }
-        const row = this.link.tree.expressions.at(value);
-        if (is<Reference>(row)) {
-            return this.link.settled(row.binding);
-        }
-        return (
-            is<Keyword>(row) ||
-            is<IntegerLiteral>(row) ||
-            is<TextLiteral>(row) ||
-            is<TruthLiteral>(row) ||
-            is<WideLiteral>(row) ||
-            is<FloatLiteral>(row)
-        );
-    }
-
     private name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
         const binding = this.link.tree.bindings.add(new Binding(wanted));
-        this.link.settle(binding);
+        this.link.tree.settle(binding);
         this.append(new Constant(binding, value));
         return reference(this.link.tree, binding);
     }
@@ -139,19 +111,7 @@ export class Frame {
 
     // Computes a value that nothing uses. Reading a name does nothing.
     effect(this: mut<Frame>, value: ExpressionId): void {
-        if (this.link.tree.expressions.reserved(value)) {
-            return;
-        }
-        const row = this.link.tree.expressions.at(value);
-        if (this.stable(value) || is<Reference>(row)) {
-            return;
-        }
-        if (
-            is<Binary>(row) &&
-            (row.operator.same(operatorEqual) || row.operator.same(operatorNotEqual)) &&
-            (this.stable(row.left) || is<Reference>(this.link.tree.expressions.at(row.left))) &&
-            this.stable(row.right)
-        ) {
+        if (this.link.tree.inert(value)) {
             return;
         }
         this.statement(new Evaluate(value));
@@ -164,7 +124,7 @@ export class Frame {
 
     // The value under a name, so that it can be used more than once.
     keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
-        if (this.stable(value)) {
+        if (this.link.tree.repeatable(value)) {
             return value;
         }
         return this.name(value, wanted);
@@ -190,7 +150,7 @@ export class Frame {
         if (known === null) {
             known = this.link.tree.bindings.add(new Binding("keys"));
             this.keyArray = known;
-            this.link.settle(known);
+            this.link.tree.settle(known);
         }
         return reference(this.link.tree, known);
     }
@@ -199,7 +159,7 @@ export class Frame {
     returnedKey(this: mut<Frame>): ExpressionId {
         const keys = this.keys();
         const zero = integer(this.link.tree, 0);
-        return this.link.tree.expressions.add(new Element(keys, zero));
+        return this.link.tree.addExpression(new Element(keys, zero));
     }
 
     // The statements of a body that is complete.

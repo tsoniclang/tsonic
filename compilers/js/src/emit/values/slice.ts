@@ -3,7 +3,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { type ImplicitlyCopyable, is, move, type mut } from "@platform/core";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBounds, runtimeCheckPart, runtimeExchange } from "../../runtime/catalog.js";
-import { Assign, Element, type Expression, FieldValue, Reference } from "../../tree/expression.js";
+import { Assign, Element, type Expression, FieldValue } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorGreaterEqual,
@@ -61,7 +61,7 @@ export class Whole implements ImplicitlyCopyable {
     }
 
     private plain(frame: Frame, value: ExpressionId): boolean {
-        return is<Reference>(frame.link.tree.expressions.at(value)) || frame.stable(value);
+        return frame.link.tree.isName(value) || frame.link.tree.repeatable(value);
     }
 
     private swap(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): void {
@@ -71,12 +71,12 @@ export class Whole implements ImplicitlyCopyable {
         frame.fault(outside, runtimeBounds, site);
         const distinct = binary(frame.link.tree, operatorNotEqual, first, second);
         frame.enter();
-        const a = frame.link.tree.expressions.add(new Element(this.data, first));
-        const b = frame.link.tree.expressions.add(new Element(this.data, second));
+        const a = frame.link.tree.addExpression(new Element(this.data, first));
+        const b = frame.link.tree.addExpression(new Element(this.data, second));
         const kept = frame.keep(a, null);
-        const put = frame.link.tree.expressions.add(new Assign(a, b));
+        const put = frame.link.tree.addExpression(new Assign(a, b));
         frame.statement(new Evaluate(put));
-        const back = frame.link.tree.expressions.add(new Assign(b, kept));
+        const back = frame.link.tree.addExpression(new Assign(b, kept));
         frame.statement(new Evaluate(back));
         const writes = frame.leave();
         const block = frame.link.tree.block(writes);
@@ -87,7 +87,7 @@ export class Whole implements ImplicitlyCopyable {
     exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): ExpressionId | null {
         if (
             this.start === null &&
-            is<Reference>(frame.link.tree.expressions.at(this.data)) &&
+            frame.link.tree.isName(this.data) &&
             this.plain(frame, first) &&
             this.plain(frame, second)
         ) {

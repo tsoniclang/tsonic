@@ -1,3 +1,4 @@
+import { releaser } from "../cleanup/release.js";
 import type { Types } from "@types/formation/formation";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -129,8 +130,12 @@ export function invoke(
     const made = is<Id<InstanceKey>>(target) && source.layout.classes.constructs(source.program, target);
     let value = made ? create(frame.link.tree, callee, args) : callNative(frame.link.tree, callee, args);
     if (call.target.retainsTask) {
+        const signature = call.target.signature;
+        const task = is<CallSignature>(signature) ? signature.result : source.program.types.resultType(signature);
+        const payload = source.program.types.argument(task, 0);
         let retain = new IdList<Expression>();
         retain.append(value);
+        retain.append(releaser(frame.link, source.program, source.layout, payload));
         retain.append(frame.link.taskFrame(source.program, source.layout.selection.facts.driver.frame));
         retain.append(frame.executorValue());
         value = frame.link.invoke(runtimeRetainTask, retain);

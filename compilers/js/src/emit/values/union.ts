@@ -12,7 +12,7 @@ import type { Tree } from "../../tree/tree.js";
 import { binary, type ExpressionId, integer, member, object, text, unary } from "../frame/expression.js";
 
 export function present(tree: mut<Tree>, value: ExpressionId): ExpressionId {
-    const nothing = tree.expressions.add(keywordNull);
+    const nothing = tree.addExpression(keywordNull);
     return binary(tree, operatorNotEqual, value, nothing);
 }
 
@@ -20,7 +20,7 @@ export function present(tree: mut<Tree>, value: ExpressionId): ExpressionId {
 export function active(tree: mut<Tree>, layout: Layout, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
     const form = layout.shapes.form(arm);
     if (form.same(formNull)) {
-        const nothing = tree.expressions.add(keywordNull);
+        const nothing = tree.addExpression(keywordNull);
         return binary(tree, operatorEqual, value, nothing);
     }
     const shape = layout.shapes.at(union);
@@ -85,8 +85,8 @@ export function untagged(tree: mut<Tree>, value: ExpressionId, nullable: boolean
         return inside;
     }
     const there = present(tree, value);
-    const nothing = tree.expressions.add(keywordNull);
-    return tree.expressions.add(new Choice(there, inside, nothing));
+    const nothing = tree.addExpression(keywordNull);
+    return tree.addExpression(new Choice(there, inside, nothing));
 }
 
 function widenArm(tree: mut<Tree>, layout: Layout, arm: TypeId, value: ExpressionId): ExpressionId {
@@ -128,7 +128,7 @@ export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId,
         const arm = types.alternative(from, i - 1);
         const yes = widenArm(tree, layout, arm, value);
         const test = active(tree, layout, from, value, arm);
-        result = tree.expressions.add(new Choice(test, yes, result));
+        result = tree.addExpression(new Choice(test, yes, result));
     }
     return result;
 }

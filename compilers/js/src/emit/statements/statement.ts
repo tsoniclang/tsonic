@@ -58,9 +58,9 @@ import {
 } from "../../tree/statement.js";
 import { applyChanges, initialize } from "../cleanup/ends.js";
 import { complete, onExit, quiet } from "../cleanup/entries.js";
-import { bounds, writeUse } from "../expressions/expression.js";
+import { bounds, transferUse, writeUse } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
-import { binding, named } from "../frame/bindings.js";
+import { binding } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import {
     binary,
@@ -152,7 +152,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             break;
         }
         rest = part.rest;
-        names.append(named(frame.link, frame.homes.base(slot)));
+        names.append(frame.homes.name(slot));
     }
     if (native) {
         const run = frame.link.tree.bindings.run(names);
@@ -175,24 +175,24 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                     tail = false;
                     value = interval(frame, from, i, null);
                 } else {
-                    value = frame.link.tree.expressions.add(new Element(from, index));
+                    value = frame.link.tree.addExpression(new Element(from, index));
                     if (count !== null) {
                         const exists = binary(frame.link.tree, operatorLess, index, frame.homes.value(count));
                         const absent = nothing(frame.link.tree);
-                        value = frame.link.tree.expressions.add(new Choice(exists, value, absent));
+                        value = frame.link.tree.addExpression(new Choice(exists, value, absent));
                     }
                 }
                 declare(frame, source, slot, new Stored(value, null));
             } else if (skipped !== null) {
                 const hole = interval(frame, from, i, i + 1);
-                unused.append(frame.link.tree.expressions.add(new Spread(hole)));
+                unused.append(frame.link.tree.addExpression(new Spread(hole)));
             }
             complete(frame, source, part.acquire);
         }
         if (skipped !== null) {
             if (tail) {
                 const left = interval(frame, from, rowCount(node.parts), null);
-                unused.append(frame.link.tree.expressions.add(new Spread(left)));
+                unused.append(frame.link.tree.addExpression(new Spread(left)));
             }
             const items = list(frame.link.tree, unused);
             declare(frame, source, skipped, new Stored(items, null));
@@ -235,9 +235,8 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const saved = node.saved;
     if (saved !== null) {
         const home = frame.homes.base(saved);
-        const name = named(frame.link, home);
+        const name = frame.homes.name(saved);
         frame.statement(new Constant(name, before));
-        frame.link.settle(name);
         before = home;
     }
     frame.enter();
@@ -366,7 +365,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
                 ? null
                 : boxed
                   ? frame.link.tree.bindings.add(new Binding("caught"))
-                  : named(frame.link, frame.homes.base(error));
+                  : frame.homes.name(error);
         frame.enter();
         if (boxed && error !== null && name !== null) {
             const given = reference(frame.link.tree, name);
@@ -391,14 +390,14 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         frame.statement(new Return(null));
         return;
     }
-    const result = writeUse(frame, source, value);
+    const result = transferUse(frame, source, value);
     const key = result.key;
     const output = frame.outputKey;
     if (key !== null && output !== null) {
         const keys = reference(frame.link.tree, output);
         const zero = integer(frame.link.tree, 0);
-        const dest = frame.link.tree.expressions.add(new Element(keys, zero));
-        const write = frame.link.tree.expressions.add(new Assign(dest, key));
+        const dest = frame.link.tree.addExpression(new Element(keys, zero));
+        const write = frame.link.tree.addExpression(new Assign(dest, key));
         frame.effect(write);
     }
     frame.enter();
@@ -443,7 +442,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
     complete(frame, source, node.transfer);
     suspend(frame, source, waiting);
-    const offer = frame.link.tree.expressions.add(new YieldValue(value.value, node.delegated));
+    const offer = frame.link.tree.addExpression(new YieldValue(value.value, node.delegated));
     frame.enter();
     closePaused(frame, source, waiting, active);
     const end = frame.leave();
@@ -451,13 +450,13 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
         frame.effect(offer);
     } else {
         const resumed = frame.link.tree.bindings.add(new Binding("resumed"));
-        const no = frame.link.tree.expressions.add(new TruthLiteral(false));
+        const no = frame.link.tree.addExpression(new TruthLiteral(false));
         frame.statement(new Variable(resumed, no));
         const flag = reference(frame.link.tree, resumed);
         frame.enter();
         frame.effect(offer);
-        const yes = frame.link.tree.expressions.add(new TruthLiteral(true));
-        const write = frame.link.tree.expressions.add(new Assign(flag, yes));
+        const yes = frame.link.tree.addExpression(new TruthLiteral(true));
+        const write = frame.link.tree.addExpression(new Assign(flag, yes));
         frame.effect(write);
         const items = frame.leave();
         const body = frame.link.tree.block(items);
@@ -557,7 +556,7 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {
 
 export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
     const local = binding(source.body, id);
-    const name = named(frame.link, frame.homes.base(id));
+    const name = frame.homes.name(id);
     if (cell(local)) {
         let items = new IdList<Expression>();
         if (input !== null) {
@@ -575,7 +574,7 @@ export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input
     const key = frame.homes.key(id);
     const given = input.key;
     if (key !== null && given !== null) {
-        const second = named(frame.link, key);
+        const second = frame.homes.keyName(id);
         frame.statement(local.mutable ? new Variable(second, given) : new Constant(second, given));
     }
 }
@@ -619,13 +618,13 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
             continue;
         }
         const matched = frame.link.tree.bindings.add(new Binding("matched"));
-        const no = frame.link.tree.expressions.add(new TruthLiteral(false));
+        const no = frame.link.tree.addExpression(new TruthLiteral(false));
         frame.statement(new Variable(matched, no));
         const flag = reference(frame.link.tree, matched);
         for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
             frame.enter();
             const key = writeUse(frame, source, rowAt(arm.keys, j));
-            const set = frame.link.tree.expressions.add(new Assign(flag, key.value));
+            const set = frame.link.tree.addExpression(new Assign(flag, key.value));
             frame.effect(set);
             const items = frame.leave();
             const assign = frame.link.tree.block(items);

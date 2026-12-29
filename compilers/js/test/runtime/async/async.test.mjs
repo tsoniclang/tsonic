@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asyncItems, guardInputs, itemsOf } from "../../../dist/runtime/iterable.mjs";
+import { asyncItems, guardInputs, guardSequence, itemsOf } from "../../../dist/runtime/iterable.mjs";
 import { abandon, background, errorFrom, observed, returnIterator } from "../../../dist/runtime/library.mjs";
 
 test("observation preserves the original promise and its early failure", async () => {
@@ -295,4 +295,55 @@ test("a rejected task or failed result end throws its original error to the fram
         end();
         assert.equal(releases, fail ? 0 : 1);
     }
+});
+
+test("a synchronous unopened sequence gives up the inputs before calling a failing end", () => {
+    const failure = new Error("close");
+    const sequence = guardSequence(
+        () => assert.fail("opened"),
+        () => {
+            assert.deepEqual(sequence.return(7), { done: true, value: 7 });
+            throw failure;
+        },
+    );
+    assert.equal(sequence[Symbol.iterator](), sequence);
+    assert.throws(
+        () => sequence.return(1),
+        error => error === failure,
+    );
+    assert.deepEqual(sequence.return(2), { done: true, value: 2 });
+    assert.deepEqual(sequence.next(), { done: true, value: undefined });
+});
+
+test("closing a synchronous sequence before opening runs only its selected input ends", () => {
+    let count = 0;
+    const sequence = guardSequence(
+        () => assert.fail("opened"),
+        () => ++count,
+    );
+    assert.deepEqual(sequence.return(3), { done: true, value: 3 });
+    assert.deepEqual(sequence.return(4), { done: true, value: 4 });
+    assert.deepEqual([...sequence], []);
+    assert.equal(count, 1);
+});
+
+test("after opening, synchronous return delegates through a yielding finally", () => {
+    let opened = 0;
+    const sequence = guardSequence(
+        function* body() {
+            opened++;
+            try {
+                yield 1;
+            } finally {
+                yield 2;
+            }
+        },
+        () => assert.fail("closed before opening"),
+    );
+    assert.equal(opened, 0);
+    assert.deepEqual(sequence.next(), { done: false, value: 1 });
+    assert.deepEqual(sequence.return(3), { done: false, value: 2 });
+    assert.deepEqual(sequence.next(), { done: true, value: 3 });
+    assert.deepEqual(sequence.next(), { done: true, value: undefined });
+    assert.equal(opened, 1);
 });

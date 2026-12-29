@@ -7,6 +7,7 @@ import { Closed } from "../frame/closed.js";
 import { IdList } from "@base/identity/list";
 import {
     type MachineTarget,
+    ReplaceValue,
     Storage,
     storageAllocate,
     storageRead,
@@ -42,7 +43,7 @@ import type { RuntimeFunction } from "../../runtime/catalog.js";
 import type { InstanceId } from "@core/storage/key";
 import { Binding } from "../../tree/binding.js";
 import { Routine } from "../../tree/routine.js";
-import { Arrow, Choice, type Expression } from "../../tree/expression.js";
+import { Arrow, Assign, Choice, type Expression } from "../../tree/expression.js";
 import { copierOf } from "../adapters/helper.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
 import {
@@ -152,7 +153,7 @@ function carrierCall(
     if (is<Init>(op.action)) {
         const value = load(frame, rowAt(inputs, 0));
         let parts = new IdList<Expression>();
-        parts.append(frame.link.tree.expressions.add(atomicArray(source.layout.shapes.at(carrier.element))));
+        parts.append(frame.link.tree.addExpression(atomicArray(source.layout.shapes.at(carrier.element))));
         parts.append(value);
         return new Stored(frame.link.invoke(helper, parts), null);
     }
@@ -178,7 +179,7 @@ function cloneAction(frame: mut<Frame>, source: Source, clone: InstanceId): Expr
     const result = invoke2(frame.link.tree, call, value, owner);
     const body = returning(frame.link.tree, result);
     const routine = new Routine(frame.link.tree.bindings.run(inputs), body);
-    return frame.link.tree.expressions.add(new Arrow(routine, false, false));
+    return frame.link.tree.addExpression(new Arrow(routine, false, false));
 }
 
 function list(
@@ -250,7 +251,7 @@ function list(
             const present = inUnion(frame.link.tree, source.layout, union, shape.element, item);
             const count = member(frame.link.tree, first, "length");
             const empty = nothing(frame.link.tree);
-            return frame.link.tree.expressions.add(new Choice(count, present, empty));
+            return frame.link.tree.addExpression(new Choice(count, present, empty));
         }
     }
     return frame.link.invoke(helper, parts);
@@ -300,6 +301,21 @@ export function emitMachine(
     inputs: List<Stored>,
     event: Event,
 ): Stored {
+    if (is<ReplaceValue>(target.operation)) {
+        // Both inputs have been evaluated before handoff. Exchange the
+        // occupant without running a replacement end on the returned owner.
+        const place = rowAt(inputs, 0);
+        const key = place.key;
+        if (key === null) {
+            throw new Error("Whole exchange requires a prepared location");
+        }
+        const destination = content(frame.link.tree, new Address(place.value, key, null));
+        const before = frame.keep(destination, "previous");
+        const replacement = load(frame, rowAt(inputs, 1));
+        const write = frame.link.tree.addExpression(new Assign(destination, replacement));
+        frame.effect(write);
+        return new Stored(before, null);
+    }
     const carrier = source.program.types.carrier(target.type);
     if (carrier !== null) {
         return carrierCall(frame, source, inputs, target, carrier);

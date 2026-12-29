@@ -8,7 +8,7 @@ import { type Binding, ConstructorBody, type SelectedBody } from "@program/targe
 import { cell } from "../../layout/loans/forms.js";
 import { replaceable } from "../../layout/model/shape.js";
 import { Binding as Native } from "../../tree/binding.js";
-import { Element, type Expression, Reference } from "../../tree/expression.js";
+import { Element, type Expression } from "../../tree/expression.js";
 import { keywordThis } from "../../tree/literal.js";
 import { type ExpressionId, integer, reference } from "./expression.js";
 import type { Link } from "./link.js";
@@ -18,20 +18,12 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-function allocate(link: mut<Link>, wanted: string | null, fixed: boolean): ExpressionId {
+function allocate(link: mut<Link>, wanted: string | null, fixed: boolean): Id<Native> {
     const id = link.tree.bindings.add(new Native(wanted));
     if (fixed) {
-        link.settle(id);
+        link.tree.settle(id);
     }
-    return reference(link.tree, id);
-}
-
-export function named(link: Link, value: ExpressionId): Id<Native> {
-    const row = link.tree.expressions.at(value);
-    if (!is<Reference>(row)) {
-        throw new Error("Expected native binding");
-    }
-    return row.binding;
+    return id;
 }
 
 // Captures are in signature order. Binding positions need not be contiguous.
@@ -49,6 +41,8 @@ export class Homes {
     private readonly values: IdList<Expression>;
     private readonly bases: IdList<Expression>;
     private readonly keys: Uint32Vector;
+    private readonly names: Uint32Vector;
+    private readonly keyNames: Uint32Vector;
 
     constructor(link: mut<Link>, source: Source) {
         const body: borrow<SelectedBody> = source.body;
@@ -57,6 +51,8 @@ export class Homes {
         let values = new IdList<Expression>();
         let bases = new IdList<Expression>();
         let keys = zeros(rowCount(body.bindings));
+        let names = zeros(rowCount(body.bindings));
+        let keyNames = zeros(rowCount(body.bindings));
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const row = rowAt(body.bindings, i);
             const captured = slots.at(i);
@@ -80,11 +76,15 @@ export class Homes {
                     body.signature.receiver !== null &&
                     body.signature.receiver.position === i)
             ) {
-                base = link.tree.expressions.add(keywordThis);
+                base = link.tree.addExpression(keywordThis);
             } else {
-                base = allocate(link, row.name, boxed || !row.mutable);
+                const name = allocate(link, row.name, boxed || !row.mutable);
+                names.replace(i, name.position + 1);
+                base = reference(link.tree, name);
                 if (keyed) {
-                    key = allocate(link, "key", !row.mutable);
+                    const keyName = allocate(link, "key", !row.mutable);
+                    keyNames.replace(i, keyName.position + 1);
+                    key = reference(link.tree, keyName);
                 }
             }
             if (boxed) {
@@ -93,7 +93,7 @@ export class Homes {
             bases.append(base);
             if (key !== null) {
                 keys.replace(i, key.position + 1);
-                values.append(link.tree.expressions.add(new Element(base, key)));
+                values.append(link.tree.addExpression(new Element(base, key)));
             } else {
                 values.append(base);
             }
@@ -102,6 +102,8 @@ export class Homes {
         this.values = move(values);
         this.bases = move(bases);
         this.keys = move(keys);
+        this.names = move(names);
+        this.keyNames = move(keyNames);
     }
 
     private index(id: BindingRef): uint32 {
@@ -109,6 +111,22 @@ export class Homes {
             throw new Error("Binding belongs to a different native routine");
         }
         return id.position;
+    }
+
+    name(id: BindingRef): Id<Native> {
+        const name = this.names.at(this.index(id));
+        if (name === 0) {
+            throw new Error("Binding has no local declaration");
+        }
+        return new Id<Native>(name - 1);
+    }
+
+    keyName(id: BindingRef): Id<Native> {
+        const name = this.keyNames.at(this.index(id));
+        if (name === 0) {
+            throw new Error("Binding has no declared key");
+        }
+        return new Id<Native>(name - 1);
     }
 
     value(id: BindingRef): ExpressionId {

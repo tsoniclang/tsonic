@@ -39,7 +39,7 @@ import {
     relationLess,
     relationLessEqual,
 } from "@types/domains/operators";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, type mut, type uint32 } from "@platform/core";
 import { wide, width } from "../../layout/model/shape.js";
 import {
     runtimeRequire128,
@@ -108,19 +108,19 @@ export function signed(domain: NumericDomain): boolean {
 export function require128(link: mut<Link>, domain: NumericDomain, value: ExpressionId): ExpressionId {
     let inputs = new IdList<Expression>();
     inputs.append(value);
-    inputs.append(link.tree.expressions.add(new TruthLiteral(signed(domain))));
+    inputs.append(link.tree.addExpression(new TruthLiteral(signed(domain))));
     return link.invoke(runtimeRequire128, inputs);
 }
 
 // The high pair supplies the sign. Shift before joining the low pair.
 export function wideLiteral(tree: mut<Tree>, domain: NumericDomain, bits: NumericBits): ExpressionId {
     const large = width(domain) === 128;
-    const low = tree.expressions.add(new WideLiteral(bits.word2, bits.word3, !large && signed(domain)));
+    const low = tree.addExpression(new WideLiteral(bits.word2, bits.word3, !large && signed(domain)));
     if (!large || (bits.word0 === 0 && bits.word1 === 0)) {
         return low;
     }
-    const high = tree.expressions.add(new WideLiteral(bits.word0, bits.word1, signed(domain)));
-    const count = tree.expressions.add(new WideLiteral(0, 64, false));
+    const high = tree.addExpression(new WideLiteral(bits.word0, bits.word1, signed(domain)));
+    const count = tree.addExpression(new WideLiteral(0, 64, false));
     const shifted = binary(tree, operatorShiftLeft, high, count);
     return binary(tree, operatorBitOr, shifted, low);
 }
@@ -140,7 +140,7 @@ export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut
     }
     const all: uint32 = 0xffff_ffff >> (32 - width(domain));
     const largest = negative ? all >> 1 : all;
-    inputs.append(tree.expressions.add(new IntegerLiteral(negative, negative ? largest + 1 : 0)));
+    inputs.append(tree.addExpression(new IntegerLiteral(negative, negative ? largest + 1 : 0)));
     inputs.append(integer(tree, largest));
 }
 
@@ -212,30 +212,18 @@ export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId
 
 // The operand of a check. The other operand was computed before it, so it gets its name first.
 function divisor(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, site: FaultSite | null): void {
-    if (site === null || constantOther(frame.link.tree, value)) {
+    if (site === null) {
         return;
     }
     const zero = wide(domain)
-        ? frame.link.tree.expressions.add(new WideLiteral(0, 0, false))
+        ? frame.link.tree.addExpression(new WideLiteral(0, 0, false))
         : integer(frame.link.tree, 0);
     const test = binary(frame.link.tree, operatorEqual, value, zero);
     frame.fault(test, runtimeDivisor, site);
 }
 
-function constantOther(tree: Tree, value: ExpressionId): boolean {
-    const row = tree.expressions.at(value);
-    if (is<IntegerLiteral>(row)) {
-        return row.magnitude !== 0;
-    }
-    return is<WideLiteral>(row) && (row.high !== 0 || row.low !== 0);
-}
-
 function count(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, site: FaultSite | null): void {
     if (site === null) {
-        return;
-    }
-    const row = frame.link.tree.expressions.at(value);
-    if (is<IntegerLiteral>(row) && row.magnitude < width(domain)) {
         return;
     }
     const bits = integer(frame.link.tree, width(domain));
@@ -315,7 +303,12 @@ function shifted(
     return wrap(frame.link.tree, domain, value);
 }
 
-function multiply(frame: mut<Frame>, operation: NumericOperation, left: ExpressionId, right: ExpressionId): ExpressionId {
+function multiply(
+    frame: mut<Frame>,
+    operation: NumericOperation,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId {
     const domain = operation.domain;
     if (width(domain) === 32) {
         const value = intrinsic2(frame.link.tree, intrinsicImul, left, right);
@@ -325,7 +318,12 @@ function multiply(frame: mut<Frame>, operation: NumericOperation, left: Expressi
     return wrap(frame.link.tree, domain, value);
 }
 
-function raised(frame: mut<Frame>, operation: NumericOperation, base: ExpressionId, exponent: ExpressionId): ExpressionId {
+function raised(
+    frame: mut<Frame>,
+    operation: NumericOperation,
+    base: ExpressionId,
+    exponent: ExpressionId,
+): ExpressionId {
     const domain = operation.domain;
     const large = wide(domain);
     const low = large ? runtimePowerWide : runtimePower;
@@ -424,7 +422,7 @@ function toFloat(frame: mut<Frame>, from: NumericDomain, to: NumericDomain, valu
 function power(tree: mut<Tree>, exponent: uint32, negative: boolean): ExpressionId {
     const sign: uint32 = negative ? 0x8000_0000 : 0;
     const high = ((exponent + 1023) << 20) | sign;
-    return tree.expressions.add(new FloatLiteral(high, 0, false));
+    return tree.addExpression(new FloatLiteral(high, 0, false));
 }
 
 function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, site: FaultSite | null): ExpressionId {

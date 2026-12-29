@@ -3,7 +3,6 @@ import { CopyValue, Lend, type Location, SelectOnly, type Use } from "@program/t
 import { replaceable } from "../../layout/model/shape.js";
 import { Constant } from "../../tree/statement.js";
 import { copied } from "../adapters/helper.js";
-import { named } from "../frame/bindings.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Address, content, passedKey, placeAddress, Stored } from "../values/place.js";
@@ -12,13 +11,13 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location):
     return placeAddress(frame, source, place);
 }
 
-export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
+export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     const type = source.body.expression(use.expression).type;
     const where: borrow<Location | null> = use.place;
     if (is<SelectOnly>(use.access)) {
         return value;
     }
-    if (location && is<Lend>(use.access) && replaceable(source.program.types, type, use.mode.local())) {
+    if (passLocation && is<Lend>(use.access) && replaceable(source.program.types, type, use.mode.local())) {
         if (value.key !== null) {
             return value;
         }
@@ -39,7 +38,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
         return value;
     }
     const base = frame.homes.base(id);
-    const baseName = named(frame.link, base);
+    const baseName = frame.homes.name(id);
     frame.statement(new Constant(baseName, value.value));
     const key = value.key;
     if (key === null) {
@@ -49,7 +48,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     if (slot === null) {
         throw new Error("Selected saved location lost its key");
     }
-    const slotName = named(frame.link, slot);
+    const slotName = frame.homes.keyName(id);
     frame.statement(new Constant(slotName, key));
     return new Stored(base, slot);
 }

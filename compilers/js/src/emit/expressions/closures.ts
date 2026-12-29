@@ -50,7 +50,7 @@ export function closure(
             const type = source.program.closure(target).type;
             if (source.program.callableOnce(type)) {
                 pending = frame.link.tree.bindings.add(new Native("pending"));
-                const live = frame.link.tree.expressions.add(new TruthLiteral(true));
+                const live = frame.link.tree.addExpression(new TruthLiteral(true));
                 frame.statement(new Variable(pending, live));
             }
             const action = endAction(frame, source, body, environment, pending);
@@ -123,7 +123,7 @@ function endAction(
         let value = rowAt(captures, i - 1).value;
         if (cell(binding)) {
             const zero = integer(frame.link.tree, 0);
-            value = frame.link.tree.expressions.add(new Element(value, zero));
+            value = frame.link.tree.addExpression(new Element(value, zero));
         }
         parts.add(frame.link, binding.type, value);
     }
@@ -136,19 +136,19 @@ function endAction(
         block = frame.link.tree.block(guard);
     }
     const routine = new Routine(frame.link.tree.bindings.run(inputs), block);
-    return frame.link.tree.expressions.add(new Arrow(routine, false, false));
+    return frame.link.tree.addExpression(new Arrow(routine, false, false));
 }
 
 function attach(frame: mut<Frame>, action: ExpressionId, grouped: boolean, fn: ExpressionId): ExpressionId {
     const owner = frame.keep(fn, "closure");
     const method = member(frame.link.tree, owner, grouped ? stepName : releaseName);
-    const install = frame.link.tree.expressions.add(new Assign(method, action));
+    const install = frame.link.tree.addExpression(new Assign(method, action));
     frame.effect(install);
     if (grouped) {
         const binding = frame.link.runtime(runtimeUnwindClosure);
         const start = reference(frame.link.tree, binding);
         const release = member(frame.link.tree, owner, releaseName);
-        const write = frame.link.tree.expressions.add(new Assign(release, start));
+        const write = frame.link.tree.addExpression(new Assign(release, start));
         frame.effect(write);
     }
     return owner;

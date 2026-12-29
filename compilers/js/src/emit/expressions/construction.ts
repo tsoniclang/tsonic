@@ -10,7 +10,6 @@ import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runt
 import { Assign, Element, type Expression } from "../../tree/expression.js";
 import { Constant } from "../../tree/statement.js";
 import { copierOf } from "../adapters/helper.js";
-import { named } from "../frame/bindings.js";
 import { type ExpressionId, integer, invokeMember, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -26,7 +25,7 @@ function owner(source: Source, point: Point): TypeId {
 }
 
 function set(frame: mut<Frame>, destination: ExpressionId, value: ExpressionId): void {
-    const assignment = frame.link.tree.expressions.add(new Assign(destination, value));
+    const assignment = frame.link.tree.addExpression(new Assign(destination, value));
     frame.effect(assignment);
 }
 
@@ -53,7 +52,7 @@ export function installField(
         }
     } else if (is<ArrayShape>(shape)) {
         const index = integer(frame.link.tree, part.position);
-        const destination = frame.link.tree.expressions.add(new Element(receiver, index));
+        const destination = frame.link.tree.addExpression(new Element(receiver, index));
         set(frame, destination, value.value);
     } else {
         const field = fieldRow(source, type, part.position);
@@ -98,11 +97,11 @@ export function appendRange(
 }
 
 export function installGroup(frame: mut<Frame>, source: Source, group: FieldGroup<Use>, value: Stored): void {
-    const binding = named(frame.link, frame.homes.base(group.binding));
+    const binding = frame.homes.name(group.binding);
     frame.statement(new Constant(binding, value.value));
     const key = frame.homes.key(group.binding);
     if (key !== null && value.key !== null) {
-        const keyName = named(frame.link, key);
+        const keyName = frame.homes.keyName(group.binding);
         frame.statement(new Constant(keyName, value.key));
     }
 }

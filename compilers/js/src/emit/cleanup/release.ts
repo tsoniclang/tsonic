@@ -104,7 +104,7 @@ export function endAction(link: mut<Link>, types: Closed, type: TypeId): Express
     const call = endCall(link, types, type, value);
     const body = returning(link.tree, call);
     const routine = new Routine(link.tree.bindings.run(parameters), body);
-    return link.tree.expressions.add(new Arrow(routine, false, false));
+    return link.tree.addExpression(new Arrow(routine, false, false));
 }
 
 export function released(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId): ExpressionId {

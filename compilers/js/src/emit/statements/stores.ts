@@ -50,7 +50,7 @@ export function install(
     const at = is<InstallValue>(action) ? action.at : action;
     frame.enter();
     const target = content(frame.link.tree, destination);
-    const write = frame.link.tree.expressions.add(new Assign(target, value.value));
+    const write = frame.link.tree.addExpression(new Assign(target, value.value));
     frame.effect(write);
     applyChanges(frame, eventAt(source.body, at).changes);
     const items = frame.leave();

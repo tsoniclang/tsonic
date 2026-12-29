@@ -42,7 +42,7 @@ import { TruthLiteral } from "../../tree/literal.js";
 import { runtimeBackground, runtimeGatherLanes, runtimeLoadLanes } from "../../runtime/catalog.js";
 
 function stored(link: mut<Link>, target: ExpressionId, value: ExpressionId): Block {
-    const write = link.tree.expressions.add(new Assign(target, value));
+    const write = link.tree.addExpression(new Assign(target, value));
     let statements = new IdList<Statement>();
     statements.append(link.tree.addStatement(new Evaluate(write)));
     const body = link.tree.block(statements);
@@ -105,7 +105,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     }
     let self: ExpressionId | null = null;
     if (placed) {
-        self = link.tree.expressions.add(new Element(inputs.at(0), inputs.at(1)));
+        self = link.tree.addExpression(new Element(inputs.at(0), inputs.at(1)));
     } else if (method) {
         self = inputs.at(0);
     }
@@ -226,7 +226,7 @@ function fieldValue(
 ): ExpressionId {
     const fixed = field.fixed;
     if (fixed !== null) {
-        return link.tree.expressions.add(fixed);
+        return link.tree.addExpression(fixed);
     }
     const own = member(link.tree, value, field.name);
     const type = typeOf(types, shape, field.name);
@@ -247,7 +247,7 @@ function whenPresent(
     const none = nothing(link.tree);
     const test = binary(link.tree, operatorNotEqual, own, none);
     const place = member(link.tree, target, field.name);
-    const write = link.tree.expressions.add(new Assign(place, given));
+    const write = link.tree.addExpression(new Assign(place, given));
     let statements = new IdList<Statement>();
     statements.append(link.tree.addStatement(new Evaluate(write)));
     const block = link.tree.block(statements);
@@ -319,7 +319,7 @@ function startBackground(link: mut<Link>, types: Closed): Routine {
     inputs.append(nothing(link.tree));
     inputs.append(link.taskFrame(types.program, types.layout.selection.facts.driver.frame));
     inputs.append(parameter(link, parameters));
-    inputs.append(link.tree.expressions.add(new TruthLiteral(true)));
+    inputs.append(link.tree.addExpression(new TruthLiteral(true)));
     const result = link.invoke(runtimeBackground, inputs);
     const body = returning(link.tree, result);
     const run = link.tree.bindings.run(parameters);

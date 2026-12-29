@@ -144,7 +144,6 @@ export class Link {
     private views: Known;
     private values: Known;
     // By binding: is it never assigned again.
-    private unassigned: Uint32Vector;
     private runtimeFiles: List<RuntimeFile>;
     private current: ItemId | null;
     // The type whose function is written now, or null.
@@ -181,7 +180,6 @@ export class Link {
         this.steps = new Known();
         this.views = new Known();
         this.values = new Known();
-        this.unassigned = new Uint32Vector(0xffff_ffff);
         this.runtimeFiles = createList<RuntimeFile>();
         this.current = null;
         this.subject = null;
@@ -193,19 +191,9 @@ export class Link {
         appendRow(this.items, item);
     }
 
-    // Whether the binding is never assigned again: everything that the module declares, and what `settle` was called for.
-    settled(binding: Id<Binding>): boolean {
-        return binding.position < this.unassigned.count() && this.unassigned.at(binding.position) !== 0;
-    }
-
-    settle(this: mut<Link>, binding: Id<Binding>): void {
-        this.unassigned.extend(binding.position + 1);
-        this.unassigned.replace(binding.position, 1);
-    }
-
     private declare(this: mut<Link>, name: string): Id<Binding> {
         const binding = this.tree.bindings.add(new Binding(name));
-        this.settle(binding);
+        this.tree.settle(binding);
         return binding;
     }
 
@@ -331,7 +319,7 @@ export class Link {
             const line = concat(concat(mark.source, ":"), decimal(mark.line + 1));
             place = concat(concat(line, ":"), decimal(mark.column + 1));
         }
-        return this.tree.expressions.add(new TextLiteral(place));
+        return this.tree.addExpression(new TextLiteral(place));
     }
 
     nativeError(this: mut<Link>, input: Id<Expression>): Id<Expression> {
@@ -353,12 +341,12 @@ export class Link {
         const binding = this.declare("site");
         this.sites.append(binding);
         let fields = new IdList<FieldValue>();
-        const packageInstance = this.tree.expressions.add(new TextLiteral(origin.instance));
+        const packageInstance = this.tree.addExpression(new TextLiteral(origin.instance));
         fields.append(this.tree.fields.add(new FieldValue("packageInstance", packageInstance)));
-        const source = this.tree.expressions.add(new TextLiteral(origin.source));
+        const source = this.tree.addExpression(new TextLiteral(origin.source));
         fields.append(this.tree.fields.add(new FieldValue("source", source)));
         const run = this.tree.fields.run(fields);
-        const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run));
+        const value: Id<Expression> = this.tree.addExpression(new ObjectBuild(run));
         this.item(new ConstantItem(binding, value));
         return binding;
     }
@@ -478,7 +466,7 @@ export class Link {
     // A constant of a module, as an expression that can be used more than once.
     constant(this: mut<Link>, program: Program, id: ModuleConstantId): Id<Expression> {
         const binding = this.constantBinding(program, id);
-        return this.tree.expressions.add(new Reference(binding));
+        return this.tree.addExpression(new Reference(binding));
     }
 
     // The function that copies a value of the type. `emit/helper` writes it, and everything below.

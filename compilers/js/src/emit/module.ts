@@ -19,7 +19,7 @@ import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
 import { type SelectedBody, Host } from "@program/targets/control/bodies";
 import { Anonymous, Arrow } from "../tree/expression.js";
-import { routineForm, writeBody } from "./body.js";
+import { writeBody } from "./body.js";
 import { newConstant } from "./values/constant.js";
 import { writeHelpers } from "./adapters/helper.js";
 import { itemSite, Link } from "./frame/link.js";
@@ -47,16 +47,15 @@ export function routineSource(program: Program, layout: Layout, number: uint32):
 function closures(link: mut<Link>, program: Program, layout: Layout): void {
     for (let number = link.nextClosure(); number !== null; number = link.nextClosure()) {
         const source = routineSource(program, layout, number);
-        const routine = writeBody(link, source);
+        const written = writeBody(link, source);
         const site = link.creation();
         if (site === null) {
             throw new Error("Missing lexical creation");
         }
         const expression = site.expression;
-        const form = routineForm(source);
-        const value: Anonymous | Arrow = form.star
-            ? new Anonymous(form, routine)
-            : new Arrow(routine, false, form.waits);
+        const value: Anonymous | Arrow = written.form.star
+            ? written
+            : new Arrow(written.routine, false, written.form.waits);
         link.tree.completeFunction(expression, value);
     }
 }
@@ -64,11 +63,11 @@ function closures(link: mut<Link>, program: Program, layout: Layout): void {
 function routineOf(link: mut<Link>, program: Program, source: Source, id: InstanceId): FunctionItem {
     link.begin(program, id);
     const body: borrow<SelectedBody> = source.body;
-    const routine = writeBody(link, source);
+    const written = writeBody(link, source);
     const binding = link.host(program, body.number);
     functionNote(link.tree, program, id, binding);
     closures(link, program, source.layout);
-    return new FunctionItem(binding, routineForm(source), routine);
+    return new FunctionItem(binding, written.form, written.routine);
 }
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, number: uint32): void {

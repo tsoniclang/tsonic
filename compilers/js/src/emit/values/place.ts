@@ -42,7 +42,7 @@ export class Stored implements ImplicitlyCopyable {
 export function content(tree: mut<Tree>, address: Address): ExpressionId {
     const key = address.key;
     if (key !== null) {
-        return tree.expressions.add(new Element(address.base, key));
+        return tree.addExpression(new Element(address.base, key));
     }
     const known = address.known;
     if (known === null) {
@@ -52,7 +52,7 @@ export function content(tree: mut<Tree>, address: Address): ExpressionId {
         return member(tree, address.base, known);
     }
     const zero = integer(tree, 0);
-    return tree.expressions.add(new Element(address.base, zero));
+    return tree.addExpression(new Element(address.base, zero));
 }
 
 // The key as a value that can be passed.

@@ -174,7 +174,7 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     if (needs) {
         executorInput(link, types, inputs);
     }
-    const object = link.tree.expressions.add(new Element(box, zero));
+    const object = link.tree.addExpression(new Element(box, zero));
     const call = invoke(link.tree, callee, inputs);
     chain.add(link.tree, new Evaluate(call), types.layout.releasing.hookThrows(type));
     return object;
@@ -357,7 +357,7 @@ function releaseHidden(
     const view = is<ViewShape>(types.layout.shapes.at(type));
     const table = view ? member(link.tree, value, methodsName) : value;
     const callee = member(link.tree, table, work === null ? "release" : stepName);
-    const missing = view ? link.tree.expressions.add(keywordNull) : link.tree.expressions.add(keywordEmpty);
+    const missing = view ? link.tree.addExpression(keywordNull) : link.tree.addExpression(keywordEmpty);
     const test = binary(link.tree, operatorNotEqual, callee, missing);
     let inputs = new IdList<Expression>();
     if (view) {

@@ -1,5 +1,7 @@
 import { MachineTarget } from "@core/operations/machine";
-import { kindVoid } from "@types/domains/domains";
+import { Id } from "@base/identity/id";
+import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import { kindTask, kindVoid } from "@types/domains/domains";
 import { keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
@@ -45,18 +47,10 @@ import { IdList } from "@base/identity/list";
 import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { BoundCheck, type Event, Path } from "@program/targets/control/events";
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
-import { runtimeBackground, runtimeTakeTask } from "../../runtime/catalog.js";
+import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../adapters/helper.js";
-import {
-    Reference,
-    Spread,
-    Assign,
-    Choice,
-    Element as Index,
-    type Expression,
-    type FieldValue,
-} from "../../tree/expression.js";
+import { Spread, Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -69,7 +63,6 @@ import { Constant, Evaluate, If, type Statement, Variable } from "../../tree/sta
 import { applyChanges } from "../cleanup/ends.js";
 import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
-import { named } from "../frame/bindings.js";
 import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
 import { list, binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
@@ -97,11 +90,24 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     const value = writeExpression(frame, source, use.expression);
+    const child = source.body.expression(use.expression);
+    if (source.program.types.kind(child.type).same(kindTask)) {
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = child.kind;
+        if (is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask) {
+            const watched = frame.link.invoke1(runtimeObserved, value.value);
+            return observedUse(frame, source, use, new Stored(watched, null), true);
+        }
+    }
     return observedUse(frame, source, use, value, true);
 }
 
-function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
-    const observed = observe(frame, source, use, value, location);
+export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    const value = writeExpression(frame, source, use.expression);
+    return observedUse(frame, source, use, value, true);
+}
+
+function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
+    const observed = observe(frame, source, use, value, passLocation);
     const saved = save(frame, source, use, observed);
     if (quiet(frame, source, use.observe)) {
         return saved;
@@ -154,7 +160,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
         if (is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)) {
             value = member(frame.link.tree, value, "data");
         }
-        value = frame.link.tree.expressions.add(new Index(value, index));
+        value = frame.link.tree.addExpression(new Index(value, index));
     }
     return new Stored(value, null);
 }
@@ -275,7 +281,7 @@ export function writeConditional(frame: mut<Frame>, source: Source, id: Expressi
     const no = writeUse(frame, source, node.no);
     let second = frame.leave();
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
-        return new Stored(frame.link.tree.expressions.add(new Choice(test.value, yes.value, no.value)), null);
+        return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
     }
     const result = temporary(frame, yes.key !== null);
     assign(frame, first, result, yes);
@@ -320,7 +326,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     } else {
         initial = object(frame.link.tree, new IdList<FieldValue>());
     }
-    const receiverName = named(frame.link, receiver);
+    const receiverName = frame.homes.name(node.receiver);
     frame.statement(new Constant(receiverName, initial));
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
@@ -416,9 +422,7 @@ export function writeCall(
         const callable = writeExpression(frame, source, callee.expression);
         const name = observedUse(frame, source, callee, callable, false);
         // Calling a member would bind its base as this. Read the function first.
-        const direct =
-            frame.link.tree.expressions.reserved(name.value) ||
-            is<Reference>(frame.link.tree.expressions.at(name.value));
+        const direct = frame.link.tree.isName(name.value);
         appendRow(args, direct ? name : held(frame, name));
     }
     const receiver: borrow<Use | null> = node.receiver;
@@ -462,7 +466,7 @@ export function writeCall(
 }
 
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): Stored {
-    const task = writeUse(frame, source, node.task);
+    const task = transferUse(frame, source, node.task);
     if (!node.background) {
         return task;
     }
@@ -476,9 +480,21 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
-    const task = writeUse(frame, source, node.task);
+    const task = transferUse(frame, source, node.task);
     const driver = source.layout.selection.facts.driver;
-    const promise = driver.frame === null ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
+    const producer: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(
+        node.task.expression,
+    ).kind;
+    let native = driver.frame === null;
+    if (is<Call<Use, Invocation>>(producer) && !producer.target.retainsTask) {
+        const target: borrow<Target> = producer.target.target;
+        if (is<Id<InstanceKey>>(target)) {
+            native = native || source.program.instance(target).form.waits;
+        } else if (is<Id<ClosureKey>>(target)) {
+            native = native || source.program.closure(target).form.waits;
+        }
+    }
+    const promise = native ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
     const waiting: borrow<Suspension> = node.waiting;
     const position = activeCase(frame, source, waiting);
     suspend(frame, source, waiting);
@@ -613,12 +629,12 @@ function temporary(frame: mut<Frame>, keyed: boolean): Stored {
 }
 
 function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored, value: Stored): void {
-    const write = frame.link.tree.expressions.add(new Assign(result.value, value.value));
+    const write = frame.link.tree.addExpression(new Assign(result.value, value.value));
     items.append(frame.link.tree.addStatement(new Evaluate(write)));
     const key = result.key;
     const other = value.key;
     if (key !== null && other !== null) {
-        const store = frame.link.tree.expressions.add(new Assign(key, other));
+        const store = frame.link.tree.addExpression(new Assign(key, other));
         items.append(frame.link.tree.addStatement(new Evaluate(store)));
     }
 }
@@ -661,7 +677,7 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer)) {
         if (effect) {
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
-            result = new Stored(frame.link.tree.expressions.add(keywordEmpty), null);
+            result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
         } else {
             result = temporary(frame, value.key !== null);
             assign(frame, items, result, value);
@@ -719,7 +735,7 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
         const part = rowAt(node.parts, i);
         if (is<AppendRange<Use>>(part)) {
             const value = writeUse(frame, source, part.source);
-            items.append(frame.link.tree.expressions.add(new Spread(value.value)));
+            items.append(frame.link.tree.addExpression(new Spread(value.value)));
         } else if (!is<FieldGroup<Use>>(part)) {
             items.append(writeUse(frame, source, part.value).value);
         }

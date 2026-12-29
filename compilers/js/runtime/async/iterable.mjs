@@ -49,6 +49,34 @@ export function guardInputs(inputs, open, end) {
     };
 }
 
+// A generator's own return before the first next skips its body, including
+// every finally. Until that first request the selected inputs still belong here.
+export function guardSequence(open, end) {
+    let iterator;
+    return {
+        next(value) {
+            if (open !== undefined) {
+                const start = open;
+                open = end = undefined;
+                iterator = start();
+            }
+            return iterator ? iterator.next(value) : done(undefined);
+        },
+        return(value) {
+            if (iterator) return iterator.return(value);
+            if (end !== undefined) {
+                const close = end;
+                open = end = undefined;
+                close();
+            }
+            return done(value);
+        },
+        [Symbol.iterator]() {
+            return this;
+        },
+    };
+}
+
 function done(value) {
     return { value, done: true };
 }

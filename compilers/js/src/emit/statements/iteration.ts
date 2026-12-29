@@ -14,7 +14,6 @@ import { copied, same } from "../adapters/helper.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { complete, onExit } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
-import { named } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { binary, type ExpressionId, integer, invokeMember, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -56,14 +55,11 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     let iterator: Id<Binding> | null = null;
     let test: ExpressionId | null = null;
     if (direct) {
-        iterator = named(frame.link, frame.homes.base(loop.item));
+        iterator = frame.homes.name(loop.item);
         complete(frame, source, loop.deliver.point);
     } else if (is<Elements>(protocol)) {
         const native = protocol.index;
-        const binding =
-            native === null
-                ? frame.link.tree.bindings.add(new Binding("index"))
-                : named(frame.link, frame.homes.base(native));
+        const binding = native === null ? frame.link.tree.bindings.add(new Binding("index")) : frame.homes.name(native);
         index = binding;
         const i = reference(frame.link.tree, binding);
         const count = countOf(frame, source, type, sequence);
@@ -80,7 +76,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         if (frame.homes.key(loop.item) !== null) {
             deliver(frame, source, loop, new Stored(base, at));
         } else {
-            const item = frame.link.tree.expressions.add(new Element(base, at));
+            const item = frame.link.tree.addExpression(new Element(base, at));
             deliver(frame, source, loop, new Stored(item, null));
         }
     } else if (is<Cursor<Use>>(protocol)) {

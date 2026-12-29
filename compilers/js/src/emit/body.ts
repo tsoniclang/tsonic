@@ -1,4 +1,6 @@
-import type { Id } from "@base/identity/id";
+import { kindTask } from "@types/domains/domains";
+import type { InstanceKey } from "@core/storage/key";
+import { Id } from "@base/identity/id";
 import { TruthLiteral } from "../tree/literal.js";
 import type { Suspension } from "@program/targets/control/events";
 import { IdList } from "@base/identity/list";
@@ -16,7 +18,12 @@ import {
 } from "@program/targets/control/bodies";
 import { cell } from "../layout/loans/forms.js";
 import { replaceable } from "../layout/model/shape.js";
-import { runtimeGuardInputs, runtimeLibraryExecutor } from "../runtime/catalog.js";
+import {
+    runtimeGuardInputs,
+    runtimeGuardSequence,
+    runtimeObserved,
+    runtimeLibraryExecutor,
+} from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
 import { Anonymous, Arrow, Assign, type Expression, type FieldValue } from "../tree/expression.js";
 import { operatorCoalesce } from "../tree/operator.js";
@@ -30,8 +37,8 @@ import {
 } from "../tree/routine.js";
 import { Constant, Return } from "../tree/statement.js";
 import { inputNote } from "./attributes.js";
-import { Homes, named } from "./frame/bindings.js";
-import { binary, list, nothing, object, reference, returning } from "./frame/expression.js";
+import { Homes } from "./frame/bindings.js";
+import { binary, invoke, invokeMember, list, nothing, object, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 import { Source } from "./frame/source.js";
@@ -45,7 +52,7 @@ function parameter(
     id: BindingRef,
     index: uint32,
 ): void {
-    const base = named(frame.link, frame.homes.base(id));
+    const base = frame.homes.name(id);
     const row = source.body.binding(id);
     if (cell(row)) {
         const incoming = frame.link.tree.bindings.add(new Binding(row.name));
@@ -60,7 +67,7 @@ function parameter(
         inputNote(frame.link.tree, source, index, base);
         const key = frame.homes.key(id);
         if (key !== null) {
-            inputs.append(named(frame.link, key));
+            inputs.append(frame.homes.keyName(id));
         }
     }
 }
@@ -85,14 +92,14 @@ function parameters(frame: mut<Frame>, source: Source): IdList<Binding> {
     for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
         const input = rowAt(signature.implicit, i);
         if (is<Executor>(input.purpose)) {
-            const executor = named(frame.link, frame.homes.base(input.binding));
+            const executor = frame.homes.name(input.binding);
             inputs.append(executor);
             frame.executor = executor;
             if (source.program.main === null) {
                 const owner = reference(frame.link.tree, executor);
                 const fallback = frame.link.invoke(runtimeLibraryExecutor, new IdList<Expression>());
                 const value = binary(frame.link.tree, operatorCoalesce, owner, fallback);
-                const assign = frame.link.tree.expressions.add(new Assign(owner, value));
+                const assign = frame.link.tree.addExpression(new Assign(owner, value));
                 frame.effect(assign);
             }
         }
@@ -111,7 +118,23 @@ export function routineForm(source: Source): RoutineForm {
     return is<SequenceBody>(form) ? generatorRoutine : plainRoutine;
 }
 
-export function writeBody(link: mut<Link>, source: Source): Routine {
+function observeInputs(frame: mut<Frame>, source: Source): void {
+    const owner = source.body.id;
+    if (!is<Id<InstanceKey>>(owner) || !frame.link.links.published(owner)) {
+        return;
+    }
+    const signature: borrow<Signature> = source.body.signature;
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        const id = rowAt(signature.parameters, i);
+        const input = source.body.binding(id);
+        if (input.mode.owned() && source.program.types.kind(input.type).same(kindTask)) {
+            const observed = frame.link.invoke1(runtimeObserved, frame.homes.value(id));
+            frame.effect(observed);
+        }
+    }
+}
+
+export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const body: borrow<SelectedBody> = source.body;
     link.from(source.program, body.definition.site);
     const homes = new Homes(link, source);
@@ -120,22 +143,33 @@ export function writeBody(link: mut<Link>, source: Source): Routine {
     const pending: Id<Binding> | null = creation === null ? null : creation.pending;
     if (pending !== null) {
         const flag = reference(frame.link.tree, pending);
-        const taken = frame.link.tree.expressions.add(new TruthLiteral(false));
-        const write = frame.link.tree.expressions.add(new Assign(flag, taken));
+        const taken = frame.link.tree.addExpression(new TruthLiteral(false));
+        const write = frame.link.tree.addExpression(new Assign(flag, taken));
         frame.effect(write);
     }
     const inputs = parameters(frame, source);
     const params = frame.link.tree.bindings.run(inputs);
+    frame.enter();
+    observeInputs(frame, source);
+    const eager = frame.leave();
+    for (let i: uint32 = 0; i < eager.count(); i += 1) {
+        frame.include(eager.at(i));
+    }
     frame.enter();
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
     }
     const owed = frame.leave();
+    const native = routineForm(source);
+    const wrap = native.star && (owed.count() !== 0 || eager.count() !== 0 || pending !== null);
+    if (wrap) {
+        frame.enter();
+    }
     const form = body.form;
     const plain = is<ConstructorBody>(form) && source.layout.classes.maker(body.signature.result.type) === null;
     if (plain && is<ConstructorBody>(form)) {
-        const receiver = named(frame.link, frame.homes.base(form.receiver));
+        const receiver = frame.homes.name(form.receiver);
         const empty = object(frame.link.tree, new IdList<FieldValue>());
         frame.statement(new Constant(receiver, empty));
     }
@@ -144,17 +178,34 @@ export function writeBody(link: mut<Link>, source: Source): Routine {
         const result = frame.homes.value(form.receiver);
         frame.statement(new Return(result));
     }
-    const result = frame.finish();
-    if (owed.count() === 0) {
-        return new Routine(params, result);
+    if (!wrap) {
+        const result = frame.finish();
+        return new Anonymous(native, new Routine(params, result));
     }
-    const end = frame.link.tree.block(owed);
+    const bodyItems = frame.leave();
+    const result = frame.link.tree.block(bodyItems);
     const none = frame.link.tree.bindings.run(new IdList<Binding>());
+    let open = frame.link.tree.addExpression(new Anonymous(native, new Routine(none, result)));
+    const self = body.signature.receiver;
+    if (self !== null && source.layout.classes.method(body.number)) {
+        let receiver = new IdList<Expression>();
+        receiver.append(frame.homes.value(self));
+        open = invokeMember(frame.link.tree, open, "bind", receiver);
+    }
     let args = new IdList<Expression>();
-    args.append(nothing(frame.link.tree));
-    args.append(frame.link.tree.expressions.add(new Anonymous(routineForm(source), new Routine(none, result))));
-    args.append(frame.link.tree.expressions.add(new Arrow(new Routine(none, end), false, false)));
-    const guarded = frame.link.invoke(runtimeGuardInputs, args);
-    const wrapped = returning(frame.link.tree, guarded);
-    return new Routine(params, wrapped);
+    let iterator: Id<Expression>;
+    if (owed.count() === 0) {
+        iterator = invoke(frame.link.tree, open, args);
+    } else {
+        const end = frame.link.tree.block(owed);
+        if (native.waits) {
+            args.append(nothing(frame.link.tree));
+        }
+        args.append(open);
+        args.append(frame.link.tree.addExpression(new Arrow(new Routine(none, end), false, false)));
+        iterator = frame.link.invoke(native.waits ? runtimeGuardInputs : runtimeGuardSequence, args);
+    }
+    frame.statement(new Return(iterator));
+    const wrapped = frame.finish();
+    return new Anonymous(plainRoutine, new Routine(params, wrapped));
 }

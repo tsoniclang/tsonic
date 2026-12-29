@@ -30,5 +30,5 @@ export function remove(
         return removed;
     }
     const zero = integer(frame.link.tree, 0);
-    return frame.link.tree.expressions.add(new Element(removed, zero));
+    return frame.link.tree.addExpression(new Element(removed, zero));
 }
