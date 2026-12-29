@@ -1,22 +1,15 @@
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
-import type { TypeId } from "@types/rows/type-rows";
-import type { Body } from "@core/bodies/body";
-import type { Verified } from "@core/bodies/verified";
-import type { OperationId } from "@core/operations/operation";
-import type { Widen } from "@core/operations/build";
-import type { Test } from "@core/operations/compute";
-import type { Program } from "@program/rows/program";
-import { Assign } from "../../tree/statement.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Cast, TypeTest } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 
-export function optionalTags(program: Program, element: TypeId): uint32[] {
+/** [lld] Use the closed tag, null test or proven discriminant without boxing. */
+export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     design();
 }
 
-export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null {
-    design();
-}
-
-export function widenValue(shapes: Shapes, code: Verified, id: OperationId, operation: Widen): Assign | null {
+/** [lld] Construct only the chosen arm and preserve the selected backing and payload. */
+export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
     design();
 }

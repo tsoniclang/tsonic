@@ -38,3 +38,22 @@ export function reserveStorage(taken: mut<Set<string>>): void {
 export function distinct(stem: string, taken: mut<Set<string>>): string {
     design();
 }
+
+/** [lld] CLR fields required by native ref, nested mutation or disposal expressions. Combine per-routine records before assigning properties. */
+export class NativeFields {
+    readonly fields: Map<uint32, Set<uint32>>;
+
+    constructor() {
+        design();
+    }
+
+    /** [lld] Record a physical field requirement while writing a native location. */
+    requireField(this: mut<NativeFields>, type: uint32, field: uint32): void {
+        design();
+    }
+
+    /** [lld] A property returning a copy cannot represent this field. */
+    needsAddress(type: uint32, field: uint32): boolean {
+        design();
+    }
+}

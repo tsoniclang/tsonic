@@ -1,17 +1,26 @@
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Body } from "@core/bodies/body";
-import { Arithmetic, Convert, Unary } from "@core/operations/compute";
-import { Assign } from "../../tree/statement.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 
-export function binaryNumber(shapes: Shapes, rows: Body, row: Arithmetic): Assign | null {
+/** [lld] Apply the selected scalar operation, width and checked fault. */
+export function binaryNumber(
+    frame: mut<Frame>,
+    source: Source,
+    node: Scalar<Use>,
+    left: uint32,
+    right: uint32,
+): uint32 {
     design();
 }
 
-export function unaryNumber(shapes: Shapes, rows: Body, row: Unary): Assign | null {
+/** [lld] Normalize the one unary operand at its own width. */
+export function unaryNumber(frame: mut<Frame>, source: Source, node: Negate<Use>, value: uint32): uint32 {
     design();
 }
 
-export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | null {
+/** [lld] Use the selected numeric conversion and its original range or finite check. */
+export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
     design();
 }

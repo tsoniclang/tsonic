@@ -1,0 +1,164 @@
+import { design } from "../../../design.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type {
+    Literal,
+    Read,
+    Projection,
+    TypeTest,
+    Cast,
+    Scalar,
+    Negate,
+    Compare,
+    Prefix,
+    Conditional,
+    ShortCircuit,
+    Coalesce,
+    Construct,
+    Fill,
+    Interpolate,
+    FunctionValue,
+    Call,
+    Start,
+    Wait,
+} from "@core/bodies/expressions";
+import type { Use, Suspension } from "@program/targets/control/events";
+import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
+
+/** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. */
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 {
+    design();
+}
+
+/** [lld] Visit the child once at observe. Respect access, activation, last and support. Store the required value or place into save before another child can affect it. */
+export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    design();
+}
+
+/** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. */
+export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
+    design();
+}
+
+/** [lld] Select the declared home or a module constant. Its parent use determines observation or transfer. */
+export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
+    design();
+}
+
+/** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. */
+export function writeProjection(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Projection<Use>,
+): uint32 {
+    design();
+}
+
+/** [lld] Apply the selected discriminant after evaluating its operand, even for a statically known result. */
+export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): uint32 {
+    design();
+}
+
+/** [lld] Use the numeric policy or selected delivery, preserving its exact failure site and result ownership. */
+export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): uint32 {
+    design();
+}
+
+/** [lld] Write the width-specific operator and its checks in operand order. Preserve separate rounding. */
+export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): uint32 {
+    design();
+}
+
+/** [lld] Apply the selected unary operation in its closed domain. */
+export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Negate<Use>): uint32 {
+    design();
+}
+
+/** [lld] Use the specified relation and subject, including ordinal text and place identity without boxing. */
+export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): uint32 {
+    design();
+}
+
+/** [lld] Emit effects in order inside this child and return its result. */
+export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
+    design();
+}
+
+/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. */
+export function writeConditional(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+): uint32 {
+    design();
+}
+
+/** [lld] Place the right operand behind the supplied decision, including its prefixes and cleanup. */
+export function writeShortCircuit(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: ShortCircuit<Use>,
+): uint32 {
+    design();
+}
+
+/** [lld] Test the actual absence tag. Use native coalescing only when the result and payload agree. */
+export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
+    design();
+}
+
+/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. */
+export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
+    design();
+}
+
+/** [lld] Use the closed extent and zero. Allocate independent mutable rows without evaluating any synthetic operand. */
+export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
+    design();
+}
+
+/** [lld] Evaluate parts once with the requested numeric formatting and invariant text conversion. */
+export function writeInterpolate(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Interpolate<Use>,
+): uint32 {
+    design();
+}
+
+/** [lld] Visit captures in order and use the selected host binding, including Forward. Reference the separately scheduled routine. */
+export function writeFunctionValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: FunctionValue<Use>,
+    forward: Forward | null,
+): uint32 {
+    design();
+}
+
+/** [lld] Visit callee, receiver and inputs in order. Preserve each child failure, then handoff and invoke with the supplied kernel choice. */
+export function writeCall(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Call<Use, Invocation>,
+    kernel: Forward | Submissions | null,
+): uint32 {
+    design();
+}
+
+/** [lld] Start the task or transfer it to background once, keeping the selected executor, observer and stop right. */
+export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): uint32 {
+    design();
+}
+
+/** [lld] Acquire the operand, consume inline where required or emit the specified await and its ready, pending and resume points. */
+export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
+    design();
+}

@@ -1,9 +1,9 @@
+import type { Binding } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
-import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Reference } from "../tree/expression.js";
 import { Type } from "../tree/type.js";
 
 export function scalarInput(type: Type, origins: ResultBinding, receiver: boolean, input: uint32): boolean {
@@ -22,6 +22,7 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean, nati
     design();
 }
 
-export function lend(rows: Body, value: Reference): boolean {
+/** [lld] Choose in or ref from the exact use and binding storage, preserving identity. */
+export function lend(use: Use, binding: Binding): boolean {
     design();
 }

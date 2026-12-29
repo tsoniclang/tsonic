@@ -2,94 +2,43 @@ import { design } from "../../design.js";
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import {
-    Line,
-    type Round,
-    type Statement,
-    type IfFlag,
-    type When,
-    type SelectCase,
-    type RememberFailure,
-    type IfReleaseFailed,
-    type IfEnded,
-} from "./statement.js";
+import type { Line, Statement } from "./statement.js";
 import type { Type } from "./type.js";
+import { NativeFields } from "./item.js";
 
+/** [lld] Lexical C# block. Children are appended directly by the statement writer. */
 export class Block {
     readonly parent: uint32;
     nodes: uint32[];
-    work: boolean;
-    replacesFailure: boolean;
-    yieldsItem: boolean;
-    terminal: boolean;
     constructor(parent: uint32) {
         design();
     }
 }
 
-export class LoopScope {
-    readonly mark: uint32;
-    readonly step: boolean;
-    stepping: boolean;
-    readonly switches: uint32;
-    constructor(mark: uint32, step: boolean, switches: uint32) {
-        design();
-    }
-}
-
+/** [lld] A finished member with C# expressions, blocks and variables. Native suspension storage is separate from the writer's temporary Frame. */
 export class Routine {
-    executor: string;
-    readyPairs: Map<uint32, uint32>;
-    inlineBody: boolean;
-    consumesEnvironment: boolean;
-    authored: string;
-    receiver: uint32 | null;
-    onlyReady: boolean;
-    aliases: Map<uint32, uint32>;
-    constructs: boolean;
-    scalarChoice: boolean;
-    switches: uint32;
-    loops: LoopScope[];
-    crossings: Set<string>;
-    finishes: Set<uint32>;
-    sourceNames: Map<uint32, string>;
-    sourceModule: uint32;
-    symbol: string | null;
-    element: uint32 | null;
-    elementBinding: boolean;
     readonly method: uint32;
-    result: Type;
-    outcome: Type | null;
+    readonly required: NativeFields;
+    executor: string;
+    authored: string;
+    sourceModule: uint32;
+    receiver: uint32 | null;
+    constructs: boolean;
+    asynchronous: boolean;
     iterator: boolean;
-    asyncIterator: boolean;
-    kept: Set<uint32>;
-    nativeSlots: Set<uint32>;
-    directIterator: boolean;
-    relays: Set<uint32>;
-    makers: Map<uint32, Round>;
-    attributes: Attribute[];
-    flags: uint32[];
-    selectors: Set<uint32>;
-    selectedCases: Set<string>;
-    endPolicies: uint32[];
-    savesFailure: boolean;
-    collecting: boolean;
+    resumable: boolean;
     fallible: boolean;
-    returns: Set<uint32>;
-    lent: Set<uint32>;
-    omitted: Set<uint32>;
-    atBinding: Set<uint32>;
+    result: Type;
+    attributes: Attribute[];
     captures: uint32[];
-    cells: Map<uint32, Type>;
-    stackEnvironment: boolean;
     inputs: uint32[];
-    slots: Variable[];
+    variables: Variable[];
+    expressions: Expression[];
+    expressionSites: Line[];
+    statements: Statement[];
     sites: Line[];
-    nodes: Statement[];
     blocks: Block[];
     current: uint32;
-    catches: uint32;
-    caughtYield: boolean;
 
     add(this: mut<Routine>, item: owned<Statement>): void {
         design();
@@ -107,33 +56,13 @@ export class Routine {
         design();
     }
 
-    requireExit(this: mut<Routine>): void {
-        design();
-    }
-
-    branch(
-        this: mut<Routine>,
-        test: owned<Expression | IfFlag | When | SelectCase>,
-        yes: uint32,
-        no: uint32 | null,
-    ): void {
-        design();
-    }
-
-    conditional(this: mut<Routine>, test: RememberFailure | IfReleaseFailed | IfEnded): void {
-        design();
-    }
-
-    hasBlock(): boolean {
-        design();
-    }
-
     constructor(method: uint32, result: Type) {
         design();
     }
 }
 
 export class Variable implements ImplicitlyCopyable {
+    name: string;
     type: Type;
     optional: string;
     readonly mode: string;

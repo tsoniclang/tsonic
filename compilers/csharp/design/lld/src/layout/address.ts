@@ -1,7 +1,8 @@
 import { design } from "../../design.js";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 
+/** [lld] Collect native inline layout constraints for the selected raw operations and external types. */
 export class Addressed {
     readonly origin: string;
     readonly elements: Set<uint32>;

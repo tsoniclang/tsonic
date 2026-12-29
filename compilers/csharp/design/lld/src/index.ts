@@ -1,7 +1,7 @@
 import { design } from "../design.js";
 import type { ClassLayout } from "@core/storage/layout";
 import type { External } from "@program/rows/boundary";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { CSharpEmission } from "./project/emission.js";
 import { CSharpOptions } from "./selection/options.js";
 
@@ -17,7 +17,8 @@ export function selectNamed(options: mut<CSharpOptions>, root: uint32, name: str
     design();
 }
 
-export function emitCSharp(program: Program, options: owned<CSharpOptions>): CSharpEmission {
+/** [lld] Select once against the owning assembly. Propagate the located issue before any source is emitted. */
+export function emitCSharp(assembly: mut<Assembly>, options: owned<CSharpOptions>): CSharpEmission {
     design();
 }
 

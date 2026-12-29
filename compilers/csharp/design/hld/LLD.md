@@ -1,0 +1,89 @@
+# C# writer
+
+Use the [common outline and direction of calls](../../../shared/design/hld/writers.md#common-writer-outline).
+[File inventory and size](inventory.md) covers `src`. The [declarations](../lld/src/emit/body.ts)
+give the signatures, with a separate function per [statement](../lld/src/emit/statements/statement.ts)
+and [expression](../lld/src/emit/expressions/expression.ts). Use the same names in all four writers.
+The numbered chapters own the C# choices. Generated output is subject to a
+limit of four times each source function, including attributed helpers.
+
+## Entry points
+
+`emitCSharp` hands the owning assembly to `selectProgram` once. Pass the
+successful selection and that assembly's program to `emitProject`.
+Resolve unsupported demands before Supply, link the native ABI and reserve
+names by selected identity. A missing required answer withholds the selection.
+No target file opens verifier instructions, including for layout, public
+signatures, diagnostics, native callback selection or printing.
+
+| Selected definition or request | Owner in `src` | Action |
+| --- | --- | --- |
+| Synchronous function, static member, driver or entry | `emit/module.emitModule → emit/body.writeBody` | Write `Ordinary` with its exact result and failure contract. The entry wrapper in `project/start` calls the chosen member. |
+| Instance method, operator, accessor, implementation of an interface requirement | `writeBody` | Read `signature.receiver`, owner and closed actuals. Use the member or a static helper with an explicit receiver where CLR access requires it. `emit/types/dispatch.dispatch` emits only the selected dispatch. |
+| Constructor | `writeBody` for `ConstructorBody` | Bind the supplied receiver and completion. Fields, partial construction and their failure exits follow their own points. |
+| Authored end hook or structural copy with a selected definition | `writeBody` | Use its own identity, even for a generated copy. `cleanup/ends.writeEnd` invokes the selected hook or applies structural cleanup. |
+| Local function or closure | `writeBody` for the closure number | `writeFunctionValue → emit/types/environment.environment` acquires captures at the expression. The closure definition is written separately from its selected signature. |
+| Task, including async closure | `writeBody` for `Task` | `writeWait → suspension/resume.suspend`. Use the selected executor and task convention. |
+| Generator or async generator | `writeBody` for `SequenceBody` or `AsyncSequence` | Start lazily. Use `closeUnopened`, `writeOffer`, `resume` and `closePaused` for the matching state. |
+| Specialized host forward | `writeCall → expressions/calls.invoke` | Call the reservation for `Forward.number`. `emitModule` schedules that variant independently, even when another body has identical code. |
+| Device code, placement or launch | `selection/modules.selectProgram` | [Part 9](09-kernels.md) refuses the reached demand. No substitute host method. |
+| External, machine, constant, generated boundary bridge without a selected definition | `selection/links`, `expressions/machine.emitMachine`, `emit/values/constant.constants`, `printer/projection.projections` | Use the linked target, closed instruction, constant record or selected public signature respectively. None supplies a second source of executable bodies. |
+
+## Body and native tree
+
+1. Enumerate reached host instances and closures using `facts.bodies` and
+   the selected host numbers in `facts.kernels`. Key the reservation by
+   domain and number. `frame/source.selectedBody` calls `selection.body`.
+   Carry the returned owner stamp on all shared references. A private
+   C# name or local index cannot stand in for a shared reference.
+2. Choose homes in `bindings` order through `body.binding`. Name authored
+   parameters, variables, fields and members at declaration with exact
+   spelling, including case. Escape keywords with `@`. Allocate helper
+   names after reserving user names. Record required physical releases and
+   call `body.cleanup(retained)` once. Managed storage alone contributes
+   nothing. Keep all semantic ends. Use the same choices for signatures,
+   call sites, captures and return paths.
+3. `writeStatement` starts at `root` and reads `body.statement`.
+   `writeUse` visits each operand at its observation, delegates once to
+   `writeExpression` using `body.expression`, then applies the supplied
+   save, activation and handoff. Nested forms stay in the two dispatch
+   files. Events are fields on those rows. `eventAt` addresses the named
+   point and `outcomesAt` selects its waiting and closing context. These
+   are the five reads. Never use a verifier position as a key.
+4. The compile-time `Frame` holds one building `Routine`, its native homes,
+   cleanup projection and current context. `Source` lends the closed inputs.
+   The writer chooses the native block before visiting a conditional
+   child. `Frame.value` appends an expression and site. A `Child` refers to
+   an earlier expression in this routine. `Frame.keep` emits a typed
+   declaration at the observation point when separate native statements
+   would otherwise move a read or call. Keep a location as a location.
+   An expression with observable evaluation has one consumer unless saved.
+   A native block owns the ordered indices of its declarations, statements
+   and compound children. No second body traversal for pretty printing.
+5. Record every CLR field needed as a location when constructing native
+   references, including nested writes, byrefs and ends. Resolve CLR
+   property attributes after the requirements of every routine are known.
+   Render native blocks with `printer/control.control` and expressions with
+   `printer/code.expression`. Use parentheses for the exact precedence and
+   association, preserve sites and print authored spelling on every use.
+   A printer receives no selected body. A source map never participates
+   in choosing control flow.
+
+## Shared storage decisions
+
+* Shared answer 10 belongs to `facts.contents`. `hasRestrictedField(type)`
+  and `hasExplicitHook(type)` each include owned contents. Use the former
+  for inaccessible state and both in `selection/public/ownership.needsHandle`
+  alongside native identity and class eligibility. A hidden field is not
+  evidence of a hook. No target propagation tables.
+* Shared answer 11 belongs to `binding.storage`. `list` is nullable.
+  `lengthChange`, `capacity`, `removal`, `readProjection`, `changeProjection`
+  and `readInput` belong to the entire selected use. `requiresBacking`
+  preserves backing even when the current use is a scalar observation.
+  `frame/bindings.listHome` chooses only compatible private forms.
+  No traversal of loan groups, reconstructed inputs or target storage analysis.
+
+Each folder has at most 20 immediate children including subfolders. Each
+source file has at most 1,050 lines, each function 120 lines and five
+inputs. The declaration skeleton describes the destination. The current
+implementation changes only after design acceptance.

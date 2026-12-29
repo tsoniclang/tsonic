@@ -18,6 +18,7 @@ export class Member implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A native variable or constant and its ordered field or element selectors. */
 export class Reference {
     descriptor: boolean;
     lend: boolean;
@@ -50,7 +51,33 @@ export function localLiteral(type: Type, high: uint32, value: uint32): Literal {
     design();
 }
 
-export type Operand = TextLiteral | Reference | Literal | Aggregate;
+/** [lld] Index of a child in the same routine. Constants retain only literal, aggregate or constant reference operands. */
+export class Child implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) {
+        design();
+    }
+}
+
+export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
+
+/** [lld] Keep the two alternatives at their C# conditional evaluation points. */
+export class Conditional {
+    readonly condition: uint32;
+    readonly yes: uint32;
+    readonly no: uint32;
+    constructor(condition: uint32, yes: uint32, no: uint32) {
+        design();
+    }
+}
+
+/** [lld] Await one selected native operation, with its continuation in the containing block. */
+export class Await {
+    readonly value: uint32;
+    constructor(value: uint32) {
+        design();
+    }
+}
 
 export class Binary {
     left: Operand;
@@ -86,7 +113,6 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
-    operation: uint32 | null;
     retainsTask: boolean;
     slot: uint32 | null;
     native: boolean;
@@ -130,6 +156,8 @@ export class MachineUnit {
 }
 
 export type Expression =
+    | Conditional
+    | Await
     | MachineUnit
     | View
     | Environment

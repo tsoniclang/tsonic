@@ -1,9 +1,10 @@
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Body } from "@core/bodies/body";
-import { Join } from "@core/operations/build";
-import { Assign } from "../../tree/statement.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Interpolate } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 
-export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boolean): Assign | null {
+/** [lld] Join the evaluated parts in order with the selected formatter and immutable text result. */
+export function joinText(frame: mut<Frame>, source: Source, node: Interpolate<Use>, values: uint32[]): uint32 {
     design();
 }

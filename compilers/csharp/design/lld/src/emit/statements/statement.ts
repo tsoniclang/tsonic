@@ -1,0 +1,141 @@
+import { design } from "../../../design.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { StatementRef } from "@core/bodies/structure";
+import type {
+    Sequence,
+    Evaluate,
+    Declare,
+    Destructure,
+    PatternCheck,
+    Store,
+    Update,
+    Split,
+    Branch,
+    Choose,
+    Loop,
+    Traversal,
+    Protected,
+    ReturnValue,
+    ThrowValue,
+    BreakLoop,
+    ContinueLoop,
+    CloseBody,
+    Offer,
+} from "@core/bodies/statements";
+import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
+
+/** [lld] Read body.statement at this child, keeping its source mark and pending context. Dispatch by kind and restore the enclosing block on return. */
+export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
+    design();
+}
+
+/** [lld] Enter the given scope, initialize guards, visit each child once and retain the exact exit even for an empty block. */
+export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
+    design();
+}
+
+/** [lld] Emit a statement for the evaluated effect and discharge any selected discarded result. */
+export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
+    design();
+}
+
+/** [lld] Place the reserved binding at its declaration and record successful acquisition only after initialization. */
+export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate the subject once. Bind each field, selector and rest in order at the supplied acquire event. */
+export function writeDestructure(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: Destructure<Use>,
+): void {
+    design();
+}
+
+/** [lld] Compare the supplied index with the one evaluated limit here, after all preceding defaults. */
+export function writePatternCheck(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: PatternCheck<Use>,
+): void {
+    design();
+}
+
+/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. */
+export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
+    design();
+}
+
+/** [lld] Observe old before right. Compute in the selected width and retain the old occupant until replacement. */
+export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
+    design();
+}
+
+/** [lld] Check the evaluated boundary once and bind the two views over the same backing with their specified rights. */
+export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
+    design();
+}
+
+/** [lld] Emit if and optional else with separate native blocks, preserving the condition and both named exits. */
+export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
+    design();
+}
+
+/** [lld] Bind the subject once. Use a switch for compatible cases, ordered conditions for dynamic keys and guards. Keep miss. */
+export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
+    design();
+}
+
+/** [lld] Place initial, test, body and step at the given phases, respecting testAfterBody and exact continue destinations. */
+export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
+    design();
+}
+
+/** [lld] Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. */
+export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementRef, node: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Write a CLR try, filtered handler and compatible finally. Route overriding exits outside a CLR finally. */
+export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
+    design();
+}
+
+/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. */
+export function writeReturnValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: ReturnValue<Use>,
+): void {
+    design();
+}
+
+/** [lld] Throw the same language failure through the selected cleanup and handler. */
+export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
+    design();
+}
+
+/** [lld] Follow the selected exit, using a label for an outer loop or intervening switch. */
+export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
+    design();
+}
+
+/** [lld] Reach the actual step or post-test. Preserve this iteration's outstanding work. */
+export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
+    design();
+}
+
+/** [lld] Finish the activation with its supplied reason and closing context. */
+export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
+    design();
+}
+
+/** [lld] Publish one item. Transfer its right only on claim, preserving the closed path for a held offer. */
+export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
+    design();
+}

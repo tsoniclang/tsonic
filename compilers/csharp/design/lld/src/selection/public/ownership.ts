@@ -1,20 +1,9 @@
 import { design } from "../../../design.js";
-import { TypeContents } from "@program/types/type-contents";
+import type { TypeContents } from "@program/types/type-contents";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
-export class PublicOwnership {
-    readonly contents: borrow<TypeContents, contents>;
-
-    constructor(program: Program, contents: TypeContents) {
-        design();
-    }
-
-    privateState(id: TypeId): boolean {
-        design();
-    }
-
-    handle(program: Program, id: TypeId): boolean {
-        design();
-    }
+/** [lld] Choose a disposable public handle for identity or an eligible source class whose owned contents have restricted fields or explicit hooks. Read hasRestrictedField and hasExplicitHook directly. */
+export function needsHandle(program: Program, contents: TypeContents, type: TypeId): boolean {
+    design();
 }

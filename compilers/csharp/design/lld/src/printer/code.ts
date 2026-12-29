@@ -20,6 +20,7 @@ export function machine(symbols: Symbols, value: MachineUnit, site: string, kept
     design();
 }
 
+/** [lld] Render composed native operands from the active routine in Symbols, parenthesizing by precedence and associativity. */
 export function expression(symbols: Symbols, value: Expression, site: string): string {
     design();
 }

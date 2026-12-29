@@ -1,9 +1,10 @@
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Body } from "@core/bodies/body";
-import { type ArrayBuild, ArrayFill } from "@core/operations/build";
-import type { Routine } from "../../tree/routine.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Construct, Fill } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 
-export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, routine: mut<Routine>): boolean {
+/** [lld] Select a fixed array, list or managed storage from the admitted layout. Preserve independent rows on zero fill. */
+export function array(frame: mut<Frame>, source: Source, node: Construct<Use> | Fill, values: uint32[]): uint32 {
     design();
 }

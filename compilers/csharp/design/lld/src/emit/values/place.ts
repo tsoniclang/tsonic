@@ -1,14 +1,9 @@
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Type } from "../../tree/type.js";
-import type { Body } from "@core/bodies/body";
-import { type PlaceId } from "@core/storage/place";
-import { Member, Reference } from "../../tree/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Location } from "@program/targets/control/events";
 
-export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference | null {
-    design();
-}
-
-export function projection(type: Type): Member {
+/** [lld] Write the selected member, arm or saved index into an addressable native expression. Preserve original managed backing. */
+export function projection(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     design();
 }
