@@ -1,6 +1,6 @@
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { type Outcome, Path, Outcomes, ContinueHere } from "@program/targets/control/events";
-import { Enter, type Point } from "@core/bodies/structure";
+import { type Outcome, Path, Outcomes } from "@program/targets/control/events";
+import type { Point } from "@core/bodies/structure";
 import { Syntax } from "../../tree/expression.js";
 import { replace } from "lang:storage";
 import { rowAt, rowCount, type List } from "@platform/list";
@@ -117,12 +117,12 @@ export function completedAt(frame: Frame, source: Source, at: Point): borrow<Dep
     if (!event.reachable || event.resumesWaiting) {
         return null;
     }
-    if (is<Enter>(event.phase) && !is<Outcomes>(event.outcomes)) {
+    if (!is<Outcomes>(event.outcomes)) {
         const rows: borrow<List<Outcomes>> = event.outcomes;
         let local = true;
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             const done: borrow<Outcome | null> = rowAt(rows, i).completed;
-            if (done !== null && !is<ContinueHere>(done)) {
+            if (is<Path>(done) && !is<Arrive>(source.cleanup.first(done.transfer.entry))) {
                 local = false;
                 break;
             }

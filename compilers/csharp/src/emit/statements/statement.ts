@@ -9,7 +9,7 @@ import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { LocalFunction } from "../../tree/statement.js";
-import { Enter, Leave } from "@core/bodies/structure";
+import { Enter } from "@core/bodies/structure";
 import { writeExpression } from "../expressions/expression.js";
 import { finishValue, observe } from "../expressions/places.js";
 import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
@@ -18,7 +18,7 @@ import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import { Label, Goto } from "../../tree/statement.js";
 import type { Protocol, StatementKind } from "@core/bodies/statements";
-import type { Event, Outcome } from "@program/targets/control/events";
+import type { Outcome } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
 import type { List } from "@platform/list";
 import { rowAt, rowCount } from "@platform/list";
@@ -35,7 +35,7 @@ import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
-import { depart } from "./exits.js";
+import { depart, leaving } from "./exits.js";
 import { distinct } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 import { FieldAccess, Reference, Syntax, AsyncReader } from "../../tree/expression.js";
@@ -219,6 +219,10 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
 
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     const result = writeUse(frame, source, node.value);
+    if (source.program.types.kind(source.body.expression(node.value.expression).type).same(kindNever)) {
+        finishNever(frame, result);
+        return;
+    }
     discard(frame, result);
 }
 
@@ -503,7 +507,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
                 keys.push(frame.add(move(value)));
             }
         }
-        const body = child(frame, source, arm.body);
+        const body = switchBody(frame, source, arm.body);
         if (values === null) {
             otherwise = true;
         }
@@ -511,7 +515,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
     }
     const miss = node.miss;
     if (!otherwise && miss !== null) {
-        const body = child(frame, source, miss);
+        const body = switchBody(frame, source, miss);
         cases.push(new Case([], body, true, null));
     }
     frame.switches.pop();
@@ -713,6 +717,10 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         } else {
             evaluated = writeInto(frame, source, value, target);
         }
+        if (!eventAt(source.body, value.handoff).reachable) {
+            finishNever(frame, evaluated);
+            return;
+        }
         if (frame.routine.expressionTypes[evaluated].keyword === "void") {
             discard(frame, evaluated);
         } else {
@@ -827,35 +835,6 @@ function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
     frame.routine.leave();
     const failed = frame.add(new Syntax(["!(", ")"], [test]));
     frame.emit(new If(failed, stop, null));
-}
-
-function leaving(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    payload: uint32 | null,
-    mode: string,
-): uint32 | null {
-    const events: borrow<List<Event>> = source.body.statement(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (event.reachable && is<Leave>(event.phase)) {
-            const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
-            if (is<Path>(outcome)) {
-                const prefix = frame.routine.child();
-                frame.routine.enter(prefix);
-                enterCleanup(frame, source, outcome.transfer, null);
-                frame.routine.leave();
-                if (frame.routine.blocks[prefix].nodes.len() === 0) {
-                    return payload;
-                }
-                const result = payload === null ? null : frame.hold(payload, mode);
-                frame.routine.appendPrefix(prefix);
-                return result;
-            }
-        }
-    }
-    return payload;
 }
 
 function labels(type: Type, node: Choose<Use>): boolean {
@@ -1033,4 +1012,16 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     }
     discard(frame, value);
     return frame.add(new Syntax([no ? "true" : "false"], []));
+}
+
+function switchBody(frame: mut<Frame>, source: Source, id: StatementRef): uint32 {
+    if (source.body.statement(id).reachable) {
+        return child(frame, source, id);
+    }
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    const error = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+    frame.emit(new Raise(error));
+    frame.routine.leave();
+    return block;
 }

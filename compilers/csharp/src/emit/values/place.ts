@@ -3,11 +3,11 @@ import { elementOf } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
 import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
-import { className } from "../../layout/platform.js";
+import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
 import { discard } from "../statements/statement.js";
 import { absence, armTag } from "../../layout/union.js";
-import { Reference, Syntax, FieldAccess } from "../../tree/expression.js";
+import { Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
 import { constantOperand } from "./constant.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -21,7 +21,7 @@ export function projection(frame: mut<Frame>, source: Source, part: Component, r
         return fieldOf(frame, receiver, field);
     }
     if (is<SharedField>(part)) {
-        return frame.add(new Syntax(["", "." + className(part.name)], [receiver]));
+        return sharedField(frame, source, receiver, part);
     }
     if (is<ArmPath>(part)) {
         return armOf(frame, source, receiver, part.type);
@@ -68,4 +68,48 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     }
     const tag = armTag(source.program, arm);
     return frame.add(new Syntax(["", `.Data.a${tag}`], [receiver]));
+}
+
+export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
+    const native = frame.routine.expressionTypes[receiver];
+    const tagged = native.union || native.keyword === "global::Tsonic.Runtime.UnionLoan";
+    const target = armType(source.layout.shapes, part.type);
+    let value: uint32 | null = null;
+    let base = receiver;
+    if (tagged && !is<Reference>(frame.routine.expressions[receiver])) {
+        base = is<FieldAccess>(frame.routine.expressions[receiver])
+            ? frame.hold(receiver, "ref ")
+            : frame.keep(receiver);
+    }
+    let i = rowCount(part.members);
+    while (i !== 0) {
+        i -= 1;
+        const member = rowAt(part.members, i);
+        const field = member.field;
+        if (field === null) {
+            continue;
+        }
+        const arm = member.type;
+        const owner = armType(source.layout.shapes, arm);
+        if (!tagged && owner.keyword !== native.keyword) {
+            continue;
+        }
+        const item = tagged ? armOf(frame, source, base, arm) : base;
+        frame.requests.required.requireField(arm.position, field);
+        frame.type = target;
+        const current = fieldOf(frame, item, field);
+        if (value === null) {
+            value = current;
+        } else {
+            const tag = armTag(source.program, arm);
+            const condition = frame.add(new Syntax(["", `.Tag == ${tag}U`], [base]));
+            let selected = new Conditional(condition, current, value);
+            selected.byRef = true;
+            value = frame.add(move(selected));
+        }
+    }
+    if (value === null) {
+        throw new Error("No physical field in the selected union projection");
+    }
+    return value;
 }

@@ -7,7 +7,7 @@ import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { Host, type Target } from "@program/targets/control/bodies";
 import { listHome, storedInput } from "../frame/bindings.js";
-import { fieldOf, armOf } from "../values/place.js";
+import { fieldOf, armOf, sharedField } from "../values/place.js";
 import { tagged } from "../../layout/union.js";
 import { CallSignature } from "@core/storage/signature";
 import { discard } from "../statements/statement.js";
@@ -39,7 +39,6 @@ import { view } from "../values/view.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
 import { armType } from "../../layout/shape.js";
-import { className } from "../../layout/platform.js";
 import type { Selection } from "@program/targets/control/select";
 import {
     Binary,
@@ -275,7 +274,7 @@ export function writeProjection(
         return elementOf(frame, receiver, index, false, writable);
     }
     if (is<SharedField>(part)) {
-        return frame.add(new Syntax(["", "." + className(part.name)], [receiver]));
+        return sharedField(frame, source, receiver, part);
     }
     if (is<ArmValue>(part)) {
         return armOf(frame, source, receiver, part.type);

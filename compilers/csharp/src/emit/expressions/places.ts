@@ -52,7 +52,31 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
 }
 
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
-    const saved = use.save;
+    let saved = use.save;
+    if (saved === null && is<Lend>(use.access)) {
+        const place: borrow<Location | null> = use.place;
+        const expression = source.body.expression(use.expression);
+        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+        if (
+            place !== null &&
+            is<BindingRef>(place.root) &&
+            rowCount(place.path) === 0 &&
+            is<Call<Use, Invocation>>(node)
+        ) {
+            const signature = node.target.signature;
+            const owner = source.body.binding(place.root);
+            const type = frame.routine.expressionTypes[value];
+            if (
+                is<CallSignature>(signature) &&
+                signature.content.owned() &&
+                owner.mode.owned() &&
+                owner.type.position === expression.type.position &&
+                ((type.storage() && !type.plainCollection()) || source.layout.shapes.selected.facts.hasDuty(owner.type))
+            ) {
+                saved = place.root;
+            }
+        }
+    }
     if (saved === null) {
         return value;
     }
