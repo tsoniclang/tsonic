@@ -784,7 +784,7 @@ test("advancing and closing use the executor of just the selected sequence produ
         class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }
         function* items(xs: owned<Bad[]>): Sequence<int32> { yield 1; }
         function* plain(): Sequence<int32> { yield 2; }
-        function consume(xs: owned<Sequence<int32>>): void { for (const n of xs) { break; } }
+        function consume(xs: owned<Sequence<int32>>): void { for (const n of move(xs)) { break; } }
         export function run(): void { consume(items([new Bad()])); }
         export function other(): void { consume(plain()); }
     `;
