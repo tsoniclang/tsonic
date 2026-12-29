@@ -194,7 +194,10 @@ export class Observations {
      * begins at availability and runs through every last use, dependent end,
      * held transfer and resume. Require the same whole-replacement address
      * along a retained loan's path from the originating binding through
-     * forwarded parameters and stored loans. Retention alone imposes none.
+     * forwarded parameters and stored loans. Read the closed selection
+     * result for both sides of each boundary, including indirect calls
+     * and the default effects of external inputs. Retention alone imposes
+     * no address when all subsequent uses exclude whole replacement.
      * Use occupancy evidence and exact live parts for conditional and partial.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
