@@ -95,6 +95,14 @@ export class Landings {
     constructor(code: Verified, points: List<Point | null>, actions: Actions) {
         design();
     }
+    /** [lld] The exact hidden completion entered next, for chaining its scope entries. */
+    next(route: RouteId): StartId | null {
+        design();
+    }
+    /** [lld] An event that changes a live guard cannot vanish or be shared across different effects. */
+    changes(id: StartId): boolean {
+        design();
+    }
     at(route: RouteId): Landing {
         design();
     }

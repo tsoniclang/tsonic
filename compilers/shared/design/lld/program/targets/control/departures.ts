@@ -142,4 +142,9 @@ export class Departures {
     complete(): boolean {
         design();
     }
+
+    /** [lld] On success continue through the scope entries of a verified invisible completion. */
+    onward(start: StartId): EntryKey | null {
+        design();
+    }
 }
