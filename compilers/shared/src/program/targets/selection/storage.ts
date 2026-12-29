@@ -83,23 +83,27 @@ export class StorageNeeds implements ImplicitlyCopyable {
     }
 }
 
+const needsBacking: uint32 = 1;
+const needsAddress: uint32 = 2;
+const replacesWhole: uint32 = 4;
+
 export class StorageUses {
     private readonly groups: Uint32Vector;
     private readonly marks: Uint32Vector;
 
     private readonly readInputs: PairIndex;
-    private readonly backing: Uint32Vector;
+    private readonly locations: Uint32Vector;
 
     constructor(
         groups: owned<Uint32Vector>,
         marks: owned<Uint32Vector>,
         readInputs: owned<PairIndex>,
-        backing: owned<Uint32Vector>,
+        locations: owned<Uint32Vector>,
     ) {
         this.groups = move(groups);
         this.marks = move(marks);
         this.readInputs = move(readInputs);
-        this.backing = move(backing);
+        this.locations = move(locations);
     }
 
     needs(body: uint32, node: uint32): StorageNeeds | null {
@@ -114,8 +118,16 @@ export class StorageUses {
         return this.groups.at(left) === this.groups.at(right);
     }
 
+    replaces(node: uint32): boolean {
+        return (this.locations.at(node) & replacesWhole) !== 0;
+    }
+
+    requiresAddress(node: uint32): boolean {
+        return (this.locations.at(node) & needsAddress) !== 0;
+    }
+
     requiresBacking(node: uint32): boolean {
-        return this.backing.at(node) !== 0;
+        return (this.locations.at(node) & needsBacking) !== 0;
     }
 }
 
@@ -232,6 +244,51 @@ function receiver(target: MachineTarget): uint32 {
     return unknown;
 }
 
+// These two demands apply to a whole referent. Unlike list backing,
+// neither can travel from a projected element to the container.
+class Referents {
+    address: Uint32Vector;
+    replaced: Uint32Vector;
+
+    constructor(loans: LoanFlow) {
+        const count = loans.nodes.count();
+        let address = zeros(count);
+        let replaced = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (loans.compared(i)) {
+                address.replace(i, 1);
+            }
+            if (loans.replaced(i)) {
+                replaced.replace(i, 1);
+            }
+        }
+        this.address = move(address);
+        this.replaced = move(replaced);
+    }
+
+    close(this: mut<Referents>, loans: LoanFlow): void {
+        let stops = zeros(loans.edgeCount());
+        for (let i: uint32 = 0; i < loans.edgeCount(); i += 1) {
+            const edge = loans.edge(i);
+            const place = edge.place;
+            if (
+                edge.to === loans.nodes.outside ||
+                edge.from === loans.nodes.outside ||
+                (!edge.same && (place === null || place.steps !== 0))
+            ) {
+                stops.replace(i, 1);
+            }
+        }
+        loans.towardsOrigins(this.address, stops);
+        loans.towardsOrigins(this.replaced, stops);
+    }
+
+    needs(node: uint32): uint32 {
+        const address: uint32 = this.address.at(node) === 0 ? 0 : needsAddress;
+        return this.replaced.at(node) === 0 ? address : address | replacesWhole;
+    }
+}
+
 class Lists {
     private readonly program: borrow<Program, program>;
     private readonly selected: borrow<Facts, selected>;
@@ -302,7 +359,7 @@ class Lists {
         return this.selected.loans.nodes.slots.listed(this.program, this.selected.bodies, called, false, position);
     }
 
-    private call(groups: mut<Groups>, call: Call, lasting: mut<Uint32Vector>): void {
+    private call(groups: mut<Groups>, call: Call, lasting: mut<Uint32Vector>, referents: mut<Referents>): void {
         const target = call.target;
         const body: borrow<Body> = this.code.body;
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
@@ -316,8 +373,18 @@ class Lists {
                 }
                 continue;
             }
+            const external = externalOfTarget(target);
+            if (body.slot(value).content.mutable()) {
+                const node = this.selected.loans.nodes.slot(this.number, value);
+                referents.address.replace(node, 1);
+                if (external !== null) {
+                    const input = this.program.external(external).rules.input(i);
+                    if (input.normal.whole() || input.failure.whole()) {
+                        referents.replaced.replace(node, 1);
+                    }
+                }
+            }
             if (i === 0) {
-                const external = externalOfTarget(target);
                 if (
                     external !== null &&
                     rolePointerAddress.same(this.program.external(external).rules.effects.runtime)
@@ -425,7 +492,13 @@ class Lists {
         }
     }
 
-    scan(groups: mut<Groups>, boundary: boolean, lasting: mut<Uint32Vector>, owners: mut<Uint32Vector>): void {
+    scan(
+        groups: mut<Groups>,
+        boundary: boolean,
+        lasting: mut<Uint32Vector>,
+        owners: mut<Uint32Vector>,
+        referents: mut<Referents>,
+    ): void {
         const code: borrow<Verified> = this.code;
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
             const slot = new Id<Slot>(i);
@@ -434,6 +507,9 @@ class Lists {
             const kind = this.program.types.kind(row.type);
             if (kind.same(kindList) || kind.same(kindArray)) {
                 owners.replace(node, 1);
+            }
+            if (!row.content.owned() && isResult(row)) {
+                referents.address.replace(node, 1);
             }
             if (!row.content.owned() || kind.same(kindSlice)) {
                 if (is<CaptureSlot>(row.role) || isResult(row) || this.selected.loans.compared(node)) {
@@ -459,7 +535,7 @@ class Lists {
             } else if (is<Write>(op)) {
                 this.transfer(groups, op.place, op.value, true);
             } else if (is<Call>(op)) {
-                this.call(groups, this.selected.index.call(this.number, id, op), lasting);
+                this.call(groups, this.selected.index.call(this.number, id, op), lasting, referents);
             } else if (is<Copy>(op)) {
                 known = this.node(op.result) === null;
             } else if (!is<Pin | Unpin>(op) && !(is<Advance>(op) && is<Element>(op.item))) {
@@ -483,12 +559,19 @@ export function storage(program: Program, selected: Facts): StorageUses {
     let parents = zeros(nodes.count());
     let marks = zeros(nodes.count());
     let groups = new Groups(parents, marks);
+    let referents = new Referents(selected.loans);
     let owners = zeros(nodes.count());
     let lasting = zeros(nodes.count());
     for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
         if (selected.index.body(i)) {
             const entry = i < selected.bodies.instances && selected.index.entry(new Id<InstanceKey>(i));
-            new Lists(program, selected, i).scan(groups, entry || selected.indirectCaller(i), lasting, owners);
+            new Lists(program, selected, i).scan(
+                groups,
+                entry || selected.indirectCaller(i),
+                lasting,
+                owners,
+                referents,
+            );
         }
     }
     groups.close(selected.loans);
@@ -518,10 +601,10 @@ export function storage(program: Program, selected: Facts): StorageUses {
         }
     }
     loans.towardsOrigins(lasting, zeros(loans.edgeCount()));
+    referents.close(loans);
     for (let i: uint32 = 0; i < nodes.count(); i += 1) {
-        if (lasting.at(i) === 0) {
-            owners.replace(i, 0);
-        }
+        const backing: uint32 = lasting.at(i) !== 0 && owners.at(i) !== 0 ? needsBacking : 0;
+        owners.replace(i, backing | referents.needs(i));
     }
     return new StorageUses(move(parents), move(marks), move(inputs), move(owners));
 }
