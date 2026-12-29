@@ -279,3 +279,14 @@ test("a stopped list keeps only the elements installed before the failing operan
         assert.equal(read(source, api.interruptedList), expected);
     }
 });
+
+test("a projected coalescing choice reads the binding saved by its presence test", () => {
+    for (const [type, suffix] of [
+        ["{ value: int32 }", ".value"],
+        ["int32[]", "[0]"],
+    ]) {
+        const source = `type T = ${type};
+            export function run(a: T | null, b: T): int32 { return (a ?? b)${suffix}; }`;
+        assert.equal(read(source, api.projectedPresence), true);
+    }
+});

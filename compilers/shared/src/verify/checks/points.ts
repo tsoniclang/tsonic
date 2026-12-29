@@ -18,6 +18,7 @@ import {
     Projection,
     Read,
     ShortCircuit,
+    TypeTest,
     Wait,
 } from "../../core/bodies/expressions.js";
 import { type Child, OpenQuotation, OpenScalar, type Pause, type Structure } from "../../core/bodies/links.js";
@@ -266,6 +267,17 @@ function expressions(code: Verified, points: PointUses): boolean {
                 (!owns(tree, id, kind.part.bounds) || !strictIndex(code, points, kind.part.bounds))
             ) {
                 return false;
+            }
+        } else if (is<TypeTest<Child>>(kind)) {
+            const at = kind.value.take;
+            if (is<Acquire>(phase(tree, at))) {
+                if (!owns(tree, id, at) || points.count(at) !== 1) {
+                    return false;
+                }
+                const write = code.body.row(points.operation(at, 0)).operation;
+                if (!is<Write>(write) || wholeSlot(code.body, write.place) === null) {
+                    return false;
+                }
             }
         } else if (is<Prefix<Child>>(kind)) {
             if (rowCount(kind.effects) === 0) {

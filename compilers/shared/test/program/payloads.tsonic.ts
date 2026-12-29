@@ -8,12 +8,14 @@ import {
     Literal,
     Prefix,
     Projection,
+    Read,
+    TypeTest,
 } from "../../src/core/bodies/expressions.js";
 import { TextConstant } from "../../src/core/storage/constant.js";
 import type { Invocation } from "../../src/program/targets/control/bodies.js";
 import type { Use } from "../../src/program/targets/control/events.js";
 import type { Child } from "../../src/core/bodies/links.js";
-import { type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
+import { BindingRef, type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
 import type { Target } from "../../src/core/operations/call.js";
 import { Await, Leave, ReturnExit, Yield } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
@@ -378,4 +380,38 @@ export function interruptedList(program: Program, owner: BodyStamp): string {
         }
     }
     return finishText(trace);
+}
+
+export function projectedPresence(program: Program, owner: BodyStamp): boolean {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const tree = view.code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (!is<Conditional<Child>>(row.kind)) {
+            continue;
+        }
+        const test = rowAt(tree.expressions, row.kind.test.expression.position);
+        if (!is<TypeTest<Child>>(test.kind)) {
+            continue;
+        }
+        const input = view.use(test.kind.value);
+        const saved = input.save;
+        const yes = rowAt(tree.expressions, row.kind.yes.expression.position);
+        const no = rowAt(tree.expressions, row.kind.no.expression.position);
+        if (saved === null || !is<Projection<Child>>(yes.kind) || !is<Projection<Child>>(no.kind)) {
+            return false;
+        }
+        const payload = rowAt(tree.expressions, yes.kind.base.expression.position);
+        if (!is<Projection<Child>>(payload.kind)) {
+            return false;
+        }
+        const base = rowAt(tree.expressions, payload.kind.base.expression.position);
+        if (!is<Read>(base.kind) || !is<BindingRef>(base.kind.root)) {
+            return false;
+        }
+        const root = view.binding(rowAt(tree.bindings, base.kind.root.position).slot);
+        return root.position === saved.position && root.owner.serial === saved.owner.serial;
+    }
+    return false;
 }
