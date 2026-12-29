@@ -3,15 +3,16 @@
  * Excludes: Classifying a plan or comparing failure paths.
  */
 
-import type { ScopeRef } from "@core/bodies/structure";
+import type { Sequence } from "@core/bodies/statements";
+import type { StatementRef, ScopeRef } from "@core/bodies/structure";
+import type { Ordered, Entry, OrderedStart } from "@program/targets/control/cleanup";
+import type { uint32, mut } from "@platform/core";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { Entry, OrderedStart } from "@program/targets/control/cleanup";
 
-/** [lld] Enter at start.index. The interval opened by OrderedEnd.activeFrom starts after the selected acquisition succeeds. Use the published suffix on each actual exit including acquisition failure. Never infer it from the declaration or a site. Skip false ends with their before changes. Clear active duties before consuming them. Keep the last escaping failure through all remaining ends and use entry.onFailure. */
+/** [lld] Enter at start.index. OrderedEnd.activeFrom is Enter for all exits from scope entry, Point for every exit after the selected acquisition succeeds, or null for no certified interval. Leave a delegated root to its native finalizers or suspended close. Use the published suffix on each actual exit including acquisition failure. Never infer it from the declaration or a site. Skip false ends with their before changes. Clear active duties before consuming them. Keep the last escaping failure through all remaining ends and use entry.onFailure. */
 export function writeOrdered(
     reading: Reading,
     frame: mut<Frame>,
@@ -28,5 +29,31 @@ export function terminalScope(reading: Reading, frame: Frame): ScopeRef | null {
 }
 /** [lld] Emit the common root ends in the supplied order. Test actual occupancy before each take. Use finally for every remaining suffix when an end can raise. Skip this scope in inline entries only while the driver owns it. */
 export function writeTerminal(reading: Reading, frame: mut<Frame>, scope: ScopeRef): void {
+    design();
+}
+
+/** [lld] Select a synchronous root with multiple exits only when every ordered end has an unconditional interval expressible as lexical nesting. Match starts at Enter or exact acquisition points in reverse end order. Reject guards, deferred changes, installations, nonempty success residuals or failure routing that requires other work. The projection alone proves continuity across replacement. A null interval always retains entry emission. */
+export function lexicalEnds(reading: Reading, frame: Frame, root: Sequence): uint32 {
+    design();
+}
+
+/** [lld] Count consecutive certified intervals in reverse end order at this boundary. Null child means Enter. For a direct declaration compare the exact complete point, including its phase. No matching by binding, textual position or presence of a statement alone. */
+function startsHere(reading: Reading, order: Ordered, remaining: uint32, child: StatementRef | null): uint32 {
+    design();
+}
+
+/** [lld] Open native protections at entry or after the successful acquisition and return the number still to open. A failed acquisition remains outside its own finalizer. */
+export function beginIntervals(
+    reading: Reading,
+    frame: mut<Frame>,
+    scope: ScopeRef,
+    remaining: uint32,
+    child: StatementRef | null,
+): uint32 {
+    design();
+}
+
+/** [lld] Close innermost first with the published work and site in each finally. Raise through the next enclosing finalizer so its failure takes priority. Leave local installations and source finalizers at their selected points. */
+export function endIntervals(reading: Reading, frame: mut<Frame>, scope: ScopeRef): void {
     design();
 }

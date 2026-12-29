@@ -23,7 +23,7 @@ import type { Type } from "../../tree/type.js";
 
 /** [lld] One host or device activation. Each generated frame owns its output independently. */
 export class Frame {
-    /** [lld] The root scope whose ordered ends are emitted once in driver close. Null when no native common tail exists. */
+    /** [lld] The root scope whose ordered ends are emitted once in driver close for a suspended body or in nested native finalizers for a synchronous body. Null when each entry emits its own work. */
     terminal: ScopeRef | null;
     /** [lld] Kernel position belongs to the individual device routine input, never the module or variant. */
     position: ExpressionId | null;
