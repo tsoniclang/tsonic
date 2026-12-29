@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
-import {runOutput} from "../support/output.mjs";
+import { readFileSync } from "node:fs";
+import { runOutput } from "../support/output.mjs";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
 import { caseApi, emit, runAll } from "../support/adapter.mjs";

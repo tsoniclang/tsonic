@@ -503,7 +503,8 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
                 used.map(row => row.head).join("") +
                 used.map(row => row.body).join("") +
                 "\n\ndef main() raises:\n    var first = Int(argv()[1])\n    var open = blocks()\n" +
-                lines + "    finishFrames()\n",
+                lines +
+                "    finishFrames()\n",
         );
         try {
             const expected = outputs.flatMap(({ warnings }, i) =>

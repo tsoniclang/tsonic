@@ -228,9 +228,7 @@ test("only the owners of loans make them, and no output casts one", async () => 
     }
     assert.deepEqual(
         lending.sort(),
-        ["adapters/apply", "frame/frame", "operations/call", "slots/operand"].map(
-            name => `src/emit/${name}.ts`,
-        ),
+        ["adapters/apply", "frame/frame", "operations/call", "slots/operand"].map(name => `src/emit/${name}.ts`),
     );
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });
@@ -256,8 +254,14 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
         [names, 'export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");'],
         [names, 'name === "MutUntrackedOrigin" ||'],
     ]);
-    assert.match(await readFile(runtime, "utf8"), /function spanAddress\((?:(?!\n}).)*\n    origins\.append\(link\.plain\(intrinsicUntracked\)\);/s);
-    assert.match(await readFile(typing, "utf8"), /if \(rawPointer\(layout\)\) \{[^}]*link\.plain\(intrinsicUntracked\)/);
+    assert.match(
+        await readFile(runtime, "utf8"),
+        /function spanAddress\((?:(?!\n}).)*\n    origins\.append\(link\.plain\(intrinsicUntracked\)\);/s,
+    );
+    assert.match(
+        await readFile(typing, "utf8"),
+        /if \(rawPointer\(layout\)\) \{[^}]*link\.plain\(intrinsicUntracked\)/,
+    );
 });
 
 test("the installed runtime contains every module imported by the catalog and runtime", async () => {
