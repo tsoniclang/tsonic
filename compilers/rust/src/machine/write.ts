@@ -107,6 +107,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
         !(storageAllocate.same(a) || storageCapacity.same(a) || storagePut.same(a) || storageFree.same(a));
     if (raw) {
         out.text("unsafe { ");
+        out.access = true;
     }
     if (storageFree.same(a)) {
         out.text("drop");
@@ -132,6 +133,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
     }
     argumentsTo(out, tree, row, false);
     if (raw) {
+        out.access = false;
         out.text(" }");
     }
     if (end && row.element.policy === 0) {
@@ -149,6 +151,7 @@ function cell(out: mut<Writer>, tree: Tree, row: Instruction, op: Interior): voi
     const raw = !out.access && !(interiorEnclose.same(a) || interiorOpen.same(a) || interiorExclusive.same(a));
     if (raw) {
         out.text("unsafe { ");
+        out.access = true;
     }
     if (interiorEnclose.same(a)) {
         out.text("std::cell::UnsafeCell::new");
@@ -161,6 +164,7 @@ function cell(out: mut<Writer>, tree: Tree, row: Instruction, op: Interior): voi
     }
     argumentsTo(out, tree, row, false);
     if (raw) {
+        out.access = false;
         out.text(" }");
     }
 }

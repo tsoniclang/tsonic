@@ -112,7 +112,8 @@ function pattern(
     if (!is<Address>(address)) {
         return null;
     }
-    return tag(forms, code.body.place(arm.value).type, key, is<Lent>(tree.expressions.at(address.place)));
+    const loan = is<Lent>(tree.expressions.at(address.place));
+    return tag(tree, forms, code.body.place(arm.value).type, key, loan);
 }
 
 export class Writer {
