@@ -1,2 +1,2 @@
 file	lines	sha256	decision
-test/runtime/scope.mojo	58	d2dbfee0456352e0c14cb2c109b1ccec428218f7c54ef701566b09cd0dd11bb6	Claude and Ada, 29 December 2026, A-2848. Scope joins on body and worker failure.
+test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5f2cfc2f8a6e	Claude and Ada, 29 December 2026, A-2848 and A-2850. Scope joins on body and worker failure.

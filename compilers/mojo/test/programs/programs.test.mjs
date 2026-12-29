@@ -133,7 +133,7 @@ for (const name of applications) {
 }
 
 builds("executor reservation on the caller and a worker", [], async options => {
-    const source = `import { executor, slot, spawn } from "common:threads";
+    const source = `import { executor, Group, scope, slot, spawn } from "common:threads";
 class Cell {
     readonly n: uint32;
     constructor(n: uint32) { this.n = n; }
@@ -144,9 +144,25 @@ function read(n: uint32): uint32 {
 function child(): uint32 { return read(2) + read(3); }
 export function main(): void {
     const first = read(1);
+    scope((group: Group): void => {});
+    scope((group: Group): void => {
+        if (read(5) !== first) {
+            throw new Error("wrong scope executor");
+        }
+    });
+    let failed = false;
+    try {
+        scope((group: Group): void => {
+            if (read(6) === first) {
+                throw new Error("scope failure");
+            }
+        });
+    } catch (error) {
+        failed = error.message === "scope failure";
+    }
     const worker = spawn<uint32>(child);
     const result = move(worker).join();
-    if (first !== 1 || result !== 4 || read(4) !== 1) {
+    if (!failed || first !== 1 || result !== 4 || read(4) !== 1) {
         throw new Error("wrong executor slot");
     }
 }

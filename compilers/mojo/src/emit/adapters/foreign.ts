@@ -19,13 +19,15 @@ import {
     integer,
     invoke,
     invoke1,
+    invoke2,
     method0,
     reference,
     take,
     typeValue,
 } from "../frame/expression.js";
-import { literal } from "../frame/frame.js";
+import { heldRead, holding, literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { borrowsExecutor } from "../types/callbacks.js";
 import { valueType } from "../types/typing.js";
 
 import { callerExecutor } from "./driver.js";
@@ -93,8 +95,14 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     return owner === null ? callee : link.tree.expressions.add(new Member(callee, row.name, types));
 }
 
-// sin(Float64(x)): the call with its conversions, the loop and the state.
-function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>): ExpressionId {
+// A native operation and its synchronous inputs have independent executor demands.
+function calling(
+    link: mut<Link>,
+    caller: ExpressionId | null,
+    loop: ExpressionId | null,
+    id: ExternalId,
+    given: IdList<Expression>,
+): ExpressionId {
     const row = link.names.functions.at(id);
     let inputs = new IdList<Expression>();
     let object: ExpressionId | null = null;
@@ -105,7 +113,8 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
             object = value;
             continue;
         }
-        const type = link.program.input(link.program.at(signature.inputs, position)).type;
+        const input = link.program.input(link.program.at(signature.inputs, position));
+        const type = input.type;
         const rule = link.program.external(id).rules.input(position);
         const executor = rule.executor;
         if (executor !== null) {
@@ -130,7 +139,15 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
         } else {
             const binding = link.common(edge);
             const wrap = reference(link.tree, binding);
-            inputs.append(invoke1(link.tree, wrap, value));
+            if (borrowsExecutor(link, type, input.content.owned())) {
+                if (caller === null) {
+                    throw new Error("A synchronous callback needs its caller's executor");
+                }
+                const loan = holding(link, caller, heldRead);
+                inputs.append(invoke2(link.tree, wrap, value, loan));
+            } else {
+                inputs.append(invoke1(link.tree, wrap, value));
+            }
         }
     }
     const signature = link.program.external(id).signature;
@@ -163,7 +180,7 @@ export function foreignCall(
     if (is<RuntimeLink>(binding)) {
         return runtimeExpression(link, id, binding.role, given);
     }
-    const value = calling(link, loop, id, given);
+    const value = calling(link, caller, loop, id, given);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {
         // answers(7, sleep(ms, loop), loop, "src/main.ts:3:5")

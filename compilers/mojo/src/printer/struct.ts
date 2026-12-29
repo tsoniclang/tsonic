@@ -57,6 +57,12 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         text.out.text(trait.associated);
         text.out.text(" = ");
         text.type(trait.element);
+        const executor = trait.executor;
+        if (executor !== null) {
+            text.out.line();
+            text.out.text("comptime Executor = ");
+            text.type(executor);
+        }
         text.out.depth -= 1;
     }
     if (end === null || planned === null) {

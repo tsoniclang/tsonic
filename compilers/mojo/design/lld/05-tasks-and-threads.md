@@ -238,7 +238,8 @@ For a package using a shared publication cell, keep one typed result protected t
 
 A thread owns its executor and all frames on it. A job never receives the submitter’s executor implicitly. Preserve the shared thread and region proofs for every supplier and captured value. Send and Sync are evidence at the shared boundary. Do not infer them from native layout.
 
-Pass the scope body and selected executor by read loan. Keep both until
+Pass the scope body by read loan. Its adapter borrows the selected executor
+if needed. Keep the adapter and its loans until
 every registered worker joins, including on body failure. Use the first
 worker failure in registration order before resuming the body exit.
 Only the checked caller ends the scope body.

@@ -313,7 +313,7 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     }
     const bindingTrait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
     const trait: ElementTrait | Id<Binding> = source.looped
-        ? new ElementTrait(bindingTrait, loopInput(link).type, "Executor")
+        ? new ElementTrait(bindingTrait, loopInput(link).type, "Executor", null)
         : bindingTrait;
     const form = new StructForm(
         link.names.frames.origins.reading(source.body, false),
@@ -438,7 +438,7 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     const open = start(link, source, fields, incoming);
     methods.append(link.tree.methods.add(open));
     const unopened = link.runtime(runtimeUnopened);
-    const trait = new ElementTrait(unopened, loopInput(link).type, "Executor");
+    const trait = new ElementTrait(unopened, loopInput(link).type, "Executor", null);
     const shape = new StructForm(
         link.names.frames.origins.reading(body, true),
         link.names.frames.origins.changing(body, true),

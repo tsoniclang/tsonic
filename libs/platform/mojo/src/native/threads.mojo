@@ -4,7 +4,6 @@ from std.ffi import _Global, external_call
 from std.sys import CompilationTarget
 from tsonic_runtime.inbox import Condition as Signal, Lock as SleepingLock
 from tsonic_runtime.fault import Failure, report
-from .loop import Executor
 from tsonic_runtime.place import Change, lendmut
 from tsonic_runtime.pool import FinishedJob, Order, PoolShare, Thread, _start, startthread
 from tsonic_runtime.task import Transfer
@@ -38,14 +37,14 @@ struct Group(Movable, Deinitable):
 
 
 trait Body(Movable):
-    def invoke(self, executor: Executor, group: Group) raises Failure:
+    def invoke(self, group: Group) raises Failure:
         ...
 
 
-def scope[F: Body, //](executor: Executor, body: F) raises Failure:
+def scope[F: Body, //](body: F) raises Failure:
     var group = Group()
     try:
-        body.invoke(executor, group)
+        body.invoke(group)
     finally:
         group^._join()
 

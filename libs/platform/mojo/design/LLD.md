@@ -409,8 +409,10 @@ The shared library owns mutex payloads, result posting and timers.
 The platform supplies one join right for a dedicated thread, acceptance
 of a void pool job and two synchronization primitives.
 
-The scope borrows its body and reads the selected Executor through the
-last join. Body supplies only invoke. The caller ends the body. Neither
+The scope borrows its body through the last join. Its adapter supplies
+the caller executor internally when the body needs it. The native scope
+takes only the body and invokes it with Group. Only the caller ends the
+body, even on failure. Neither
 the body nor the caller's executor passes to a worker.
 Group keeps its join list at one stable address in an ArcPointer. Only
 the invoking thread registers workers. Reserve their join rights
@@ -526,5 +528,6 @@ after successful fault copy and reset. A recording failure leaves all
 submitted owners with the stream for retry or shutdown. The caller in
 common owns the subscription, failure mapping, timing and materialization.
 Graph capture borrows the callback for one synchronous build and restores
-the queue on either exit. Test the contract and compile the host operations
+the queue on either exit. The adapter supplies any required executor loan.
+No native capture input or retained graph stores the executor. Test the contract and compile the host operations
 without launching device work.
