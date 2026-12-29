@@ -42,7 +42,8 @@ export class Order {
  * last failure and onward entry per start, including duplicate suffixes.
  * Prove shape before comparing a failure's remaining work. An equal
  * suffix through a different step must agree on later failures too.
- * Compare residual entries by effect, including waits and outer work.
+ * Use sameContinuation for waits and destinations, including the exact
+ * finalizer entry. Compare remaining work by effect.
  * A terminal empty crossing in the same scope can deliver directly.
  */
 export function commonOrder(all: Cleanup, ref: GeneralRef, retained: Uint32Vector): Order | null {

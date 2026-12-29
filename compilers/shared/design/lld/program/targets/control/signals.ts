@@ -1,7 +1,7 @@
 /** [lld] Assign verified signals to the semantic point responsible for their effects. */
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { ActionId, Context, RouteId, StartId } from "../../../core/bodies/release.js";
+import type { ActionId, Context, RouteId, StartId, WaitingId } from "../../../core/bodies/release.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Loop } from "../../../core/bodies/statements.js";
 import type { Point } from "../../../core/bodies/structure.js";
@@ -85,6 +85,19 @@ export class AlternativesAt {
 
 /** [lld] Index starts by linked point and exact context. Reject competing effects. */
 export class Starts {
+    /** [lld] Each checked wait has exactly one row at its finalizer's enter point. */
+    readonly valid: boolean;
+
+    /** [lld] At a finalizer entry use its protecting operation's verified continuation run, in order. */
+    protect(point: Point): OperationId | null {
+        design();
+    }
+
+    /** [lld] Index within that run by verified identity, including waits with equal observable contexts. */
+    context(id: WaitingId): uint32 {
+        design();
+    }
+
     constructor(code: Verified) {
         design();
     }
