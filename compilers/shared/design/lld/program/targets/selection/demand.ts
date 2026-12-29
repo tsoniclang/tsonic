@@ -38,6 +38,16 @@ export class SelectedKernels {
         design();
     }
 
+    /** [lld] Test selection without inserting a second reservation for this instance. */
+    includesHost(index: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Number of extra host numbers reserved beyond the original body list. */
+    additionalHosts(): uint32 {
+        design();
+    }
+
     /** [lld] Return the selected host number for this exact kernel host instance. */
     hostNumber(index: uint32): uint32 {
         design();

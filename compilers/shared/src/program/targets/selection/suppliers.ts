@@ -11,6 +11,7 @@ import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier, SupplyGraph, SupplyScope } from "./jobs.js";
+import { KernelLinks } from "./kernel-links.js";
 import type { Facts } from "./facts.js";
 
 export class InputSupplier implements ImplicitlyCopyable {
@@ -48,9 +49,11 @@ function evidence(program: Program, selection: Facts, supplier: Supplier): Input
 }
 
 export class Suppliers {
+    readonly kernels: KernelLinks;
     private readonly graph: SupplyGraph;
 
     constructor(program: Program, selection: Facts) {
+        this.kernels = new KernelLinks(program, selection);
         this.graph = new SupplyGraph(
             program,
             new SupplyScope(selection.bodies, selection.index, selection.dispatch, selection.contents),

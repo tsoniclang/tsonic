@@ -110,6 +110,10 @@ export class StorageUses {
             : null;
     }
 
+    sameGroup(left: uint32, right: uint32): boolean {
+        return this.groups.at(left) === this.groups.at(right);
+    }
+
     requiresBacking(node: uint32): boolean {
         return this.backing.at(node) !== 0;
     }
