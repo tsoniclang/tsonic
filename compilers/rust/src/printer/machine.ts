@@ -259,16 +259,9 @@ export class MachinePrinter {
                 out.text("match ");
             }
             // The fill loan is live throughout growth, including each selected clone call.
-            const access = clone.contract && !out.access;
-            if (access) {
-                out.text("unsafe { ");
-            }
             routinePath(out, clone.routine);
             out.text("(ts0_value");
             endTail(out, clone.executor);
-            if (access) {
-                out.text(" }");
-            }
             if (clone.fails) {
                 out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
             }

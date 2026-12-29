@@ -43,7 +43,7 @@ function emptyArray(type: Type): boolean {
 
 export function optionalLoan(tree: Tree, type: Type): boolean {
     const inner = type.inner;
-    return type.name === "Option" && inner !== null && tree.types.at(inner).name === "core::ptr::NonNull";
+    return type.name === "Option" && inner !== null && tree.types.at(inner).name === "&";
 }
 
 function incoming(
@@ -141,13 +141,7 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
     if (form === "isize" && type.name === "i64") {
         return tree.expressions.add(new Cast(value, "i64"));
     }
-    if (form === "borrow" && type.name === "*const") {
-        return tree.expressions.add(new Adapt(value, form));
-    }
-    if (form === "mut" && type.name === "*mut") {
-        return tree.expressions.add(new Adapt(value, form));
-    }
-    if ((form === "option(borrow)" || form === "option(copy)") && type.name === "Option") {
+    if (form === "option(copy)" && type.name === "Option") {
         return tree.expressions.add(new Adapt(value, form));
     }
     if (form === "copy") {
@@ -514,7 +508,7 @@ function argument(
         (conversion === "option(string)" || conversion === "option(direct)") &&
         name === "Option" &&
         inner !== null &&
-        tree.types.at(inner).name === "core::ptr::NonNull"
+        tree.types.at(inner).name === "&"
     ) {
         const text = convert(tree, forms, value, conversion, side);
         if (text === null) {
@@ -558,7 +552,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     let args = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const field = forms.program.types.parameterType(type, i);
-        const expected = contentType(tree, forms, field, forms.program.types.parameterAccess(type, i), true);
+        const expected = contentType(tree, forms, field, forms.program.types.parameterAccess(type, i), false);
         if (expected === null) {
             return null;
         }

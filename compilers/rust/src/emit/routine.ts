@@ -16,7 +16,7 @@ import { IdList } from "@base/identity/list";
 import { Fillers } from "@core/bodies/fillers";
 
 import type { Origin } from "@core/storage/origin";
-import { callerLoan, pointer } from "../layout/loan.js";
+import { pointer } from "../layout/loan.js";
 import { lendsInput } from "../layout/origins.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
@@ -189,7 +189,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         forms,
         form.waits && !form.yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result,
         instance.signature.content,
-        false,
+        program.types.binding(instance.signature.origins).count() !== 0,
     );
     if (result === null) {
         return internal("result representation", place);
@@ -228,7 +228,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const type = whole
             ? wholeReference(tree, forms, slot)
             : physical === null
-              ? contentType(tree, forms, slot.type, mode, reference)
+              ? contentType(tree, forms, slot.type, mode, false)
               : physical;
         if (type === null) {
             return internal("slot representation", place);
@@ -240,8 +240,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
             if (receiver === null) {
                 return internal("the capture environment", place);
             }
-            const manualCapture = slot.content.owned() && !layout.environments.reference(bodyId);
-            const capture = tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));
+            const capture = tree.bindings.add(new Binding(0, null, false, new Member(receiver, role.position)));
             if (layout.environments.bounded(bodyId) && pointer(program, slot.type, slot.content, layout)) {
                 tree.markReference(capture);
             }
@@ -341,15 +340,12 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
         !suspended &&
         allOperations <= 64 &&
         program.attributes.find(instance.origin, attrInline) === null;
-    const contract =
-        (instance.captures !== null && !frame.layout.environments.reference(frame.uses.body)) ||
-        callerLoan(program, frame.layout, instance.signature, suspended);
     const fails = frame.waits
         ? !instance.code.effect().same(neverFails)
         : frame.layout.selection.failures.body(frame.uses.body);
     return new Effects(
         !frame.yields && fails,
-        new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf(), usesAcknowledgement(tree, first)),
+        new Convention(frame.waits, frame.yields, frame.uses.callsSelf(), usesAcknowledgement(tree, first)),
         attributes,
         inline,
         frame.layout.rounds.producer(frame.uses.body),
@@ -454,7 +450,7 @@ function parametersOf(
                 forms,
                 input.type,
                 input.content,
-                !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i),
+                lendsInput(forms.program, instance.signature, i),
             );
         }
         if (type === null) {

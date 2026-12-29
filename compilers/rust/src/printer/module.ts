@@ -66,9 +66,11 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.waits && !row.effects.yields) {
         out.text("async ");
     }
-    out.text(row.effects.contract ? "unsafe fn " : "fn ");
+    out.text("fn ");
     out.text(row.item.name);
-    if (row.scoped) {
+    if (row.result.bound) {
+        out.text(row.scoped ? "<'scope, 'a>" : "<'a>");
+    } else if (row.scoped) {
         out.text("<'scope>");
     }
     out.text("(");
@@ -80,9 +82,13 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         if (tree.receiver(input.name)) {
             out.text(
                 input.type.name === "&"
-                    ? "&self"
+                    ? input.type.bound
+                        ? "&'a self"
+                        : "&self"
                     : input.type.name === "&mut"
-                      ? "&mut self"
+                      ? input.type.bound
+                          ? "&'a mut self"
+                          : "&mut self"
                       : tree.mutable(input.name)
                         ? "mut self"
                         : "self",
@@ -186,11 +192,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
             argumentsOf(out, tree, row);
             out.text("| ");
         }
-        if (row.effects.contract) {
-            out.text("unsafe { tsonic_runtime::sequence::");
-        } else {
-            out.text("tsonic_runtime::sequence::");
-        }
+        out.text("tsonic_runtime::sequence::");
         out.text(row.effects.waits ? "async_sequence" : "sequence");
         out.text("(move |items| produce_");
         out.text(row.item.worker);
@@ -199,7 +201,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
             out.text(", ");
             out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
         }
-        out.text(row.effects.contract ? ")) }" : "))");
+        out.text("))");
         out.text(mixed ? ") }" : " }");
         endImplementation(out, row);
     }
@@ -208,8 +210,11 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
         throw new Error("Missing producer item type");
     }
     out.line();
-    out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
+    out.text("pub(crate) async fn produce_");
     out.text(row.item.worker);
+    if (row.result.bound) {
+        out.text("<'a>");
+    }
     out.text("(items: tsonic_runtime::sequence::Items<'_, ");
     printType(out, tree, tree.types.at(item));
     out.text(">");
@@ -395,13 +400,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     } else {
         out.text("let result = ");
     }
-    if (gate.contract) {
-        out.text("unsafe { ");
-    }
     invokeEntry(out, tree, item);
-    if (gate.contract) {
-        out.text(" }");
-    }
     if (gate.waits) {
         taskResult(out, gate.release, false);
         out.text(" }");
@@ -417,13 +416,9 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean): void {
         out.text("::core::result::Result::Ok(");
     }
     if (gate.mode === "bound") {
-        out.text("unsafe { tsonic_runtime::Borrowed::bind(");
+        out.text("tsonic_runtime::Borrowed::bind(");
     }
-    if (gate.mode === "optional") {
-        out.text("result.map(|pointer| unsafe { pointer.as_ref() })");
-    } else if (gate.mode === "loan") {
-        out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
-    } else if (gate.release === 2) {
+    if (gate.release === 2) {
         out.text("tsonic_runtime::Owned::new(result, tsonic_runtime::TryRelease::try_release)");
     } else if (gate.release === 1) {
         out.text(
@@ -433,7 +428,7 @@ function exportResult(out: mut<Writer>, row: Boundary, fails: boolean): void {
         out.text("result");
     }
     if (gate.mode === "bound") {
-        out.text(") }");
+        out.text(")");
     }
     out.text(fails ? ") }" : " }");
 }
@@ -463,39 +458,29 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
             inner !== null &&
             tree.types.at(inner).name === "borrowed-local"
         ) {
-            out.text("unsafe { a");
+            out.text("a");
             out.text(decimal(i));
             out.text(change ? ".project_mut()" : ".project()");
             const itemType = tree.types.at(inner).inner;
             if (itemType !== null && tree.types.at(itemType).name === "tsonic_runtime::Owned") {
                 out.text(change ? ".get_mut()" : ".get()");
             }
-            out.text(" }");
             continue;
         }
         const bound = type.name === "tsonic_runtime::Borrowed" || type.name === "borrowed-local";
         const ownedValue =
             type.name === "tsonic_runtime::Owned" ||
             (bound && inner !== null && tree.types.at(inner).name === "tsonic_runtime::Owned");
-        if (bound || ownedValue) {
-            out.text("unsafe { ");
-        }
         if (type.name === "copied-bound") {
             out.text("*");
         }
         out.text("a");
         out.text(decimal(i));
-        if (type.name === "optional-ref" || type.name === "optional-bound") {
-            out.text(".map(core::ptr::NonNull::from)");
-        }
         if (bound) {
             out.text(".transfer()");
         }
         if (ownedValue) {
             out.text(".transfer()");
-        }
-        if (bound || ownedValue) {
-            out.text(" }");
         }
     }
     out.text(")");
@@ -508,23 +493,9 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     if (row.lazy) {
         out.text("std::sync::LazyLock<");
     }
-    if (row.fixed) {
-        out.text("tsonic_runtime::Fixed<");
-    }
     printType(out, tree, row.type);
-    if (row.fixed) {
-        out.text(">");
-    }
     out.text(row.lazy ? "> = std::sync::LazyLock::new(|| " : " = ");
-    if (row.fixed) {
-        out.text("unsafe { tsonic_runtime::Fixed::new(");
-    }
-    out.access = row.fixed;
     expression(out, tree, row.value);
-    out.access = false;
-    if (row.fixed) {
-        out.text(") }");
-    }
     out.text(row.lazy ? ");" : ";");
 }
 

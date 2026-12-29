@@ -13,7 +13,7 @@ import {
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import type { PlaceId } from "@core/storage/place";
-import { Detached, type Expression } from "../../tree/expression.js";
+import { Detached, Load, Method, type Expression } from "../../tree/expression.js";
 import type { Program } from "@program/rows/program";
 import { Begin } from "@core/operations/build";
 import { FieldStep } from "@core/storage/place";
@@ -180,4 +180,17 @@ export function detached(
         return value;
     }
     return tree.expressions.add(new Detached(binding, step.position, value));
+}
+
+// The checked route grants one read, edit or move of an occupied slot.
+// Take clears the duty before an end that can fail or reenter user code.
+export function occupied(tree: mut<Tree>, variable: Id<Expression>, write: boolean): Id<Expression> {
+    const loan = tree.expressions.add(new Method(variable, write ? "as_mut" : "as_ref"));
+    const reference = tree.expressions.add(new Method(loan, "unwrap"));
+    return tree.expressions.add(new Load(reference, true));
+}
+
+export function removeValue(tree: mut<Tree>, variable: Id<Expression>): Id<Expression> {
+    const value = tree.expressions.add(new Method(variable, "take"));
+    return tree.expressions.add(new Method(value, "unwrap"));
 }

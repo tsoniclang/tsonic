@@ -177,14 +177,11 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
             return setFlag(out, tree, row);
         }
         const manual = tree.bindings.at(row.target).manual;
-        if (manual) {
-            out.text("unsafe { ");
-        }
         out.text(binding(tree, row.target));
-        out.text(manual ? ".write(" : " = ");
+        out.text(manual ? " = Some(" : " = ");
         expression(out, tree, row.value);
         if (manual) {
-            out.text(") }");
+            out.text(")");
         }
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);
@@ -217,11 +214,8 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         pair(out, tree, action);
     }
     if (row.completes && is<Assign>(action)) {
-        if (manual) {
-            out.text("unsafe { ");
-        }
         out.text(binding(tree, action.target));
-        out.text(manual ? ".write(" : " = ");
+        out.text(manual ? " = Some(" : " = ");
     }
     const failed = row.failed;
     if (failed !== null) {
@@ -234,13 +228,13 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
         false,
     );
     if (failed === null) {
-        return out.text(manual ? "?) };" : "?;");
+        return out.text(manual ? "?);" : "?;");
     }
     out.text(
         row.completes ? " { Ok(value) => value, Err(ts0_error) => " : " { Ok(_) => unreachable!(), Err(ts0_error) => ",
     );
     block(out, tree, failed);
-    out.text(manual ? " }) };" : " };");
+    out.text(manual ? " });" : " };");
 }
 
 function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
@@ -529,11 +523,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(" = Some(rest);");
     out.line();
     const held = tree.bindings.at(row.target).manual;
-    if (held) {
-        out.text("unsafe { ");
-    }
     out.text(target);
-    out.text(held ? ".write(ts0_item) };" : " = ts0_item;");
+    out.text(held ? " = Some(ts0_item);" : " = ts0_item;");
     out.depth -= 1;
     out.line();
     out.text("},");
@@ -561,11 +552,8 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     const target = row.target;
     const manual = target !== null && tree.bindings.at(target).manual;
     if (target !== null) {
-        if (manual) {
-            out.text("unsafe { ");
-        }
         out.text(binding(tree, target));
-        out.text(manual ? ".write(" : " = ");
+        out.text(manual ? " = Some(" : " = ");
     }
     out.text("match ");
     expression(out, tree, row.task);
@@ -586,7 +574,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     failureExit(out, tree, row.closed);
     out.depth -= 1;
     out.line();
-    out.text(manual ? "}) };" : "};");
+    out.text(manual ? "});" : "};");
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
@@ -708,11 +696,8 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     out.line();
     sequence(out, tree, row.locals);
     const manual = tree.bindings.at(request.target).manual;
-    if (manual) {
-        out.text("unsafe { ");
-    }
     out.text(binding(tree, request.target));
-    out.text(manual ? ".write(ts0_item) };" : " = ts0_item;");
+    out.text(manual ? " = Some(ts0_item);" : " = ts0_item;");
     out.line();
     const exit = tree.consumerExit(row);
     if (exit) {

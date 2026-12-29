@@ -1,3 +1,4 @@
+import { occupied } from "../slots/space.js";
 import { fieldWidth } from "./number.js";
 import { Bound, below } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
@@ -39,27 +40,21 @@ export class Access implements ImplicitlyCopyable {
     }
 }
 
-function baseValue(
-    tree: mut<Tree>,
-    frame: Frame,
-    program: Program,
-    code: Verified,
-    access: Access,
-): Id<Expression> | null {
+function baseValue(tree: mut<Tree>, frame: Frame, code: Verified, access: Access): Id<Expression> | null {
     const path = code.body.place(access.id);
     const root = path.root;
     if (is<Id<Slot>>(root)) {
         const through = path.steps.count > 0 && is<TargetStep>(code.body.step(code.body.at(path.steps, 0)));
         const value = tree.place(frame.name(root), access.write && !through, false);
-        return frame.building(root) || tree.bindings.at(frame.name(root)).manual ? tree.dereference(value) : value;
+        if (tree.bindings.at(frame.name(root)).manual) {
+            return occupied(tree, value, access.write);
+        }
+        return value;
     }
     if (access.write) {
         return null;
     }
-    const type = program.constant(root).type;
-    return tree.expressions.add(
-        new Global(root.position, false, frame.layout.lazyConstants.at(root.position) !== 0, frame.layout.fixed(type)),
-    );
+    return tree.expressions.add(new Global(root.position, false, frame.layout.lazyConstants.at(root.position) !== 0));
 }
 
 export function place(
@@ -71,7 +66,7 @@ export function place(
 ): Id<Expression> | null {
     const path = code.body.place(access.id);
     const root = path.root;
-    const initial = baseValue(tree, frame, program, code, access);
+    const initial = baseValue(tree, frame, code, access);
     if (initial === null) {
         return null;
     }

@@ -20,7 +20,6 @@ import type { Program } from "@program/rows/program";
 import { armPath, pack } from "./arm.js";
 import { absence, nullable, tagged } from "../../layout/union.js";
 import {
-    VerifiedAccess,
     Adapt,
     Extract,
     Lent,
@@ -77,11 +76,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const item = tree.expressions.add(
                 new Extract(value, source, false, true, !read && frame.layout.boxes.has(payload)),
             );
-            if (!read || !pointer(program, payload, readPassing, frame.layout)) {
-                return new Assign(result, item);
-            }
-            const address = tree.expressions.add(new Method(item, "as_ptr"));
-            return new Assign(result, tree.expressions.add(new Method(address, "cast_const")));
+            return new Assign(result, item);
         }
         const mapping = remap(tree, forms, code, change, read);
         return new Assign(
@@ -99,15 +94,6 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         return new Assign(result, pack(tree, forms, change.to, arm, value));
     }
     let loan = value;
-    if (pointer(program, arm, readPassing, frame.layout)) {
-        if (tree.isReference(value)) {
-            loan = invoke(tree, "core::ptr::NonNull::from", value);
-        } else {
-            const raw = tree.expressions.add(new Method(value, "cast_mut"));
-            const address = invoke(tree, "core::ptr::NonNull::new_unchecked", raw);
-            loan = tree.expressions.add(new VerifiedAccess(address));
-        }
-    }
     if (tagged(program, change.to)) {
         const path = armPath(tree, forms, change.to, arm, true);
         loan = invoke(tree, path, loan);

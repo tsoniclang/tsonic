@@ -20,24 +20,6 @@ reader/packages/pointers/src/index.rs	read	pub unsafe fn read(self) -> T { unsaf
 reader/packages/pointers/src/index.rs	view	pub unsafe fn view<'a, T>(first: Pointer<T>, count: u32) -> &'a [T] {
 reader/packages/pointers/src/index.rs	view	unsafe { std::slice::from_raw_parts(first.0, count as usize) }
 reader/packages/pointers/src/index.rs	write	pub unsafe fn write(self, value: T) { unsafe { self.0.write(value) } }
-runtime/collections/slice.rs	empty	pub fn empty<T>(_: *const crate::Empty<T>) -> *const [T] {
-runtime/collections/slice.rs	empty_mut	pub fn empty_mut<T>(items: *mut crate::Empty<T>) -> *mut [T] { empty(items).cast_mut() }
-runtime/collections/slice.rs	from	pub fn from<T>(items: *const [T], start: u32, place: &'static str) -> Result<*const [T], Failure> {
-runtime/collections/slice.rs	from_mut	pub fn from_mut<T>(items: *mut [T], start: u32, place: &'static str) -> Result<*mut [T], Failure> {
-runtime/collections/slice.rs	halves	pub fn halves<T>(items: *const [T], at: u32) -> (*const [T], *const [T]) {
-runtime/collections/slice.rs	halves_mut	pub fn halves_mut<T>(items: *mut [T], at: u32) -> (*mut [T], *mut [T]) {
-runtime/collections/slice.rs	list	let header = unsafe { &*items };
-runtime/collections/slice.rs	list	pub unsafe fn list<T>(items: *const Vec<T>) -> *const [T] {
-runtime/collections/slice.rs	list_mut	let header = unsafe { &mut *items };
-runtime/collections/slice.rs	list_mut	pub unsafe fn list_mut<T>(items: *mut Vec<T>) -> *mut [T] {
-runtime/collections/slice.rs	part	pub fn part<T>(items: *const [T], start: u32, end: u32, place: &'static str) -> Result<*const [T], Failure> {
-runtime/collections/slice.rs	part_mut	pub fn part_mut<T>(items: *mut [T], start: u32, end: u32, place: &'static str) -> Result<*mut [T], Failure> {
-runtime/collections/slice.rs	region	fn region<T>(items: *const [T], start: usize, end: usize) -> *const [T] {
-runtime/collections/slice.rs	split	pub fn split<T>(items: *const [T], at: u32, place: &'static str) -> Result<(*const [T], *const [T]), Failure> {
-runtime/collections/slice.rs	split_mut	pub fn split_mut<T>(items: *mut [T], at: u32, place: &'static str) -> Result<(*mut [T], *mut [T]), Failure> {
-runtime/collections/slice.rs	split_retains_two_disjoint_mutable_regions	unsafe {
-runtime/collections/slice.rs	whole	pub fn whole<T>(items: *const [T]) -> *const [T] { items }
-runtime/collections/slice.rs	whole_mut	pub fn whole_mut<T>(items: *mut [T]) -> *mut [T] { items }
 runtime/sharing/block.rs	Send	unsafe impl<T: Send> Send for Block<T> {}
 runtime/sharing/block.rs	Sync	unsafe impl<T: Sync> Sync for Block<T> {}
 runtime/sharing/block.rs	clone	fn clone(&self) -> Self { Self::new(unsafe { self.0.as_ref() }.clone()) }
@@ -50,9 +32,6 @@ runtime/sharing/block.rs	payload_mut	pub fn payload_mut(&mut self) -> *mut T { s
 runtime/sharing/block.rs	step	let payload = unsafe { (*at).0.as_ptr() };
 runtime/sharing/block.rs	step	unsafe fn step(at: *mut Self, steps: &mut crate::Steps<E>) -> Result<(), crate::Failure> {
 runtime/sharing/block.rs	step	unsafe {
-runtime/sharing/releases.rs	exactly_one_release_path	let value = unsafe { Owned::new(log.clone(), finish).transfer() };
-runtime/sharing/releases.rs	get_mut	pub unsafe fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
-runtime/sharing/releases.rs	transfer	pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
 runtime/sharing/steps.rs	Link	counter: *mut usize,
 runtime/sharing/steps.rs	Node	struct Node(Option<Box<dyn View>>, *mut usize);
 runtime/sharing/steps.rs	Step	pub unsafe trait Step<C = ()>: Sized {
@@ -196,88 +175,37 @@ runtime/storage/place.rs	project	pub fn project<T, U>(base: *const T, part: &U) 
 runtime/storage/place.rs	take	pub unsafe fn take<T>(place: *const T) -> T { unsafe { place.read() } }
 runtime/storage/space.rs	Part	address: *mut (),
 runtime/storage/space.rs	Part	destroy: unsafe fn(*mut ()),
-runtime/storage/space.rs	Send	unsafe impl<T> Send for Fixed<T> {}
-runtime/storage/space.rs	Sync	unsafe impl<T> Sync for Fixed<T> {}
 runtime/storage/space.rs	abandon_replace_and_transfer	drop(unsafe { space.take() });
 runtime/storage/space.rs	abandon_replace_and_transfer	unsafe {
 runtime/storage/space.rs	abandon_replace_and_transfer	unsafe { fields.write(1, at, shared.clone()); }
 runtime/storage/space.rs	at	pub fn at(&mut self) -> *mut T { self.0.as_mut_ptr() }
-runtime/storage/space.rs	bind	pub unsafe fn bind(value: T) -> Self {
 runtime/storage/space.rs	destroy	unsafe fn destroy<T>(at: *mut ()) { unsafe { at.cast::<T>().drop_in_place() } }
 runtime/storage/space.rs	destroy	unsafe { at.write(value); }
 runtime/storage/space.rs	drop	fn drop(&mut self) { unsafe { (self.destroy)(self.address) } }
-runtime/storage/space.rs	get	LazyLock::new(|| unsafe { Fixed::new(vec![crate::Text::literal("text")]) });
-runtime/storage/space.rs	new	pub const unsafe fn new(value: T) -> Self { Self(value) }
-runtime/storage/space.rs	project	pub unsafe fn project(&self) -> &T { &self.value }
-runtime/storage/space.rs	project_mut	pub unsafe fn project_mut(&mut self) -> &mut T { &mut self.value }
 runtime/storage/space.rs	take	pub unsafe fn take(&mut self) -> T { unsafe { self.0.assume_init_read() } }
-runtime/storage/space.rs	transfer	pub unsafe fn transfer(self) -> T { self.value }
 runtime/storage/space.rs	write	pub unsafe fn write<T>(&mut self, index: usize, at: *mut T, value: T) {
-src/emit/adapters/conversion.ts	outgoing	if (form === "borrow" && type.name === "*const") {
-src/emit/adapters/conversion.ts	outgoing	if (form === "mut" && type.name === "*mut") {
 src/emit/routine.ts	environmentInput	inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
-src/emit/types/typing.ts	contentType	return new Type(input ? "&" : "*const", inner, null, null);
-src/emit/types/typing.ts	contentType	return new Type(mode.mutable() ? "*mut" : "*const", row, null, null);
-src/printer/code.ts	adapt	out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
-src/printer/code.ts	common	out.text(" => &raw const (*payload.as_ptr()).");
-src/printer/code.ts	common	row.write ? " => &raw mut (*payload.payload().cast_mut())." : " => &raw const (*payload.payload()).",
-src/printer/code.ts	indirect	out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
-src/printer/code.ts	invocation	out.text("unsafe { ");
-src/printer/code.ts	openProjection	out.text(write ? "*{ let base = &raw mut " : "*{ let base = &raw const ");
-src/printer/code.ts	place	out.text(row.mutable ? "&raw mut " : "&raw const ");
 src/printer/code.ts	plain	out.text("(unsafe { ");
 src/printer/code.ts	printExpression	out.text("(unsafe { ");
-src/printer/code.ts	remap	out.text("::Object(&raw const **payload)");
-src/printer/code.ts	remap	out.text("tsonic_runtime::Block::new(unsafe { payload.as_ref() }.clone())");
-src/printer/code.ts	remap	out.text("unsafe { core::ptr::NonNull::new_unchecked(payload.payload().cast_mut()) }");
-src/printer/code.ts	remap	out.text("unsafe { payload.as_ref() }.clone()");
 src/printer/driver.ts	callback	out.text("unsafe { ");
 src/printer/driver.ts	invoke	out.text("unsafe { (action.call())(action.environment()");
-src/printer/frame.ts	pinned	out.text("unsafe { ");
-src/printer/frame.ts	pinned	out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
 src/printer/machine.ts	MachinePrinter	out.text("unsafe { ");
-src/printer/module.ts	exportResult	out.text("result.map(|pointer| unsafe { pointer.as_ref() })");
-src/printer/module.ts	exportResult	out.text("unsafe { tsonic_runtime::Borrowed::bind(");
-src/printer/module.ts	exportResult	out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
-src/printer/module.ts	exported	out.text("unsafe { ");
-src/printer/module.ts	invokeEntry	out.text("unsafe { ");
-src/printer/module.ts	invokeEntry	out.text("unsafe { a");
-src/printer/module.ts	producer	out.text("unsafe { tsonic_runtime::sequence::");
-src/printer/module.ts	producer	out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
-src/printer/module.ts	routine	out.text(row.effects.contract ? "unsafe fn " : "fn ");
-src/printer/module.ts	storage	out.text("unsafe { tsonic_runtime::Fixed::new(");
-src/printer/names.ts	binding	return concat("(&raw mut ", concat(field, ")"));
-src/printer/parts.ts	initialize	out.text("unsafe { (&raw mut ");
 src/printer/parts.ts	install	out.text(", &raw mut ");
 src/printer/parts.ts	install	out.text("unsafe { fields");
-src/printer/parts.ts	store	out.text("unsafe { ");
 src/printer/release/header.ts	header	out.text(" { unsafe fn step(at: *mut Self, steps: &mut tsonic_runtime::Steps");
 src/printer/release/header.ts	header	out.text("unsafe impl tsonic_runtime::Step");
 src/printer/release/step.ts	enumStep	out.text("(item) => unsafe { steps.");
 src/printer/release/step.ts	enumStep	out.text("match unsafe { &*at } {");
-src/printer/statement.ts	delivery	out.text("unsafe { ");
-src/printer/statement.ts	guarded	out.text("unsafe { ");
-src/printer/statement.ts	request	out.text("unsafe { ");
 src/printer/statement.ts	statement	out.text("(&raw mut (*at).field");
-src/printer/statement.ts	statement	out.text("unsafe { ");
 src/printer/statement.ts	statement	out.text("unsafe { steps.");
-src/printer/statement.ts	visit	out.text("unsafe { ");
 src/printer/struct.ts	interfaceEnd	out.text("::end(unsafe { at.read() }, steps)");
 src/printer/struct.ts	marker	out.text(send ? "unsafe impl core::marker::Send for " : "unsafe impl core::marker::Sync for ");
-src/printer/struct.ts	method	out.text("(unsafe { &*p }");
-src/printer/struct.ts	method	out.text("unsafe { ");
-src/printer/struct.ts	method	out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
-src/printer/struct.ts	sliceView	out.text("), Slice(*const ");
-src/printer/struct.ts	sliceView	out.text("_Read { Object(*const dyn ");
-src/printer/struct.ts	trait	out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
 src/printer/types.ts	adapterStart	out.text("unsafe { ");
 src/printer/types.ts	arrowType	out.text(" = tsonic_runtime::function::Function<unsafe fn(*mut ()");
 src/printer/types.ts	beginInvocation	out.text("unsafe { (function.call())(function.environment()");
 src/printer/types.ts	endArrow	out.text("let value = unsafe { at.read() }; ");
-src/printer/types.ts	printType	type.name !== "*const" &&
-src/printer/types.ts	printType	type.name !== "*mut";
 test/command/command.test.mjs	render	#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
 test/command/command.test.mjs	render	#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
 test/command/manifest.test.mjs	inspectionProject	const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";

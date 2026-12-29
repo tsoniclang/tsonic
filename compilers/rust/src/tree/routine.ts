@@ -7,16 +7,14 @@ import type { Parameter, Type } from "./type.js";
 export class Convention implements ImplicitlyCopyable {
     readonly waits: boolean;
     readonly yields: boolean;
-    readonly contract: boolean;
     readonly callsSelf: boolean;
     readonly acknowledged: boolean;
 
-    constructor(waits: boolean, yields: boolean, contract: boolean, callsSelf: boolean, acknowledged: boolean) {
+    constructor(waits: boolean, yields: boolean, callsSelf: boolean, acknowledged: boolean) {
         this.acknowledged = acknowledged;
         this.callsSelf = callsSelf;
         this.waits = waits;
         this.yields = yields;
-        this.contract = contract;
     }
 }
 
@@ -27,7 +25,6 @@ export const localRequests: uint32 = 3;
 export const localBoth: uint32 = 4;
 
 export class Effects implements ImplicitlyCopyable {
-    readonly contract: boolean;
     readonly callsSelf: boolean;
     readonly acknowledged: boolean;
     readonly fails: boolean;
@@ -47,7 +44,6 @@ export class Effects implements ImplicitlyCopyable {
         this.entries = entries;
         this.callsSelf = convention.callsSelf;
         this.acknowledged = convention.acknowledged;
-        this.contract = convention.contract;
         const waits = convention.waits;
         const yields = convention.yields;
         this.inline = inline;

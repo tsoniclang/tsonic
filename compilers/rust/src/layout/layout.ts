@@ -143,16 +143,6 @@ export class Layout {
         return this.environments.typed(type) && !this.releasing.has(type);
     }
 
-    fixed(type: TypeId): boolean {
-        if (this.functionPointer(type)) {
-            return false;
-        }
-        return (
-            this.selection.contents.functions(type) ||
-            this.selection.contents.interfaces(type) ||
-            this.carriesLoan(type)
-        );
-    }
     private readonly starts: Reached;
 
     // An adapter creating a Task must return the runtime startup Result.

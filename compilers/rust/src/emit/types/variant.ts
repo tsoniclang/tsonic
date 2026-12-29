@@ -6,7 +6,7 @@ import type { Layout } from "../../layout/layout.js";
 import { absence, partName, loanName, unionName } from "../../layout/union.js";
 import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import { Forms, armType, lentArm } from "./typing.js";
+import { Forms, armType, carriesAddress, lentArm } from "./typing.js";
 
 export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout: Layout): boolean {
     const forms = new Forms(program, layout);
@@ -42,7 +42,9 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
-    tree.items.add(new LoanEnum(loanName(union), borrowed));
+    let loan = new LoanEnum(loanName(union), borrowed);
+    loan.lifetime = carriesAddress(forms, union);
+    tree.items.add(loan);
     let enumeration = new Enumeration(
         unionName(union),
         run,
@@ -50,6 +52,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         releases,
         layout.releasing.throws(union),
     );
+    enumeration.lifetime = layout.carriesLoan(union);
     enumeration.executor = layout.releaseExecutor(union);
     tree.items.add(enumeration);
     return true;

@@ -38,6 +38,10 @@ function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32):
 }
 
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
+    renderType(out, tree, type, type.bound);
+}
+
+export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
     const inner = type.inner;
     const extent = type.extent;
     if (extent !== null && inner !== null) {
@@ -45,24 +49,24 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
-        printType(out, tree, tree.types.at(inner));
+        renderType(out, tree, tree.types.at(inner), bound);
         out.text(" + Send + 'static");
         return;
     }
     if (type.name === "native-walk" && inner !== null) {
         out.text("tsonic_runtime::sequence::Direct<impl tsonic_runtime::sequence::Walk<Item = ");
-        printType(out, tree, tree.types.at(inner));
+        renderType(out, tree, tree.types.at(inner), bound);
         out.text("> + use<>>");
         return;
     }
     if (type.name === "copied-bound" && inner !== null) {
         out.text("&'a ");
-        printType(out, tree, tree.types.at(inner));
+        renderType(out, tree, tree.types.at(inner), bound);
         return;
     }
     if (type.name === "slice" && inner !== null) {
         out.text("[");
-        printType(out, tree, tree.types.at(inner));
+        renderType(out, tree, tree.types.at(inner), bound);
         out.text("]");
         return;
     }
@@ -80,17 +84,20 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
         return;
     }
     const spelling = out.surface ? published(tree, name) : name;
-    out.text(spelling);
+    if (bound && type.name === "&") {
+        out.text("&'a");
+    } else if (bound && type.name === "&mut") {
+        out.text("&'a mut");
+    } else {
+        out.text(spelling);
+    }
+    if (type.lifetime) {
+        out.text(bound ? "<'a>" : "<'_>");
+    }
     if (inner === null) {
         return;
     }
-    const generic =
-        type.name !== "&'a" &&
-        type.name !== "&'a mut" &&
-        type.name !== "&" &&
-        type.name !== "&mut" &&
-        type.name !== "*const" &&
-        type.name !== "*mut";
+    const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut";
     if (type.name === "borrowed-local") {
         out.text("<'_, ");
     } else if (type.name === "tsonic_runtime::Borrowed") {
@@ -98,11 +105,11 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     } else {
         out.text(generic ? "<" : " ");
     }
-    printType(out, tree, tree.types.at(inner));
+    renderType(out, tree, tree.types.at(inner), bound);
     const second = type.second;
     if (second !== null) {
         out.text(", ");
-        printType(out, tree, tree.types.at(second));
+        renderType(out, tree, tree.types.at(second), bound);
     }
     if (generic) {
         out.text(">");

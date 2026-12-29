@@ -6,7 +6,8 @@ import type { Constant } from "@core/storage/constant";
 import type { Operand, Taken } from "@core/storage/place";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Method, type Expression } from "../../tree/expression.js";
+import { removeValue } from "./space.js";
+import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "../values/constant.js";
@@ -18,7 +19,7 @@ export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Ta
     const name = frame.name(value);
     const variable = tree.read(name);
     if (tree.bindings.at(name).manual) {
-        return tree.verified(new Method(variable, "read"));
+        return removeValue(tree, variable);
     }
     return variable;
 }

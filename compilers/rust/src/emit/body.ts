@@ -374,6 +374,54 @@ export class Writer {
             out.append(tree.addStatement(terminal));
             return;
         }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
         if (is<Assign>(action) && !tree.bindings.at(action.target).manual) {
             const value = tree.expressions.at(action.value);
             const nested = this.frame.uses.nested(id) && (!is<Copy>(op) || !is<Address>(value));

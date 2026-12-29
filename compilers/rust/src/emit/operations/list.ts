@@ -8,16 +8,7 @@ import { Split } from "@core/operations/split";
 import type { OperationId } from "@core/operations/operation";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import {
-    Method,
-    VerifiedAccess,
-    Address,
-    Load,
-    Variable,
-    Builtin,
-    type Expression,
-    TextValue,
-} from "../../tree/expression.js";
+import { Method, Address, Load, Variable, Builtin, type Expression, TextValue } from "../../tree/expression.js";
 import { Evaluate, Pair } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -90,27 +81,19 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, variable: Id<Expression>): Id<Expression> {
-    if (source.content.read() && program.types.kind(source.type).same(kindList) && tree.isReference(variable)) {
-        return tree.expressions.add(new Method(variable, "as_slice"));
+    if (program.types.kind(source.type).same(kindList)) {
+        const name = source.content.mutable() ? "as_mut_slice" : "as_slice";
+        return tree.expressions.add(new Method(variable, name));
     }
     const whole = tree.expressions.add(new Load(variable, false));
     const address = tree.expressions.add(new Address(whole, source.content.mutable(), false));
     const kind = program.types.kind(source.type);
     const extent = kind.same(kindArray) ? program.types.size(program.types.extent(source.type)) : null;
-    const empty = extent !== null && extent === 0;
-    if (!empty && !kind.same(kindList)) {
+    if (extent === null || extent !== 0) {
         return address;
     }
     let inputs = new IdList<Expression>();
     inputs.append(address);
-    const run = tree.expressions.run(inputs);
-    const name = empty
-        ? source.content.mutable()
-            ? "tsonic_runtime::slice::empty_mut"
-            : "tsonic_runtime::slice::empty"
-        : source.content.mutable()
-          ? "tsonic_runtime::slice::list_mut"
-          : "tsonic_runtime::slice::list";
-    const slice = tree.expressions.add(new Builtin(name, run, false));
-    return empty ? slice : tree.expressions.add(new VerifiedAccess(slice));
+    const name = source.content.mutable() ? "tsonic_runtime::slice::empty_mut" : "tsonic_runtime::slice::empty";
+    return tree.expressions.add(new Builtin(name, tree.expressions.run(inputs), false));
 }

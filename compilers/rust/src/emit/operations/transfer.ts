@@ -1,3 +1,4 @@
+import { removeValue } from "../slots/space.js";
 import { fieldWidth } from "../values/number.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { FieldStep, type Place, TargetStep } from "@core/storage/place";
@@ -139,8 +140,7 @@ function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, variabl
     if (is<Payload>(selected) || is<Extract>(selected)) {
         let owner = is<Extract>(selected) ? selected.value : selected.owner;
         if (is<Id<Slot>>(root) && tree.bindings.at(frame.name(root)).manual) {
-            const pointer = tree.expressions.add(new Address(owner, false, false));
-            owner = tree.verified(new Method(pointer, "read"));
+            owner = removeValue(tree, tree.read(frame.name(root)));
         }
         if (is<Extract>(selected)) {
             return new Assign(
@@ -158,8 +158,8 @@ function moved(tree: mut<Tree>, frame: Frame, code: Verified, row: Move, variabl
         is<Id<Slot>>(root) &&
         (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && !frame.assembled))
     ) {
-        const address = tree.expressions.add(new Address(variable, false, false));
-        const read = tree.verified(new Method(address, "read"));
+        const read =
+            code.body.place(row.place).steps.count === 0 ? removeValue(tree, tree.read(frame.name(root))) : variable;
         return new Assign(result, detached(tree, frame, code, row.place, read));
     }
     return new Assign(result, variable);
@@ -266,6 +266,10 @@ function store(
         if (is<FieldStep>(step)) {
             return new Installed(name, step.position, write.place, write.value);
         }
+    }
+    if (binding.manual && path.steps.count === 0) {
+        const next = tree.expressions.add(new Optional(write.value));
+        return new Store(tree.place(name, true, false), next);
     }
     if (binding.manual || (frame.building(root) && path.steps.count === 1)) {
         return write;

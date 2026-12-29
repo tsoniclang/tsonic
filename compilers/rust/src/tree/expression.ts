@@ -54,12 +54,10 @@ export class Negated implements ImplicitlyCopyable {
     }
 }
 export class Invoke implements ImplicitlyCopyable {
-    readonly contract: boolean;
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;
-    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean, contract: boolean) {
-        this.contract = contract;
+    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
         this.fails = fails;
         this.item = item;
         this.inputs = inputs;
@@ -283,10 +281,8 @@ export class Global implements ImplicitlyCopyable {
     readonly index: uint32;
     readonly local: boolean;
     readonly lazy: boolean;
-    readonly fixed: boolean;
-    constructor(index: uint32, local: boolean, lazy: boolean, fixed: boolean) {
+    constructor(index: uint32, local: boolean, lazy: boolean) {
         this.lazy = lazy;
-        this.fixed = fixed;
         this.local = local;
         this.index = index;
     }

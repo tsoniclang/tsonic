@@ -46,6 +46,10 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    // Lifetime argument on a named record or variant, and the input/result
+    // relation of this occurrence. Cached value rows never acquire a binding.
+    lifetime: boolean;
+    bound: boolean;
     readonly name: string;
 
     readonly inner: Id<Type> | null;
@@ -55,6 +59,8 @@ export class Type implements ImplicitlyCopyable {
     readonly second: Id<Type> | null;
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.lifetime = false;
+        this.bound = false;
         this.second = second;
         this.extent = extent;
         this.inner = inner;

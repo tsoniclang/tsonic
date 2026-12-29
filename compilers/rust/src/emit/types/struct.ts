@@ -157,13 +157,14 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     const run = tree.types.run(types);
     const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
     const copies = new CopyForm(program.implicit(type), forms.bitwise(type));
-    const form = new StructForm(
+    let form = new StructForm(
         copies,
         identity(program, type),
         access,
         forms.selection.contents.finish(type),
         tree.fields.count() - fields.count,
     );
+    form.lifetime = forms.carriesLoan(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
@@ -207,7 +208,7 @@ function releaseMethod(
             callerArgument(tree, inputs, false);
         }
         const run = tree.expressions.run(inputs);
-        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
+        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false));
         body.append(
             tree.addStatement(
                 layout.selection.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),

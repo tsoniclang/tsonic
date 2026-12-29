@@ -5,7 +5,7 @@ import { endCall, endTail, releaseHeader } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { printType } from "./types.js";
+import { renderType, printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
@@ -25,6 +25,9 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     typeSpelling(out, name);
     out.text("pub enum ");
     out.text(name);
+    if (is<LoanEnum>(row) ? row.lifetime : row.lifetime) {
+        out.text("<'a>");
+    }
     out.text(" {");
     out.depth += 1;
     const arms = is<LoanEnum>(row) ? row.arms : row.arms;
@@ -41,7 +44,7 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
         typeSpelling(out, arm.name);
         out.text(arm.name);
         out.text("(");
-        printType(out, tree, arm.type);
+        renderType(out, tree, arm.type, true);
         out.text("),");
     }
     out.depth -= 1;

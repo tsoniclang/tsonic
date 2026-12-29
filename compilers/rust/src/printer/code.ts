@@ -18,7 +18,7 @@ import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { forwarded, rawPlace, scope, groupElements, groupedElement, readReference } from "./access.js";
+import { groupElements, groupedElement, readReference } from "./access.js";
 import {
     ByteStep,
     RuntimeOperation,
@@ -76,25 +76,8 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
     printExpression(out, tree, id, true);
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
-    const source = forwarded(tree, id);
-    if (source !== null) {
-        return plain(out, tree, source, propagate);
-    }
-    const guard = !out.access && scope(tree, id);
-    if (guard) {
-        out.openGroup();
-    }
-    if (guard) {
-        out.text("(unsafe { ");
-    }
     if (!readReference(out, tree, id)) {
         plain(out, tree, id, propagate);
-    }
-    if (guard) {
-        out.text(" })");
-    }
-    if (guard) {
-        out.access = false;
     }
 }
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
@@ -220,11 +203,7 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
 }
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
-        if (row.reference) {
-            out.text(row.mutable ? "&mut " : "&");
-        } else {
-            out.text(row.mutable ? "&raw mut " : "&raw const ");
-        }
+        out.text(row.mutable ? "&mut " : "&");
         plain(out, tree, row.place, true);
     } else if (is<Load>(row)) {
         out.text("(*");
@@ -232,14 +211,11 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         out.text(")");
     } else if (is<Element>(row)) {
         const premise = row.premise;
-        const indirect = !row.packed && premise === null && rawPlace(tree, row.list);
         if (premise !== null) {
             out.text(row.mutable ? "(*{ let xs = &mut " : "(*{ let xs = &");
-        } else if (indirect) {
-            out.text(row.mutable ? "(&mut " : "(&");
         }
         plain(out, tree, row.list, true);
-        out.text(premise !== null ? "; let at = " : indirect ? ")[" : "[");
+        out.text(premise !== null ? "; let at = " : "[");
         expression(out, tree, row.index);
         if (premise === null) {
             return out.text(" as usize]");
@@ -381,13 +357,6 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, infallible: boolean
 
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
-    const contract = !out.access && is<Invoke>(row) && row.contract;
-    if (contract) {
-        out.text("unsafe { ");
-    }
-    if (contract) {
-        out.access = true;
-    }
     if (is<Foreign>(row)) {
         const worker = row.worker;
         if (worker !== null) {
@@ -421,20 +390,11 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             groupedElement(out, tree, inputs, groups, i);
         } else {
             const id = tree.expressions.item(inputs, i);
-            const input = tree.expressions.at(id);
-            if (out.access && is<Payload>(input)) {
-                projected(out, tree, input, false);
-            } else {
-                expression(out, tree, id);
-            }
+            expression(out, tree, id);
         }
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
     out.text(tuple ? ",)" : ")");
-    if (contract) {
-        out.access = false;
-        out.text(" }");
-    }
     if (groups !== null) {
         out.text(" }");
     }
@@ -480,9 +440,9 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     }
 }
 function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
-    out.text(write ? "*{ let base = &raw mut " : "*{ let base = &raw const ");
+    out.text(write ? "*(match &mut " : "*(match &");
     plain(out, tree, owner, true);
-    out.text("; match &*base { ");
+    out.text(" { ");
 }
 function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, group: boolean): void {
     if (group) {
@@ -502,11 +462,12 @@ function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, group: 
     }
 }
 function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): void {
-    out.text(boxed ? " => payload.payload()" : " => tsonic_runtime::place::project(base, payload)");
-    if (write) {
-        out.text(".cast_mut()");
+    if (boxed) {
+        out.text(write ? " => &mut **payload" : " => &**payload");
+    } else {
+        out.text(" => payload");
     }
-    out.text(", _ => unreachable!() } }");
+    out.text(", _ => unreachable!() })");
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text(row.reference ? "match &" : "match ");
@@ -520,23 +481,19 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
         if (convert) {
             out.text("{ let payload = ");
             const action = mapping.action;
-            if (action === "clone") {
+            if (action === "clone" || action === "read") {
                 out.text("(*payload).clone()");
-            } else if (action === "read") {
-                out.text("unsafe { payload.as_ref() }.clone()");
             } else if (action === "rebox") {
-                out.text("tsonic_runtime::Block::new(unsafe { payload.as_ref() }.clone())");
-            } else if (action === "object") {
-                out.text("core::ptr::NonNull::from(&**payload)");
-            } else if (action === "block") {
-                out.text("unsafe { core::ptr::NonNull::new_unchecked(payload.payload().cast_mut()) }");
+                out.text("tsonic_runtime::Block::new((*payload).clone())");
+            } else if (action === "object" || action === "block") {
+                out.text("&**payload");
             } else if (action === "address") {
-                out.text("core::ptr::NonNull::from(payload)");
+                out.text("payload");
             } else if (action === "scalar") {
                 out.text("*payload");
             } else {
                 out.text(action);
-                out.text("::Object(&raw const **payload)");
+                out.text("::Object(&**payload)");
             }
             out.text("; ");
         }
@@ -639,15 +596,11 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     const enclosing = out.access;
     const form = row.form;
     const typed = form !== null && form.typed;
-    const raw = rawPlace(tree, row.callee);
-    out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
+    out.text("{ let function = &");
     if (form !== null && form.consumes) {
         out.text("mut ");
     }
     plain(out, tree, row.callee, true);
-    if (raw) {
-        out.text(" }");
-    }
     out.text("; ");
     beginInvocation(out, form);
     if (!typed) {
@@ -685,7 +638,7 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
     callResult(out, row.fails, propagate);
 }
 function common(out: mut<Writer>, tree: Tree, row: Common): void {
-    // A loan enum already holds pointers to the original payloads.
+    // A loan variant already contains a reference to the original payload.
     const lent = is<Lent>(tree.expressions.at(row.owner));
     if (lent) {
         out.text("(*(match ");
@@ -698,25 +651,14 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = tree.projections.at(tree.projections.item(row.fields, i));
         pattern(out, field.tag, true);
-        if (lent) {
-            out.text(" => &raw const (*payload.as_ptr()).");
-        } else if (field.boxed) {
-            out.text(
-                row.write ? " => &raw mut (*payload.payload().cast_mut())." : " => &raw const (*payload.payload()).",
-            );
-        } else {
-            out.text(" => tsonic_runtime::place::project(base, &payload.");
-        }
+        out.text(row.write ? " => &mut payload." : " => &payload.");
         out.text(field.name);
-        if (!lent && !field.boxed) {
-            out.text(row.write ? ").cast_mut()" : ")");
-        }
         out.text(", ");
     }
     if (!row.exhaustive) {
         out.text("_ => unreachable!()");
     }
-    out.text(lent ? " }))" : " } })");
+    out.text(" }))");
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
@@ -746,12 +688,6 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     if (name === "empty-array") {
         out.text("tsonic_runtime::Empty::from");
     }
-    if (name === "borrow") {
-        out.text("core::ptr::from_ref");
-    }
-    if (name === "mut") {
-        out.text("core::ptr::from_mut");
-    }
     if (name === "ref-string") {
         out.text("&");
     }
@@ -771,11 +707,9 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     }
     addressEnd(out, name);
     if (name === "optional-copy") {
-        out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
+        out.text(".cloned()");
     } else if (name === "option-read") {
-        out.text(".as_ref().map(core::ptr::NonNull::from)");
-    } else if (name === "option(borrow)") {
-        out.text(".map(core::ptr::NonNull::from)");
+        out.text(".as_ref()");
     } else if (name === "option-block") {
         out.text(".map(tsonic_runtime::Block::new)");
     } else if (name === "option(copy)") {

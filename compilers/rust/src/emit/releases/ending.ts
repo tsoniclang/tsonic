@@ -90,7 +90,7 @@ import { Arms, save } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
 import { transfer, written } from "../operations/transfer.js";
 import { taken } from "../slots/operand.js";
-import { detached } from "../slots/space.js";
+import { detached, removeValue } from "../slots/space.js";
 import { Access, place } from "../values/place.js";
 import { Flags } from "./flags.js";
 import { releasedInputs } from "./release.js";
@@ -698,8 +698,10 @@ export class Ending {
         if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) {
             return value;
         }
-        const address = tree.expressions.add(new Address(value, false, false));
-        const read = tree.verified(new Method(address, "read"));
+        const read =
+            code.body.place(release.place).steps.count === 0
+                ? removeValue(tree, tree.read(this.frame.name(root)))
+                : value;
         return detached(tree, this.frame, code, release.place, read);
     }
 

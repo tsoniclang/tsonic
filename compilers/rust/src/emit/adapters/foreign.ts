@@ -41,7 +41,7 @@ import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js
 import { children, convert, Side } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, false, isolated), null, inline, 0);
+    return new Effects(fails, new Convention(false, false, false, isolated), null, inline, 0);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature
@@ -302,7 +302,7 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, true);
+                  : contentType(tree, forms, input.type, input.content, false);
         if (type === null) {
             return internal("native argument", site);
         }

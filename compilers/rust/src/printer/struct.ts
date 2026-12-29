@@ -8,7 +8,7 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
-import { closeCall, openCall, printType } from "./types.js";
+import { closeCall, openCall, renderType, printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -138,7 +138,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(word);
         out.text(": ");
         if (wrapper === null) {
-            printType(out, tree, tree.types.at(tree.types.item(row.fields, logical)));
+            renderType(out, tree, tree.types.at(tree.types.item(row.fields, logical)), row.form.lifetime);
         } else {
             out.text(wrapper);
         }
@@ -189,9 +189,17 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     const item = tree.methods.at(tree.methods.item(row.methods, i));
     const call = item.call;
     out.line();
-    out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
+    out.text(dispatch ? "pub(crate) fn call_" : "fn call_");
     out.text(decimal(i));
-    out.text(item.receiver === "owned" ? "(self: Box<Self>" : item.receiver === "mut" ? "(&mut self" : "(&self");
+    if (item.result.bound) {
+        out.text("<'a>");
+    }
+    if (item.receiver === "owned") {
+        out.text("(self: Box<Self>");
+    } else {
+        out.text(item.borrowsSelf ? "(&'a " : "(&");
+        out.text(item.receiver === "mut" ? "mut self" : "self");
+    }
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(!dispatch && call !== null && n >= call.count ? ", _a" : ", a");
         out.text(decimal(n));
@@ -210,7 +218,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
             out.text(row.name);
             out.text("::call_");
             out.text(decimal(i));
-            out.text("(unsafe { &*p }");
+            out.text("(p");
             for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
                 out.text(", a");
                 out.text(decimal(n));
@@ -228,9 +236,6 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     if (!item.plain) {
         openCall(out, call.effect);
     }
-    if (call.contract) {
-        out.text("unsafe { ");
-    }
     out.text(call.path);
     out.text(item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
     for (let n: uint32 = 0; n < call.count; n += 1) {
@@ -242,9 +247,6 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         }
     }
     out.text(")");
-    if (call.contract) {
-        out.text(" }");
-    }
     if (!item.plain) {
         closeCall(out, call.effect);
     }
@@ -256,17 +258,7 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     if (type === null) {
         typeSpelling(out, row.name);
     }
-    if (row.trusted && type === null) {
-        out.text("/// # Safety");
-        out.line();
-        out.text("/// Preserve loan origins, validity and exclusive access for all stored and returned addresses.");
-        out.line();
-    }
-    if (row.trusted) {
-        out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
-    } else {
-        out.text(type === null ? "pub trait " : "impl ");
-    }
+    out.text(type === null ? "pub trait " : "impl ");
     out.text(row.name);
     if (row.send) {
         out.text(": Send");
@@ -360,15 +352,15 @@ export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
     typeSpelling(out, row.trait.name);
     out.text("pub enum ");
     out.text(row.trait.name);
-    out.text("_Read { Object(*const dyn ");
+    out.text("_Read<'loan> { Object(&'loan dyn ");
     out.text(row.trait.name);
-    out.text("), Slice(*const ");
+    out.text("), Slice(&'loan ");
     printType(out, tree, row.slice);
     out.text(") }");
     out.line();
     out.text("impl ");
     out.text(row.trait.name);
-    out.text("_Read {");
+    out.text("_Read<'_> {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.trait.methods.count; i += 1) {
         method(out, tree, row.trait, i, true);

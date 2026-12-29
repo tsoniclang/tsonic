@@ -1,3 +1,4 @@
+import { occupied } from "../slots/space.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -282,10 +283,10 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
         throw new Error("Missing prefix destination");
     }
     const name = frame.name(value);
-    // Grow swaps the two values. A manual slot changes through its pointer.
+    // Grow swaps the two values. A live slot keeps its occupancy through the exchange.
     const manual = tree.bindings.at(name).manual;
     const incoming = tree.place(name, !manual, false);
-    const suffix = manual ? tree.dereference(incoming) : incoming;
+    const suffix = manual ? occupied(tree, incoming, true) : incoming;
     const old = tree.expressions.add(new Address(target, true, true));
     const next = tree.expressions.add(new Address(suffix, true, true));
     const type = code.body.slot(value).type;
