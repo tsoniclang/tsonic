@@ -1,23 +1,12 @@
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import {
-    Edge,
-    wayClosed,
-    wayCompleted,
-    wayEnded,
-    wayFailed,
-    wayLeft,
-    wayNo,
-    wayYes,
-} from "../../../core/bodies/edge.js";
+import { Edge, wayFailed } from "../../../core/bodies/edge.js";
 import type { Child, Pause, Site } from "../../../core/bodies/links.js";
 import {
     type Action,
     type ActionId,
     AfterLoop,
     type ClosingId,
-    Completed,
-    type Destination,
     Empty,
     EnterBody,
     FailedEnd,
@@ -30,7 +19,6 @@ import {
     Handler,
     LoopBody,
     LoopStep,
-    Next,
     Paused,
     Possible,
     Replace,
@@ -84,8 +72,8 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { type borrow, Error, is, move, type owned, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, type TypeId } from "../../../types/rows/type-rows.js";
 import { Outline } from "../../rows/outline.js";
@@ -133,7 +121,16 @@ import {
 } from "./events.js";
 import { Actions, type Retained } from "./exits.js";
 import { Flags } from "./flags.js";
-import { SignalOwners, carriesWork, coversSignals } from "./signals.js";
+import {
+    type AlternativesAt,
+    commonCompletion,
+    coversSignals,
+    Landings,
+    proofOnly,
+    resumption,
+    SignalOwners,
+    Starts,
+} from "./signals.js";
 import { Growth } from "./growth.js";
 import type { Observations } from "./observations.js";
 
@@ -145,136 +142,6 @@ function site(view: Observations, node: Occurrence): borrow<Site, view> {
         return rowAt(tree.expressions, node.position).site;
     }
     return rowAt(tree.statements, node.position).site;
-}
-
-function same(left: Start, right: Start): boolean {
-    const a = left.waiting;
-    const b = right.waiting;
-    const c = left.closing;
-    const d = right.closing;
-    return (a === null ? b === null : b !== null && a.same(b)) && (c === null ? d === null : d !== null && c.same(d));
-}
-
-class AlternativesAt {
-    readonly first: StartId;
-    completed: StartId | null;
-    failed: StartId | null;
-    left: StartId | null;
-    yes: StartId | null;
-    no: StartId | null;
-    exhausted: StartId | null;
-    closed: StartId | null;
-    replacement: StartId | null;
-
-    constructor(first: StartId) {
-        this.first = first;
-        this.completed = null;
-        this.failed = null;
-        this.left = null;
-        this.yes = null;
-        this.no = null;
-        this.exhausted = null;
-        this.closed = null;
-        this.replacement = null;
-    }
-
-    include(this: mut<AlternativesAt>, code: Verified, actions: Actions, id: StartId): boolean {
-        let prior: StartId | null = null;
-        const at = code.start(id).site;
-        if (is<Replace>(at) || is<Shorten>(at)) {
-            prior = this.replacement;
-            this.replacement = id;
-        } else if (is<Edge>(at)) {
-            const way = at.way;
-            if (way.same(wayCompleted)) {
-                prior = this.completed;
-                this.completed = id;
-            } else if (way.same(wayFailed)) {
-                prior = this.failed;
-                this.failed = id;
-            } else if (way.same(wayLeft)) {
-                prior = this.left;
-                this.left = id;
-            } else if (way.same(wayYes)) {
-                prior = this.yes;
-                this.yes = id;
-            } else if (way.same(wayNo)) {
-                prior = this.no;
-                this.no = id;
-            } else if (way.same(wayEnded)) {
-                prior = this.exhausted;
-                this.exhausted = id;
-            } else if (way.same(wayClosed)) {
-                prior = this.closed;
-                this.closed = id;
-            }
-        } else if (is<EnterBody | Empty>(at)) {
-            prior = this.completed;
-            this.completed = id;
-        }
-        if (prior !== null && carriesWork(code, actions, prior)) {
-            return false;
-        }
-        if (prior !== null && is<Edge>(at)) {
-            const earlier = code.start(prior).site;
-            // Several internal operations can finish at one phase. A
-            // repeated signal of the same operation has no second owner.
-            if (is<Edge>(earlier) && (at.same(earlier) || at.way.same(wayFailed))) {
-                return false;
-            }
-        }
-        return true;
-    }
-}
-
-class Starts {
-    readonly offsets: Uint32Vector;
-    private rows: List<List<AlternativesAt>>;
-    private readonly expressions: uint32;
-
-    constructor(view: Observations) {
-        const tree = view.code.body.structure();
-        const n = rowCount(tree.statements);
-        this.expressions = n;
-        let first = new Uint32Vector(n + rowCount(tree.expressions));
-        let rows = createList<List<AlternativesAt>>();
-        for (let i: uint32 = 0; i < n + rowCount(tree.expressions); i += 1) {
-            first.append(rowCount(rows));
-            const count =
-                i < n
-                    ? rowCount(rowAt(tree.statements, i).site.phases)
-                    : rowCount(rowAt(tree.expressions, i - n).site.phases);
-            for (let j: uint32 = 0; j < count; j += 1) {
-                appendRow(rows, createList<AlternativesAt>());
-            }
-        }
-        this.offsets = move(first);
-        this.rows = move(rows);
-    }
-
-    position(point: Point): uint32 {
-        const node = point.node;
-        const number = is<StatementRef>(node) ? node.position : this.expressions + node.position;
-        return this.offsets.at(number) + point.phase;
-    }
-
-    at(point: Point): borrow<List<AlternativesAt>, this> {
-        return rowAt(this.rows, this.position(point));
-    }
-
-    include(this: mut<Starts>, code: Verified, actions: Actions, at: Point, id: StartId): boolean {
-        const index = this.position(at);
-        let rows: mut<List<AlternativesAt>> = editRow(this.rows, index);
-        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-            if (same(code.start(rowAt(rows, i).first), code.start(id))) {
-                return editRow(rows, i).include(code, actions, id);
-            }
-        }
-        let item = new AlternativesAt(id);
-        const valid = item.include(code, actions, id);
-        appendRow(rows, move(item));
-        return valid;
-    }
 }
 
 function proofPoint(view: Observations, op: OperationId): Point {
@@ -327,9 +194,9 @@ function changes(exits: Departures, id: StartId): List<Change> {
     return move(rows);
 }
 
-function emptyPoint(view: Observations, outline: Destinations, number: uint32): Point {
+function emptyPoint(view: Observations, outline: Outline, number: uint32): Point {
     const tree = view.code.body.structure();
-    const parent = outline.blocks.owner(number);
+    const parent = outline.owner(number);
     if (parent === 0) {
         const row = rowAt(tree.statements, tree.root.position);
         if (is<Sequence>(row.kind)) {
@@ -362,7 +229,7 @@ function emptyPoint(view: Observations, outline: Destinations, number: uint32): 
     return point;
 }
 
-function attached(view: Observations, outline: Destinations, start: Start): Point | null {
+function attached(view: Observations, outline: Outline, start: Start): Point | null {
     const at = start.site;
     if (is<Edge>(at)) {
         return proofPoint(view, at.operation);
@@ -391,10 +258,12 @@ function attached(view: Observations, outline: Destinations, start: Start): Poin
 
 class Destinations {
     readonly blocks: Outline;
+    readonly landings: Landings;
     private readonly loops: Uint32Vector;
 
-    constructor(code: Verified) {
-        this.blocks = new Outline(code.body);
+    constructor(code: Verified, blocks: owned<Outline>, landings: owned<Landings>) {
+        this.blocks = move(blocks);
+        this.landings = move(landings);
         let loops = zeros(code.body.loopCount());
         const allOperations = code.body.operationCount();
         for (let i: uint32 = 0; i < allOperations; i += 1) {
@@ -499,20 +368,23 @@ function loopArrival(view: Observations, outline: Destinations, loop: LoopId, le
     throw new Error("Missing loop in selected body");
 }
 
-function arrival(view: Observations, outline: Destinations, to: Destination): Arrival {
+function arrival(view: Observations, outline: Destinations, route: RouteId): Arrival {
+    const landing = outline.landings.at(route);
+    const point = landing.point;
+    if (point !== null) {
+        return view.point(point);
+    }
+    const to = view.code.route(landing.route).to;
     if (is<First>(to)) {
-        const block = view.code.block(to.block);
-        const at =
-            block.count === 0
-                ? emptyPoint(view, outline, to.block.position)
-                : proofPoint(view, view.code.body.operation(block, 0));
+        const at = emptyPoint(view, outline.blocks, to.block.position);
+        const node = at.node;
+        if (is<StatementRef>(node) && proofOnly(view.code, at)) {
+            const row = rowAt(view.code.body.structure().statements, node.position);
+            if (is<Traversal<Child, Pause, Point>>(row.kind)) {
+                return view.point(row.kind.onContinue);
+            }
+        }
         return view.point(at);
-    }
-    if (is<Next>(to)) {
-        return view.point(proofPoint(view, to.operation));
-    }
-    if (is<Completed>(to)) {
-        return view.point(proofPoint(view, to.operation));
     }
     if (is<Paused>(to)) {
         return view.point(proofPoint(view, to.point));
@@ -556,9 +428,9 @@ function resumes(view: Observations, outline: Destinations, route: RouteId, incl
     let rows = createList<Arrival>();
     let at = route;
     for (let i: uint32 = 0; i <= view.code.waitingCount(); i += 1) {
-        const to = view.code.route(at).to;
+        const to = view.code.route(outline.landings.at(at).route).to;
         if (include || i !== 0) {
-            appendRow(rows, arrival(view, outline, to));
+            appendRow(rows, arrival(view, outline, at));
         }
         if (is<ResumeWaiting>(to)) {
             at = view.code.waiting(to.waiting).resume;
@@ -696,11 +568,12 @@ export class Departures {
 
     constructor(view: Observations, ready: ReadyTasks) {
         const code: borrow<Verified> = view.code;
-        const outline = new Destinations(code);
+        const blocks = new Outline(code.body);
+        let points = createList<Point | null>();
         const owners = new SignalOwners(code);
         const actions = work(view);
         let conflict: Point | null = null;
-        let starts = new Starts(view);
+        let starts = new Starts(code);
         let entries = new Uint32Vector(code.startCount());
         let failed = zeros(code.actionCount());
         let canSuspend = false;
@@ -711,14 +584,19 @@ export class Departures {
             const start = code.start(id);
             const at = start.site;
             const answer = code.answer(id);
-            const linked = attached(view, outline, start);
+            const linked = attached(view, blocks, start);
+            let point: Point | null = null;
             if (is<FailedEnd>(at)) {
                 if (failed.at(at.action.position) !== 0) {
                     valid = false;
                 }
                 failed.replace(at.action.position, i + 1);
+            } else if (resumption(code, id)) {
+                // Entered exactly by successful completion of the finalizer.
+                // Landings checks the incoming link before any publication.
+                point = null;
             } else if (linked !== null) {
-                const point = owners.point(code, actions, id, linked, outline.blocks);
+                point = owners.point(code, actions, id, linked, blocks);
                 if (point === null || !starts.include(code, actions, point, id)) {
                     valid = false;
                     if (conflict === null) {
@@ -728,6 +606,7 @@ export class Departures {
             } else {
                 valid = false;
             }
+            appendRow<Point | null>(points, point);
             entries.append(next);
             if (is<Possible>(answer)) {
                 if (is<Suspend>(at) && code.reached(at.operation)) {
@@ -739,11 +618,18 @@ export class Departures {
                 }
             }
         }
+        const landings = new Landings(code, points, actions);
+        if (landings.conflict !== null) {
+            valid = false;
+            if (conflict === null) {
+                conflict = landings.conflict;
+            }
+        }
         this.flags = new Flags(code, actions);
         this.actions = move(actions);
         this.view = view;
         this.ready = ready;
-        this.outline = move(outline);
+        this.outline = new Destinations(code, move(blocks), move(landings));
         this.entries = move(entries);
         this.starts = move(starts);
         this.failed = move(failed);
@@ -765,18 +651,32 @@ export class Departures {
         return new EntryKey(this.view.owner, skip ? n - 1 : n);
     }
 
-    private departure(start: StartId, route: RouteId): Departure {
+    onward(start: StartId): EntryKey | null {
+        const answer = this.view.code.answer(start);
+        if (!is<Possible>(answer)) {
+            return null;
+        }
+        const next = this.outline.landings.next(answer.route);
+        return next === null ? null : this.entry(next, 0);
+    }
+
+    private departure(start: StartId, route: RouteId, shared: boolean): Departure {
         const view: borrow<Observations> = this.view;
         const code: borrow<Verified> = view.code;
         const transfer = code.route(route);
-        const left = code.exits(start);
         let crossed = createList<ScopeRef>();
-        for (let i: uint32 = 0; i < left.count; i += 1) {
-            appendRow(crossed, lexical(view, code.exit(code.at(left, i)).scope));
+        let step: StartId | null = start;
+        while (step !== null) {
+            const left = code.exits(step);
+            for (let i: uint32 = 0; i < left.count; i += 1) {
+                appendRow(crossed, lexical(view, code.exit(code.at(left, i)).scope));
+            }
+            const answer = code.answer(step);
+            step = is<Possible>(answer) ? this.outline.landings.next(answer.route) : null;
         }
         const from = code.start(start);
-        const state = context(view, this.outline, from.waiting, from.closing);
-        const to = arrival(view, this.outline, transfer.to);
+        const state = context(view, this.outline, shared ? null : from.waiting, shared ? null : from.closing);
+        const to = arrival(view, this.outline, route);
         const key = new Transfer(this.entry(start, 0), pending(view, this.outline, transfer.reason), to);
         return new Departure(
             key,
@@ -797,10 +697,10 @@ export class Departures {
         if (id === 0 || !is<Possible>(answer) || !is<Possible>(code.answer(start))) {
             throw new Error("Missing failed-end continuation");
         }
-        return this.departure(new Id<Start>(id - 1), answer.route);
+        return this.departure(new Id<Start>(id - 1), answer.route, false);
     }
 
-    private outcome(start: StartId | null, fault: SourceSite | null): Outcome | null {
+    private outcome(start: StartId | null, fault: SourceSite | null, shared: boolean): Outcome | null {
         if (start === null) {
             return null;
         }
@@ -817,7 +717,7 @@ export class Departures {
         ) {
             return new Impossible();
         }
-        return new Path(this.departure(start, answer.route), fault);
+        return new Path(this.departure(start, answer.route, shared), fault);
     }
 
     replacement(point: Point, context: uint32): EntryKey | null {
@@ -832,14 +732,15 @@ export class Departures {
         return this.entry(id, 0);
     }
 
-    private outcomes(point: Point, index: uint32, origin: SourceSite): Outcomes {
+    private outcomes(point: Point, index: uint32, origin: SourceSite, shared: boolean): Outcomes {
         const rows = this.starts.at(point);
         if (rowCount(rows) === 0) {
-            const next = point.phase + 1;
-            const to =
-                next < rowCount(site(this.view, point.node).phases)
-                    ? new ContinueHere(this.view.point(new Point(point.node, next)))
-                    : null;
+            let next = point.phase + 1;
+            const count = rowCount(site(this.view, point.node).phases);
+            while (next < count && proofOnly(this.view.code, new Point(point.node, next))) {
+                next += 1;
+            }
+            const to = next < count ? new ContinueHere(this.view.point(new Point(point.node, next))) : null;
             return new Outcomes(
                 new Completion(to, null, null),
                 new Alternatives(null, null, null, null),
@@ -850,17 +751,17 @@ export class Departures {
         }
         const row = rowAt(rows, index);
         const from = this.view.code.start(row.first);
-        const state = context(this.view, this.outline, from.waiting, from.closing);
+        const state = context(this.view, this.outline, shared ? null : from.waiting, shared ? null : from.closing);
         const done = new Completion(
-            this.outcome(row.completed, null),
-            this.outcome(row.failed, origin),
-            this.outcome(row.left, null),
+            this.outcome(row.completed, null, shared),
+            this.outcome(row.failed, origin, shared),
+            this.outcome(row.left, null, shared),
         );
         const choices = new Alternatives(
-            this.outcome(row.yes, null),
-            this.outcome(row.no, null),
-            this.outcome(row.exhausted, null),
-            this.outcome(row.closed, null),
+            this.outcome(row.yes, null, shared),
+            this.outcome(row.no, null, shared),
+            this.outcome(row.exhausted, null, shared),
+            this.outcome(row.closed, null, shared),
         );
         const delivery = row.left === null ? row.completed : row.left;
         const type = delivery === null ? null : this.deliveries.at(this.view, point, delivery);
@@ -870,11 +771,23 @@ export class Departures {
     private cases(at: Point, origin: SourceSite): Outcomes | List<Outcomes> {
         const n = rowCount(this.starts.at(at));
         if (n <= 1) {
-            return this.outcomes(at, 0, origin);
+            return this.outcomes(at, 0, origin, false);
+        }
+        const node = at.node;
+        if (is<StatementRef>(node)) {
+            const code: borrow<Verified> = this.view.code;
+            const row = rowAt(code.body.structure().statements, node.position);
+            if (
+                is<Sequence>(row.kind) &&
+                row.kind.fallthrough.phase === at.phase &&
+                commonCompletion(code, this.outline.landings, this.starts.at(at))
+            ) {
+                return this.outcomes(at, 0, origin, true);
+            }
         }
         let rows = createList<Outcomes>();
         for (let i: uint32 = 0; i < n; i += 1) {
-            appendRow(rows, this.outcomes(at, i, origin));
+            appendRow(rows, this.outcomes(at, i, origin, false));
         }
         return move(rows);
     }

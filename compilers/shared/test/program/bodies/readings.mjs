@@ -4,6 +4,7 @@ import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
+import { compareBrokerExits } from "./broker.mjs";
 import { account } from "./account.mjs";
 import { nested } from "./damage.mjs";
 import { bodyText } from "./text.mjs";
@@ -190,7 +191,9 @@ export function indexedReading(api) {
 // Require shutdown as a root so an unrelated method called retire cannot pass.
 export function brokerReading(api, assembly) {
     const selected = api.textSelection(assembly, "shutdown");
-    return bodyText(api, api.textBody(selected, "retire", "executor/broker.ts"));
+    const body = api.textBody(selected, "retire", "executor/broker.ts");
+    compareBrokerExits(api, assembly, body);
+    return bodyText(api, body);
 }
 
 export async function compareTexts(readings, folder) {
