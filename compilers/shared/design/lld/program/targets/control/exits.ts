@@ -20,6 +20,15 @@ export class Actions {
         design();
     }
 
+    /** [lld]
+     * Classify using the selected end supplier, effect and duty before native
+     * retention. A required install or observable end survives every layout.
+     * Only a purely physical duty can become ReleaseStorage.
+     */
+    semantic(id: ActionId): boolean {
+        design();
+    }
+
     work(id: ActionId): boolean {
         design();
     }

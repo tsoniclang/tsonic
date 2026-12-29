@@ -8,6 +8,7 @@
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
 import type { PackedPlacement } from "../../core/storage/packed.js";
@@ -189,6 +190,19 @@ export class ProgramRows {
     }
 
     cleanup(type: TypeId): borrow<Cleanup | null, this> {
+        design();
+    }
+}
+
+/** [lld] Carry one project's immutable proof and its separately advancing allocation source together. */
+export class Assembly {
+    /** [lld] All queries and selections borrow the same closed program. */
+    readonly program: Program;
+    /** [lld] Only fresh body ownership consumes a serial. Never clone or reset the source. */
+    stamps: BodyStamps;
+
+    /** [lld] Assembly transfers the original counter after the last build loan ends. */
+    constructor(program: owned<Program>, stamps: owned<BodyStamps>) {
         design();
     }
 }

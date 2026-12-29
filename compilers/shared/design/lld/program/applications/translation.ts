@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -31,14 +32,36 @@ export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey)
     design();
 }
 
-export function stored(
-    headers: mut<Headers>,
-    demand: mut<Demand>,
-    declaration: DeclarationId,
-    lowered: owned<List<Body>>,
-    reports: mut<Reports>,
-): List<Body> | null {
-    design();
+/**
+ * [lld] The two destinations of one translation. Constants belong to the current group. Stamps come from
+ * the project even when a nested request uses a different arena. Neither borrow escapes in a finished body.
+ */
+export class BodyOutput {
+    /** [lld] Append literal values only to this translation's arena. */
+    constants: mut<Arena<Constant>, constants>;
+
+    /** [lld] Reborrow the project's only source for formation and for any subsequent compaction. */
+    stamps: mut<BodyStamps, stamps>;
+
+    /** [lld] Pair the caller's destinations without allocating an independent counter. */
+    constructor(constants: mut<Arena<Constant>>, stamps: mut<BodyStamps>) {
+        design();
+    }
+
+    /**
+     * [lld] Pass stamps to withoutIdleNames for each freshly sealed body, in the existing storage pass.
+     * Restore body and arrow order before the layout check. No new proof is produced here.
+     */
+    stored(
+        this: mut<BodyOutput>,
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        declaration: DeclarationId,
+        lowered: owned<List<Body>>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
+        design();
+    }
 }
 
 export class Source {
@@ -65,19 +88,21 @@ export class Source {
         design();
     }
 
+    /** [lld] Send the same output to lower and storage, including nested arrow bodies and any discarded trials. */
     translate(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         design();
     }
 
+    /** [lld] Translate with the caller's destinations before declaring dependencies. No owner comes from the cache. */
     define(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         design();
@@ -148,11 +173,16 @@ export function components(
     design();
 }
 
+/**
+ * [lld] Pass the project source to cloneBody. Keep the requesting origin and the sealed construct, ordered reads,
+ * copies or calls, partial installations and completion supplied there. Do not build a second clone description.
+ */
 export function generated(
     headers: mut<Headers>,
     demand: mut<Demand>,
     position: uint32,
     reports: mut<Reports>,
+    stamps: mut<BodyStamps>,
 ): List<Body> | null {
     design();
 }

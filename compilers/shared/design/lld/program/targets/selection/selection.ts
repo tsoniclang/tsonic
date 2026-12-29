@@ -8,13 +8,13 @@ import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
 import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow } from "../../loans/flow.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
-import { type Program, type SourceSite } from "../../rows/program.js";
+import { type Assembly, type Program, type SourceSite } from "../../rows/program.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { Outside } from "../../types/outside.js";
 import { TypeContents } from "../../types/type-contents.js";
@@ -78,12 +78,20 @@ export class Selection {
     readonly issue: SelectionIssue | null;
     readonly driver: Driver;
 
-    constructor(program: Program, entries: owned<List<Entry>>) {
+    /** [lld]
+     * Borrow the program read-only. After the last demand round fixes dispatch,
+     * ends, failures, loans and executor needs, publish each reached host body
+     * and each admitted device body once. Use the device instances to check
+     * that each device choice is unambiguous. Allocate from assembly.stamps
+     * before each domain build. A failure consumes its stamp, records the
+     * located issue and withholds the whole selection. Retain no assembly loan.
+     * Reject unreached pairs. Repeated reads of a valid pair preserve identity.
+     */
+    constructor(assembly: mut<Assembly>, entries: owned<List<Entry>>) {
         design();
     }
 
-    // The selected number must be reached in this domain. A failed coverage
-    // check withholds the selection before any writer can request its body.
+    /** [lld] Lend the reached body only after validating coverage in the requested domain. */
     body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
         design();
     }
@@ -123,6 +131,13 @@ export class Selection {
     }
 }
 
-export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
+/** [lld]
+ * Resolve entries against assembly.program and check publication before
+ * returning success. Every later selection advances the same project counter.
+ * Test builders pass their body counter into Assembly just as compile does.
+ * Two selections must reject each other's references and produce identical
+ * semantic output after removing private owner numbers.
+ */
+export function select(assembly: mut<Assembly>, choices: List<Choice>): Selection | SelectionIssue {
     design();
 }

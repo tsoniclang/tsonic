@@ -25,6 +25,11 @@ export function validOperands(rows: BodyRows): boolean {
     design();
 }
 
+/** [lld]
+ * Check rows, operands, departures and evidence before following any links.
+ * For a closed candidate also require validPoints. An open template cannot
+ * discharge that check for a relocated body.
+ */
 export function validateBody(checked: Verified, closed: ClosedOperations | null): boolean {
     design();
 }

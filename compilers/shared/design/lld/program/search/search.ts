@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { EvaluationTarget } from "../../core/operations/call.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -16,6 +17,19 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { Demand, Followed } from "../applications/demand.js";
 import type { Applied } from "../templates/requests.js";
 import type { Templates } from "../templates/templates.js";
+
+/** [lld] Reborrow the template cache and its project counter for one search round. */
+export class SearchInputs {
+    /** [lld] Ordinary and generic definitions share the same cache. */
+    templates: mut<Templates, templates>;
+    /** [lld] Return this loan when the round ends, including a discarded trial. */
+    stamps: mut<BodyStamps, stamps>;
+
+    /** [lld] Neither the templates nor their inspection sources retain the loan. */
+    constructor(templates: mut<Templates>, stamps: mut<BodyStamps>) {
+        design();
+    }
+}
 
 export class Search {
     demand: origins<Demand, bindings>;
@@ -38,7 +52,8 @@ export class Search {
         design();
     }
 
-    next(this: mut<Search>, headers: mut<Headers>, templates: mut<Templates>, reports: mut<Reports>): uint32 | null {
+    /** [lld] Use BodyOutput for ordinary translation and pass its counter to each required generic proof. */
+    next(this: mut<Search>, headers: mut<Headers>, inputs: mut<SearchInputs>, reports: mut<Reports>): uint32 | null {
         design();
     }
 
@@ -46,10 +61,11 @@ export class Search {
         design();
     }
 
+    /** [lld] Pass the project counter to Expansion for each fresh application or operand. */
     requests(
         this: mut<Search>,
         headers: mut<Headers>,
-        templates: Templates,
+        inputs: mut<SearchInputs>,
         application: Applied,
         node: NodeId | null,
         reports: mut<Reports>,
