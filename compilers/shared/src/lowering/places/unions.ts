@@ -1,14 +1,16 @@
 import { type Point, Convert as ConvertPhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
+import { Cast } from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Widen } from "../../core/operations/build.js";
 import { Not, Test } from "../../core/operations/compute.js";
 import { Origin, roleCondition, roleWritten } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
-import { Slot } from "../../core/storage/slot.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { kindBoolean, kindUnion } from "../../types/domains/domains.js";
-import { type PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { ownedPassing, type PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { truth } from "../../types/domains/value.js";
 import type { Tested, TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
@@ -30,13 +32,38 @@ export function widen(
     if (value === null || !converts(frame, from, to)) {
         return value;
     }
-    const mode: PassingMode | null = is<Id<Slot>>(value) ? frame.builder.rows.slots.at(value).content : null;
-    if (mode !== null && mode.mutable()) {
+    const at = frame.builder.point(new ConvertPhase());
+    return conversion(frame, row, from, to, value, at);
+}
+
+export function widenArm(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
+    if (value === null || !converts(frame, row.type, to)) {
+        return value;
+    }
+    frame.occurrences.wrap(frame.builder, new Origin(row.node, roleWritten), to);
+    const at = frame.builder.point(new ConvertPhase());
+    const result = conversion(frame, row, row.type, to, value, at);
+    const child = frame.occurrences.child(at);
+    const mode = frame.builder.rows.slots.at(result).content;
+    frame.occurrences.endExpression(frame.builder, new Cast<Child>(child, null, null), mode, null);
+    return result;
+}
+
+function conversion(
+    frame: mut<Frame>,
+    row: TypedExpression,
+    from: TypeId,
+    to: TypeId,
+    value: Taken,
+    at: Point,
+): SlotId {
+    const mode: PassingMode = is<Id<Slot>>(value) ? frame.builder.rows.slots.at(value).content : ownedPassing;
+    if (mode.mutable()) {
         throw new Error("Cannot change through a converted value");
     }
     const scope = frame.scope();
-    const result = mode === null || mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
-    frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value), new ConvertPhase());
+    const result = mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
+    frame.emitAt(new Origin(row.node, roleWritten), new Widen(result, from, to, value), at);
     return result;
 }
 
