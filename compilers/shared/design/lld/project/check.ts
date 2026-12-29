@@ -4,6 +4,7 @@
  */
 
 import { design } from "../design.js";
+import type { ProjectLimits } from "../source/limits.js";
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
 import { InputIssue } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
@@ -16,6 +17,8 @@ import type { Syntax } from "../syntax/tree/tree.js";
 import { Evidence } from "../program/assembly/compile.js";
 
 export class Inspection {
+    // [lld] Keep the admitted limits for member queries.
+    queryLimits: ProjectLimits | null;
     parsed: Syntax | null;
     bound: Bindings | null;
     evidence: Evidence;
