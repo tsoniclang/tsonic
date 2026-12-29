@@ -5,34 +5,39 @@
 
 import { design } from "../../../design.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
-import type { owned } from "../../../platform/core.js";
-import type { List } from "../../../platform/list.js";
+import type { uint32 } from "../../../platform/core.js";
+import type { Departures } from "./departures.js";
 import type { ReadyTasks } from "../selection/ready.js";
-import type { SelectionIssue } from "../selection/selection.js";
-import type { Binding, Expression, Invocation, SelectedBody, Statement } from "./bodies.js";
+import type { SelectionIssue } from "../selection/facts.js";
+import type { Invocation, SelectedBody } from "./bodies.js";
 import type { CleanupPlan } from "./projection.js";
 import type { Observations } from "./observations.js";
 
-/** [lld] Private storage transferred whole into one selected owner after coverage succeeds. */
-export class SelectedRows {
-    /** [lld] Preserve the closed statement positions and scope of every sequence. */
-    readonly statements: List<Statement>;
-    /** [lld] Keep one expression per evaluation including repeated projections of the same value. */
-    readonly expressions: List<Expression>;
-    /** [lld] Bind declarations, generated storage and implicit inputs in their own reference domain. */
-    readonly bindings: List<Binding>;
-    /** [lld] Keep one unfiltered cleanup with stable entries for every departure in these rows. */
-    readonly cleanup: CleanupPlan;
-
-    /** [lld] Take the completed rows without retaining proof tables, builders or selection state. */
-    constructor(
-        statements: owned<List<Statement>>,
-        expressions: owned<List<Expression>>,
-        bindings: owned<List<Binding>>,
-        cleanup: owned<CleanupPlan>,
-    ) {
-        design();
-    }
+/** [lld]
+ * Reserve an entry per departure and crossed scope. Cut each route at
+ * ScopeExit.first and after. Include replacement, shortening and close work
+ * before the first crossing even when there is no crossing. A replacement
+ * gets a separate general plan and entry, independent of the enclosing
+ * lexical exit and the destination owner's exit. The entry owns a single
+ * installation. Both the successful and failed old end lead to it before
+ * any handler can observe the destination.
+ *
+ * Emit changes exactly once at event completion, transfer, entry or action.
+ * Sample entry guards before changes. Test each unless against its group's
+ * pre-change state. Clear the consumed duty before calling an end. Skipping
+ * an end skips its own changes. End live parts in the checked order, a
+ * shortened interval descending after publishing the new length, and an
+ * unaccepted offer in its own frame. End displaced payloads at their
+ * verified boundary, preserving an enclosing transfer on a locally caught
+ * failure. A later escaping failure replaces the pending error.
+ *
+ * Bind equal suffixes once within the scope. Require equal live parts,
+ * ownership, sites, snapshots, changes, normal and failed successors and
+ * surviving context. Keep distinct incoming reasons and payloads as data.
+ * Prove Ordered while binding the work and again after projection, using the same rule.
+ */
+export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan | null {
+    design();
 }
 
 /** [lld]
@@ -57,7 +62,7 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * in Departures.
  *
  * Require matching owner, role, type, child order, local effects and complete
- * Departures for every retained phase. Check CleanupPlan.valid and every
+ * Departures for every retained phase. Require a valid bound plan and check every
  * nested reference before ownership passes to SelectedBody. Locate a mismatch
  * at its demand and related failing site. Return no partially populated rows.
  */

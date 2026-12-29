@@ -13,7 +13,7 @@ import { type borrow, type uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "../selection/selection.js";
+import type { Facts } from "../selection/facts.js";
 import { type Retained } from "./exits.js";
 import { type Region } from "./regions.js";
 
@@ -24,7 +24,7 @@ export function wholeEnd(code: Verified, id: ActionId): SlotId | null {
 }
 
 export class Projection {
-    constructor(program: Program, scope: BodyList | Selection, body: uint32, retained: List<Retained>) {
+    constructor(program: Program, scope: BodyList | Facts, body: uint32, retained: List<Retained>) {
         design();
     }
 
@@ -51,11 +51,6 @@ export class Projection {
     }
 }
 
-export function project(
-    program: Program,
-    scope: BodyList | Selection,
-    body: uint32,
-    retained: List<Retained>,
-): Projection {
+export function project(program: Program, scope: BodyList | Facts, body: uint32, retained: List<Retained>): Projection {
     design();
 }

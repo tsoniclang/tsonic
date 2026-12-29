@@ -24,7 +24,7 @@ import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
 import type { Event, Location, Support, Suspension, Use } from "./events.js";
 import type { Cleanup } from "./cleanup.js";
-import type { SelectedRows } from "./publication.js";
+import type { CleanupPlan } from "./projection.js";
 
 /** [lld] Select ordinary host execution. */
 export class Host implements ImplicitlyCopyable {}
@@ -291,6 +291,28 @@ export class Binding {
         mode: PassingMode,
         mutable: boolean,
         storage: owned<Storage>,
+    ) {
+        design();
+    }
+}
+
+/** [lld] Private storage transferred whole into one selected owner after coverage succeeds. */
+export class SelectedRows {
+    /** [lld] Preserve the closed statement positions and scope of every sequence. */
+    readonly statements: List<Statement>;
+    /** [lld] Keep one expression per evaluation including repeated projections of the same value. */
+    readonly expressions: List<Expression>;
+    /** [lld] Bind declarations, generated storage and implicit inputs in their own reference domain. */
+    readonly bindings: List<Binding>;
+    /** [lld] Keep one unfiltered cleanup with stable entries for every departure in these rows. */
+    readonly cleanup: CleanupPlan;
+
+    /** [lld] Take the completed rows without retaining proof tables, builders or selection state. */
+    constructor(
+        statements: owned<List<Statement>>,
+        expressions: owned<List<Expression>>,
+        bindings: owned<List<Binding>>,
+        cleanup: owned<CleanupPlan>,
     ) {
         design();
     }

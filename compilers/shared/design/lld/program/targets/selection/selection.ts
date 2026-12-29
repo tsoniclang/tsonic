@@ -1,93 +1,29 @@
 /** [lld]
- * Owns: Resolve entry requests and construct one selection
- * Excludes: Choosing the public platform facade
+ * Own the published selection after demand and point coverage succeed.
+ * Facts has no dependency on control. No partially built selection escapes.
  */
-
-import type { Domain, SelectedBody } from "../control/bodies.js";
 import { design } from "../../../design.js";
-import type { Requirement } from "../../../core/storage/layout.js";
-import { Driver } from "../../rows/driver.js";
-import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../../platform/core.js";
-import { type List } from "../../../platform/list.js";
-import type { ModuleId } from "../../../source/project.js";
-import { LoanFlow } from "../../loans/flow.js";
-import { BodyList } from "../../rows/body-list.js";
-import { Entry } from "../../rows/boundary.js";
-import { type Assembly, type Program, type SourceSite } from "../../rows/program.js";
-import type { TypeId } from "../../../types/rows/type-rows.js";
-import { Outside } from "../../types/outside.js";
-import { TypeContents } from "../../types/type-contents.js";
-import { TypeNames } from "../../types/public-names.js";
-import type { Demand, DemandIndex } from "../../rows/demand.js";
-import { Dispatch } from "./dispatch.js";
-import { SelectedEnds } from "./ends.js";
-import { Failures } from "./failures.js";
-import { SelectedKernels } from "./demand.js";
+import type { borrow, mut, owned, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Assembly } from "../../rows/program.js";
+import type { Domain, SelectedBody } from "../control/bodies.js";
+import type { Choice, Facts, SelectionIssue } from "./facts.js";
 
+export { ById, ByName, type Choice, SelectionIssue } from "./facts.js";
+/** [lld] Expose the entry identity used to start selection. */
 export type { Entry } from "../../rows/boundary.js";
+/** [lld] Expose demand origins for located selection diagnostics. */
 export type { Demand, Subject, Source } from "../../rows/demand.js";
+/** [lld] Expose the device entries selected in this run. */
 export type { SelectedKernels } from "./demand.js";
 
-export class ById implements ImplicitlyCopyable {
-    readonly entry: Id<Entry>;
-    constructor(entry: Id<Entry>) {
-        design();
-    }
-}
-
-export class ByName implements ImplicitlyCopyable {
-    readonly root: ModuleId;
-    readonly name: string;
-    constructor(root: ModuleId, name: string) {
-        design();
-    }
-}
-
-export type Choice = ById | ByName;
-
-export class SelectionIssue implements ImplicitlyCopyable {
-    // Only an entry lookup has a choice position. A demand failure belongs
-    // to the requesting package call, with the failed operation related.
-    readonly position: uint32 | null;
-    readonly reason: string;
-
-    readonly site: SourceSite | null;
-    readonly related: SourceSite | null;
-
-    constructor(position: uint32 | null, reason: string, site: SourceSite | null, related: SourceSite | null) {
-        design();
-    }
-}
-
+/** [lld] One closed selection with a checked body index by number and domain. */
 export class Selection {
-    readonly entries: List<Entry>;
-    readonly demand: List<Demand>;
-    readonly index: DemandIndex;
-    readonly contents: TypeContents;
-    readonly bodies: BodyList;
-    readonly loans: LoanFlow;
-    readonly outside: Outside;
-    readonly dispatch: Dispatch;
-    readonly failures: Failures;
-    readonly ends: SelectedEnds;
-    readonly names: TypeNames;
-    readonly kernels: SelectedKernels;
-    readonly attributes: List<uint32>;
+    /** [lld] The exact facts borrowed during publication, now owned beside its sealed results. */
+    readonly facts: Facts;
 
-    readonly issue: SelectionIssue | null;
-    readonly driver: Driver;
-
-    /** [lld]
-     * Borrow the program read-only. After the last demand round fixes dispatch,
-     * ends, failures, loans and executor needs, publish each reached host body
-     * and each admitted device body once. Use the device instances to check
-     * that each device choice is unambiguous. Allocate from assembly.stamps
-     * before each domain build. A failure consumes its stamp, records the
-     * located issue and withholds the whole selection. Retain no assembly loan.
-     * Reject unreached pairs. Repeated reads of a valid pair preserve identity.
-     */
-    constructor(assembly: mut<Assembly>, entries: owned<List<Entry>>) {
+    /** [lld] Index each reached pair once. Reject unreached pairs and preserve identity on repeated reads. */
+    constructor(facts: owned<Facts>, bodies: owned<List<SelectedBody>>) {
         design();
     }
 
@@ -95,45 +31,16 @@ export class Selection {
     body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
         design();
     }
-
-    // Follow the same first-demand chain as for a missing job supplier or driver.
-    providerIssue(program: Program, demand: Demand, reason: string): SelectionIssue {
-        design();
-    }
-
-    // Includes calls and cleanup. An executor loan alone does not tie a body to the program thread.
-    needsProgramThread(body: uint32): boolean {
-        design();
-    }
-    needsExecutor(body: uint32): boolean {
-        design();
-    }
-    needsExecutorValue(type: TypeId): boolean {
-        design();
-    }
-    needsExecutorRequirement(id: Id<Requirement>): boolean {
-        design();
-    }
-    needsExecutorRelease(type: TypeId): boolean {
-        design();
-    }
-    indirectCaller(body: uint32): boolean {
-        design();
-    }
-    endWork(type: TypeId): boolean {
-        design();
-    }
-    environmentFree(type: TypeId): boolean {
-        design();
-    }
-    hasDuty(type: TypeId): boolean {
-        design();
-    }
 }
 
 /** [lld]
  * Resolve entries against assembly.program and check publication before
- * returning success. Every later selection advances the same project counter.
+ * returning success. Close Facts before lending them to publication. Publish
+ * each reached host body and admitted device body once after checking that
+ * the device choice is unambiguous. Allocate from assembly.stamps before
+ * each build. A failure consumes its stamp, records the located issue and
+ * withholds the entire selection. No loan of the assembly escapes.
+ * Every later selection advances the same project counter.
  * Test builders pass their body counter into Assembly just as compile does.
  * Two selections must reject each other's references and produce identical
  * semantic output after removing private owner numbers.
