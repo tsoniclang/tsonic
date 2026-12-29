@@ -156,7 +156,9 @@ export function main(): void {
     }
 }
 `);
-    const declaration = project.files.flatMap(file => file.text.split("\n")).find(line => line.startsWith("struct Token("));
+    const declaration = project.files
+        .flatMap(file => file.text.split("\n"))
+        .find(line => line.startsWith("struct Token("));
     assert.ok(declaration);
     assert.doesNotMatch(declaration, /Copyable/);
     const result = execute(project);
