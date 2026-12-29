@@ -20,13 +20,13 @@ import {
     invoke2,
     member,
     method0,
-    method1,
     named,
     reference,
     take,
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { movedOut } from "../slots/moved.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
@@ -41,7 +41,7 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
         const action = field(link, "operation");
-        const moved = take(link.tree, action);
+        const moved = movedOut(link, operation, action);
         const end = ending(link, operation, moved, null);
         add(link, body, end);
     }
@@ -68,7 +68,7 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, name, type)));
     const input = reference(link.tree, name);
-    const owned = take(link.tree, input);
+    const owned = movedOut(link, result, input);
     const end = ending(link, result, owned, null);
     let body = new IdList<Statement>();
     add(link, body, end);
@@ -82,15 +82,9 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     return invoke2(link.tree, make, value, retire);
 }
 
-function perform(
-    link: mut<Link>,
-    operation: TypeId,
-    loop: ExpressionId | null,
-    result: Id<Type>,
-    id: ExternalId,
-): Statement {
+function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Statement {
     const action = field(link, "operation");
-    const call = loop === null ? method0(link.tree, action, "call") : method1(link.tree, action, "call", loop);
+    const call = method0(link.tree, action, "call");
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);
     let body = new IdList<Statement>();
@@ -107,14 +101,9 @@ function perform(
 
     let cleanup = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
-        const moved = take(link.tree, action);
+        const moved = movedOut(link, operation, action);
         const release = ending(link, operation, moved, null);
         add(link, cleanup, release);
-    }
-    if (loop !== null) {
-        const moved = take(link.tree, loop);
-        const finish = method0(link.tree, moved, "end");
-        add(link, cleanup, new Evaluate(finish, true));
     }
     const block = link.tree.block(body);
     const last = cleanup.count() === 0 ? null : link.tree.block(cleanup);
@@ -142,7 +131,7 @@ function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Ext
     }
     const name = link.runtime(runtimeOutcome);
     const report = link.typeOf1(name, result);
-    const invoke = perform(link, operation, null, report, id);
+    const invoke = perform(link, operation, report, id);
     add(link, body, invoke);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);

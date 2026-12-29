@@ -27,6 +27,7 @@ struct TestExecutor(Movable):
 
 struct Call(Suspended):
     comptime Executor = TestExecutor
+    comptime StepInput = TestExecutor
     var base: Base[UInt32]
     var index: UInt32
 
@@ -75,6 +76,7 @@ def chain(depth: Int) -> Address:
 @fieldwise_init
 struct Chain(Suspended):
     comptime Executor = TestExecutor
+    comptime StepInput = TestExecutor
     var base: Base[Optional[Int]]
     var trace: Trace
     var number: Int

@@ -61,7 +61,7 @@ function dispatch(link: mut<Link>, close: boolean): void {
         }
         const form = frameAt(link, index);
         const place = reference(link.tree, at);
-        const loan = index >= count || link.layout.looped(link.names.frames.row(index).body);
+        const loan = close || index >= count || link.layout.looped(link.names.frames.row(index).body);
         const argument = loan ? loop : link.tree.expressions.add(absent);
         const call = applied2(link, action, form, place, argument);
         let inside = new IdList<Statement>();
