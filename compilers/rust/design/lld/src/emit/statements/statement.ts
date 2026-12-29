@@ -66,7 +66,7 @@ function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Sto
     design();
 }
 
-/** [lld] Select and check the destination once, observe old before right and compute with operation. Use the same replacement and installation path as Store. */
+/** [lld] Select and check the destination once, observe old before right and compute with operation. If Update.saved is present, store old there before entering right. Use the same replacement and installation path as Store. */
 function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }

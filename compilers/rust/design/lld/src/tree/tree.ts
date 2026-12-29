@@ -121,7 +121,8 @@ export class Tree {
         design();
     }
 
-    place(this: mut<Tree>, id: Id<Binding>, write: boolean, part: boolean): Id<Expression> {
+    /** [lld] Register a mutation of an owned home without allocating another read or evaluating a place twice. */
+    markWrite(this: mut<Tree>, id: Id<Binding>): void {
         design();
     }
 

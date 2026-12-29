@@ -51,6 +51,8 @@ export class Frame {
     routes: IdList<Statement>;
     /** [lld] Finalizer that owns each continuation. */
     routeLabels: Uint32Vector;
+    /** [lld] Finalizers receiving a value on at least one selected pending departure. */
+    carrying: PairIndex;
     /** [lld] Immediate loop for unlabelled transfers. */
     currentLoop: uint32;
     /** [lld] Pending result computed before any end runs. */

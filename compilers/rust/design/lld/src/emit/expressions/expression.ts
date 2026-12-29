@@ -41,6 +41,11 @@ export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionI
     design();
 }
 
+/** [lld] Use Rust comparison borrowing for a plain unsaved copy. A required saved observation still holds a separate value. */
+function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
+    design();
+}
+
 /** [lld] Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
 export function writeExpression(frame: mut<Frame>, page: Source, id: ExpressionRef): ExpressionId | null {
     design();
