@@ -47,6 +47,17 @@ export function valueType(program: Program, rows: Body, value: Taken): TypeId | 
     design();
 }
 
+/** [lld] One selected supplier and the callable type it directly provides. */
+export class CallableLink implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    /** [lld] A selected body number for an instance or closure, or the external's own identity. */
+    readonly supplier: uint32 | ExternalId;
+
+    constructor(type: TypeId, supplier: uint32 | ExternalId) {
+        design();
+    }
+}
+
 export class Dispatch {
     readonly nodes: Nodes;
 
@@ -83,6 +94,16 @@ export class Dispatch {
         design();
     }
     count(): uint32 {
+        design();
+    }
+    /** [lld]
+     * Decode one existing link in constant time. For a callable value
+     * return its exact type and the body number or ExternalId which
+     * supplies it. Other destinations, including requirements, return
+     * null. Preserve the checked link bounds. Keep both node ranges
+     * and their decoding inside dispatch. Widening pairs remain separate.
+     */
+    callable(link: uint32): CallableLink | null {
         design();
     }
     source(link: uint32): uint32 {
