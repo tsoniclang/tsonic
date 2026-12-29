@@ -89,7 +89,7 @@ function terminalMiss(node: Choose<Use>, position: uint32): boolean {
     design();
 }
 
-/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. A default shares the miss child. Emit a common last body only at miss. Preserve all tested prefixes and guards, skipping only certified plain equalities for that fallthrough. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, guard only on a match, and miss only when needed. */
+/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. For each arm whose keys become native labels, call emission.labels(body, cleanup, id, index) once with its zero-based position in all arms. A default shares the miss child and has no label call. Emit a common last body only at miss. Preserve all tested prefixes and guards, skipping only certified plain equalities for that fallthrough. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, guard only on a match, and miss only when needed. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
