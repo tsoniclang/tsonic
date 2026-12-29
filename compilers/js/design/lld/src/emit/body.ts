@@ -3,15 +3,21 @@ import type { RoutineForm } from "../tree/routine.js";
 /** [lld] Emit one native routine from a closed selected body. No code or binding scan precedes the five reads. */
 import { design } from "../../design.js";
 import type { mut } from "@platform/core";
-import type { Routine } from "../tree/routine.js";
+import type { Anonymous } from "../tree/expression.js";
+import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
-/** [lld] Use the selected source, choose Homes for the ordered bindings, then writeStatement on the root. Clear the pending capture right of a consuming closure on entry, before body work. Bind signature inputs, captures and any executor. Finish the chosen native routine or record a located refusal on link. */
-export function writeBody(link: mut<Link>, source: Source): Routine {
+/** [lld] Use the selected source, choose Homes for the ordered bindings, then writeStatement on the root. Clear the pending capture right of a consuming closure on entry, before body work. Bind signature inputs, captures and any executor. Return form and routine together. With unopened work, use an ordinary outer function around the lazy generator and close guard. Keep observable argument setup outside. */
+export function writeBody(link: mut<Link>, source: Source): Anonymous {
     design();
 }
 
 /** [lld] Pick the native routine form from the selected form and unopened producer duties. */
 export function routineForm(source: Source): RoutineForm {
+    design();
+}
+
+/** [lld] At a published entry observe owned task arguments before body work or returning an unopened producer. */
+function observeInputs(frame: mut<Frame>, source: Source): void {
     design();
 }

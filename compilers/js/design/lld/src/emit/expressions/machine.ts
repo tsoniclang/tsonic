@@ -8,7 +8,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Stored } from "../values/place.js";
 
-/** [lld] Emit the matching intrinsic, typed array operation or runtime call. Honor width, ordering, failure location and replacement. Diagnose unsupported devices or cross-agent storage at the supplied site. */
+/** [lld] Handle ReplaceValue before carrier dispatch. After both inputs are ready, read the selected address once, install the replacement and yield the displaced owner without an end. Emit the matching intrinsic, typed array operation or runtime call. Honor width, ordering, failure location and replacement. Diagnose unsupported devices or cross-agent storage at the supplied site. */
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,

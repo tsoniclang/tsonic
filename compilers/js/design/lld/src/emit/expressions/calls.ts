@@ -14,7 +14,7 @@ export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invoc
     design();
 }
 
-/** [lld] Use Invocation.target, signature, device and requiresExecutor. Forward identifies a bound host. Substitute a null kernel handle only at Submissions.launches positions after input preparation. Retain an independent pending task root only with retainsTask. Handle the invoke event separately from failed arguments. Capture a returned key before reuse. */
+/** [lld] Use Invocation.target, signature, device and requiresExecutor. Forward identifies a bound host. Substitute a null kernel handle only at Submissions.launches positions after input preparation. Retain an independent pending task root only with retainsTask. Give retainTask the promise, delivered payload releaser, selected frame admission and executor in that order. Handle the invoke event separately from failed arguments. Capture a returned key before reuse. */
 export function invoke(
     frame: mut<Frame>,
     source: Source,

@@ -35,7 +35,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Visit the expression once at this child position. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. */
+/** [lld] Visit the expression once at this child position. Observe a fresh task call with no retained root on acquisition before subsequent work, without observing copies of an existing handle. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. */
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }
@@ -147,7 +147,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     design();
 }
 
-/** [lld] Evaluate the task once. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
+/** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
     design();
 }
@@ -169,5 +169,10 @@ export function bounds(frame: mut<Frame>, source: Source, point: Point): void {
 
 /** [lld] Materialize unsaved inputs in order up to the current count before the next prefix, transfer, protected invocation or a non-positional use. Return the first position still to prepare. */
 function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32): uint32 {
+    design();
+}
+
+/** [lld] Transfer a result directly to await, return or background. Keep the same observation, save and activation, with no extra rejection listener on the immediately handed task. */
+export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }
