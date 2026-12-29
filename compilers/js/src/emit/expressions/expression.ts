@@ -18,7 +18,7 @@ import {
     signalClosed as closed,
 } from "@program/targets/control/bodies";
 import { explicitWork } from "../cleanup/groups.js";
-import { writeSignal, complete, quiet } from "../cleanup/entries.js";
+import { complete, quiet } from "../cleanup/entries.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
@@ -32,7 +32,7 @@ import {
     BoundCheck,
 } from "@program/targets/control/events";
 import { declare } from "../frame/declarations.js";
-import { MachineTarget, Storage, ListAction, SliceAction, listInsert } from "@core/operations/machine";
+import { MachineTarget, Storage, ListAction, SliceAction } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { kindNever, kindTask, kindVoid } from "@types/domains/domains";
@@ -68,7 +68,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { Acquire, Convert, BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import {
     Host,
@@ -124,7 +124,11 @@ export function writeExpression(frame: mut<Frame>, source: Source, use: Use, pas
     const row = source.body.expression(id);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     let finish: Point | null = null;
-    if (is<Read>(kind)) {
+    if (is<Literal>(kind)) {
+        finish = kind.install;
+    } else if (is<FunctionValue<Use>>(kind)) {
+        finish = kind.complete;
+    } else if (is<Read>(kind)) {
         finish = kind.acquire;
     } else if (is<Projection<Use>>(kind)) {
         finish = kind.acquire;
@@ -199,11 +203,13 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
     }
     if (quiet(frame, source, use.observe)) {
         nativeStep(frame, source, eventAt(source.body, use.observe), completed);
-        return saved;
+    } else {
+        if (!is<SelectOnly>(use.access)) {
+            saved = held(frame, saved);
+        }
+        complete(frame, source, use.observe);
     }
-    const ready = is<SelectOnly>(use.access) ? saved : held(frame, saved);
-    complete(frame, source, use.observe);
-    return ready;
+    return completedValue(frame, source, use.convert, saved);
 }
 
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
@@ -297,34 +303,28 @@ export function writeCast(
     node: Cast<Use>,
     passLocation: boolean,
 ): Stored {
-    let input = operand(frame, source, node.value, passLocation || node.delivery !== null);
-    const row = source.body.expression(id);
-    for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
-        const event = rowAt(row.events, i);
-        if (is<Acquire | Convert>(event.phase) && explicitWork(frame, source, event, completed)) {
-            input = held(frame, input);
-            writeSignal(frame, source, event, completed, null);
-        }
-    }
-    const to = row.type;
+    const input = operand(frame, source, node.value, passLocation || node.delivery !== null);
+    const point = node.value.handoff;
     const numeric = node.numeric;
-    if (numeric !== null) {
-        const point = fault(source, id);
-        if (point === null) {
-            return new Stored(convert(frame, numeric, input.value, null), null);
-        }
-        const check = eventAt(source.body, point);
-        const outside = explicitWork(frame, source, check, failed);
-        const raw = outside ? frame.keep(input.value, null) : input.value;
-        frame.enter();
-        const result = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
-        return protectedOperation(frame, source, check, new Stored(result, null), false);
-    }
     const delivery = node.delivery;
-    if (delivery !== null) {
-        return new Stored(buildView(frame, source, delivery, input), null);
+    let result: Stored;
+    if (numeric !== null) {
+        const check = eventAt(source.body, point);
+        if (!check.reachable || check.check === null) {
+            result = new Stored(convert(frame, numeric, input.value, null), null);
+        } else {
+            const outside = explicitWork(frame, source, check, failed);
+            const raw = outside ? frame.keep(input.value, null) : input.value;
+            frame.enter();
+            const value = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
+            result = protectedOperation(frame, source, check, new Stored(value, null), false);
+        }
+    } else if (delivery !== null) {
+        result = new Stored(buildView(frame, source, delivery, input), null);
+    } else {
+        result = writeAs(frame, source, node.value, source.body.expression(id).type, input);
     }
-    return writeAs(frame, source, node.value, to, input);
+    return completedValue(frame, source, point, result);
 }
 
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
@@ -360,11 +360,10 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
             value = single(frame, operation.operation, left.value);
         } else {
             const args = pair(frame, source, left.value, right);
-            const point = fault(source, current);
-            if (point === null) {
+            const check = eventAt(source.body, operation.compute);
+            if (!check.reachable || check.check === null) {
                 value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
             } else {
-                const check = eventAt(source.body, point);
                 const outside = explicitWork(frame, source, check, failed);
                 const a = outside ? frame.keep(args.at(0), null) : args.at(0);
                 const b = outside ? frame.keep(args.at(1), null) : args.at(1);
@@ -379,7 +378,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
             value = frame.keep(value, null);
             height = 0;
         }
-        left = new Stored(value, null);
+        left = completedValue(frame, source, operation.compute, new Stored(value, null));
         if (rowCount(parents) === 0) {
             return left;
         }
@@ -621,7 +620,9 @@ export function writeCall(
     }
     const event = eventAt(source.body, node.invoke);
     const target: borrow<Target> = node.target.target;
+    const constraint = node.bounds;
     let barrier =
+        constraint !== null ||
         !quiet(frame, source, node.handoff) ||
         is<DispatchSlot>(target) ||
         is<MachineTarget>(target) ||
@@ -633,15 +634,10 @@ export function writeCall(
     if (barrier) {
         holdInputs(frame, args, first);
     }
-    if (is<MachineTarget>(target) && is<ListAction>(target.operation) && listInsert.same(target.operation.action)) {
-        const row = source.body.expression(id);
+    if (constraint !== null) {
         const base = load(frame, rowAt(args, 0));
-        for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
-            const event = rowAt(row.events, i);
-            if (event.reachable && is<BoundCheck>(event.check)) {
-                checkBound(frame, source, event.check, event, base);
-            }
-        }
+        bounds(frame, source, constraint, base);
+        complete(frame, source, constraint);
     }
     complete(frame, source, node.handoff);
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
@@ -799,17 +795,6 @@ export function bounds(frame: mut<Frame>, source: Source, point: Point, base: Ex
     if (event.reachable && is<BoundCheck>(check)) {
         checkBound(frame, source, check, event, base);
     }
-}
-
-function fault(source: Source, id: ExpressionRef): Point | null {
-    const row = source.body.expression(id);
-    for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
-        const event = rowAt(row.events, i);
-        if (event.reachable && event.check !== null) {
-            return event.point;
-        }
-    }
-    return null;
 }
 
 function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use): IdList<Expression> {

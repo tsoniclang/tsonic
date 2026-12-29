@@ -139,9 +139,16 @@ export function directList(frame: Frame, source: Source, node: Construct<Use>, e
 
 function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     const row = source.body.expression(use.expression);
-    if (use.save !== null || !quiet(frame, source, use.observe)) {
+    if (
+        use.save !== null ||
+        !quiet(frame, source, use.observe) ||
+        (use.convert !== null && !quiet(frame, source, use.convert))
+    ) {
         return false;
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    return is<Literal>(kind) || (is<Read>(kind) && (kind.acquire === null || quiet(frame, source, kind.acquire)));
+    if (is<Literal>(kind)) {
+        return kind.install === null || quiet(frame, source, kind.install);
+    }
+    return is<Read>(kind) && (kind.acquire === null || quiet(frame, source, kind.acquire));
 }

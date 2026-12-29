@@ -12,12 +12,13 @@ import { complete } from "../cleanup/entries.js";
 import { decision } from "../expressions/result.js";
 import { writeUse } from "../expressions/expression.js";
 import { type ExpressionId, reference, unary } from "../frame/expression.js";
+import { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 function matchKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>): ExpressionId {
     const count = rowCount(arm.keys);
-    if (count === 1) {
+    if (count === 1 && arm.decision === null) {
         const use = rowAt(arm.keys, 0);
         const raw = writeUse(frame, source, use);
         return decision(frame, source, use, raw, false).value;
@@ -59,7 +60,9 @@ export function comparison(
     miss: Block | null,
 ): Block {
     frame.enter();
-    const match = matchKeys(frame, source, arm);
+    const keys = matchKeys(frame, source, arm);
+    const group = arm.decision;
+    const match = group === null ? keys : decision(frame, source, group, new Stored(keys, null), false).value;
     const guard: borrow<Use | null> = arm.guard;
     const found = guard === null ? match : frame.keep(match, "matched");
     let accepted = found;
@@ -94,7 +97,9 @@ export function comparison(
             }
         }
     }
-    if (rowCount(arm.keys) === 1) {
+    if (group !== null) {
+        complete(frame, source, group);
+    } else if (rowCount(arm.keys) === 1) {
         const join = rowAt(arm.keys, 0).decision;
         if (join !== null) {
             complete(frame, source, join);

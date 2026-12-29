@@ -39,9 +39,9 @@ import {
     Elements,
     Scalars,
 } from "@core/bodies/statements";
-import { type BindingRef, StatementRef, Convert, Install, Leave, Observe } from "@core/bodies/structure";
+import { type Point, type BindingRef, StatementRef, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type Event, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
+import { type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
@@ -561,7 +561,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     const value: borrow<Use | null> = node.value;
     if (value === null) {
-        leave(frame, source, id);
+        leave(frame, source, node.leave);
         frame.statement(new Return(null));
         return;
     }
@@ -578,28 +578,28 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         const write = frame.link.tree.addExpression(new Assign(dest, key));
         frame.effect(write);
     }
-    const returned = exitingValue(frame, source, id, result, value.save);
+    const returned = exitingValue(frame, source, node, result, value.save);
     frame.statement(new Return(returned));
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const error = writeUse(frame, source, node.error);
-    const held = exitingValue(frame, source, id, error, node.error.save);
+    const held = exitingValue(frame, source, node, error, node.error.save);
     frame.statement(new Raise(held));
 }
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
-    leave(frame, source, id);
+    leave(frame, source, node.leave);
     jump(frame, source, node.loop, false);
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
-    leave(frame, source, id);
+    leave(frame, source, node.leave);
     jump(frame, source, node.loop, true);
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
-    leave(frame, source, id);
+    leave(frame, source, node.leave);
     frame.statement(new Return(null));
 }
 
@@ -729,12 +729,16 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
 function exitingValue(
     frame: mut<Frame>,
     source: Source,
-    id: StatementRef,
+    node: ReturnValue<Use> | ThrowValue<Use>,
     result: Stored,
     saved: BindingRef | null,
 ): ExpressionId {
     frame.enter();
-    const payload = leave(frame, source, id);
+    if (is<ReturnValue<Use>>(node) && node.install !== null) {
+        complete(frame, source, node.install);
+    }
+    const point = is<ReturnValue<Use>>(node) ? node.leave : node.leave;
+    const payload = leave(frame, source, point);
     const cleanup = frame.leave();
     if (cleanup.count() === 0) {
         return result.value;
@@ -754,25 +758,16 @@ function exitingValue(
     return returned;
 }
 
-function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef | null {
-    const events: borrow<List<Event>> = source.body.statement(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!event.reachable) {
-            continue;
-        }
-        if (is<Convert | Install>(event.phase)) {
-            complete(frame, source, event.point);
-        }
-        if (is<Leave>(event.phase)) {
-            if (is<Task>(source.body.form)) {
-                checkResults(frame, source, event);
-            }
-            writeSignal(frame, source, event, left, null);
-            return exitPayload(event);
-        }
+function leave(frame: mut<Frame>, source: Source, point: Point): BindingRef | null {
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return null;
     }
-    return null;
+    if (is<Task>(source.body.form)) {
+        checkResults(frame, source, event);
+    }
+    writeSignal(frame, source, event, left, null);
+    return exitPayload(event);
 }
 
 function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
