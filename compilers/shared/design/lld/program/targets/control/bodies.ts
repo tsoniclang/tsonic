@@ -24,7 +24,7 @@ import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Outcome, Outcomes, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
-import type { StorageNeeds } from "../selection/storage.js";
+import type { LoanNeeds, StorageNeeds } from "../selection/storage.js";
 import type { Cleanup, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
@@ -427,12 +427,14 @@ export class Sharing implements ImplicitlyCopyable {
     readonly replacesInput: boolean;
     /** [lld] Supply the selected binding's Storage.storedLoan. */
     readonly storedLoan: boolean;
+    /** [lld] Supply Storage.interfaceLoan from the same selected loan. */
+    readonly interfaceLoan: boolean;
     constructor(
         addressRequired: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
-        storedLoan: boolean,
+        loans: LoanNeeds | null,
     ) {
         design();
     }
@@ -513,6 +515,15 @@ export class Storage {
      * nor capture or escape of this binding. False for owning bindings.
      */
     readonly storedLoan: boolean;
+    /** [lld]
+     * A borrowed interface delivery needs this loan's referent. Preserve
+     * the location through the view's use, including an immediate call.
+     * In outer<S extends Source<string>>(source: S), passing source to
+     * first(source: Source<string>) must preserve the object behind source.
+     * This does not mean that a field retains the loan, that this
+     * binding escapes or that an input can be replaced. False for owners.
+     */
+    readonly interfaceLoan: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */
     readonly sharedCell: boolean;
     /** [lld] A selected closure captures this binding. */

@@ -460,7 +460,7 @@ export class Observations {
                 state.captured,
                 state.changed,
                 replaces,
-                !row.content.owned() && storage.storedLoan(node),
+                row.content.owned() ? null : storage.loans(node),
             );
             const lifetime = new Lifetime(
                 new Occupancy(state.conditional, state.partial, reusable && state.takesWholeCapture),
@@ -492,7 +492,7 @@ export class Observations {
             const root = rowAt(tree.statements, tree.root.position);
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
-            const sharing = new Sharing(true, false, false, false, false);
+            const sharing = new Sharing(true, false, false, false, null);
             const lifetime = new Lifetime(
                 new Occupancy(false, false, false),
                 this.code.frameRowCount() !== 0,
