@@ -138,6 +138,12 @@ export class Homes {
         if (receiver !== null) {
             routine.receiver = this.local(receiver);
             routine.explicitReceiver = true;
+            const origins = layout.shapes.program.types.binding(signature.result.origins);
+            for (let i: uint32 = 0; i < origins.count(); i += 1) {
+                if (origins.at(i).parameter === null) {
+                    routine.returnsReceiver = true;
+                }
+            }
         }
         for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
             routine.inputs.push(this.local(rowAt(signature.parameters, i)));

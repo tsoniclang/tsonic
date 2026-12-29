@@ -1,18 +1,15 @@
+import { kindArray, kindList } from "@types/domains/domains";
+import { DefaultValue } from "../../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { AppendRange, Initializer } from "@core/bodies/expressions";
 import { Aggregate, Child, Syntax } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Construct, Fill } from "@core/bodies/expressions";
+import { type Construct } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
-export function array(frame: mut<Frame>, source: Source, node: Construct<Use> | Fill, values: uint32[]): uint32 {
+export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     const type = frame.type;
-    if (is<Fill>(node)) {
-        let fill = new Aggregate(type);
-        fill.fill = true;
-        return frame.add(move(fill));
-    }
     if (!type.listForm.isEmpty()) {
         let parts: string[] = [];
         let children: uint32[] = [];
@@ -31,6 +28,17 @@ export function array(frame: mut<Frame>, source: Source, node: Construct<Use> | 
         return frame.add(new Syntax(move(parts), move(children)));
     }
     let result = new Aggregate(type);
+    const id = source.body.binding(node.receiver).type;
+    const kind = source.program.types.kind(id);
+    if (kind.same(kindArray)) {
+        const count = source.program.types.size(source.program.types.extent(id));
+        if (count === null) {
+            throw new Error("Array extent must be closed before emission");
+        }
+        result.extent = count;
+    } else if (kind.same(kindList)) {
+        result.extent = values.len();
+    }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
@@ -79,4 +87,25 @@ export function elementOf(frame: mut<Frame>, collection: uint32, index: uint32, 
         return frame.add(new Syntax(["", member + "[(int)", "]"], [collection, index]));
     }
     return frame.add(new Syntax(["", ".Element((uint)", ")"], [collection, index]));
+}
+
+export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
+    const type = frame.type;
+    const id = source.body.binding(node.receiver).type;
+    const kind = source.program.types.kind(id);
+    if (kind.same(kindArray)) {
+        const count = source.program.types.size(source.program.types.extent(id));
+        if (count === null) {
+            throw new Error("Missing incremental array extent");
+        }
+        return frame.add(new Syntax([`${type.keyword}.Create(${count}U)`], []));
+    }
+    if (kind.same(kindList)) {
+        if (type.listForm === "array") {
+            const count = rowCount(node.parts);
+            return frame.add(new Syntax([`new ${type.viewItem}[${count}]`], []));
+        }
+        return frame.add(new Syntax([type.listForm === "list" ? "[]" : type.keyword + ".Create(0U)"], []));
+    }
+    return frame.add(new DefaultValue());
 }

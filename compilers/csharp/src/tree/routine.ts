@@ -64,6 +64,7 @@ export class Routine {
     symbol: string | null;
     sourceModule: uint32;
     receiver: uint32 | null;
+    returnsReceiver: boolean;
     explicitReceiver: boolean;
     constructs: boolean;
     execution: Execution;
@@ -130,6 +131,7 @@ export class Routine {
         this.symbol = null;
         this.sourceModule = 0;
         this.receiver = null;
+        this.returnsReceiver = false;
         this.explicitReceiver = false;
         this.constructs = false;
         this.execution = new Direct();

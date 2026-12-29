@@ -6,7 +6,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { Lend, CopyValue, MoveValue, SelectOnly, Proven, TestOnly } from "@program/targets/control/events";
 import { Declare, If, Raise } from "../../tree/statement.js";
-import { Reference, Syntax } from "../../tree/expression.js";
+import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { projection } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -43,7 +43,14 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return value;
     }
     const index = frame.homes.local(saved);
-    frame.emit(new Declare(index, value, false));
+    const actual: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Reference>(actual) && !actual.constant && actual.slot === index) {
+        return value;
+    }
+    let declaration = new Declare(index, value, false);
+    declaration.materialized = use.place === null && use.mode.read() && frame.routine.variables[index].mode === "in ";
+    frame.emit(move(declaration));
+    frame.type = frame.routine.variables[index].type;
     return frame.add(new Reference(index));
 }
 
@@ -72,7 +79,7 @@ export function location(frame: mut<Frame>, source: Source, place: Location): ui
         frame.type = previous;
         return result;
     }
-    let name = new Reference(root.position);
+    let name = new Reference(source.program.constant(root).value.position);
     name.constant = true;
     const index = frame.add(move(name));
     return selectPlace(frame, source, place, index);

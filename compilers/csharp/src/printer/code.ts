@@ -1,5 +1,5 @@
 import type { Routine } from "../tree/routine.js";
-import { Child, Syntax, FieldAccess, Conditional, Await } from "../tree/expression.js";
+import { Child, Syntax, FieldAccess, Conditional, Await, AsyncReader } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { machineCall } from "./machine/machine.js";
@@ -260,6 +260,11 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         const condition = childCode(symbols, row, value.condition);
         return `(${condition} ? ${childCode(symbols, row, value.yes)} : ${childCode(symbols, row, value.no)})`;
     }
+    if (is<AsyncReader>(value)) {
+        const cursor = childCode(symbols, row, value.cursor);
+        const caller = row.flow.isEmpty() ? "this" : row.flow;
+        return `${cursor}.ReadAsync(${caller})`;
+    }
     if (is<Await>(value)) {
         const target = childCode(symbols, row, value.value);
         const caller = row.flow.isEmpty() ? "this" : row.flow;
@@ -293,7 +298,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return operand(symbols, row, value);
     }
     if (is<TextCall>(value)) {
-        return runtimeExpression(symbols, row, value, site);
+        return runtimeExpression(symbols, row, value, value.method === "Concat" ? "" : site);
     }
     if (is<OptionalElement>(value)) {
         const source = symbols.slots[value.source];

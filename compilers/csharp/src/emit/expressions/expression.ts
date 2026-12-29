@@ -1,3 +1,6 @@
+import { CallSignature } from "@core/storage/signature";
+import { discard } from "../statements/statement.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Fault } from "@types/domains/operators";
 import type { ExpressionKind, ThroughLoan } from "@core/bodies/expressions";
 import { rowAt, rowCount } from "@platform/list";
@@ -19,9 +22,9 @@ import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmV
 import { mark } from "../frame/frame.js";
 import { eventAt } from "../frame/events.js";
 import { applyChanges } from "../cleanup/ends.js";
-import { constantOperand } from "../values/constant.js";
+import { constantOperand, zeroArray } from "../values/constant.js";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
-import { test, widenValue } from "../values/union.js";
+import { test, widenValue, deliverValue, coalesce } from "../values/union.js";
 import { view } from "../values/view.js";
 import { armType } from "../../layout/shape.js";
 import { className } from "../../layout/platform.js";
@@ -38,7 +41,7 @@ import {
 import { Declare, Evaluate, Assign, If } from "../../tree/statement.js";
 import { observe, save, checkBound } from "./places.js";
 import { invoke, handoff } from "./calls.js";
-import { array, extentOf, elementOf } from "../values/array.js";
+import { array, beginAggregate, extentOf, elementOf } from "../values/array.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 import { joinText } from "../values/text.js";
 import { environment } from "../types/environment.js";
@@ -155,7 +158,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         frame.type = frame.routine.variables[index].type;
         return frame.add(new Reference(index));
     }
-    let value = new Reference(root.position);
+    let value = new Reference(source.program.constant(root).value.position);
     value.constant = true;
     return frame.add(move(value));
 }
@@ -206,7 +209,7 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     if (node.delivery !== null) {
         return view(frame, source, node, value);
     }
-    return widenValue(frame, source, node, value);
+    return widenValue(frame, source, node, value, source.body.expression(id).type);
 }
 
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): uint32 {
@@ -250,7 +253,7 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
         const value = writeUse(frame, source, rowAt(node.effects, i));
-        frame.emit(new Evaluate(value));
+        discard(frame, value);
     }
     return writeUse(frame, source, node.result);
 }
@@ -259,11 +262,11 @@ export function writeConditional(frame: mut<Frame>, source: Source, id: Expressi
     const condition = writeUse(frame, source, node.test);
     const yes = frame.routine.child();
     frame.routine.enter(yes);
-    const first = writeUse(frame, source, node.yes);
+    const first = writeInto(frame, source, node.yes, source.body.expression(id).type);
     frame.routine.leave();
     const no = frame.routine.child();
     frame.routine.enter(no);
-    const second = writeUse(frame, source, node.no);
+    const second = writeInto(frame, source, node.no, source.body.expression(id).type);
     frame.routine.leave();
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         return frame.add(new NativeConditional(condition, first, second));
@@ -293,8 +296,7 @@ export function writeShortCircuit(
 }
 
 export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): uint32 {
-    const left = writeUse(frame, source, node.left);
-    return lazy(frame, source, left, node.fallback, "??");
+    return coalesce(frame, source, node.left, node.fallback, source.body.expression(id).type);
 }
 
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
@@ -320,7 +322,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         }
     }
     if (incremental) {
-        const empty = frame.type.listForm.isEmpty() ? frame.add(new DefaultValue()) : frame.add(new Syntax(["[]"], []));
+        const empty = beginAggregate(frame, source, node);
         frame.emit(new Declare(slot, empty, false));
     }
     const receiver = frame.add(new Reference(slot));
@@ -329,7 +331,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         if (is<Initializer<Use>>(part)) {
             const value = writeUse(frame, source, part.value);
             if (incremental) {
-                installField(frame, source, part, receiver, value);
+                installField(frame, source, part, node.receiver, value);
             } else {
                 values.push(value);
             }
@@ -342,7 +344,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             }
         } else {
             const value = writeUse(frame, source, part.source);
-            installGroup(frame, source, part, receiver, value);
+            installGroup(frame, source, part, node.receiver, value);
         }
     }
     const result = incremental ? receiver : array(frame, source, node, values);
@@ -351,7 +353,11 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
 }
 
 export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
-    return array(frame, source, node, []);
+    const result = zeroArray(source.layout.shapes, source.body.expression(id).type);
+    if (result === null) {
+        throw new Error("Zero fill requires a closed array");
+    }
+    return frame.add(move(result));
 }
 
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
@@ -392,8 +398,18 @@ export function writeCall(
     if (receiver !== null) {
         values.push(writeUse(frame, source, receiver));
     }
+    const signature = node.target.signature;
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
-        values.push(writeUse(frame, source, rowAt(node.inputs, i)));
+        const use = rowAt(node.inputs, i);
+        if (is<CallSignature>(signature)) {
+            const index = signature.receiver ? i + 1 : i;
+            const input = source.program.input(source.program.at(signature.inputs, index));
+            if (input.content.owned()) {
+                values.push(writeInto(frame, source, use, input.type));
+                continue;
+            }
+        }
+        values.push(writeUse(frame, source, use));
     }
     handoff(frame, source, node, values);
     return invoke(frame, source, node, values, kernel);
@@ -418,15 +434,16 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operato
         return frame.add(new Binary(new Child(left), operator, new Child(right), null));
     }
     const result = frame.keep(left);
-    const condition =
-        operator === "&&"
-            ? result
-            : operator === "||"
-              ? frame.add(new Syntax(["!", ""], [result]))
-              : frame.add(new Syntax(["", " is null"], [result]));
+    const condition = operator === "&&" ? result : frame.add(new Syntax(["!", ""], [result]));
     frame.routine.enter(block);
     frame.emit(new Assign(result, right, "="));
     frame.routine.leave();
     frame.emit(new If(condition, block, null));
     return result;
+}
+
+export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
+    const value = writeUse(frame, source, use);
+    const from = source.body.expression(use.expression).type;
+    return deliverValue(frame, source, from, target, value);
 }

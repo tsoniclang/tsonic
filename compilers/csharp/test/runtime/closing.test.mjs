@@ -302,9 +302,32 @@ class Probe(string failure) : IEnumerator<int>
         if (input.ends != 1 || input.reads != (failure == "move" ? 0 : 1) ||
             input.requests != (failure is "" or "end" ? 2 : 1)) throw new Exception("step counts");
     }
+    static void NativeLoop(string failure)
+    {
+        var input = new Probe(failure);
+        var cursor = Cursor<int>.Import(input);
+        try
+        {
+            foreach (int item in cursor)
+            {
+                if (item != 31 || cursor.Live) throw new Exception("foreach delivery");
+                if (failure == "break") break;
+            }
+            if (failure is not ("" or "break")) throw new Exception("missing error");
+        }
+        catch (Fault error) when (error.Message == failure) {}
+        cursor.End();
+        if (input.ends != 1 || input.reads != (failure == "move" ? 0 : 1) ||
+            input.requests != (failure is "" or "end" ? 2 : 1)) throw new Exception("foreach counts");
+    }
+
     static void Main()
     {
-        foreach (string failure in new[] { "", "move", "read", "end", "break" }) Check(failure);
+        foreach (string failure in new[] { "", "move", "read", "end", "break" })
+        {
+            Check(failure);
+            NativeLoop(failure);
+        }
     }
 }`;
 
@@ -358,6 +381,39 @@ class Probe : AsyncIterator<int>
 
     static async Task<int> Read(Advance<int> pending) => (await pending).Item;
 
+    static async Task<int> Loop(Flow owner, Cursor<int> cursor, bool stop)
+    {
+        int total = 0;
+        await foreach (int item in cursor.ReadAsync(owner))
+        {
+            if (cursor.Live) throw new Exception("still owned");
+            total += item;
+            if (stop) break;
+        }
+        return total;
+    }
+
+    static void NativeLoop(bool stop, bool pending)
+    {
+        var p = new Probe();
+        var host = new Execution<int,PlainItems<int>>();
+        if (!pending) p.answer.SetResult(29);
+        var result = Loop(host, p.Start(), stop);
+        if (pending)
+        {
+            if (result.IsCompleted || host.Current is not Advance<int>) throw new Exception("gate");
+            var job = host.Attach(result);
+            job.End();
+            job.End();
+            p.answer.SetResult(29);
+            if (p.trace != "IWE") throw new Exception(p.trace);
+            return;
+        }
+        if (!result.IsCompleted || host.Current != null || result.GetAwaiter().GetResult() != (stop ? 11 : 40))
+            throw new Exception("ready result");
+        if (p.trace != (stop ? "IYE" : "IE")) throw new Exception(p.trace);
+    }
+
     static void Between(bool request, bool take)
     {
         var p = new Probe();
@@ -370,6 +426,9 @@ class Probe : AsyncIterator<int>
     }
 
     static void Main() {
+        NativeLoop(true, false);
+        NativeLoop(false, false);
+        NativeLoop(false, true);
         Between(false, false);
         Between(true, false);
         Between(true, true);

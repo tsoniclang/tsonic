@@ -1,24 +1,18 @@
-import { Syntax } from "../../tree/expression.js";
+import { kindBFloat16, kindChar } from "@types/domains/domains";
+import { rowAt } from "@platform/list";
+import { TextCall, Child } from "../../tree/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Interpolate } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 
 export function joinText(frame: mut<Frame>, source: Source, node: Interpolate<Use>, values: uint32[]): uint32 {
-    let parts: string[] = [];
+    let call = new TextCall("Concat");
     for (let i: uint32 = 0; i < values.len(); i += 1) {
-        const type = frame.routine.expressionTypes[values[i]];
-        const prefix = i === 0 ? "" : " + ";
-        parts.push(type.keyword === "string" ? prefix : prefix + "global::Tsonic.Runtime.Number.Text(");
-        if (i > 0 && frame.routine.expressionTypes[values[i - 1]].keyword !== "string") {
-            parts[i] = ")" + parts[i];
-        }
+        const piece = rowAt(node.parts, i);
+        const kind = source.program.types.kind(source.body.expression(piece.expression).type);
+        call.formats.push(kind.same(kindChar) ? "Character" : kind.same(kindBFloat16) ? "Brain" : "Of");
+        call.arguments.push(new Child(values[i]));
     }
-    const count = values.len();
-    parts.push(count === 0 ? '""' : frame.routine.expressionTypes[values[count - 1]].keyword === "string" ? "" : ")");
-    let children: uint32[] = [];
-    for (const item of values) {
-        children.push(item);
-    }
-    return frame.add(new Syntax(move(parts), move(children)));
+    return frame.add(move(call));
 }

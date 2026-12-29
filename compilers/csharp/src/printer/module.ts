@@ -55,6 +55,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
           : "";
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
+    if (member && row.returnsReceiver && !row.result.refReturn.isEmpty()) {
+        lines.push("    [global::System.Diagnostics.CodeAnalysis.UnscopedRef]");
+    }
     const signature =
         ctor && receiver !== null
             ? (args.len() === 0 ? "public " : "internal ") + row.variables[receiver].type.keyword

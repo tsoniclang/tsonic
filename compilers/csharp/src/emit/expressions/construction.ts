@@ -1,3 +1,5 @@
+import { kindList } from "@types/domains/domains";
+import type { BindingRef } from "@core/bodies/structure";
 import { MoveValue } from "@program/targets/control/events";
 import { enumerate } from "../values/array.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -15,18 +17,23 @@ export function installField(
     frame: mut<Frame>,
     source: Source,
     item: Initializer<Use>,
-    receiver: uint32,
+    receiver: BindingRef,
     value: uint32,
 ): void {
-    const owner = frame.routine.expressionTypes[receiver];
-    if (owner.block && owner.inlineStorage.isEmpty() && owner.listForm !== "array") {
-        const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+    const slot = frame.homes.local(receiver);
+    const targetValue = frame.add(new Reference(slot));
+    const owner = frame.routine.variables[slot].type;
+    const list = source.program.types.kind(source.body.binding(receiver).type).same(kindList);
+    if (list && owner.listForm !== "array") {
+        const append = frame.add(new Syntax(["", ".Add(", ")"], [targetValue, value]));
         frame.emit(new Evaluate(append));
     } else {
         const access = owner.inlineStorage.isEmpty() ? "" : ".Part()";
-        const target = owner.block
-            ? frame.add(new Syntax(["", `${access}[${item.position}]`], [receiver]))
-            : frame.add(new FieldAccess(receiver, owner.keyword, item.position));
+        const target = !owner.block
+            ? frame.add(new FieldAccess(targetValue, owner.keyword, item.position))
+            : owner.inlineStorage.isEmpty() && owner.listForm.isEmpty()
+              ? frame.add(new Syntax(["", `.Element(${item.position}U)`], [targetValue]))
+              : frame.add(new Syntax(["", `${access}[${item.position}]`], [targetValue]));
         frame.emit(new Assign(target, value, "="));
     }
     applyChanges(frame, source, eventAt(source.body, item.install).changes);
@@ -57,7 +64,7 @@ export function installGroup(
     frame: mut<Frame>,
     source: Source,
     group: FieldGroup<Use>,
-    receiver: uint32,
+    receiver: BindingRef,
     value: uint32,
 ): void {
     const binding = frame.homes.local(group.binding);

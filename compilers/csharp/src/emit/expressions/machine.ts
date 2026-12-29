@@ -1,3 +1,6 @@
+import { CallSignature } from "@core/storage/signature";
+import { armTag, tagged } from "../../layout/union.js";
+import { OptionalElement } from "../../tree/expression.js";
 import type { Target } from "@program/targets/control/bodies";
 import type { Expression } from "../../tree/expression.js";
 import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
@@ -26,7 +29,7 @@ export function emitMachine(
     const op = target.operation;
     if (is<ListAction | SliceAction>(op)) {
         const receiver: borrow<Expression> = frame.routine.expressions[values[0]];
-        const slot = is<Reference>(receiver) ? receiver.slot : null;
+        const slot = is<Reference>(receiver) && !receiver.constant ? receiver.slot : null;
         let home: uint32;
         if (slot !== null) {
             home = slot;
@@ -35,8 +38,21 @@ export function emitMachine(
             home = frame.temporary(type, "items");
             frame.emit(new Declare(home, values[0], false));
         }
+        const action = indexedMethod(op);
+        const signature = invocation.signature;
+        if (action.name === "Pop" && is<CallSignature>(signature)) {
+            const input = source.program.input(source.program.at(signature.inputs, 0));
+            const element = source.program.types.argument(input.type, 0);
+            let item = new OptionalElement(home, null, frame.type, armTag(source.program, element));
+            if (tagged(source.program, element)) {
+                for (let i: uint32 = 0; i < source.program.types.memberCount(element); i += 1) {
+                    item.tags.push(armTag(source.program, source.program.types.member(element, i)));
+                }
+            }
+            return frame.add(move(item));
+        }
         let call = new CollectionCall(home, "", "");
-        call.indexed = indexedMethod(op);
+        call.indexed = action;
         for (let i: uint32 = 1; i < values.len(); i += 1) {
             call.arguments.push(new Child(values[i]));
         }

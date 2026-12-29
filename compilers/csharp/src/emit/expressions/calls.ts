@@ -89,7 +89,7 @@ export function invoke(
         const value = values[first];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        code.modes.push(receiver.mode.read() && type.scalar ? "" : mode(receiver.mode, type.interior));
+        code.modes.push(receiver.mode.read() && !type.interior ? "" : mode(receiver.mode, type.interior));
         first += 1;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
@@ -99,7 +99,11 @@ export function invoke(
         code.arguments.push(new Child(value));
         const place: borrow<Location | null> = use.place;
         const byref = place !== null && is<BindingRef>(place.root) && lend(use, source.body.binding(place.root));
-        code.modes.push(use.mode.read() && (!byref || type.view || type.union) ? "" : mode(use.mode, type.interior));
+        code.modes.push(
+            use.mode.read() && (!byref || !type.interior || type.view || type.union)
+                ? ""
+                : mode(use.mode, type.interior),
+        );
     }
     const value = frame.add(move(code));
     return invocation.fails ? protectedCall(frame, source, event, value) : value;

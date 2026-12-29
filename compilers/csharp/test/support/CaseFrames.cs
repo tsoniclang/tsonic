@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
-internal sealed class CaseExecutor : IDisposable
+public sealed class CaseExecutor : IDisposable
 {
     internal void enter(Action<CaseExecutor> job) => job(this);
     internal void close() => CaseFrames.Drain();

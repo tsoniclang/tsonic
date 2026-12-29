@@ -45,7 +45,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
             const source = initial === null ? "default" : childCode(symbols, row, initial);
             return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}));`;
         }
-        const byref = variable.mode === "in " ? "ref readonly " : variable.mode;
+        const byref = value.materialized ? "" : variable.mode === "in " ? "ref readonly " : variable.mode;
         const prefix = value.usingValue ? "using " : byref;
         if (initial === null) {
             return `${prefix}${type} ${name};`;
