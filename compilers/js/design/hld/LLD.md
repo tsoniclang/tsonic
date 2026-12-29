@@ -115,7 +115,9 @@ A full unmodified range of a dense array with identity element copies can use ar
 
 ## Control and cleanup
 
-Allocate guard storage at fresh routine entry, visible on unopened and running paths. Region.initial gives the starting values even for expression and suspension scopes with no Sequence. At every Sequence.enter set that scope’s guards to Region.initial before entry work, including on re-entry. A resume preserves the current values. For non-Sequence scopes the projected changes supply every subsequent transition.
+Allocate guard storage at fresh routine entry, visible on unopened and running paths. Set Region.initial here only if Region.enter is null. Otherwise initialize at exactly the supplied Sequence.enter before any entry work, including each fresh iteration. A resume preserves the current values.
+
+Start a departure or replacement with Cleanup.first(key). This includes residual work on a failed action and Ordered.onFailure. Arrive keeps the selected transfer without emitting local work. An EntryKey names the first effective entry in this projection. After each success follow Entry.success directly. Use these same answers when checking silent transfers, direct stores and identical installation on success and failure. The writer never searches for a first nonempty entry.
 
 At a Read or Projection with an Acquire point, finish that acquisition before the parent observes it. If the completed path performs work, preserve the acquired result through the transfer. Acquisition and the later Use.observe are distinct events. A move with a clearing change on its acquisition must leave the guard clear on both normal and exceptional exits.
 

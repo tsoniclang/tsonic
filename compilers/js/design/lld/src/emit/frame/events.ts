@@ -33,7 +33,7 @@ export function matches(left: Context, right: Context): boolean {
     design();
 }
 
-/** [lld] An immediate installation has one unconditional Install of this entry, with no sample, changes, successor work or failure edge. This is the same decision at Store and when a JS finally carries several waiting contexts. */
+/** [lld] Resolve the replacement through Cleanup.first. An immediate installation has one unconditional Install of this entry, with no sample, changes, successor work or failure edge. This is the same decision at Store and when a JS finally carries several waiting contexts. */
 export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
     design();
 }
@@ -43,7 +43,7 @@ export function samePoint(left: Point, right: Point): boolean {
     design();
 }
 
-/** [lld] Follow explicit success references. A native finally handles only the ordered suffix open in this lexical frame. Null limits admit only NoWork. */
+/** [lld] Given an effective key from Cleanup.first or Entry.success, follow resolved success references. A native finally handles only the ordered suffix open in this lexical frame. Null limits admit only NoWork. */
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
     design();
 }

@@ -20,7 +20,7 @@ export function writeGeneral(
     design();
 }
 
-/** [lld] Use a native finally when both successors of a fallible end immediately install the same entry and failure has no other work outside active finalizers. */
+/** [lld] Resolve the failed action through Cleanup.first. Use a native finally when both successors of a fallible end immediately install the same entry and failure has no other work outside active finalizers. */
 function installOnBoth(frame: Frame, source: Source, step: Action, failure: Departure, owner: EntryKey): boolean {
     design();
 }

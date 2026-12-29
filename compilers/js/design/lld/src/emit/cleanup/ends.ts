@@ -1,12 +1,12 @@
-import type { ScopeRef } from "@core/bodies/structure";
+import type { Sequence } from "@core/bodies/statements";
 import type { ExpressionId } from "../frame/expression.js";
-/** [lld] At fresh routine activation declare every supplied Region.initial guard once, before any unopened close or entry change. */
+/** [lld] At fresh routine activation declare every guard once. Set only Region.enter null guards here, before any unopened close or entry change. */
 export function initialize(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Restore the lexical guard values of this scope immediately before its Sequence.enter, including on a loop backedge. */
-export function activate(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
+/** [lld] Restore Region.initial exactly at its matching Sequence.enter, including on a loop backedge. Skip routine-owned flags and preserve resumed values. */
+export function activate(frame: mut<Frame>, source: Source, node: Sequence): void {
     design();
 }
 
