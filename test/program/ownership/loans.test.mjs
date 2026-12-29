@@ -240,6 +240,25 @@ export function run(): uint32 { let list: int32[] = []; grow(list); return count
     assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
 });
 
+for (const [name, module, input, mode, source] of [
+    ["read", "storage", "Block<int32>", "borrow", "unsafe(() => read(owner, 0))"],
+    ["edit", "storage", "mut<Block<int32>>", "mut", "unsafe(() => edit(owner, 0))"],
+    ["inspect", "cell", "UnsafeCell<int32>", "borrow", "unsafe(() => inspect(owner))"],
+    ["access", "cell", "UnsafeCell<int32>", "mut", "unsafe(() => access(owner))"],
+    ["exclusive", "cell", "mut<UnsafeCell<int32>>", "mut", "exclusive(owner)"],
+]) test(name + " lends part of its first input without crossing a growing list", () => {
+    const carrier = module === "storage" ? "Block" : "UnsafeCell";
+    const flow = flowOf(`
+import { ${carrier}, ${name} } from "lang:${module}";
+import { unsafe } from "lang:unsafe";
+export function run(owner: ${input}): int32 {
+    let part: ${mode}<int32> = ${source};
+    return part;
+}`);
+    assert.deepEqual(flow.through("run.part"), ["part"]);
+    assert.deepEqual(flow.origins("run.part", false), ["run.owner"]);
+});
+
 test("a slice is a loan of a part", () => {
     const flow = flowOf(`
 function set(part: mut<Slice<int32>>): void { part[0] = 1; }
