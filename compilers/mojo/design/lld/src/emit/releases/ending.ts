@@ -7,12 +7,12 @@ import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
-import { type mut, type uint32 } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { Binding } from "../../tree/binding.js";
 import { type CopyForm, StructForm } from "../../tree/item.js";
-import { type Statement } from "../../tree/statement.js";
-import { type ExpressionId } from "../frame/expression.js";
+import type { Statement } from "../../tree/statement.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 export function stepRelease(number: uint32): string {
@@ -88,6 +88,7 @@ export function endField(
     design();
 }
 
+/** [lld] Invoke the selected hook as a method on its receiver, passing the executor only when required by the signature. Use a free symbol for hooks with a standalone ABI. */
 export function hooked(
     link: mut<Link>,
     hook: InstanceId,

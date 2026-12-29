@@ -3,18 +3,18 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import type { BindingRef, Point } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32, ImplicitlyCopyable } from "@platform/core";
 import type { List } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
-import type { Statement, MatchCase } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 import type { Home } from "./bindings.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { ConstantId } from "@core/storage/constant";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -82,8 +82,11 @@ export class Frame {
     /** [lld] Environment input of the active closure. */
     environment: ExpressionId | null;
 
-    /** [lld] Cases collected for the enclosing native selection. */
-    arms: IdList<MatchCase>;
+    /** [lld] An input initializer or a native field access requests a field at this binding position. Runtime-owned child and offer storage do not request duplicate slots. */
+    fields: Uint32Vector;
+
+    /** [lld] During the paused close, Resumption.outstanding denotes the child already consumed by the runtime close chain. */
+    outstanding: BindingRef | null;
 
     /** [lld] Current operation span for runtime diagnostics. */
     site: SourceSite;

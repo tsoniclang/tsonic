@@ -3,6 +3,7 @@
  * Excludes: Tracing child frames, grant propagation or invoking a second body writer.
  */
 
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../../design.js";
 import type { Link } from "../frame/link.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
@@ -15,8 +16,14 @@ import type { Run } from "../../tree/run.js";
 import type { Parameter } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 
-/** [lld] Declare the closed frame with origin parameters from the selected signature and homes. Attach the already emitted step and entry wrapper. Give suspended plain inputs directly to the native memberwise initializer. Fill guarded inputs before their first consumer. Finish a step only on a reachable root fallthrough or selected terminal transfer. Start tasks eagerly and defer the first producer step. */
-export function activation(link: mut<Link>, body: SelectedBody, storage: List<Home>, step: Routine): void {
+/** [lld] Declare the closed frame with origin parameters from the selected signature and homes. Emit the same requested fields in declaration and initialization. Implicit executor inputs arrive with step and carry no stored frame origin. Attach the already emitted step and entry wrapper. Give suspended plain inputs directly to the native memberwise initializer. Fill guarded inputs before their first consumer. Finish a step only on a reachable root fallthrough or selected terminal transfer. Start tasks eagerly and defer the first producer step. */
+export function activation(
+    link: mut<Link>,
+    body: SelectedBody,
+    storage: List<Home>,
+    fields: Uint32Vector,
+    step: Routine,
+): void {
     design();
 }
 

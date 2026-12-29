@@ -31,7 +31,7 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     design();
 }
 
-/** [lld] Submit the selected wait and resume at its delivery in the same frame. */
+/** [lld] Transfer the selected task into Head.inner. Register waits once. If turnRequired, suspend once regardless of readiness. Otherwise suspend only while pending. Resume at the supplied delivery. */
 export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
     design();
 }

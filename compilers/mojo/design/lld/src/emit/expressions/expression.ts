@@ -88,7 +88,7 @@ function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Preserve the relation and subject domain, including signedness, text and identity. Compare text by read access. Only a second owner requires a copy. */
+/** [lld] Preserve the relation and subject domain, including signedness, text and identity. An unsaved copy operand of a comparison with no intervening work is a native read. Preserve the observe event. Compare text by read access. Only a second owner requires a copy. */
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
     design();
 }
