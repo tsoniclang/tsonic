@@ -219,6 +219,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       native.ts               a native file against its declarations
       overloads.ts            what one overload is in Tsonic
       requirements.ts         the library version bounds checked against the project environment
+      structures.ts           source handles and the origins of their method results
       signatures.ts           the text of a type as a tree
       standard.ts             functions of Mojo's own library that need nothing, each with its source
       tool.ts                 what the reader needs from the computer: run `mojo doc`, read a file
