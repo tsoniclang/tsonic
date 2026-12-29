@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import type { Suppliers } from "../selection/suppliers.js";
@@ -78,6 +79,7 @@ export function publishBody(
     ready: ReadyTasks,
     suppliers: Suppliers,
     fields: TaskFields,
+    storage: StorageUses,
 ): SelectedBody | SelectionIssue {
     design();
 }

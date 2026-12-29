@@ -9,6 +9,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
@@ -27,25 +28,51 @@ export class StorageNeeds implements ImplicitlyCopyable {
     readonly readProjection: boolean;
     readonly changeProjection: boolean;
 
-    constructor(bits: uint32) {
+    /** [lld] This whole list group includes a read input in the current body. */
+    readonly readInput: boolean;
+
+    constructor(bits: uint32, readInput: boolean) {
         design();
     }
 }
 
 export class StorageUses {
-    constructor(groups: owned<Uint32Vector>, marks: owned<Uint32Vector>) {
+    constructor(
+        groups: owned<Uint32Vector>,
+        marks: owned<Uint32Vector>,
+        readInputs: owned<PairIndex>,
+        backing: owned<Uint32Vector>,
+    ) {
         design();
     }
 
-    group(node: uint32): uint32 {
+    /** [lld]
+     * Resolve the private whole-owner group and read its closed marks. Look
+     * up readInput by body and group, never by group alone. Return null for
+     * a nonlist or an open group with unknown requirements.
+     */
+    needs(body: uint32, node: uint32): StorageNeeds | null {
         design();
     }
 
-    needs(group: uint32): StorageNeeds | null {
+    /** [lld] Whether a surviving projection requires this origin to keep its backing. */
+    requiresBacking(node: uint32): boolean {
         design();
     }
 }
 
+/** [lld]
+ * Close the selected storage groups once. Propagate length changes, capacity
+ * operations, removals and read and change projections independently. Reserve
+ * without insertion need not change length. Mark read formals by body and
+ * final group after joining owners. A read view does not join unrelated callers.
+ *
+ * Seed lasting projections from returned, captured, suspended and escaping
+ * views and uses requiring a stable element address. Follow the selected
+ * loan edges back to all possible list and fixed array origins once, including
+ * through fields and calls. Retain backing on uncertainty. A read confined to
+ * the call alone does not require it. No target representation enters this pass.
+ */
 export function storage(program: Program, selected: Facts): StorageUses {
     design();
 }
