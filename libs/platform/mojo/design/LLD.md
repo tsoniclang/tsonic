@@ -409,7 +409,9 @@ The shared library owns mutex payloads, result posting and timers.
 The platform supplies one join right for a dedicated thread, acceptance
 of a void pool job and two synchronization primitives.
 
-The concurrency and external contracts keep the scoped callback and Group native.
+The scope borrows its body and reads the selected Executor through the
+last join. Body supplies only invoke. The caller ends the body. Neither
+the body nor the caller's executor passes to a worker.
 Only the invoking thread registers workers. Reserve their join rights
 before launch. Join every accepted worker before releasing any loan
 or parent environment, even on body failure. The first failed worker
