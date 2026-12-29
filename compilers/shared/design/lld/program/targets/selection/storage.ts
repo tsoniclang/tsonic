@@ -55,6 +55,11 @@ export class StorageUses {
         design();
     }
 
+    /** [lld] Compare two nodes in this closed partition. Its representatives stay private to selection. */
+    sameGroup(left: uint32, right: uint32): boolean {
+        design();
+    }
+
     /** [lld] Whether a surviving projection requires this origin to keep its backing. */
     requiresBacking(node: uint32): boolean {
         design();
