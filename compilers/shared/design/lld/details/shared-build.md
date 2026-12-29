@@ -42,7 +42,7 @@ published rows to instructions. It cannot add a private shared query. Use the SA
 
 ## Shared cuts
 
-Paths below start in `tsonic/src` unless specified. The file list fixes
+Paths below start in `compilers/shared/src` unless specified. The file list fixes
 the owner's boundary. A name without an extension in a file list denotes
 a `.ts` file. Extend the owning module's file and import rows in the
 [compiler inventory](../README.md#compiler-modules) and the explicit

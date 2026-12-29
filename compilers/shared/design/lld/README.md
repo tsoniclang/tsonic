@@ -58,7 +58,7 @@ The [C#](https://github.com/tsoniclang/tsonic/blob/main/compilers/csharp/design/
 
 ## Compiler modules
 
-The [layers](../HLD.md#2-folders-of-tsonicsrc) fix the direction of imports. Each row below names one module. Within a layer, a file may import a file of its own module. Within one layer the column **May import** lists the other modules a module can use. Earlier layers follow the high-level order. In either case only public files may be used across a module boundary, including type imports and re-exports. Both the file graph and the module graph are acyclic. The more specific order of signatures in part 1 also holds.
+The [layers](../HLD.md#2-folders-of-compilerssharedsrc) fix the direction of imports. Each row below names one module. Within a layer, a file may import a file of its own module. Within one layer the column **May import** lists the other modules a module can use. Earlier layers follow the high-level order. In either case only public files may be used across a module boundary, including type imports and re-exports. Both the file graph and the module graph are acyclic. The more specific order of signatures in part 1 also holds.
 
 Paths in the first column are relative to `src`. The two file columns give basenames without `.ts` in that folder. The entry module `.` contains only `src/index.ts`. A dash means an empty set. Each allowed import names the module relative to the layer. The platform supplies its host declarations as described in part 1. Those declarations have no files in `src`. Public here means available to another compiler module or the target. Only the entry functions form the host interface. Tests may inspect the module they exercise. The last column names the test folder relative to `test`.
 

@@ -428,7 +428,7 @@ For .NET the user creates the application or library project and includes the ge
 
 ## 9. Files
 
-**tsonic/src**, relative to `src`:
+**compilers/shared/src**, relative to `src`:
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -452,13 +452,13 @@ In the tree `n.File` in the place of a type or after `new` is one name with a po
 
 Every key of an external declaration contains the package, because two packages can have a module of the same name.
 
-**tsonic/command.** The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
+**cli/command/src.** The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
 
 The files stand in the folder `command`, beside `src` and not in it. [Part 21](../../../../cli/command/design/21-command.md) has their list, the commands `new`, `help`, `check` and `build`, the interface of a target, exit codes and messages.
 
 What stays in a backend: its settings, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
-**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
+**compilers/shared/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, wide numbers and the bits of a float. `platform/catalog` has the declarations of these 11 modules with all their rules in one list in Tsonic. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
 **tsonic/launcher.** [Part 21](../../../../cli/command/design/21-command.md#12-installation-with-npm) specifies command selection, packaging and local installation.
 
@@ -485,7 +485,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript. That part is a native file in the sense of section 4. The reader for .NET reads the metadata itself and is written in Tsonic, so that one program runs on Node and as a native program. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 
 **Tests that keep it generic:**
-1. `tsonic/src` and `tsonic/command` make no decision by the name of a library, the prefix of a platform or a target, and import only from a list of allowed modules. The architecture test checks imports and comparisons.
+1. `compilers/shared/src` and `cli/command/src` make no decision by the name of a library, the prefix of a platform or a target, and import only from a list of allowed modules. The architecture test checks imports and comparisons.
 2. The tests of this part and of part 14 use an invented target and invented libraries. They run without a backend.
 3. A project with only `tsonic.json` and an invented target is built, with a computer that records every file and program that is asked for: two versions of a library, two names for one, and a message with characters outside ASCII. Nothing of Node is asked for. When a native version exists, the same test runs without Node on the computer.
 4. Two invented libraries for two targets with the same name `x:` are used by one program, and each can be replaced by a third one without a change in the program.

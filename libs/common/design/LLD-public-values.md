@@ -2,7 +2,7 @@
 
 ## 1. js:number
 
-Begin at `globals-native/src/number.ts`. The two integer entry points
+Begin at `libs/modules/js/native/src/number.ts`. The two integer entry points
 share one scan. Skip ECMAScript white space and line terminators, take
 one sign, and accept radix zero or 2 through 36. Infer hexadecimal only
 from a leading 0x or 0X with zero or sixteen as the supplied base.
@@ -28,7 +28,7 @@ trailing point, signed infinity, overflow and underflow in the joint run.
 
 ## 2. js:math
 
-Expose Math from `globals-native/src/math.ts`. Keep Number queries there
+Expose Math from `libs/modules/js/native/src/math.ts`. Keep Number queries there
 alongside the number functions of §1. Define the Math class and its
 constants once in `common/src/numbers/math.ts`. That class owns the
 only calls to `platform:math`. There is no extra forwarding function

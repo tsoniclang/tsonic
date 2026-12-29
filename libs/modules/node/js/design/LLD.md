@@ -421,7 +421,7 @@ overflow warning and platform output independently. No platform-only client rece
 
 Once per full provider run, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
-`tsonic-js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
+`compilers/js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
 this script. `TSONIC_ROOT` names the compiler checkout. Without these
 overrides both projects are siblings of this package. The reader uses the Tsonic compiler's
 selected calls, fields and constants. `test/architecture/api/scope.mjs` matches each by

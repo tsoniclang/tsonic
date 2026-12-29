@@ -87,7 +87,7 @@ No target adds names or annotations to that list.
 
 - **Tsumo** uses the language for lists, maps, text and patterns, `node:` for files, paths, processes and digests, and `js:math` and `js:date` for mathematics and dates. Its preview uses a native bridge described in [the Tsumo design](https://github.com/tsoniclang/tsumo/blob/main/docs/design.md#6-the-command). The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code is written in Tsonic too, in `src/highlight`, and is the same on every target.
 - **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`. It reads `tsonic.json` with a reader of its own, which gives a place for each error. Its own code checks the fields.
-- The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.
+- The 11 modules that the frontend itself needs are declared in `compilers/shared/src/platform` (part 13, section 9). No library uses them, and they use no library.
 
 ## 5. Common source
 
@@ -119,12 +119,12 @@ Trace each platform contract to a real use in ets and each private compiler oper
 
 Keep every package ordinary. Resolve runtime bindings by the checked role and closed signature under [part 14 §4](14-descriptions.md#4-facts). Select source implementations of generated requests under [part 24](24-native-targets.md#runtime-providers). No compiler recognizes our packages by name, prefix, path or instance. Record the caller and required layout or protocol for each private compiler binding. Use one owner per operation. Preserve target availability, including refusal of raw pointers on JavaScript. A missing facility remains a gap. Handwritten native files require explicit core team approval.
 
-| Directory | Responsibility |
+| Directory under `libs/` | Responsibility |
 | --- | --- |
 | `common/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Own the single table of platform contracts here. Pin the four platform packages and import the selected operations directly. Generated compiler requests use part 24. |
-| `globals-js/`, `node-js/`, `globals-native/` and `node-native/` | Public modules, validation, error labels and protocols. Keep the reference forms and cases of section 2. |
-| `platform-js/`, `platform-csharp/`, `platform-rust/` and `platform-mojo/` | Single-target Tsonic bindings for the private name `platform:`. Use described imports of that target. Generated protocol parts such as a future or awaiter carry no second scheduler or cleanup policy. |
-| `host/` | Generate all eligible Rust exports and the C# and Mojo imports together from the checked contracts. Build the complete Rust platform library once per system and architecture. |
+| `modules/js/js/`, `modules/node/js/`, `modules/js/native/` and `modules/node/native/` | Public modules, validation, error labels and protocols. Keep the reference forms and cases of section 2. |
+| `platform/js/`, `platform/csharp/`, `platform/rust/` and `platform/mojo/` | Single-target Tsonic bindings for the private name `platform:`. Use described imports of that target. Generated protocol parts such as a future or awaiter carry no second scheduler or cleanup policy. |
+| `service/` | Generate all eligible Rust exports and the C# and Mojo imports together from the checked contracts. Build the complete Rust platform library once per system and architecture. |
 | Each package’s `test/` | Check package identity, selected dependencies, boundary behavior and common traces. Each target checks installation and measures the implementation in its native build. |
 
 Use the [two native packages](../../../../cli/command/design/21-command.md#release-archives) for C#, Rust and Mojo. Default to shared source and rules. Normalize representation differences in the platform binding. Keep system bindings out of common, node-native and globals-native. Do not widen a contract to merge two implementations.

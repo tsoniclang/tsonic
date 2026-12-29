@@ -234,7 +234,7 @@ Store the operation names, ordered inputs with their modes, output and boundary 
 
 Use `System.IO.Directory.Exists` to select `Directory.Move(source, target)` for a directory. For a file select `File.Replace(source, target, null)` if File.Exists(target) and `File.Move(source, target)` otherwise. Never request an overwriting copy. A race can cause a failure. Never retry a failed move with another operation. Use Rust `std::fs::rename` directly with two path inputs, unwrap the fallible result through the checked reader. For Mojo only the rename entry is approved, using the same Rust operation. Both inputs are borrowed for the call. Carry status and typed failure across that boundary without unwinding. A declaration used to exercise the contract in a test cannot be shipped as an implementation.
 
-Preserve the documented target behavior in `node-native/docs/differences.md` when no language or library rule fixes that case. Cover a missing source, invalid paths, replacing a file, moving a directory, an occupied destination, a link, a repeated call, Unicode and a move across volumes where available. Inspect both paths after each outcome.
+Preserve the documented target behavior in `libs/modules/node/native/docs/differences.md` when no language or library rule fixes that case. Cover a missing source, invalid paths, replacing a file, moving a directory, an occupied destination, a link, a repeated call, Unicode and a move across volumes where available. Inspect both paths after each outcome.
 
 ### File contract families and shared types
 
@@ -1986,7 +1986,7 @@ allocator and its contract.
 ### Fresh state in timers and line readers
 
 Under the no-source rule of part 3, Alarm.plan in common/src/timers.ts
-and Reader.queue in node-js/src/readline/engine.ts use
+and Reader.queue in libs/modules/node/js/src/readline/engine.ts use
 `origins<Mutex<Plan>, never>` and `origins<Mutex<Lines>, never>`.
 Each constructor creates fresh empty state. Neither field borrows from
 a constructor input. Every replacement must preserve that promise.

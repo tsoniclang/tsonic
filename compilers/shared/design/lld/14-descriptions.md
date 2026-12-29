@@ -952,7 +952,7 @@ A reader can also describe a class for the types that the library names, as one 
 
 ## 10. Files and tests
 
-| File in tsonic/src | Owns | Excludes |
+| File in compilers/shared/src | Owns | Excludes |
 | --- | --- | --- |
 | source/conditions | Reader evidence of absence, obligation or an explicit condition, distinct from missing evidence | comparing contracts |
 | source/facts | `Fact` as a union, one class for each row of section 4, and the names of their values | careful values |

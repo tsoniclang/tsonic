@@ -134,7 +134,7 @@ Two things make the driver go through the stages again. Each has one way, and bo
 - A text of `code` exists only after the evaluation. Its function is appended to the syntax, the names and the headers, behind everything that is there, and then goes through the stages. This happens in rounds. ([Rounds](lld/23-code.md#7-rounds))
 - A body that was checked before a value was known is checked again when the values are there. Only the last check of a body reaches the program. ([Evaluation](lld/07-evaluation.md#bodies-that-were-checked-before-a-value-was-known))
 
-## 2. Folders of tsonic/src
+## 2. Folders of compilers/shared/src
 
 This is the structure that the code has. The low-level design of each part lists the files of its folders. A folder or a file is added, moved or renamed in the design first and then in the code. A file that is planned is marked as not written yet. A test compares the lists with the disk.
 
@@ -367,7 +367,7 @@ The [JavaScript design](https://github.com/tsoniclang/tsonic/blob/main/compilers
 
 **Libraries.** Beside `src`, a backend has a folder `libraries`. It finds installed libraries of its platform and describes them for the checker. Neither folder imports the other. The [JavaScript reader](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/lld/06-libraries.md) reads declarations with the TypeScript compiler without running a library. Our [`node:` and `js:` packages](lld/16-our-libraries.md) are installed like every other library.
 
-The target owns the forms of platform names, the location and description of a platform library, the representation of values and the form of calls. The shared compiler decides whether a program is correct, what a relative import means and which installed Tsonic package covers a name. Neither `tsonic/src` nor `tsonic/command` makes a decision by target name.
+The target owns the forms of platform names, the location and description of a platform library, the representation of values and the form of calls. The shared compiler decides whether a program is correct, what a relative import means and which installed Tsonic package covers a name. Neither `compilers/shared/src` nor `cli/command/src` makes a decision by target name.
 
 ## 10. Rules for the code
 

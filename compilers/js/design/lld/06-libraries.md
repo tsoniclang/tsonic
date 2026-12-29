@@ -44,7 +44,7 @@ provider use at its site.
 4. **The types of Node in a package.** A package must supply the names used by its declarations. Resolve host imports within the declaring package. A missing global type remains unresolved. Never inject all Node names into the project.
 5. **Content:** a digest of `package.json` and of all files with types of this package that were read. `contentOf(origin)` computes it again from the disk, so that the command sees whether a package was changed after it was described.
 
-The shared command in `tsonic/command/package/npm.ts` finds installed
+The shared command in `cli/command/src/package/npm.ts` finds installed
 Tsonic packages on both hosts. It reads `dependencies`,
 `optionalDependencies` and `peerDependencies` through `package/metadata.ts`
 and includes `devDependencies` only for the project. For each name it uses
@@ -473,7 +473,7 @@ Use package-local fixtures for missing types, separate installations,
 submodules, members, rejected overloads, changes at link time and the
 declarations of installed providers.
 
-The declaration tree of a package has its own instance. Use the real `node-types` directory as its place and the owning package's manifest as its version and content source. For example the public Tsonic module `path` in node-js and the host binding `node:path` in node-js/node-types have different instance ids. Only the former can request a companion file from src. Reexports of a host declaration keep the host identity.
+The declaration tree of a package has its own instance. Use the real `node-types` directory as its place and the owning package's manifest as its version and content source. For example the public Tsonic module `path` in node-js and the host binding `node:path` in `libs/modules/node/js/node-types` have different instance ids. Only the former can request a companion file from src. Reexports of a host declaration keep the host identity.
 
 ## Runtime keys and native failure
 

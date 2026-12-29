@@ -1,6 +1,6 @@
 # Process, machine and terminal operations
 
-Follow the [common design](../../../../common/design/LLD.md#minimum-platform-contract). All files below are relative to node-native/src unless a package is named. Keep public signatures and module identity subject to the explicit native capability boundary in §14. Only a reached machine operation supplies a reason for a private contract. Use the same common instance as the stream, event, file and worker owners.
+Follow the [common design](../../../../common/design/LLD.md#minimum-platform-contract). All files below are relative to libs/modules/node/native/src unless a package is named. Keep public signatures and module identity subject to the explicit native capability boundary in §14. Only a reached machine operation supplies a reason for a private contract. Use the same common instance as the stream, event, file and worker owners.
 
 ## 1. System context
 
