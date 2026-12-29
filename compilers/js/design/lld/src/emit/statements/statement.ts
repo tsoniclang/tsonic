@@ -54,7 +54,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
     design();
 }
 
-/** [lld] Evaluate PatternCheck.limit here, after any earlier default. Compare index at check without acquiring a component. */
+/** [lld] Evaluate PatternCheck.limit here, after any earlier default. Compare index at check. On success only, deliver the exact staged value and key to delivery.binding and finish its acquire point when supplied. */
 export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
     design();
 }

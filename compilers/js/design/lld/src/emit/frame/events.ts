@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Cleanup } from "@program/targets/control/cleanup";
 /** [lld] Read the point attached to the selected construct. Numeric positions only index one family of one stamped body. */
 import { design } from "../../../design.js";
@@ -16,13 +17,13 @@ export function outcomesAt(event: Event, active: Context, cleanup: Cleanup): bor
     design();
 }
 
-/** [lld] A native path needs no emitted statements only when every entry through success has no actions, samples or changes and the transfer changes nothing. */
-export function silentTransfer(cleanup: Cleanup, departure: Departure): boolean {
+/** [lld] A native path needs no emitted statements only when every entry through success has no actions outside open finalizers, samples or changes and the transfer changes nothing. */
+export function silentTransfer(cleanup: Cleanup, departure: Departure, limits: Uint32Vector | null): boolean {
     design();
 }
 
 /** [lld] Local and impossible outcomes need no transfer code. For Path use the complete projected chain. */
-export function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
+export function silent(cleanup: Cleanup, signal: Outcome | null, limits: Uint32Vector | null): boolean {
     design();
 }
 
@@ -33,5 +34,15 @@ export function matches(left: Context, right: Context): boolean {
 
 /** [lld] An immediate installation has one unconditional Install of this entry, with no sample, changes, successor work or failure edge. This is the same decision at Store and when a JS finally carries several waiting contexts. */
 export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
+    design();
+}
+
+/** [lld] Compare the stamped point including node family and phase. */
+export function samePoint(left: Point, right: Point): boolean {
+    design();
+}
+
+/** [lld] Follow explicit success references. A native finally handles only the ordered suffix open in this lexical frame. Null limits admit only NoWork. */
+export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
     design();
 }

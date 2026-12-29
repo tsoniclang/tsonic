@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { PairIndex } from "@base/identity/pair-index";
@@ -36,6 +37,8 @@ export class Frame {
     readonly homes: Homes;
     /** [lld] Exact active waiting and closing case, saved across nested regions. */
     context: Context;
+    /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. */
+    limits: Uint32Vector;
     labels: PairIndex;
     /** [lld] Native booleans indexed by scope and flag. */
     guards: PairIndex;
@@ -48,7 +51,7 @@ export class Frame {
     executor: Id<Binding> | null;
 
     /** [lld] Enter an empty native block with the prepared homes and a stack of snapshots for nested cleanup entries. */
-    constructor(link: mut<Link>, homes: owned<Homes>) {
+    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>) {
         design();
     }
 
