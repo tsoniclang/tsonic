@@ -6,7 +6,7 @@ function* cases(every) {
     let number = 0;
     for (const { source, rows } of sources(100, every, true)) {
         const calls = rows.flatMap(({ call }) => [false, true].map(way => ({ call, with: [way] })));
-        yield { name: "given away " + number++, source, calls, inspect(results) {
+        yield { name: "given away " + number++, source, boundary: true, calls, inspect(results) {
             for (const [index, result] of results.entries()) {
                 const name = rows[Math.floor(index / 2)].name;
                 assert.ok(releasedOnce(result.gives), `${name} / ${calls[index].with}: ${JSON.stringify(result)}`);

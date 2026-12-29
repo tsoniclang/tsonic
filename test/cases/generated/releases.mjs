@@ -1,4 +1,4 @@
-import { counterLog, items, owner, releaseOrder, startLog } from "../../support/owners.mjs";
+import { items, owner, releaseOrder } from "../../support/owners.mjs";
 import assert from "node:assert/strict";
 import { runSet } from "./run.mjs";
 
@@ -17,30 +17,34 @@ function start(): Sequence<int32> { return started(pending()); }`,
 export const sequences = {
     modules: { boundary: true },
     source: `import { started } from "./boundary";
-function* pending(log: owned<Logs | null>, id: owned<int32>, bad: owned<boolean>): Sequence<int32> {
+function* pending(observe: owned<boolean>, id: owned<int32>, bad: owned<boolean>): Sequence<int32> {
     try { yield 0; } finally {
-        if (log !== null) note(log, id);
+        if (observe) record(id);
         if (bad) throw new Error(\`\${id}\`);
     }
 }
-function fail(id: int32): Sequence<int32> { return started(pending(null, id, true)); }
+function fail(id: int32): Sequence<int32> { return started(pending(false, id, true)); }
 class Wait {
     items: Sequence<int32>;
-    constructor(log: owned<Logs>, id: int32, bad: boolean) { this.items = started(pending(move(log), id, bad)); }
+    constructor(id: int32, bad: boolean) { this.items = started(pending(true, id, bad)); }
 }`,
 };
 
 // Hook logs at entry and can fail during local release. Wait logs and can fail during field release.
 export function base(fixture) {
     return `${fixture.source}
-${counterLog()}
+import { record, notes } from "./boundary";
 ${items}
 ${owner}
-function note(log: Logs, id: int32): void { recordCount(log.value.n, countOf(log.value.n) * 31 + id); }
+function trace(): int32 {
+    let value: int32 = 0;
+    for (const id of notes()) value = value * 31 + id;
+    return value;
+}
 class Hook {
-    log: Logs; id: int32; bad: boolean;
-    constructor(log: owned<Logs>, id: int32, bad: boolean) { this.log = move(log); this.id = id; this.bad = bad; }
-    @drop end(this: mut<Hook>): void { note(this.log, this.id); if (this.bad) { const failure = fail(this.id); } }
+    id: int32; bad: boolean;
+    constructor(id: int32, bad: boolean) { this.id = id; this.bad = bad; }
+    @drop end(this: mut<Hook>): void { record(this.id); if (this.bad) { const failure = fail(this.id); } }
 }
 `;
 }
@@ -93,28 +97,28 @@ class Programs {
     leaf(name) {
         return { text: name, value: () => {
             const row = { id: this.count += 1, bad: this.below(3) !== 0 };
-            return { text: `new ${name}(log.clone(), ${row.id}, ${row.bad})`, order: [row] };
+            return { text: `new ${name}(${row.id}, ${row.bad})`, order: [row] };
         } };
     }
 
     // A class with two fields, and perhaps with a cleanup method that runs before they are released.
     owner(depth, hooked) {
         const [first, second] = [this.type(depth - 1), this.type(this.below(depth))], name = `Owner${this.lines.length}`;
-        const own = hooked ? "log: owned<Logs>, id: int32, bad: boolean, " : "";
-        this.lines.push(`class ${name} { ${hooked ? "log: Logs; id: int32; bad: boolean; " : ""}a: ${first.text}; b: ${second.text}; `
-            + `constructor(${own}a: owned<${first.text}>, b: owned<${second.text}>) { ${hooked ? "this.log = move(log); this.id = id; this.bad = bad; " : ""}this.a = move(a); this.b = move(b); } `
-            + (hooked ? `@drop end(this: mut<${name}>): void { note(this.log, this.id); if (this.bad) { const failure = fail(this.id); } } ` : "") + "}");
+        const own = hooked ? "id: int32, bad: boolean, " : "";
+        this.lines.push(`class ${name} { ${hooked ? "id: int32; bad: boolean; " : ""}a: ${first.text}; b: ${second.text}; `
+            + `constructor(${own}a: owned<${first.text}>, b: owned<${second.text}>) { ${hooked ? "this.id = id; this.bad = bad; " : ""}this.a = move(a); this.b = move(b); } `
+            + (hooked ? `@drop end(this: mut<${name}>): void { record(this.id); if (this.bad) { const failure = fail(this.id); } } ` : "") + "}");
         return { text: name, value: () => {
             const row = { id: this.count += hooked ? 1 : 0, bad: this.below(2) === 0 }, [a, b] = [first.value(), second.value()];
-            const start = hooked ? `log.clone(), ${row.id}, ${row.bad}, ` : "";
+            const start = hooked ? `${row.id}, ${row.bad}, ` : "";
             return { text: `new ${name}(${start}${a.text}, ${b.text})`, order: [...hooked ? [row] : [], ...b.order, ...a.order] };
         } };
     }
 
     map(type, rows) {
         const name = `map${this.lines.length}`, sets = rows.map(row => `result.push(${row});`).join(" ");
-        this.lines.push(`function ${name}(log: Logs): Items<${type}> { let result = new Items<${type}>(); ${sets} return move(result); }`);
-        return `${name}(log)`;
+        this.lines.push(`function ${name}(): Items<${type}> { let result = new Items<${type}>(); ${sets} return move(result); }`);
+        return `${name}()`;
     }
 
     // What the function does to its input, and what is released by it and afterwards.
@@ -144,14 +148,13 @@ function released(seed, fixture) {
         `function over(x: ${passed}<${input}>${parameter}): void { change(${more === null ? "move(x)" : "x"}${forward}); }`];
     const call = `${further ? "over" : "change"}(${more === null ? "move(value)" : "value"}${argument});`;
     const run = `export function run(): string {
-    ${startLog()}
     let text = "";
     try {
         let value: ${input} = ${start};
         try { const owner = ${owner.text}; ${call} } catch (e) { text = \`\${text}\${e.message};\`; }
-        note(log, 0);
+        record(0);
     } catch (e) { text = \`\${text}\${e.message};\`; }
-    return \`\${text}\${countOf(log.value.n)}\`;
+    return \`\${text}\${trace()}\`;
 }`;
     const inner = [...now, ...owner.order], errors = [error(inner), error(later)].filter(id => id !== null).map(id => `${id};`).join("");
     return { text: [base(fixture), ...programs.lines, ...lines, run].join("\n"), expected: errors + hash([...inner, { id: 0 }, ...later]),
@@ -164,7 +167,7 @@ export async function compareReleases(compiler, size, options, fixture = sequenc
         for (let seed = 1; seed <= size; seed += 1) {
             const { text, expected, several: more } = released(seed, fixture);
             if (more) several += 1;
-            yield { name: "nested " + seed, source: text, ...fixture.modules, calls: [{ call: "run", gives: expected }] };
+            yield { name: "nested " + seed, source: text, ...fixture.modules, boundary: true, calls: [{ call: "run", gives: expected }] };
         }
     }
     const { counts } = await runSet(compiler, programs(), options);

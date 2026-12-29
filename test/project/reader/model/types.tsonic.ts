@@ -13,7 +13,7 @@ export class TypeReference implements Copy {
     }
 }
 
-export type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | UnrecognizedType;
+export type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
 
 @reference
 export class BasicType {
@@ -92,7 +92,7 @@ export class ClassType {
 }
 
 @reference
-class UnrecognizedType {
+class LaterType {
     private constructor() {}
 }
 

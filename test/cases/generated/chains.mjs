@@ -1,4 +1,4 @@
-import { releaseOrder, startLog } from "../../support/owners.mjs";
+import { releaseOrder } from "../../support/owners.mjs";
 import assert from "node:assert/strict";
 import { random } from "./random.mjs";
 import { base, error, hash, sequences } from "./releases.mjs";
@@ -35,10 +35,9 @@ function map1(a: owned<Node>): Items<Node> { let result = new Items<Node>(); res
 function map2(a: owned<Node>, b: owned<Node>): Items<Node> { let result = map1(move(a)); result.push(move(b)); return move(result); }
 ${body}`;
 }
-const caught = make => `${startLog()}
-    let text = "";
+const caught = make => `let text = "";
     try { ${make} } catch (e) { text = e.message; }
-    return \`\${text} \${countOf(log.value.n)}\`;`;
+    return \`\${text} \${trace()}\`;`;
 const expected = order => `${error(order) ?? ""} ${hash(order)}`;
 
 // The fields are released from the last to the first. So the hook runs before the rest of the chain, or after it.
@@ -49,18 +48,18 @@ export const chains = Object.entries(ways).flatMap(([name, { type }]) => [true, 
 function chain({ name, outside, title }, fixture, links) {
     const fields = outside ? [name, "hook"] : ["hook", name], { make } = ways[name];
     const count = links ?? (name === "next" ? 1_000_000 : 200_000), places = [count / 2, count / 4];
-    const node = (id, bad, inside) => `new Node(${fields.map(field => field === "hook" ? `new Hook(log.clone(), ${id}, ${bad})` : make(inside)).join(", ")})`;
+    const node = (id, bad, inside) => `new Node(${fields.map(field => field === "hook" ? `new Hook(${id}, ${bad})` : make(inside)).join(", ")})`;
     const source = program(fixture, fields, `
-function build(log: Logs, bad: boolean): void {
+function build(bad: boolean): void {
     let node = ${node(1, false, [])};
     for (let id = 2; id <= ${count}; id += 1) node = ${node("id", `bad && (id === ${places[0]} || id === ${places[1]})`, ["move(node)"])};
 }
-function released(bad: boolean): string { ${caught("build(log, bad);")} }
+function released(bad: boolean): string { ${caught("build(bad);")} }
 export function run(): string { return \`\${released(false)};\${released(true)}\`; }`);
     const order = Array.from({ length: count }, (_, at) => ({ id: at + 1, bad: places.includes(at + 1) }));
     if (fields[1] === "hook") order.reverse();
     const gives = `${expected(order.map(row => ({ ...row, bad: false })))};${expected(order)}`;
-    return { name: title, source, ...fixture.modules, calls: [{ call: "run", gives }] };
+    return { name: title, source, ...fixture.modules, boundary: true, calls: [{ call: "run", gives }] };
 }
 
 // An interpreter of the emitted program can ask for fewer links: a multiple of four.
@@ -79,7 +78,7 @@ function tree(r, fields, depth, ids) {
     for (const name of fields) {
         if (name === "wait" || name === "hook") {
             const row = { id: ids.next += 1, bad: r.chance(20) }, there = name === "hook" || r.chance(40);
-            texts.push(there ? `new ${name === "hook" ? "Hook" : "Wait"}(log.clone(), ${row.id}, ${row.bad})` : "null");
+            texts.push(there ? `new ${name === "hook" ? "Hook" : "Wait"}(${row.id}, ${row.bad})` : "null");
             order.unshift(...there ? [row] : []);
             continue;
         }
@@ -104,7 +103,7 @@ export async function compareTrees(compiler, size, options, fixture = sequences)
         const text = program(fixture, fields, rows.map((row, at) => `function run${at}(): string { ${caught(`const node = ${row.text};`)} }`).join("\n")
             + `\nexport function run(): string { return \`${rows.map((_, at) => `\${run${at}()}`).join(";")}\`; }`);
         const gives = rows.map(row => expected(row.order)).join(";");
-        cases.push({ name: "tree " + seed, source: text, ...fixture.modules, calls: [{ call: "run", gives }] });
+        cases.push({ name: "tree " + seed, source: text, ...fixture.modules, boundary: true, calls: [{ call: "run", gives }] });
     }
     if (size >= 24) assert.ok(several > 40, `${several} values with several errors`);
     const { counts } = await runSet(compiler, cases, options);

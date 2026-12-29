@@ -1,7 +1,7 @@
 import { reference } from "lang:classes";
 import type { TypeReference } from "./types";
 
-export type ExpressionAst = InputRead | FieldRead | WrittenValue | OperationAst | UnrecognizedExpression;
+export type ExpressionAst = InputRead | FieldRead | WrittenValue | OperationAst | LaterExpression;
 
 @reference
 export class InputRead {
@@ -52,6 +52,6 @@ export class OperationAst {
 }
 
 @reference
-class UnrecognizedExpression {
+class LaterExpression {
     private constructor() {}
 }

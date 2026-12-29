@@ -18,7 +18,7 @@ export async function checkConditions(compiler, [group, sources, minimum], optio
         let position = 0;
         for (const { name: label, duty } of sources) {
             const name = `${group} ${position++} / ${label}`;
-            const checked = prepare(compiler, duty);
+            const checked = prepare(compiler, duty, false, true);
             if (!checked.program) assert.ok(checked.outcome.refused?.length, name);
             yield { name, checked, refused: !checked.program, calls: [{ call: "run", gives: 0 }] };
         }
