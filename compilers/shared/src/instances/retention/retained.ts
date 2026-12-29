@@ -7,7 +7,13 @@ import type { Target } from "../../core/operations/call.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { type Child, type Pause, type OpenScalar, type OpenQuotation, type Structure } from "../../core/bodies/links.js";
+import {
+    type Child,
+    type Pause,
+    type OpenScalar,
+    type OpenQuotation,
+    type Structure,
+} from "../../core/bodies/links.js";
 import {
     BindingRef,
     BodyStamp,
@@ -17,7 +23,15 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../core/bodies/structure.js";
-import { Coalesce, Conditional, Construct, FieldGroup, Read, ShortCircuit, Start } from "../../core/bodies/expressions.js";
+import {
+    Coalesce,
+    Conditional,
+    Construct,
+    FieldGroup,
+    Read,
+    ShortCircuit,
+    Start,
+} from "../../core/bodies/expressions.js";
 import {
     Branch,
     Choose,

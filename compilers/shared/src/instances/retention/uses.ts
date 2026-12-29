@@ -58,7 +58,14 @@ import { ClosureKey } from "../../core/storage/key.js";
 import { rootScope } from "../../core/storage/marks.js";
 import type { Operation, OperationRow } from "../../core/operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../../core/operations/parts.js";
-import { ElementStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../../core/storage/place.js";
+import {
+    ElementStep,
+    type Operand,
+    type PlaceId,
+    SharedStep,
+    type Step,
+    type Taken,
+} from "../../core/storage/place.js";
 import type { Run, BodyPool } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
