@@ -72,6 +72,9 @@ import { type Context, Requests } from "./cycles.js";
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
     private numbers: PairIndex;
+    private hostNumbers: PairIndex;
+    private hostInstances: PairIndex;
+    private extra: uint32;
     launches: IdList<KernelLaunch>;
     hosts: IdList<KernelInstance>;
     devices: IdList<KernelInstance>;
@@ -81,6 +84,43 @@ export class SelectedKernels {
         this.hosts = new IdList<KernelInstance>();
         this.devices = new IdList<KernelInstance>();
         this.numbers = new PairIndex();
+        this.hostNumbers = new PairIndex();
+        this.hostInstances = new PairIndex();
+        this.extra = 0;
+    }
+
+    includeHost(this: mut<SelectedKernels>, index: uint32, body: uint32, bodyCount: uint32): void {
+        if (this.includesHost(index)) {
+            return;
+        }
+        let number = body;
+        if (this.hostInstance(body) !== null) {
+            number = bodyCount + this.extra;
+            this.extra += 1;
+        }
+        this.hostNumbers.insert(index, 0, number);
+        this.hostInstances.insert(number, 0, index);
+        this.hosts.append(new Id<KernelInstance>(index));
+    }
+
+    includesHost(index: uint32): boolean {
+        return this.hostNumbers.lookup(index, 0) !== null;
+    }
+
+    additionalHosts(): uint32 {
+        return this.extra;
+    }
+
+    hostNumber(index: uint32): uint32 {
+        const number = this.hostNumbers.lookup(index, 0);
+        if (number === null) {
+            throw new Error("Kernel host instance was not selected");
+        }
+        return number;
+    }
+
+    hostInstance(number: uint32): uint32 | null {
+        return this.hostInstances.lookup(number, 0);
     }
 
     includeDevice(this: mut<SelectedKernels>, index: uint32): void {
@@ -162,13 +202,11 @@ class Index {
     private keys: PairIndex;
     private seen: PairIndex;
     private byBody: PairIndex;
-    private hosts: PairIndex;
 
     constructor() {
         this.keys = new PairIndex();
         this.seen = new PairIndex();
         this.byBody = new PairIndex();
-        this.hosts = new PairIndex();
     }
 
     position(this: mut<Index>, id: Subject, role: Role, at: UseSite): uint32 {
@@ -184,12 +222,6 @@ class Index {
     }
     selected(body: uint32): boolean {
         return this.byBody.lookup(body, 0) !== null;
-    }
-    host(this: mut<Index>, index: uint32): boolean {
-        return this.hosts.insert(index, 0, 0) === null;
-    }
-    included(index: uint32): boolean {
-        return this.hosts.lookup(index, 0) !== null;
     }
 }
 
@@ -690,12 +722,6 @@ export class Discovery {
         }
     }
 
-    private host(this: mut<Discovery>, selected: mut<SelectedKernels>, i: uint32): void {
-        if (this.index.host(i)) {
-            selected.hosts.append(new Id<KernelInstance>(i));
-        }
-    }
-
     private deviceBody(
         this: mut<Discovery>,
         context: Context,
@@ -751,7 +777,7 @@ export class Discovery {
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.hosts); i += 1) {
             const instance: borrow<KernelInstance> = rowAt(context.program.kernels.hosts, i);
             if (instance.bindings === 0 && this.index.selected(instance.body)) {
-                this.host(selected, i);
+                selected.includeHost(i, instance.body, context.bodies.count);
             }
         }
         for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
@@ -760,12 +786,14 @@ export class Discovery {
                 selected.hosts.at(i).position,
             );
             for (let j: uint32 = 0; j < instance.calls.count(); j += 1) {
-                this.host(selected, instance.calls.valueAt(j));
+                const callee = instance.calls.valueAt(j);
+                const body = rowAt(context.program.kernels.hosts, callee).body;
+                selected.includeHost(callee, body, context.bodies.count);
             }
         }
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.launches); i += 1) {
             const launch: borrow<KernelLaunch> = rowAt(context.program.kernels.launches, i);
-            if (!this.index.included(launch.host)) {
+            if (!selected.includesHost(launch.host)) {
                 continue;
             }
             const number = rowAt(context.program.kernels.hosts, launch.host).body;
