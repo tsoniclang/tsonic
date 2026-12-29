@@ -62,3 +62,18 @@ test("indexed access consumes its own selector copy and the result of its implic
     assert.equal(points.indexed(3), false, "a mutating list operation in place of length");
     assert.equal(points.indexed(4), false, "copy owned by the wrong occurrence");
 });
+
+test("a saved decision comes from its own observation and the controlling statement's installation", () => {
+    assert.equal(points.decisionInput(0), true);
+    assert.equal(points.decisionInput(1), false, "copy from another input");
+    assert.equal(points.decisionInput(2), false, "missing installation");
+    assert.equal(points.decisionInput(3), false, "installed by a different statement");
+});
+
+test("a retained left operand names the result of the copy at its observation", () => {
+    assert.equal(points.oldValue(0), true);
+    assert.equal(points.oldValue(1), false, "different result binding");
+    assert.equal(points.oldValue(2), false, "not the observation");
+    assert.equal(points.oldValue(3), false, "use did not read the source");
+    assert.equal(points.oldValue(4), false, "source binding instead of the saved value");
+});
