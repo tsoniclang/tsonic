@@ -4,13 +4,14 @@ import { Inputs } from "../reader/packages/record";
 
 export class ProjectFiles {
     readonly files: string[];
-    readonly edges: string;
+    readonly edges: string[];
+    readonly folder: string | null;
     readonly evaluation: string;
-    constructor(files: owned<string[]>, edges: string, evaluation: string) {
+    constructor(files: owned<string[]>, edges: owned<string[]>, evaluation: string, folder: string | null) {
         design();
     }
 
-    describe(project: string, inputs: string[]): string {
+    describe(project: string, inputs: string[], sources: Set<string>): string {
         design();
     }
 }
@@ -38,7 +39,15 @@ export class Providers {
         design();
     }
 
-    source(this: mut<Providers>, path: string): void {
+    packageRoot(path: string): string {
+        design();
+    }
+
+    requireProject(path: string): void {
+        design();
+    }
+
+    source(this: mut<Providers>, folder: string, path: string): void {
         design();
     }
 }
