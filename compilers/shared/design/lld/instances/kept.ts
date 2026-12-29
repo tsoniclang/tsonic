@@ -20,6 +20,16 @@ export class Kept {
         design();
     }
 
+    /** [lld] Record the selected edge of an omitted fork on its enclosing list, even if neither arm emits a row. */
+    choose(this: mut<Kept>, id: OperationId, list: uint32, yes: boolean): void {
+        design();
+    }
+
+    /** [lld] The final round's selected edge. Null means no decision here, including an unvisited fork. */
+    chosen(id: OperationId): boolean | null {
+        design();
+    }
+
     has(id: OperationId): boolean {
         design();
     }
@@ -44,6 +54,7 @@ export class Kept {
         design();
     }
 
+    /** [lld] Undo decisions owned by the discarded lists as well as marks. Keep the outer round intact. */
     rewind(this: mut<Kept>, first: uint32): void {
         design();
     }
@@ -55,10 +66,12 @@ export class Kept {
         design();
     }
 
+    /** [lld] Retain the absence of a handler on the dropped owner and transfer nested decisions with its contents. */
     unwrap(this: mut<Kept>, id: OperationId, list: uint32): void {
         design();
     }
 
+    /** [lld] Project path positions with the same widths as the links. No verification is inherited. */
     project(ways: Ways, into: mut<Ways>): void {
         design();
     }

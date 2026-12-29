@@ -10,7 +10,6 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -18,7 +17,7 @@ import { type borrow, type mut, type owned, type uint32 } from "../../platform/c
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Demand } from "../applications/demand.js";
-import { type Source } from "../applications/translation.js";
+import { type BodyOutput, type Source } from "../applications/translation.js";
 
 // Keep the selections made during the actual publication of a body and its arrows.
 export class ObservedBody {
@@ -93,12 +92,13 @@ export class Sources {
         design();
     }
 
+    /** [lld] A hit reuses typed input only. Both paths pass output to define for fresh bodies and local ids. */
     translate(
         this: mut<Sources>,
         headers: mut<Headers>,
         demand: mut<Demand>,
         id: DeclarationId,
-        output: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         design();

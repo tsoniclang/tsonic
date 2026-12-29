@@ -5,6 +5,7 @@
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Projected } from "./pending.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Table } from "../../base/identity/table.js";
@@ -37,7 +38,11 @@ export class Shared {
 }
 
 export class Expansion {
-    constructor(template: Template, shared: Shared, site: Span) {
+    /**
+     * [lld] Borrow the project source for the duration of this expansion, including a reach-only trial.
+     * Never copy or reset the counter in a nested request or when a trial fails.
+     */
+    constructor(template: Template, shared: Shared, site: Span, stamps: mut<BodyStamps>) {
         design();
     }
 
@@ -45,6 +50,7 @@ export class Expansion {
         design();
     }
 
+    /** [lld] Select the surviving part with the same project stamps before demanding layouts and witnesses. */
     reach(
         this: mut<Expansion>,
         headers: mut<Headers>,
@@ -55,6 +61,13 @@ export class Expansion {
         design();
     }
 
+    /**
+     * [lld] After supplying constants and evidence, begin the map separately for the principal body and each
+     * reached closure. Pass part.code(i) and the same stamp source to substitute each time, even for an identity
+     * type map. Keep the callee's origins, return and pause destinations in that body. The caller keeps its
+     * handoff and surrounding destinations. A native inline hint creates no copy. Repeating this build creates
+     * disjoint local identities even when the same template, types and origins are chosen.
+     */
     build(
         this: mut<Expansion>,
         headers: mut<Headers>,
