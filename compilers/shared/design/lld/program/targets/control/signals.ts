@@ -48,7 +48,7 @@ export class SignalOwners {
      * point starts the body and cannot also signal normal resumption.
      * Resume an offer in the body before completing its traversal round.
      * Refuse ambiguous owners and observable work on ProofOnly.
-     * Before resolving a scope exit, refuse a private loan with actions
+     * Before resolving a scope exit, refuse a private loan or move with actions
      * or flag changes of its own. Use the same Actions and Flags that
      * supply the selected continuation.
      */
@@ -156,7 +156,9 @@ export function roundEntry(code: Verified, loop: Loop<Child>): Point {
  * A separate lexical fallthrough keeps its own signal. Reject two
  * different empty continuations for the same incoming route.
  * A Next or First entering a private preparation follows the normal
- * completion of the loan in the arriving context. Require a unique
+ * completion of the loan or move in the arriving context. A cursor
+ * projects its present item this way before Deliver for both a borrowed
+ * and an owned value. Never restart the source acquisition. Require a unique
  * effect-free continuation. A preparation that cannot complete and has
  * no start belongs to the attempted operation in the same occurrence.
  * Enter its first following semantic phase, without inventing a completion.
