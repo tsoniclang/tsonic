@@ -1,11 +1,53 @@
 # Read-only compiler interface for programs
 
-Proposed V1 contract for the [shared entry functions](../../src/index.ts).
+V1 contract for the [shared entry functions](../../src/index.ts).
 The first client is the [design comparison](../../../../tools/design/src/compare.mjs).
 The same functions and rows ship with each JavaScript, C#, Rust and Mojo
 compiler package. The native entry calls the shared implementation directly.
 An editor, a build tool and the design comparison get the same information.
 No package identity, privileged lookup or writer-specific language rule is involved.
+
+## Using a package
+
+Each package root exports shared entry functions. Use one of the
+following imports for the compiler you install. An import of the
+development bootstrap is never necessary.
+
+| Compiler | Import |
+| --- | --- |
+| JavaScript | `import * as c from "@tsonic/javascript"` |
+| C# | `import * as c from "@tsonic/csharp"` |
+| Rust | `import * as c from "@tsonic/rust"` |
+| Mojo | `import * as c from "@tsonic/mojo"` |
+
+For example, save `export function one(): int32 { return 1; }` in
+`example.ts`. This client checks it, lists findings and prints the type
+of the first typed expression. In the JavaScript binding a successful
+read carries `value`, and a sequence is a read-only iterable.
+
+```js
+import { readFileSync } from "node:fs";
+import * as c from "@tsonic/javascript";
+const p = c.createProject(false);
+c.limitSource(p, 10, 1000000, 100000, 100);
+c.limitAnalysis(p, 128, 10000000, 1000);
+c.limitEvaluation(p, 10000, 128, 100000);
+c.beginAutoImports(p, "app", "tsonic.json", 0, 8);
+c.useAmbient(p, "app", "lang:all", "tsonic.json", 0, 8);
+c.addModule(p, "app", "example.ts", readFileSync("example.ts"));
+c.addRoot(p, "app", "example.ts");
+const v = c.inspectProject(p);
+for (const f of c.findings(v)) console.log(f.site.line + 1, f.message);
+const file = c.files(v).find(id => c.fileInfo(v, id).value.module === "example.ts");
+const nodes = [c.rootNode(v, file).value];
+for (const node of nodes) {
+    const context = c.contexts(v, node).value?.[0];
+    const type = context && c.expressionType(v, node, context).value;
+    if (type) { console.log(c.printType(v, type).value); break; }
+    for (const child of c.children(v, node).value) nodes.push(child.node);
+}
+```
+
 
 ## Ownership and availability
 
@@ -20,7 +62,11 @@ A file query runs the ordinary source reader, scanner and parser once and
 answers syntax questions without imports. A project query takes the same
 route as [checkProject](../../src/project/check.ts) and returns the same
 diagnostics, input issue or limit, even if no checked program can be made.
-A project check never executes a produced program. It retains the existing
+For incremental discovery use `createInspectionProject(application)`
+before the first discovery request so the scanner can retain tokens.
+A single submission may use `createProject` and `inspectProject` directly.
+If discovery already scanned a file without retention, its tokens are
+unavailable. Do not scan the file twice. A project check never executes a produced program. It retains the existing
 rules and limits for mandatory compiler evaluation. Inspection grants no
 additional file access. A source that was never admitted has no syntax.
 
@@ -33,8 +79,7 @@ overload. No query reruns a compiler stage or changes the reported outcome.
 
 ## Signatures
 
-These are the proposed public signatures. Add corresponding LLD contracts
-before implementation. Each capitalized identity is an opaque typed handle
+These are the public signatures. Each capitalized identity is an opaque typed handle
 scoped to the inspection. Handles contain the owner identity and an existing
 row reference. A file-local node retains its file identity. Hosts validate
 kind, owner and bounds before access. A foreign or expired handle and an
@@ -169,5 +214,12 @@ query. An expression with no completed typing has no type answer.
   Run the design comparison through this surface on all declarations,
   imports, exports and retained steps. Keep its mismatched-contract,
   missing-file and changed-body refusals. Remove its superseded parser
-  path only after parity is demonstrated. Measure ordinary check time and
-  retained memory with and without inspection.
+  path only after parity is demonstrated.
+- In an ordinary check retain zero token rows, syntax trees or typed
+  bodies for inspection. Measure ordinary check wall time and peak
+  resident memory on the same compiler sources, Node version, machine
+  and limits, before and after the change. Alternate the two builds
+  in seven fresh-process pairs after warmup. Neither median may grow
+  by more than 2%. If repeated measurements of the unchanged build
+  vary by more than 2% at the median, report an inconclusive measurement
+  and repeat under controlled load. Record both medians and the input.

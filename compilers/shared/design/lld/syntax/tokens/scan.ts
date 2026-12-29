@@ -4,6 +4,7 @@
  * Excludes: grammar recovery
  */
 
+import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { type Terminal } from "./terminals.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -49,7 +50,20 @@ export function identifierText(name: SourceText): boolean {
     design();
 }
 
+export class Lexeme implements ImplicitlyCopyable {
+    readonly kind: string;
+    readonly span: Span;
+    readonly lineBefore: boolean;
+    constructor(kind: string, span: Span, lineBefore: boolean) {
+        design();
+    }
+}
+
 export class Scanner {
+    lexemes: List<Lexeme> | null;
+    finishTokens(this: mut<Scanner>): List<Lexeme> | null {
+        design();
+    }
     braces: uint32;
 
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {

@@ -3,6 +3,7 @@
  * Excludes: Choosing the group
  */
 
+import type { Sources } from "../templates/sources.js";
 import { design } from "../../design.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
@@ -22,6 +23,8 @@ import { Demand } from "../applications/demand.js";
 import { ProgramRows } from "../rows/program.js";
 
 export class Bodies {
+    observe(this: mut<Bodies>): void { design(); }
+    intoSources(this: owned<Bodies>): Sources { design(); }
     constructor() {
         design();
     }

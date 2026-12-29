@@ -10,13 +10,17 @@ import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type mut, type owned } from "../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Demand } from "../applications/demand.js";
 import { type Source } from "../applications/translation.js";
 
 export class Sources {
+    // Only final translations outside the working cache. Never a new source for compilation.
+    retired: Arena<Source> | null;
+    retainedCount(): uint32 { design(); }
+    retained(index: uint32): borrow<Source, this> { design(); }
     saving: boolean;
     applied: boolean;
     settled: boolean;
