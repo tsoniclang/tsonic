@@ -65,7 +65,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Evaluate the destination once. Bind Update.saved to the old observation before completing old and starting right, preserving the named value across a suspension or mutation. For null, use the old operand directly or name it before a native prefix. Compute at the supplied point before replacement. */
+/** [lld] Evaluate the destination once. Bind Update.saved to the old observation before completing old and starting right, preserving the named value across a suspension or mutation. For null, use the old operand directly or name it before a native prefix. Compute at the supplied point before replacement. Report the supplied numeric operator label at a failing check. */
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }

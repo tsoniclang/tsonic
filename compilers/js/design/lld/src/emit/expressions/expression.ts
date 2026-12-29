@@ -78,7 +78,7 @@ export function writeCast(
     design();
 }
 
-/** [lld] Observe the left operand before the optional right. Use the closed operator, width, policy and check. Protect only the checked operation after its operands have been evaluated. */
+/** [lld] Observe the left operand before the optional right. Use the closed operator, width, policy and check. Report the supplied numeric operator label at a failing check. Protect only the checked operation after its operands have been evaluated. */
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
     design();
 }
