@@ -298,8 +298,7 @@ export function hooked(
     value: ExpressionId,
     loop: ExpressionId | null,
 ): ExpressionId {
-    const binding = link.instance(hook);
-    const callee = reference(link.tree, binding);
+    const method = link.names.methods.name(hook);
     let inputs = new IdList<Expression>();
     if (link.layout.looped(link.layout.bodies.instance(hook))) {
         if (loop === null) {
@@ -307,6 +306,12 @@ export function hooked(
         }
         inputs.append(loop);
     }
+    if (method !== null) {
+        const receiverMethod = member(link.tree, value, method);
+        return invoke(link.tree, receiverMethod, inputs);
+    }
+    const binding = link.instance(hook);
+    const callee = reference(link.tree, binding);
     inputs.append(value);
     return invoke(link.tree, callee, inputs);
 }

@@ -13,9 +13,12 @@ export function closeUnopened(reading: Reading, frame: mut<Frame>, initial: Susp
 
 export function closePaused(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     const outer = frame.context;
+    const previous = frame.outstanding;
+    frame.outstanding = active.outstanding;
     frame.context = active.context;
     const event = eventAt(reading.body, wait.point);
     const edges = outcomesAt(event, active.context);
     follow(reading, frame, edges.closed);
     frame.context = outer;
+    frame.outstanding = previous;
 }

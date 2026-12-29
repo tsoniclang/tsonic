@@ -1,3 +1,6 @@
+import { Raise, Assign, If, Evaluate } from "../../tree/statement.js";
+import { receiver, type Expression } from "../../tree/expression.js";
+import { member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { Deref, type Guard, BoundCheck, Location, type Change } from "@program/targets/control/events";
 import { runtimeTakefrom, runtimeDetachafter } from "../../runtime/catalog.js";
@@ -11,12 +14,9 @@ import type { InstanceKey } from "@core/storage/key";
 import type { ConstantId } from "@core/storage/constant";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { EndRange, EndOffer, ReleaseStorage, type End } from "@program/targets/control/cleanup";
-import type { Expression } from "../../tree/expression.js";
-import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { operatorNot } from "../../tree/operator.js";
 import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
-import { method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { eventAt } from "../frame/events.js";
 import { ending, hooked } from "../releases/ending.js";
 import { movedOut } from "../slots/moved.js";
@@ -67,6 +67,27 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
         return;
     }
     const root = end.value.root;
+    const outstanding = frame.outstanding;
+    if (
+        outstanding !== null &&
+        is<BindingRef>(root) &&
+        root.position === outstanding.position &&
+        rowCount(end.value.path) === 0
+    ) {
+        // _closechain took Head.inner before calling the parent step.
+        if (frame.link.layout.releasing.throws(end.type)) {
+            const self = frame.link.tree.expressions.add(receiver);
+            const base = member(frame.link.tree, self, "base");
+            const head = member(frame.link.tree, base, "head");
+            const error = member(frame.link.tree, head, "failure");
+            frame.begin();
+            const cause = method0(frame.link.tree, error, "take");
+            frame.statement(new Raise(cause));
+            const raise = frame.end();
+            frame.statement(new If(error, raise, null));
+        }
+        return;
+    }
     const prepared = frame.installPlace;
     const pointer = frame.installPointer;
     const replacing =

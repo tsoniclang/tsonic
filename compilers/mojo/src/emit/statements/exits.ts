@@ -131,7 +131,9 @@ export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, v
         if (transfer !== null && is<Path>(transfer)) {
             const payload = transfer.transfer.pending.payload;
             if (payload !== null && value !== null) {
-                frame.bind(payload, value);
+                const direct = rowCount(event.changes) === 0 && passThrough(reading, transfer.transfer);
+                const held = direct ? value : frame.temporary(value, !transfer.transfer.pending.mode.owned());
+                frame.bind(payload, held);
             }
             applyChanges(frame, event.changes);
             depart(reading, frame, transfer.transfer);

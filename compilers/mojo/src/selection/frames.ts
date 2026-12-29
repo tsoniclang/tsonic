@@ -84,7 +84,7 @@ export class FrameNames {
             this.positions.replace(number, rowCount(this.rows));
             for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
                 const binding = rowAt(body.bindings, j);
-                if (!binding.storage.suspended) {
+                if (!binding.storage.suspended || suppliedAtStep(body, j)) {
                     continue;
                 }
                 const index = this.origins.index(number, false);
@@ -187,4 +187,14 @@ export class FrameNames {
 
 export function needsFrame(body: SelectedBody): boolean {
     return is<SequenceBody>(body.form) || is<AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
+}
+
+// The executor and environment already arrive as native arguments.
+function suppliedAtStep(body: SelectedBody, position: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(body.signature.implicit); i += 1) {
+        if (rowAt(body.signature.implicit, i).binding.position === position) {
+            return true;
+        }
+    }
+    return false;
 }

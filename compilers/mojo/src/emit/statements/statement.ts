@@ -1,3 +1,7 @@
+import type { Invocation } from "@program/targets/control/bodies";
+import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
+import { applyChanges } from "../cleanup/ends.js";
+import { follow, checkAt, complete, leaving } from "./exits.js";
 import { writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
 import { atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
@@ -17,7 +21,6 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { constantOperand } from "../values/constant.js";
 import { type ExpressionId, invoke1, integer, binary, unary, truth } from "../frame/expression.js";
 import { intrinsicLen } from "../../tree/intrinsic.js";
-import { Read, Literal } from "@core/bodies/expressions";
 import type { Reading } from "../frame/source.js";
 import {
     type StatementKind,
@@ -64,7 +67,6 @@ import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { enterScope, finishScope } from "../cleanup/entries.js";
 import { save, projectField } from "../expressions/places.js";
 import { arithmetic } from "../values/number.js";
-import { checkAt, complete, leaving } from "./exits.js";
 import { request } from "./iteration.js";
 import { replace } from "./stores.js";
 import type { StatementRef } from "@core/bodies/structure";
@@ -136,21 +138,22 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         writeStatement(reading, frame, rowAt(node.children, i));
     }
-    complete(reading, frame, node.fallthrough);
-    finishScope(frame, region);
-    if (id.position === reading.body.root.position && needsFrame(reading.body)) {
-        const exit = eventAt(reading.body, node.fallthrough);
-        if (exit.reachable) {
-            const edge: borrow<Outcome | null> = outcomesAt(exit, frame.context).completed;
-            if (
-                edge === null ||
-                is<ContinueHere>(edge) ||
-                (is<Path>(edge) && is<Normal>(edge.transfer.pending.reason))
-            ) {
-                finishStep(frame, null);
-            }
+    const exit = eventAt(reading.body, node.fallthrough);
+    if (exit.reachable) {
+        const answers = outcomesAt(exit, frame.context);
+        const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
+        applyChanges(frame, exit.changes);
+        follow(reading, frame, edge);
+        if (
+            id.position === reading.body.root.position &&
+            needsFrame(reading.body) &&
+            edge !== null &&
+            (is<ContinueHere>(edge) || (is<Path>(edge) && is<Normal>(edge.transfer.pending.reason)))
+        ) {
+            finishStep(frame, null);
         }
     }
+    finishScope(frame, region);
 }
 
 function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
@@ -253,12 +256,25 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
 
 function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = required(reading, frame, node.place);
-    const direct = is<Read>(reading.body.expression(node.place.expression).kind);
+    const base = reading.body.expression(node.place.expression);
+    const projection: borrow<ExpressionKind<Use, Invocation, Suspension>> = base.kind;
+    let direct = is<Read>(projection);
+    if (is<Projection<Use>>(projection)) {
+        direct =
+            (is<Field>(projection.part) || is<SharedField>(projection.part)) &&
+            is<Read>(reading.body.expression(projection.base.expression).kind);
+    }
     const simple =
         is<Literal>(reading.body.expression(node.right.expression).kind) ||
         is<Read>(reading.body.expression(node.right.expression).kind);
     const target = direct ? place : frame.temporary(place, true);
-    const left = simple ? target : frame.temporary(target, false);
+    const saved = node.saved;
+    let left = target;
+    if (saved !== null) {
+        left = save(reading, frame, saved, target);
+    } else if (!simple) {
+        left = frame.temporary(target, false);
+    }
     complete(reading, frame, node.old);
     const right = required(reading, frame, node.right);
     const site = frame.link.place(eventAt(reading.body, node.compute).site);

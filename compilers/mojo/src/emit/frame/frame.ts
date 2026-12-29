@@ -1,4 +1,4 @@
-import { If, type Statement, Variable, Inferred, type MatchCase } from "../../tree/statement.js";
+import { If, type Statement, Variable, Inferred } from "../../tree/statement.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
 import { integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
 import { Id } from "@base/identity/id";
@@ -47,7 +47,8 @@ export class Frame {
     environment: ExpressionId | null;
     private segments: Uint32Vector;
     private resumes: Uint32Vector;
-    arms: IdList<MatchCase>;
+    fields: Uint32Vector;
+    outstanding: BindingRef | null;
     site: SourceSite;
     deviceLiteral: string | null;
     valid: ExpressionId | null;
@@ -80,6 +81,7 @@ export class Frame {
         }
         const field = rowAt(this.storage, id.position).field;
         if (field !== null) {
+            this.fields.replace(id.position, 1);
             const self = this.link.tree.expressions.add(receiver);
             return member(this.link.tree, self, fieldName(field));
         }
@@ -122,7 +124,8 @@ export class Frame {
         this.environment = null;
         this.segments = new Uint32Vector(0xffff_ffff);
         this.resumes = new Uint32Vector(0xffff_ffff);
-        this.arms = new IdList<MatchCase>();
+        this.fields = zeros(rowCount(body.bindings));
+        this.outstanding = null;
         this.valid = null;
         this.deviceLiteral = null;
         this.prepared = null;

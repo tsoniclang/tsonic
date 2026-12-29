@@ -3,7 +3,6 @@ import { CallableConstant, type Constant } from "@core/storage/constant";
 import { move, is, type mut, type uint32 } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Cleanup } from "@core/storage/layout";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
@@ -37,10 +36,6 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
     }
     const module = structs.at(owner).module;
     if (module === null || !module.same(instance.module) || layout.reads(owner) || layout.changes(owner)) {
-        return null;
-    }
-    const cleanup = program.cleanup(owner);
-    if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) {
         return null;
     }
     const input = program.input(program.at(instance.signature.inputs, 0));

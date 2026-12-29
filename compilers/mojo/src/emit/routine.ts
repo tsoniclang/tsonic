@@ -158,6 +158,8 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
     const value = reference(frame.link.tree, name);
     if (rowAt(frame.storage, id.position).field === null) {
         frame.bind(id, value);
+    } else {
+        frame.fields.replace(id.position, 1);
     }
     return value;
 }

@@ -49,15 +49,22 @@ import { closeLoan, frameInput, frameType, frameParameter, valueType } from "./t
 import type { Link } from "../frame/link.js";
 import { Routine } from "../../tree/routine.js";
 import type { Home } from "../frame/bindings.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 
-export function activation(link: mut<Link>, body: SelectedBody, storage: List<Home>, step: Routine): void {
+export function activation(
+    link: mut<Link>,
+    body: SelectedBody,
+    storage: List<Home>,
+    fields: Uint32Vector,
+    step: Routine,
+): void {
     const inner = link.program.types.argument(body.signature.result.type, 0);
     let rows = new IdList<StructField>();
     const first = baseType(link, body);
     rows.append(link.tree.fields.add(new StructField("base", first)));
     for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
         const field = rowAt(storage, i);
-        if (field.field === null || field.type === null) {
+        if (fields.at(i) === 0 || field.field === null || field.type === null) {
             continue;
         }
         rows.append(link.tree.fields.add(new StructField(fieldName(field.field), field.type)));
@@ -87,9 +94,9 @@ export function activation(link: mut<Link>, body: SelectedBody, storage: List<Ho
         trait,
     );
     const name = link.frame(body.number);
-    const fields = link.tree.fields.run(rows);
+    const members = link.tree.fields.run(rows);
     const all = link.tree.methods.run(methods);
-    link.item(new StructItem(name, form, fields, all, null));
+    link.item(new StructItem(name, form, members, all, null));
 }
 
 function baseType(link: mut<Link>, body: SelectedBody): Id<Type> {
@@ -135,7 +142,7 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     args.append(named(frame.link.tree, "base", head));
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
         const field = rowAt(frame.storage, i);
-        if (field.type === null || field.field === null) {
+        if (frame.fields.at(i) === 0 || field.type === null || field.field === null) {
             continue;
         }
         if (!field.guarded && parameterAt(sig, i)) {
@@ -204,7 +211,7 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
     const result = frame.link.runtimeType(runtimeStep);
     const failure = frame.link.runtimeType(runtimeFailure);
     const step = new Routine(signature, new Outcome(result, failure), code, false, null);
-    activation(frame.link, body, frame.storage, step);
+    activation(frame.link, body, frame.storage, frame.fields, step);
     frame.loop = entryLoop;
     return wrapper(reading, frame, inputs, entryLoop);
 }

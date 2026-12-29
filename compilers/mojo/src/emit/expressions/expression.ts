@@ -41,7 +41,7 @@ import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { NumericDomain } from "@names/declarations/standard";
 import { rowAt, rowCount } from "@platform/list";
-import { Lend, type Suspension, type Use } from "@program/targets/control/events";
+import { CopyValue, Lend, type Suspension, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
@@ -250,9 +250,23 @@ function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     return unary(frame.link.tree, operatorNot, value);
 }
 
+function compared(reading: Reading, frame: mut<Frame>, use: Use, direct: boolean): ExpressionId {
+    if (direct && use.save === null && is<CopyValue>(use.access) && use.place !== null) {
+        const value = writeExpression(reading, frame, use.expression);
+        if (value === null) {
+            throw new Error("Missing comparison operand");
+        }
+        complete(reading, frame, use.observe);
+        return value;
+    }
+    return required(reading, frame, use);
+}
+
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
-    const left = required(reading, frame, node.left);
-    const right = required(reading, frame, node.right);
+    const rightNode = reading.body.expression(node.right.expression);
+    const simple = is<Literal>(rightNode.kind) || is<Read>(rightNode.kind);
+    const left = compared(reading, frame, node.left, simple);
+    const right = compared(reading, frame, node.right, true);
     const op = relation(node.relation);
     const subject = node.subject;
     if (is<NumericDomain>(subject)) {

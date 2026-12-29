@@ -129,12 +129,14 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const number = integer(frame.link.tree, label);
     const head = baseField(frame, "head");
     const pending = runtimeCall2(frame.link, runtimeWaits, head, number);
-    frame.begin();
-    suspend(reading, frame, wait, active);
-    const pause = frame.end();
-    frame.statement(new If(pending, pause, null));
     if (wait.turnRequired) {
+        frame.statement(new Evaluate(pending, false));
         suspend(reading, frame, wait, active);
+    } else {
+        frame.begin();
+        suspend(reading, frame, wait, active);
+        const pause = frame.end();
+        frame.statement(new If(pending, pause, null));
     }
     frame.segment(state, label);
     enterResume(reading, frame, wait, active);
