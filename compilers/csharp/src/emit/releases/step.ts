@@ -106,6 +106,13 @@ export function stepRelease(
     ) {
         return;
     }
+    // Removing the last live element and freeing its raw block are
+    // distinct operations. Only an element can descend into this group.
+    const carrier = steps.program.types.carrier(type);
+    if (carrier !== null && carrierBlock.same(carrier.kind)) {
+        expand(steps, type, place, routine);
+        return;
+    }
     const target = releasing.group(type);
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine);

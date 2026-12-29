@@ -17,7 +17,7 @@ export function view(plan: Plan, id: OperationId, row: InterfaceBuild, routine: 
     let value = new View(row.delivery.position, source, row.access.owned(), type, delivery.concrete.position);
     if (!type.view && plan.localCells.contains(id.position)) {
         value.local = id.position;
-        routine.cells.set(id.position, new Type("Frame"));
+        routine.cells.set(id.position, new Type("global::Tsonic.Runtime.Frame"));
     }
     let assign = new Assign(result, value);
     assign.install = row.access.owned() && routine.slots[result].type.storage();

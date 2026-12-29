@@ -292,7 +292,9 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
 }
 
 export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
-    lines.push(`        var loan${slot} = new Loan<${type}>(new Cell<${type}>(${initial}));`);
+    lines.push(
+        `        var loan${slot} = new ${symbols.support("Loan")}<${type}>(new ${symbols.support("Cell")}<${type}>(${initial}));`,
+    );
     lines.push(`        ref ${type} ${symbols.slots[slot]} = ref loan${slot}.Value;`);
 }
 

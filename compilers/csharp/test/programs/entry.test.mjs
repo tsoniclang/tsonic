@@ -131,3 +131,34 @@ export function main(): void {
 `),
     );
 });
+
+test("a dense constant initializes its backing array without a chain of calls", () => {
+    const values = Array.from({ length: 256 }, (_, i) => i).join(", ");
+    const project = compile(`const table: uint32[] = [${values}];
+export function main(): void {
+    if (table[0] !== 0 || table[255] !== 255) { throw new Error("table"); }
+}
+`);
+    const source = project.files.map(file => file.text).join("\n");
+    assert.match(source, /\.Adopt\(new uint\[\]/);
+    assert.doesNotMatch(source, /\.Initial\(/);
+    succeeds(project);
+});
+
+test("a closure capturing a function without an end uses a matching environment", () => {
+    succeeds(
+        compile(`function one(): int32 { return 1; }
+function wrap(inner: owned<() => int32>): () => int32 {
+    return move(() => {
+        const keep: borrow<() => int32> = inner;
+        return 2;
+    });
+}
+export function main(): void {
+    let f: () => int32 = one;
+    for (let i: int32 = 0; i < 4; i += 1) { f = wrap(move(f)); }
+    if (f() !== 2) { throw new Error("closure"); }
+}
+`),
+    );
+});

@@ -8,6 +8,7 @@ import { CaptureValue, Environment } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
+import { plainWrapper } from "../releases/step.js";
 import type { Plan } from "../slots/plan.js";
 
 // Each capture already has its own slot after evaluation in the enclosing body.
@@ -36,13 +37,16 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         if (loan && routine.outcome !== null && !slot.captured) {
             routine.nativeSlots.insert(source);
         }
-        if (field.content.owned() && plan.releasing.has(field.type)) {
+        if (field.content.owned() && plan.releasing.has(field.type) && !plainWrapper(plan.shapes, field.type)) {
             closure.releases = true;
         }
         closure.captures.push(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));
     }
     if (local !== null) {
-        routine.cells.set(local, new Type(closure.releases ? "Frame" : `Cell<E${method}>`));
+        routine.cells.set(
+            local,
+            new Type(closure.releases ? "global::Tsonic.Runtime.Frame" : `global::Tsonic.Runtime.Cell<E${method}>`),
+        );
     }
     let assignment = new Assign(row.result.position, move(closure));
     assignment.install = routine.slots[row.result.position].type.storage();

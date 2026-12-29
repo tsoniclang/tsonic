@@ -30,6 +30,18 @@ import {
 } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
+function denseArray(value: Aggregate, extent: uint32): boolean {
+    if (value.fill || !value.type.block || !value.type.inlineStorage.isEmpty() || value.indices.len() !== extent) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < extent; i += 1) {
+        if (value.indices[i] !== i) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export function operand(symbols: Symbols, value: Operand): string {
     if (is<TextLiteral>(value)) {
         return `Data.S${value.id}`;
@@ -37,6 +49,13 @@ export function operand(symbols: Symbols, value: Operand): string {
     if (is<Aggregate>(value)) {
         const extent = value.extent;
         if (extent !== null) {
+            if (denseArray(value, extent)) {
+                let elements: string[] = [];
+                for (const item of value.items) {
+                    elements.push(operand(symbols, item));
+                }
+                return `${value.type.keyword}.Adopt(new ${value.type.viewItem}[] { ${elements.join(", ")} })`;
+            }
             const init = value.fill ? `Filled(${extent}U, ${operand(symbols, value.items[0])})` : `Create(${extent}U)`;
             let parts: string[] = [`${value.type.keyword}.${init}`];
             const start: uint32 = value.fill ? 1 : 0;
