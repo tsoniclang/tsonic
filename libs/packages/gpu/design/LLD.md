@@ -308,7 +308,9 @@ immutable host metadata. They never submit work.
 
 Pin is an owner of typed storage. Keep its element ownership private.
 Mark.until starts both observations before it moves each task to await.
-The pool owns both pending events even if the first observation fails.
+The pool can hold both wait rights even if the first observation fails.
+Each Point serializes repeated waits. The owner retains the event and
+snapshots through completion or abandonment.
 Check with opaque declarations and both same-stream and cross-stream
 code reachable. Do not relax the external class or ownership checks.
 
