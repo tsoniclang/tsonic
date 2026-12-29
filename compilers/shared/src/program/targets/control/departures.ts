@@ -581,8 +581,8 @@ export class Departures {
     private readonly ready: borrow<ReadyTasks, ready>;
     private readonly outline: Destinations;
     private readonly starts: Starts;
-    readonly entryCount: uint32;
     private readonly reachability: Reachability;
+    readonly entryCount: uint32;
     private readonly entries: Uint32Vector;
     private readonly growth: Growth;
     private readonly deliveries: Deliveries;

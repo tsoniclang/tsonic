@@ -16,7 +16,7 @@ import { ClosureKey, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Keys } from "../../instances/keys.js";
@@ -30,7 +30,7 @@ import { ProgramRows } from "../rows/program.js";
 import { direct, Facts, type Group, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
 import { checkRefused } from "../templates/remaining.js";
-import { Sources, ObservedBody } from "../templates/sources.js";
+import { Sources, ObservedBody, RefusedSource } from "../templates/sources.js";
 import { Templates } from "../templates/templates.js";
 import { Workers } from "./workers.js";
 
@@ -153,6 +153,12 @@ export class Bodies {
                 return false;
             }
             this.blame(key, before, reports);
+            // A refused source never started a projection. Independent
+            // definitions can still use their complete layouts for diagnostics.
+            if (is<RefusedSource>(bodies)) {
+                this.pending.add(first, null);
+                continue;
+            }
             // A failed projection can leave some of the caller's layouts without loan positions.
             // Collect other requests, but do not publish or verify an incomplete group.
             if (bodies === null) {

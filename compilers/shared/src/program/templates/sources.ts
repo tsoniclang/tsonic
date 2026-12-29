@@ -12,7 +12,16 @@ import type { Body } from "../../core/bodies/body.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Unresolved } from "../../typing/rows/returned.js";
@@ -61,6 +70,8 @@ export class ObservedBody {
         this.calls = move(calls);
     }
 }
+
+export class RefusedSource implements ImplicitlyCopyable {}
 
 // A helper can enter a template, one or more private requests, and the executable.
 export class Sources {
@@ -224,7 +235,7 @@ export class Sources {
         id: DeclarationId,
         output: mut<BodyOutput>,
         reports: mut<Reports>,
-    ): List<Body> | null {
+    ): List<Body> | RefusedSource | null {
         const prior = this.positions.lookup(id.position, 0);
         if (prior !== null) {
             return this.checked.at(new Id<Source>(prior)).define(headers, demand, output, reports);
@@ -238,7 +249,7 @@ export class Sources {
             throw new Error("A function without a result in a program");
         }
         if (source === null) {
-            return null;
+            return reports.findingCount() !== before ? new RefusedSource() : null;
         }
         const result = source.define(headers, demand, output, reports);
         if (this.saving) {

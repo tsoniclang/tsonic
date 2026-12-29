@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../design.js";
+import type { Verified } from "../../core/bodies/verified.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { ClosureBuild } from "../../core/operations/build.js";
 import { type Constant, type ConstantId } from "../../core/storage/constant.js";
@@ -26,11 +27,15 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
  * Match a fixed pattern position to the unsigned constant of its bound
  * and the remaining capacity of an appended range to its reserve operand.
  * Where a literal decides coalescence, require a boolean test equal to its
- * actual presence. A projected field has its storage type unless a conversion
+ * active arm's presence. For an immediate answer check the boolean type
+ * and value. For a materialized input follow the decision to the enclosing
+ * coalescence's test and the exact write of that literal in its own child.
+ * The selected arms, after any recorded negation, must give the same answer.
+ * A projected field has its storage type unless a conversion
  * at that exact projection widens the field to the published type.
  * An in-range local point cannot justify a reference to a different program row.
  */
-export function validOccurrences(program: Program, body: Body): boolean {
+export function validOccurrences(program: Program, code: Verified): boolean {
     design();
 }
 

@@ -47,15 +47,17 @@ async function* comparisons() {
     }
 }
 
-async function record(api, inputs, group, folder, context) {
+async function record({ source, selection }, inputs, group, folder, context) {
     const totalsForGroup = totals();
     const cases = [];
     let accepted = 0;
     let failed = 0;
     for await (const { name, project, check } of inputs) {
         try {
-            const result = api.checkSource(build(api, project));
-            const outcome = outcomeOf(api, result);
+            // Extra driver modules can change entry and input diagnostics.
+            // Check the exact source first. Only accepted projects need a driver.
+            const result = source.checkSource(build(source, project));
+            const outcome = outcomeOf(source, result);
             check(outcome);
             if (outcome.accepted === undefined) {
                 assert.equal(result.assembly, null);
@@ -63,7 +65,9 @@ async function record(api, inputs, group, folder, context) {
                 continue;
             }
             assert.ok(result.assembly, "missing assembly");
-            const measured = measure(api, result.assembly, project.library);
+            const selected = selection.checkSource(build(selection, project));
+            assert.ok(selected.assembly, "driver rejected accepted source");
+            const measured = measure(selection, selected.assembly, project.library);
             if (project.library) {
                 assert.equal(measured.selections, outcome.accepted.length, "library roots");
             }
@@ -87,13 +91,14 @@ async function record(api, inputs, group, folder, context) {
 }
 
 test("every admitted root publishes both cleanup projections in each reached domain", async context => {
-    const api = await compileBodyClient();
+    const clients = await compileBodyClient();
+    const api = clients.selection;
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(".temp/body-coverage-");
     // Keep failures independent. A broken fixture must not hide the corpus
     // report, and a bad library must not suppress the other library results.
-    await context.test("library comparisons", t => record(api, comparisons(), "libraries", folder, t));
-    await context.test("corpus", t => record(api, corpus(), "corpus", folder, t));
+    await context.test("library comparisons", t => record(clients, comparisons(), "libraries", folder, t));
+    await context.test("corpus", t => record(clients, corpus(), "corpus", folder, t));
     for (const example of traversals) {
         await context.test(example.name, () => checkTraversal(api, example));
     }
