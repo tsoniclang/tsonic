@@ -12,59 +12,59 @@ import { type Carrier } from "../../types/rows/carrier.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "../storage/key.js";
 
-class StorageKind implements ImplicitlyCopyable {
+class StorageMethod implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
         this.label = label;
     }
-    same(other: StorageKind): boolean {
+    same(other: StorageMethod): boolean {
         design();
     }
 }
 
-export type { StorageKind };
+export type { StorageMethod };
 
-export const storageAllocate = new StorageKind("Allocate");
-export const storageCapacity = new StorageKind("Capacity");
-export const storagePut = new StorageKind("Put");
-export const storageRead = new StorageKind("Read");
-export const storageEdit = new StorageKind("Edit");
-export const storageTake = new StorageKind("Take");
-export const storageEnd = new StorageKind("End");
-export const storageTransfer = new StorageKind("Transfer");
-export const storageSlide = new StorageKind("Slide");
-export const storageFree = new StorageKind("Free");
+export const storageAllocate = new StorageMethod("Allocate");
+export const storageCapacity = new StorageMethod("Capacity");
+export const storagePut = new StorageMethod("Put");
+export const storageRead = new StorageMethod("Read");
+export const storageEdit = new StorageMethod("Edit");
+export const storageTake = new StorageMethod("Take");
+export const storageEnd = new StorageMethod("End");
+export const storageTransfer = new StorageMethod("Transfer");
+export const storageSlide = new StorageMethod("Slide");
+export const storageFree = new StorageMethod("Free");
 
 export class Storage implements ImplicitlyCopyable {
-    readonly action: StorageKind;
+    readonly action: StorageMethod;
 
-    constructor(action: StorageKind) {
+    constructor(action: StorageMethod) {
         design();
     }
 }
 
-class InteriorKind implements ImplicitlyCopyable {
+class InteriorMethod implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
         this.label = label;
     }
-    same(other: InteriorKind): boolean {
+    same(other: InteriorMethod): boolean {
         design();
     }
 }
 
-export type { InteriorKind };
+export type { InteriorMethod };
 
-export const interiorEnclose = new InteriorKind("Enclose");
-export const interiorOpen = new InteriorKind("Open");
-export const interiorExclusive = new InteriorKind("Exclusive");
-export const interiorAccess = new InteriorKind("Access");
-export const interiorInspect = new InteriorKind("Inspect");
+export const interiorEnclose = new InteriorMethod("Enclose");
+export const interiorOpen = new InteriorMethod("Open");
+export const interiorExclusive = new InteriorMethod("Exclusive");
+export const interiorAccess = new InteriorMethod("Access");
+export const interiorInspect = new InteriorMethod("Inspect");
 
 export class Interior implements ImplicitlyCopyable {
-    readonly action: InteriorKind;
+    readonly action: InteriorMethod;
 
-    constructor(action: InteriorKind) {
+    constructor(action: InteriorMethod) {
         design();
     }
 }
@@ -161,74 +161,74 @@ export class ListAction implements ImplicitlyCopyable {
     }
 }
 
-class SliceActionKind implements ImplicitlyCopyable {
+class SliceMethod implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
         this.label = label;
     }
-    same(other: SliceActionKind): boolean {
+    same(other: SliceMethod): boolean {
         design();
     }
 }
 
-export type { SliceActionKind };
+export type { SliceMethod };
 
-export const slicePart = new SliceActionKind("Part");
-export const slicePartToChange = new SliceActionKind("PartToChange");
+export const slicePart = new SliceMethod("Part");
+export const slicePartToChange = new SliceMethod("PartToChange");
 
 export class SliceAction implements ImplicitlyCopyable {
-    readonly action: SliceActionKind;
+    readonly action: SliceMethod;
 
-    constructor(action: SliceActionKind) {
+    constructor(action: SliceMethod) {
         design();
     }
 }
 
-class ScalarUnitKind implements ImplicitlyCopyable {
+class ScalarMethod implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
         this.label = label;
     }
-    same(other: ScalarUnitKind): boolean {
+    same(other: ScalarMethod): boolean {
         design();
     }
 }
 
-export type { ScalarUnitKind };
+export type { ScalarMethod };
 
-export const scalarCharCode = new ScalarUnitKind("CharCode");
-export const scalarCode8 = new ScalarUnitKind("Code8");
-export const scalarCode16 = new ScalarUnitKind("Code16");
-export const scalarFromCode = new ScalarUnitKind("FromCode");
+export const scalarCharCode = new ScalarMethod("CharCode");
+export const scalarCode8 = new ScalarMethod("Code8");
+export const scalarCode16 = new ScalarMethod("Code16");
+export const scalarFromCode = new ScalarMethod("FromCode");
 
 export class ScalarUnit implements ImplicitlyCopyable {
-    readonly action: ScalarUnitKind;
+    readonly action: ScalarMethod;
 
-    constructor(action: ScalarUnitKind) {
+    constructor(action: ScalarMethod) {
         design();
     }
 }
 
-class ErrorActionKind implements ImplicitlyCopyable {
+class ErrorMethod implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
         this.label = label;
     }
-    same(other: ErrorActionKind): boolean {
+    same(other: ErrorMethod): boolean {
         design();
     }
 }
 
-export type { ErrorActionKind };
+export type { ErrorMethod };
 
-export const errorError = new ErrorActionKind("Error");
-export const errorNativeError = new ErrorActionKind("NativeError");
-export const errorMessage = new ErrorActionKind("Message");
+export const errorError = new ErrorMethod("Error");
+export const errorNativeError = new ErrorMethod("NativeError");
+export const errorMessage = new ErrorMethod("Message");
 
 export class ErrorAction implements ImplicitlyCopyable {
-    readonly action: ErrorActionKind;
+    readonly action: ErrorMethod;
 
-    constructor(action: ErrorActionKind) {
+    constructor(action: ErrorMethod) {
         design();
     }
 }

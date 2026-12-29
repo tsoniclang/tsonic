@@ -8,31 +8,31 @@ import type { ImplicitlyCopyable } from "../../platform/core.js";
 import { type Kind } from "../domains/domains.js";
 import type { TypeId } from "./type-rows.js";
 
-class CarrierKind implements ImplicitlyCopyable {
+class CarrierForm implements ImplicitlyCopyable {
     private readonly label: string;
     constructor(label: string) {
         this.label = label;
     }
-    same(other: CarrierKind): boolean {
+    same(other: CarrierForm): boolean {
         design();
     }
 }
 
-export type { CarrierKind };
+export type { CarrierForm };
 
-export const carrierBlock = new CarrierKind("Block");
-export const carrierUnsafeCell = new CarrierKind("UnsafeCell");
-export const carrierWord = new CarrierKind("Word");
+export const carrierBlock = new CarrierForm("Block");
+export const carrierUnsafeCell = new CarrierForm("UnsafeCell");
+export const carrierWord = new CarrierForm("Word");
 
-export function carrierKind(kind: Kind): CarrierKind | null {
+export function carrierKind(kind: Kind): CarrierForm | null {
     design();
 }
 
 export class Carrier implements ImplicitlyCopyable {
-    readonly kind: CarrierKind;
+    readonly kind: CarrierForm;
     readonly element: TypeId;
 
-    constructor(kind: CarrierKind, element: TypeId) {
+    constructor(kind: CarrierForm, element: TypeId) {
         design();
     }
 }
