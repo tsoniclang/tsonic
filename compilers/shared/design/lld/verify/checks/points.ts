@@ -76,6 +76,9 @@ import type { Verified } from "../../core/bodies/verified.js";
  * Require Scalar.compute to identify its actual calculation, at the
  * input take or at the invoke when a call became arithmetic. Require
  * an explicit conversion at the handoff of its operand.
+ * Verify each explicit departure against its own Leave. Match the
+ * current return's staged write to the returned slot, including when
+ * another path uses the same slot for its own return.
  * A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed
  * projection may invoke the machine length operation on one receiver
