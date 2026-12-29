@@ -39,6 +39,7 @@ import {
     type Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
+import { checkKernelBody, checkLaunches, proofNumber } from "./kernels.tsonic.js";
 import { phaseName } from "./phase.tsonic.js";
 import { Projections } from "./projection.tsonic.js";
 import { delivery, type Delivery } from "./traversal.tsonic.js";
@@ -148,9 +149,7 @@ class Reading {
         const id = body.id;
         const list: borrow<BodyList> = selected.facts.bodies;
         const at = is<Id<InstanceKey>>(id) ? list.instance(id) : list.closure(id);
-        const source = is<Device>(domain)
-            ? rowAt(program.kernels.devices, selected.facts.kernels.devices.at(number).position).body
-            : number;
+        const source = proofNumber(program, selected.facts, number, domain);
         if (at !== source || body.number !== number || is<Device>(body.domain) !== is<Device>(domain)) {
             throw new Error("Selection returned a different body or domain");
         }
@@ -159,6 +158,7 @@ class Reading {
         }
         const code: borrow<Body> = list.code(program, source).body;
         compare(code, body);
+        checkKernelBody(program, selected.facts, code, body);
         this.number = number;
         this.device = is<Device>(domain);
         this.stamp = body.owner.serial;
@@ -197,6 +197,10 @@ export function readings(assembly: mut<Assembly>, root: uint32 | null): List<Rea
             appendRow(result, new Reading(assembly.program, selected, i, new Host()));
         }
     }
+    for (let i: uint32 = 0; i < facts.kernels.additionalHosts(); i += 1) {
+        appendRow(result, new Reading(assembly.program, selected, facts.bodies.count + i, new Host()));
+    }
+    checkLaunches(assembly.program, selected);
     const devices: borrow<IdList<KernelInstance>> = facts.kernels.devices;
     // Device numbers identify bindings. Two deliveries of the same closed
     // proof with different suppliers must each get an independent reading.

@@ -488,6 +488,18 @@ test("kernel identities are closed and a writer cannot address a loan node", () 
     reader(
         "const k=s.facts.kernels;return [k.hosts,k.devices,k.launches,k.hostNumber(0),k.hostInstance(0),k.deviceNumber(0)];",
     );
+    check(
+        imports +
+            `
+        import type {DeviceEnvironment,DeviceCapture,DeviceSupplier} from "@program/targets/control/select";
+        function layout(s:Selection,p:DeviceSupplier) {
+            const row:DeviceEnvironment=s.facts.kernels.environments[p.layout];
+            const field:DeviceCapture=row.fields[0];
+            return [row.closure,field.type,field.mode,field.layout,p.invocation];
+        }`,
+    );
+    assert.throws(() => reader("return s.facts.kernels.layoutNumber(0);"), /SelectedKernels.layoutNumber/);
+    assert.throws(() => reader("return s.facts.kernels.additionalHosts();"), /SelectedKernels.additionalHosts/);
     assert.throws(() => reader("s.facts.kernels.hosts=s.facts.kernels.devices;"), /write to SelectedKernels.hosts/);
     assert.throws(() => reader("return s.facts.loans.nodes;"), /LoanFlow.nodes/);
     assert.throws(() => reader("s.facts.kernels.includeDevice(1);"), /SelectedKernels.includeDevice/);

@@ -105,6 +105,8 @@ import {
     type Domain,
     Host,
     Device,
+    Forward,
+    type Submissions,
     type Invocation,
     type Target,
     DispatchSlot,
@@ -266,6 +268,11 @@ export function variantForm(row: Form): string {
     if (is<AsyncSequence>(row)) return "AsyncSequence";
     if (is<ConstructorBody>(row)) return "ConstructorBody";
     throw new Error("Unknown Form variant");
+}
+
+export function variantKernel(row: Forward | Submissions): string {
+    if (is<Forward>(row)) return "Forward";
+    return "Submissions";
 }
 
 export function variantDomain(row: Domain): string {
