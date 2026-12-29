@@ -902,3 +902,11 @@ export function checkOperationWrites(files) {
     assert.equal(initializations, 1, "BodyRows must initialize one operation arena");
     assert.equal(appends, 1, "BodyRows.record must have one operation append");
 }
+
+// Share the command and writer resolver with the cross-target body gate.
+// Return every grant, even when its source file has already gone away.
+export function targetGrants() {
+    return Array.from(modules, ([path, names]) => [path, [...names]]);
+}
+
+export { load as loadReaders, moduleName, namesOf, owners, sharedPath, specifierOf };
