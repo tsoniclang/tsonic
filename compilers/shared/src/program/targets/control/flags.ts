@@ -18,10 +18,7 @@ import {
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
-import { Store, Update } from "../../../core/bodies/statements.js";
-import type { Child } from "../../../core/bodies/links.js";
-import { StatementRef } from "../../../core/bodies/structure.js";
-import { completed } from "./signals.js";
+import { completed, replacementAt } from "./signals.js";
 import type { Actions } from "./exits.js";
 
 // Most points have no changes. They share the empty run at index zero.
@@ -63,12 +60,8 @@ function initializations(code: Verified, completions: mut<Uint32Vector>): Uint32
         if (!is<Replace>(at) || !is<Possible>(answer) || !is<FirstStore>(code.replaced(id))) {
             continue;
         }
-        const node = tree.link(at.write).point.node;
-        if (is<StatementRef>(node)) {
-            const row = rowAt(tree.statements, node.position);
-            if (is<Store<Child> | Update<Child>>(row.kind)) {
-                continue;
-            }
+        if (replacementAt(code, tree.link(at.write).point) !== null) {
+            continue;
         }
         const first = code.route(answer.route).first;
         if (first === null || code.exits(id).count !== 0) {
