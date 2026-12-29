@@ -115,7 +115,7 @@ export function read(): string { return identity("alive"); }`);
     assert.match(text, /self::VALUE_\d+\b/);
 });
 
-test("a library async entry checks for a loop even without a suspension", () => {
+test("a library async entry without a suspension needs no ambient loop", () => {
     const { project, diagnostic } = emit("export async function run(): Task<int32> { return 1; }");
     assert.equal(diagnostic, null);
     const entry = project.files.find(file => file.path === "lib.rs").text;
@@ -600,7 +600,7 @@ export async function run(): Task<int32> {
         `
 fn main() {
     let answer = library::case_driver::finish(async {
-        match library::run()?.wait().await {
+        match library::run(&library::case_driver::Executor)?.wait().await {
             tsonic_runtime::task::Delivery::Delivered(n) => Ok(n),
             _ => panic!("undelivered task")
         }
