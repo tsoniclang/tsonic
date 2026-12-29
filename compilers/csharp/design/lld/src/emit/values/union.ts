@@ -10,7 +10,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
     design();
 }
 
-/** [lld] Construct only the chosen arm and preserve the selected backing and payload. */
+/** [lld] Construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     design();
 }
@@ -20,7 +20,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Read the selected nonempty payload once and keep the fallback conditional. Run node.acquire once on the present path after observing the left and before delivery. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. If the fallback type is never, evaluate it only in the absent arm, finishNever there and continue with the present value. A void call never supplies a C# operand. Keep UnionLoan for a choice of read descriptors of the same tagged type. Materialize an owned union only at a value read. Preserve the native left type when saving for the presence test. Finish installs.yes after acquiring the present payload, installs.no after preparing a returning fallback. Retain the result by reference for a writable place. Complete the decision at normal rejoin. */
+/** [lld] Read the selected nonempty payload once and keep the fallback conditional. Run node.acquire once on the present path after observing the left and before delivery. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. If the fallback type is never, evaluate it only in the absent arm, finishNever there and continue with the present value. A void call never supplies a C# operand. Keep UnionLoan for a choice of read descriptors of the same tagged type. Materialize an owned union only at a value read. Preserve the native left type when saving for the presence test. Finish installs.yes after acquiring the present payload, installs.no after preparing a returning fallback. Retain the result by reference for a writable place. Complete the decision at normal rejoin. When returning an owned union convert a present UnionLoan through the matching concrete Read, just as for the fallback. Do not bind a loan directly to a concrete result. */
 export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     design();
 }
@@ -30,7 +30,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     design();
 }
 
-/** [lld] Print the supplied source or narrowed set of tags directly for one transition between two tagged representations. */
+/** [lld] Print the supplied source or narrowed set of tags directly for one transition between two tagged representations. Write cases for fields present in both CLR layouts. A narrowed source never gains a field for an alternative first introduced in the destination. */
 function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target: TypeId, value: uint32): uint32 {
     design();
 }

@@ -36,12 +36,12 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Emit the effect and discharge the discarded result. If observation cannot reach handoff, even inside a larger expression, close the unreachable continuation with finishNever. */
+/** [lld] Emit the effect and discharge the discarded result. If observation cannot reach handoff, even inside a larger expression, close the unreachable continuation with finishNever. Use the reachability of the observation to identify a terminating operand, including a nested one. */
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     design();
 }
 
-/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. For an owned local with a duty and no source initializer, use default storage so the CLR accepts a read in a finally reached only after initialization. No live flag changes on reserving storage. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. For an owned local with a duty and no source initializer, use default storage so the CLR accepts a read in a finally reached only after initialization. No live flag changes on reserving storage. Determine whether the initializer returns by its own observation. A stopping child can make a value-typed aggregate unreachable. Emit only its reached effects and the stopping operation, with no assignment. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -56,7 +56,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     design();
 }
 
-/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. If the selected condition has no reachable replacement, account for its test and omit the impossible operation. Record the native condition at condition.decision even when only the skipped path remains. Complete it on a normal join. */
+/** [lld] Select the destination once. Test condition.old if present, evaluate value only in the writing arm and replace once. When the right side has no reachable observation, finish its effects inside the selected arm. Neither replace nor install can execute. Select the representation of the actual place, including unionRead for a stored UnionLoan. Only an owned tagged destination receives a tagged value. If the selected condition has no reachable replacement, account for its test and omit the impossible operation. Record the native condition at condition.decision even when only the skipped path remains. Complete it on a normal join. Select a saved old value in its declared form. If the old home holds a union descriptor, lend the selected destination once before the right side or replacement. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }

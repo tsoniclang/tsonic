@@ -71,7 +71,7 @@ function reserveLocal(body: SelectedBody, layout: mut<Layout>, row: Routine, id:
     design();
 }
 
-/** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. */
+/** [lld] Read the precise borrowed capture, excluding stack-only values, byref parameters, projections, saved or transferred values and temporaries. Only capture a local directly if the lexical function will use the same representation as its caller. A concrete union cannot stand in for a UnionLoan capture. Use the normal closure environment when representations differ. */
 function capturedName(body: SelectedBody, row: Routine, use: Use): string | null {
     design();
 }

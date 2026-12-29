@@ -88,7 +88,7 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
     design();
 }
 
-/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. A Conditional whose selected type is void is an if statement. Read that type directly. Emit and discard each operation inside its own arm. Mark the conditional performed. A background start already emitted by writeStart is never evaluated a second time. Use only the selected ArmInstalls point after preparing the corresponding result, including a single reachable alternative. The test rejoins after a normally completed arm. */
+/** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. For a stored borrow select the two stable descriptors by value. For an ordinary loan of two places use a ref conditional, including readonly places. Owned arms and non-addressable operands remain values. Use the selected descriptor type for a materialized result. A Conditional whose selected type is void is an if statement. Read that type directly. Emit and discard each operation inside its own arm. Mark the conditional performed. A background start already emitted by writeStart is never evaluated a second time. Use only the selected ArmInstalls point after preparing the corresponding result, including a single reachable alternative. The test rejoins after a normally completed arm. An arm with an unreachable observation cannot produce an assigned value even when its outer type is inhabited. Emit its stopping operation with no result or installation. If both stop, keep both branches terminal. */
 export function writeConditional(
     frame: mut<Frame>,
     source: Source,
@@ -114,7 +114,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. An identity type always uses its allocated receiver, including for zero fields. A nonreturning initializer or spread source ends the sequence before the impossible install. */
+/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. An identity type always uses its allocated receiver, including for zero fields. A nonreturning initializer or spread source ends the sequence before the impossible install. Include a part that cannot reach its observation in the incremental case, so previously reached effects occur before the stopping operand. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
     design();
 }
@@ -140,7 +140,7 @@ export function writeFunctionValue(
     design();
 }
 
-/** [lld] Visit callee, receiver and inputs in order. Preserve each child failure, then handoff and invoke with the supplied kernel choice. */
+/** [lld] Visit callee, receiver and inputs in order. Preserve each child failure, then handoff and invoke with the supplied kernel choice. A stopping input cancels all later arguments and the call itself. Evaluate each reached input exactly once and preserve the prefix before the one that stops. */
 export function writeCall(
     frame: mut<Frame>,
     source: Source,
