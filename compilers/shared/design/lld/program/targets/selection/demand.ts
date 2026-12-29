@@ -21,9 +21,20 @@ import { type Context, Requests } from "./cycles.js";
 export class SelectedKernels {
     launches: IdList<KernelLaunch>;
     hosts: IdList<KernelInstance>;
+    /** [lld] Selected device number to the exact instance with its bindings and method site. */
     devices: IdList<KernelInstance>;
 
     constructor() {
+        design();
+    }
+
+    /** [lld] Reserve one dense number per distinct selected kernel instance, even for a shared proof body. */
+    includeDevice(this: mut<SelectedKernels>, index: uint32): void {
+        design();
+    }
+
+    /** [lld] Translate a launch entry or a nested call's kernel instance to the selected device number. */
+    deviceNumber(index: uint32): uint32 {
         design();
     }
 }

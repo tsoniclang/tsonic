@@ -44,7 +44,9 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
  * At the recorded invoke point resolve the selected target and signature,
  * including a direct or known supplier, interface slot, function value or
  * machine operation. Respect the domain's closed choices, executor demand,
- * acknowledgement and local failure. Separate argument and post-handoff
+ * acknowledgement and local failure. For a device call translate the
+ * chosen instance through SelectedKernels.deviceNumber, preserving its
+ * distinct binding even if its code is shared. Separate argument and post-handoff
  * failures. A missing contract or unresolved target prevents publication.
  */
 export function invocation(view: Observations, expression: ExpressionRef): Invocation | null {
