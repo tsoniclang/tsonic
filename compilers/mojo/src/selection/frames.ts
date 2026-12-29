@@ -11,6 +11,7 @@ import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Advance, Loop, Produce } from "@core/operations/control";
+import { taskForm } from "@core/bodies/function";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
@@ -250,13 +251,18 @@ export class FrameNames {
         return number;
     }
 
-    // Whether the loop has a frame to step.
-    stepped(layout: Layout): boolean {
+    // Every task publishes an answer. Only a synchronous sequence has its own entry.
+    dispatched(program: Program, layout: Layout, position: uint32): boolean {
+        const body = this.row(position).body;
+        return layout.looped(body) || layout.bodies.form(program, body).same(taskForm);
+    }
+
+    stepped(program: Program, layout: Layout): boolean {
         if (layout.selected.driver.install !== null) {
             return true;
         }
         for (let position: uint32 = 0; position < this.count(); position += 1) {
-            if (layout.looped(this.row(position).body)) {
+            if (this.dispatched(program, layout, position)) {
                 return true;
             }
         }

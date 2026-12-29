@@ -58,6 +58,7 @@ import {
     SignatureInput,
     Type,
 } from "../../tree/type.js";
+import { absent } from "../../tree/literal.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
@@ -360,6 +361,17 @@ export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): 
     const form = loopInput(link);
     inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
     return reference(link.tree, binding);
+}
+
+// An executor-free task has the same frame operations, with an empty argument.
+export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, loan: boolean): ExpressionId {
+    if (loan) {
+        return loopParameter(link, inputs);
+    }
+    const binding = link.tree.bindings.add(new Binding("_loop"));
+    const type = link.plain(intrinsicNoneType);
+    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, binding, type)));
+    return link.tree.expressions.add(absent);
 }
 
 // The type of the frame of a body as everything outside of it writes it: load_frame, or load_frame[ImmUnsafeAnyOrigin].

@@ -49,7 +49,7 @@ import {
 } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
-import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { intrinsicNoneType, intrinsicOptional } from "../../tree/intrinsic.js";
 import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
@@ -82,6 +82,7 @@ import {
     changesLoans,
     contentType,
     frameType,
+    frameParameter,
     inputsType,
     pointerTo,
     loopInput,
@@ -229,9 +230,11 @@ function framePlace(link: mut<Link>, body: uint32): ExpressionId {
 }
 
 // def step(mut self, loop: Self.Executor) raises Failure -> Step: return load_step(self, loop)
-function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
+function stepping(link: mut<Link>, source: Source, inlined: boolean): Method {
+    const body = source.body;
     let inputs = new IdList<Parameter>();
-    const loop = link.layout.looped(body) ? loopParameter(link, inputs) : null;
+    const argument = source.looped || source.form.same(taskForm) ? frameParameter(link, inputs, source.looped) : null;
+    const loop = source.looped ? argument : null;
     const whole = framePlace(link, body);
     const binding = link.step(body);
     const callee = reference(link.tree, binding);
@@ -252,7 +255,8 @@ function stepping(link: mut<Link>, body: uint32, inlined: boolean): Method {
 // def drop(mut self, loop: Self.Executor) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
-    const loop = loopParameter(link, inputs);
+    const demanding = link.layout.looped(body);
+    const loop = frameParameter(link, inputs, demanding);
     const self = framePlace(link, body);
     const base = member(link.tree, self, "base");
     const kept = member(link.tree, base, "value");
@@ -305,15 +309,21 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
         rows.append(link.tree.fields.add(new StructField(field.name, field.type)));
     }
     let methods = new IdList<Method>();
-    const step = stepping(link, source.body, innermost(source));
+    const step = stepping(link, source, innermost(source));
     methods.append(link.tree.methods.add(step));
     if (source.form.same(taskForm) && link.layout.releasing.has(inner)) {
         const drop = dropping(link, source.body, inner);
         methods.append(link.tree.methods.add(drop));
     }
-    const bindingTrait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
-    const trait: ElementTrait | Id<Binding> = source.looped
-        ? new ElementTrait(bindingTrait, loopInput(link).type, "Executor", null)
+    const suspended = source.looped || source.form.same(taskForm);
+    const bindingTrait = link.runtime(suspended ? runtimeSuspended : runtimeStepped);
+    const trait: ElementTrait | Id<Binding> = suspended
+        ? new ElementTrait(
+              bindingTrait,
+              source.looped ? loopInput(link).type : link.plain(intrinsicNoneType),
+              "Executor",
+              null,
+          )
         : bindingTrait;
     const form = new StructForm(
         link.names.frames.origins.reading(source.body, false),
@@ -514,7 +524,11 @@ function beginFrame(
         statements.append(link.tree.addStatement(new Evaluate(filled, true)));
     }
     const pointer = reference(link.tree, at);
-    const loop = source.looped ? (opened ?? incoming.loop) : null;
+    const loop = source.looped
+        ? (opened ?? incoming.loop)
+        : source.form.same(taskForm)
+          ? link.tree.expressions.add(absent)
+          : null;
     const run =
         loop === null
             ? applied(link, runtimeBeginsequence, form, pointer)
