@@ -276,6 +276,10 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       runtime/
         runtime.test.mjs
       programs/
+        applications/
+          console.test.mjs   build and run the common applications
+          packages.mjs       collect source and supply the Rust platform crate
+          print.rs           write the console fixture's output
         cases/
           cases.test.mjs
           generated.test.mjs

@@ -367,6 +367,11 @@ type id. Include each selected alias and externally exposed failure type
 as an ordinary shape root. Preserve the checked native type and the
 platform error identity. The projection has no separate `failurePlan`
 field. Follow the same ids as for any other alias or operation.
+Write the bridge reader's checked `roles` with key, ordered input
+type ids and result type id. Seed the same shape traversal with the
+role inputs and result. The checked host external supplies the
+failure boundary. An empty role list is valid for an infallible
+standalone service.
 Use the shared JSON encoder without reconstructing types from names.
 
 `test/command/host-graph.test.mjs` checks separate staging and projection
