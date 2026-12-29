@@ -67,7 +67,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Observe the child once and complete the cast’s own acquisition and conversion guard changes. Preserve numeric checks, selected delivery and supporting loans. */
+/** [lld] Observe the child once. At Cast.value.handoff protect the explicit conversion with its own check and site. Complete the successful conversion once, preserving the selected delivery and supporting loans. */
 export function writeCast(
     frame: mut<Frame>,
     source: Source,
@@ -78,7 +78,7 @@ export function writeCast(
     design();
 }
 
-/** [lld] Observe the left operand before the optional right. Use the closed operator, width, policy and check. Report the supplied numeric operator label at a failing check. Protect only the checked operation after its operands have been evaluated. */
+/** [lld] Observe the left operand before the optional right. At each Scalar.compute use the closed operator, width, policy and selected check. Complete that computation before observing its result. Report the supplied numeric operator label at a failing check. Protect only the checked operation after its operands have been evaluated. */
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
     design();
 }
@@ -162,7 +162,7 @@ export function writeFunctionValue(
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs once in order. Keep a failed argument inside its own region, then handoff and invoke. */
+/** [lld] Evaluate callee, receiver and inputs once in order. Keep a failed argument inside its own region. At Call.bounds check the prepared inputs before transfer, with the caller still owning them. Complete the check on success, then hand off and invoke. */
 export function writeCall(
     frame: mut<Frame>,
     source: Source,
@@ -183,7 +183,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. */
+/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. Follow the completed observation with Use.convert when present. Preserve the input over guard changes before another operand or handoff, including when the conversion is an installation. */
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }
