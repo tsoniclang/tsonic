@@ -89,6 +89,7 @@ export class Invented<Backend extends Target> implements Target {
         const wrapper = own.text("driver");
         if (wrapper !== null) {
             plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");
+            plan.driver(wrapper.text, "frame", "reports:driver", "frame");
         }
         const types = own.text("types");
         if (types !== null) {
