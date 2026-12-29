@@ -183,6 +183,8 @@ Read the closed MemoryOrder fields independently. Init takes neither. Load permi
 
 Mojo 1.3 has no public scalar swap. For Exchange take a relaxed load, then use strong CompareExchange with the requested success order and relaxed failure. Retry with the observed bits on mismatch. Only the successful update takes effect. Check mismatch, all fifteen order pairs, wrapping at the smallest width, publication to another thread and refusal of a pointer word before writing a module.
 
+Inspect and a block read return addresses in the runtime. Project the referent through the ordinary read-loan rule for results represented as values. Preserve the address for a pointer loan.
+
 Inspect allows concurrent readers and excludes writers. Access excludes every competing loan. Both results are tied to the cell until last use. Exclusive uses the change receiver. A Block read or edit retains the live, aligned slot. Check zero stride, a live hole on each side of a slide, empty ranges, one-past bounds, overlapping moves in both directions and failing End. Check generated code for a single commit and a single detach, including on the exceptional route. A raw operation is limited to the carrier and range named by the checked instruction. The author proves slot state and exclusion throughout each loan. [Part 8A](08a-dependencies.md) governs native admission.
 
 ## 5. Source and package declarations
