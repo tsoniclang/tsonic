@@ -14,8 +14,8 @@ function filesOf({ types, code, manifest, files }) {
 }
 
 // A project with the types of Node and with packages: { name: { types, code } } or { name: { manifest, files } }.
-export function project(packages = {}) {
-    const cwd = sandbox();
+export function project(packages = {}, dependencies) {
+    const cwd = sandbox({}, dependencies);
     mkdirSync(join(cwd, "node_modules"));
     cpSync(new URL("../reader/node-types/", import.meta.url), join(cwd, "node-types"), { recursive: true });
     for (const [name, row] of Object.entries(packages)) {
@@ -33,7 +33,7 @@ export function project(packages = {}) {
 }
 
 export function built(packages, source, names, options) {
-    const cwd = project(packages);
+    const cwd = project(packages, options?.dependencies);
     writeFileSync(join(cwd, "main.ts"), source);
     return compile({}, { cwd, names, ...options });
 }

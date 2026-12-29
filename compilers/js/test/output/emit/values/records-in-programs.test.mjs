@@ -1,9 +1,9 @@
-import { examples } from "../../../support/run-text.mjs";
+import { contract, examples } from "../../../support/run-text.mjs";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { compile, exercise } from "../../../support/project.mjs";
+import { compile, exercise, installed } from "../../../support/project.mjs";
 
 const cases = await examples("records/fields-in-programs");
 const people = `
@@ -53,7 +53,7 @@ test("a function is refused if code outside cannot tell the members of a union a
 
 test("members that look the same are possible inside of the program and of a class", () => {
     exercise(
-        compile({ "main.ts": cases["lookalike-members-inside"].source }, { names: ["open", "look", "choose"] }),
+        installed(cases["lookalike-members-inside"].source, ["open", "look", "choose"]),
         `
         const kennels = [0, 1, 2].map(kind => api.open(kind));
         assert.deepEqual(kennels.map(kennel => api.look(kennel)), ["d 1", "c 20", "300"]);
@@ -75,16 +75,9 @@ test("the names of objects of JavaScript are ordinary fields", () => {
 });
 
 test("a part goes directly to its name, and a part without a name is not read", () => {
-    const program = compile(
-        { "main.ts": cases["destructuring-parts"].source },
-        { names: ["sum", "values", "changed"] },
-    );
-    const text = readdirSync(join(program.cwd, "out"))
-        .filter(name => /^module\d+\.mjs$/.test(name))
-        .map(name => readFileSync(join(program.cwd, "out", name), "utf8"))
-        .join("\n");
+    const program = installed(contract("records/fields-in-programs/destructuring-parts"), ["sum", "values", "changed"]);
+    const text = readFileSync(join(program.cwd, "out", program.manifest.exports[0].module), "utf8");
     assert.match(text, /const x = \$\d+\.x;/);
-    assert.match(text, /for \(const \S+ of \S+\.values\(\)\)/);
     assert.match(text, /const value = \S+\.value;/);
     assert.doesNotMatch(text, /\.label|\.key\b|\.value\.value/);
     exercise(
@@ -104,8 +97,8 @@ test("record keys keep layout order and a list traversal uses the bound element"
         type Row = { key: int32, amount: int32 };
         export function sum(count: int32): int32 {
             let rows: Row[] = [];
-            for (let i: int32 = 0; i < count; i += 1) rows.add({ key: i & 31, amount: i & 127 });
-            rows.add({ amount: 0, key: 2 });
+            for (let i: int32 = 0; i < count; i += 1) rows.push({ key: i & 31, amount: i & 127 });
+            rows.push({ amount: 0, key: 2 });
             let total: int32 = 0;
             for (const row of rows) {
                 if (row.key === 2) continue;

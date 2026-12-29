@@ -20,7 +20,7 @@ export class Writer {
         const i = this.pick(4),
             bit = bits[i];
         if (!wait) {
-            return { kind: "check", i, source: "checked(" + bit + " + 2147483647);" };
+            return { kind: "check", i, source: "1 / (1 - " + bit + ");" };
         }
         if (this.form === "sequence") {
             const n = ++this.tick;

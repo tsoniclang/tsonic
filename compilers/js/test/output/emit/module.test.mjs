@@ -1,3 +1,4 @@
+import { installed, exercise } from "../../support/project.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as target from "@tsonic/javascript";
@@ -7,7 +8,7 @@ import { checked, run, selected } from "../../support/source.mjs";
 test("a module imports its runtime files once, and only what it uses", async () => {
     const sources = [
         "export function same(x:int32):int32 { return x; }",
-        "export function sum(n:int32):int32 { return checked(checked(n + n) * n); }",
+        "export function sum(n:int32):int32 { return (2 / n) + (3 % n); }",
     ];
     const roots = sources.map((text, i) => ({
         instance: "app",
@@ -130,7 +131,7 @@ function classes(count) {
 test("copy helpers follow 300 nested classes and leave the two values independent", async () => {
     const { api } = await run(
         classes(300) +
-            "export function twice(v:owned<T300>): {left:T300,right:T300} {return {left:copy(v),right:move(v)};}" +
+            "export function twice(v:owned<T300>): {left:T300,right:T300} {return {left:v.clone(),right:move(v)};}" +
             "export function edit(v:mut<T1>):void { v.inside += 1; }",
     );
     let value = 1;
@@ -152,7 +153,14 @@ test("copy helpers follow 300 nested classes and leave the two values independen
 function constant(depth, shared) {
     const values = chain(
         depth,
-        i => "const v" + i + " = new T" + i + "(" + (i === 1 ? "7" : "copy(v" + (i - 1) + ")") + ");",
+        i =>
+            "const v" +
+            i +
+            " = new T" +
+            i +
+            "(" +
+            (i === 1 ? "7" : shared ? "v" + (i - 1) + ".clone()" : "move(v" + (i - 1) + ")") +
+            ");",
     );
     const name = "T" + depth,
         slot = "v" + depth;
@@ -160,7 +168,7 @@ function constant(depth, shared) {
         classes(depth) +
         "\n" +
         (shared
-            ? values + "\nexport function get(): " + name + " {return copy(" + slot + ");}"
+            ? values + "\nexport function get(): " + name + " {return " + slot + ".clone();}"
             : "function value(): " +
               name +
               " {" +
@@ -187,7 +195,7 @@ test("nested constants reach 256 levels and refuse the next one at its origin", 
         assert.equal(project, null);
         assert.equal(internal, null);
         const { code, message, site } = diagnostic;
-        assert.deepEqual([code, message, site.source], ["JS_LIMIT", "Constant is nested too deep", "main.ts"]);
+        assert.deepEqual([code, message, site.source], ["JS_LIMIT", "Constant is nested too deep", "src/entry.ts"]);
         assert.ok(
             site.start >= source.indexOf(shared ? "const v257" : "export function get") && site.start < source.length,
         );
@@ -233,24 +241,28 @@ test("long expressions around closures in closures do not add up", async () => {
     assert.equal(calls, 383 * 90);
 });
 
-test("bounds and overflow share one named import and keep their separate failure sites", async () => {
-    const { text, api } = await run("export function read(xs:int32[],i:uint32):int32 {return checked(xs[i]+1)}");
-    assert.match(text, /^import \{ bounds, overflow \} from "\.\/runtime\/fault\.mjs";/);
+test("bounds and division by zero share one named import and keep their separate failure sites", async () => {
+    const { text, api } = await run("export function read(xs:int32[],i:uint32):int32 {return 2 / xs[i]}");
+    assert.match(text, /^import \{ bounds, divisor \} from "\.\/runtime\/fault\.mjs";/);
     assert.equal(text.match(/from "\.\/runtime\/fault\.mjs"/g).length, 1);
     assert.equal(api.read([1], 0), 2);
-    assert.throws(() => api.read([], 0));
-    assert.throws(() => api.read([2147483647], 0));
+    assert.throws(() => api.read([], 0), { category: "Bounds" });
+    assert.throws(() => api.read([0], 0), { category: "ZeroDivisor" });
 });
 
-test("a direct return crosses the scope of a live local cell", async () => {
-    const { api } = await run(`
+test("a direct return crosses the scope of a live local cell", () => {
+    const output = installed(
+        `
+        import { Atomic } from "common:atomic";
         export function read(n:int32):int32 {
             const cell=new Atomic<int32>(n);
             if(cell.load()===0) return -1;
             return cell.load();
         }
-    `);
-    assert.deepEqual([api.read(0), api.read(2)], [-1, 2]);
+    `,
+        ["read"],
+    );
+    exercise(output, "assert.deepEqual([api.read(0), api.read(2)], [-1, 2]);");
 });
 
 test("the shared chain permits reversed operands and preserves the first duplicate and loop breaks", async () => {

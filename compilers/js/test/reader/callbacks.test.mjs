@@ -1,7 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exercise } from "../support/project.mjs";
-import { built } from "../support/packages.mjs";
+import { built as buildPackage } from "../support/packages.mjs";
+
+function built(packages, source, names, options) {
+    return buildPackage(packages, source, names, {
+        dependencies: { "@tsonic/common": "*" },
+        settings: { autoImport: ["lang:all", "common:text"] },
+        ...options,
+    });
+}
 
 // Functions that go to a package and functions that come from one. The real compiler checks and writes them, and Node runs them.
 
@@ -132,18 +140,19 @@ test("a function of a library gets functions of the program", () => {
     const output = built(
         { layers },
         `
-        import { Atomic } from "lang:threads";
+        import { Atomic } from "common:atomic";
+        import { Arc } from "common:arc";
         import { Router, chain, cors, many, twice } from "layers";
         export function counted(): int32 {
-            const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+            const count = new Arc<Atomic<int32>>(new Atomic<int32>(0));
             const layer = cors();
-            const one = copy(count);
+            const one = count.clone();
             layer("yes", move(() => { one.value.store(one.value.load() + 1); }));
-            const other = copy(count);
+            const other = count.clone();
             layer("no", move(() => { other.value.store(other.value.load() + 1); }));
-            const outer = copy(count);
+            const outer = count.clone();
             // The function of the library runs again inside of the function that it calls.
-            layer("yes", move(() => { const inner = copy(outer); cors()("yes", move(() => { inner.value.store(inner.value.load() + 10); })); }));
+            layer("yes", move(() => { const inner = outer.clone(); cors()("yes", move(() => { inner.value.store(inner.value.load() + 10); })); }));
             return count.value.load();
         }
         export function chained(end: string): string { const own = end.trim(); return chain()(() => "a")(2, move(() => own)); }

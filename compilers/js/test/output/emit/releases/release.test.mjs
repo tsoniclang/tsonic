@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../../../support/source.mjs";
-import { compile, exercise, sandbox, text } from "../../../support/project.mjs";
-
-function installed(source, names) {
-    const cwd = sandbox({ "main.ts": source }, { "@tsonic/common": "*" });
-    return compile({}, { cwd, names, settings: { autoImport: ["lang:all"] } });
-}
+import { exercise, installed, text } from "../../../support/project.mjs";
 
 const owners = `
     declare function record(number: int32): void;

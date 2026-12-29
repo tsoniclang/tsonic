@@ -14,7 +14,7 @@ const header = `
         @drop end(this:mut<Part>):void {note(this.number);}
     }
     export function discard(p:owned<Part>):void {}
-    async function gate(n:owned<int32>):Task<int32> {return checked(n + 2147483647);}
+    async function gate(n:owned<int32>):Task<int32> {return 1 / (1 - n);}
 `;
 const rules = { note: { ...quiet, inputs: [{}] }, make: { ...quiet, inputs: [{}] } };
 const provided = `
@@ -159,7 +159,7 @@ async function drive(host, start, form, { switches, broken, last }) {
         }
         return [...host.trace, "end"];
     } catch (error) {
-        if (error.category === "Overflow" && error.operation === "Add") {
+        if (error.category === "ZeroDivisor" && error.operation === "Divide") {
             return [...host.trace, "failure"];
         }
         if (/^closing \d+$/.test(error.message)) {

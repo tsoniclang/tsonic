@@ -14,7 +14,7 @@ const plain = "export function run(): void {}";
 // The query runs inside the same compiler that checked the source. It reports
 // the layout of each parameter of types(), which has no callers.
 let client;
-async function inspect(source, types, worker = false) {
+async function inspect(source, types) {
     client ??= compileClient("test/output/layout/inspect.ts", {
         contracts: target.contracts,
         roots: ["src/index.ts"],
@@ -23,12 +23,18 @@ async function inspect(source, types, worker = false) {
     const api = await client;
     const inputs = types.map((type, i) => "p" + i + ": " + type).join(", ");
     const text = source + "\nexport function types(" + inputs + "): void {}";
-    const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named: null };
+    const root = {
+        autoImport: ["lang:all"],
+        instance: "app",
+        module: "main.ts",
+        bytes: Buffer.from(text),
+        named: null,
+    };
     const program = accepted(api, await collect(api, false, [root], {}));
     const choices = api.createChoices();
     api.selectName(choices, 0, "run");
     const request = prepared(api, program, choices);
-    const layout = api.inspectLayout(request, worker);
+    const layout = api.inspectLayout(request);
     return types.map((_, i) => api.facts(request, layout, i));
 }
 
@@ -76,7 +82,7 @@ const changes = {
     "a write in a constructor that has copied the object":
         construct("const before = this.snapshot(); this.red = before.blue;")
             .replace("class Pixel", "class Pixel implements Clone")
-            .replace("constructor(", "snapshot(): Pixel { return copy(this); } constructor(") + build,
+            .replace("constructor(", "snapshot(): Pixel { return this.clone(); } constructor(") + build,
     "a write in a constructor that has lent the object":
         construct("const v = this.see(); this.red = v;").replace(
             "constructor(",
@@ -176,15 +182,15 @@ test("a release does something because of a hook, a resource or a part", async (
         `
         class Pair { file: File; item: Pixel; constructor() { this.file = new File(); this.item = new Pixel(0); } }
         class Holder { job: Task<int32>; constructor(job: owned<Task<int32>>) { this.job = move(job); } }
-        export function run(pair: owned<Pair>, holder: owned<Holder>, count: owned<Shared<Pixel>>): void {}`;
-    const rows = await inspect(source, ["File", "Pair", "Task<int32>", "Holder", "Shared<Pixel>", "Pixel"]);
+        export function run(pair: owned<Pair>, holder: owned<Holder>): void {}`;
+    const rows = await inspect(source, ["File", "Pair", "Task<int32>", "Holder", "Pixel"]);
     assert.deepEqual(
         rows.map(row => row.releases),
-        [true, true, true, true, true, false],
+        [true, true, true, true, false],
     );
     assert.deepEqual(
         rows.map(row => row.fails),
-        [false, false, true, true, false, false],
+        [false, false, true, true, false],
     );
 });
 
@@ -224,7 +230,8 @@ test("a loan that changes fields uses the address of the object", async () => {
         export function caller(n: int32): int32 { let p = new Pixel(n); advance(p); return p.red; }`,
     );
     assert.equal(api.caller(6), 7);
-    assert.match(text, /advance\(\w+, 0\)/);
+    assert.match(text, /advance\(p\);/);
+    assert.match(text, /function advance\(p\)/);
 });
 
 test("a loan has an address if the referent is replaced, also by a function further on", async () => {
@@ -349,124 +356,4 @@ test("a loan in a field carries its address to the reader of the field", async (
             let x = n; { let cursor = new Cursor(x); use(cursor); } return x;
         }`);
     assert.equal(api.caller(1), 7);
-});
-
-const kinds =
-    pixel +
-    `
-    type Action = () => void;
-    class File { cell: Atomic<int32>; constructor(){ this.cell = new Atomic<int32>(0); } @drop end(this: mut<File>): void {} }
-    class Deep { file: File; inner: Shared<Pixel>; constructor() { this.file = new File(); this.inner = new Shared<Pixel>(new Pixel(1)); } }
-    class Holder { job: Task<int32>; constructor(job: owned<Task<int32>>) { this.job = move(job); } }
-    class Looks { at: borrow<Pixel, p>; constructor(p: Pixel) { this.at = p; } }
-    @reference class Node { n: int32; constructor(){ this.n = 0; } }
-    interface View { look(): void; }
-    class Deeper { node: Node; constructor(){ this.node = new Node(); } }
-`;
-const parameters = types => types.map((type, i) => "x" + i + ": " + type).join(", ");
-
-test("a shared value is counted across threads if code outside can have it and a copy of it in another thread is the same", async () => {
-    const across = [
-        "int32",
-        "string",
-        "boolean",
-        "Pixel",
-        "Atomic<int32>",
-        "File",
-        "Mutex<int32>",
-        "File[2]",
-        "Shared<File>",
-        "Weak<Pixel>",
-        "Pixel | null",
-        "Deep",
-    ];
-    const local = [
-        "Action",
-        "Task<int32>",
-        "Holder",
-        "Looks",
-        "Node",
-        "View",
-        "Error",
-        "Sequence<int32>",
-        "Action[2]",
-        "Shared<Holder>",
-        "Looks | null",
-        "Deeper",
-    ];
-    const types = [...across, ...local].map(type => "Shared<" + type + ">");
-    for (const [worker, visible] of [
-        [true, true],
-        [false, true],
-        [true, false],
-    ]) {
-        const source = kinds + "export function run(" + (visible ? parameters(types) : "") + "): void {}";
-        const rows = await inspect(source, types, worker);
-        for (const [i, row] of rows.entries()) {
-            const way = worker && visible ? (i < across.length ? "across" : "local") : "simple";
-            assert.equal(row.way, way, types[i]);
-        }
-    }
-});
-
-test("a mutex is in shared memory if code outside can have it and its value has a fixed size", async () => {
-    const across = ["int32", "boolean", "Pixel", "Pixel | null", "Pixel[3]"];
-    const local = ["string", "int32[]", "Node", "Action", "Shared<int32>", "Named"];
-    const locks = [...across, ...local].map(type => "Mutex<" + type + ">");
-    const visible = [...locks, "Shared<Held>", "Atomic<int32>"];
-    const source =
-        kinds +
-        `
-        class Held { inner: Mutex<string>; constructor() { this.inner = new Mutex<string>(""); } }
-        class Named { name: string; constructor(){ this.name = ""; } }
-        class Hidden { number: int32; constructor(){ this.number = 0; } }
-        export function run(${parameters(visible)}): void {
-            ${locks.map((_, i) => "{ using g = x" + i + ".lock(); }").join("\n")}
-        }`;
-    const rows = await inspect(source, [...visible, "Mutex<Hidden>", "Atomic<boolean>"], true);
-    for (const [i, type] of locks.entries()) {
-        const way = i < across.length ? "across" : "local";
-        assert.deepEqual([rows[i].way, rows[i].guard], [way, way], type);
-    }
-    assert.deepEqual(
-        rows.slice(locks.length).map(row => row.way),
-        ["local", "across", "simple", "simple"],
-    );
-});
-
-test("the sum of two fixed fields can exceed shared storage even when each fits", async () => {
-    const locks = ["Mutex<One>", "Mutex<Both>"];
-    const rows = await inspect(
-        `
-        type Block = int32[536870912];
-        type One = { a: Block };
-        type Both = { a: Block, b: Block };
-        export function run(one: Mutex<One>, both: Mutex<Both>): void {}`,
-        locks,
-        true,
-    );
-    assert.deepEqual(
-        rows.map(row => row.way),
-        ["across", "local"],
-    );
-});
-
-test("the height of a cached mutex payload includes the remaining outer path in either discovery order", async () => {
-    const records = Array.from(
-        { length: 128 },
-        (_, i) => "type Cell" + (i + 1) + " = { next: " + (i === 0 ? "int32" : "Cell" + i) + " };",
-    ).join("\n");
-    const allowed = "Mutex<Cell127>",
-        deep = "Mutex<Cell128>";
-    for (const types of [
-        [allowed, deep],
-        [deep, allowed],
-    ]) {
-        const source = records + "\nexport function run(" + parameters(types) + "): void {}";
-        const rows = await inspect(source, types, true);
-        assert.deepEqual(
-            rows.map(row => row.way),
-            types.map(type => (type === allowed ? "across" : "local")),
-        );
-    }
 });

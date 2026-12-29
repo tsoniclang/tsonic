@@ -115,12 +115,13 @@ test("a closed guard can precede a yield and the next advance can reacquire", ()
     traced(
         tokens +
             `
+        import { Mutex } from "common:mutex";
         export function* sequence():Sequence<int32> {
             const m = new Mutex<int32>(41);
-            { using g = m.lock(); g.value += 1; }
+            { let g = m.lock(); g.value += 1; }
             yield 1;
             let n: int32;
-            { using g = m.lock(); n = g.value; }
+            { let g = m.lock(); n = g.value; }
             yield n;
         }
     `,
@@ -128,7 +129,7 @@ test("a closed guard can precede a yield and the next advance can reacquire", ()
         `
         assert.deepEqual(Array.from(api.sequence()), [1,42]);
     `,
-        { worker: true },
+        { worker: true, dependencies: { "@tsonic/common": "*" } },
     );
 });
 

@@ -5,7 +5,7 @@ import { compile, run, sandbox, write } from "../../../support/project.mjs";
 
 test("an owned interface value invokes the actual supplier's drop exactly once", () => {
     const files = {
-        ...moduleOf("events", [{ declaration: "tile(): void" }, { declaration: "unit(): void" }]),
+        ...moduleOf("events", [{ declaration: "tile(): void" }, { declaration: "unit(): void" }], "", "./record.js"),
         "main.ts": `
             import { tile, unit } from "./events.js";
             interface Shape { area(): int32; }
@@ -24,12 +24,12 @@ test("an owned interface value invokes the actual supplier's drop exactly once",
     const cwd = sandbox(files);
     write(
         cwd,
-        "events.mjs",
+        "record.js",
         `
         export function tile() { console.log("tile"); }
         export function unit() { console.log("unit"); }
     `,
     );
-    compile(files, { cwd });
+    compile(files, { cwd, settings: { autoImport: ["lang:all"] } });
     assert.equal(run(cwd, ["out/start.mjs"]).stdout, "tile\nunit\n");
 });

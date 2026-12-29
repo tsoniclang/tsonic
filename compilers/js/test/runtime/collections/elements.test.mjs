@@ -4,12 +4,20 @@ import { checked, run } from "../../support/source.mjs";
 import { resizeList } from "../../../dist/runtime/array.mjs";
 import { compile, exercise, text } from "../../support/project.mjs";
 import { foreign, lent } from "../../support/foreign.mjs";
-import { examples, native } from "../../support/run-text.mjs";
-
-const cases = await examples("arrays/element-lifetimes");
 
 test("an invalid insertion throws a native Error with the Bounds category", async () => {
-    const api = await native(cases["list-part-copy-move"], ["inserted"]);
+    const { api } = await run(`
+        class Token {
+            id: int32;
+            constructor(n: int32) { this.id = n; }
+            @drop end(this: mut<Token>): void { this.id = 0; }
+        }
+        export function inserted(at: uint32): uint32 {
+            let list: Token[] = [new Token(1), new Token(2)];
+            list.insert(at, new Token(3));
+            return list.len();
+        }
+    `);
     assert.throws(
         () => api.inserted(3),
         error => error instanceof Error && error.name === "Error" && error.category === "Bounds",
@@ -20,7 +28,7 @@ test("a list of bytes shows only what it contains, and a part of a part counts f
     const output = foreign(
         `
         import { sum } from "./foreign.js";
-        export function reserved(): float64 { let list: uint8[] = [1, 2, 3]; list.reserve(8); list.add(4); list.pop(); return sum(list); }
+        export function reserved(): float64 { let list: uint8[] = [1, 2, 3]; list.reserve(8); list.push(4); list.pop(); return sum(list); }
         export function part(from: uint32, to: uint32): float64 { const list: uint8[] = [1, 2, 4, 8, 16, 32]; return sum(list.slice(1, 5).slice(from, to)); }
         export function change(): string { let list: int32[] = [1, 2, 3, 4, 5]; { let part: mut<Slice<int32>> = list.slice(1); let inner: mut<Slice<int32>> = part.slice(1, 3); inner[0] = 9; } return \`\${list[1]}\${list[2]}\${list[3]}\`; }
     `,
@@ -36,7 +44,7 @@ test("a list of bytes shows only what it contains, and a part of a part counts f
     exercise(
         output,
         `
-        import { seen } from "./foreign.mjs";
+        import { seen } from "./provided.js";
         assert.equal(api.reserved(), 6);
         assert.deepEqual(seen.splice(0), ["Uint8Array", 3]);
         assert.deepEqual([api.part(0, 4), api.part(1, 3), api.part(2, 2), api.change()], [30, 12, 0, "294"]);
@@ -82,7 +90,7 @@ test("a whole list exchanges named positions after both bounds checks", () => {
             "main.ts": `
         export function swap(i:uint32,j:uint32):int32 {
             let items:int32[] = [2,7];
-            try { items.exchange(i,j); }
+            try { items.swap(i,j); }
             catch (e) { return -(items[0]*10+items[1]); }
             return items[0]*10+items[1];
         }
@@ -93,7 +101,7 @@ test("a whole list exchanges named positions after both bounds checks", () => {
     const code = text(output, output.manifest.exports[0].module);
     assert.doesNotMatch(code, /\bexchange\(/);
     assert.match(code, /\|\|[^\n]*>=/);
-    assert.match(code, /bounds\("Exchange"/);
+    assert.match(code, /bounds\("Swap"/);
     exercise(
         output,
         `
@@ -109,7 +117,7 @@ test("a giving prefix never rereads old elements and growing bytes copy a linear
     const { api } = await run(`
         export function items(input: owned<int32[]>, n: int32): int32[] {
             let xs = move(input);
-            for (let i: int32 = 0; i < n; i += 1) xs = [...xs, int32(xs.count)];
+            for (let i: int32 = 0; i < n; i += 1) xs = [...xs, int32(xs.len())];
             return move(xs);
         }
         export function bytes(input: owned<uint8[]>, n: int32): uint8[] {
@@ -165,7 +173,7 @@ test("a giving prefix never rereads old elements and growing bytes copy a linear
 test("an ordinary list name, an explicit copy or a surviving view cannot provide two owners", async () => {
     for (const [expression, reason] of [
         ["xs", /BODY04/],
-        ["copy(xs)", /CAP04/],
+        ["xs.clone()", /CAP04/],
         ["xs.slice(0)", /LOAN02/],
     ]) {
         await assert.rejects(
@@ -173,7 +181,7 @@ test("an ordinary list name, an explicit copy or a surviving view cannot provide
             let xs: int32[] = [1];
             const ys = ${expression};
             xs = [...xs, 2];
-            return ys.count;
+            return ys.len();
         }`),
             reason,
         );
@@ -200,7 +208,7 @@ test("a selected append installs once, including on fields, after a wait and in 
         }
         export function maybe(): uint32 {
             let xs: int32[] | null = [1];
-            if (xs !== null) { xs = [...xs, 2]; return xs.count; }
+            if (xs !== null) { xs = [...xs, 2]; return xs.len(); }
             return 0;
         }
         export function snapshot(): int32[] {
@@ -239,7 +247,7 @@ test("failure before Replace preserves the old prefix and failure after sees the
                 const owner = new Held(2);
                 xs = [...xs, 3, part(which === 0)];
                 if (which === 1) throw new Error("after");
-            } catch (e) { record(int32(xs.count)); }
+            } catch (e) { record(int32(xs.len())); }
             return move(xs);
         }
     `,

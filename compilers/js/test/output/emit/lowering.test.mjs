@@ -1,3 +1,4 @@
+import { installed, exercise } from "../../support/project.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../../support/source.mjs";
@@ -12,7 +13,7 @@ test("private construction, independent copies and a method named then", async (
         }
         export function cost(n:int32):int32 {
             const a=new Ticket(n)
-            let b=copy(a)
+            let b=a
             b.n+=2
             return b.read()+a.then()
         }
@@ -207,17 +208,25 @@ test("a return through finally evaluates the result before the finalizer", async
     assert.doesNotMatch(text, /let waiting|return \$\d+/);
 });
 
-test("only the endpoints of the same text can disappear", async () => {
-    const { api, text } = await run(`
-        export function whole(s:string):string { return s.slice(s.start,s.end) }
-        export function foreign(s:string,t:string):string { return s.slice(t.start,s.end) }
-        export function reversed(s:string):string { return s.slice(s.end,s.start) }
-    `);
-    assert.match(text, /function whole\(s\) \{\s+return s;/);
-    assert.equal(api.whole("🗺"), "🗺");
-    assert.equal(api.foreign("ab", "ab"), "ab");
-    assert.throws(() => api.foreign("ab", "ac"));
-    assert.throws(() => api.reversed("ab"));
+test("the positions of another string and reversed endpoints fail", () => {
+    const output = installed(
+        `
+        import { slice, start, end } from "common:text";
+        export function whole(s:string):string { return s.slice(s.start(),s.end()) }
+        export function foreign(s:string,t:string):string { return s.slice(t.start(),s.end()) }
+        export function reversed(s:string):string { return s.slice(s.end(),s.start()) }
+    `,
+        ["whole", "foreign", "reversed"],
+    );
+    exercise(
+        output,
+        `
+        assert.equal(api.whole("🗺"), "🗺");
+        assert.equal(api.foreign("ab", "ab"), "ab");
+        assert.throws(() => api.foreign("ab", "ac"));
+        assert.throws(() => api.reversed("ab"));
+    `,
+    );
 });
 
 test("scalar traversal advances on continue and evaluates its input once", async () => {
@@ -225,7 +234,7 @@ test("scalar traversal advances on continue and evaluates its input once", async
         function read(s:string, times:mut<uint32>):string { times+=1; return s }
         export function sum(s:string):uint32 {
             let n:uint32=0
-            for(const c of read(s,n)) { if(c===0) continue; n+=c }
+            for(const c of read(s,n)) { if(c.code===0) continue; n+=c.code }
             return n
         }
     `);
@@ -234,46 +243,53 @@ test("scalar traversal advances on continue and evaluates its input once", async
     assert.match(text, /\.codePointAt\(index\)/);
 });
 
-test("presence of a text match preserves a checked starting place", async () => {
-    const { api, text } = await run(`
+test("presence of a text match preserves a checked starting place", () => {
+    const output = installed(
+        `
+        import { find, findLast, end } from "common:text";
         export function has(s:string,t:string):boolean { return s.find(t)!==null }
         export function lacks(s:string,t:string):boolean { return s.findLast(t)===null }
-        export function after(s:string,t:string):boolean { return s.find("x",t.end)!==null }
-    `);
-    assert.equal(api.has("abc", ""), true);
-    assert.equal(api.lacks("abc", "ab"), false);
-    assert.equal(api.after("x", "x"), false);
-    assert.throws(() => api.after("x", "y"));
-    assert.doesNotMatch(text, /findText|findLast/);
-    assert.match(text, /s\.includes\(t\)/);
+        export function after(s:string,t:string):boolean { return s.find("x",t.end())!==null }
+    `,
+        ["has", "lacks", "after"],
+    );
+    exercise(
+        output,
+        `
+        assert.equal(api.has("abc", ""), true);
+        assert.equal(api.lacks("abc", "ab"), false);
+        assert.equal(api.after("x", "x"), false);
+        assert.throws(() => api.after("x", "y"));
+    `,
+    );
 });
 
-test("a native pattern test resets its cursor on every call", async () => {
-    const { api, text } = await run(`
+test("a pattern test starts at the beginning on every call", () => {
+    const output = installed(
+        `
+        import { literal } from "common:pattern";
         export function check(s:string):boolean { return /x/.test(s) }
-    `);
-    assert.deepEqual(["x", "x", "a", "x"].map(api.check), [true, true, false, true]);
-    assert.match(text, /\.lastIndex = 0;\s+return \w+\.test\(s\)/);
+    `,
+        ["check"],
+        { slash: { module: "common:pattern", export: "literal" } },
+    );
+    exercise(output, 'assert.deepEqual(["x", "x", "a", "x"].map(api.check), [true, true, false, true]);');
 });
 
 test("discarded collection results keep the mutation and its bounds", async () => {
     const { api, text } = await run(`
         export function change(i:uint32):uint32 {
             let xs:int32[]=[1,2]
-            let set=new Set<int32>()
-            set.add(1)
-            set.add(1)
             xs.remove(i)
             xs.pop()
             xs.pop()
-            return set.count+xs.count
+            return xs.len()
         }
     `);
-    assert.equal(api.change(0), 1);
+    assert.equal(api.change(0), 0);
     assert.throws(() => api.change(2));
-    assert.match(text, /\.add\(1\);/);
     assert.match(text, /\.splice\(i, 1\);/);
-    assert.match(text, /\n +xs\.pop\(\);/);
+    assert.equal(text.match(/popItem\(xs\);/g)?.length, 2);
 });
 
 test("indexed row initialization makes independent rows", async () => {
@@ -293,12 +309,12 @@ test("complete constant fills use one allocation and keep element bounds", async
     const { api, text } = await run(`
         export function bytes(n:uint8):uint32 {
             let xs:uint8[]=[]
-            for(let i:uint32=0;i<8;i+=1) xs.add(n)
-            return uint32(xs[7])+xs.count
+            for(let i:uint32=0;i<8;i+=1) xs.push(n)
+            return uint32(xs[7])+xs.len()
         }
         export function numbers(n:int32):int32 {
             let xs:int32[]=[]
-            for(let i:uint32=0;i<8;i+=1) xs.add(n)
+            for(let i:uint32=0;i<8;i+=1) xs.push(n)
             return xs[7]
         }
         export function fixed(n:int32):int32 {
@@ -312,7 +328,7 @@ test("complete constant fills use one allocation and keep element bounds", async
     assert.equal(api.fixed(5), 12);
     assert.match(text, /new Uint8Array\(8\)/);
     assert.equal(text.match(/new Array\(8\)/g)?.length, 2);
-    assert.doesNotMatch(text, /addByte|\.push\(|\.fill\(/);
+    assert.doesNotMatch(text, /addByte|pushItem|\.push\(|\.fill\(/);
     assert.match(text, /bounds\(/);
 });
 
@@ -320,7 +336,7 @@ test("observable list prefixes and incomplete array writes retain initialization
     const { api, text } = await run(`
         export function prefixes():uint32 {
             let xs:uint32[]=[]
-            for(let i:uint32=0;i<8;i+=1) xs.add(xs.count)
+            for(let i:uint32=0;i<8;i+=1) xs.push(xs.len())
             return xs[6]
         }
         export function partial(stop:uint32):int32 {
@@ -332,7 +348,7 @@ test("observable list prefixes and incomplete array writes retain initialization
     assert.equal(api.prefixes(), 6);
     assert.equal(api.partial(7), 0);
     assert.equal(api.partial(1), 9);
-    assert.match(text, /\.push\(/);
+    assert.match(text, /pushItem\(xs, /);
     assert.match(text, /\.fill\(0\)/);
 });
 
@@ -364,65 +380,37 @@ test("an external array spread keeps indexed reads and ignores a custom iterator
     assert.equal(api.copyItems(xs), 12);
 });
 
-test("a private scalar map stores zero directly and distinguishes an absent key", async () => {
-    const { api, text } = await run(`
+test("indexed and optional reads agree on a present zero and distinguish a missing key", () => {
+    const output = installed(
+        `
+        import { Map } from "common:collections";
         export function values(n:int32):int32 {
             let m=new Map<int32,int32>()
             m.set(3,7)
             m.set(3,n)
-            return (m.get(3) ?? -1)+(m.get(4) ?? 5)
+            return m[3]+(m.get(3) ?? -1)+(m.get(4) ?? 5)
         }
-    `);
-    assert.equal(api.values(0), 5);
-    assert.equal(api.values(3), 8);
-    assert.match(text, /m\.set\(3, n\)/);
-    assert.match(text, /m\.get\(3\) \?\? null/);
-    assert.doesNotMatch(text, /runtime\/map/);
+    `,
+        ["values"],
+    );
+    exercise(output, "assert.equal(api.values(0), 5); assert.equal(api.values(3), 11);");
 });
 
-test("an indexed read keeps cells at every use of the closed map", async () => {
-    const { api, text } = await run(`
-        export function first(n:int32):int32 {
-            let m=new Map<int32,int32>()
-            m.set(0,n)
-            return m[0]
-        }
-        export function second(n:int32):int32 {
-            let m=new Map<int32,int32>()
-            m.set(1,n)
-            return m.get(1) ?? -1
-        }
-    `);
-    assert.equal(api.first(10), 10);
-    assert.equal(api.second(11), 11);
-    assert.equal(text.match(/put\(m,/g)?.length, 2);
-});
-
-test("a local Shared without observers needs one handle and no count", async () => {
-    const { api, text } = await run(`
-        export function read(n:int32):int32 {
-            const x=new Shared<int32>(n)
-            const y=copy(x)
-            return x.value+y.value
-        }
-    `);
-    assert.equal(api.read(11), 22);
-    assert.match(text, /const y = x;/);
-    assert.doesNotMatch(text, /runtime\/shared|release/);
-});
-
-test("a local weak observer keeps the count until the last owner", async () => {
-    const { api, text } = await run(`
+test("a weak observer expires after both strong owners leave", () => {
+    const output = installed(
+        `
+        import { Arc, Weak } from "common:arc";
         function make(n:int32):Weak<int32> {
-            const x=new Shared<int32>(n)
-            const y=copy(x)
-            return y.weak()
+            const x=new Arc<int32>(n)
+            const y=x.clone()
+            if (x.value+y.value !== n+n) throw new Error("lost owner")
+            return y.downgrade()
         }
         export function expired(n:int32):boolean { return make(n).upgrade()===null }
-    `);
-    assert.equal(api.expired(7), true);
-    assert.match(text, /retain\(/);
-    assert.match(text, /leave\(/);
+    `,
+        ["expired"],
+    );
+    exercise(output, "assert.equal(api.expired(7), true);");
 });
 
 test("union tests keep only ambiguous payloads tagged", async () => {
@@ -440,12 +428,11 @@ test("union tests keep only ambiguous payloads tagged", async () => {
     }
 });
 
-test("nested modular arithmetic reduces before observation and retains checked faults", async () => {
+test("nested modular arithmetic reduces before observation and retains division faults", async () => {
     const { text, api } = await run(`
         export function wide(n:int64,m:int64):int64 {return n*m+n}
         export function chain(n:uint64,m:uint64):uint64 {return (n+m)-(n*m)}
         export function divide(n:int64,m:int64):int64 {return (n+m)/m}
-        export function check(n:int64,m:int64):int64 {return checked(n*m)+n}
     `);
     assert.match(text, /BigInt\.asIntN\(64, n \* m \+ n\)/);
     assert.match(text, /BigInt\.asUintN\(64, n \+ m - n \* m\)/);
@@ -453,20 +440,17 @@ test("nested modular arithmetic reduces before observation and retains checked f
     assert.equal(api.wide(max, 2n), max - 2n);
     assert.equal(api.chain(max, max), BigInt.asUintN(64, 2n * max - max * max));
     assert.equal(api.divide(max, 2n), -max / 2n);
-    assert.doesNotMatch(text, /throw (overflow|divisor)\(/);
-    assert.throws(
-        () => api.check(max, 2n),
-        e => e.category === "Overflow" && e.operation === "Multiply" && e.end > e.start,
-    );
+    assert.doesNotMatch(text, /throw divisor\(/);
     assert.throws(
         () => api.divide(max, 0n),
         e => e.category === "ZeroDivisor" && e.operation === "Divide",
     );
 });
 
-test("compareExchange evaluates both inputs before the local read and returns the old value", async () => {
-    const { api, text } = await run(`
-        import { Atomic } from "lang:threads";
+test("compareExchange evaluates both inputs before the read and returns the old value", () => {
+    const output = installed(
+        `
+        import { Atomic } from "common:atomic";
         function change(a:Atomic<int32>, digit:int32):int32 { a.store(a.load()*10+digit); return digit }
         export function check():int32 {
             const a=new Atomic<int32>(0);
@@ -475,36 +459,10 @@ test("compareExchange evaluates both inputs before the local read and returns th
             a.compareExchange(12,3);
             return a.load();
         }
-    `);
-    assert.equal(api.check(), 3);
-    assert.doesNotMatch(text, /Atomics\./);
-});
-
-test("compareExchange uses one strong operation in every shared atomic domain", async () => {
-    const types = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"];
-    const { api, text } = await run(
-        'import { Atomic } from "lang:threads";\n' +
-            types
-                .map(
-                    t => `
-        export function make_${t}(v:${t}):Atomic<${t}> {return new Atomic<${t}>(v)}
-        export function swap_${t}(a:Atomic<${t}>, x:${t}, y:${t}):${t} {return a.compareExchange(x,y)}
     `,
-                )
-                .join("\n"),
-        { worker: true },
+        ["check"],
     );
-    assert.equal(text.match(/Atomics\.compareExchange\(/g)?.length, types.length);
-    for (const t of types) {
-        const [x, y] = t === "boolean" ? [false, true] : t.endsWith("64") ? [3n, 1n << 60n] : [3, 7];
-        const cell = api["make_" + t](x),
-            swap = api["swap_" + t];
-        assert.ok(cell.buffer instanceof SharedArrayBuffer);
-        assert.equal(swap(cell, y, y), x);
-        assert.equal(swap(cell, x, y), x);
-        assert.equal(swap(cell, x, x), y);
-        assert.equal(Atomics.load(cell, 0), t === "boolean" ? 1 : y);
-    }
+    exercise(output, "assert.equal(api.check(), 3);");
 });
 
 test("exhaustive synchronous pulls use for of and failing close keeps priority", async () => {
@@ -562,22 +520,31 @@ test("the counted iterator persists across requests and closes before the first 
     assert.deepEqual([...api.products(4)], [0, 1, 4, 9]);
 });
 
-test("UTF-8 positions in emitted code reject bytes inside a scalar and beyond the end", async () => {
-    const { api } = await run(`
+test("UTF-8 positions in emitted code reject bytes inside a scalar and beyond the end", () => {
+    const output = installed(
+        `
+        import { at8, offset8, offset16, find, end } from "common:text";
         export function byte(text:string, n:uint32):int32 {
             const at = text.at8(n)
             if (at === null) return -1
             return int32(text.offset16(at))
         }
-        export function last(text:string):uint32 { return text.offset8(text.end) }
+        export function last(text:string):uint32 { return text.offset8(text.end()) }
         export function before(text:string, part:string):uint32 {
-            return text.offset8(text.find(part) ?? text.end)
+            return text.offset8(text.find(part) ?? text.end())
         }
-    `);
+    `,
+        ["byte", "last", "before"],
+    );
+    exercise(
+        output,
+        `
     assert.equal(api.before("a😀b", "b"), 5);
     assert.equal(api.last("a😀b"), 6);
     assert.deepEqual(
         Array.from({ length: 8 }, (_, n) => api.byte("a😀b", n)),
         [0, 1, -1, -1, -1, 3, 4, -1],
+    );
+    `,
     );
 });
