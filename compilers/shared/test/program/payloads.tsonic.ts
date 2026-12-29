@@ -188,7 +188,15 @@ export function kernels(assembly: mut<Assembly>): string {
         for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
             const supplier = body.binding(rowAt(body.signature.captures, j)).supplier;
             if (supplier !== null) {
-                const fields = rowAt(facts.kernels.environments, supplier.layout);
+                const environment = rowAt(facts.kernels.environments, supplier.layout);
+                const closure = environment.closure;
+                if (closure === null) {
+                    return "missing closure";
+                }
+                const captured = assembly.program.closure(closure);
+                if (captured.code.body.captures.count !== rowCount(environment.fields)) {
+                    return "wrong field count";
+                }
                 const invocation = supplier.invocation;
                 if (invocation === null) {
                     appendText(trace, "layout ");
@@ -199,13 +207,13 @@ export function kernels(assembly: mut<Assembly>): string {
                     }
                     appendText(trace, "capture ");
                 }
-                for (let k: uint32 = 0; k < rowCount(fields); k += 1) {
-                    const nested = rowAt(fields, k).layout;
+                for (let k: uint32 = 0; k < rowCount(environment.fields); k += 1) {
+                    const nested = rowAt(environment.fields, k).layout;
                     if (nested === null) {
                         appendText(trace, "field ");
                     } else {
                         const inner = rowAt(facts.kernels.environments, nested);
-                        appendText(trace, rowCount(inner) === 0 ? "empty " : "nested ");
+                        appendText(trace, rowCount(inner.fields) === 0 ? "empty " : "nested ");
                     }
                 }
             }
@@ -235,7 +243,12 @@ export function uncalled(assembly: Assembly): boolean {
                 }
             }
             if (!found) {
-                return true;
+                const layout = facts.kernels.layoutNumber(fixed);
+                if (layout === null) {
+                    return false;
+                }
+                const closure = rowAt(facts.kernels.environments, layout).closure;
+                return closure !== null && facts.bodies.closure(closure) === fn.body;
             }
         }
     }
