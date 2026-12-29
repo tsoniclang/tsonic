@@ -406,7 +406,7 @@ If a platform cannot perform a transfer, report the operation requiring it.
 | a call of an external operation that is not `independent` | the call |
 | a call of an external operation that supplies a function or an interface without `Send`, also inside another value | the call |
 
-**What is made.** A body counts as caller of the body of each arrow that it builds, of each function that it names as a value, also through a constant, and, for a class value that it gives as an interface, of the methods of the interface and the hooks of the class. An external operation that is named as a value brings its reasons of the table with it, at the place where it is named, because an indirect call cannot tell its target. Calling or releasing a function or an interface value adds nothing. Whoever runs on a thread got such a value in one of these ways, and each is judged at its own place:
+**What is made.** A body counts as caller of the body of each arrow that it builds, of each function that it names as a value, also through a constant, and, for a class value that it gives as an interface, of the methods of the interface and the hooks of the class. Building an arrow also counts the release hooks of the captures that it owns, never those of a borrowed capture, because the arrow can end wherever its value goes. An external operation that is named as a value brings its reasons of the table with it, at the place where it is named, because an indirect call cannot tell its target. Calling or releasing a function or an interface value adds nothing. Whoever runs on a thread got such a value in one of these ways, and each is judged at its own place:
 
 | The value comes from | Where it is judged |
 | --- | --- |
