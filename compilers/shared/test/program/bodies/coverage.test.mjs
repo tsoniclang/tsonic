@@ -49,6 +49,7 @@ import {
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { missingDeparture } from "./outcomes.mjs";
+import { directOperands, lentOperand, preservedOperand, strictArguments } from "./operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
@@ -120,6 +121,10 @@ test("every admitted root publishes both cleanup projections in each reached dom
     // report, and a bad library must not suppress the other library results.
     await context.test("library comparisons", t => record(clients, comparisons(), "libraries", folder, t));
     await context.test("corpus", t => record(clients, corpus(), "corpus", folder, t));
+    await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
+    await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
+    await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
+    await context.test("save the owner needed on failure of a later argument", () => preservedOperand(api));
     await context.test("a user cursor names its null test and an async producer names exhaustion", () =>
         cursorDecisions(api),
     );
