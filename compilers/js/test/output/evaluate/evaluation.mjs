@@ -1,19 +1,24 @@
 import { once } from "node:events";
 import { Worker, parentPort, workerData } from "node:worker_threads";
-import { compileClient } from "@tsonic/host/build";
+import { mkdir, mkdtemp } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildClient } from "@tsonic/host/build";
 import { accepted, collect, emitted, prepared } from "../../../build/project.mjs";
 import { target } from "../../../build/target.mjs";
 import { store } from "../../support/build.mjs";
 
-export function compiler() {
-    return compileClient("test/output/evaluate/session.ts", {
+export async function compiler() {
+    await mkdir(".temp", { recursive: true });
+    const compiled = join(await mkdtemp(resolve(".temp/client-")), "output");
+    const entries = await buildClient(["test/output/evaluate/session.ts", "src/index.ts"], compiled, {
         contracts: target.contracts,
-        roots: ["src/index.ts"],
         hostRoots: ["src/index.ts"],
     });
+    return entries.map(({ name, module }) => [name, pathToFileURL(join(compiled, module)).href]);
 }
 
-export async function compareWith(client, text) {
+async function compareWith(client, text) {
     const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), autoImport: ["lang:all"] };
     const program = accepted(client, await collect(client, false, [root], {}));
     const choices = client.createChoices(),
@@ -71,21 +76,28 @@ function executed(action) {
     }
 }
 
-// A new module graph for each seed. Let the worker exit before loading the next one.
-export async function execute(path, names) {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { path, names } });
+// Release the compiler state and the generated module graph together before the next seed.
+export async function execute(entries, source) {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { entries, source } });
     let results;
     worker.once("message", values => {
         results = values;
     });
     const [status] = await once(worker, "exit");
-    if (status !== 0 || results?.length !== names.length) {
-        throw new Error("Incomplete execution of " + path);
+    if (status !== 0 || !results || results.values.length !== results.expected.length) {
+        throw new Error("Incomplete evaluation");
     }
     return results;
 }
 
-if (parentPort && workerData?.names) {
-    const api = await import(workerData.path);
-    parentPort.postMessage(workerData.names.map(name => executed(api[name])));
+if (parentPort && workerData?.entries) {
+    const client = {};
+    for (const [name, url] of workerData.entries) {
+        client[name] = (await import(url))[name];
+    }
+    const { path, expected, time } = await compareWith(client, workerData.source);
+    const began = performance.now();
+    const api = await import(path);
+    const values = expected.map(({ name }) => executed(api[name]));
+    parentPort.postMessage({ path, expected, time, values, elapsed: performance.now() - began });
 }

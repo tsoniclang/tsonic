@@ -69,6 +69,66 @@
           "id": "96752952a7e873d14e85924bfd75ff3c",
           "name": "note",
           "specifier": "../record.js"
+        },
+        {
+          "id": "4d9c3e192c3a48e5640fec77ccc39887",
+          "name": "reserve",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "27b764e331bd0f66b538144518eceeea",
+          "name": "changed",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "1f3f2c5002c5378a19a9a802d0436e2c",
+          "name": "watch",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "21402cecd68a399b5bc36a655ae17556",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/allocation.js"
+        },
+        {
+          "id": "ab1d10808e9568ad79784c3621396b45",
+          "name": "damaged",
+          "specifier": "@tsonic/platform-js/src/native/diagnostics.js"
+        },
+        {
+          "id": "bde59cef9bd823095a3aafd2fd201208",
+          "name": "ring",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "c39a6a8526b9f27f6257e724522248b7",
+          "name": "arm",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "c0387467ad2c69e0ae672b8d152ca436",
+          "name": "sleep",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "d271b0d1a34be9d99b4f29e56c015f14",
+          "name": "unfinished",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "553df4f8a1635a1bf13b4893251f0eed",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/threads.js"
+        },
+        {
+          "id": "12d15108536137bda63da56ac0a003da",
+          "name": "timeNow",
+          "specifier": "@tsonic/platform-js/src/native/loop.js"
+        },
+        {
+          "id": "4d305611b9bb83c7e4fee62055997320",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/buckets.js"
         }
       ]
     },

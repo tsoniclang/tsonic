@@ -22,8 +22,6 @@ import { concat } from "../platform/format.js";
 import type { Layout } from "../layout/layout.js";
 import { codeProvider } from "./diagnostic.js";
 
-// An owner can have a checked end hook. It cannot expose the private
-// storage of a native provider to generated field cleanup.
 function supportedWord(kind: Kind): boolean {
     return (
         kind.same(kindBoolean) ||
@@ -56,7 +54,15 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
         if (category === null || !category.same(categoryOwner)) {
             continue;
         }
-        let problem: string | null = null;
+        // A native owner can describe private storage by its type arguments
+        // alone. There is no field to project when releasing that storage.
+        let hidden = false;
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            const storage = program.types.hiddenArgument(type, i);
+            if (storage !== null && storage.stored() && layout.releasing.has(program.types.argument(type, i))) {
+                hidden = true;
+            }
+        }
         const cleanup = program.cleanup(type);
         if (is<Cleanup>(cleanup)) {
             for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
@@ -66,9 +72,13 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
                 }
                 const field = program.field(program.at(row.fields, part.position));
                 if (field.restricted) {
-                    problem = " holds a value with a release in private native storage";
+                    hidden = true;
                 }
             }
+        }
+        let problem: string | null = null;
+        if (hidden) {
+            problem = " holds a value with a release in private native storage";
         }
         if (program.copies(type)) {
             problem = " cannot implement Clone because JavaScript does not copy a library object";

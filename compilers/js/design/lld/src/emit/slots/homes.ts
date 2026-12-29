@@ -1,5 +1,6 @@
 import { design } from "../../../design.js";
 import { ExactBuilds } from "./arrays.js";
+import type { Body } from "@core/bodies/body";
 import type { OperationId } from "@core/operations/operation";
 import { type PlaceId } from "@core/storage/place";
 import { type SlotId } from "@core/storage/slot";

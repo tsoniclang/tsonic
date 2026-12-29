@@ -58,7 +58,7 @@ export function force(a: mut<int32>, b: mut<int32>): void { let p: mut<int32> = 
 export function ignored(): void {}
 `;
 
-const expected = `export type Row = { grams: number; name: null | string; };
+const expected = `export type Row = { grams: number; name: string | null; };
 export declare function double(a: bigint): bigint;
 export declare function grams(row: Row): number;
 export declare function bits(a: bigint, b: number): boolean;
@@ -66,7 +66,7 @@ export declare function fixed(a: globalThis.Array<number> & { readonly length: 2
 export declare function list(a: globalThis.Array<number>): void;
 export declare function bytes(a: { data: globalThis.Uint8Array; count: number }, b: globalThis.Uint8Array & { readonly length: 2 }): void;
 export declare function consume(f: ((arg0: number) => string)): string;
-export declare function choose(a: null | string | number): void;
+export declare function choose(a: number | string | null): void;
 export declare function update<$Key0 extends string | number>(n: globalThis.Record<$Key0, number>, $key0: $Key0): void;
 export declare function later(): globalThis.Promise<number>;
 export declare function values(): globalThis.Omit<globalThis.Generator<number, void, undefined>, "throw">;
@@ -75,7 +75,7 @@ export declare function box(): { size: number; };
 export declare function reader(a: import("./handles.js").Reader$code): number;
 export declare function release(a: import("./handles.js").Reader$code): void;
 export declare function lower<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1, $keys: (string | number | null)[]): object;
-export declare function maybe(x: null | string): null | string;
+export declare function maybe(x: string | null): string | null;
 export declare function returned(): import("./handles.js").Reader$code;
 export declare function shifted<$Key1 extends string | number>(f: (<$Key0 extends string | number>(arg0: globalThis.Record<$Key0, number>, $key0: $Key0) => void), n: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 export declare function record(a: { name: string; size: number; }): void;
