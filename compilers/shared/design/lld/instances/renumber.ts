@@ -4,6 +4,7 @@
  */
 
 import { design } from "../design.js";
+import type { ConstantId } from "../core/storage/constant.js";
 import type { Block } from "../core/storage/block.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { Capture } from "../core/operations/build.js";
@@ -57,6 +58,9 @@ export class Renumbering {
         design();
     }
 
+    /** [lld] In order, splice the selected list of each erased fork at its original position.
+     * Use an explicit work list. A surviving choice keeps both block references.
+     */
     list(result: mut<BodyRows>, list: uint32): Block {
         design();
     }
@@ -79,7 +83,10 @@ export class Renumbering {
         design();
     }
 
-    operation(result: mut<BodyRows>, id: OperationId, op: Operation): Operation {
+    /** [lld] A retained decided Choose takes its literal and the original selected block.
+     * Leave the impossible block empty. Only a dynamic test relocates its old operand.
+     */
+    operation(result: mut<BodyRows>, id: OperationId, op: Operation, literal: ConstantId | null): Operation {
         design();
     }
 }
