@@ -13,7 +13,8 @@ export class DriverBodies implements ImplicitlyCopyable {
     readonly install: InstanceId | null;
 
     constructor(start: InstanceId | null, install: InstanceId | null) {
-        design();
+        this.start = start;
+        this.install = install;
     }
 }
 
