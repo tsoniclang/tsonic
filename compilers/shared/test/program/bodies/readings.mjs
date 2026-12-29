@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
+import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
 import { account } from "./account.mjs";
 import { nested } from "./damage.mjs";
 import { bodyText } from "./text.mjs";
@@ -15,8 +16,11 @@ export const clientRoots = [
     "test/program/bodies/variants.tsonic.ts",
 ];
 
-export function compileBodyClient() {
-    return compileClient("test/program/bodies/coverage.tsonic.ts", { roots: clientRoots });
+export async function compileBodyClient() {
+    const api = await compileClient("test/program/bodies/coverage.tsonic.ts", { roots: clientRoots });
+    // Use the same executor, launch and frame registrations as native case clients.
+    // cases/current.build guards exact-budget projects before adding driver sources.
+    return withCaseDriver(api, caseFrame);
 }
 
 function selection(api, content, entry) {
@@ -44,6 +48,20 @@ export function accountReadings(api) {
 
 export function nestedReading(api) {
     const selected = selection(api, { library: true, boundary: true, source: nested }, "run");
+    return bodyText(api, api.textBody(selected, "run", null));
+}
+
+export const indexedWait = `
+    function next(): uint32 { return 0; }
+    async function step(): Task<int32> { return 1; }
+    function f(first: int32, second: int32): int32 { return first + second; }
+    export async function run(xs: owned<int32[]>): Task<int32> {
+        return f(xs[next()], await step());
+    }
+`;
+
+export function indexedReading(api) {
+    const selected = selection(api, { library: true, source: indexedWait }, "run");
     return bodyText(api, api.textBody(selected, "run", null));
 }
 

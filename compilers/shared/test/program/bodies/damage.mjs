@@ -43,7 +43,7 @@ function outer(structure) {
     return calls[0];
 }
 
-const changes = {
+export const damageCases = {
     "a missing link"(rows) {
         assert.ok(rows.links.pop());
     },
@@ -90,20 +90,19 @@ const changes = {
     },
 };
 
-export function rejectDamaged(api) {
+export function rejectDamaged(api, damage) {
     const project = projectOf({ library: true, boundary: true, source: nested, ambient: { app: ["lang:all"] } });
     const result = api.checkSource(build(api, project));
     assert.deepEqual(result.diagnostics, []);
     assert.ok(result.assembly);
     assert.equal(api.libraryEntries(result.assembly), 1);
-    assert.equal(api.publicationIssue(structuredClone(result.assembly)), null, "unmodified proof");
-    for (const [name, damage] of Object.entries(changes)) {
-        const copy = structuredClone(result.assembly);
-        damage(api.entryStructure(copy), api.entryCode(copy).facts);
-        const issue = api.publicationIssue(copy);
-        assert.ok(issue, name);
-        assert.ok(issue.site, "missing location for " + name);
-        assert.ok(issue.reason.length > 0, name);
-    }
-    assert.equal(api.publicationIssue(result.assembly), null, "original after all mutations");
+    // Each subtest owns a freshly checked assembly. Cloning the whole project
+    // would strip the platform name table's private state from driver types.
+    const assembly = result.assembly;
+    assert.equal(api.publicationIssue(assembly), null, "unmodified proof");
+    damage(api.entryStructure(assembly), api.entryCode(assembly).facts);
+    const issue = api.publicationIssue(assembly);
+    assert.ok(issue, "damaged body was published");
+    assert.ok(issue.site, "missing location");
+    assert.ok(issue.reason.length > 0, "missing reason");
 }

@@ -120,21 +120,19 @@ export const traversals = [
     },
 ];
 
-export function checkTraversals(api) {
-    for (const { name, source, protocol, access, unchanged, requiresBacking } of traversals) {
-        const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
-        const result = api.checkSource(build(api, project));
-        assert.deepEqual(result.diagnostics, [], name);
-        assert.ok(result.assembly, name);
-        assert.equal(api.libraryEntries(result.assembly), 1, name);
-        const actual = api.readDelivery(result.assembly);
-        assert.equal(actual.protocol, protocol, name);
-        assert.equal(actual.access, access, name);
-        if (requiresBacking !== undefined) {
-            assert.equal(actual.requiresBacking, requiresBacking, name);
-        }
-        if (unchanged !== undefined) {
-            assert.equal(actual.unchanged, unchanged, name);
-        }
+export function checkTraversal(api, { name, source, protocol, access, unchanged, requiresBacking }) {
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const result = api.checkSource(build(api, project));
+    assert.deepEqual(result.diagnostics, [], name);
+    assert.ok(result.assembly, name);
+    assert.equal(api.libraryEntries(result.assembly), 1, name);
+    const actual = api.readDelivery(result.assembly);
+    assert.equal(actual.protocol, protocol, name);
+    assert.equal(actual.access, access, name);
+    if (requiresBacking !== undefined) {
+        assert.equal(actual.requiresBacking, requiresBacking, name);
+    }
+    if (unchanged !== undefined) {
+        assert.equal(actual.unchanged, unchanged, name);
     }
 }

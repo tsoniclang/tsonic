@@ -6,10 +6,10 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
-import { accountReadings, compileBodyClient, nestedReading } from "./readings.mjs";
+import { accountReadings, compileBodyClient, indexedReading, nestedReading } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
-import { rejectDamaged } from "./damage.mjs";
-import { checkTraversals } from "./traversal.mjs";
+import { damageCases, rejectDamaged } from "./damage.mjs";
+import { checkTraversal, traversals } from "./traversal.mjs";
 
 async function* corpus() {
     for (const { name, content } of await readCases()) {
@@ -72,12 +72,19 @@ test("every admitted root publishes both cleanup projections in each reached dom
     // report, and a bad library must not suppress the other library results.
     await context.test("library comparisons", t => record(api, comparisons(), "libraries", folder, t));
     await context.test("corpus", t => record(api, corpus(), "corpus", folder, t));
-    await context.test("traversals", () => checkTraversals(api));
-    await context.test("damaged evidence", () => rejectDamaged(api));
+    for (const example of traversals) {
+        await context.test(example.name, () => checkTraversal(api, example));
+    }
+    for (const [name, damage] of Object.entries(damageCases)) {
+        await context.test("reject " + name, () => rejectDamaged(api, damage));
+    }
     await context.test("Account readings", async () => {
         for (const [name, text] of accountReadings(api)) {
             await writeFile(join(folder, name + ".txt"), text);
         }
+    });
+    await context.test("indexed wait reading", async () => {
+        await writeFile(join(folder, "indexed.txt"), indexedReading(api));
     });
     await context.test("nested call reading", async () => {
         await writeFile(join(folder, "nested.txt"), nestedReading(api));
