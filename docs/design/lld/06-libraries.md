@@ -4,7 +4,7 @@
 
 **After publication.** Use P0 `External` and P24 selected applications. A checked condition adds no wrapper. Use the supplied callbacks, passing modes and origins.
 
-Select a binding by rules id and validate the actual closed application. Use `mayFail` at entry, `executionMayFail` for later delivery and `closeMayFail` at disposal. Keep the declared return and thread behavior, including a nonreturning use. Never skip a needed observation because entry cannot throw.
+Read `program.external(id).rules` by the selected `ExternalId`. Validate the single binding for its closed application, delivery and system. Use `mayFail` at entry, `executionMayFail` for later delivery and `closeMayFail` at disposal. Keep the declared return and thread behavior, including a nonreturning use. Never skip a needed observation because entry cannot throw.
 
 Use the `normal` or `failure` write field on the corresponding exit. None needs no write back, Contents needs a live referent and Replace the writable location. Respect retained and plain passing. AboveMinimum and Residual name preconditions already checked. Text, Number and Truth allowed values add no JS dispatch. Read callback rules by receiver or argument and any numbered place. Keep a later callback alive. Validate overlapping use against the provider, respect a refusal and use the kernel rule below. An unstated rule grants nothing extra.
 
@@ -24,7 +24,6 @@ provider use at its site.
 | libraries/origins.mjs | Give origins and ownership to callable values. |
 | libraries/describe.mjs | Produce the requested declarations, facts, omissions and links. |
 
-
 | File | Owns | Excludes |
 | --- | --- | --- |
 | command/reader.mjs, steps.mjs, support.mjs | [part 7](07-command.md#1-files) | |
@@ -32,8 +31,7 @@ provider use at its site.
 | selection/native | the conversions of a native file, from the types of the program ([section 8](#values-of-a-native-file)) | what a conversion does |
 | emit/adapters/library | the function of a module for a function of a library: conversions, the call, the error ([section 7](#7-links-and-calls)) | which link a function has |
 | emit/adapters/convert | a value on its way into a library or out of it ([section 7](#7-links-and-calls)) | the call: `emit/adapters/library` |
-| emit/values/unknown | the operations of an `Unknown` ([section 7](#7-links-and-calls)) | |
-| src/runtime/async/library.mjs | a text and an error of a library, and the methods of `Unknown` | |
+| src/runtime/async/library.mjs | foreign text and failure capture, promise and iterator adapters | package data layout |
 
 `libraries` imports nothing from `src`, and `src` nothing from it. `command/reader.mjs` is the only file of the command that uses the reader. It loads it when a program has a name for npm, because loading TypeScript takes about 0.2 seconds.
 
@@ -41,7 +39,7 @@ provider use at its site.
 
 1. A short built-in name such as `fs` denotes Node itself. Read the importing package's [local declarations](#local-node-declarations). The name `node:fs` belongs to the library with the prefix `node:`. Look it up by rule 2.
 2. Any other installed name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
-    If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `sample:clock` ([part 13 of the design of the language](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md), section 6). The handbook says which package to install.
+    If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `sample:clock` ([part 13 of the design of the language](../../../../tsonic/spec/current/lld/13-modules.md), section 6). The handbook says which package to install.
 3. **Identity:** the name, the version, and the place of the package relative to the folder of the application. Resolve both folders to real paths before computing the relative path. So two copies of one version are two libraries, and the ids do not contain a path of the computer.
 4. **The types of Node in a package.** A package must supply the names used by its declarations. Resolve host imports within the declaring package. A missing global type remains unresolved. Never inject all Node names into the project.
 5. **Content:** a digest of `package.json` and of all files with types of this package that were read. `contentOf(origin)` computes it again from the disk, so that the command sees whether a package was changed after it was described.
@@ -199,7 +197,6 @@ A link has the native module, how the export is reached, the kind (`function`, `
 | record (type) | a new object, made by a function of the module | the same |
 | slice (of) | a new part of a new array | the same |
 | error | the error | any thrown value as an error with a text |
-| unknown | unwrap the native payload | keep a tagged payload, with foreign undefined mapped to absence |
 | typed array | copy the selected elements into the declared typed array | copy its elements into list storage |
 
 ### Values
@@ -238,7 +235,7 @@ The constructor of such a class is no function of the library either. The module
 
 **Members.** A method gets its object as the first input: `function isFile(self) { try { return self.isFile(); } … }`. A constructor is called with `new`, and a static function is a member of what the import gives. A field of a handle is read by one function and written by another.
 
-**A call.** Per using module, adapt each imported function. Read Node built-ins from the default object at call time. Convert arguments and result. Capture synchronous failure here.
+**A call.** In each importing module, adapt each imported function. Read Node built-ins from the default object at call time. Convert arguments and result. Capture synchronous failure here.
 
     import fs from "fs";
     import { errorFrom, textFrom } from "./runtime/library.mjs";
@@ -256,7 +253,7 @@ It is used for every call and wherever the program uses the function as a value.
 - Apply part 4 at synchronous receipt or delivering await. Forward rejection unchanged through fulfillment conversions. An observer never snapshots a message.
 - **A function of the program** that a library gets is passed itself if nothing has to be converted, for example `(index: float64) => void`. Else it is an arrow that converts, a new one each time it is passed. So a library cannot find it again by its identity then. If the last input is `...args`, the arrow takes the rest in the same way, and the program gets one list.
 - **A function of a library** that the program gets is an arrow in every case, because what it throws has to be converted.
-- For an ordinary nullable result map both null and undefined to null. For Unknown use the distinct absent tag and outer absence above. For the other direction use the declared empty value.
+- Convert null and undefined to absence for the declared nullable result. A nested payload follows its own descriptor.
 - The backend still checks conversion descriptions supplied directly through its public interface. The declaration reader only supplies nullable choices.
 
 ## 8. Native files
@@ -277,7 +274,7 @@ For a re-export of a built-in such as `export { Agent as NativeAgent } from "htt
 
 `named` gets the files of all libraries at once and asks Node: one new process in the folder of the output, or in the first folder above it that is there, calls `import.meta.resolve` with each name. This function asks from its own module, and a text that Node evaluates is a module of the current folder. The process starts without `NODE_OPTIONS` and without the options of the one that builds, so only the default conditions count. The real path of what it finds has to be the file. `require.resolve` has other conditions, and the lookup of TypeScript, which the reader uses for described packages ([section 7](#7-links-and-calls)), prefers types.
 
-A path or a name has the form of a URL. A native file is loaded when the output is loaded. It must do nothing then that can be noticed, also not through what it imports: it may prepare private data, and it may not print, open or write something, start a thread or register a function. Its author guarantees this ([boundaries](https://github.com/tsoniclang/tsonic/blob/main/spec/current/BOUNDARIES.md)); the compiler does not test it.
+A path or a name has the form of a URL. A native file is loaded when the output is loaded. It must do nothing then that can be noticed, also not through what it imports: it may prepare private data, and it may not print, open or write something, start a thread or register a function. Its author guarantees this ([boundaries](../../../../tsonic/spec/current/BOUNDARIES.md)); the compiler does not test it.
 
 **Classes.** The native file exports the class with its name. Read the class and the constructor decision from the shared external operation. The link id is opaque. `Box.constructor` is `new Box(…)`, a method is called on its object, and a static function on the class. An object of a class with the category `handle` is what the file made, and the program only passes it on. A class with the category `value` has its fields in the object. The program reads them there and copies an object with exactly these fields, so the file must not expect the prototype in a value that it gets back. A method of such a class is therefore a static function in the file, which gets the value as its first input:
 
@@ -295,7 +292,7 @@ Report JS_PROVIDER at a native class when its provider cannot support a required
 
 ### Values of a native file
 
-A native file is ordinary JavaScript. It knows nothing of the runtime of the output, imports nothing from it, and its authors work by this table. It is not the table for a caller in JavaScript that uses an exported function of the program. Such a caller gets the values as the program has them ([embedding](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/javascript/embedding.md)).
+A native file is ordinary JavaScript. It knows nothing of the runtime of the output, imports nothing from it, and its authors work by this table. It is not the table for a caller in JavaScript that uses an exported function of the program. Such a caller gets the values as the program has them ([embedding](../../../../tsonic/docs/handbook/javascript/embedding.md)).
 
 | Type | On the side of JavaScript |
 | --- | --- |
@@ -321,7 +318,7 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 | `mut<Slice<uint8>>`, contents only | a Uint8Array on exactly these bytes when the adapter promises no replacement |
 | `mut<Slice<T>>` of other elements, contents only | `{ data, start, count }` within the declared range. A Replace effect always needs an address. |
 | every other place, `mut<T>`, also `mut<uint8[]>` | two arguments: an object, and the name or the index of the place in it. In it is the value as the program has it. |
-| everything else: a class of the program, a map, a `Shared`, a position, a union of two types with the same `typeof` | the object of the program. A native file only passes it on. |
+| everything else: a class of the program or a union of two types with the same `typeof` | the object of the program. A native file only passes it on. |
 
 **A class of the program is passed on as it is,** also if it contains bytes or a task. Its form is not promised. So a function of the library that wants to give such an object to its native file gives it the fields as inputs, or a record type.
 
@@ -421,9 +418,9 @@ The library makes the `AbortSignal` and decides what stopping means. If `open` s
 
 The reader describes no loop. A list that a library returns is copied, so the loop over it is that of a list ([part 4](04-functions.md#9-loops-over-values)). Any other type that JavaScript could loop over, such as `Iterable<T>` or an iterator, is a handle with the functions that its package gives it.
 
-## 10. Unknown
+## 10. Source references
 
-For `builtUnknown` keep the closed type with its payload. Distinguish inner absence from an absent wrapper and foreign fields. Apply P0 “Results” for all projections including `AsNumber`. Never coerce. Use section 7 at the boundary.
+For a referenced source type use `referSource` with the instance and module selected by the shared command. Use the declared class, record or union identity, including a distinct alias in another package. Only a checked external handle can give an opaque JS payload. Never add a tag or operation by spelling a type name.
 
 ## 11. Functions of the interface
 
@@ -446,13 +443,21 @@ names the import and gives the small JavaScript adapter remedy.
 
 Call a function from a native file and let the file call one from the program. Check that changing a place uses the original base and the right key, including a returned place, and that a loan for reading receives the value. Include a function inside another value and one that receives a function. Convert bytes in the same call to check the position of the next argument.
 
-Use both public links for absence with `Unknown | null` and lists. Check the result in both directions, including a present `Unknown` that holds `null`. In packages check the arguments of a rest callback and distinguish an error, a list and bytes in a result. In native files check the shape and contents of bytes in a sequence, a slice, a fixed array, a record and a function in a union.
+Check both directions for a nullable list and a present object with an absent field. Compare the native payload and the declared conversion independently.
 
 The stand-in in `describe.test.mjs` keeps the rules of part 11 that the reader can break: an id is used once and declared before a fact names it, no kind comes twice, a member follows its class, every operation has `requires` and `thread`. It runs with these limits and with everything switched on.
 
 In `test/libraries/foreign.test.mjs` give an opaque `Deque<T>` numbered values with a traced hook. Pop one before exit. Try a retained sequence whose close fails. Require `JS_PROVIDER` at the native class and no output in both cases. A plain `Camera` must still work.
 
 The files are in [part 8](08-tests.md#1-files).
+
+### Dependencies and library calls
+
+Use Node built-ins and our own code for the compiler, runtime, generated projects and libraries. The compiler uses Microsoft TypeScript to read declarations and join its build. No other third-party implementation may enter directly or through another dependency. A user can choose packages for their own program. Those choices add no dependencies to the target.
+
+Use a native Node operation first. Write a missing pure calculation once in ets and compile it for each target. If the target cannot perform the operation, use a single common library written in ets, compiled to Rust by Tsonic and delivered for Linux x64 and Apple silicon. Each fixed entry name and its boundary conditions need individual review by core, including any Node addon. Report any required handwritten Rust as a gap in ets. No C.
+
+Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Check local project links and the locked Microsoft package separately. Reject third-party declaration packages as well. Use [package-local Node declarations](06-libraries.md#local-node-declarations).
 
 ## Kernels
 
@@ -471,6 +476,8 @@ declarations of installed providers.
 The declaration tree of a package has its own instance. Use the real `node-types` directory as its place and the owning package's manifest as its version and content source. For example the public Tsonic module `path` in node-js and the host binding `node:path` in node-js/node-types have different instance ids. Only the former can request a companion file from src. Reexports of a host declaration keep the host identity.
 
 ## Runtime keys and native failure
+
+Use the closed [writer boundaries](../../../../tsonic/spec/current/lld/program/writers.md#selected-boundaries). Only device, vector, unfilled memory, raw pointer, task suspension and reporting, native error transfer and system selection have representation-specific treatment. Use the checked system branch for `target.linux`. Call package services such as timers and thread creation through their selected bodies and links.
 
 Use the same closed shapes for memory.list and memory.array as for
 ordinary list or array construction. A byte list has data and count.
@@ -491,9 +498,9 @@ before looking for a native companion. A foreign archive has no call
 ABI in JavaScript. Refuse it at its first demand with JS_PROVIDER.
 Identify a supplied runtime operation by its checked key. Refuse an
 unavailable operation by that key. Never call a like-named export.
-Use the language failure.detail key for the total borrowed error read.
+Use an ordinary selected declaration to read a detail. Use the Message machine action for the immutable text.
 
-Convert builtNativeError once where the operation occurs. Reuse the
+Convert NativeError once at the operation. Reuse the
 same error adapter for a Node failure and preserve an existing Failure.
 Capture the native code before formatting the message. Keep the place
 and common report with the error through task settlement, catching and
@@ -519,24 +526,12 @@ based on a structural type. A checked native throw, when supplied, uses
 the same conversion. Exercise code, message and detail ownership on a
 real Node failure and on an object with throwing getters.
 
-### Pattern test and runtime inventory
-
-The emitter saves the receiver and text before resetting lastIndex
-and calling RegExp.test. Remove the superseded runtime test function
-and catalog entry. Exercise consecutive successes on the same compiled
-expression, then a miss and a success. In the runtime comparison use
-the remaining search operation at offset zero to check the boolean
-answer for every existing pattern and text. Keep the exact inventory
-of requested runtime functions and their imports.
-
 ### Claiming a failure on JavaScript
 
-A reached failure.claim needs the same checked report factory as a
-constructed error, including when the only source is an index fault.
-Install the factory once before the operation. An unused declaration
-adds no report to a program. Bind the checked key in the runtime catalog.
-Use the ordinary base and key of a mutable argument. Read the original
-report once from that location. Return false if
+Bind `driver.claim` to the selected exclusive claim operation.
+Keep its identity distinct from `driver.host`, which carries the native
+payload. A declaration outside the selection adds no import.
+Read the error once through the mutable base and key. Return false if
 already offered. Otherwise set offered and return true. No allocation,
 callback, replacement or change to place or detail. Returning to a
 catch or crossing an await keeps that same mark. An unrelated error
@@ -549,6 +544,4 @@ Resolve a function at the ordinary import that uses it under shared
 parts 13, 14 and 16. The installed TypeScript declarations or the
 explicit source's declarations supply its signatures and facts. Select
 by item id. Use section 7 for conversions, current content and links.
-Never supply a second signature through a rules file. JavaScript does
-not link an archive symbol. Keep the separate path for a provider of
-a Tsonic declaration until that provider moves to a source import.
+JavaScript has no foreign archive ABI. Refuse such a reached request at the selected call.

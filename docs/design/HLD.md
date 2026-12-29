@@ -10,10 +10,10 @@ The following facilities provide those forms.
 
 | | Native |
 | --- | --- |
-| types | number, bigint, text, object literals, arrays, `Uint8Array`, `Map`, `Set`, `RegExp` |
+| types | number, bigint, text, object literals, arrays, typed arrays and cells |
 | memory | objects of the engine; the garbage collector frees them |
 | scheduling | the event loop; the outcome of a task arrives in a microtask, as after an `await` of JavaScript |
-| threads | Node workers, `SharedArrayBuffer` and `Atomics`. Dedicated start, join and pooled jobs require an unavailable runtime provider. |
+| threads | Node workers, `SharedArrayBuffer` and `Atomics`. Link reached jobs through their ordinary external contracts. |
 | errors | `throw` with an `Error` |
 | calls | functions; an object is passed by reference |
 
@@ -24,9 +24,9 @@ The following facilities provide those forms.
 **Installation.** The [command](lld/07-command.md) emits modules on Linux x64 and macOS on Apple silicon.
 The launcher selects the native compiler. The host running the modules needs Node, independently of the compiler.
 
-**Version.** Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The package declares the minimum `>=26.13.1` in `engines.node`. A supported runtime must have Unicode 17.0 for text and patterns.
+**Version.** Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The package declares the minimum `>=26.13.1` in `engines.node`.
 
-Unqualified part numbers are local. J refers to [measurements](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/design/measurements.md).
+Unqualified part numbers are local. J refers to [measurements](measurements.md).
 
 ## 2. From Program to the native program
 
@@ -66,7 +66,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 
 **Control.** Keep structured JS. Native `finally` can carry `return x`. Hold a result explicitly if losing it needs code. Keep the checked destination even if every intervening release is free. [Part 3](lld/03-loans-and-releases.md) maps actions to visible work.
 
-**Iteration.** [Part 4](lld/04-functions.md#9-loops-over-values) switches on `request(loop)`. Write a native element, entry, scalar or producer loop. An ordinary loop stays ordinary. No scan for cursor patterns. Use native suspension subject to [part 5](lld/05-tasks-and-threads.md).
+**Iteration.** [Part 4](lld/04-functions.md#9-loops-over-values) switches on `request(loop)`. Write a native element, scalar or producer loop. User cursors use ordinary calls. An ordinary loop stays ordinary. No scan for cursor patterns. Use native suspension subject to [part 5](lld/05-tasks-and-threads.md).
 
 **Growth.** [Part 2](lld/02-values.md) uses engine strings and ordinary list storage. At `Replace` with `canGive`, concatenate natively or grow unique storage. Otherwise emit ordinary copying and construction.
 
@@ -77,7 +77,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
 | instances | one function or method for each closed instance | each function has one closed signature | [4](lld/04-functions.md#3-instances) |
-| classes and records | [private classes](lowering.md#1-private-classes) or plain data with fixed field order | one shape for all objects of a type | [2](lld/02-values.md#3-classes-and-records) |
+| classes and records | [private classes](lld/02-values.md#private-classes) or plain data with fixed field order | one shape for all objects of a type | [2](lld/02-values.md#3-classes-and-records) |
 | integers up to 32 bits, floats | number | native; 64-bit and 128-bit integers use bigint to preserve every bit | [2](lld/02-values.md#2-the-form-of-each-type) |
 | absence | `null` | native; `undefined` marks empty storage | [2](lld/02-values.md#4-absence-and-unions) |
 | fixed arrays and lists | fixed bytes and float16 use typed arrays, byte lists use the form below, others use arrays | J1 and rounding at store | [2](lld/02-values.md#5-fixed-arrays) |
@@ -88,7 +88,6 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | async sequences | `async function*`, guarded inputs only for `Start.closed` work | native request queue | [5](lld/05-tasks-and-threads.md) |
 | function values | arrows | native | [4](lld/04-functions.md#6-function-values) |
 | tests of the language | written in place, only the failure is a call | one local branch on the ordinary path (J10) | [4](lld/04-functions.md#11-errors) |
-| patterns | `RegExp` | native; its text is checked by the rules of the language before | [4](lld/04-functions.md#13-regular-expressions) |
 | the runtime | source files that are copied | they can be read, and only those that are used are there | [1](lld/01-output.md#7-runtime) |
 
 **Forms of our own**
@@ -97,25 +96,19 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | --- | --- | --- |
 | a flat list of `uint8` as `{ data, count }` | `Uint8Array` | a typed array cannot grow |
 | a slice as `{ data, start, count }` | `subarray`, `slice` | an ordinary array has no view of a part |
-| an entry of a map as `{ key, value }` | the value in the `Map` | a loan of the value for change needs a place (J8) |
-| an [incompatible delivery](lowering.md#4-interface-delivery) as an object with a table | the object itself | an object literal has no methods, and two classes can have one form. A constructor gives the engine a class to recognise (J9). |
+| an [incompatible delivery](lld/04-functions.md#interface-delivery) as an object with a table | the object itself | an object literal has no methods, and two classes can have one form. A constructor gives the engine a class to recognise (J9). |
 | a union with a tag, where members look the same | the bare value | `typeof` cannot tell `int32` from `float64` |
-| `compareText` | `<` on texts | The specification orders by characters, JavaScript by units of UTF-16. |
-| `Position` as `{ text, at }` | a number | a position of another text has to fail |
-| `Shared`, `Weak` with a count | references of the engine | the release of the last owner has to run at once |
 
 ## 4. What the platform does not give
 
 | Difference | What we do | Owner |
 | --- | --- | --- |
-| **No integers of a fixed width.** `a + b` of two `int32` can leave the range. | emit the chosen arithmetic policy and its checks | `emit/values/number` |
+| **No integers of a fixed width.** `a + b` of two `int32` can leave the range. | restore integer width and check the divisor and shift count where required | `emit/values/number` |
 | **No reference to a variable.** | a variable whose place is lent for a new value is an array with one element | `layout/loans/addresses`, `emit/frame/storage` |
 | **An error thrown by a finalizer during generator return could enter a surrounding JS catch.** | pass a propagating close error through native catches according to its selected transfer | `emit/releases/routes` |
-| **Threads share only bytes.** | use shared storage when its layout supports transfer. Refuse a required crossing that would duplicate the lock. | `layout/counts`, `layout/model/memory`, `emit/adapters/memory` |
+| **Threads share only bytes.** | Keep Word identity in shared typed storage. Refuse an unsupported payload at the reached crossing. | `emit/values/word`, `selection/native` |
 | Foreign errors may have lone surrogates. | capture at P0 delivery, including rejecting await | runtime/library |
-| **The letters depend on the version of Node.** | emit the native case methods and require Unicode 17.0 in the platform tests | `emit/values/text`, `test/runtime/text/letters.test.mjs` |
 | **`import()` calls a function with the name `then`.** | an export with this name is refused | `selection/exports` |
-| **A `RegExp` keeps a place inside.** | it is set before each search | `runtime/text/pattern.mjs` |
 | **The native stack ends.** The specification promises that a chain of values of any length is released. | the release of a type that can own another value of its type is a loop with a list of pending work | `emit/releases/unwind`, `runtime/release.mjs` |
 | **An error names places of the output.** | each module has a source map, and the start file switches them on | `printer/mapping`, `project/start` |
 
@@ -151,6 +144,12 @@ The JavaScript target links the selected external operation by checked id.
 The [command](lld/07-command.md#88-native-declarations-in-source) packages
 the source with its attributes and verifies that same source on installation.
 
-The scope and condition declarations have no JavaScript provider.
-Report `JS_PROVIDER` at the first reached demand. See
-[part 5](lld/05-tasks-and-threads.md#scoped-bodies-and-condition-notifications).
+## 8. Writer boundary
+
+Follow [the writer interface](../../../tsonic/spec/current/lld/program/writers.md).
+[Part 10](lld/10-machine.md) owns the JavaScript instructions for `MachineTarget`.
+Only a project with a `launch` input admits a private driver module. Use the
+selected start or call a synchronous main directly. A package supplies ordinary data, methods, callbacks and cleanup. A declared name
+never changes the representation or chooses a helper. A declaration file supplies
+types only. The command must resolve an executable binding for each reached
+external before writing output.

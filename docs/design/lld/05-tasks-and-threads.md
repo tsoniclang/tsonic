@@ -18,7 +18,7 @@ Walk reached operations and their checked actions. Keep the originating body, op
 | `emit/control/step` | synchronous frame eligibility and direct iterator construction |
 | `emit/releases/{release,unwind}` | discharge the indicated owner, including an exceptional loss of a task |
 | `emit/adapters/convert`, `runtime/async/{library,iterable}.mjs` | observe an owned promise, convert an actual payload, release an abandoned result |
-| `project/{start,emission}`, `runtime/{catalog,files}` | await the entry directly, include only used helpers |
+| `project/{start,emission}`, `runtime/{catalog,files}` | enter the selected application and include only reached helpers |
 
 Use native promises and iterators. Include an observer or forwarding adapter only when an actual use requires it.
 
@@ -31,7 +31,7 @@ Use native promises and iterators. Include an observer or forwarding adapter onl
 | ordinary function returning a task | ordinary function returning the original promise |
 | async generator | unprimed `async function*` with the section 6 guard only for retained input ends |
 | synchronous generator with owned cleanup at Start | make a generator and advance it once to a first empty yield inside the cleanup region |
-| verified counted step of [§34](../lowering.md#34-synchronous-step-objects) | private iterator class and ordinary factory |
+| verified counted step of [synchronous step objects](#synchronous-step-objects) | private iterator class and ordinary factory |
 | other synchronous generator | `function* name(…){…}` |
 
 For an ordinary function that hands back a promise, a synchronous throw stays a synchronous throw. An async function runs its prefix during the call. A throw from its body rejects the promise even before the first wait.
@@ -66,11 +66,11 @@ Include fields, elements, captures, conditional results and owned arguments. In 
 
 Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before priming or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. Attach one nonconsuming rejection handler per owned argument on each entry. No registry is needed when the same promise crosses the boundary again. Internal functions need no extra entry work.
 
-At `Background`, attach one thread-owned continuation. End a delivered owner once. Send rejection or result-end failure to the thread’s uncaught path per P0 “Results”, even after main. Throw from a host microtask outside the caller’s catch. Never turn that throw into another rejected promise.
+At `Background` attach one thread-owned continuation. End a delivered owner once. Send rejection or result-end failure to the selected uncaught path on that executor, even after main. Bypass the caller’s catch.
 
 ## 5. The loop of a thread
 
-Use Node handle lifetime and P0 “Background, entry” including listener, status and error line. A promise alone cannot keep Node alive. Explicit exit does not wait.
+Node supplies the event loop. The selected package owns waiting, registrations, idle decisions and shutdown. A promise alone cannot keep Node alive. A program with an unhandled failure reports `Error: <text>` and exits with status 1. Preserve executor identity at each continuation.
 
 ## 6. Closing
 
@@ -88,9 +88,21 @@ On unread loss mark closed, detach each duty before its checked end and execute 
 
 ## 7. Sequences
 
-A synchronous sequence uses the [step form](../lowering.md#34-synchronous-step-objects) when eligible and a generator elsewhere. Use [§27](../lowering.md#27-synchronous-requests) for consumers. Check done separately from value. For a retained input end at Start, prime exactly once at a private empty yield inside its protection, before the first user operation. That yield implements Start. It never becomes an item. A generator without such work needs no priming. Early close uses return once. If a body error and a synchronous close error must leave by the close error route, write the checked next loop with explicit close in finally. Do not silently use native for-of precedence.
+A synchronous sequence uses the [step form](#synchronous-step-objects) when eligible and a generator elsewhere. Use [synchronous requests](#synchronous-requests) for consumers. Check done separately from value. For a retained input end at Start, prime exactly once at a private empty yield inside its protection, before the first user operation. That yield implements Start. It never becomes an item. A generator without such work needs no priming. Early close uses return once. If a body error and a synchronous close error must leave by the close error route, write the checked next loop with explicit close in finally. Do not silently use native for-of precedence.
 
 A native yield starts with no escaping error. Return enters finally. The sequence contract covers `next` and `return`. Programs cannot rely on `throw` of a native generator. Leave the generator unwrapped. Use [part 4](04-functions.md#8-control-flow) for each transfer, including a failed end on close. No search from yield to enclosing handlers or loops.
+
+### Synchronous requests
+
+Choose the native loop only for a dedicated internal iterator when the verified exits have no release of that slot and a failed request has no outer action to select. An exhaustive loop such as `for (const x of numbers(n)) sum += x` takes one step at a time. Never translate the loop to a callback. Keep explicit requests for a foreign source, pending close, early return with work, or a close that can replace a body failure. Use the existing request, delivery and close routes. No extra close follows exhaustion or a failed request.
+
+### Synchronous step objects
+
+Use a private iterator class for a counted pull with one yielding point. For example `for (let i:int32 = 0; i < n; i += 1) yield i` needs two scalar fields. The factory stores the start and limit. It executes no user body. A request returns the current value and advances the private position. The guard proves the increment fits. The step is total and unobservable except on the next request. Exhaustion is permanent. A return stores the limit as the position, making even an unopened iterator exhausted. Return a fresh result for every request and close. The computed method `[Symbol.iterator]()` returns the receiver. No public string can designate this method. Reserve Symbol in generated scopes.
+
+Read the suspension facts at Start and Yield with `Verified.frame(start)`. Both need a single request delivery, no pending wait or outstanding work, and an empty route to the closer. Only Yield can have the ready item. Require exactly the input and induction places that the two frames keep, with no partial owner, address or supporting loan. The live set after Yield includes the counter. Do not derive a second live set. Match the lexical initialization, P24 loop guard, direct delivery of the counter, unit step and completion on the verified body before writing it. Share the counter proof with exact array builds. No speculative emission.
+
+Keep a generator for waits, delegation, other live places, extra work, arbitrary control or any delivery or close this form cannot carry. Use the ordinary iterator convention for both representations. Storing and passing the object must preserve position, independent instances and early close. Measure these uses separately from an immediate loop.
 
 ## 8. Async sequences
 
@@ -102,62 +114,45 @@ Otherwise use the [explicit loop](04-functions.md#9-loops-over-values). Await re
 
 Convert items with an async generator and a native for-await loop. If the source has return, reuse the input guard for unread close. Public return waits and retains a rejection. The private end never waits. Opening transfers requests to the native generator. The loop closes on conversion failure.
 
+### Waiting requests
+
+Keep the forms in [part 5](05-tasks-and-threads.md#8-async-sequences). Wait once per request. Do not prefetch or add a promise round. Keep the first-request guard, the rejection edge and the specified choice of error when both the body and the close fail.
+
 ## 9. Results from other threads
 
 A library delivers a promise or invokes its callback on the program thread. A worker message also arrives on that thread. Preserve the native promise and iterable when the payload representation agrees. [Part 6](06-libraries.md#values-of-a-native-file) gives the conversion rules.
 
 ## 10. Threads
 
-Node runs one activation on its owning thread. Use [part 2](02-values.md#9-shared-weak-atomic-and-mutex) for native storage. With workers the lock word holds `threadId + 1`, with zero free. Atomics wait and notify across workers. SharedArrayBuffer preserves a shared word when posted. A structured clone of an ordinary lock would duplicate it. Mark such a local object uncloneable. A task is never posted as a native promise.
+Use the selected executor type. A selected body receives its hidden executor
+when `needsExecutor(body)` holds. Use `needsExecutorValue(type)` for a
+function value, `needsExecutorRequirement(id)` for an interface and
+`needsExecutorRelease(type)` for an end. For externals read the closed
+effects. Insert the hidden argument independently of receiver and source
+argument positions. Preserve it in adapters, through an await and through
+cleanup on a failed call. Do not infer this need from a promise result.
 
-### Checked transfer and thread providers
+A receiver callback receives the actual receiver as its executor. For a
+fresh callback without `launch`, `Targets.job` gives null. Pass the job
+itself. With `launch` evaluate the selected ordinary call at the argument
+site. The plain call returns the job. The fresh call returns a once-only
+closure moving the job into launch. Pass that result unchanged. A rejected job or failed later input retires that
+owner once. The selected launch owns the new executor, including shutdown.
+The submitting body does not inherit that executor. Retire thread slots
+on thread exit.
 
-The shared compiler owns callableOnce, threadBound and threadQualified.
-Keep the checked identity of every type through selection. ThreadBound
-forbids both thread capabilities. Send and Sync on a function
-or interface retain the checked guarantee. Use the ordinary callable,
-object or interface representation. Emit no marker, tag, runtime test
-or extra wrapper for these facts. Part 4 §6 owns consuming invocation.
-
-Follow the writer contract of common/LLD-tasks.md. The dedicated start
-thread.spawn takes the owned consuming job at input zero and returns
-the sole thread.handle owner. thread.join consumes that receiver and
-delivers its result or failure. The pool start task.spawn takes the
-same job and returns a task with fallible start, delivery and close.
-Both forms include a void result.
-
-JavaScript has no provider for these three operations. At their first
-reached use return JS_PROVIDER from selection/library through the
-ordinary runtime-key check, including when a function value is taken.
-Use the same demand site in command/links and direct emission. An unused
-declaration or unselected arm is harmless. Never start a Node worker or
-evaluate the job on the caller as a substitute. Exercise both start
-forms, join and a program containing only an unreached use.
-
-### Scoped bodies and condition notifications
-
-Use the bounded parameter evidence in shared part 14 section 4 and the
-execution rules of part 9 sections 6 and 7. Keep the platform declarations
-without a native binding or runtime role. JavaScript has no provider for
-these operations. At the first reached demand the ordinary missing link
-gives JS_PROVIDER. This includes a call to the enclosing scope or the
-condition factory. Leave unused declarations available.
-
-Apply the same rule to the four platform fence functions and to
-volatile reads and writes without a binding. Importing an order
-constant does not select a fence. The public pointer library has no
-JavaScript target. For a selected unbound declaration, report JS_PROVIDER
-at its demand. Name the missing operation and JavaScript in the refusal. Never emit a no-op, an ordinary property access or an
-atomic operation in place of a fence or volatile operation.
-
-Never recognize the platform by its name, assume an escaping callback
-has a bounded lifetime, emulate a worker on the caller, or expose a bare
-unlock to implement a wait. Test each demand independently and run a
-program whose only uses are in an unselected body.
+Use Node workers only for reached native implementations that preserve
+the selected representation and ownership through the crossing. Retain
+shared word identity. Diagnose a required raw address, missing executable
+link or unsupported cross-agent payload at its first demand, before output.
+A library implements job submission and synchronization through its
+declared calls and ordinary checked bodies.
 
 ## 11. An entry that waits
 
-Call the selected main once on the first thread. Await a returned Task even from an Ordinary body. Deliver failure per section 5. Libraries need no launcher.
+[Part 10](10-machine.md#application-entry) determines the only entry.
+The start module enables source maps before loading that entry. Wait
+for the work owned by the selected launch on the current Node loop.
 
 ## 12. Tests
 
@@ -165,15 +160,14 @@ Call `both` from JavaScript with a rejected first argument and a pending second.
 
 1. `test/output/emit/control/suspension.test.mjs` and `test/runtime/async` exercise the target checks, native output, synchronous and async yield close with a failing finalizer inside an enclosing catch (only the closer gets that error), stored early rejection, a late release that fails, background rejection, a return queued behind a request and failure priority in a loop. See [part 8](08-tests.md#3-shared-cases) for ownership of the tests.
 2. `test/programs/start.test.mjs` runs programs with each form of `main`.
-3. `test/runtime/sharing/worker-locks.test.mjs` and `test/runtime/sharing/shared.test.mjs` use several threads. `test/runtime/sharing/mutex.test.mjs` has several owners of a list, a map and functions in one thread, with and without `worker`.
+3. Use a receiver callback and a fresh job with both a plain and an executor-dependent supplier. Test a failed later argument, job rejection and cleanup on the receiving thread.
 4. 100,000 items and tasks that are ready do not grow the stack.
 
 ## 13. Completion on the Node loop
 
-Use the checked runtime keys of shared part 9. The runtime catalog
-maps a key to one export, for selection and emission alike. Bind both
-task.suspend signatures to suspend in async/suspension.mjs. Keep the
-ordinary Promise result. Retain the callbacks only for this subscription.
+Each `task.suspend` overload has its own external id. Link the invocation to
+`runtime/async/suspension.mjs`. Keep the ordinary Promise result. Keep the
+registration, callbacks and revocation state local to this subscription.
 
 Register synchronously. Accept the first signal, even during entry.
 Deliver by queueMicrotask after successful registration. A throwing
@@ -182,26 +176,11 @@ calling detach. Retire the entry before detach on delivery or close.
 Closing a pending task also suppresses a queued result. End all owned
 callbacks once. Preserve the incoming failure on delivery unless cleanup
 replaces it. A second resume or a recursive close does nothing.
-
-Use one set of pending subscriptions on the owner. At Node beforeExit
-ask each still pending question. Omission means true. On a throw offer
-the failure through the same resume. Recheck membership after each
-call. Give newly queued work its turn before deciding again. When no
-claim remains close the pending subscriptions. A false answer alone
-never closes a wait while another claim remains.
-
-While idle with a claim, reference one quiet MessagePort. Release this
-claim on the next asynchronous callback with a temporary before hook.
-Only beforeExit may ask again. Run no user code in the hook. Remove
-the hook, reference and listener when empty. Do no polling or periodic
-wake. A referenced Node operation keeps its own claim throughout.
-
-Use the existing background observer for task.background. Return an
-idempotent stop that invokes the pending suspension's own close. Use
-the same close on abandonment. Preserve the native Promise limits in
-§6. Observe late errors and never cancel an independent host operation.
-Use the existing thread failure path for task.uncaught. Schedule
-task.microtask with queueMicrotask. Release the callback on all exits.
+Give the owning executor the pending subscription and its question, when present.
+The package decides when to ask and when to close. Return an idempotent
+stop for this subscription, also used on abandonment. Preserve the native
+Promise limits of section 6. Observe late errors. Never cancel an independent
+host operation. Report uncaught errors through the selected external.
 
 Run the shared six suspension programs in fresh projects. Check exit
 status, exact trace and timeout. Check registration failure, duplicate
@@ -216,9 +195,6 @@ a release fails. If registration succeeded but releasing register
 fails, close the subscription and apply ordinary cleanup precedence.
 A late resume must have no route to the old continuation.
 
-During the idle decision a question can close itself or another wait.
-If the snapshot changes, recheck the remaining waits after queued work
-has run. Request one new turn only for an actual membership change.
-Do not drop the other claims. Test an unreferenced timer changing a
-claim after the loop went idle, and one question removing another
-without scheduling any work.
+A callback can close its own subscription or another subscription.
+Recheck ownership before using any queued delivery. Test that closing one
+subscription during a callback leaves the other one's continuation live.

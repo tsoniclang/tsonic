@@ -61,7 +61,7 @@ A segment that has the mark of the one before it is left out only within one lin
     const { main } = await import("./module0.mjs");
     main();
 
-Node reads the comment of a module only when it compiles the module, so the call stands before the `import()`. If `main` gives a task, the last line is `await main();`. With `nodeModules` the modules of an installed library are included.
+Node reads the comment of a module only when it compiles the module, so the call stands before the `import()`. For a [selected start](10-machine.md#application-entry), import its private binding instead and call it once in the same position. With `nodeModules` the modules of an installed library are included.
 
 **A library.** It is a part of the program of somebody else, and does not change a setting of the process. The caller starts Node with `--enable-source-maps`, or calls the same function. The handbook says so.
 

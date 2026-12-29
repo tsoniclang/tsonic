@@ -2,9 +2,10 @@
 
 [Shared writer contract](../../../../tsonic/spec/current/lld/program/writers.md)
 and [machine actions](../../../../tsonic/spec/current/lld/program/checked-program.md#steps-of-built-in-calls)
-define the inputs. Use the checked program from shared 329b9bdb1 for
-storage, words, scalar operations, errors, lists, slices and replacement.
-The driver reads the five fields of the shared 10cc2cb48 contract.
+define the inputs. Use [shared part 26](../../../../tsonic/spec/current/lld/26-public-contracts.md)
+for operand, access and lifetime contracts. The shared checker publishes
+one `MachineTarget` with a typed action, closed type and optional view.
+Only whole-place exchange can have a view.
 
 ## Selection
 
@@ -16,36 +17,46 @@ load. Consume operands once in source order. A projection returns its
 actual owner and previously evaluated key. No action dispatch, order
 tag, type test or source lookup belongs to the generated program.
 
-Read program.types.carrier(target.type) from the same table as the call.
-A replacement can itself exchange a carrier. Dispatch it by the action
-before deciding how to address the payload. Keep
-driver and condition evidence typed. A missing reader fact cannot
-satisfy an authored requirement by inventing residual text.
+`emit/operations/machine.ts` maps the closed action and layout to an instruction.
+`emit/operations/machine-call.ts` reads ordered operands, validates the shared shape,
+executes the instruction and delivers the result. Dispatch on action before
+asking `program.types.carrier(target.type)` for a carrier. Whole-place
+exchange can itself have a carrier as payload. `emit/values/word.ts` selects
+the typed array. Reject an absent required fact before writing output.
 
 ## Storage and interior fields
 
-Use an array of slots for references and a typed array for an exactly
+For `lang:storage` check extent and capacity before allocating. Zero capacity is valid. Use an array of slots for references and a typed array for an exactly
 matching scalar. Keep occupancy separate from the stored value where
 raw state is checked. In particular zero, null and undefined can be
 live. Validate an entire transfer before moving its first item. Slide
 within a block like memmove. Permit overlapping live source cells at
 the destination, clear vacated references and preserve all other cells.
-Take detaches before returning. End detaches before invoking the closed
+Transfer between allocations moves live cells to empty cells. Equal offsets within one block or zero length do nothing. Use subtraction for range checks. Neither transfer nor slide calls hooks or fails between moves. Take detaches before returning. End detaches before invoking the closed
 element end once, even on failure. Free requires empty storage.
 
-UnsafeCell and local Word have the representation of the payload in
+The `lang:cell` UnsafeCell and a local Word have the representation of the payload in
 their containing field. A standalone mutable place uses the normal
 address convention. Enclosing and opening transfer the value. A
 projection keeps the same base and key. Replace reads the previous
 value once and installs the already evaluated incoming owner without
 an end between them. Keep the old binding until its last checked use.
-A narrowed view describes only the old value. For a field, list item,
+Exclusive projects a mutable cell. Access and Inspect rely on the caller’s exclusion proof for a change or a read. None grants thread permission. A narrowed view describes only the old value. For a field, list item,
 interior access or block edit, keep both owner and key stable across
 evaluation of the incoming value. A read loan to an interior cell or
 local word still needs its address. Its contents may change. The cell
 ends its payload unless opened. An implicit block end frees empty storage.
 
 ## Words
+
+`lang:atomic` uses a `Word` at a stable address. Read `MemoryOrder` from
+each supplied order field. `OrderArgument` has already been resolved by
+the checker. Word elements are boolean or signed or unsigned integers
+of 8, 16, 32 or 64 bits on JavaScript. Init has neither order. Load and the failure
+of CompareExchange permit Relaxed, Acquire and SeqCst. Store permits
+Relaxed, Release and SeqCst. Exchange, CompareExchange success and
+integer FetchAdd also permit AcqRel and all the other orders. Compare
+by value and never fail spuriously. Check the failure order independently.
 
 Store shared words in a shared typed array of the selected integer
 width. Boolean uses one byte. Use Atomics for every shared access.
@@ -70,26 +81,33 @@ a removed suffix before ending it backwards. Preserve the last failure.
 Give a slice its original data and adjusted start. Keep Split separate.
 Select prefix reuse, fixed literal fills and mutation facts from the
 same checked actions. Keep direct array operations where the selected
-layout permits them. Table operations retain their own built-in calls.
-Do not send scalar reads through the string method table. Text-producing
-operations still use their checked string calls.
+layout permits them. `Split` writes two destinations. `ReplaceValue` swaps the prepared input
+with the whole place and its carried origins. It cannot fail or end an
+element. `Resize` has an optional selected clone id. A missing clone
+on growth denotes a representation copy. Give each committed element
+its own release duty immediately.
 
 A character is a scalar number. Range faults carry the original site.
 Reject a surrogate, a value above the Unicode maximum or a scalar that
-does not fit the requested single unit. The error instructions use the
-existing report installation and native conversion. Preserve host
-identity and the single offer through rethrow.
+does not fit the requested single unit. `ErrorAction.Error` constructs an Error from the owned message.
+`NativeError` captures host identity and original site once. `Message`
+reads one Error and returns owned immutable text without a failure edge.
+Preserve the same claim through a rethrow.
 
 ## Application entry
 
-Use selection.driver by id. Link the selected synchronous zero-input
-start privately and run it once in place of main. Otherwise keep the
-ordinary entry, awaiting a task result. A library gets no launcher.
-The Node loop supplies the executor for the current agent. Never start
-a second loop. Validate selected start, executor, uncaught, host and
-claim identities before output. Each suspension call selects its own
-external and installs the returned stop function. No suspension id
-on the driver selects an overload.
+Read `program.driverRoots` and the one reached `selection.driver`. The shared
+checker admits a private driver module exactly when a `launch` input exists.
+Only an application can have a `start` calling that launch with main. Validate `start`
+as a synchronous closed function taking no inputs and returning void.
+Import it privately and call it once when present. A synchronous application
+without driver work calls main directly. A library keeps each selected export
+and receives the caller executor. Never infer a start from a task result.
+
+Check `executor` against the closed receiver type and each selected
+`uncaught`, `host` and `claim` id against its external link. Only the
+supplied ids have these duties. [Part 5](05-tasks-and-threads.md#10-threads)
+gives the hidden argument and fresh-job conventions.
 
 ## Fixture boundary
 
@@ -99,35 +117,10 @@ slot mutations, prefix failure, cleanup and identity. Run the selected
 JavaScript bodies with the same runtime modules the linker supplies.
 Report these results separately from compiling a source project.
 
-## S6. Library ownership at the writer boundary
+## Package boundary
 
-The [shared S6 ledger](../../../../tsonic/spec/current/lld/details/shared-build.md#s6-ownership-of-the-former-library-handlers)
-governs these subjects throughout the writer, including the layouts,
-loans, adapters, cleanup, runtime catalog and tests in earlier chapters.
-Resolve each package declaration through its ordinary selected identity.
-Its source determines the representation, calls and ends. An alias or
-an unrelated class with the same name gets exactly the same treatment.
-
-| Package responsibility | Remaining writer responsibility |
-| --- | --- |
-| Index and checked projection | Project the checked place. Keep integer subscripts and their bounds evidence. |
-| Map, Set, entries, key identity, order and displaced values | Emit ordinary fields, calls, cursor bodies, loans and cleanup. Retain list and slice actions, Split and whole-place replacement. |
-| Shared, Weak, guards, locks and Atomic | Emit the selected storage, interior, Word and order instructions. Preserve thread and suspension checks and the lifetime of ordinary owners. |
-| Unknown and its tests | Emit the declared variants. Keep opaque external handles for native bindings. |
-| Position and text receivers, conversion and parsing | Keep string values and operators, character iteration, scalar codes, interpolation with Join and its number formatting. |
-| Patterns, matches and groups | Emit data and calls from the selected package. The shared compiler handles slash syntax and the configured factory. |
-
-No private library shape, optimization by library name, release step,
-runtime import, generated pattern reader or native test fixture may
-supply a second implementation. Package behavior belongs to package
-tests. Writer tests exercise retained instructions and ordinary source
-declarations. Runtime dependencies of tasks and sequences remain until
-the driver change. Application startup and the command have their own
-separate contract.
-
-For destructuring, read an ordinary list element once and coalesce
-a missing element to absence. Packed lists still test the live count.
-Keep only the runtime entry points generated code calls. Number
-formatting uses the rounding module internally. Byte growth keeps
-its capacity helper. Neither requires a direct writer binding.
-Remove the wide byte transfers used only by packed library locks.
+Exercise an ordinary package and an unrelated class with the same public
+name. Both follow the selected bodies. For destructuring an ordinary list
+read an element once and convert a missing position to absence. Packed
+lists use the live count. Include only the runtime exports reached by
+the emitted code and their transitive imports.

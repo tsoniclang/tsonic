@@ -2,9 +2,9 @@
 
 What the target `js` adds to the command line of the shared compiler.
 
-The command line is written in Tsonic in the folder `command` of the repository `tsonic`. [Part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md) of its design has the commands, the settings, the rounds in which sources are found, and the interface `Target`. The rules for packages, files and names are in [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md). This file says what this repository adds.
+The command line is written in Tsonic in the folder `command` of the repository `tsonic`. [Part 21](../../../../tsonic/spec/current/lld/21-command.md) of its design has the commands, the settings, the rounds in which sources are found, and the interface `Target`. The rules for packages, files and names are in [part 13](../../../../tsonic/spec/current/lld/13-modules.md). This file says what this repository adds.
 
-Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
+Report target-specific input paths to the [shared writer](../../../../tsonic/spec/current/lld/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
 package folder, even when several paths identify the same installation.
 
@@ -50,7 +50,6 @@ or writes `package.json`.
 
 ## 4. Check and build
 
-
 Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
 
 - `check` finds everything that `build` finds and writes nothing.
@@ -91,16 +90,16 @@ The package index reads the manifest, re-exports Direct functions unchanged, pas
 
 The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
-`scripts/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md)).
+`scripts/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](../../../docs/rebuild.md)).
 
-The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
+The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](../../../../tsonic/spec/current/lld/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
 
 ### The command on a Mojo host
 
 The launcher script `tsonic` starts the native compiler in `@tsonic/javascript-linux-x64`
-or `@tsonic/javascript-darwin-arm64`. The [shared launcher](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#12-installation-with-npm)
+or `@tsonic/javascript-darwin-arm64`. The [shared launcher](../../../../tsonic/spec/current/lld/21-command.md#12-installation-with-npm)
 owns selection, versions and host requirements. `bin/tsonic-js` is the private executable.
-The [compiler build](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#native-commands) currently uses Mojo. The package builder of tsonic-mojo uses this target’s `commandSources` and substitutes its Mojo platform and `reader.mojo.ts` with the native operations in `reader.mojo`. The command on Node keeps calling `reader.mjs` directly.
+The [compiler build](../../../../tsonic/spec/current/lld/10-self-build.md#native-commands) currently uses Mojo. The package builder of tsonic-mojo uses this target’s `commandSources` and substitutes its Mojo platform and `reader.mojo.ts` with the native operations in `reader.mojo`. The command on Node keeps calling `reader.mjs` directly.
 
 The native command finds `share/tsonic-js` beside the directory of its executable in the same way as tsonic-mojo. It contains the version, runtime, reader and its JavaScript dependencies. Both commands built on Mojo use the same input conversion and JSON reader from tsonic-mojo. The native host looks for direct dependencies up the chain of `node_modules` folders, resolves links, reads package metadata and computes relative paths. A command that needs neither JavaScript files nor npm types works without Node.
 
@@ -123,9 +122,9 @@ The compiler as a project selects the functions of `index.ts` of the frontend an
 | scripts/project.mjs | a project of files that a script knows, its check, and writing an output |
 | scripts/compiler/compiler-project.mjs | the compiler as a project: the exported frontend, and this repository if it is wanted. All files are roots. |
 | scripts/compiler/generate.mjs | emitting the compiler with its platform |
-| scripts/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
+| scripts/compiler/build-frontend.mjs, check-frontend.mjs | the commands of [rebuild.md](../../../docs/rebuild.md): the first uses the installed package, the second an emitted compiler |
 | scripts/load-compiler.mjs | the functions of an emitted compiler, by its manifest |
-| scripts/pattern-reader.mjs, join.mjs | `runtime/reader.mjs`: the reader of patterns of the frontend, compiled by the compiler that was just built, and several modules joined into one file ([part 4](04-functions.md#13-regular-expressions)) |
+| scripts/join.mjs | Link named exports of several generated modules into one file. Initialize each module once and preserve its live imports. |
 | scripts/platform/files.mjs, scripts/platform/verify.mjs | comparing the platform files with `runtime/node.json`, and showing that loading them does nothing |
 | scripts/platform/inputs.mjs | the files that the build reads, also those of the frontend and of `node-js` |
 | scripts/check-dist.mjs | that `dist` was built from these files, before packing |
@@ -145,27 +144,24 @@ An empty installation has only the wildcard fallback. Never infer a
 provider package by suffix. The JavaScript help names the two packages
 a user can install, @tsonic/node-js and @tsonic/globals-js.
 
-## 8. Shared command and failure provider
+## 8. Shared command and driver
 
-Use the shared checker and rules reader of the installed compiler.
-JavaScript is portable. Leave plan.system unset under language part 21
-§6. A build on Linux must still execute on macOS. Do not substitute
-the build host for the selected system. There is no native wait request.
+Under [shared part 21](../../../../tsonic/spec/current/lld/21-command.md)
+leave `plan.system` unset for portable output. Resolve the selected system
+branch on the running host. Use the installed package's ordinary source
+graph for a `launch` registration when present. Forward every declared
+driver input by declaration id. The shared project checks the driver roots. Use [part 10](10-machine.md#application-entry)
+for the reached entry and external ids. A programmatic caller uses its
+own checked project. Do not discover a package from a type name.
 
-The installed wrapper @tsonic/javascript requests plan.runtime with
-its own package name. Its metadata names the matching @tsonic/common
-and common:failure.makeReport. Use plan.failure for the exact factory,
-optional detail, report and ordered kind IDs. No lookup by local name
-or fixed ordinal. The standalone emission interface without a wrapper
-has no installation to request. Never infer one from the application.
-
-Offer the verified factory to shared provider selection at operations
-which create errors and at fallible host boundaries. Demand the ordinary
-checked body and its dependencies only on a reached use. Keep the
-provider internal to the generated project. No public export choice.
-Check a pure application, wrong installation, absent factory, a renamed
-failure detail call, native throw and foreign link refusal together.
-Rebuild with the same shared source and rule vocabulary at both stages.
+`Question.libraries` contains installed Tsonic packages that supplied
+a module, in discovery order. Preserve the folder and instance together,
+also for multiple installations of one name. Pass these to the reader
+along with the project folder, library flag, uses and member names.
+`Use.source` is the resolved explicit file or null. Never scan for an
+alternative dependency. Bind a reference into those sources with
+`referSource`. Test an empty list, a transitive import and two packages
+with equal module paths but different instance ids.
 
 ### 8.1. First command imports
 
@@ -258,14 +254,12 @@ lock's package paths and check their identities and exact versions.
 Pack each once. A missing transitive checkout fails the trial. Never
 use a fabricated package to make that trial pass.
 
-### 8.5. Counting the installed provider
+### 8.5. Installed source closure
 
-The installed command checks the starter and the installed common
-failure module. Assert the exact count of two source modules on check.
-The command fixture without runtime metadata keeps its own count.
-Collecting a provider does not make it reachable in emitted code.
-Verify the native file output and the set of imported packages after
-this check, then install and run the packed program separately.
+Compare the module list with the exact roots and active edges of the
+installed project. Check the selected native imports separately. An
+unreachable registration adds no emitted file. Run a synchronous starter,
+an application that needs launch and a library with no start.
 
 ### 8.6. Shared language inputs and character values
 
@@ -278,19 +272,17 @@ fixed enum members require no new JavaScript binding. Keep the existing
 attribute check for every selected subject, including parameters of
 methods and constructors. A library marker still fails at its site.
 
-Command and programmatic test inputs use the same default imports as
-applications. Each example names the other language modules it uses,
-including `lang:threads` for atomics and mutexes and `lang:arithmetic`
-for checked expressions. A test of an unbound operation gives its input
-type a body so that the operation alone needs a provider. Check the
-demand location and the unused case separately.
+Use the same default imports as applications. Import `lang:storage`,
+`lang:cell` and `lang:atomic` where needed. Package operations resolve
+under the selected profile. A lexical owner is a `let` binding. Its
+checked end controls cleanup. Exercise reached and unused declarations
+and verify the position of an unavailable binding.
 
 Represent `kindChar` (48) with a distinct plain scalar shape whose
 JavaScript form is number. Its value is one Unicode scalar. Store it
 in four bytes in plain memory. Constants use the low word. Zero-filled
 arrays start at U+0000. Compare numbers and switch on their exact values.
 A string step yields one scalar and advances past the entire code point.
-Preserve the distinction from a position, whose code can be null.
 A public `.d.ts` spells `char` as `number`. A JavaScript caller supplies
 a scalar in 0 through 0x10ffff outside the surrogate range.
 
@@ -337,11 +329,7 @@ borrowed parameter. A nullable arm must have a size. Use the held list
 type for that arm in all input positions, including setters and callbacks.
 Keep the same element conversions, absence and ownership. Exercise both
 values and absence in the same run as the installed self-build and the
-module clients. The fixtures import Atomic and Unknown from their
-respective language modules.
-
-On the shared revision with Task as the only language name, write
-nested task tests with Task throughout. A host declaration can still
+module clients. Use `Task` in Tsonic tests. A host declaration can still
 spell Promise<T>. Send and Sync are checked by the shared
 compiler. They introduce no JavaScript value or marker.
 
