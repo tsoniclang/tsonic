@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import type { ImplicitlyCopyable, origins, owned, uint32 } from "../../platform/core.js";
+import type { ImplicitlyCopyable, mut, origins, owned, uint32 } from "../../platform/core.js";
 import type { List } from "../../platform/list.js";
 import type { NumericOperation } from "../../types/domains/operators.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
@@ -358,17 +358,19 @@ export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 /** [lld] Request and possible suspension, the item home, exhaustion and early close for one traversal. */
 export class TraversalBounds<U, W> {
     readonly request: Point;
-    readonly waiting: origins<W | null, waiting>;
+    waiting: origins<W | null, waiting>;
     readonly item: BindingRef;
     readonly exhausted: Point;
-    readonly close: origins<U | null, close>;
+    close: origins<U | null, close>;
 
     constructor(request: Point, waiting: owned<W | null>, item: BindingRef, exhausted: Point, close: owned<U | null>) {
         design();
     }
 }
 
-/** [lld] Bind each delivery once and preserve the exit paths. */
+/** [lld] Bind each delivery once and preserve the exit paths.
+ * Move the optional waiting and close uses out of the input group,
+ * leaving both places empty for the caller. */
 export class Traversal<U, W, D> {
     /** [lld] Iterable evaluated once. */
     readonly source: origins<U, source>;
@@ -396,7 +398,7 @@ export class Traversal<U, W, D> {
     constructor(
         source: owned<U>,
         protocol: owned<Protocol<U>>,
-        bounds: owned<TraversalBounds<U, W>>,
+        bounds: mut<TraversalBounds<U, W>>,
         deliver: owned<D>,
         control: LoopControl,
     ) {
