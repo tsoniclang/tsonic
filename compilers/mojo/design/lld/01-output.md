@@ -109,7 +109,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           kernel.ts             selected host and device bindings
           expression.ts         short names for making rows of the tree
           frame.ts              the state of one body: names, open expressions, statements
-          link.ts               names from other modules, and the imports they need
+          link.ts               module names, imports and construction of output types
           source.ts             the body that is translated, with the answers about its slots
           placement.ts          shared frame and traversal answers for the selected calls
         operations/           operations of the checked body
@@ -124,7 +124,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           parts.ts              taking a record, an array or a list apart
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
-          pending.ts              per-type stacks for recursive release
+          pending.ts              one group of typed stacks and their release order
           ending.ts             how one value ends: a call of its release
           flags.ts              owners that are there only on some ways
           handler.ts            native try regions for projected cases
@@ -141,7 +141,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           literal.ts            field syntax for a proved construction run
           mention.ts            where a body uses each slot
           moved.ts              moves out of a place
-          operand.ts            an operand at its use, or a name before
+          operand.ts            an operand and how its destination receives it
           plan.ts               native storage at supplied uses and actions
           point.ts              the points where a body waits
           space.ts              slots whose owner Mojo cannot follow, and how they are declared
@@ -164,7 +164,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types/                native types, function values and frames
           fields.ts               typed fields of an owned alternative
           carrier.ts            Block, UnsafeCell and Word layout
-          receiver.ts             typed interface receiver slots
+          receiver.ts             typed receivers and construction of callable and interface values
           activation.ts         the frame of a body that waits, its step, and the function that makes it
           traversal.ts          run entry, relay and one erased consumer bridge
           arrow.ts              the code of an arrow
@@ -275,6 +275,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structure.test.mjs
       output/
         control.test.mjs      output and behavior of ordinary control
+        positions.test.mjs    positions across calls, suspension and restoration
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
@@ -307,6 +308,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
       command/                package inputs and native bindings (fixtures)
         command.test.mjs        packages that the command builds
+        providers.mjs           driver, host and library provider tests in the same command run
         language-inputs.test.mjs  common language declarations and links
         contract.test.mjs       shared checks with the invented and actual targets
         entry.mjs               native functions, methods and constructors with and without `raises`
@@ -340,6 +342,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         command.mjs           the command, and packages that it builds
         environment.mjs       installed npm packages and a Pixi environment
         emission.mjs          the outputs of every accepted case, or that it has no entry
+        output.mjs            run generated Mojo files in isolation
         entries.mjs           which libraries have no entry, if the shared case does not say it
         join.mjs              many cases as one program
         natives.mjs           the functions of the native files in `programs`
