@@ -50,7 +50,7 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     design();
 }
 
-/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. */
+/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. */
 export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, value: ExpressionId | null): boolean {
     design();
 }

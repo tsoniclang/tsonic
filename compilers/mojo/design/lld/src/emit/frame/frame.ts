@@ -52,6 +52,10 @@ export class Frame {
     contextAt(event: Event): uint32 {
         design();
     }
+    /** [lld] Report whether the emitted block ends with an if lacking an else. This is a native syntax property only. */
+    trailingIf(): boolean {
+        design();
+    }
     /** [lld] Count native resume labels allocated so far, for routing into a child without inspecting the source a second time. */
     mark(): uint32 {
         design();

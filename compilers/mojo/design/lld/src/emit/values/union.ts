@@ -12,7 +12,7 @@ import type { Cast, TypeTest } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 
-/** [lld] Compare the actual closed arm against the supplied identities. Equal cardinality does not prove membership. For a singleton evaluate the input for effects and give the constant membership result. A nullable sum checks presence against the requested alternatives. A tagged sum uses the native tag. */
+/** [lld] Compare the actual closed arm against the supplied identities. Equal cardinality does not prove membership. For a singleton evaluate the input for effects and give the constant membership result. A nullable sum checks presence against the requested alternatives. A tagged sum uses the native tag. For a Read of a binding narrowed by a preceding test, inspect the actual binding's representation. A field-based read view stores the original tag. Only the owner of a native Variant uses payload.isa. */
 export function test(reading: Reading, frame: mut<Frame>, node: TypeTest<Use>, value: ExpressionId): ExpressionId {
     design();
 }

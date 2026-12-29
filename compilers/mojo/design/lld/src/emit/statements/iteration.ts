@@ -42,7 +42,7 @@ export function close(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, 
     design();
 }
 
-/** [lld] Keep the owned producer in one vacancy-aware home. A pending request has moved its handle to the child chain. On a delivered item refill the same home before entering user code. A failed or exhausted request has no owner left. Close a held handle on an early exit. Reuse source.save when supplied. Its acquisition filled the home once. The child request, early-exit end and enclosing close all consume that physical occupant. */
+/** [lld] Keep the owned producer in one vacancy-aware home. A pending request has moved its handle to the child chain. On a delivered item refill the same home before entering user code. A failed or exhausted request has no owner left. Only the selected exit's EndValue closes a held producer on an early exit. No defensive finalizer around the loop. The request owns both failure and exhaustion. Reuse source.save when supplied. Its acquisition filled the home once. Each route consumes the physical occupant once. */
 function producer(
     reading: Reading,
     frame: mut<Frame>,
