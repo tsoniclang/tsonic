@@ -15,12 +15,12 @@ import type { Invocation } from "@program/targets/control/bodies";
 import type { Interior, MachineTarget, Storage } from "@core/operations/machine";
 import type { RuntimeName } from "../../runtime/catalog.js";
 
-/** [lld] Name the requested typed storage primitive and retain initialized-range obligations. */
+/** [lld] Name the requested typed storage primitive and retain initialized-range obligations. Both readslot and editslot return native pointers. Project the place with the selected signature content before observing or reborrowing the result. */
 export function storageName(row: Storage): RuntimeName {
     design();
 }
 
-/** [lld] Use the selected cell action and access without strengthening its exclusion guarantee. */
+/** [lld] Use the selected cell action and access without strengthening its exclusion guarantee. Project all three pointer-producing cell actions with the same loan-result convention as slot access. */
 export function interiorName(row: Interior): RuntimeName {
     design();
 }

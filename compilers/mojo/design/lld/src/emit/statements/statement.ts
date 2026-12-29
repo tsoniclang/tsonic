@@ -36,7 +36,7 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
     design();
 }
 
-/** [lld] Enter the exact scope and emit its children in order. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. Only a normal root exit completes a suspended step implicitly. */
+/** [lld] Enter the exact scope and emit its children in order. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. */
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
     design();
 }
