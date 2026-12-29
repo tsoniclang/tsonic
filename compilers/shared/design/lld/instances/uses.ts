@@ -3,6 +3,7 @@
  * Excludes: Deciding what is kept
  */
 
+import type { borrow } from "../platform/core.js";
 import { design } from "../design.js";
 import { IdList } from "../base/identity/list.js";
 import { type Uint32Vector } from "../base/identity/uint32-vector.js";
@@ -14,7 +15,9 @@ import { Retained } from "./retained.js";
 
 export class Uses {
     /** [lld] The same selection feeds storage marking, closure discovery and the subsequent rewrite in tidy. */
-    readonly retained: Retained;
+    retained(): borrow<Retained, this> {
+        design();
+    }
     slots: Uint32Vector;
     steps: Uint32Vector;
     members: Uint32Vector;
@@ -31,7 +34,8 @@ export class Uses {
      * [lld] Count kept proof uses first. Each retained slot retains its unique local and proof scope.
      * Add the surviving typed uses, their slots and enclosing scopes,
      * including generated receivers and handler bindings. Mark literals and function values even without a proof
-     * operation. A reference in a skipped subtree must never reserve a closure, a constant or storage.
+     * operation. Include switch label constants for just the retained equality keys, separately
+     * from an optional guard. A reference in a skipped subtree must never reserve a closure, a constant or storage.
      */
     constructor(body: Body, kept: Kept) {
         design();

@@ -10,7 +10,7 @@
 
 import type { BodyRows } from "../core/bodies/body.js";
 import type { Call, Construct, ExpressionKind, Projection } from "../core/bodies/expressions.js";
-import type { Child, ExpressionRow, OpenScalar, Pause } from "../core/bodies/links.js";
+import type { Child, ExpressionRow, OpenQuotation, OpenScalar, Pause } from "../core/bodies/links.js";
 import type { ExpressionRef } from "../core/bodies/structure.js";
 import type { Target } from "../core/operations/call.js";
 import { design } from "../design.js";
@@ -34,13 +34,16 @@ export function expressions(ids: Occurrences, rows: BodyRows): List<ExpressionRo
  * values. Keep module roots distinct from local bindings. Preserve capture order. Close a type test with the
  * normalized arm list chosen for its own test, including collapsed unions and shapes. Map numeric conversions
  * and deliveries. When an identity conversion became a transfer, keep that transfer without a conversion effect.
+ * Preserve an operand-free Fill. Its row type supplies both element type and extent.
+ * A private OpenQuotation maps by Relocation.quotation just as the Quoted proof does. Tidy keeps that
+ * position and coverage bars a quotation from publication. Neither row issues a second query.
  * A trimming pass alone may retain OpenScalar. A closed substitution must choose its exact operation.
  */
 function expression(
     ids: Occurrences,
     rows: BodyRows,
     id: ExpressionRef,
-): ExpressionKind<Child, Target, Pause> | OpenScalar {
+): ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation {
     design();
 }
 
@@ -51,7 +54,7 @@ function expression(
  * Preserve the selector, its mode and the exact bounds point for an element. A multi-arm read's added
  * conversion belongs to this use after the storage observation.
  */
-function projection(ids: Occurrences, rows: BodyRows, value: Projection<Child>): Projection<Child> {
+function projection(ids: Occurrences, value: Projection<Child>): Projection<Child> {
     design();
 }
 
@@ -76,6 +79,6 @@ function invocation(
  * AppendRange retains its remaining count. FieldGroup keeps one evaluation, binding and ordered field uses,
  * even for an empty group. Remap each install and the single completion, never the layout order as a schedule.
  */
-function construction(ids: Occurrences, rows: BodyRows, value: Construct<Child>): Construct<Child> {
+function construction(ids: Occurrences, value: Construct<Child>): Construct<Child> {
     design();
 }

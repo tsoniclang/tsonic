@@ -1,3 +1,7 @@
+import type { BodyStamps } from "../core/bodies/structure.js";
+import type { Code } from "./part.js";
+import { Occurrences, Specialization } from "./occurrences.js";
+import { sealStructure } from "./structure.js";
 import { OperatorBound } from "../types/formation/bounds.js";
 import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
@@ -249,9 +253,18 @@ function operation(
 }
 
 // Keep local ids through substitution. Tidy numbers the remaining rows before verification.
-export function substitute(fields: SharedFields, body: Body, map: Relocation, ways: Ways, selected: mut<Ways>): Body {
+export function substitute(
+    fields: SharedFields,
+    code: Code,
+    map: Relocation,
+    selected: mut<Ways>,
+    stamps: mut<BodyStamps>,
+): Body {
+    const body: borrow<Body> = code.body;
     const rows: borrow<BodyRows> = body.rows;
-    let result = new BodyRows();
+    let result = new BodyRows(stamps.next());
+    const change = new Specialization(fields, map);
+    const ids = new Occurrences(body, result, change);
     result.pool = rows.pool.copy();
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));
@@ -296,7 +309,10 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation, wa
         if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) {
             kept.drop(id);
         }
-        result.operations.add(new OperationRow(row.origin, own));
+        const written = result.record(new OperationRow(row.origin, own), ids.link(id, 0));
+        if (!written.same(id)) {
+            throw new Error("Substitution changed the operation position");
+        }
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) {
         result.scopes.add(new ScopeMark());
@@ -307,6 +323,7 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation, wa
     const given = body.result;
     const type = given === null ? null : map.type(given.type);
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
-    kept.project(ways, selected);
-    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept);
+    kept.project(code.ways, selected);
+    sealStructure(ids, result, null);
+    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept, stamps);
 }

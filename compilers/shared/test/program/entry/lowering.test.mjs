@@ -43,9 +43,16 @@ function storageOf(program) {
     const selected = api.selectedEntries(program, null);
     assert.ok(selected);
     const uses = api.listGroups(program, selected);
+    const representatives = [];
     return (name, local) => {
-        const group = api.listGroup(program, selected, uses, body(program, name), local);
-        const answer = api.groupNeeds(uses, group);
+        const number = body(program, name);
+        const node = api.listNode(program, selected, number, local);
+        let group = representatives.findIndex(previous => api.sameListGroup(uses, previous, node));
+        if (group < 0) {
+            group = representatives.length;
+            representatives.push(node);
+        }
+        const answer = api.groupNeeds(uses, number, node);
         const marks = ["lengthChange", "capacity", "removal", "readProjection", "changeProjection"];
         return { group, needs: answer === null ? null : marks.filter(key => answer[key]) };
     };

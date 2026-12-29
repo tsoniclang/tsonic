@@ -1,7 +1,7 @@
 import { design } from "../design.js";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
-import type { Program } from "@program/rows/program";
+import type { Assembly } from "@program/rows/program";
 import { content } from "../reader/packages/digest";
 import { Output } from "@command/output/output";
 import { installed } from "@command/package/npm";
@@ -44,7 +44,8 @@ export class CSharp implements Target {
         design();
     }
 
-    emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
+    /** [lld] Select once with the original assembly before borrowing its program for emission. */
+    emit(this: mut<CSharp>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         design();
     }
 

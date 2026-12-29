@@ -1,6 +1,20 @@
 /** [lld]
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
+ *
+ * Preserve the exact constant of a switch equality when lowering the
+ * comparison of its retained subject. Retain the predicate as well.
+ * For a coalescing choice with a projected result, save the left operand,
+ * test its presence and project the chosen arm as a Conditional. A bare
+ * coalescing choice uses Coalesce with one left operand and a fallback.
+ * Keep a quotation as OpenQuotation at its parameter position, without a
+ * read of the proof temporary. Lower default array initialization to Fill
+ * without child inputs. The same completion point owns its ArrayFill proof.
+ * Written array elements are individual inputs of Construct.
+ * A clone with a selected routine evaluates its operand once as a read
+ * of the checked view and invokes that routine with the read argument.
+ * Preserve the ordinary call handoff and invoke even for a symbolic
+ * clone. A clone without a routine is a plain copy of the place.
  */
 
 import { design } from "../../design.js";
@@ -12,10 +26,11 @@ import { type ExpressionId } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld]
- * Keep the place and checked selectors for the whole store. A later
- * observation through the same location never evaluates the base again.
+ * Keep the place and checked selectors for the whole operation. Record
+ * the access requested by the caller. Stores require change access and
+ * splits use their checked access. Later observations reuse the base.
  */
-export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode): Taken | null {
     design();
 }
 

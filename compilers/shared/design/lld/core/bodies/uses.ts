@@ -12,7 +12,7 @@ import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { OperationId } from "../operations/operation.js";
 import type { PlaceId } from "../storage/place.js";
 import type { Slot } from "../storage/slot.js";
-import type { ExpressionRef, Point } from "./structure.js";
+import type { ExpressionRef, Occurrence, Point } from "./structure.js";
 import type { Body } from "./body.js";
 import { type ActionId, type Work } from "./release.js";
 import { type Facts, type Recipient, type Subject, type Use, type UseAction, type Verified } from "./verified.js";
@@ -63,6 +63,20 @@ export class PointUses {
         design();
     }
 
+    /** [lld]
+     * Return the unique owner of this operand after checking the complete
+     * child forest. Every expression chain must terminate in a statement.
+     * A call binds callee, receiver and inputs to the invoked operation at
+     * its named invoke point, preserving the separate semantic handoff.
+     * Before that mapping require the callee, receiver and arguments to
+     * transfer at the owning call's exact Handoff. It must precede that
+     * call's Invoke. Validate these links in the common index used by
+     * verification and publication, including a call with no arguments.
+     */
+    parent(child: ExpressionRef): Occurrence {
+        design();
+    }
+
     /** [lld] A phase without an operation has count zero and retains its point. */
     count(point: Point): uint32 {
         design();
@@ -76,8 +90,21 @@ export class PointUses {
     /** [lld]
      * The actual takes of one child, including distinct consuming arms.
      * At a common handoff, partition by receiver, argument and element order.
-     * Equal operands still have separate uses. Do not invent a use for a
+     * Equal operands still have separate uses. A temporary supplied by one
+     * argument cannot satisfy a sibling's take, even at the same handoff.
+     * Check the direct producer against the child at that ordinal. Give OperandSources the
+     * unique parent and child to check each use. Do not invent a use for a
      * skipped arm, a bare selection or a literal with no consuming operation.
+     * A pattern check consumes only its limit child. An indexed access
+     * consumes its selector. The other bound operand is proof evidence.
+     * An Update has one right child. The left operand must be the saved
+     * observation of the selected place. A Scalar whose left child was
+     * already consumed at that observation must use that exact copy result
+     * in its computation with the right child. Match operator, domain and
+     * policy before attributing just the right operand to this phase.
+     * At a list construction installation
+     * match the loan of the receiver and any reserve count separately from
+     * the written child, which supplies the final input of push or append.
      */
     takes(child: ExpressionRef): borrow<IdList<Use>, this> {
         design();
@@ -94,7 +121,11 @@ export class PointUses {
 
     /** [lld]
      * Preserve the selected place before a load or conversion. Null denotes
-     * a produced value without one common source place.
+     * a produced value without one common source place. At Store use
+     * the installed destination. For an update through a temporary change
+     * loan, select its original place including the saved indices. Require
+     * the observation and installation to use that same loan. Keep the
+     * acquired place of a mutable argument through handoff.
      */
     place(child: ExpressionRef): PlaceId | null {
         design();

@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { ordinaryForm } from "../../../src/core/bodies/function.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { ReplayDuties } from "../../../src/verify/checks/occupancy.js";
@@ -77,7 +78,7 @@ import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { Blocks, validEvidence } from "../../../src/verify/checks/evidence.js";
 import { validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
 import { blockOccurrences, BlockWalk } from "../../../src/core/bodies/walk.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+import { BodyRows } from "../../../src/core/bodies/body.js";
 import { Join } from "../../../src/core/operations/build.js";
 import { NamedElement, OtherElements, UnpackList } from "../../../src/core/operations/parts.js";
 import { Split } from "../../../src/core/operations/split.js";
@@ -129,7 +130,7 @@ import { twistIntervals } from "./ticket/uses.tsonic.js";
 import { ticketBody, ticketCandidate, ticketFacts } from "./ticket.tsonic.js";
 
 function add(rows: mut<BodyRows>, op: Operation): OperationId {
-    return rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), op));
+    return proofOperation(rows, new OperationRow(new Origin(new Id<Node>(0), roleWritten), op));
 }
 
 function one(rows: mut<BodyRows>, id: OperationId): Block {
@@ -139,7 +140,7 @@ function one(rows: mut<BodyRows>, id: OperationId): Block {
 }
 
 export function loopTree(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const empty = new Block(0, 0);
     if (change === "overrun") {
@@ -297,7 +298,7 @@ function addJoin(rows: mut<BodyRows>, change: string): void {
 }
 
 export function operands(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const source = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
@@ -349,10 +350,10 @@ function boundary(facts: mut<Facts>, site: Site, answer: Answer, change: string)
 // With no operations there are two transfers. The root is entered and then
 // its empty occurrence returns void. They have different destinations.
 export function emptyBody(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const root = new Block(0, 0);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let facts = new Facts(neverFails);
     const block = facts.blocks.add(root);
     const enter = facts.routes.add(new Route(new Normal(), null, new First(block)));
@@ -410,7 +411,7 @@ export function emptyBody(change: string): boolean {
 // One occupied store. The successful and failing disposal both retain
 // exactly the same pending installation. The failed route propagates error.
 export function replacePlan(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const value = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
@@ -424,7 +425,7 @@ export function replacePlan(change: string): boolean {
     const ended = part ? rows.places.add(new Place(old, target, type)) : place;
     const write = add(rows, new Write(place, value, null));
     const root = one(rows, write);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let facts = new Facts(releaseFailureOnly);
     const no = new Impossible(facts.proofs.add(new NoSuchOutcome()));
     const changes = new Run<FlagChange, VerifiedPool>(0, 0);
@@ -478,7 +479,7 @@ export function replacePlan(change: string): boolean {
 // The two empty loop children have identical slices. In the conditional,
 // the nested empty then body precedes the nonempty else block.
 export function occurrences(kind: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const empty = new Block(0, 0);
     let root = empty;
@@ -502,7 +503,7 @@ export function occurrences(kind: string): boolean {
         const branch = add(rows, new Choose(new Id<Constant>(0), left, right));
         root = one(rows, branch);
     }
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     if (!validTree(body.rows, body.root)) {
         return false;
     }
@@ -730,7 +731,7 @@ function changeWait(f: mut<Facts>, change: string): void {
 // Test the matched transfer itself. The operation leaves the inner
 // finalizer. Its loop either belongs to an outer finalizer or encloses it.
 export function nestedTransfer(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const mark = rows.loops.add(new LoopMark());
     const empty = new Block(0, 0);
@@ -746,7 +747,7 @@ export function nestedTransfer(change: string): boolean {
     const phase = one(rows, loop);
     const outer = add(rows, new Protect(within ? empty : phase, null, new Finally(error, within ? phase : empty)));
     const root = one(rows, outer);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let f = new Facts(neverFails);
     f.blocks = blockOccurrences(body);
     const closing = within || leaves ? f.closings.add(new Closing(source, null)) : null;
@@ -785,7 +786,7 @@ export function nestedTransfer(change: string): boolean {
 // Read index, take incoming value, put at the destination. The old end
 // itself reads the index and ends the occupied element.
 export function indexedUses(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const value = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
@@ -796,7 +797,7 @@ export function indexedUses(change: string): boolean {
     const place = rows.places.add(new Place(old, path, type));
     const write = add(rows, new Write(place, value, null));
     const root = one(rows, write);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
     let f = new Facts(neverFails);
     const read = new UseDetails(
         new None(),
@@ -864,7 +865,7 @@ export function guardedChanges(cycle: boolean): boolean {
 }
 
 export function reborrow(source: boolean, writable: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const union = new Id<TypeRow>(0);
     const arm = new Id<TypeRow>(1);

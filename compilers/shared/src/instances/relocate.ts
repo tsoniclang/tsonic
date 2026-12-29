@@ -233,7 +233,7 @@ export class Relocation {
         return row === null ? null : rowAt(this.bits, row);
     }
 
-    private constant(id: ConstantId): ConstantId {
+    constant(id: ConstantId): ConstantId {
         const result = this.constants.lookup(id.position, 0);
         if (result === null) {
             throw new Error("Constant outside of the instance");

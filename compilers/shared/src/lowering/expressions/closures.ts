@@ -1,4 +1,8 @@
-import { transfer } from "../places/transfers.js";
+import { Literal } from "../../core/bodies/expressions.js";
+
+import { type Point, Acquire as AcquirePhase, Complete as CompletePhase } from "../../core/bodies/structure.js";
+import { unary } from "../frame/invocation.js";
+import { transfer, viewed } from "../places/transfers.js";
 import { IdList } from "../../base/identity/list.js";
 import { Capture, ClosureBuild } from "../../core/operations/build.js";
 import type { ClosureId } from "../../core/storage/key.js";
@@ -7,10 +11,11 @@ import { ElementStep, type PlaceId } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Borrow } from "../../core/operations/transfer.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { kindUInt32 } from "../../types/domains/domains.js";
+import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import {
     type ArrowValue,
@@ -22,7 +27,7 @@ import {
 } from "../../typing/rows/expressions.js";
 import { unsigned } from "./arrays.js";
 import { Enclosed, type Frame, slotName } from "../frame/frame.js";
-import { named, projected, rootOf } from "../places/places.js";
+import { named, pathKind, projected, rootOf } from "../places/places.js";
 
 // An arrow of a function, with the marks `async` and `*` of its checked body.
 export class ArrowRow implements ImplicitlyCopyable {
@@ -122,11 +127,29 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
     return move(result);
 }
 
-// Every index in a captured place is known.
-function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId): PlaceId {
+// A captured selector is a constant. Its expression and storage step
+// use the same selected position. Leave the final access open for transfer.
+function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, origin: Origin): PlaceId {
     const root = rootOf(frame, rows, leaf);
+    let path = createList<ExpressionId>();
     let current = leaf;
     while (!current.same(root)) {
+        appendRow(path, current);
+        const next = base(rows, current);
+        if (next === null) {
+            throw new Error("Expected a captured place");
+        }
+        current = next;
+        frame.occurrences.expression(frame.builder, origin, rows.expressions.at(current).type);
+    }
+    const slot = named(frame, rows, root);
+    if (slot === null) {
+        throw new Error("Expected storage of a captured place");
+    }
+    while (rowCount(path) !== 0) {
+        const kind = pathKind(frame, rows, current);
+        frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
+        current = popRow(path);
         const row = rows.expressions.at(current);
         const form = row.meaning;
         if (is<Element>(form)) {
@@ -135,38 +158,58 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId): Place
                 throw new Error("Unknown index in a captured place");
             }
             const index = unsigned(frame, known);
+            const type = frame.targets.primitive(kindUInt32);
+            frame.occurrences.expression(frame.builder, origin, type);
+            frame.occurrences.endExpression(frame.builder, new Literal(index), ownedPassing, null);
             const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, null));
             frame.remember(current, step);
         }
-        const next = base(rows, current);
-        if (next === null) {
-            throw new Error("Expected a captured place");
-        }
-        current = next;
-    }
-    const slot = named(frame, rows, root);
-    if (slot === null) {
-        throw new Error("Expected storage of a captured place");
     }
     return projected(frame, rows, leaf, slot, false);
 }
 
+export class Closed implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly handoff: Point;
+
+    constructor(result: SlotId, handoff: Point) {
+        this.result = result;
+        this.handoff = handoff;
+    }
+}
+
 // Every finding is at the arrow, also one about `move(arrow)`.
-export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): SlotId {
+export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): Closed {
     let captures = new IdList<Capture>();
     for (let i: uint32 = 0; i < arrow.count; i += 1) {
         const capture = rows.captured(arrow, i);
         const source = rows.expressions.at(capture.source);
         const form = source.meaning;
-        const place = captured(frame, rows, is<Transfer>(form) ? form.operand : capture.source);
+        const origin = new Origin(arrow.arrow, roleWritten);
+        frame.occurrences.expression(frame.builder, origin, source.type);
+        const target = is<Transfer>(form) && !form.moving ? frame.targets.copy(source.type) : null;
+        if (target !== null) {
+            frame.occurrences.expression(frame.builder, origin, source.type);
+        }
+        const leaf = is<Transfer>(form) ? form.operand : capture.source;
+        const place = captured(frame, rows, leaf, origin);
+        const kind = pathKind(frame, rows, leaf);
         const scope = frame.scope();
         const value = frame.builder.loan(source.type, capture.access, scope);
-        const origin = new Origin(arrow.arrow, roleWritten);
         const stored = frame.builder.rows.places.at(place).type;
-        if (is<Transfer>(form)) {
-            transfer(frame, origin, place, value, form.moving);
+        if (target !== null) {
+            const input = viewed(frame, arrow.arrow, place, readPassing, source.type);
+            frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
+            const cloned = unary(frame, origin, target, value, input);
+            const call = cloned.expression(frame, 1, false);
+            frame.occurrences.endExpression(frame.builder, move(call), capture.access, null);
         } else {
-            frame.emit(origin, new Borrow(value, place, capture.access, stored));
+            if (is<Transfer>(form)) {
+                transfer(frame, origin, place, value, form.moving);
+            } else {
+                frame.emit(origin, new Borrow(value, place, capture.access, stored), new AcquirePhase());
+            }
+            frame.occurrences.endExpression(frame.builder, move(kind), capture.access, null);
         }
         captures.append(
             frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))),
@@ -175,6 +218,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
     const run = frame.builder.rows.pool.run(captures);
     const result = frame.temporary(rows.expressions.at(id).type);
     const body = frame.closure(arrow.arrow);
-    frame.emit(new Origin(arrow.arrow, roleWritten), new ClosureBuild(result, body, run, rows.changes(id)));
-    return result;
+    const handoff = frame.builder.point(new CompletePhase());
+    frame.emitAt(new Origin(arrow.arrow, roleWritten), new ClosureBuild(result, body, run, rows.changes(id)), handoff);
+    return new Closed(result, handoff);
 }

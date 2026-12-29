@@ -5,12 +5,14 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { argument, buildAt } from "../../rows/function-source.js";
 import type { Taken } from "../../../core/storage/place.js";
-import type { SlotId } from "../../../core/storage/slot.js";
+import { storedType } from "../../../core/storage/constant.js";
+import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier, SupplyGraph, SupplyScope } from "./jobs.js";
-import type { Selection } from "./selection.js";
+import { KernelLinks } from "./kernel-links.js";
+import type { Facts } from "./facts.js";
 
 export class InputSupplier implements ImplicitlyCopyable {
     readonly supplier: Supplier;
@@ -26,7 +28,7 @@ export class InputSupplier implements ImplicitlyCopyable {
     }
 }
 
-function evidence(program: Program, selection: Selection, supplier: Supplier): InputSupplier {
+function evidence(program: Program, selection: Facts, supplier: Supplier): InputSupplier {
     const invocation = supplier.invocation(program, selection.bodies);
     const source = supplier.source;
     if (is<Id<InstanceKey>>(source)) {
@@ -47,9 +49,11 @@ function evidence(program: Program, selection: Selection, supplier: Supplier): I
 }
 
 export class Suppliers {
+    readonly kernels: KernelLinks;
     private readonly graph: SupplyGraph;
 
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, selection: Facts) {
+        this.kernels = new KernelLinks(program, selection);
         this.graph = new SupplyGraph(
             program,
             new SupplyScope(selection.bodies, selection.index, selection.dispatch, selection.contents),
@@ -60,7 +64,7 @@ export class Suppliers {
         return this.graph.carriesJob(body, slot);
     }
 
-    resolve(program: Program, selection: Selection, body: uint32, value: Taken): List<Supplier> | null {
+    resolve(program: Program, selection: Facts, body: uint32, value: Taken): List<Supplier> | null {
         if (body >= selection.bodies.count || !selection.index.body(body)) {
             return null;
         }
@@ -69,7 +73,7 @@ export class Suppliers {
 
     input(
         program: Program,
-        selection: Selection,
+        selection: Facts,
         body: uint32,
         operation: OperationId,
         position: uint32,
@@ -87,6 +91,10 @@ export class Suppliers {
         }
         const selected = selection.index.call(body, operation, call);
         const actual = argument(code.body.rows, selected, position);
+        const type = is<Id<Slot>>(actual) ? code.body.slot(actual).type : storedType(program.value(actual));
+        if (type === null || !selection.contents.functions(type)) {
+            return createList<InputSupplier>();
+        }
         const found = this.graph.resolve(program, body, actual, operation);
         if (found === null || rowCount(found) === 0) {
             return null;

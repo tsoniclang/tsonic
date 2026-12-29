@@ -4,6 +4,8 @@
  */
 
 import { design } from "../../../design.js";
+import type { KernelLinks } from "../selection/kernel-links.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Frame } from "../../../core/bodies/release.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
@@ -32,6 +34,8 @@ export class Observations {
     readonly selected: borrow<Facts, selected>;
     /** [lld] BodyList number shared by the host and device selections. */
     readonly number: uint32;
+    /** [lld] Host number including bound helpers, or dense SelectedKernels.devices position on Device. */
+    readonly selectedNumber: uint32;
     /** [lld] Use only the supplier and permission decisions of this domain. */
     readonly domain: Domain;
     /** [lld] Stamp every published reference with this fresh selection owner. */
@@ -41,8 +45,8 @@ export class Observations {
     /** [lld] Index that body's links once for uses, outcomes and suspension. */
     readonly points: PointUses;
 
-    /** [lld] Index scopes and slots and compute last support on each path before lending any answer. */
-    constructor(program: Program, selected: Facts, number: uint32, domain: Domain, owner: BodyStamp) {
+    /** [lld] Resolve the selected number to the proof body. Index scopes, slots and last support before lending any answer. */
+    constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
         design();
     }
 
@@ -75,13 +79,18 @@ export class Observations {
      * Resolve access from PointUses. SelectOnly performs no load. Save only
      * the value or selectors that the proof requires at the observation. The
      * first argument remains owned across a failing sibling until handoff.
+     * A switch saves the subject in the exact destination of its acquisition
+     * write so all predicates see that one evaluation.
      * Resolve activation at observation, deferred until the named child or
      * jointly at call handoff using the verified jointActivation proof. An
      * absent permission preserves the original grant and required saves.
      *
      * Compute last from all reachable continuations, including later loop
-     * visits, dependent conversions, cleanup and resumes. Keep intervals
-     * private. For a return, bind support for each result part and every
+     * visits, dependent conversions, cleanup and resumes. Count reached
+     * observations of PointUses.supporting in the existing per-binding
+     * state, including selectors and backing. Never discount a verified
+     * use because a writer could erase it. A sole demand is insufficient
+     * with a surviving dependency or repeatable use. Keep intervals private. For a return, bind support for each result part and every
      * possible original backing at that return. Preserve the stronger direct
      * wholeBacking permission only when verified for the delivered type.
      */
@@ -94,13 +103,18 @@ export class Observations {
      * Prove stability over the entire active traversal, including back edges, writes through
      * aliases, selected calls, intervening ends and suspension. A change to the collection
      * or its elements precludes this permission. Advancing a separate cursor is not a write
-     * to the collection. Withhold the permission on uncertainty. Reject missing item evidence.
+     * to the collection. Traverse the selected loan flow in both directions,
+     * without recomputing aliases. Withhold permission on uncertainty. Reject missing item evidence.
      */
     item(deliver: Point): ItemDelivery {
         design();
     }
 
     /** [lld]
+     * Bind list requirements and lasting backing by the original body
+     * number and loan node. Apply backing even when list specialization
+     * is unavailable. Never publish group or node numbers. Attach fixed
+     * suppliers by selected device instance and original capture position.
      * Emit locals in reference order, then verification homes and required
      * implicit inputs. Use real slot types and scopes. Include the selected
      * driver executor only on demand and omit an erased environment. Storage
@@ -110,9 +124,11 @@ export class Observations {
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame
-     * cases, including their supporting owners and selectors.
+     * cases, including their supporting owners and selectors. Follow the
+     * identity of a lent item through saved loans, returned loans, captures,
+     * identity comparisons and reborrows. A copied value alone exposes no address.
      */
-    bindings(): List<Binding> {
+    bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
         design();
     }
 

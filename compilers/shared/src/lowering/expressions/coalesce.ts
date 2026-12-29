@@ -1,3 +1,4 @@
+import { Acquire as AcquirePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import type { Block } from "../../core/storage/block.js";
 import { Origin, roleTemporary } from "../../core/storage/origin.js";
@@ -71,6 +72,6 @@ export function presentArm(
 
 export function takePresent(frame: mut<Frame>, row: TypedExpression, place: PlaceId, stored: TypeId): Taken | null {
     const result = frame.temporary(stored);
-    frame.emit(new Origin(row.node, roleTemporary), new Move(result, place));
+    frame.emit(new Origin(row.node, roleTemporary), new Move(result, place), new AcquirePhase());
     return widen(frame, row, stored, row.type, result);
 }

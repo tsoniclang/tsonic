@@ -11,19 +11,28 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
 
     function checkDuties(text, selected, expected) {
         const api = client();
-        const program = compile({ "entry.ts": text });
+        const assembly = compile({ "entry.ts": text });
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const ids = selected.map(name => entries.indexOf(name));
-        const selection = ids.length === 1 ? api.reachOf(program, ids[0]) : api.reachBoth(program, ...ids);
+        const selection = ids.length === 1 ? api.reachOf(assembly, ids[0]) : api.reachBoth(assembly, ...ids);
         assert.deepEqual(
             ids.map((_, i) => api.resultDuty(program, selection, i)),
             expected,
         );
     }
 
+    environmentEnds(client, compile, range);
+    captureEnds(client, compile, range);
+    callableDuties(client, compile, checkDuties, closures);
+    ownedEnds(client, compile, types, range);
+    exportedEnds(client, compile, range);
+}
+
+function environmentEnds(client, compile, range) {
     test("selected environment work follows owned inputs and containers without weakening other ends", () => {
         const api = client();
-        const program = compile({
+        const assembly = compile({
             "entry.ts": `
             type Callback = () => int32;
             type Box = { callback: Callback };
@@ -44,11 +53,12 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             export function hook(): void { other(new Hook(one)); }
         `,
         });
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         function answer(names, owner = "apply", retain = false) {
             const ids = names.map(name => entries.indexOf(name));
-            const selection = ids.length === 1 ? api.reachOf(program, ids[0]) : api.reachBoth(program, ...ids);
+            const selection = ids.length === 1 ? api.reachOf(assembly, ids[0]) : api.reachBoth(assembly, ...ids);
             return [...api.selectedEnd(program, selection, all.indexOf(owner), retain)];
         }
         // Environment-free, work and failure for the type, whole-program work, selected work and failure.
@@ -66,7 +76,7 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
 
     test("a drop that replaces a callback depends on the selected release of the old value", () => {
         const api = client();
-        const program = compile({
+        const assembly = compile({
             "entry.ts": `
             type Handler = () => int32;
             class Saved {
@@ -80,6 +90,7 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             export function external(handler: owned<Handler>): void { end(new Saved(move(handler))); }
         `,
         });
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         const end = all.indexOf("end");
@@ -87,7 +98,7 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             ["plain", false],
             ["external", true],
         ]) {
-            const selection = api.reachOf(program, entries.indexOf(name));
+            const selection = api.reachOf(assembly, entries.indexOf(name));
             assert.equal(api.selectedFailure(program, selection, end, "original"), true);
             assert.equal(api.selectedFailure(program, selection, end, "entry"), fails, name);
             assert.deepEqual(
@@ -98,10 +109,12 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             assert.equal(api.selectedHook(program, selection, end), fails, name);
         }
     });
+}
 
+function captureEnds(client, compile, range) {
     test("access at arrow construction is independent of moving its captures", () => {
         const api = client();
-        const program = compile({
+        const assembly = compile({
             "entry.ts": `
             export function share(n: owned<int32>): () => int32 { return move((): int32 => n); }
             export function change(): int32 {
@@ -117,6 +130,7 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             export function call(): int32 { return use<int32>(1); }
         `,
         });
+        const program = assembly.program;
         const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         for (const name of ["share", "change", "use"]) {
             const id = all.findIndex(text => text === name || text.startsWith(name + "<"));
@@ -127,7 +141,7 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
 
     test("zero captures end like a declared function, leaving real environments intact", () => {
         const api = client();
-        const program = compile({
+        const assembly = compile({
             "entry.ts": `
             function one(): int32 { return 1; }
             export function direct(): int32 { const f: () => int32 = one; return f(); }
@@ -135,6 +149,7 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             export function captured(n: int32): int32 { const f = (): int32 => n; return f(); }
         `,
         });
+        const program = assembly.program;
         const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         for (const name of ["direct", "empty", "captured"]) {
             assert.equal(
@@ -144,7 +159,9 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
             );
         }
     });
+}
 
+function callableDuties(client, compile, checkDuties, closures) {
     test("a plain exported closure has no duty even with another closure of the same type unselected", () => {
         checkDuties(closures, ["answer"], [false]);
         checkDuties(closures, ["projected"], [false]);
@@ -172,18 +189,19 @@ export function held(): Shown { return new File(); }`;
 
     test("only the selected boundary determines which callable values can come from outside", () => {
         const api = client();
-        const program = compile({
+        const assembly = compile({
             "entry.ts":
                 closures +
                 `
 export function received(f: owned<() => int32>): () => int32 { return move(f); }`,
         });
+        const program = assembly.program;
         const names = [...api.programEntries(program)].map(row => row.name);
         const plain = names.indexOf("answer"),
             received = names.indexOf("received");
-        assert.equal(api.receivedFunction(program, api.reachOf(program, plain)), false);
-        assert.equal(api.receivedFunction(program, api.reachOf(program, received)), true);
-        assert.equal(api.receivedFunction(program, api.reachBoth(program, plain, received)), true);
+        assert.equal(api.receivedFunction(program, api.reachOf(assembly, plain)), false);
+        assert.equal(api.receivedFunction(program, api.reachOf(assembly, received)), true);
+        assert.equal(api.receivedFunction(program, api.reachBoth(assembly, plain, received)), true);
     });
 
     test("an owned field follows selected captures and a callable from outside counts as unknown", () => {
@@ -198,10 +216,12 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
         checkDuties(source, ["keep"], [true]);
         checkDuties(source, ["received"], [true]);
     });
+}
 
+function ownedEnds(client, compile, types, range) {
     test("an owned end reaches invisible storage through an arm and a field, independently of hooks", () => {
         const api = client();
-        const program = compile(
+        const assembly = compile(
             {
                 "edge.ts": "export declare class Key implements Copy {}",
                 "entry.ts": `import { Key } from "./edge";
@@ -216,12 +236,13 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
             {},
             { "edge.ts": [{ id: "Key", name: "Key", facts: { category: "handle", identity: true } }] },
         );
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const ids = types(program);
         const hook = range(api.instanceCount(program)).find(i => api.instanceText(program, i) === "Holder.close");
         assert.notEqual(hook, undefined);
         for (const name of ["run", "view", "close", "inspect"]) {
-            const selection = api.reachOf(program, entries.indexOf(name));
+            const selection = api.reachOf(assembly, entries.indexOf(name));
             for (const part of ["Box", "Key"]) {
                 assert.ok(ids.has(part), part);
                 assert.equal(
@@ -236,7 +257,7 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
 
     test("only a selected owned result needs the hooks of its parts", () => {
         const api = client();
-        const program = compile(
+        const assembly = compile(
             {
                 "entry.ts": `
     async function none(): Task<void> {}
@@ -251,13 +272,12 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
             ["entry.ts"],
             {},
             {},
-            1000,
-            false,
-            true,
+            { instances: 1000, application: false, executor: true },
         );
+        const program = assembly.program;
         const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         const entries = [...api.programEntries(program)].map(row => row.name);
-        const reached = name => api.reachOf(program, entries.indexOf(name));
+        const reached = name => api.reachOf(assembly, entries.indexOf(name));
         const hook = all.indexOf("Bad.end");
         assert.ok(hook >= 0);
         for (const name of ["run", "view"]) {
@@ -268,15 +288,17 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
             assert.equal(api.localRelease(program, all.indexOf(name)), false, name);
             assert.equal(api.failing(program, all.indexOf(name)), false, name);
         }
-        const both = api.reachBoth(program, entries.indexOf("run"), entries.indexOf("unused"));
+        const both = api.reachBoth(assembly, entries.indexOf("run"), entries.indexOf("unused"));
         assert.equal(api.reaches(both, hook), true);
         assert.equal(api.reaches(both, all.indexOf("start")), true);
         assert.equal(api.reachedBodies(both), api.reachedBodies(reached("unused")) + 1);
     });
+}
 
+function exportedEnds(client, compile, range) {
     test("two exports of one factory link its hook once and include its external call", () => {
         const api = client();
-        const program = compile(
+        const assembly = compile(
             {
                 "native.ts": "export declare function record(): void;",
                 "lib.ts": `import { record } from "./native.js";
@@ -296,14 +318,15 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
                 ],
             },
         );
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const hook = range(api.instanceCount(program)).find(i => api.instanceText(program, i) === "Item.close");
         assert.ok(hook !== undefined);
         const own = entries.indexOf("make"),
             other = entries.indexOf("other");
-        assert.equal(api.linked(api.reachOf(program, own), hook), false);
-        assert.equal(api.linked(api.reachOf(program, other), hook), true);
-        for (const reach of [api.reachBoth(program, own, other), api.reachBoth(program, other, own)]) {
+        assert.equal(api.linked(api.reachOf(assembly, own), hook), false);
+        assert.equal(api.linked(api.reachOf(assembly, other), hook), true);
+        for (const reach of [api.reachBoth(assembly, own, other), api.reachBoth(assembly, other, own)]) {
             assert.equal(api.linked(reach, hook), true);
             assert.equal(api.reachedExternals(reach), 1);
             assert.equal(api.reachedBodies(reach), 3);
@@ -313,7 +336,7 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
     test("walking takes a synchronous sequence regardless of where it came from", () => {
         const api = client();
         const check = (body, expected) => {
-            const program = compile({
+            const assembly = compile({
                 "entry.ts": `
 function* items(): Sequence<int32> { yield 1; yield 2; }
 function result(): Sequence<int32> { return items(); }
@@ -324,6 +347,7 @@ class Holder {
     }
 export ${body}`,
             });
+            const program = assembly.program;
             assert.deepEqual([...api.rounds(program)], expected, body);
         };
         const always = [true, true, false],

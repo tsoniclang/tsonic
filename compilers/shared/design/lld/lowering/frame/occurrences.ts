@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import type { Builder } from "../../core/bodies/builder.js";
 import type { ExpressionKind } from "../../core/bodies/expressions.js";
-import type { Child, OpenScalar, Pause } from "../../core/bodies/links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "../../core/bodies/links.js";
 import type { StatementKind } from "../../core/bodies/statements.js";
 import type { ExpressionRef, Point, StatementRef } from "../../core/bodies/structure.js";
 import type { Target } from "../../core/operations/call.js";
@@ -44,10 +44,27 @@ export class Occurrences {
     }
 
     /** [lld]
+     * Open an implicit unary call around the last completed input. Transfer
+     * that single unconsumed child to the call without consuming a sibling
+     * or evaluating the input again. The call supplies the parent's input.
+     */
+    wrap(this: mut<Occurrences>, builder: mut<Builder>, origin: Origin, type: TypeId): void {
+        design();
+    }
+
+    /** [lld]
      * Read the decision reserved on the next completed test before consuming it.
      * Preserve that point through both arms. Reject a child without a decision.
      */
     decision(): Point {
+        design();
+    }
+
+    /** [lld]
+     * A checked element and its proof Bound use this one phase on the
+     * current access. Allocate it on first demand, including a static bound.
+     */
+    bounds(this: mut<Occurrences>, builder: mut<Builder>): Point {
         design();
     }
 
@@ -90,7 +107,7 @@ export class Occurrences {
     endExpression(
         this: mut<Occurrences>,
         builder: mut<Builder>,
-        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
         mode: PassingMode,
         decision: Point | null,
     ): void {

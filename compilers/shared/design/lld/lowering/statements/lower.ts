@@ -11,11 +11,21 @@ import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type TypedBody, type TypedRows } from "../../typing/rows/body.js";
 import { Arrows } from "../expressions/closures.js";
 import { type Targets } from "../frame/frame.js";
+
+/** [lld] Share the arrow numbering and resolved targets of the same checked input throughout lowering. */
+export class LoweringInputs {
+    readonly arrows: borrow<Arrows, arrows>;
+    readonly targets: borrow<Targets, targets>;
+
+    constructor(arrows: Arrows, targets: Targets) {
+        design();
+    }
+}
 
 /** [lld]
  * Allocate a fresh identity for the fragment and each enclosed arrow.
@@ -25,8 +35,7 @@ import { type Targets } from "../frame/frame.js";
 export function operand(
     stamps: mut<BodyStamps>,
     fragment: Fragment,
-    arrows: Arrows,
-    targets: Targets,
+    inputs: LoweringInputs,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
@@ -56,18 +65,33 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * the retained value into each checked key in label order. Only a miss
  * continues to a later key. Each key owns its decision. Empty final keys
  * mean default. For labels sharing a default, miss references that same
- * arm body. Attach the body once. Required tests
- * survive an exhaustive last label. A conditional chain stays a Branch.
+ * arm body. Save the subject in a loan temporary at subject.take. Its
+ * last use is the last reached key, so it need not pin the subject in
+ * the body. Join the answers of grouped keys before entering their one
+ * body. The final clause is exhaustive by typing. Keep its tests in
+ * order and enter its body without an additional fallthrough path.
+ * A conditional chain stays a Branch.
  * Keep initializer, test position, step and destinations on each loop.
  * A protected region includes its handler binding, finalizer and after point.
+ * Record Protect at Enter of that region, before any child runs. Its
+ * Complete point is the continuation after the handler and finalizer.
  * Each explicit departure owns its reason, even if it has no cleanup.
+ * The exit operation and payload take share one Leave. Await and Yield
+ * link to the suspension point of the very Wait or Offer that owns them.
+ * A never-returning payload has a child but no successful exit operation.
+ * Before returning a group with a switch key or guard, supply one
+ * ScalarConstant of boolean type and value false in this group's constant
+ * range. Reuse the first such literal there or append it once, including
+ * for switches in nested arrows. The same rule applies to operand groups.
+ * Formation cannot know which tests will retain effects after substitution.
+ * Specialization uses this ConstantId for Prefix(effects, false) when a
+ * reached test folds to false but its required effects must still run.
  * Return no bodies on a failed group. Each successful builder seals once.
  */
 export function lower(
     stamps: mut<BodyStamps>,
     body: TypedBody,
-    arrows: Arrows,
-    targets: Targets,
+    inputs: LoweringInputs,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {

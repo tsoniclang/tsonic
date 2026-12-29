@@ -5,8 +5,9 @@
 
 import { design } from "../design.js";
 import type { BodyStamps } from "../core/bodies/structure.js";
+import type { ConstantId } from "../core/storage/constant.js";
 import { Body } from "../core/bodies/body.js";
-import { type owned } from "../platform/core.js";
+import { type mut, type owned } from "../platform/core.js";
 import { type Kept } from "./kept.js";
 import { Uses } from "./uses.js";
 
@@ -18,6 +19,14 @@ import { Uses } from "./uses.js";
  * Call sealStructure after writing the destination rows, before the body can be observed.
  */
 export function tidy(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>): Body {
+    design();
+}
+
+/**
+ * [lld] Same rewrite as tidy, with the group-local false literal when selection introduces a folded key
+ * or guard. Ordinary tidy passes null. A missing required literal is an error in formation.
+ */
+export function trim(body: Body, kept: Kept, uses: Uses, stamps: mut<BodyStamps>, fallback: ConstantId | null): Body {
     design();
 }
 

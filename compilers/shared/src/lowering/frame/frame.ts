@@ -6,6 +6,8 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import { type Body, Result } from "../../core/bodies/body.js";
 import { Builder } from "../../core/bodies/builder.js";
+import { type BodyStamp, type Phase, type Point, ProofOnly, type StatementRef } from "../../core/bodies/structure.js";
+import { Occurrences } from "./occurrences.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
@@ -159,6 +161,11 @@ export class Frame {
     private indices: PairIndex;
     private steps: IdList<Step>;
     builder: Builder;
+    occurrences: Occurrences;
+    private loopStatements: List<StatementRef>;
+    private key: ExpressionId | null;
+    private subject: SlotId | null;
+    private constantKey: ConstantId | null;
     // One plus the slot at each typed local. An outer name or an omitted declaration has no slot here.
     private locals: Uint32Vector;
     private captures: PairIndex;
@@ -176,6 +183,7 @@ export class Frame {
     private blocks: List<PendingBlock>;
 
     constructor(
+        owner: BodyStamp,
         body: TypedBody | BodyResult,
         around: Surroundings,
         targets: Targets,
@@ -185,7 +193,12 @@ export class Frame {
         this.around = around;
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
-        let builder = new Builder();
+        this.occurrences = new Occurrences();
+        this.loopStatements = createList<StatementRef>();
+        this.key = null;
+        this.subject = null;
+        this.constantKey = null;
+        let builder = new Builder(owner);
         let locals = new Uint32Vector(0xffff_ffff);
         if (is<TypedBody>(body)) {
             for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
@@ -272,6 +285,41 @@ export class Frame {
         return slot;
     }
 
+    newLoop(this: mut<Frame>): LoopId {
+        const id = this.builder.loop();
+        appendRow(this.loopStatements, this.occurrences.enclosing());
+        return id;
+    }
+
+    loopStatement(loop: LoopId): StatementRef {
+        return rowAt(this.loopStatements, loop.position);
+    }
+
+    retain(this: mut<Frame>, operand: ExpressionId, slot: SlotId): void {
+        if (this.key !== null) {
+            throw new Error("Nested switch operand");
+        }
+        this.key = operand;
+        this.subject = slot;
+    }
+
+    retained(operand: ExpressionId): SlotId | null {
+        const key = this.key;
+        return key !== null && key.same(operand) ? this.subject : null;
+    }
+
+    label(this: mut<Frame>, value: ConstantId): void {
+        this.constantKey = value;
+    }
+
+    release(this: mut<Frame>): ConstantId | null {
+        const value = this.constantKey;
+        this.key = null;
+        this.subject = null;
+        this.constantKey = null;
+        return value;
+    }
+
     loop(): LoopId | null {
         return rowAt(this.blocks, rowCount(this.blocks) - 1).loop;
     }
@@ -306,7 +354,14 @@ export class Frame {
         const slot =
             local.name === null
                 ? this.builder.loan(local.type, local.content, inner)
-                : this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable);
+                : this.builder.local(
+                      local.type,
+                      local.content,
+                      slotName(local, roleWritten),
+                      scope,
+                      local.mutable,
+                      this.occurrences.enclosing(),
+                  );
         this.locals.extend(id.position);
         this.locals.append(slot.position + 1);
     }
@@ -353,7 +408,8 @@ export class Frame {
     }
 
     beginExpression(this: mut<Frame>): void {
-        const scope = this.builder.scope();
+        const parent = this.scope();
+        const scope = this.builder.scope(parent);
         const loop = this.loop();
         this.begin(scope, loop);
     }
@@ -361,7 +417,7 @@ export class Frame {
     endExpression(this: mut<Frame>, origin: Origin): void {
         const scope = this.scope();
         const block = this.end();
-        this.emit(origin, new Scope(scope, block));
+        this.emit(origin, new Scope(scope, block), new ProofOnly());
     }
 
     temporary(this: mut<Frame>, type: TypeId): SlotId {
@@ -369,9 +425,14 @@ export class Frame {
         return this.builder.temporary(type, scope);
     }
 
-    emit(this: mut<Frame>, origin: Origin, operation: Operation): OperationId {
+    emit(this: mut<Frame>, origin: Origin, operation: Operation, phase: Phase): OperationId {
+        const point = this.builder.point(phase);
+        return this.emitAt(origin, operation, point);
+    }
+
+    emitAt(this: mut<Frame>, origin: Origin, operation: Operation, point: Point): OperationId {
         const index = rowCount(this.blocks) - 1;
-        return this.builder.append(editRow(this.blocks, index).operations, origin, operation);
+        return this.builder.append(editRow(this.blocks, index).operations, origin, operation, point);
     }
 
     begin(this: mut<Frame>, scope: ScopeId, loop: LoopId | null): void {
@@ -394,7 +455,7 @@ export class Frame {
             throw new Error("Unfinished control blocks");
         }
         const root = this.end();
-        const empty = new Builder();
+        const empty = new Builder(this.builder.rows.owner);
         const builder = move(this.builder);
         this.builder = move(empty);
         return move(builder).finish(root, this.result);

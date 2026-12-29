@@ -28,6 +28,27 @@ import type { Verified } from "../../core/bodies/verified.js";
  * test, step or request. Revisit a pair only on a changed incoming fact. Cover
  * each route through failed ends, finalizers, resume and close. Reject an extra
  * execution, an unmatched start or an omission without verified exclusion.
+ * Match every destructuring binding to the unpacked slot at acquisition,
+ * including count, skipped elements and the optional tail in source order.
+ * At a pattern check require a strict bound before the next pattern step.
+ * At a conditional store match the observed value to the decision. Require
+ * the right child and installation on the writing arm alone, including
+ * inside its nested scopes, using the same destination. The retaining
+ * arm performs no replacement. A presence test of the absent alternatives
+ * requires the exact negation of its result before the branch. The absence
+ * of an install requires proof that the writing arm cannot complete.
+ * PointUses checks each handoff and its input transfers. Require the
+ * closed invocation at its invoke point. A machine operation installing a
+ * list part belongs to precisely that part’s Install point. An indexed
+ * projection may invoke the machine length operation on one receiver
+ * before its bounds check. Its result must supply the length of that
+ * exact check. Indexing requires a strict bound, even when the length is
+ * known. An insertion allows equality. Before handing off its three inputs,
+ * listInsert must read through the saved receiver, invoke listLen on that
+ * loan and check its saved index inclusively against the exact result.
+ * Require one list type and one owning insertion across those phases. Only
+ * the private invoke can perform this length call. The insertion itself
+ * must occur once at the declared invoke after handoff.
  */
 export function validPoints(code: Verified): boolean {
     design();

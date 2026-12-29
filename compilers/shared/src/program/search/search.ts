@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { EvaluationTarget } from "../../core/operations/call.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -13,8 +14,18 @@ import { Demand, demandSearch, Followed } from "../applications/demand.js";
 import { Expansion } from "../applications/instantiate.js";
 import type { Applied } from "../templates/requests.js";
 import type { Templates } from "../templates/templates.js";
-import { components, generic, symbolic } from "../applications/translation.js";
+import { BodyOutput, components, generic, symbolic } from "../applications/translation.js";
 import type { Template } from "../../instances/template.js";
+
+export class SearchInputs {
+    templates: mut<Templates, templates>;
+    stamps: mut<BodyStamps, stamps>;
+
+    constructor(templates: mut<Templates>, stamps: mut<BodyStamps>) {
+        this.templates = templates;
+        this.stamps = stamps;
+    }
+}
 
 // Follows what a group of definitions needs, in a set of instances that nobody keeps. Whatever it finds wrong is found again by
 // the group or by the program, so the caller keeps none of its findings.
@@ -52,7 +63,7 @@ export class Search {
     }
 
     // The next closed instance of a generic function, after all that is not generic. Null at the end of what is known, or if the work is refused.
-    next(this: mut<Search>, headers: mut<Headers>, templates: mut<Templates>, reports: mut<Reports>): uint32 | null {
+    next(this: mut<Search>, headers: mut<Headers>, inputs: mut<SearchInputs>, reports: mut<Reports>): uint32 | null {
         while (!reports.stopped() && this.visited !== this.demand.count()) {
             const position = this.visited;
             this.visited += 1;
@@ -65,16 +76,17 @@ export class Search {
                 continue;
             }
             if (!generic(this.bindings, headers, key.declaration())) {
-                templates.sources.translate(headers, this.demand, key.declaration(), this.constants, reports);
+                let output = new BodyOutput(this.constants, inputs.stamps);
+                inputs.templates.sources.translate(headers, this.demand, key.declaration(), output, reports);
                 continue;
             }
-            if (!templates.require(this.bindings, headers, key.declaration(), reports)) {
+            if (!inputs.templates.require(this.bindings, headers, key.declaration(), reports, inputs.stamps)) {
                 continue;
             }
             if (!symbolic(this.bindings, headers, key)) {
                 return position;
             }
-            this.bonds.define(headers, this.demand, templates.at(key.declaration()), position, reports);
+            this.bonds.define(headers, this.demand, inputs.templates.at(key.declaration()), position, reports);
         }
         return null;
     }
@@ -94,15 +106,15 @@ export class Search {
     requests(
         this: mut<Search>,
         headers: mut<Headers>,
-        templates: Templates,
+        inputs: mut<SearchInputs>,
         application: Applied,
         node: NodeId | null,
         reports: mut<Reports>,
     ): List<EvaluationTarget> | null {
         const key: InstanceKey = application.key;
-        const proof = templates.at(key.declaration());
+        const proof = inputs.templates.at(key.declaration());
         const template: borrow<Template> = node === null ? proof.template(key.declaration()) : proof.operand(node);
-        let expansion = new Expansion(template, proof.shared, application.site);
+        let expansion = new Expansion(template, proof.shared, application.site, inputs.stamps);
         if (expansion.reach(headers, key, this.demand, reports) === null) {
             return null;
         }

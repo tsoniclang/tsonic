@@ -1,0 +1,206 @@
+import { BindingRef, BodyStamp, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
+import { is, move, type uint32 } from "../../../src/platform/core.js";
+import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
+import { SourceSite } from "../../../src/program/rows/program.js";
+import {
+    Action,
+    Arrive,
+    Cleanup,
+    EndOffer,
+    EnterCleanup,
+    Entry,
+    EntryRoute,
+    General,
+    GeneralRef,
+    Guarded,
+    Handler,
+    InitialFlag,
+    Install,
+    NoWork,
+    Ordered,
+    OrderedStart,
+    PassOn,
+    Region,
+    ReleaseStorage,
+    type Step,
+    StepRef,
+} from "../../../src/program/targets/control/cleanup.js";
+import {
+    type Arrival,
+    Change,
+    Context,
+    Departure,
+    EntryKey,
+    Finish,
+    Guard,
+    Pending,
+    Raise,
+    Transfer,
+    type Waiting,
+} from "../../../src/program/targets/control/events.js";
+import { CleanupPlan } from "../../../src/program/targets/control/projection.js";
+import { ownedPassing } from "../../../src/types/rows/type-rows.js";
+
+function site(i: uint32): SourceSite {
+    return new SourceSite("app", "body.ts", i);
+}
+
+// The lexical exit has an optional physical release and an unconditional
+// semantic end. A replacement in the same scope has an independent plan.
+function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
+    const owner = new BodyStamp(8);
+    const scope = new ScopeRef(owner, 0);
+    const bit = new Guard(scope, 0);
+    const plan = new GeneralRef(owner, 0);
+    const root = new EntryKey(owner, 0);
+    const tail = new EntryKey(owner, 1);
+    const local = new EntryKey(owner, 2);
+    const replacement = new GeneralRef(owner, 1);
+    let steps = createList<Step>();
+    const semantic = new EndOffer(new BindingRef(owner, 0));
+    const physical = new ReleaseStorage(new BindingRef(owner, 1));
+    let next: StepRef | null = null;
+    if (!physicalOnly) {
+        appendRow<Step>(steps, new Action(semantic, site(1), createList<Change>(), null, null));
+        next = new StepRef(plan, 0);
+    }
+    const at = new StepRef(plan, rowCount(steps));
+    let before = createList<Change>();
+    appendRow(before, new Change(bit, false, null));
+    appendRow<Step>(steps, new Action(physical, site(2), move(before), branch ? null : next, null));
+    const start = new StepRef(plan, rowCount(steps));
+    appendRow<Step>(steps, new Guarded(bit, at, next));
+    let store = createList<Step>();
+    appendRow<Step>(store, new Action(new Install(local), site(3), createList<Change>(), null, null));
+    let plans = createList<General>();
+    appendRow(plans, new General(move(steps)));
+    appendRow(plans, new General(move(store)));
+    let entries = createList<Entry>();
+    let sample = createList<Guard>();
+    appendRow(sample, bit);
+    let changes = createList<Change>();
+    appendRow(changes, new Change(bit, false, null));
+    const first = new EntryRoute(root, scope, start, tail, new Handler());
+    appendRow(entries, new Entry(first, move(sample), move(changes), null, null));
+    const last = new EntryRoute(tail, scope, next === null ? new NoWork() : next, new Arrive(), new PassOn());
+    appendRow(entries, new Entry(last, createList<Guard>(), createList<Change>(), null, null));
+    const install = new EntryRoute(local, scope, new StepRef(replacement, 0), new Arrive(), null);
+    appendRow(entries, new Entry(install, createList<Guard>(), createList<Change>(), null, null));
+    let flags = createList<InitialFlag>();
+    appendRow(flags, new InitialFlag(bit, true));
+    let regions = createList<Region | null>();
+    appendRow<Region | null>(regions, new Region(scope, move(flags), plan));
+    return new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), 2);
+}
+
+export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): boolean {
+    const plan = example(branch, physicalOnly);
+    let retained = createList<BindingRef>();
+    if (keep) {
+        const binding = new BindingRef(new BodyStamp(8), 1);
+        appendRow(retained, binding);
+        appendRow(retained, binding);
+    }
+    const result = plan.project(retained);
+    const first = rowAt(result.entries, 0);
+    const last = rowAt(result.entries, 1);
+    const store = rowAt(result.entries, 2).start;
+    if (!is<StepRef>(store) || store.plan.position + 1 !== rowCount(result.generals)) {
+        return false;
+    }
+    const install = rowAt(rowAt(result.generals, store.plan.position).steps, store.position);
+    if (!is<Action>(install) || !is<Install>(install.work)) {
+        return false;
+    }
+    const region = rowAt(result.regions, 0);
+    if (!keep && physicalOnly) {
+        return (
+            region === null &&
+            is<Handler>(first.failure) &&
+            is<PassOn>(last.failure) &&
+            is<NoWork>(first.start) &&
+            rowCount(first.changes) === 0 &&
+            rowCount(first.sample) === 0
+        );
+    }
+    if (region === null || !is<EnterCleanup>(first.failure) || first.failure.entry.position !== 0) {
+        return false;
+    }
+    if (branch && !physicalOnly) {
+        return is<GeneralRef>(region.form) && is<StepRef>(first.start);
+    }
+    if (!is<Ordered>(region.form) || !is<OrderedStart>(first.start) || first.start.index !== 0) {
+        return false;
+    }
+    const count: uint32 = keep && !physicalOnly ? 2 : 1;
+    const head = rowAt(region.form.ends, 0);
+    if (
+        rowCount(region.form.ends) !== count ||
+        (head.condition !== null) !== keep ||
+        (rowCount(head.before) !== 0) !== keep ||
+        is<ReleaseStorage>(head.work) !== keep
+    ) {
+        return false;
+    }
+    return physicalOnly ? is<NoWork>(last.start) : is<OrderedStart>(last.start) && last.start.index === count - 1;
+}
+
+export function invalid(serial: uint32, index: uint32): uint32 {
+    let kept = createList<BindingRef>();
+    appendRow(kept, new BindingRef(new BodyStamp(serial), index));
+    return rowCount(example(false, false).project(kept).entries);
+}
+
+function failed(key: EntryKey, inside: boolean): Departure {
+    const transfer = new Transfer(key, new Pending(new Raise(), null, ownedPassing), new Finish());
+    const context = new Context(createList<Waiting>(), createList<Point>());
+    let scopes = createList<ScopeRef>();
+    if (inside) {
+        appendRow(scopes, new ScopeRef(key.owner, 0));
+    }
+    return new Departure(transfer, move(context), move(scopes), createList<Change>(), createList<Arrival>());
+}
+
+export function failures(skip: boolean): boolean {
+    const owner = new BodyStamp(3);
+    const scope = new ScopeRef(owner, 0);
+    const plan = new GeneralRef(owner, 0);
+    const residual = new EntryKey(owner, 1);
+    const exit = new EntryKey(owner, 2);
+    const last = new StepRef(plan, 0);
+    const first = new StepRef(plan, 1);
+    let steps = createList<Step>();
+    const b = new EndOffer(new BindingRef(owner, 1));
+    const a = new EndOffer(new BindingRef(owner, 0));
+    appendRow<Step>(steps, new Action(b, site(2), createList<Change>(), null, failed(exit, false)));
+    appendRow<Step>(steps, new Action(a, site(1), createList<Change>(), last, failed(skip ? exit : residual, !skip)));
+    let generals = createList<General>();
+    appendRow(generals, new General(move(steps)));
+    let regions = createList<Region | null>();
+    appendRow<Region | null>(regions, new Region(scope, createList<InitialFlag>(), plan));
+    let entries = createList<Entry>();
+    const head = new EntryRoute(new EntryKey(owner, 0), scope, first, new Arrive(), null);
+    const tail = new EntryRoute(residual, scope, last, exit, new PassOn());
+    const finish = new EntryRoute(exit, null, new NoWork(), new Arrive(), new PassOn());
+    appendRow(entries, new Entry(head, createList<Guard>(), createList<Change>(), null, null));
+    appendRow(entries, new Entry(tail, createList<Guard>(), createList<Change>(), null, null));
+    appendRow(entries, new Entry(finish, createList<Guard>(), createList<Change>(), null, null));
+    const bound = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), 2);
+    const projected = bound.project(createList<BindingRef>());
+    const region = rowAt(projected.regions, 0);
+    if (region === null) {
+        return false;
+    }
+    if (skip) {
+        return is<GeneralRef>(region.form) && rowCount(projected.generals) === 1;
+    }
+    const entry = rowAt(projected.entries, 0);
+    return (
+        is<Ordered>(region.form) &&
+        rowCount(region.form.ends) === 2 &&
+        rowAt(region.form.ends, 0).fails &&
+        rowAt(region.form.ends, 1).fails &&
+        entry.onFailure !== null &&
+        entry.onFailure.entry.position === 2
+    );
+}

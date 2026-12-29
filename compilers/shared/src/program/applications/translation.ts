@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
 import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
@@ -65,28 +66,40 @@ export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey)
 }
 
 // Takes out the rows that nothing uses and asks for the layouts of the others. Null if the work is refused.
-export function stored(
-    headers: mut<Headers>,
-    demand: mut<Demand>,
-    declaration: DeclarationId,
-    lowered: owned<List<Body>>,
-    reports: mut<Reports>,
-): List<Body> | null {
-    let rest = move(lowered);
-    let bodies = createList<Body>();
-    while (rowCount(rest) !== 0) {
-        const body = popRow(rest);
-        appendRow(bodies, withoutIdleNames(move(body)));
+export class BodyOutput {
+    constants: mut<Arena<Constant>, constants>;
+    stamps: mut<BodyStamps, stamps>;
+
+    constructor(constants: mut<Arena<Constant>>, stamps: mut<BodyStamps>) {
+        this.constants = constants;
+        this.stamps = stamps;
     }
-    // The last one came first.
-    const count = rowCount(bodies);
-    for (let i: uint32 = 0; i * 2 + 1 < count; i += 1) {
-        swapRows(bodies, i, count - 1 - i);
+
+    stored(
+        this: mut<BodyOutput>,
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        declaration: DeclarationId,
+        lowered: owned<List<Body>>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
+        let rest = move(lowered);
+        let bodies = createList<Body>();
+        while (rowCount(rest) !== 0) {
+            const body = popRow(rest);
+            appendRow(bodies, withoutIdleNames(move(body), this.stamps));
+        }
+        // The last one came first.
+        const count = rowCount(bodies);
+        for (let i: uint32 = 0; i * 2 + 1 < count; i += 1) {
+            swapRows(bodies, i, count - 1 - i);
+        }
+        return demand.stores(headers, declaration, bodies, reports) ? move(bodies) : null;
     }
-    return demand.stores(headers, declaration, bodies, reports) ? move(bodies) : null;
+
+    // An ordinary helper of a template can enter two effect graphs. Check its source only once.
 }
 
-// An ordinary helper of a template can enter two effect graphs. Check its source only once.
 export class Source {
     readonly declaration: DeclarationId;
     readonly body: TypedBody;
@@ -135,7 +148,7 @@ export class Source {
     translate(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         if (!demand.calls(headers, this.declaration, this.body, reports)) {
@@ -143,19 +156,26 @@ export class Source {
         }
         const first = demand.arrows.count();
         const arrows = arrowsOf(this.body.rows, first);
-        const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
+        const lowered = lower(
+            output.stamps,
+            this.body,
+            arrows,
+            new ResolvedTargets(headers, demand),
+            output.constants,
+            reports,
+        );
         demand.arrows.append(arrows);
-        return lowered === null ? null : stored(headers, demand, this.declaration, move(lowered), reports);
+        return lowered === null ? null : output.stored(headers, demand, this.declaration, move(lowered), reports);
     }
 
     // The same for the body of a declared function, which has callers.
     define(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
-        const bodies = this.translate(headers, demand, constants, reports);
+        const bodies = this.translate(headers, demand, output, reports);
         return bodies !== null && demand.declares(headers, this.declaration, reports) ? move(bodies) : null;
     }
 }
@@ -428,6 +448,7 @@ export function generated(
     demand: mut<Demand>,
     position: uint32,
     reports: mut<Reports>,
+    stamps: mut<BodyStamps>,
 ): List<Body> | null {
     if (!components(headers, demand, position, reports)) {
         return null;
@@ -440,6 +461,6 @@ export function generated(
     const parts = new Parts(headers, demand, owner);
     const logical = headers.types().kind(owner).same(kindUnion) ? headers.types().existingPrimitive(kindBoolean) : null;
     let result = createList<Body>();
-    appendRow(result, cloneBody(origin, owner, parts, logical));
+    appendRow(result, cloneBody(stamps, origin, owner, parts, logical));
     return move(result);
 }

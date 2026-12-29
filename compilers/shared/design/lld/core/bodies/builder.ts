@@ -16,16 +16,20 @@
  * its stamps across all drafts, nested functions and relocations.
  *
  * evaluate/client/{bodies,builder,functions,instances,operations,references,releases,routes}
- * program/{client,machine-ends,publication,walk,entry/conversions,typing/instances}
- * program/ownership/{construction,ending,forms,mutations,pattern,replay,ticket,ticket/frame}
- * verify/{draft,model,random/observations,random/placement}
+ * program/{client,machine-ends,publication,walk,entry/conversions,typing/expressions,typing/instances}
+ * program/ownership/{construction,ending,forms,mutations,pattern,replay,structure,ticket,ticket/frame,ticket/tree,ticket/uses}
+ * verify/{cleanup/produced,draft,model,random/observations,random/placement}
  * evaluate/build.mjs and verify/bodies.mjs pass the test project to the draft.
+ * ticket/tree writes the named calls, loop, wait, protected region and
+ * finalizer of the Ticket examples alongside their proof. Each test project
+ * shares its stamp source with the entry, hook and driver and keeps it for
+ * selection. A standalone reader may discard its source after construction.
  * Verification homes and error slots added after sealing stay with verification.
  */
 
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
-import { type mut, type owned } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type owned } from "../../platform/core.js";
 import type { Block } from "../storage/block.js";
 import { Body, BodyRows, type Result } from "./body.js";
 import { type LoopId, type ScopeId } from "../storage/marks.js";
@@ -35,10 +39,22 @@ import { type PlaceId } from "../storage/place.js";
 import { type SlotId, type SlotName } from "../storage/slot.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { BindingRef, BodyStamp, ExpressionRef, Phase, Point, ScopeRef, StatementRef } from "./structure.js";
-import type { Child, OpenScalar, Pause } from "./links.js";
+import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
 import type { StatementKind } from "./statements.js";
 import type { ExpressionKind } from "./expressions.js";
 import type { Target } from "../operations/call.js";
+
+/** [lld] Bind the spelling, lifetime and mutability to the statement that introduces this local. */
+export class LocalDeclaration implements ImplicitlyCopyable {
+    readonly name: SlotName | null;
+    readonly scope: ScopeId;
+    readonly mutable: boolean;
+    readonly declaration: StatementRef;
+
+    constructor(name: SlotName | null, scope: ScopeId, mutable: boolean, declaration: StatementRef) {
+        design();
+    }
+}
 
 /** [lld]
  * One stack for written and generated occurrences. Reserve dense references
@@ -82,7 +98,8 @@ export class Builder {
     }
 
     /** [lld]
-     * Reserve one Test on the evaluating child before it closes. Keep this
+     * Observe the result before its Test. Reserve one Test on the evaluating
+     * child before it closes. Keep this
      * point outstanding until the corresponding choice is appended after
      * its blocks, even for an empty pair. An arm cannot consume a sibling's
      * decision. Reject a second decision on the same evaluated child.
@@ -100,13 +117,16 @@ export class Builder {
     }
 
     /** [lld]
-     * Commit the typed alternative with the phases in creation order. An
-     * open scalar retains both operands until substitution selects its form.
+     * Every expression has an Observe at formation, including a literal or
+     * binding read without proof work. Preserve an explicit observation.
+     * Otherwise supply it at the result, before a decision or at closure.
+     * Never use the parent's take as the child's observation. An open
+     * scalar retains both operands until substitution selects its form.
      */
     endExpression(
         this: mut<Builder>,
         id: ExpressionRef,
-        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar>,
+        kind: owned<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation>,
     ): void {
         design();
     }
@@ -144,15 +164,7 @@ export class Builder {
     }
 
     /** [lld] Bind the source name or generated part to its declaring statement and scope. */
-    local(
-        this: mut<Builder>,
-        type: TypeId,
-        content: PassingMode,
-        name: SlotName | null,
-        scope: ScopeId,
-        mutable: boolean,
-        declaration: StatementRef,
-    ): SlotId {
+    local(this: mut<Builder>, type: TypeId, content: PassingMode, local: LocalDeclaration): SlotId {
         design();
     }
 

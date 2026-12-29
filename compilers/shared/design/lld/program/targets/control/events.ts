@@ -168,6 +168,56 @@ export class Simultaneous {
 /** [lld] State when to exercise a right independently of when its place was selected. */
 export type Activation = Immediate | Deferred | Simultaneous;
 
+/** [lld] Access to the typed operand at its last or intermediate use. */
+export class Operand implements ImplicitlyCopyable {
+    /** [lld] Supply `Use.expression` at construction. */
+    readonly expression: ExpressionRef;
+    /** [lld] Supply `Use.access` at construction. */
+    readonly access: Access;
+    /** [lld] Supply `Use.mode` at construction. */
+    readonly mode: PassingMode;
+    /** [lld] Supply `Use.last` at construction. */
+    readonly last: boolean;
+    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean) {
+        design();
+    }
+}
+
+/** [lld] Observation and handoff of one operand, including its saved value. */
+export class UsePoints implements ImplicitlyCopyable {
+    /** [lld] Supply `Use.observe` at construction. */
+    readonly observe: Point;
+    /** [lld] Supply `Use.save` at construction. */
+    readonly save: BindingRef | null;
+    /** [lld] Supply `Use.handoff` at construction. */
+    readonly handoff: Point;
+    /** [lld] Supply `Use.decision` at construction. */
+    readonly decision: Point | null;
+    constructor(observe: Point, save: BindingRef | null, handoff: Point, decision: Point | null) {
+        design();
+    }
+}
+
+/** [lld] Locations and evaluated selectors which must survive the use. */
+export class Backing {
+    /** [lld] Supply `Use.place` at construction. */
+    place: Location | null;
+    /** [lld] Supply `Use.selectors` at construction. */
+    selectors: List<BindingRef>;
+    /** [lld] Supply `Use.support` at construction. */
+    support: List<Support>;
+    /** [lld] Supply `Use.wholeBacking` at construction. */
+    wholeBacking: Location | null;
+    constructor(
+        place: owned<Location | null>,
+        selectors: owned<List<BindingRef>>,
+        support: owned<List<Support>>,
+        wholeBacking: owned<Location | null>,
+    ) {
+        design();
+    }
+}
+
 /** [lld] Preserve one input observation through its final handoff. */
 export class Use {
     /** [lld] Child occurrence at this operand position. */
@@ -197,21 +247,7 @@ export class Use {
     /** [lld] Read yes and no directly at this child's test. Null for an untested input. */
     readonly decision: Point | null;
 
-    constructor(
-        expression: ExpressionRef,
-        access: Access,
-        mode: PassingMode,
-        place: owned<Location | null>,
-        observe: Point,
-        save: BindingRef | null,
-        selectors: owned<List<BindingRef>>,
-        support: owned<List<Support>>,
-        wholeBacking: owned<Location | null>,
-        activation: owned<Activation | null>,
-        last: boolean,
-        handoff: Point,
-        decision: Point | null,
-    ) {
+    constructor(operand: Operand, points: UsePoints, backing: owned<Backing>, activation: owned<Activation | null>) {
         design();
     }
 }
@@ -359,6 +395,19 @@ export class EntryKey implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Pending outcome and destination for a cleanup entry. */
+export class Transfer implements ImplicitlyCopyable {
+    /** [lld] Supply `Departure.entry` at construction. */
+    readonly entry: EntryKey;
+    /** [lld] Supply `Departure.pending` at construction. */
+    readonly pending: Pending;
+    /** [lld] Supply `Departure.arrival` at construction. */
+    readonly arrival: Arrival;
+    constructor(entry: EntryKey, pending: Pending, arrival: Arrival) {
+        design();
+    }
+}
+
 /** [lld] Preserve an exit even when it crosses no physical work. */
 export class Departure {
     /** [lld] Initial projected cleanup entry. */
@@ -377,12 +426,10 @@ export class Departure {
     readonly continuation: List<Arrival>;
 
     constructor(
-        entry: EntryKey,
+        transfer: Transfer,
         context: owned<Context>,
-        pending: Pending,
         crossed: owned<List<ScopeRef>>,
         changes: owned<List<Change>>,
-        arrival: Arrival,
         continuation: owned<List<Arrival>>,
     ) {
         design();
@@ -417,6 +464,39 @@ export class ContinueHere implements ImplicitlyCopyable {
 /** [lld] Distinguish a local continuation, a transfer and a proved impossible exit. */
 export type Outcome = ContinueHere | Path | Impossible;
 
+/** [lld] Normal completion, failure and abrupt transfer in one context. */
+export class Completion {
+    /** [lld] Supply `Outcomes.completed` at construction. */
+    completed: Outcome | null;
+    /** [lld] Supply `Outcomes.failed` at construction. */
+    failed: Outcome | null;
+    /** [lld] Supply `Outcomes.left` at construction. */
+    left: Outcome | null;
+    constructor(completed: owned<Outcome | null>, failed: owned<Outcome | null>, left: owned<Outcome | null>) {
+        design();
+    }
+}
+
+/** [lld] Decision, exhaustion and close paths in that context. */
+export class Alternatives {
+    /** [lld] Supply `Outcomes.yes` at construction. */
+    yes: Outcome | null;
+    /** [lld] Supply `Outcomes.no` at construction. */
+    no: Outcome | null;
+    /** [lld] Supply `Outcomes.exhausted` at construction. */
+    exhausted: Outcome | null;
+    /** [lld] Supply `Outcomes.closed` at construction. */
+    closed: Outcome | null;
+    constructor(
+        yes: owned<Outcome | null>,
+        no: owned<Outcome | null>,
+        exhausted: owned<Outcome | null>,
+        closed: owned<Outcome | null>,
+    ) {
+        design();
+    }
+}
+
 /** [lld]
  * Direct exits for one context. Null means the signal does not apply.
  * An applicable but excluded path is Impossible. Failure of a call after
@@ -441,17 +521,19 @@ export class Outcomes {
     readonly closed: Outcome | null;
     /** [lld] At a store or update's replace point, enter this work before completing the store. */
     readonly replacement: EntryKey | null;
+    /** [lld]
+     * Payload type actually deliverable from this return, successful provider task
+     * call, wait or offer in this context. Null if none can reach the recipient,
+     * including a saved return displaced along every continuation.
+     */
+    readonly delivered: TypeId | null;
 
     constructor(
+        completion: owned<Completion>,
+        alternatives: owned<Alternatives>,
         context: owned<Context>,
-        completed: owned<Outcome | null>,
-        failed: owned<Outcome | null>,
-        left: owned<Outcome | null>,
-        yes: owned<Outcome | null>,
-        no: owned<Outcome | null>,
-        exhausted: owned<Outcome | null>,
-        closed: owned<Outcome | null>,
         replacement: EntryKey | null,
+        delivered: TypeId | null,
     ) {
         design();
     }
@@ -490,6 +572,21 @@ export class BoundCheck {
     }
 }
 
+/** [lld] One source phase and its verified reachability. */
+export class EventSite implements ImplicitlyCopyable {
+    /** [lld] Supply `Event.point` at construction. */
+    readonly point: Point;
+    /** [lld] Supply `Event.phase` at construction. */
+    readonly phase: Phase;
+    /** [lld] Supply `Event.site` at construction. */
+    readonly site: SourceSite;
+    /** [lld] Supply `Event.reachable` at construction. */
+    readonly reachable: boolean;
+    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean) {
+        design();
+    }
+}
+
 /** [lld] An owned phase with its effects and directly addressed exits. */
 export class Event {
     /** [lld] Identity of this exact occurrence and phase in its selected owner. */
@@ -506,15 +603,18 @@ export class Event {
     readonly changes: List<Change>;
     /** [lld] One row directly. A list is used only for two or more distinct contexts. */
     readonly outcomes: Outcomes | List<Outcomes>;
+    /** [lld]
+     * At AppendRange.install only, the matching destination store when the verified
+     * prefix can be given to that store. Null for an ordinary copy or any other event.
+     */
+    readonly giveTo: StatementRef | null;
 
     constructor(
-        point: Point,
-        phase: Phase,
-        site: SourceSite,
-        reachable: boolean,
+        source: EventSite,
         check: owned<Fault | BoundCheck | null>,
         changes: owned<List<Change>>,
         outcomes: owned<Outcomes | List<Outcomes>>,
+        giveTo: StatementRef | null,
     ) {
         design();
     }
@@ -532,6 +632,17 @@ export class ExhaustedDelivery implements ImplicitlyCopyable {}
 /** [lld] A frame signal that selects an existing checked exit. */
 export type Delivery = ValueDelivery | ErrorDelivery | RequestDelivery | ExhaustedDelivery;
 
+/** [lld] Outstanding request and provided item for this resumption. */
+export class PendingValues implements ImplicitlyCopyable {
+    /** [lld] Supply `Resumption.outstanding` at construction. */
+    readonly outstanding: BindingRef | null;
+    /** [lld] Supply `Resumption.offer` at construction. */
+    readonly offer: BindingRef | null;
+    constructor(outstanding: BindingRef | null, offer: BindingRef | null) {
+        design();
+    }
+}
+
 /** [lld] Preserve one case across the pause and use it for every delivery and close. */
 export class Resumption {
     /** [lld] Index in the suspension event's outcomes. Zero for a single direct row. */
@@ -548,9 +659,8 @@ export class Resumption {
     readonly deliveries: List<Delivery>;
 
     constructor(
+        values: PendingValues,
         context: uint32,
-        outstanding: BindingRef | null,
-        offer: BindingRef | null,
         live: owned<List<BindingRef>>,
         support: owned<List<Support>>,
         deliveries: owned<List<Delivery>>,
@@ -569,6 +679,21 @@ export class ImmediateProducer implements ImplicitlyCopyable {
     readonly requiresInlineResume: boolean;
 
     constructor(call: ExpressionRef, body: BodyId, requiresInlineResume: boolean) {
+        design();
+    }
+}
+
+/** [lld] Immediate and suspended continuations of this exact operation. */
+export class PausePoints implements ImplicitlyCopyable {
+    /** [lld] Supply `Suspension.point` at construction. */
+    readonly point: Point;
+    /** [lld] Supply `Suspension.ready` at construction. */
+    readonly ready: Point;
+    /** [lld] Supply `Suspension.pending` at construction. */
+    readonly pending: Point;
+    /** [lld] Supply `Suspension.resume` at construction. */
+    readonly resume: Point;
+    constructor(point: Point, ready: Point, pending: Point, resume: Point) {
         design();
     }
 }
@@ -593,13 +718,10 @@ export class Suspension {
     readonly cases: List<Resumption>;
 
     constructor(
-        point: Point,
+        points: PausePoints,
         immediate: ImmediateProducer | null,
         turnRequired: boolean,
         cancellable: boolean,
-        ready: Point,
-        pending: Point,
-        resume: Point,
         cases: owned<List<Resumption>>,
     ) {
         design();

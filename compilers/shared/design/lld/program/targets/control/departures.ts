@@ -21,6 +21,8 @@ import type { Observations } from "./observations.js";
  * level, innermost first. Resolve each destination from its linked occurrence,
  * including an empty block, step, loop exit, handler, finalizer and caller.
  * Reserve entry keys before following failed ends or saved continuations.
+ * Use SignalOwners before partitioning. Each observable start has one
+ * named point per path and context. Never overwrite a start carrying work.
  */
 export class Departures {
     /** [lld] All references use this one binding and point map. */
@@ -33,6 +35,9 @@ export class Departures {
     /** [lld] A reached operation has a Suspend start with a Possible answer. Independent of ReadyTasks.completes. */
     readonly canSuspend: boolean;
 
+    /** [lld] First point with an unpublishable transfer or effect, for the selection diagnostic. */
+    readonly conflict: Point | null;
+
     /** [lld] Join the selected local effect and immediate-delivery proofs with the verified starts. */
     constructor(view: Observations, ready: ReadyTasks) {
         design();
@@ -44,6 +49,8 @@ export class Departures {
      * evaluated operands and inclusive comparison. A nonfailing bound is
      * Proven. A possible failure is TestOnly when acknowledged and AlwaysCheck
      * otherwise. Changing test mode never changes the verifier's answer.
+     * For a failing arithmetic operation use types/domains/operators.arithmeticFault.
+     * A missing fault there contradicts the checked operation. Never infer one from syntax.
      *
      * Publish a single Outcomes directly, including the empty context in a
      * body without waits or protected transfers. Only distinct contexts need
@@ -52,6 +59,19 @@ export class Departures {
      * replace point in that context. Preserve a catch reached only by a failed
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.
+     *
+     * Follow each possible saved return through finalizers and failed ends to
+     * delivery of that same payload to the caller. Record delivered only on
+     * the originating return's leave in that context. At a completing provider
+     * task invocation use its resolved payload type, at a successful wait its
+     * result and at an offer the delivered element. Exclude impossible delivery.
+     * Preserve the originating module and full range for events and faults.
+     *
+     * Project each verified canGive prefix through its recorded links to the
+     * matching AppendRange.install and Store. Follow the proven direct or
+     * conditional sources, including nested arms, without authorizing another
+     * arm or a suffix. Give the store's selected reference only where certified.
+     * Missing, conflicting or foreign links invalidate publication.
      */
     events(node: Occurrence): List<Event> {
         design();

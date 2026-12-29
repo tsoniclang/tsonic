@@ -10,7 +10,7 @@ import { TypeContents } from "../types/type-contents.js";
 import { nativeWalks } from "./control/frames.js";
 import { Dispatch } from "./selection/dispatch.js";
 import { CallScope, Invocations, type Reached } from "./selection/invocations.js";
-import type { Selection } from "./selection/selection.js";
+import type { Facts } from "./selection/facts.js";
 
 export type { Reached } from "./selection/invocations.js";
 
@@ -19,7 +19,7 @@ export type { Reached } from "./selection/invocations.js";
 export class Callers {
     private readonly calls: Invocations;
 
-    constructor(program: Program, scope: BodyList | Selection) {
+    constructor(program: Program, scope: BodyList | Facts) {
         if (is<BodyList>(scope)) {
             const parts = new TypeContents(program);
             const outside = new Outside(program, scope, parts, null);
@@ -40,17 +40,12 @@ export class Callers {
     }
 }
 
-export function startsTask(program: Program, selection: Selection): Reached {
+export function startsTask(program: Program, selection: Facts): Reached {
     const callers = new Callers(program, selection);
     return callers.startsTask();
 }
 
-export function uses(
-    program: Program,
-    selection: Selection,
-    constants: Uint32Vector,
-    externals: Uint32Vector,
-): Reached {
+export function uses(program: Program, selection: Facts, constants: Uint32Vector, externals: Uint32Vector): Reached {
     let values = zeros(constants.count());
     let providers = zeros(externals.count());
     for (let i: uint32 = 0; i < values.count(); i += 1) {
