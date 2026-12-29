@@ -79,6 +79,8 @@ export class Observations {
      * Resolve access from PointUses. SelectOnly performs no load. Save only
      * the value or selectors that the proof requires at the observation. The
      * first argument remains owned across a failing sibling until handoff.
+     * A switch saves the subject in the exact destination of its acquisition
+     * write so all predicates see that one evaluation.
      * Resolve activation at observation, deferred until the named child or
      * jointly at call handoff using the verified jointActivation proof. An
      * absent permission preserves the original grant and required saves.

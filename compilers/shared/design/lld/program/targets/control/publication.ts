@@ -36,6 +36,8 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
 }
 
 /** [lld]
+ * Before exposing a body, reject any lost or multiply assigned observable
+ * transition at its source site. No writer reconstructs a proof-only exit.
  * Bind the existing statement and expression alternatives in place order.
  * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
