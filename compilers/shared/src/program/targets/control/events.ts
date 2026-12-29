@@ -622,13 +622,28 @@ function sameContext(left: Context, right: Context): boolean {
     return true;
 }
 
-export function sameContinuation(left: Departure, right: Departure): boolean {
+function sameTransfer(left: Departure, right: Departure): boolean {
     return (
         samePending(left.pending, right.pending) &&
         sameArrival(left.arrival, right.arrival) &&
-        sameArrivals(left.continuation, right.continuation) &&
-        sameContext(left.context, right.context)
+        sameArrivals(left.continuation, right.continuation)
     );
+}
+
+export function sameContinuation(left: Departure, right: Departure): boolean {
+    return sameTransfer(left, right) && sameContext(left.context, right.context);
+}
+
+// Equality of an inherited wait is relative to the row being executed.
+// A transfer that changes that wait must name the same actual destination.
+export function sameLocalTransfer(left: Departure, right: Departure, a: Context, b: Context): boolean {
+    if (!sameTransfer(left, right)) {
+        return false;
+    }
+    if (sameContext(left.context, right.context)) {
+        return true;
+    }
+    return sameContext(left.context, a) && sameContext(right.context, b) && sameClosing(a.closing, b.closing);
 }
 
 export class Event {

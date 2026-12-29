@@ -1,43 +1,21 @@
-import { PairIndex } from "../../../base/identity/pair-index.js";
-import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { SharedField } from "../../../core/bodies/expressions.js";
-import { BindingRef, type ScopeRef } from "../../../core/bodies/structure.js";
-import { InstanceKey } from "../../../core/storage/key.js";
+import type { ScopeRef } from "../../../core/bodies/structure.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
     Action,
     type Cleanup,
-    EndOffer,
-    EndRange,
-    EndValue,
+    compatible,
     type General,
     type GeneralRef,
     Guarded,
     Install,
-    NoWork,
-    PassOn,
-    ReleaseStorage,
-    type Step,
+    sameEnd,
+    sameGuard,
+    sameResidual,
     StepRef,
-    type Work,
 } from "./cleanup.js";
-import {
-    ArmPath,
-    type Change,
-    type Component,
-    type Departure,
-    Deref,
-    EntryKey,
-    FieldPath,
-    type Guard,
-    type Location,
-    Raise,
-    SavedIndex,
-    sameContinuation,
-    samePoint,
-} from "./events.js";
+import { type Departure, EntryKey, type Guard } from "./events.js";
 
 export class Order {
     readonly starts: Uint32Vector;
@@ -61,259 +39,8 @@ export class Order {
     }
 }
 
-// The error may change, but a different waiting context or continuation
-// cannot be represented by a single ordered failure destination.
-function compatible(left: Departure, right: Departure, skip: uint32): boolean {
-    if (
-        !is<Raise>(left.pending.reason) ||
-        !is<Raise>(right.pending.reason) ||
-        !sameContinuation(left, right) ||
-        rowCount(left.crossed) !== rowCount(right.crossed) + skip
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(right.crossed); i += 1) {
-        if (rowAt(left.crossed, i + skip).position !== rowAt(right.crossed, i).position) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function sameGuard(a: Guard | null, b: Guard | null): boolean {
-    return a === null ? b === null : b !== null && a.scope.position === b.scope.position && a.position === b.position;
-}
-
-function sameNumber(a: uint32 | null, b: uint32 | null): boolean {
-    return a === null ? b === null : b !== null && a === b;
-}
-
-function component(a: Component, b: Component): boolean {
-    if (is<FieldPath>(a)) {
-        return is<FieldPath>(b) && a.type.same(b.type) && a.index === b.index;
-    }
-    if (is<ArmPath>(a)) {
-        return is<ArmPath>(b) && a.type.same(b.type);
-    }
-    if (is<Deref>(a)) {
-        return is<Deref>(b) && a.type.same(b.type);
-    }
-    if (is<SavedIndex>(a)) {
-        if (!is<SavedIndex>(b) || !a.type.same(b.type) || !sameNumber(a.bound, b.bound)) {
-            return false;
-        }
-        const left = a.index;
-        const right = b.index;
-        if (is<BindingRef>(left)) {
-            return is<BindingRef>(right) && left.position === right.position;
-        }
-        return !is<BindingRef>(right) && left.same(right);
-    }
-    if (
-        !is<SharedField>(b) ||
-        !a.type.same(b.type) ||
-        a.name !== b.name ||
-        rowCount(a.members) !== rowCount(b.members)
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.members); i += 1) {
-        const left = rowAt(a.members, i);
-        const right = rowAt(b.members, i);
-        if (!left.type.same(right.type) || !sameNumber(left.field, right.field)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function sameLocation(a: Location, b: Location): boolean {
-    if (rowCount(a.path) !== rowCount(b.path)) {
-        return false;
-    }
-    const left = a.root;
-    const right = b.root;
-    if (is<BindingRef>(left)) {
-        if (!is<BindingRef>(right) || left.position !== right.position) {
-            return false;
-        }
-    } else if (is<BindingRef>(right) || !left.same(right)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a.path); i += 1) {
-        if (!component(rowAt(a.path, i), rowAt(b.path, i))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function sameWork(a: Work, b: Work): boolean {
-    if (is<EndValue>(a)) {
-        if (!is<EndValue>(b) || !a.type.same(b.type) || !sameLocation(a.value, b.value)) {
-            return false;
-        }
-        const left = a.hook;
-        const right = b.hook;
-        if (left === null || right === null) {
-            return left === null && right === null;
-        }
-        if (is<Id<InstanceKey>>(left)) {
-            return is<Id<InstanceKey>>(right) && left.same(right);
-        }
-        return !is<Id<InstanceKey>>(right) && left.same(right);
-    }
-    if (is<EndRange>(a)) {
-        return (
-            is<EndRange>(b) &&
-            a.source.position === b.source.position &&
-            samePoint(a.bounds, b.bounds) &&
-            a.element.same(b.element)
-        );
-    }
-    if (is<EndOffer>(a)) {
-        return is<EndOffer>(b) && a.value.position === b.value.position;
-    }
-    return is<ReleaseStorage>(a) && is<ReleaseStorage>(b) && a.binding.position === b.binding.position;
-}
-
-function sameEnd(a: Action, b: Action): boolean {
-    return (
-        a.site.instance === b.site.instance &&
-        a.site.source === b.site.source &&
-        a.site.start === b.site.start &&
-        a.site.end === b.site.end &&
-        (a.failure === null) === (b.failure === null) &&
-        sameChanges(a.before, b.before) &&
-        sameWork(a.work, b.work)
-    );
-}
-
-function sameChanges(a: List<Change>, b: List<Change>): boolean {
-    if (rowCount(a) !== rowCount(b)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
-        const left = rowAt(a, i);
-        const right = rowAt(b, i);
-        if (
-            !sameGuard(left.guard, right.guard) ||
-            left.value !== right.value ||
-            !sameGuard(left.unless, right.unless)
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
 function at(retained: Uint32Vector, ref: StepRef | null): uint32 {
     return ref === null ? 0 : retained.at(ref.position);
-}
-
-// The two actions can name different copies of an outer suffix.
-// Compare the entries they would actually run, including both outcomes
-// of every fallible end. Never cross a local install by equating its site.
-function link(pairs: mut<PairIndex>, a: StepRef | null, b: StepRef | null): boolean {
-    if (a === null || b === null) {
-        return a === null && b === null;
-    }
-    if (a.plan.position !== b.plan.position) {
-        return false;
-    }
-    if (a.position !== b.position) {
-        pairs.insert(a.position, b.position, 1);
-    }
-    return true;
-}
-
-function sameSteps(all: Cleanup, entries: mut<PairIndex>, a: StepRef, b: StepRef): boolean {
-    let pairs = new PairIndex();
-    if (!link(pairs, a, b)) {
-        return false;
-    }
-    const steps: borrow<List<Step>> = rowAt(all.generals, a.plan.position).steps;
-    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
-        const x = rowAt(steps, pairs.leftAt(i));
-        const y = rowAt(steps, pairs.rightAt(i));
-        if (is<Guarded>(x)) {
-            if (
-                !is<Guarded>(y) ||
-                !sameGuard(x.sample, y.sample) ||
-                !link(pairs, x.yes, y.yes) ||
-                !link(pairs, x.no, y.no)
-            ) {
-                return false;
-            }
-            continue;
-        }
-        if (!is<Action>(y) || !sameEnd(x, y) || !link(pairs, x.success, y.success)) {
-            return false;
-        }
-        const left: borrow<Departure | null> = x.failure;
-        const right: borrow<Departure | null> = y.failure;
-        if (left !== null && right !== null) {
-            if (!compatible(left, right, 0)) {
-                return false;
-            }
-            entries.insert(left.entry.position, right.entry.position, 1);
-        }
-    }
-    return true;
-}
-
-function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
-    if (left === right) {
-        return true;
-    }
-    let pairs = new PairIndex();
-    pairs.insert(left, right, 1);
-    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
-        const x = pairs.leftAt(i);
-        const y = pairs.rightAt(i);
-        if (x === y) {
-            continue;
-        }
-        const a = rowAt(all.entries, x);
-        const b = rowAt(all.entries, y);
-        const u = a.start;
-        const v = b.start;
-        if (
-            a.install !== null ||
-            b.install !== null ||
-            a.onFailure !== null ||
-            b.onFailure !== null ||
-            (a.failure === null) !== (b.failure === null) ||
-            is<PassOn>(a.failure) !== is<PassOn>(b.failure) ||
-            rowCount(a.sample) !== rowCount(b.sample) ||
-            !sameChanges(a.changes, b.changes)
-        ) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < rowCount(a.sample); j += 1) {
-            if (!sameGuard(rowAt(a.sample, j), rowAt(b.sample, j))) {
-                return false;
-            }
-        }
-        if (is<StepRef>(u)) {
-            if (!is<StepRef>(v) || !sameSteps(all, pairs, u, v)) {
-                return false;
-            }
-        } else if (!is<NoWork>(u) || !is<NoWork>(v)) {
-            return false;
-        }
-        const p = a.success;
-        const q = b.success;
-        if (is<EntryKey>(p)) {
-            if (!is<EntryKey>(q)) {
-                return false;
-            }
-            pairs.insert(p.position, q.position, 1);
-        } else if (is<EntryKey>(q)) {
-            return false;
-        }
-    }
-    return true;
 }
 
 // A suffix can have several incoming transfers. Its last failed end must
