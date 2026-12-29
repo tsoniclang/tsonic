@@ -132,8 +132,7 @@ One mutex serializes close, enqueue, removal and waiter changes.
 Block with `changed.wait(guard)` on that mutex in a predicate loop.
 Use separate reader and writer conditions. A change signals the other
 direction. Close signals all. No guard crosses an await. JavaScript
-raises an error on a wait that would block its only thread. Its async path uses
-the existing local Wake. Refuse a reached unsupported slot scope at
+raises an error on a wait that would block its only thread. Its async path posts a ticket to the waiting executor. Refuse a reached unsupported slot scope at
 provider selection, including cross-isolate process storage. Merely
 importing the module requires no worker or blocking wait.
 
@@ -172,14 +171,18 @@ JavaScript async case.
 
 ### Selecting the waiter on JavaScript
 
-The private notification module selects the blocking support with the
-task notification. Each native direction owns one condition for the
-channel mutex. Take a share of that condition only in a blocking call.
-The JavaScript direction holds no wait set. Its first request for a
-blocking wait reaches the local Condvar and fails with its grant held.
-No blocking waiter can register there, so an async enqueue, dequeue or
-close only posts local notices. Creating a channel must not construct a
-condition on that target. Even an unused scoped job body cannot make a
-reached, unsupported scope call available. Check an async-only program
-with both directions blocked in turn and a separate program reaching
-blocking receive.
+Both forms of `threads/notice` re-export `Condvar` from `common:mutex`
+as `Gate`. Each direction owns one condition for the channel mutex.
+On JavaScript the wait set remembers its first lock and a blocking wait
+fails with the grant held. A notification saves no signal.
+A reached scope call remains unsupported even with an unused body.
+
+A notice carries only the owner's port and a non-reused ticket. Keep
+the resume action on its executor. Native executors register it with
+the broker. On JavaScript use the loop's existing subscription table
+and ticket space. The notification needs no additional liveness claim.
+An incoming ticket queues the corresponding frame or signals the
+subscription once. Remove the subscription before invoking its action
+outside the mutex. Detach retires an undelivered ticket. A late or
+repeated post cannot wake a subsequent wait. Exercise both directions
+blocked in turn, cancellation after a post and a separate blocking receive.
