@@ -245,6 +245,9 @@ class HiddenStorage implements ImplicitlyCopyable {
     present(): boolean {
         design();
     }
+    holds(): boolean {
+        design();
+    }
     stored(): boolean {
         design();
     }
