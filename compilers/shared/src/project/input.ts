@@ -409,7 +409,7 @@ export class Admitted {
         last: boolean,
         problems: mut<Problems>,
     ): boolean {
-        if (rowCount(inputs) > 6) {
+        if (rowCount(inputs) > 7) {
             return this.refused(InputIssue.row("driver"), problems);
         }
         for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
@@ -418,6 +418,7 @@ export class Admitted {
             if (
                 slot !== "launch" &&
                 slot !== "install" &&
+                slot !== "frame" &&
                 slot !== "executor" &&
                 slot !== "host" &&
                 slot !== "uncaught" &&

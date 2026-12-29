@@ -66,14 +66,23 @@ class Reachable {
         this.pending = new IdList<TypeRow>();
     }
 
+    // Set a boundary before adding its children. Both an already marked child and a
+    // child discovered later must stop at this type. Zero reserves the unmarked entry.
+    stop(this: mut<Reachable>, type: TypeId): void {
+        if (this.known.insert(type.position, 0, 0) !== null) {
+            throw new Error("Layout boundary added after propagation");
+        }
+    }
+
     mark(this: mut<Reachable>, type: TypeId): void {
-        if (this.known.insert(type.position, 0, type.position) === null) {
+        if (this.known.insert(type.position, 0, 1) === null) {
             this.pending.append(type);
         }
     }
 
     has(type: TypeId): boolean {
-        return this.known.lookup(type.position, 0) !== null;
+        const state = this.known.lookup(type.position, 0);
+        return state !== null && state !== 0;
     }
 
     propagate(this: mut<Reachable>, positions: PairIndex, parents: List<IdList<TypeRow>>): void {
@@ -294,6 +303,7 @@ export class Layouts {
         return is<ClassHeader>(header) && header.rule !== null && header.rule.category.same(categoryOwner);
     }
 
+    // Stored arguments of a native handle contribute neither release nor cleanup loan reads.
     releasesValue(type: TypeId): boolean {
         return this.releases.has(type);
     }
@@ -550,6 +560,12 @@ export class Layouts {
         site: Span,
         reports: mut<Reports>,
     ): boolean {
+        const header = headers.at(headers.types().nominalOwner(type));
+        if (is<ClassHeader>(header) && header.rule !== null && header.rule.handle()) {
+            // The handle names storage. Only taking an owner out transfers cleanup to the caller.
+            this.releases.stop(type);
+            this.reads.stop(type);
+        }
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) {
             return false;
