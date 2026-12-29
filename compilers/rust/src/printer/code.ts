@@ -420,7 +420,13 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         if (groups !== null && groups.at(i) !== 0) {
             groupedElement(out, tree, inputs, groups, i);
         } else {
-            expression(out, tree, tree.expressions.item(inputs, i));
+            const id = tree.expressions.item(inputs, i);
+            const input = tree.expressions.at(id);
+            if (out.access && is<Payload>(input)) {
+                projected(out, tree, input, false);
+            } else {
+                expression(out, tree, id);
+            }
         }
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
@@ -462,7 +468,7 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
         return;
     }
     if (!row.consume) {
-        return projected(out, tree, row);
+        return projected(out, tree, row, true);
     }
     out.text(row.boxed ? "(match " : "match ");
     plain(out, tree, row.value, true);
@@ -474,11 +480,14 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     }
 }
 function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
-    out.text(write ? "(*{ let base = &raw mut " : "(*{ let base = &raw const ");
+    out.text(write ? "*{ let base = &raw mut " : "*{ let base = &raw const ");
     plain(out, tree, owner, true);
     out.text("; match &*base { ");
 }
-function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload): void {
+function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, group: boolean): void {
+    if (group) {
+        out.text("(");
+    }
     if (is<Extract>(row)) {
         openProjection(out, tree, row.value, row.write);
         pattern(out, row.tag, true);
@@ -488,13 +497,16 @@ function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload): void {
         out.text("Some(payload)");
         finishProjection(out, row.boxed, row.write);
     }
+    if (group) {
+        out.text(")");
+    }
 }
 function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): void {
     out.text(boxed ? " => payload.payload()" : " => tsonic_runtime::place::project(base, payload)");
     if (write) {
         out.text(".cast_mut()");
     }
-    out.text(", _ => unreachable!() } })");
+    out.text(", _ => unreachable!() } }");
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text(row.reference ? "match &" : "match ");
@@ -680,6 +692,7 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
         plain(out, tree, row.owner, true);
         out.text(" { ");
     } else {
+        out.text("(");
         openProjection(out, tree, row.owner, row.write);
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
@@ -787,7 +800,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         expression(out, tree, row.value);
         return out.text(", ts0_executor)?");
     }
-    if (row.action === "detach" && tree.installed) {
+    if (row.action === "detach") {
         out.text("crate::tsonic_driver::detach(");
         expression(out, tree, row.value);
         return out.text(", ts0_executor)");
@@ -796,7 +809,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
     if (completion !== null) {
         const name = binding(tree, completion.slot);
         const close = completion.close;
-        beginTask(out, true, tree.installed);
+        beginTask(out, true);
         out.text(name);
         if (close === null) {
             out.text(", |_| Ok(())");
@@ -808,20 +821,14 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         out.text(name);
         out.text("| tsonic_runtime::task::Delivery::from((|| Ok(");
     } else if (row.action === "start") {
-        beginTask(out, false, tree.installed);
+        beginTask(out, false);
     }
     expression(out, tree, row.value);
     if (completion !== null) {
         out.text("))())");
     }
-    if (row.action === "detach") {
-        out.text(".background(");
-        quote(out, row.place);
-        out.text(")");
-    } else {
-        taskResult(out, row.release, row.place, tree.installed);
-    }
-    out.text('.expect("application task loop")');
+    taskResult(out, row.release, false);
+    out.text('.expect("fresh task cannot fail before admission")');
 }
 function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
     if (is<Optional>(row)) {
@@ -834,7 +841,7 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
             out.text(")");
         }
     } else if (is<Payload>(row)) {
-        projected(out, tree, row);
+        projected(out, tree, row, true);
     }
 }
 function template(out: mut<Writer>, tree: Tree, row: Template): void {

@@ -2,6 +2,7 @@ import * as api from "@tsonic/rust";
 import { fileURLToPath } from "node:url";
 
 const modulePath = JSON.stringify(fileURLToPath(new URL("./frame.rs", import.meta.url)));
+export const frameModule = "\n#[path = " + modulePath + "]\npub mod case_driver;\n";
 const native = new Map([
     ["registerFrame", ["register", ["Fn", "Fn", "direct"]]],
     ["wakeFrame", ["wake", ["direct"]]],
@@ -41,7 +42,7 @@ export function emitClient(program, options) {
         if (file.path !== "lib.rs" && file.path !== "main.rs") {
             return file;
         }
-        return { ...file, text: file.text + "\n#[path = " + modulePath + "]\npub mod case_driver;\n" };
+        return { ...file, text: file.text + frameModule };
     });
     return { ...result, project: { ...project, files, frame: true } };
 }

@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
-use crate::{Failure, turns::{Loop, Runnable, Waiter}};
+use crate::Failure;
 use std::cell::RefCell;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 use std::sync::LazyLock;
 use std::task::{Context, Poll, Waker};
 
@@ -114,137 +114,24 @@ impl<F: Future<Output = Delivery<T>>, T> crate::TryRelease for Local<'_, F, T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
 }
 
-struct Frame<F: Future, C, T> {
-    future: RefCell<Option<Pin<Box<F>>>>,
-    output: RefCell<Option<F::Output>>,
-    waiter: RefCell<Option<Waiter>>,
-    convert: C,
-    release: fn(T) -> Result<(), Failure>,
-}
-
-trait Producer<T>: Runnable {
-    fn take(&self) -> Option<Delivery<T>>;
-    fn close(&self) -> Result<(), Failure>;
-    fn listen(&self, waiter: Waiter);
-}
-
-impl<F, C, T, U> Producer<T> for Frame<F, C, T>
-where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
-    fn take(&self) -> Option<Delivery<T>> {
-        self.output.take().map(|answer| match answer {
-            Delivered(value) => crate::native(|| (self.convert)(value)),
-            Failed(error) => Failed(error),
-            Closed(result) => Closed(result),
-        })
-    }
-
-    fn close(&self) -> Result<(), Failure> {
-        match self.take() {
-            Some(answer) => answer.discard(self.release),
-            None => self.finish(),
-        }
-    }
-
-    fn listen(&self, waiter: Waiter) { self.waiter.replace(Some(waiter)); }
-}
-
-impl<F, C, T, U> Runnable for Frame<F, C, T>
-where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
-    fn step(&self, cx: &mut Context<'_>) -> bool {
-        let mut slot = self.future.borrow_mut();
-        let Some(future) = slot.as_mut() else { return true };
-        let Poll::Ready(result) = future.as_mut().poll(cx) else { return false };
-        *slot = None;
-        self.output.replace(Some(result));
-        if let Some(waiter) = self.waiter.take() { waiter.wake(); }
-        true
-    }
-
-    fn finish(&self) -> Result<(), Failure> {
-        self.waiter.take();
-        assert!(self.step(&mut close_context()), "task suspended during close");
-        self.take().expect("unclaimed task result").end(self.release)
-    }
-}
-
-struct Host<T: 'static> {
-    turns: Weak<Loop>,
-    id: usize,
-    frame: Rc<dyn Producer<T>>,
-}
-
-enum State<T: 'static> {
-    Host(Host<T>),
-    Installed(Installed<T>),
-}
-
 pub struct Task<T: 'static> {
-    state: Option<State<T>>,
-}
-
-pub fn begin<T: 'static>(
-    future: impl Future<Output = Delivery<T>> + 'static,
-    release: fn(T) -> Result<(), Failure>,
-    place: &'static str,
-) -> Result<Task<T>, Failure> {
-    begin_with(future, Delivered, release, place)
-}
-
-// A provider can finish early. Keep its raw answer until delivery or disposal.
-pub fn begin_with<T: 'static, U: 'static>(
-    future: impl Future<Output = Delivery<U>> + 'static,
-    convert: impl Fn(U) -> Delivery<T> + 'static,
-    release: fn(T) -> Result<(), Failure>,
-    place: &'static str,
-) -> Result<Task<T>, Failure> {
-    let turns = Loop::current(place)?;
-    let frame = Rc::new(Frame {
-        future: RefCell::new(Some(Box::pin(future))),
-        output: RefCell::new(None),
-        waiter: RefCell::new(None),
-        convert,
-        release,
-    });
-    let id = turns.register(frame.clone());
-    Ok(Task { state: Some(State::Host(Host { turns: Rc::downgrade(&turns), id, frame })) })
+    state: Option<Installed<T>>,
 }
 
 impl<T> Task<T> {
     pub async fn wait(mut self) -> Delivery<T> {
         poll_fn(|cx| {
             if closing(cx) { return Poll::Ready(Closed(self.finish())); }
-            let result = match self.state.as_mut().expect("one task owner") {
-                State::Installed(active) => active.poll(cx),
-                State::Host(host) => {
-                    if let Some(result) = host.frame.take() {
-                        Poll::Ready(result)
-                    } else {
-                        let turns = host.turns.upgrade().expect("task wait requires its owning loop");
-                        host.frame.listen(turns.waiter(cx));
-                        Poll::Pending
-                    }
-                }
-            };
+            let result = self.state.as_mut().expect("one task owner").poll(cx);
             if result.is_ready() { self.state.take(); }
             result
         }).await
     }
 
-    pub fn background(mut self, place: &'static str) -> Result<(), Failure> {
-        let turns = Loop::current(place)?;
-        let Some(State::Host(host)) = self.state.as_ref() else { panic!("expected a host task"); };
-        if !host.turns.ptr_eq(&Rc::downgrade(&turns)) {
-            return Err(Failure::new(crate::Text::literal("Task belongs to another loop"), place));
-        }
-        turns.detach(host.id, host.frame.clone());
-        self.state.take();
-        Ok(())
-    }
-
     pub fn retain(
         mut self, independent: bool, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
     ) -> Result<Self, Failure> {
-        let Some(State::Installed(task)) = &mut self.state else { panic!("expected an installed task"); };
+        let task = self.state.as_mut().expect("one task owner");
         if let Err(reason) = task.admit(independent, admit) {
             return Err(self.finish().err().unwrap_or(reason));
         }
@@ -256,7 +143,7 @@ impl<T> Task<T> {
     pub fn detach<S>(
         mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights<S>, Failure>,
     ) -> Result<S, Failure> {
-        let Some(State::Installed(task)) = &mut self.state else { panic!("expected an installed task"); };
+        let task = self.state.as_mut().expect("one task owner");
         let handoff = task.transfer().and_then(|()| {
             task.slot.detached.set(true);
             task.register(false, admit)
@@ -276,11 +163,7 @@ impl<T> Task<T> {
     fn finish(&mut self) -> Result<(), Failure> {
         match self.state.take() {
             None => Ok(()),
-            Some(State::Host(host)) => {
-                if let Some(turns) = host.turns.upgrade() { turns.forget(host.id); }
-                host.frame.close()
-            }
-            Some(State::Installed(mut task)) => task.finish(),
+            Some(mut task) => task.finish(),
         }
     }
 
@@ -301,63 +184,41 @@ impl<T> crate::TryRelease for Task<T> {
     fn try_release(self) -> Result<(), Failure> { self.close() }
 }
 #[cfg(test)]
+pub(crate) fn drive<T>(future: impl Future<Output = Result<T, Failure>>) -> Result<T, Failure> {
+    use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
+    struct Ready(AtomicBool);
+    impl std::task::Wake for Ready {
+        fn wake(self: Arc<Self>) { self.0.store(true, Ordering::Relaxed); }
+    }
+    let ready = Arc::new(Ready(AtomicBool::new(true)));
+    let waker = Waker::from(ready.clone());
+    let mut future = std::pin::pin!(future);
+    while ready.0.swap(false, Ordering::Relaxed) {
+        if let Poll::Ready(result) = future.as_mut().poll(&mut Context::from_waker(&waker)) {
+            return result;
+        }
+    }
+    panic!("test future suspended without waking");
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::turns::drive;
     use std::cell::Cell;
-
-    #[test]
-    fn local_waiter_preserves_a_combinators_distinct_waker() {
-        drive(poll_fn(|cx| {
-            let owner = Loop::current("test").unwrap();
-            assert!(matches!(owner.waiter(cx), Waiter::Local(_, 0)));
-            let other = Context::from_waker(Waker::noop());
-            assert!(matches!(owner.waiter(&other), Waiter::Other(_)));
-            assert!(!closing(&other));
-            Poll::Ready(Ok(()))
-        })).unwrap();
-    }
-
-    #[test]
-    fn eager_and_background() {
-        let seen = Rc::new(Cell::new(0));
-        let events = seen.clone();
-        drive(async {
-            let task = begin(
-                async move {
-                    events.set(1);
-                    let mut first = true;
-                    poll_fn(|cx| {
-                        if std::mem::take(&mut first) {
-                            cx.waker().wake_by_ref();
-                            Poll::Pending
-                        } else {
-                            Poll::Ready(())
-                        }
-                    }).await;
-                    events.set(2);
-                    Delivered(())
-                }, |_| Ok(()), "test",
-            )?;
-            assert_eq!(seen.get(), 1);
-            task.background("test")
-        }).unwrap();
-        assert_eq!(seen.get(), 2);
-    }
 
     #[test]
     fn close_selects_only_the_pending_frame_and_consumes_its_error() {
         drive(async {
-            let pending = begin(poll_fn(|cx| {
+            let pending = started(poll_fn(|cx| {
                 if !closing(cx) { return Poll::Pending; }
-                let nested = begin(poll_fn(|inner| {
+                let nested = started(poll_fn(|inner| {
                     assert!(!closing(inner));
                     Poll::Ready(Delivered(8))
-                }), |_| panic!("answer claimed"), "nested").unwrap();
+                }), |_| panic!("answer claimed")).unwrap();
                 let mut ordinary = Context::from_waker(Waker::noop());
                 assert!(matches!(std::pin::pin!(nested.wait()).poll(&mut ordinary), Poll::Ready(Delivered(8))));
                 Poll::Ready(Closed(Err(crate::fault::bounds("child"))))
-            }), |_: ()| Ok(()), "call")?;
+            }), |_: ()| Ok(()))?;
             let mut frame = std::pin::pin!(pending.wait());
             assert!(frame.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
             let Poll::Ready(Closed(Err(e))) = frame.as_mut().poll(&mut close_context()) else { panic!() };
@@ -370,8 +231,8 @@ mod tests {
     fn stored_failure_is_observed_only_by_a_wait() {
         let fail = || async { Failed::<i32>(crate::fault::bounds("execution")) };
         drive(async {
-            begin(fail(), |_| panic!(), "call")?.close()?;
-            let observed = begin(fail(), |_| panic!(), "call")?.wait().await;
+            started(fail(), |_| panic!())?.close()?;
+            let observed = started(fail(), |_| panic!())?.wait().await;
             assert!(matches!(observed, Failed(e) if e.place() == "execution"));
             let mut slot = std::pin::pin!(None);
             local(&mut slot, fail(), |_| panic!()).await.close()?;
@@ -388,7 +249,7 @@ mod tests {
         drive(async move {
             let waker = Rc::new(RefCell::new(None));
             let published = waker.clone();
-            let task = begin(poll_fn(move |cx| {
+            let task = started(poll_fn(move |cx| {
                 let (ordinary, ends) = observed.get();
                 if closing(cx) {
                     observed.set((ordinary, ends + 1));
@@ -397,7 +258,7 @@ mod tests {
                 observed.set((ordinary + 1, ends));
                 published.replace(Some(cx.waker().clone()));
                 Poll::Pending
-            }), |_: ()| Ok(()), "race")?;
+            }), |_: ()| Ok(()))?;
             let barrier = std::sync::Barrier::new(5);
             std::thread::scope(|threads| {
                 for _ in 0..4 {
@@ -415,14 +276,7 @@ mod tests {
                 barrier.wait();
                 ended
             })?;
-            // Drain the inbox before the root ends, including stale wake ids.
-            let mut first = true;
-            poll_fn(|cx| {
-                if std::mem::take(&mut first) {
-                    cx.waker().wake_by_ref();
-                    Poll::Pending
-                } else { Poll::Ready(Ok(())) }
-            }).await
+            Ok(())
         }).unwrap();
         assert_eq!(polls.get(), (1, 1));
     }
@@ -432,15 +286,15 @@ mod tests {
         let ended = Rc::new(Cell::new(0));
         drive(async {
             let value = ended.clone();
-            let task = begin(poll_fn(move |cx| {
+            let task = started(poll_fn(move |cx| {
                 cx.waker().wake_by_ref();
                 Poll::Ready(Delivered(value.clone()))
             }), |v| {
                 v.set(v.get() + 1);
                 Err(crate::fault::bounds("unread"))
-            }, "begin")?;
+            })?;
             assert_eq!(task.close().unwrap_err().place(), "unread");
-            let task = begin(async { Delivered(9) }, |_| panic!(), "test")?;
+            let task = started(async { Delivered(9) }, |_| panic!())?;
             assert!(matches!(task.wait().await, Delivered(9)));
             Ok(())
         }).unwrap();
@@ -740,7 +594,7 @@ pub fn started<T: 'static>(
     let slot = Rc::new(Slot::new(release));
     slot.pending.replace(Some(Box::pin(future)));
     slot.step(&mut Context::from_waker(Waker::noop()))?;
-    Ok(Task { state: Some(State::Installed(Installed::new(slot))) })
+    Ok(Task { state: Some(Installed::new(slot)) })
 }
 
 pub fn started_with<T: 'static, U: 'static>(

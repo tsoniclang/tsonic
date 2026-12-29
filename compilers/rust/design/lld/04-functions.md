@@ -224,7 +224,7 @@ close contracts of delayed bodies. A Rust task adapter must start the
 task at its checked position and deliver a startup error there.
 For a table returning a Task use the existing `startsTask` answer for
 its value or requirement. Where startup is possible the Rust adapter
-returns the Result of `task::begin`. This convention does not make a
+returns the Result of `task::started`. This convention does not make a
 later execution error an invocation error.
 
 The call table and the individual call can differ. Use

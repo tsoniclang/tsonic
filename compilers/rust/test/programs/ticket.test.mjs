@@ -34,11 +34,11 @@ function emit(api, program) {
 
 const exercise = `
 use library::provider::{prepare, trace, ticket};
-use tsonic_runtime::{start, task::Delivery};
+use tsonic_runtime::task::Delivery;
 
 fn exercise(limit: u32, mode: &'static str, error: Option<&str>, expected: &[&str]) {
     prepare(limit, mode);
-    let result = start::finish(async {
+    let result = library::case_driver::finish(async {
         let task = library::run(ticket())?;
         if mode == "close" { return task.close(); }
         match task.wait().await {

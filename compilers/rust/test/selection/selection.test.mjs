@@ -170,7 +170,7 @@ test("a native future starts under the loop and propagates close", () => {
         );
     // Only the returned future may cross the suspension, never the call's input loans.
     const order =
-        /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::begin_with\(tsonic_runtime::native_future\(\1, /;
+        /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::started_with\(tsonic_runtime::native_future\(\1, /;
     for (const close of [null, "native::close"]) {
         const root = emit(close);
         assert.match(root, order);
@@ -596,22 +596,16 @@ export function run(): int32 { return twice(provide); }`,
     assert.match(text, /move \|\| -> Result<[\s\S]*?Held::new\([\s\S]*?move \|\| -> Result</);
 });
 
-test("a synchronous native registration needs a loop through its callers", () => {
-    for (const registration of [true, false]) {
-        const { program, options } = example();
-        api.linkFunction(options, "edge#tick", "native::tick");
-        if (registration) {
-            api.linkLoop(options, 0);
-        }
-        api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null, null, "safe");
-        const { project, diagnostic } = emitClient(program, options);
-        assert.equal(diagnostic, null);
-        assert.equal(
-            project.files.some(file => file.text.includes("start::require(")),
-            registration,
-        );
-    }
+test("a plain native call does not acquire an ambient executor", () => {
+    const { program, options } = example();
+    api.linkFunction(options, "edge#tick", "native::tick");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", null, null, "safe");
+    const { project, diagnostic } = emitClient(program, options);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /native::tick\(\)/);
+    assert.doesNotMatch(text, /start::require|ts0_executor/);
 });
 
 test("a callback lends converted String and Option<String> until the call returns", () => {

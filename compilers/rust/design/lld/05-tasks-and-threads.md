@@ -13,13 +13,6 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
 | `runtime/async/sequence` | individual requests, `AsyncSequence`, the cell for an item | |
 | `runtime/async/traversal` | `Sequence`, unopened inputs, running and forwarding a round | |
-| `runtime/async/turns` | deliver a ready task on the supplied executor | scheduling policy |
-| `runtime/async/inbox` | what arrives from other threads | |
-| `runtime/async/poller` | descriptors, the wait of the system, idle time | |
-| `runtime/async/times` | platform deadline conversion | timer queue |
-| `runtime/async/pool` | single job handoff and outcome | worker policy |
-| `runtime/async/wait` | what a native file can wait for | |
-| `runtime/async/events` | native registrations | checked transfers |
 | `runtime/async/start` | an entry from its call to the exit code | |
 | `selection/exports`, `emit/module` | the functions in front of exported ones | |
 
@@ -460,3 +453,13 @@ Use the checked arrow form at a native callback too. Hold the concrete function 
 until its last use. A consuming adapter takes it once. An uncalled closure still releases its owner.
 A bare background statement can discard a task of any result type. The pending frame owns the release
 of that result. The driver does not convert it to a void future.
+
+### One executor for native clients
+
+There is one task representation. A public host entry needing an executor takes its caller's
+selected executor. A waiting entry eagerly polls the same pinned frame that an internal call uses.
+Transfer the frame on await and retire an existing registration before moving its poll right.
+When no call or end requires an executor, no hidden parameter is necessary. There is no ambient
+host loop, implicit current owner or alternative scheduling route. Process entry converts only the
+checked launch result to exit status. Tests own their native waits and drive the checked test frame.
+Keep traversal as the direct sequence protocol.
