@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import test from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import ts from "typescript";
+import { separateProject } from "./inventory.ts";
 import { kept, pin, unpack } from "../../bootstrap/archive.mjs";
 import { packageFiles } from "../../bootstrap/tar.mjs";
 
@@ -19,10 +20,26 @@ function checkDependencies(manifest, expected, file) {
     assert.deepEqual(actual, expected, file);
 }
 
+function manifests(cwd) {
+    return globSync("**/{package.json,package-lock.json,npm-shrinkwrap.json}", {
+        cwd, exclude: ["dist", "node_modules"],
+    }).filter(file => !separateProject(file)).sort();
+}
+
+test("only independent project roots leave the shared manifest inventory", async () => {
+    await mkdir(".temp", { recursive: true });
+    const root = await mkdtemp(".temp/manifests-");
+    const shared = ["libs-extra", "src/libs", "targets/jsx", "targets/new", "test/targets/js"];
+    for (const folder of [...shared, "libs/common", "targets/js", "targets/rust/test"]) {
+        await mkdir(join(root, folder), { recursive: true });
+        await writeFile(join(root, folder, "package.json"), "{}");
+    }
+    assert.deepEqual(manifests(root), shared.map(folder => join(folder, "package.json")));
+});
+
 test("the shared compiler, launcher and build tools account for every npm dependency", async () => {
     const json = file => JSON.parse(readFileSync(file, "utf8"));
-    const manifests = globSync("**/{package.json,package-lock.json,npm-shrinkwrap.json}", { exclude: ["dist", "node_modules"] });
-    assert.deepEqual(manifests.sort(), ["launcher/package.json", "package-lock.json", "package.json"]);
+    assert.deepEqual(manifests(process.cwd()), ["launcher/package.json", "package-lock.json", "package.json"]);
     checkDependencies(json("launcher/package.json"), {}, "launcher");
     assert.equal(pin.package, "@tsonic/javascript");
     const archive = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);

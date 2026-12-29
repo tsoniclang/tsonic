@@ -3,19 +3,39 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { separateProject } from "./inventory.ts";
 import { checkNativeFiles, nativeFiles } from "./native-files.mjs";
 
 const approved = [];
 const remaining = [];
 
 test("the shared compiler and its tools have no native sources", () => {
-    checkNativeFiles(process.cwd(), approved, remaining);
+    checkNativeFiles(process.cwd(), approved, remaining, separateProject);
 });
 
 function snapshot() {
     mkdirSync(".temp", { recursive: true });
     return mkdtempSync(".temp/native-files-");
 }
+
+test("shared and independent native inventories keep the same boundary with and without Git", () => {
+    const root = snapshot();
+    const shared = ["src/libs", "targets/jsx", "targets/new", "test/targets/rust"];
+    const separate = ["libs/common", "targets/csharp", "targets/js", "targets/mojo", "targets/rust"];
+    for (const folder of [...shared, ...separate]) {
+        mkdirSync(join(root, folder), { recursive: true });
+        writeFileSync(join(root, folder, "file.rs"), "");
+    }
+    function check() {
+        assert.deepEqual(nativeFiles(root, separateProject).map(row => row[0]), shared.map(folder => folder + "/file.rs"));
+        assert.equal(nativeFiles(root).length, shared.length + separate.length);
+        assert.throws(() => checkNativeFiles(root, [], [], separateProject), /Unlisted native file src\/libs/);
+        assert.throws(() => checkNativeFiles(join(root, "targets/js"), [], []), /Unlisted native file file.rs/);
+    }
+    check();
+    execFileSync("git", ["init", "--quiet"], { cwd: root });
+    check();
+});
 
 test("source snapshots count empty and unterminated files and check the exact contents", () => {
     const root = snapshot();

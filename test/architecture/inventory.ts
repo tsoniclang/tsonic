@@ -1,3 +1,10 @@
+// These roots have independent dependency and native source inventories.
+const projects = ["libs", "targets/csharp", "targets/js", "targets/mojo", "targets/rust"];
+
+export function separateProject(path: string): boolean {
+    return projects.some(root => path === root || path.startsWith(root + "/"));
+}
+
 // The source files by role. The build reads its own list in bootstrap/sources.mjs, and a test compares the two.
 export const host = [
     "platform/choice.ts", "platform/core.ts", "platform/ieee.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts",
