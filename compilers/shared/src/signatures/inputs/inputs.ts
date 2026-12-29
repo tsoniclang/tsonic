@@ -40,7 +40,7 @@ export class HeaderPart implements ImplicitlyCopyable {
 // The types of its static parameters, the defaults of its type parameters, and everything else.
 export const domainPart = new HeaderPart(0);
 export const defaultPart = new HeaderPart(1);
-export const headerPart = new HeaderPart(2);
+const headerPart = new HeaderPart(2);
 
 export class Subject implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;

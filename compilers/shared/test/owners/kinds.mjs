@@ -2,12 +2,50 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { constants, parse } from "../architecture/declarations.ts";
+import { constants, nodes, parse } from "../architecture/declarations.ts";
 
 const source = join(import.meta.dirname, "../../src/syntax");
 const aliases = new Map(),
     classes = new Map(),
     labels = new Map();
+
+function addLabel(type, label) {
+    if (!labels.has(type)) {
+        labels.set(type, []);
+    }
+    labels.get(type).push(label);
+}
+
+// A constructor can select the label itself, as LoopExit does for break and continue.
+function assignedLabels(type, constructor) {
+    for (const assignment of nodes(constructor, ts.isBinaryExpression)) {
+        const { left, right, operatorToken } = assignment;
+        if (
+            operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
+            !ts.isPropertyAccessExpression(left) ||
+            left.expression.kind !== ts.SyntaxKind.ThisKeyword ||
+            left.name.text !== "label" ||
+            !ts.isConditionalExpression(right)
+        ) {
+            continue;
+        }
+        for (const choice of [right.whenTrue, right.whenFalse]) {
+            if (!ts.isStringLiteral(choice)) {
+                throw new Error("Unknown label for " + type + ": " + choice.getText());
+            }
+            addLabel(type, choice.text);
+        }
+    }
+}
+
+function kinds(type) {
+    const found = labels.get(type);
+    if (!found?.length) {
+        throw new Error("Missing node labels for " + type);
+    }
+    return found;
+}
+
 for (const path of readdirSync(source, { recursive: true })) {
     if (!path.endsWith(".ts")) {
         continue;
@@ -27,6 +65,11 @@ for (const path of readdirSync(source, { recursive: true })) {
                     fields.set(member.name.getText(), member.type?.getText());
                 }
             }
+            if (fields.get("label") === "NodeKind") {
+                for (const constructor of item.members.filter(ts.isConstructorDeclaration)) {
+                    assignedLabels(item.name.text, constructor);
+                }
+            }
             classes.set(item.name.text, { file, fields });
         }
     }
@@ -37,11 +80,7 @@ for (const path of readdirSync(source, { recursive: true })) {
             value.arguments?.length === 1 &&
             ts.isStringLiteral(value.arguments[0])
         ) {
-            const name = value.expression.getText();
-            if (!labels.has(name)) {
-                labels.set(name, []);
-            }
-            labels.get(name).push(value.arguments[0].text);
+            addLabel(value.expression.getText(), value.arguments[0].text);
         }
     }
 }
@@ -62,14 +101,14 @@ function members(name) {
 export const nodeKinds = members("Production").map(name => {
     const { file, fields } = classes.get(name);
     if (name === "Routine") {
-        return { name, file, label: "modifiers.role.label", kinds: labels.get("RoutineRole") };
+        return { name, file, label: "modifiers.role.label", kinds: kinds("RoutineRole") };
     }
     if (fields.get("label") === "NodeKind") {
-        return { name, file, label: "label", kinds: labels.get(name) ?? [] };
+        return { name, file, label: "label", kinds: kinds(name) };
     }
     for (const field of ["role", "operator"]) {
         if (fields.has(field)) {
-            return { name, file, label: field + ".label", kinds: labels.get(fields.get(field)) };
+            return { name, file, label: field + ".label", kinds: kinds(fields.get(field)) };
         }
     }
     return { name, file, label: null, kinds: [name] };

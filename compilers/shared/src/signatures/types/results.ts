@@ -94,7 +94,7 @@ function demand(syntax: Syntax, name: NodeId, reason: string, reports: mut<Repor
     return reports.report(Finding.unavailable(issueRESULT01, syntax.span(name), called, reason));
 }
 
-export function demandResult(bindings: Bindings, id: DeclarationId, reason: string, reports: mut<Reports>): boolean {
+function demandResult(bindings: Bindings, id: DeclarationId, reason: string, reports: mut<Reports>): boolean {
     return demand(bindings.syntax(), bindings.nameNode(id), reason, reports);
 }
 
