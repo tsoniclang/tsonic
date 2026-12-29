@@ -3,29 +3,26 @@ import { Run } from "../../../src/core/storage/run.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
-import { Application } from "../../../src/core/bodies/function.js";
 import type { Action } from "../../../src/core/bodies/release.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
 import type { ExternalKey } from "../../../src/core/storage/key.js";
 import { Cleanup, type CleanupPart, ClassForm, ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { CallSignature, Definition } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { type borrow, Error, is, move, type owned } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { Loans } from "../../../src/program/loans/positions.js";
-import { type Entry, External, Overload } from "../../../src/program/rows/boundary.js";
+import { type Entry } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
-import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindWeak, kindAtomic, kindMutex, kindInt32, kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
+import { kindInt32, kindList, kindNominal } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
-import { addRun, ticketBody, ticketFacts, ticketProgram, ticketRows, ticketSites, TicketTypes } from "./ticket.tsonic.js";
+import { addRun, ticketBody, ticketFacts, ticketProgram, ticketImports, ticketRows, ticketSites, TicketTypes } from "./ticket.tsonic.js";
 
 function choose(program: Program): Selection {
     let choices = createList<Choice>();
@@ -57,33 +54,29 @@ export function nativeEnds(): boolean {
     let rows = ticketRows(types, t, null);
     let number = new IdList<TypeRow>();
     number.append(types.primitive(kindInt32));
-    const atomic = types.library(kindAtomic, number);
-    const plain = types.library(kindMutex, number);
+    const plain = types.library(kindList, number);
     let owner = new IdList<TypeRow>();
     owner.append(t.ticket);
-    const weak = types.library(kindWeak, owner);
-    const mutex = types.library(kindMutex, owner);
+    const tickets = types.library(kindList, owner);
     let item = new IdList<TypeRow>();
-    item.append(weak);
+    item.append(plain);
     const list = types.library(kindList, item);
     const parts = new Run<CleanupPart>(0, 0);
-    rows.addCleanup(new Cleanup(weak, null, parts));
-    rows.addCleanup(new Cleanup(atomic, null, parts));
     rows.addCleanup(new Cleanup(plain, null, parts));
     rows.addCleanup(new Cleanup(list, null, parts));
-    rows.addCleanup(new Cleanup(mutex, null, parts));
+    rows.addCleanup(new Cleanup(tickets, null, parts));
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     const program = ticketSites(move(types), move(rows));
     const selected = choose(program);
     let own = zeros(program.types.count());
     const empty = new Releasing(program, selected, own);
-    if (empty.has(weak) || empty.has(atomic) || empty.has(plain) || empty.has(mutex) || empty.has(list)) return false;
+    if (empty.has(plain) || empty.has(tickets) || empty.has(list)) return false;
     own.replace(t.ticket.position, 1);
     const native = new Releasing(program, selected, own);
-    if (!native.has(t.ticket) || !native.has(mutex) || native.has(weak) || native.has(list)) return false;
-    own.replace(weak.position, 1);
+    if (!native.has(t.ticket) || !native.has(tickets) || native.has(plain) || native.has(list)) return false;
+    own.replace(plain.position, 1);
     const stored = new Releasing(program, selected, own);
-    return stored.has(weak) && stored.has(list) && !stored.has(plain) && !stored.has(atomic);
+    return stored.has(plain) && stored.has(list) && stored.has(tickets);
 }
 
 export function taskClose(): boolean {
@@ -97,16 +90,18 @@ export function taskClose(): boolean {
 }
 
 // Internal structure controls. Add Node { children: Node[] } to the type table.
-// Only the positive control passes Shared<Node> as an actual to record.
+// Only the positive control has a Node[][] field in the entry input.
 function graph(expose: boolean, storage: boolean): boolean {
     let types = new Types();
     const t = new TicketTypes(types);
-    let rows = ticketRows(types, t, null);
+    let rows = ticketImports(types, t);
     const node = types.nominal(new Id<Declaration>(1), new IdList<TypeRow>(), kindNominal);
     let args = new IdList<TypeRow>();
     args.append(node);
     const list = types.library(kindList, args);
-    const shared = types.library(kindShared, args);
+    let nested = new IdList<TypeRow>();
+    nested.append(list);
+    const matrix = types.library(kindList, nested);
     // This list was interned during checking. It has no storage in the program.
     let extra = new IdList<TypeRow>();
     extra.append(types.primitive(kindInt32));
@@ -118,18 +113,13 @@ function graph(expose: boolean, storage: boolean): boolean {
     const fields = rows.pool.single(children);
     rows.addClass(new ClassLayout(source, node, "Node", form, fields));
     rows.addEvidence(node, false, false);
-    rows.addEvidence(shared, false, false);
+    rows.addEvidence(matrix, false, false);
     rows.addEvidence(list, false, false);
-    if (expose) {
-        const record = rows.externals.pop();
-        const definition = new Definition(record.origin, record.module, record.name);
-        const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
-        const rules = new ExternalRules("record", true, record.rules.effects, null, move(inputs));
-        const app = new Application(null, rows.pool.single(shared));
-        // Exposure follows the signature. A generic argument alone sends no value across the boundary.
-        const result = new CallSignature(record.signature.inputs, false, shared, ownedPassing, record.signature.origins);
-        rows.externals.append(new External(definition, new Overload(null, 0, null), app, result, move(rules)));
-    }
+    rows.addName(new Id<Declaration>(0), "Ticket", source);
+    const parts = expose ? rows.pool.single(rows.fields.add(new Field(null, "values", matrix, ownedPassing))) : new Run<Field>(0, 0);
+    rows.addClass(new ClassLayout(source, t.ticket, "Ticket", form, parts));
+    rows.addEvidence(t.ticket, false, false);
+    rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart>(0, 0)));
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     const program = ticketSites(move(types), move(rows));
     const selected = choose(program);
@@ -142,7 +132,7 @@ function graph(expose: boolean, storage: boolean): boolean {
         return !end.has(spare) && group !== null && listGroup !== null && listGroup === group && end.has(node) && needs.at(node.position) === 0;
     }
     const owners: borrow<Outside> = selected.outside;
-    if (owners.crosses(shared) !== owners.crosses(list) || owners.crosses(node) !== owners.crosses(shared)) {
+    if (owners.crosses(matrix) !== owners.crosses(list) || owners.crosses(node) !== owners.crosses(matrix)) {
         throw new Error("Exposure did not follow the payload");
     }
     return owners.crosses(node);

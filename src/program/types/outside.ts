@@ -8,7 +8,7 @@ import type { Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
-import { kindCallable, kindMutex, produces } from "../../types/domains/domains.js";
+import { kindCallable, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { DemandIndex } from "../rows/demand.js";
 import type { BodyList } from "../rows/body-list.js";
@@ -110,7 +110,7 @@ export class Outside {
             const type = new Id<TypeRow>(part);
             if (program.types.open(type)) continue;
             const kind = program.types.kind(type);
-            if (kind.same(kindMutex) || program.rows.shared(type) || contents.changes(type)) this.across(part, part);
+            if (program.rows.shared(type) || contents.changes(type)) this.across(part, part);
             if (produces(kind)) this.along(part, program.types.argument(type, 0).position);
             if (!kind.same(kindCallable)) continue;
             this.along(part, program.types.resultType(type).position);

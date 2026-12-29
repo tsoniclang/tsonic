@@ -41,6 +41,7 @@ export function itemAt(context: Context, pattern: NodeId, position: uint32): Nod
 export function taken(rows: mut<TypedRows>, node: NodeId, local: LocalId): ExpressionId {
     const type = rows.locals.at(local).type;
     const place = rows.expression(node, type, new Read(local));
+    if (!rows.locals.at(local).content.owned()) return place;
     return rows.expression(node, type, new Transfer(place, true));
 }
 

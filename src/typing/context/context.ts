@@ -9,8 +9,8 @@ import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../.
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Releases } from "../../signatures/relations/releases.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindChar, kindAbsence, kindBoolean, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindInt128, kindNever, kindString,
-    kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindUInt128, kindVoid, kindEntry } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindBoolean, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32,
+    kindInt64, kindInt128, kindNever, kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindUInt128, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { Choices } from "./dependencies.js";
@@ -40,7 +40,6 @@ export function preparePrimitives(types: mut<Types>): void {
     types.primitive(kindAbsence);
     types.primitive(kindVoid);
     types.primitive(kindNever);
-    types.primitive(kindEntry);
 }
 
 export type Expectation = TypeId | null;

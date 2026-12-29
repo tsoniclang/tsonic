@@ -44,7 +44,7 @@ test("part 24 permits reading the shared answers and writing target-owned data",
         import type { SlotAccess } from "@program/reads/slot-access";
         import type { Supply } from "@program/targets/supply";
         import type { LoanFlow } from "@program/loans/flow";
-        import { identifierStart } from "@patterns/characters";
+        import { identifierStart } from "@syntax/tokens/characters";
         export function read(body: Checked, p: Program, t: TypeId, links: Supply, slots: SlotAccess, flow: LoanFlow) {
             const local = { rows: 0 };
             local.rows += 1;
@@ -74,6 +74,19 @@ test("a body supplies rows only to the checked operand reader", () => {
     assert.throws(() => check(reader.replace("input(body.rows, call, 0)", "body.rows")), /Body.rows/);
     assert.throws(() => check(reader.replace("input(body.rows", "argument(body.rows")
         + "function argument(rows, call, slot) { return rows; }"), /Body.rows/);
+});
+
+test("a writer can read the selected job target and cannot change it", () => {
+    const reader = `
+        import type { DemandIndex } from "@program/rows/demand";
+        import type { Call } from "@core/operations/call";
+        import type { OperationId } from "@core/operations/operation";
+        function selected(index: DemandIndex, id: OperationId, call: Call) {
+            return index.target(0, id, call);
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("index.target", "index.choose")), /DemandIndex.choose/);
 });
 
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {

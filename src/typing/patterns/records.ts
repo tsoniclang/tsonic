@@ -24,7 +24,7 @@ export class Gathering {
     add(this: mut<Gathering>, rows: mut<TypedRows>, name: string, node: NodeId, local: LocalId): void {
         const type = rows.locals.at(local).type;
         const value = taken(rows, node, local);
-        this.fields.append(name, type);
+        this.fields.part(name, type, rows.locals.at(local).content);
         appendRow(this.values, value);
     }
 
@@ -38,7 +38,7 @@ export class Gathering {
             const slot = context.headers.types().fieldPosition(type, this.fields.names.at(position));
             if (slot === null) throw new Error("The record has no such field");
             const value: ExpressionId = rowAt(this.values, position);
-            appendRow(parts, new RecordPart(value, slot, this.fields.type(position)));
+            appendRow(parts, new RecordPart(value, slot, this.fields.type(position), this.fields.names.access(position)));
         }
         const literal = rows.record(parts);
         return rows.expression(node, type, literal);

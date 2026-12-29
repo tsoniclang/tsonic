@@ -54,6 +54,8 @@ export class Region implements ImplicitlyCopyable {
         this.loose = form.same(insideStep) || (form.same(halfStep) && over !== null && over.loose);
     }
 
+    field(): boolean { return this.form.same(fieldStep); }
+
     // The place is what a loan refers to.
     refers(): boolean { return this.form.same(targetStep); }
 

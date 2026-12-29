@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const source = join(import.meta.dirname, "../../src");
-const files = ["syntax", "patterns"].flatMap(folder => readdirSync(join(source, folder), { recursive: true }).filter(file => file.endsWith(".ts")).map(file => folder + "/" + file.replaceAll("\\", "/")))
+const files = readdirSync(join(source, "syntax"), { recursive: true }).filter(file => file.endsWith(".ts"))
+    .map(file => "syntax/" + file.replaceAll("\\", "/"))
     .map(file => ({ file: file.slice(0, -3), text: readFileSync(join(source, file), "utf8") }));
 const all = files.map(entry => entry.text).join("\n");
 

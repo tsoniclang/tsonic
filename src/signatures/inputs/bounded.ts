@@ -2,10 +2,10 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { BoundedInput, boundExclusiveGuard, boundFresh, boundReceiver, categoryOwner, DeviceFact, Ends, Fails, FixedValue,
-    ForeignFact, MarkerFact, Reenters, RuntimeRole, subjectInput, subjectWhole } from "../../source/facts.js";
+import { BoundedInput, boundFresh, boundReceiver, categoryOwner, DeviceFact, Ends, Fails, FixedValue, ForeignFact, MarkerFact, Reenters,
+    RuntimeRole, subjectInput, subjectWhole } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
-import { kindCallable, kindGuard, kindNominal, kindVoid } from "../../types/domains/domains.js";
+import { kindCallable, kindNominal, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { supportsCopy, explicitCopy } from "../../types/relations/relations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
@@ -42,7 +42,7 @@ function compatible(item: Item, bound: BoundedInput): boolean {
         const fact = row.fact;
         if (!row.subject.same(subjectWhole)) continue;
         if (is<DeviceFact | FixedValue | ForeignFact | MarkerFact | RuntimeRole>(fact)) return false;
-        if (is<Reenters>(fact) && fact.possible === bound.same(boundExclusiveGuard)) return false;
+        if (is<Reenters>(fact) && !fact.possible) return false;
         if (is<Fails>(fact) && fact.name === "fails" && !fact.possible && bound.same(boundFresh)) return false;
         if (is<Ends>(fact) && !fact.possible) return false;
     }
@@ -59,7 +59,6 @@ export function boundedSignature(bindings: Bindings, types: Types, head: Externa
             || !types.kind(types.resultType(signature)).same(kindVoid) || !compatible(item, bound)) return false;
         const input = types.parameterType(signature, 0);
         const access = types.parameterAccess(signature, 0);
-        if (bound.same(boundExclusiveGuard)) return access.mutable() && types.kind(input).same(kindGuard);
         if (!types.kind(input).same(kindCallable) || types.callableOnce(input) || !types.kind(types.resultType(input)).same(kindVoid)) return false;
         if (bound.same(boundFresh)) {
             return access.read() && types.parameterCount(input) === 1 && types.parameterAccess(input, 0).read()

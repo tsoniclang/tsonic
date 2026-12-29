@@ -5,7 +5,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "../../platform/co
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
-    kindString, kindRecord, kindUnion, kindVariable, kindVoid, kindEntry } from "../domains/domains.js";
+    kindString, kindRecord, kindUnion, kindVariable, kindVoid } from "../domains/domains.js";
 import type { Types } from "../formation/formation.js";
 import { whole } from "../domains/integers.js";
 import { typeName } from "../rows/type-names.js";
@@ -134,7 +134,10 @@ export class TypeWriter<S extends TypeSource> {
             if (position !== 0) this.text(", ");
             this.text(source.types().fieldName(type, position));
             this.text(": ");
+            const access = source.types().fieldAccess(type, position);
+            if (!access.owned()) this.text(access.mutable() ? "mut<" : "borrow<");
             this.type(source, source.types().argument(type, position));
+            if (!access.owned()) this.text(">");
         }
         this.text(" }");
     }
@@ -215,7 +218,6 @@ export class TypeWriter<S extends TypeSource> {
         else if (kind.same(kindString)) this.text("string");
         else if (kind.same(kindAbsence)) this.text("null");
         else if (kind.same(kindNever)) this.text("never");
-        else if (kind.same(kindEntry)) this.text("entry");
         else if (kind.same(kindVoid)) this.text("void");
         else if (kind.same(kindVariable)) this.text(source.nameOfParameter(source.types().variable(type)));
         else this.text(typeName(kind));

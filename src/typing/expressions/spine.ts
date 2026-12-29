@@ -20,7 +20,7 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
     unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
-import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../../types/domains/domains.js";
+import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { modeChecked } from "../../types/domains/operators.js";
@@ -35,7 +35,6 @@ import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
 import { performed, written } from "../calls/externals.js";
-import { guardName } from "../branches/guards.js";
 import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, StaticRead, type Meaning,
     OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
 import { required } from "./computed.js";
@@ -45,7 +44,7 @@ import { fixedInput, operatorOverloads } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
 import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, FirstInput, Require, Settle, Then, Through, Weave,
     Selector, Sources } from "./tasks.js";
-import { SelectField, entryName } from "../collections/members.js";
+import { SelectField } from "../collections/members.js";
 import { domainFloat64 } from "../../names/declarations/standard.js";
 import { woven } from "../branches/joining.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
@@ -64,8 +63,8 @@ class Spine {
     private failing: boolean;
     private records: RecordSite;
 
-    constructor(locking: NodeId | null) {
-        this.calls = new Calls(locking);
+    constructor() {
+        this.calls = new Calls();
         this.forks = createList<Arms>();
         this.failing = false;
         this.records = new RecordSite();
@@ -222,12 +221,9 @@ class Spine {
         this.calls.stack.push(new Apply(use.invocation(), use.overloads, prior));
     }
 
-    // The index of an element, or the key of an entry. The receiver says which type it has.
-    private select(this: mut<Spine>, context: Context, rows: TypedRows, task: Selector): void {
+    private select(this: mut<Spine>, context: Context, task: Selector): void {
         const types = context.headers.types();
-        const receiver = rows.expressions.at(this.calls.stack.results.at(this.calls.stack.results.count() - 1)).type;
-        const key = types.kind(receiver).same(kindMap);
-        this.calls.stack.push(task.request.child(task.index, key ? types.argument(receiver, 0) : types.existingPrimitive(kindUInt32)));
+        this.calls.stack.push(task.request.child(task.index, types.existingPrimitive(kindUInt32)));
     }
 
     private visit(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
@@ -300,9 +296,7 @@ class Spine {
             this.calls.stack.results.append(field ?? faulty(context, rows, node));
             return;
         }
-        const guard = guardName(context, rows, name, this.calls.stack.base, reports);
-        const value = entryName(context, rows, guard, this.calls.stack.base, reports);
-        const refined = refine(context, rows, value, reports);
+        const refined = refine(context, rows, name, reports);
         this.calls.stack.results.append(noteFunction(context, rows, refined));
     }
 
@@ -423,7 +417,7 @@ class Spine {
             else if (is<Apply>(task) && task.open()) this.calls.solve(context, rows, task, reports);
             else if (is<Sources>(task)) this.records.learn(context, rows, this.calls.stack, task.literal, reports);
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
-            else if (is<Selector>(task)) this.select(context, rows, task);
+            else if (is<Selector>(task)) this.select(context, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);
             else if (is<FirstInput>(task)) this.calls.firstInput(context, rows, task, reports);
@@ -484,14 +478,8 @@ function checks(types: Types, meaning: Meaning): boolean {
 // The operands of an operator, and what a default stands for, were checked before, except for a written number.
 export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse | Fallback,
     reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine(null);
+    let spine = new Spine();
     return spine.run(context, rows, start, reports);
-}
-
-// The initializer of `using` is the one place where a lock can be taken.
-export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine(ungroup(context.bindings.syntax(), source));
-    return spine.run(context, rows, new Request(source, null, false,false), reports);
 }
 
 function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, reports: mut<Reports>): void {

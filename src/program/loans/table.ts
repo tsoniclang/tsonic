@@ -24,7 +24,7 @@ export class LoanEdge implements ImplicitlyCopyable {
     readonly to: uint32;
     // Both are the same loan. Otherwise `to` is a loan of its own.
     readonly same: boolean;
-    // The way goes into another object: the field of a `@reference` object, an element of a list, a value of a map, or a shared value.
+    // The way goes into another object: the field of a `@reference` object, or an element of a list.
     readonly crosses: boolean;
     // What is lent. Null if both are the same loan, or if a release or an operation lends a part.
     readonly place: LentPlace | null;

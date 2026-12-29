@@ -335,6 +335,39 @@ test("a common suspension contract is preserved", () => {
     `, 3);
 });
 
+test("a nullable scalar column preserves the chosen parameter at both instances", () => {
+    accepted(`function f(x: int32): int32 | null { return x; }
+        function f(x: uint32): uint32 | null { return x; }
+        function g<N extends int32 | uint32>(x: N): N | null { return f(x); }
+        export function one(x: int32): int32 | null { return g(x); }
+        export function two(x: uint32): uint32 | null { return g(x); }`, 6);
+});
+
+test("open result columns follow corresponding fields and type arguments", () => {
+    accepted(`class Box<V> { value: V; constructor(x: owned<V>) { this.value = move(x); } }
+        function pick(x: string): { found: Box<string>, other: string | null } { return { found: new Box<string>(x), other: null }; }
+        function pick(x: boolean): { found: Box<boolean>, other: boolean | null } { return { found: new Box<boolean>(x), other: x }; }
+        function get<N extends string | boolean>(x: N): { found: Box<N>, other: N | null } { return pick(x); }
+        export function run(x: boolean): { found: Box<boolean>, other: boolean | null } { return get(x); }`, 4);
+});
+
+test("normalization can collapse a fixed arm and the selected parameter", () => {
+    accepted(`function f(x: string): string | boolean { return x; }
+        function f(x: boolean): boolean { return x; }
+        function g<N extends string | boolean>(x: N): N | boolean { return f(x); }
+        export function run(x: boolean): boolean { return g(x); }`, 3);
+});
+
+test("nested results cannot exchange the varying scalar or change the field name", () => {
+    for (const result of ["{ value: string }", "{ other: boolean }"]) {
+        const value = result.includes("other") ? "other: x" : 'value: "x"';
+        refused(`function f(x: string): { value: boolean } { return { value: true }; }
+            function f(x: boolean): ${result} { return { ${value} }; }
+            function g<N extends string | boolean>(x: N): void { f(x); }
+            export function run(): void {}`, "CALL03", "f(x)");
+    }
+});
+
 test("different result columns without an open result are refused at the call", () => {
     refused(`
         function pick(x:string):boolean{return true;}

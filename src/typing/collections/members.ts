@@ -1,4 +1,4 @@
-import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01, issueMAP02, issueCALL05, issueSIG03 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01, issueCALL05, issueSIG03 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -9,23 +9,20 @@ import { domainUInt8, domainUInt16, domainUInt32 } from "../../names/declaration
 import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { Identifier } from "../../syntax/nodes/production.js";
 import { kindChar, kindInterface, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Faulty, Projection, type TypedExpression, View, Read } from "../rows/expressions.js";
+import { type ExpressionId, Faulty, Projection, type TypedExpression, View } from "../rows/expressions.js";
 import { FieldAt, Rights } from "../rows/field-rows.js";
-import { faulty } from "../places/findings.js";
-import type { LocalId } from "../rows/locals.js";
 import { lacks, unasked, unknownName } from "../places/missing.js";
 import { leftOutMember } from "../inference/overloads.js";
 import { rights } from "../places/places.js";
 import { offered } from "../rows/offers.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
-import { hasPayload, payload, property, ResourceMember } from "../resources/resources.js";
+import { property, ResourceMember } from "../resources/resources.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -108,22 +105,6 @@ export function inRecord(types: Types, type: TypeId, name: string): boolean {
     return types.kind(type).same(kindRecord) && types.fieldPosition(type, name) !== null;
 }
 
-function missingPart(context: Context, rows: mut<TypedRows>, node: NodeId, key: LocalId, reports: mut<Reports>): ExpressionId {
-    const syntax = context.bindings.syntax();
-    reports.report(Finding.plain(issueMAP02, syntax.span(node), syntax.span(rows.locals.at(key).site)));
-    return faulty(context, rows, node);
-}
-
-// The name of an entry is only good in front of one of its two members. `base` is the receiver of the member that is read.
-export function entryName(context: Context, rows: mut<TypedRows>, id: ExpressionId, base: NodeId | null,
-    reports: mut<Reports>): ExpressionId {
-    const value: TypedExpression = rows.expressions.at(id);
-    const form = value.meaning;
-    if (!is<Read>(form) || rows.locals.valueOf(form.local) === null || (base !== null && base.same(value.node))) return id;
-    return missingPart(context, rows, value.node, form.local, reports);
-}
-
-// What the value around a field allows. A union has one state, so a part of its payload cannot leave a hole.
 function around(context: Context, rows: TypedRows, value: TypedExpression): Rights {
     const whole = rights(context, rows, value);
     const form = value.meaning;
@@ -139,28 +120,13 @@ export class SelectField implements ImplicitlyCopyable {
         this.name = name;
     }
 
-    // The bare name and entry.key read the same local. Only the name still needs a part.
-    entry(context: Context, rows: mut<TypedRows>, base: TypedExpression, written: string, reports: mut<Reports>): ExpressionId | null {
-        const form = base.meaning;
-        if (!is<Read>(form)) return null;
-        const value = rows.locals.valueOf(form.local);
-        if (value === null || !is<Identifier>(context.bindings.syntax().production(base.node))) return null;
-        const half = written === "key" ? form.local : written === "value" ? value : null;
-        if (half === null) return missingPart(context, rows, base.node, form.local, reports);
-        const type = rows.locals.at(half).type;
-        return rows.expression(this.node, type, new Read(half));
-    }
-
     select(context: mut<Context>, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(base);
         if (is<Faulty>(value.meaning)) return null;
         const label = spelling(context.bindings.syntax(), this.name);
         const path = this.name.same(this.node) ? pointed(label) : null;
         const written = path === null ? label : path.name;
-        const part = this.entry(context, rows, value, written, reports);
-        if (part !== null) return part;
         const types = context.headers.types();
-        if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
         const kind = types.kind(value.type);
         if ((written === "code" || written === "code8" || written === "code16") && kind.same(kindChar)) {
             const known = rows.known.constant(rows.expressions, base);
@@ -181,7 +147,7 @@ export class SelectField implements ImplicitlyCopyable {
         if (position !== null) {
             const access = around(context, rows, value);
             const type = types.argument(value.type, position);
-            const own = access.project(access.site, ownedPassing, false);
+            const own = access.project(access.site, types.fieldAccess(value.type, position), false);
             const at = new FieldAt(null, position, rows.places.field(written));
             return rows.expression(this.node, type, new Projection(base, at, null, own));
         }

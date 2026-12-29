@@ -5,19 +5,17 @@ import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import { type InputSink, type SlotInput, visitInputs } from "../../core/bodies/inputs.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { below, Bound, Compare, Find } from "../../core/operations/compute.js";
-import { Advance, Choose, Element, Entry } from "../../core/operations/control.js";
-import { Copy } from "../../core/operations/transfer.js";
+import { Call } from "../../core/operations/call.js";
+import { below, Bound, Compare } from "../../core/operations/compute.js";
+import { Advance, Choose, Element } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { ModuleConstantId } from "../../core/storage/key.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, SharedStep, type Step, type Operand,
-    type Place, type PlaceId, stepType, TargetStep, type Taken } from "../../core/storage/place.js";
-import type { Slot, SlotId } from "../../core/storage/slot.js";
+import { ArmStep, ElementStep, FieldStep, SharedStep, type Step, type Operand, type Place, type PlaceId, stepType, TargetStep,
+    type Taken } from "../../core/storage/place.js";
+import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
-import { builtFound } from "../../types/builtins/operations.js";
-import { hasEntries, kindArray, kindEntry, kindGuard, kindIndex, kindMap, kindShared, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
+import { kindArray, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
 import { relationLess } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { equalStep } from "../../verify/places/prefixes.js";
@@ -97,8 +95,6 @@ class ProjectionChecks implements InputSink {
         const fixed = program.types.kind(type).same(kindArray);
         if (is<Id<Slot>>(index)) {
             if (index.position >= this.body.slotCount()) return false;
-            const domain = this.body.slot(index).type;
-            if (fixed && program.types.kind(domain).same(kindIndex)) return program.types.extent(domain).same(program.types.extent(type));
             const op = this.fillers.only(index);
             const root = place.root;
             return is<Advance>(op) && is<Element>(op.item) && is<Id<Slot>>(root) && root.same(op.source)
@@ -135,32 +131,8 @@ class ProjectionChecks implements InputSink {
         return limit !== null && limit === size;
     }
 
-    entry(place: Place, depth: uint32, type: TypeId, step: EntryStep): boolean {
-        const kind = this.program.types.kind(type);
-        if (!hasEntries(kind) || (!step.key && !kind.same(kindMap))) return false;
-        if (!this.program.types.argument(type, step.key ? 0 : 1).same(step.type)) return false;
-        if (step.entry.position >= this.body.slotCount() || !this.program.types.kind(this.body.slot(step.entry).type).same(kindEntry)) return false;
-        const op = this.fillers.only(step.entry);
-        if (is<Find>(op)) return sameCollection(this.body, this.body.place(op.map), place, depth);
-        const root = place.root;
-        return is<Advance>(op) && is<Entry>(op.item) && is<Id<Slot>>(root) && root.same(op.source)
-            && depth === 1 && is<TargetStep>(this.body.step(this.body.at(place.steps, 0)));
-    }
-
-    private found(call: Call, entry: SlotId): boolean {
-        const target = call.target;
-        if (!is<BuiltInTarget>(target) || !target.operation.same(builtFound) || call.inputs.count !== 1) return false;
-        const value = this.body.taken(this.body.at(call.inputs, 0));
-        if (!is<Id<Slot>>(value)) return false;
-        const copy = this.fillers.only(value);
-        if (!is<Copy>(copy)) return false;
-        const slot = wholeSlot(this.body, copy.place);
-        return slot !== null && slot.same(entry);
-    }
-
-    // A lookup tests the entry. A defaulted pattern compares the position
-    // with the collection count. Only the true arm proves presence.
-    private present(place: Place, depth: uint32, index: Taken): boolean {
+    // A defaulted pattern can read a constant index only in the arm proving presence.
+    private present(place: Place, depth: uint32, index: ConstantId): boolean {
         let block = this.outline.spot(this.use).block;
         while (block !== 0) {
             const owner = new Id<OperationRow>(this.outline.owner(block) - 1);
@@ -175,10 +147,6 @@ class ProjectionChecks implements InputSink {
             const id = this.fillers.source(slot);
             if (id === null || !this.before(id, owner)) continue;
             const check = this.body.row(id).operation;
-            if (is<Id<Slot>>(index)) {
-                if (is<Call>(check) && this.found(check, index)) return true;
-                continue;
-            }
             const n = unsignedConstant(this.program, index);
             if (n === null) return false;
             if (!is<Compare>(check) || !check.relation.same(relationLess)) continue;
@@ -199,12 +167,6 @@ class ProjectionChecks implements InputSink {
         const steps = place.steps;
         for (let i: uint32 = 0; i < steps.count; i += 1) {
             const step = this.body.step(this.body.at(steps, i));
-            if (is<EntryStep>(step)) {
-                const source = this.fillers.source(step.entry);
-                if (source === null || !this.before(source, this.use)) { this.valid = false; return; }
-                const op = this.body.row(source).operation;
-                if (is<Find>(op) && !op.fails && !this.present(place, i, step.entry)) this.valid = false;
-            }
             if (!is<ElementStep>(step)) continue;
             const bound = step.bound;
             const index = step.index;
@@ -277,11 +239,10 @@ function loanField(program: Program, type: TypeId, step: FieldStep): boolean | n
     return !field.content.owned();
 }
 
-function validPayload(program: Program, type: TypeId, step: ArmStep | PayloadStep | SharedStep, body: Body): boolean {
+function validPayload(program: Program, type: TypeId, step: ArmStep | SharedStep, body: Body): boolean {
     if (is<SharedStep>(step)) return shared(program, body, type, step);
     const kind = program.types.kind(type);
-    if (is<ArmStep>(step)) return kind.same(kindUnion) && member(program, type, step.type);
-    return (kind.same(kindShared) || kind.same(kindGuard)) && program.types.argument(type, 0).same(step.type);
+    return kind.same(kindUnion) && member(program, type, step.type);
 }
 
 // Check each step against the type before it. A place may stop at a
@@ -313,9 +274,6 @@ export function validPlaces(program: Program, body: Body): boolean {
             } else if (is<ElementStep>(step)) {
                 if (checks === null) checks = new ProjectionChecks(program, body);
                 if (!checks.element(place, j, type, step)) return false;
-            } else if (is<EntryStep>(step)) {
-                if (checks === null) checks = new ProjectionChecks(program, body);
-                if (!checks.entry(place, j, type, step)) return false;
             } else if (!validPayload(program, type, step, body)) return false;
             type = stepType(step);
         }

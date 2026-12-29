@@ -4,12 +4,10 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { kindError, kindString, insideAt } from "../../types/domains/domains.js";
 import { builtInsert } from "../../types/builtins/operations.js";
-import { positions } from "../../types/domains/operators.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Awaiting, Calculation, Comparison, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning,
-    ResourceCall,
+import { Awaiting, Calculation, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning, ResourceCall,
     OpenCalculation, UnaryCalculation, ValueCall } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { uncertain } from "./releases.js";
@@ -35,7 +33,6 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
         const inside = types.argument(meaning.type, at);
         return uncertain(context, inside);
     }
-    if (is<Comparison>(meaning)) return positions(meaning.subject);
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;
     if (is<UnaryCalculation>(meaning)) return meaning.fails;

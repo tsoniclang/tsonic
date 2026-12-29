@@ -98,7 +98,7 @@ function leads(storage: mut<Storage>, type: TypeId, position: uint32, seen: Type
 
 // What is known about a cell that has no row: it has what the caller has put there, or nothing. If the type is open, the instance asks.
 export function usualIn(storage: mut<Storage>, supports: mut<Supports>, cell: RegionId): SupportId {
-    if (!storage.given(storage.regions.at(cell).root) || storage.unsaid(cell)) return noSupport();
+    if (!storage.given(storage.regions.at(cell).root) || storage.unsaid(cell) || storage.noSource(cell)) return noSupport();
     const changes = storage.lends(cell);
     const target = storage.target(cell);
     return supports.withEntry(noSupport(), new Entry(target, new Access(changes, false, false), by(noMembers<Region>()), supplied()));

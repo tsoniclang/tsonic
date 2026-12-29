@@ -112,7 +112,7 @@ export function jobTests(compile, client, whole) {
         ];
         const prefix = 'import { Runner, submit, wait } from "./native.ts"; ';
         for (const [name, body] of [["submit", "submit(()=>wait());"], ["enter","r.enter(()=>wait());"]]) {
-            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named, executor: true });
+            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named, executor: true, launch: name === "submit" });
             assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
             assert.equal(client().needsExecutor(program), false);
         }

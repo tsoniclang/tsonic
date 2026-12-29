@@ -1,3 +1,5 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Call, type Target } from "../../core/operations/call.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -5,7 +7,7 @@ import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey,
     InstanceId, InstanceKey, ModuleConstantId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ModuleId } from "../../source/project.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -63,6 +65,7 @@ export class Demand implements ImplicitlyCopyable {
 
 // A dense index of selected rows. Keep body numbers and provider ids in the original program.
 export class DemandIndex {
+    private jobs: PairIndex;
     private code: Uint32Vector;
     private exposed: Uint32Vector;
     private providers: Uint32Vector;
@@ -71,6 +74,7 @@ export class DemandIndex {
     private releases: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>) {
+        this.jobs = new PairIndex();
         this.code = zeros(bodies.count);
         this.exposed = zeros(bodies.instances);
         this.providers = zeros(program.externals());
@@ -90,6 +94,19 @@ export class DemandIndex {
                 else if (this.deliveries.at(id.position) === 0) this.deliveries.replace(id.position, 1);
             } else if (is<Id<TypeRow>>(id) && row.reason === "End") this.releases.replace(id.position, 1);
         }
+    }
+
+    choose(this: mut<DemandIndex>, body: uint32, operation: OperationId, target: InstanceId): void {
+        this.jobs.insert(body, operation.position, target.position);
+    }
+
+    target(body: uint32, operation: OperationId, call: Call): Target {
+        const choice = this.jobs.lookup(body, operation.position);
+        return choice === null ? call.target : new Id<InstanceKey>(choice);
+    }
+
+    call(body: uint32, operation: OperationId, row: Call): Call {
+        return new Call(row.result, this.target(body, operation, row), row.inputs);
     }
 
     body(number: uint32): boolean { return this.code.at(number) !== 0; }

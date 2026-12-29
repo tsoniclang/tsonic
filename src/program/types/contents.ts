@@ -2,14 +2,13 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { kindBlock, kindUnsafeCell, kindAtomic, kindWord, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, kindVoid, grows,
-    produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindNominal, kindRecord, kindUnion, kindVoid, grows, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Layouts } from "./layouts.js";
 
 // What a value of the type holds directly.
-export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: boolean): IdList<TypeRow> {
+export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList<TypeRow> {
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
@@ -32,15 +31,13 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
         if (!types.emptyExtent(types.extent(type))) found.append(types.argument(type, 0));
     } else if (grows(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
         for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) found.append(types.argument(type, slot));
-    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindWord) || produces(kind)
-        || (weak && (kind.same(kindWeak) || kind.same(kindGuard)))) {
+    } else if (kind.same(kindWord) || produces(kind)) {
         found.append(types.argument(type, 0));
     }
     return move(found);
 }
 
-// The types of everything that a value of a type owns, each once, and the type itself first. A weak reference does not own
-// what it refers to. With `owing` only the parts that somebody has to finish follow the type.
+// Include the type itself and each owned part once. With `owing` include only parts that need finishing.
 export class Contents {
     private seen: PairIndex;
     private types: IdList<TypeRow>;
@@ -50,7 +47,7 @@ export class Contents {
         this.types = new IdList<TypeRow>();
         this.add(type);
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
-            const found = inside(headers, layouts, this.types.at(next), false);
+            const found = inside(headers, layouts, this.types.at(next));
             for (let position: uint32 = 0; position < found.count(); position += 1) {
                 if (!owing || layouts.owes(headers, found.at(position))) this.add(found.at(position));
             }

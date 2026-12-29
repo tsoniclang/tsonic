@@ -234,7 +234,7 @@ function constantTemplateTests(client, check, accepted) {
 }
 
 function constantCallbackTests(check, accepted) {
-    test("the template counts failure and thread dependence only for the adjacent callback", () => {
+    test("calling an input beside a constant can fail without tying the template to a thread", () => {
         function failure(call) {
             return check({ "entry.ts": `
                 class Item { @finish finish(this: owned<Item>): void {} }
@@ -258,7 +258,7 @@ function constantCallbackTests(check, accepted) {
         accepted(failure(""));
         accepted(thread(""));
         assert.deepEqual(failure("k();").diagnostics.map(d => d.code), ["FINISH02"]);
-        assert.deepEqual(thread("k();").diagnostics.map(d => d.code), ["SEND01"]);
+        accepted(thread("k();"));
     });
 }
 

@@ -23,7 +23,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { releasedElement, TypeContents } from "../../../src/program/types/type-contents.js";
-import { kindAsyncSequence, kindCallable, kindInterface, kindMutex, kindSequence, kindTask } from "../../../src/types/domains/domains.js";
+import { kindAsyncSequence, kindCallable, kindInterface, kindSequence, kindTask } from "../../../src/types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // The same answers as the files of `src/program`, by a search that begins again for each question.
@@ -131,7 +131,7 @@ class SlowOutside {
         if ((!given && !got) || program.types.open(type)) return;
         const kind = program.types.kind(type);
         const layout = program.rows.classLayout(type);
-        if (kind.same(kindMutex) || contents.changes(type) || (layout !== null && layout.form.reference)) {
+        if (contents.changes(type) || (layout !== null && layout.form.reference)) {
             this.mark(type, true);
             this.mark(type, false);
         }
@@ -293,13 +293,7 @@ class SlowSearch {
         }
         if (!is<BuiltInTarget>(target)) return true;
         const element = releasedElement(program.types, call);
-        if (element !== null && this.release(program, element)) return true;
-        if (!target.operation.effect.calls) return false;
-        for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
-            const type = slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, position)));
-            if (type !== null && program.types.kind(type).same(kindCallable) && this.value(program, type)) return true;
-        }
-        return false;
+        return element !== null && this.release(program, element);
     }
 
     // Every function of the program that has this type.

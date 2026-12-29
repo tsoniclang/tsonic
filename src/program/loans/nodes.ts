@@ -5,7 +5,7 @@ import type { DeliveryKey, InstanceId, ModuleConstantId } from "../../core/stora
 import type { Cleanup, Field } from "../../core/storage/layout.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Error, type mut, type uint32 } from "../../platform/core.js";
-import { kindCallable, kindGuard } from "../../types/domains/domains.js";
+import { kindCallable } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { type BodyList, SlotSpace } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
@@ -20,7 +20,6 @@ export class LoanNodes {
     private readonly fields: uint32;
     // By type one more than the first number, or zero.
     private functions: Uint32Vector;
-    private guards: Uint32Vector;
     private views: Uint32Vector;
     private releases: Uint32Vector;
     private members: PairIndex;
@@ -34,7 +33,6 @@ export class LoanNodes {
         this.fields = this.constants + program.rows.moduleConstants.count();
         this.total = this.fields + program.rows.fields.count();
         this.functions = zeros(types);
-        this.guards = zeros(types);
         this.views = zeros(types);
         this.releases = zeros(types);
         this.members = new PairIndex();
@@ -56,9 +54,6 @@ export class LoanNodes {
             if (kind.same(kindCallable)) {
                 const first = this.reserve(program.types.parameterCount(type) + 1);
                 this.functions.replace(position, first + 1);
-            } else if (kind.same(kindGuard)) {
-                const guard = this.reserve(1);
-                this.guards.replace(position, guard + 1);
             }
         }
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
@@ -103,8 +98,6 @@ export class LoanNodes {
 
     // The object that a value of an interface shows, or the loan of it.
     view(seen: TypeId): uint32 | null { return known(this.views, seen); }
-    // The loan of the mutex in a guard.
-    guard(type: TypeId): uint32 | null { return known(this.guards, type); }
     // A value of the type while it is released.
     released(type: TypeId): uint32 | null { return known(this.releases, type); }
 }

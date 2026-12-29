@@ -11,10 +11,10 @@ import { ModuleKey, SourcePaths, UnitSource } from "../../source/project.js";
 import { externalOperation, Routine } from "../../syntax/nodes/declaration.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { ParsedFile } from "../../syntax/events/file.js";
-import { appendAst, appendAstNames } from "./ast-source.js";
 import type { CoreCatalog } from "./core.js";
 
 export const codeName = "code";
+export const astName = "ast";
 
 // Whether a file has one of the words. The resolver decides whether a name leads there.
 function mentions(files: List<ParsedFile>, names: List<string>): boolean {
@@ -31,14 +31,13 @@ function mentions(files: List<ParsedFile>, names: List<string>): boolean {
 export function needsAst(files: List<ParsedFile>): boolean {
     let names = createList<string>();
     appendRow(names, codeName);
-    appendAstNames(names);
+    appendRow(names, astName);
     return mentions(files, names);
 }
 
 export function languageModule(position: uint32): UnitSource {
-    let pieces = createText();
-    appendAst(pieces);
-    const text = finishText(pieces);
+    // Only the overloads belong to the language. Their named types are bound at the request.
+    const text = "export declare function ast<T>(): TypeAst;\nexport declare function ast(reference: TypeReference): TypeAst;\n";
     return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", "", 0), new SourcePaths("", "", ""),
         new SourceText(text, unitLength(text)), null);
 }
@@ -50,7 +49,7 @@ export function included(specifier: string, home: string, name: string): boolean
     if (specifier === "lang:all" || specifier === home) return true;
     if (specifier !== defaultImports || name === "bfloat16") return false;
     return home === "lang:numbers" || home === "lang:ownership" || home === "lang:basics"
-        || home === "lang:collections" || home === "lang:sharing";
+        || home === "lang:collections";
 }
 
 // Use ordinary export lists so a namespace, a star and an explicit binding see exactly the same facets.
@@ -61,7 +60,7 @@ export function catalogModule(core: CoreCatalog, specifier: string, position: ui
         if (!included(specifier, row.home, row.name) || row.isQuotedAccess()) continue;
         appendRow(names, row.name);
     }
-    if (included(specifier, "lang:ast", "ast")) appendAstNames(names);
+    if (included(specifier, "lang:ast", astName)) appendRow(names, astName);
     if (rowCount(names) === 0) return null;
     let pieces = createText();
     appendText(pieces, "export { ");
@@ -87,7 +86,7 @@ export function stateLanguage(syntax: mut<Syntax>): void {
         const data = syntax.production(node);
         if (!is<Routine>(data) || !externalOperation(data)) continue;
         if (!stated) {
-            let item = new Item("", new ModuleKey("", "", 0), "ast", "ast", new ItemPlace(null, itemWhole));
+            let item = new Item("", new ModuleKey("", "", 0), astName, astName, new ItemPlace(null, itemWhole));
             item.state(new Statement(subjectWhole, 0, new Fails("fails", false)));
             item.state(new Statement(subjectWhole, 0, new Requires(new None())));
             item.state(new Statement(subjectWhole, 0, new AnyThread()));

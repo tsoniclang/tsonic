@@ -1,5 +1,5 @@
-import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindAtomic, kindWord, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord, kindShared, kindUnion,
-    kindWeak, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindWord, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion,
+    produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
@@ -14,8 +14,7 @@ export function hidden(kind: Kind): boolean { return kind.same(kindCallable) || 
 
 // Its release does something, whatever it contains.
 export function resource(kind: Kind): boolean {
-    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindWord) || kind.same(kindMutex) || kind.same(kindGuard)
-        || kind.same(kindBlock) || kind.same(kindUnsafeCell) || produces(kind);
+    return kind.same(kindWord) || kind.same(kindBlock) || kind.same(kindUnsafeCell) || produces(kind);
 }
 
 // A closed type of another kind, such as a number or `Error`, is one value without parts and has no layout.

@@ -1,7 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { issuePATTERN01, issuePATTERN02, issuePATTERN03 } from "../../diagnostics/codes.js";
+import { issuePATTERN02, issuePATTERN03 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -14,7 +14,7 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localLet } from "../../syntax/tokens/operation-roles.js";
 import { GapPart, Part, PartName, Parts, RestPart } from "../../syntax/nodes/parts.js";
 import type { Local as Written } from "../../syntax/nodes/statement.js";
-import { kindNever } from "../../types/domains/domains.js";
+import { kindRecord, kindNever } from "../../types/domains/domains.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { ownedPassing, PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -27,7 +27,6 @@ import { Destination } from "../places/findings.js";
 import { NewName, present } from "../collections/introductions.js";
 import { Local, type LocalId } from "../rows/locals.js";
 import { SelectField } from "../collections/members.js";
-import { unknownName } from "../places/missing.js";
 import { Request } from "../choices/operands.js";
 import { Elements, PlacePart } from "./elements.js";
 import { accessibleField, divisible, fieldCount, fieldPlace, fieldType, lends, publicName, refuseParts, separable, stands } from "../places/pattern-sources.js";
@@ -193,38 +192,6 @@ export class Naming {
         }
     }
 
-    // An entry of a map is no value. It has the names `key` and `value`.
-    entry(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, whole: Whole, reports: mut<Reports>): void {
-        const syntax = context.bindings.syntax();
-        const data = partsAt(context, pattern);
-        if (!data.named) {
-            this.steps.sound = false;
-            reports.report(Finding.difference(issuePATTERN01, syntax.span(pattern), syntax.span(whole.node), "Record", "Map"));
-            return;
-        }
-        for (let position: uint32 = 0; position < data.items.count && !reports.stopped(); position += 1) {
-            const node = itemAt(context, pattern, position);
-            const item = context.bindings.syntax().production(node);
-            if (!is<Part>(item) || item.field === null) {
-                this.steps.refuse(context, issuePATTERN03, node, reports);
-                continue;
-            }
-            const name = item.field.of(node);
-            const text = spelling(context.bindings.syntax(), name);
-            const half = text === "value" ? rows.locals.valueOf(whole.local) : text === "key" ? whole.local : null;
-            if (half === null) {
-                this.steps.sound = false;
-                reports.report(unknownName(context.bindings.syntax(), name, null));
-            }
-            else if (item.other !== null) this.steps.refuse(context, issuePATTERN02, item.other.of(node), reports);
-            else {
-                const type = rows.locals.at(half).type;
-                const id = rows.expression(name, type, new Read(half));
-                this.target(context, rows, node, id, reports);
-            }
-        }
-    }
-
     // The default of a field stands for `null`, as in `??`.
     private field(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): void {
         const item = context.bindings.syntax().production(node);
@@ -310,7 +277,9 @@ export class Naming {
                 this.steps.sound = false;
                 return;
             }
-            rows.locals.hide(new Local(value.node, null, type, ownedPassing, false));
+            const types = context.headers.types();
+            const access = types.kind(value.type).same(kindRecord) ? types.fieldAccess(value.type, position) : ownedPassing;
+            rows.locals.hide(new Local(value.node, null, type, access, false));
             named.append(0);
         }
         this.steps.add(context, rows, pattern, new Unpacking(id, first, count), reports);
@@ -420,12 +389,9 @@ export function parted(context: mut<Context>, rows: mut<TypedRows>, pattern: Nod
     const local = whole.local;
     let naming = new Naming(rows, constantNames);
     context.exits.openScope();
-    if (rows.locals.valueOf(local) !== null) naming.entry(context, rows, pattern, whole, reports);
-    else {
-        const row: Local = rows.locals.at(local);
-        const id = row.content.owned() ? taken(rows, whole.node, local) : rows.expression(whole.node, row.type, new Read(local));
-        naming.divide(context, rows, pattern, id, reports);
-    }
+    const row: Local = rows.locals.at(local);
+    const id = row.content.owned() ? taken(rows, whole.node, local) : rows.expression(whole.node, row.type, new Read(local));
+    naming.divide(context, rows, pattern, id, reports);
     const group = naming.close(context, rows, pattern, reports);
     closeScope(context, site, reports);
     return group;

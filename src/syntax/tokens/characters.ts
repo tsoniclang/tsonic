@@ -1,5 +1,5 @@
-import { has } from "../base/text/scalar-rows.js";
-import type { uint32 } from "../platform/core.js";
+import { has } from "../../base/text/scalar-rows.js";
+import type { uint32 } from "../../platform/core.js";
 import { nameParts, nameStarts } from "./name-rows.js";
 
 export function decimal(scalar: uint32 | null): boolean {

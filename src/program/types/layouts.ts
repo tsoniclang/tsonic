@@ -20,8 +20,8 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindBlock, kindUnsafeCell, kindAtomic, kindWord, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
-    kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindWord, kindCallable, kindVoid, kindArray, kindNominal, kindRecord, kindUnion, grows, insideAt,
+    produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
@@ -148,7 +148,7 @@ export class Layouts {
     shared(headers: Headers, type: TypeId): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindWord)) return true;
+        if (kind.same(kindWord)) return true;
         if (!kind.same(kindNominal)) return false;
         const header = headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;
@@ -176,10 +176,19 @@ export class Layouts {
         return this.bindings.fieldCount(types.nominalOwner(type));
     }
 
+    noSource(headers: Headers, type: TypeId, position: uint32): boolean {
+        const types = headers.types();
+        if (!types.kind(type).same(kindNominal)) return false;
+        const owner = types.nominalOwner(type);
+        const info = headers.at(this.bindings.fieldAt(owner, position));
+        if (!is<FieldHeader>(info)) throw new Error("Missing field header");
+        return info.noSource;
+    }
+
     field(headers: Headers, type: TypeId, position: uint32): Field {
         const types: borrow<Types> = headers.types();
         if (types.kind(type).same(kindRecord)) {
-            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing);
+            return new Field(null, types.fieldName(type, position), types.argument(type, position), types.fieldAccess(type, position));
         }
         const owner = types.nominalOwner(type);
         const id = this.bindings.fieldAt(owner, position);
@@ -252,7 +261,7 @@ export class Layouts {
         const payload = types.argument(type, 0);
         this.releases.mark(type);
         // The raw owner must leave a block empty. Only an explicit End runs an element cleanup.
-        if (kind.same(kindBlock) || kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
+        if (kind.same(kindBlock)) this.include(headers, payload);
         else this.contain(headers, type, payload);
     }
 
@@ -330,7 +339,11 @@ export class Layouts {
         if (kind.same(kindUnion) || kind.same(kindRecord)) {
             const count = types.partCount(type);
             if (!reports.admitWork(chargePublication, count, site)) return false;
-            for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.part(type, i));
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const part = types.part(type, i);
+                if (kind.same(kindRecord) && !types.fieldAccess(type, i).owned()) this.include(headers, part);
+                else this.contain(headers, type, part);
+            }
             return true;
         }
         if (kind.same(kindArray)) {
@@ -343,8 +356,6 @@ export class Layouts {
         const at = insideAt(kind);
         if (at !== null) {
             const element = types.argument(type, at);
-            // A live entry owns the retained key as well as the value.
-            if (kind.same(kindMap)) this.contain(headers, type, types.argument(type, 0));
             if (grows(kind)) this.contain(headers, type, element);
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
@@ -429,7 +440,7 @@ export class Layouts {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
                 }
-            } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindUnsafeCell)) {
+            } else if (kind.same(kindUnsafeCell)) {
                 const payload = types.argument(type, 0);
                 if (this.releasesValue(payload)) parts.append(rows.parts.add(new PayloadPart(payload)));
             }

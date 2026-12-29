@@ -69,6 +69,17 @@ export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, p
     return null;
 }
 
+export function fieldMode(bindings: Bindings, annotation: NodeId): ResultMode {
+    const syntax = bindings.syntax();
+    let site = annotation;
+    while (is<GroupedType>(syntax.production(site))) site = syntax.child(site, 0);
+    const form = syntax.production(site);
+    if (!is<TypeApplication>(form)) return valueMode;
+    const role = bindings.coreType(form.head.of(site));
+    if (role === null) return valueMode;
+    return role.isMutableAccess() ? mutableMode : role.isBorrowAccess() ? readMode : valueMode;
+}
+
 function named(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
     const syntax = bindings.syntax();
     const data = syntax.production(node);

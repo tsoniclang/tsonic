@@ -11,7 +11,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindNever, kindNominal, kindRecord } from "../../types/domains/domains.js";
 import { accepts, implicitCopy, supportsCopy } from "../../types/relations/relations.js";
-import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { stored } from "./arrays.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
@@ -146,6 +146,6 @@ export class SourcePart {
         const first = rows.sourceFields(this.rows);
         const source = new RecordSource(value, lent, first, rowCount(this.rows), this.leaves);
         const id = rows.expression(row.node, row.type, source);
-        return new RecordPart(id, null, row.type);
+        return new RecordPart(id, null, row.type, ownedPassing);
     }
 }

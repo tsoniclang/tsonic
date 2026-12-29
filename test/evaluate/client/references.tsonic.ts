@@ -34,7 +34,7 @@ import { opAdd } from "../../../src/syntax/tokens/operators.js";
 import { Kind, kindUInt32 } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { OpenOperation } from "../../../src/types/builtins/open-numbers.js";
-import { builtShared } from "../../../src/types/builtins/operations.js";
+import { builtErrorText } from "../../../src/types/builtins/operations.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
 import { createReports } from "./checked.tsonic.js";
@@ -85,7 +85,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
     if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
     if (name === "MachineTarget") return new Call(slot, new MachineTarget(new ReplaceValue(), one, two), none);
-    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtShared, one, two, null), none);
+    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtErrorText, one, two, null), none);
     let arms = new IdList<TypeRow>();
     arms.append(one);
     if (name === "Test") return new Test(slot, place, rows.pool.run(arms), null, two);
@@ -176,8 +176,8 @@ class BoundSites implements Sites {
 
     index(row: Bound, at: Origin): Locations { return new Locations(this.site, this.site); }
     shift(at: Origin): Locations { throw new Error("Unexpected shift"); }
-    typeArgument(at: Origin, input: uint32): Locations { throw new Error("Unexpected order argument"); }
     part(at: Origin, input: uint32): Locations { throw new Error("Unexpected slice"); }
+    typeArgument(at: Origin, input: uint32): Locations { throw new Error("Unexpected type argument"); }
     array(at: Origin): Span { throw new Error("Unexpected array"); }
     lacking(at: Origin): Finding { throw new Error("Unexpected built-in"); }
     refused(target: ExternalId, at: Origin, reports: mut<Reports>): boolean { throw new Error("Unexpected refusal"); }

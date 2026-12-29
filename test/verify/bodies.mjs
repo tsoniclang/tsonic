@@ -119,8 +119,6 @@ function operationHandlers(client, draft, known, body, block) {
             client.protect(draft, first, handler, last);
         },
         outside: row => { passInputs(client, draft, row.inputs); client.callExternal(draft, row.to ?? null, row.external); },
-        lock: row => { passInputs(client, draft, row.inputs); client.callBuiltIn(draft, row.to, true); },
-        share: row => { passInputs(client, draft, row.inputs); client.callBuiltIn(draft, row.to, false); },
         unpack: row => { for (const part of row.parts) client.part(draft, part); client.unpack(draft, row.from); },
         divide: row => {
             for (const [position, slot] of row.named) client.named(draft, position, slot);

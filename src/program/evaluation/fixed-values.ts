@@ -1,7 +1,7 @@
 // The value of an exported constant is part of the form of a module.
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant,
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant,
     ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { ExternalId, InstanceId } from "../../core/storage/key.js";
 import { InstanceKey } from "../../core/storage/key.js";
@@ -61,7 +61,6 @@ class FixedValues {
             return is<ScalarConstant>(right) && left.value.kind.same(right.value.kind) && left.value.bits.same(right.value.bits);
         }
         if (is<TextConstant>(left)) return is<TextConstant>(right) && left.value === right.value;
-        if (is<PatternConstant>(left)) return is<PatternConstant>(right) && left.value.same(right.value);
         if (is<AbsentConstant>(left)) return is<AbsentConstant>(right);
         if (is<CallableConstant>(left)) return is<CallableConstant>(right) && sameTarget(left.target, right.target);
         if (is<TypeKeyConstant>(left)) return is<TypeKeyConstant>(right) && left.subject.same(right.subject);

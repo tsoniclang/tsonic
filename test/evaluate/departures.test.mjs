@@ -224,23 +224,3 @@ test("a result that was stored is released if a release fails after the return",
         }), region === "protected" ? [1, 2, 3, -1] : [1, 2, -1], region);
     }
 });
-
-test("replacing a map entry installs its new value even when releasing the old value fails", () => {
-    const { program, log, broken } = withFailure();
-    const map = program.map(program.int32, broken);
-    assert.deepEqual(log.events((code, at) => {
-        const items = code.local(map);
-        code.write([items], code.builtIn("map", map, [], code.temporary(map)));
-        const put = (key, value) => code.builtIn("put", map, [
-            code.loan([items], map), { constant: program.number(key) }, log.make(code, at, value, broken),
-        ]);
-        const clear = () => code.builtIn("clear", map, [code.loan([items], map)]);
-        put(1, 10);
-        put(2, 20);
-        code.protect(() => put(1, 11), () => log.note(code, at, -1));
-        code.protect(clear, () => log.note(code, at, -2));
-        code.protect(clear, () => log.note(code, at, -3));
-        log.note(code, at, 99);
-        code.facts({});
-    }), [10, -1, 20, 11, -2, 99]);
-});

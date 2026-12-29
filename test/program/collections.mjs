@@ -16,16 +16,15 @@ function collectionFacts(check, accepted) {
 }
 
 function collectionLiteralTests(facts) {
-    const { run, diagnostics } = facts;
+    const { run, diagnostics, ok } = facts;
 
-    test("array literals and index factories use their own literal domains, and a bare name is rejected", () => {
+    test("array literals and subscripts use their literal domains and Index is an ordinary class", () => {
         const use = expression => "export function f():void{" + expression + ";}";
-        for (const expression of ["const a:uint32[1]=[-1]", "Index.from<2>(-1)"]) {
+        for (const expression of ["const a:uint32[1]=[-1]", "const a:int32[1]=[0];a[-1]"]) {
             assert.deepEqual(diagnostics(use(expression)), [["NUM01", "-1"]]);
         }
-        assert.deepEqual(diagnostics(use("new Index<4>(2)")), [["CALL05", "Index"]]);
-        assert.deepEqual(diagnostics(use("Index<4>(2)")), [["BODY05", "Index"], ["SIG03", "<4>"]]);
-        assert.deepEqual(diagnostics(use("const name=Index")), [["BODY05", "Index"]]);
+        ok("class Index { static from(): int32 { return 7; } } export function run(): int32 { return Index.from(); }");
+        assert.deepEqual(diagnostics(use("const name=Index")), [["BIND04", "Index"]]);
     });
 
     test("a choice diagnostic keeps the grouping on each original operand", () => {
@@ -80,10 +79,10 @@ function collectionFlowTests(facts) {
 function collectionArrayTests(facts) {
     const { ok, codes, inArray } = facts;
 
-    test("array extents, element modes and proved indices have distinct diagnostics", () => {
+    test("array extents, element modes and subscript types have distinct diagnostics", () => {
         ok(inArray("let empty=new int32[0]();let flags=new boolean[2]();"));
         ok(inArray(row + "pair(r[0],r[1]);"));
-        ok(inArray(row + "const k=Index.from<2>(i);if(k!==null)r[k]=3;"));
+        ok(inArray(row + "const k:uint32=i;r[k]=3;"));
         for (const [body, code] of [
             ["let a:int32[2]=[4];", "CALL02"],
             ["let a=new int32[2](4,5);", "CALL02"],
@@ -93,7 +92,7 @@ function collectionArrayTests(facts) {
             ["let a:int32[0]=[];a[0];", "INDEX01"],
             [row + "const k:uint32=2;r[k];", "INDEX01"],
             [row + "let k=1;r[k];", "INDEX02"],
-            [row + "const k=Index.from<3>(i);if(k!==null)r[k];", "INDEX02"],
+            [row + "const k:{at:uint32}={at:i};r[k];", "INDEX02"],
             [row + "pair(r[0],r[0]);", "ACCESS03"],
             [row + "pair(r[0],r[i]);", "ACCESS03"],
             [row + "move(r[0]);", "MOVE01"],

@@ -2,7 +2,7 @@ import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
     opMultiply, opNegate, opPower, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, type NumericOperator } from "../../syntax/tokens/operators.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
-import { Error, is, type ImplicitlyCopyable } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
 import { signedInteger } from "./numbers.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../../platform/vocabulary.js";
@@ -25,14 +25,10 @@ export const faultZeroDivisor = new Fault("ZeroDivisor", "Division by zero");
 export const faultShiftRange = new Fault("ShiftRange", "The shift count is out of range");
 export const faultConversionRange = new Fault("ConversionRange", "The value does not fit the type");
 export const faultBounds = new Fault("Bounds", "The index is out of range");
-export const faultKey = new Fault("Key", "The key is not in the map");
-export const faultForeign = new Fault("Foreign", "The position belongs to another text");
 export const faultOrder = new Fault("Order", "The end is before the start");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock or asks a match, so only a backend uses these two.
-export const faultReentry = new Fault("LockReentry", "The lock is already held");
-export const faultGroup = new Fault("Group", "The pattern has no such group");
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
@@ -130,14 +126,7 @@ export const compareIdentity = new PlainSubject("identity");
 // The proved equality primitive of a described external value.
 export const compareExternal = new PlainSubject("external value");
 
-// The order of two places in equal texts. It fails if the texts are different.
-export const comparePosition = new PlainSubject("position");
-
 export type CompareSubject = NumericDomain | PlainSubject;
-
-export function positions(subject: CompareSubject): boolean {
-    return is<PlainSubject>(subject) && subject.same(comparePosition);
-}
 
 // The operator of an order. Equality has none.
 export function orderOf(relation: Relation): NumericOperator {

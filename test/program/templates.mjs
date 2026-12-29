@@ -92,6 +92,7 @@ function templateClassTests(client, check, accepted) {
 function templateStaticArgumentTests(client, check, accepted) {
     test("a generic fixed index is checked against each concrete extent at the source index", () => {
         const source = (length) => `
+            import { comptime } from "lang:comptime";
             function first<N extends comptime<uint32>>(a: int32[N]): int32 { return a[0]; }
             export function run(a: int32[${length}]): int32 { return first<${length}>(a); }
         `;
@@ -156,13 +157,16 @@ function templateOwnershipTests(check, accepted) {
 
     test("a local dimension has one meaning in annotations, calls, constructors and factories", () => {
         const files = { "entry.ts": `
-            class Tag<N extends comptime<uint32>> {}
+            import { comptime } from "lang:comptime";
+            class Tag<N extends comptime<uint32>> {
+                static from<M extends comptime<uint32>>(): Tag<M> { return new Tag<M>(); }
+            }
             function size<N extends comptime<uint32>>(): uint32 { return N; }
             export function run(flag: boolean): uint32 {
                 const n: uint32 = 1 + 1;
                 if (flag) { new Tag<n>(); }
                 const a: int32[n] = [1, 2];
-                const b: Index<n> | null = Index.from<n>(1);
+                const b: Tag<n> = Tag.from<n>();
                 return size<n>();
             }
         ` };
@@ -210,6 +214,7 @@ function templateArithmeticTests(check, accepted) {
 
     test("an index computed from a static operand is checked at the original subscript", () => {
         const source = (n) => `
+            import { comptime } from "lang:comptime";
             function last<N extends comptime<uint32>>(a: int32[N]): int32 { return a[N - 1]; }
             export function run(a: int32[${n}]): int32 { return last<${n}>(a); }
         `;
@@ -225,6 +230,7 @@ function templateArithmeticTests(check, accepted) {
 function templateOpenBooleanTests(check, accepted) {
     test("open Boolean evidence keeps both edges and a closed index checks its actual value", () => {
         const files = (index) => ({ "entry.ts": `
+            import { comptime } from "lang:comptime";
             function get<B extends comptime<boolean>, N extends comptime<uint32>>(a: int32[4]): int32 {
                 return B ? a[N] : 0;
             }
@@ -240,6 +246,7 @@ function templateOpenBooleanTests(check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start)]),
             [["INDEX01", text.indexOf("N]"), [text.indexOf("a[N]"), text.indexOf("get<true")]]]);
         const open = check({ "entry.ts": `
+            import { comptime } from "lang:comptime";
             function choose<B extends comptime<boolean>>(): int32 {
                 let n: int32;
                 if (B) n = 42;
