@@ -107,13 +107,9 @@ export function foreign(
     if (conversion === null) {
         return new Refusal("RUST_LINK", "Malformed native field conversion", site);
     }
-    const converted = convert(
-        tree,
-        forms,
-        raw,
-        conversion,
-        new Side(idResult, payload, false, true, link.waits ? null : close),
-    );
+    let output = new Side(idResult, payload, false, true, link.waits ? null : close);
+    output.requiredAddress = condition !== null;
+    const converted = convert(tree, forms, raw, conversion, output);
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     }
@@ -320,8 +316,11 @@ function argumentsOf(
             continue;
         }
         if (links.conversion(link, i) === "worker") {
-            worker = forms.layout.arrow(program, input.type);
-            tree.usage.invoke(arrowPath(input.type));
+            const form = forms.layout.arrow(program, input.type);
+            worker = form;
+            if (!form.mixed) {
+                tree.usage.invoke(arrowPath(input.type));
+            }
             argumentsList.append(variable);
             continue;
         }
