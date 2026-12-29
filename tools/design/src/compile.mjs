@@ -145,7 +145,9 @@ function inputs(components, environment) {
             for (const { request } of syntax(unit).paths) {
                 requests.add(request);
                 const sibling = platformSibling(name, file, request, path => design.parsed.has(path));
-                if (sibling && platformFiles?.has(sibling)) siblings.set(modulePath(file, request), sibling);
+                if (sibling && platformFiles?.has(sibling)) {
+                    siblings.set(modulePath(file, request), sibling);
+                }
             }
         }
         for (const [path, sibling] of siblings) {
