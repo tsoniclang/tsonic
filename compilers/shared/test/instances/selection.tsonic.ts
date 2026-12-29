@@ -11,12 +11,19 @@ import {
     Branch,
     Evaluate,
     Handler,
+    PatternCheck,
     Protected,
+    Store,
+    StoreCondition,
     Sequence,
     type StatementKind,
 } from "../../src/core/bodies/statements.js";
 import {
+    Activate,
     BodyStamps,
+    Check,
+    Install,
+    SelectPlace,
     Complete,
     Enter,
     Observe,
@@ -25,10 +32,10 @@ import {
     StatementRef,
 } from "../../src/core/bodies/structure.js";
 import { Ways } from "../../src/core/bodies/ways.js";
-import { Copy } from "../../src/core/operations/transfer.js";
+import { Copy, Write } from "../../src/core/operations/transfer.js";
 import type { Target } from "../../src/core/operations/call.js";
 import { SlotName } from "../../src/core/storage/slot.js";
-import type { Test } from "../../src/core/operations/compute.js";
+import { below, Bound, type Test } from "../../src/core/operations/compute.js";
 import { Choose, Handler as Catch, Finalizer, Protect } from "../../src/core/operations/control.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import { Block } from "../../src/core/storage/block.js";
@@ -40,6 +47,7 @@ import { Counter } from "../../src/diagnostics/counter.js";
 import { budgetWork } from "../../src/diagnostics/dimensions.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import { active } from "../../src/instances/active.js";
+import { allOf, Kept } from "../../src/instances/kept.js";
 import { tidy } from "../../src/instances/tidy.js";
 import { Uses } from "../../src/instances/uses.js";
 import { Code, Part, References, select } from "../../src/instances/part.js";
@@ -405,4 +413,111 @@ export function labelSelection(guard: boolean, effect: boolean, answer: boolean)
     const leaf = rowAt(tree.expressions, kind.result.expression.position);
     const literal: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = leaf.kind;
     return is<Literal>(literal) && literal.constant.position === fallback.position;
+}
+
+function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean): Code {
+    let builder = new Builder(stamps.next());
+    const type = new Id<TypeRow>(0);
+    const input = builder.input(type, ownedPassing, new SlotName("target", at()));
+    const place = builder.place(input);
+    const binding = builder.binding(input);
+    const scope = builder.scopeRef(builder.root);
+    const root = builder.statement(at());
+    const start = builder.point(new Enter());
+    let operations = new IdList<OperationRow>();
+    const bound = builder.statement(at());
+    const limit = builder.expression(at(), type);
+    const observation = builder.point(new Observe());
+    const count = new Id<Constant>(0);
+    builder.endExpression(limit, new Literal(count));
+    const check = builder.point(new Check());
+    builder.append(operations, at(), new Bound(new Id<Constant>(1), count, below, true, false), check);
+    builder.endStatement(bound, new PatternCheck<Child>(new Child(limit, ownedPassing, observation, null), 2, check));
+    const store = builder.statement(at());
+    const target = builder.expression(at(), type);
+    const selection = builder.point(new SelectPlace());
+    builder.endExpression(target, new Read(binding));
+    const old = builder.point(new Observe());
+    const decision = builder.point(new TestPoint());
+    const condition = new StoreCondition(old, presence, decision, when);
+    const right = builder.expression(at(), type);
+    const take = builder.point(new Observe());
+    const value = new Id<Constant>(2);
+    builder.endExpression(right, new Literal(value));
+    const replace = builder.point(new Activate());
+    const install = builder.point(new Install());
+    let nested = new IdList<OperationRow>();
+    builder.append(nested, at(), new Write(place, value, null), install);
+    const written = builder.rows.block(nested);
+    const empty = new Block(0, 0);
+    builder.append(operations, at(), new Choose(place, when ? written : empty, when ? empty : written), decision);
+    const selected = new Child(target, ownedPassing, selection, null);
+    const replacement = new Child(right, ownedPassing, take, null);
+    builder.endStatement(store, new Store<Child>(selected, replacement, replace, install, condition));
+    let children = createList<StatementRef>();
+    appendRow(children, bound);
+    appendRow(children, store);
+    const end = builder.point(new Complete());
+    builder.endStatement(root, new Sequence(scope, move(children), start, end));
+    const block = builder.rows.block(operations);
+    return new Code(move(builder).finish(block, null), new Ways());
+}
+
+function recorded(code: Code, when: boolean, answer: boolean | null): Kept {
+    if (answer === null) {
+        return allOf(code.body);
+    }
+    let kept = new Kept(code.body.rows.operations.count());
+    kept.keep(new Id<OperationRow>(0), 0);
+    kept.choose(new Id<OperationRow>(2), 0, answer);
+    if (answer === when) {
+        kept.keep(new Id<OperationRow>(1), 0);
+    }
+    return move(kept);
+}
+
+export function conditionalStore(presence: boolean, when: boolean, answer: boolean | null): boolean {
+    let stamps = new BodyStamps();
+    const code = guardedStore(stamps, presence, when);
+    const kept = recorded(code, when, answer);
+    const uses = new Uses(code.body, kept);
+    const body = tidy(code.body, kept, uses, stamps);
+    const tree = body.structure();
+    const bound: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
+    if (
+        !is<PatternCheck<Child>>(bound) ||
+        bound.index !== 2 ||
+        bound.limit.expression.position !== 0 ||
+        !is<Check>(rowAt(rowAt(tree.statements, 1).site.phases, bound.check.phase))
+    ) {
+        return false;
+    }
+    const store: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 2).kind;
+    if (answer !== null && answer !== when) {
+        return (
+            is<Evaluate<Child>>(store) &&
+            store.value.expression.position === 1 &&
+            rowCount(tree.expressions) === 2 &&
+            rowCount(tree.links) === 1
+        );
+    }
+    if (!is<Store<Child>>(store) || store.place.expression.position !== 1 || store.value.expression.position !== 2) {
+        return false;
+    }
+    const test = store.condition;
+    if (answer !== null) {
+        return test === null && rowCount(tree.links) === 2;
+    }
+    const statement = rowAt(tree.statements, 2);
+    return (
+        test !== null &&
+        test.when === when &&
+        test.presence === presence &&
+        is<Observe>(rowAt(statement.site.phases, test.old.phase)) &&
+        is<TestPoint>(rowAt(statement.site.phases, test.decision.phase)) &&
+        test.old.phase < test.decision.phase &&
+        test.decision.phase < store.replace.phase &&
+        store.replace.phase < store.install.phase &&
+        rowCount(tree.links) === 3
+    );
 }

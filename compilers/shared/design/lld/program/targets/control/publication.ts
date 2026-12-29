@@ -6,6 +6,8 @@
 import { design } from "../../../design.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { ReadyTasks } from "../selection/ready.js";
+import type { Suppliers } from "../selection/suppliers.js";
+import type { TaskFields } from "../selection/task-fields.js";
 import type { SelectionIssue } from "../selection/facts.js";
 import type { Invocation, SelectedBody } from "./bodies.js";
 import type { Observations } from "./observations.js";
@@ -28,7 +30,7 @@ import type { Observations } from "./observations.js";
  * A direct await needs no separate root. Keeping the result pending across
  * another await does. Do not infer retention from adjacency or task type.
  */
-export function invocation(view: Observations, expression: ExpressionRef): Invocation | null {
+export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
     design();
 }
 
@@ -71,6 +73,11 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * nested reference before ownership passes to SelectedBody. Locate a mismatch
  * at its demand and related failing site. Return no partially populated rows.
  */
-export function publishBody(view: Observations, ready: ReadyTasks): SelectedBody | SelectionIssue {
+export function publishBody(
+    view: Observations,
+    ready: ReadyTasks,
+    suppliers: Suppliers,
+    fields: TaskFields,
+): SelectedBody | SelectionIssue {
     design();
 }
