@@ -2,6 +2,7 @@ import { length16 } from "../platform/text.js";
 import { Id } from "../base/identity/id.js";
 import type { Node } from "../syntax/nodes/node.js";
 import type { Lexeme } from "../syntax/tokens/scan.js";
+import type { Types } from "../types/formation/formation.js";
 import type { Inspection } from "../project/check.js";
 import type { Check } from "./check.js";
 import type { Units } from "../base/text/units.js";
@@ -12,17 +13,22 @@ import { move, type borrow, type uint32, type owned } from "../platform/core.js"
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 
 export class InspectionView {
-    readonly source: Inspection;
+    readonly accepted: boolean;
+    source: Inspection;
     readonly check: Check | null;
     offsets: List<Units>;
 
     constructor(source: owned<Inspection>, check: owned<Check | null>) {
         const syntax = source.syntax();
-        this.offsets = syntax === null ? createList<Units>() : syntax.offsets();
+        const pending = check !== null && check.program !== null;
+        this.offsets = syntax === null || pending ? createList<Units>() : syntax.offsets();
+        this.accepted = check === null && source.evidence.types !== null;
         this.source = move(source);
         this.check = move(check);
     }
 }
+
+export type { Types };
 
 export class FileRow {
     readonly instance: string;

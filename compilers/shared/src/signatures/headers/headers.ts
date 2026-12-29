@@ -78,6 +78,7 @@ import { inferable, inferred, inferredSignature, outcome, ReturnSource } from ".
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { Applications } from "../contracts/applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "../types/capabilities.js";
+import { Substitutions } from "../../types/relations/substitution.js";
 import { SignatureFormation } from "../types/annotations.js";
 
 const wholeArray =
@@ -102,9 +103,11 @@ function checkRest(syntax: Syntax, definition: NodeId, types: Types, input: Inpu
 }
 
 export class InspectedHeaders {
+    substitutions: Substitutions | null;
     rows: Declarations | null;
 
     constructor() {
+        this.substitutions = null;
         this.rows = null;
     }
 }
@@ -793,6 +796,10 @@ export class HeaderTasks {
             const declarations = move(this.rows);
             this.rows = move(replacement);
             inspected.rows = move(declarations);
+            const fresh = new Substitutions(null);
+            const projections = move(this.signatures.substitutions);
+            this.signatures.substitutions = move(fresh);
+            inspected.substitutions = move(projections);
         }
         const empty = new Types();
         const table = move(this.table);

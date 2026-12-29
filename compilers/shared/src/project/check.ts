@@ -1,3 +1,4 @@
+import type { ProjectLimits } from "../source/limits.js";
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
 import { type InputCause, InputIssue, ItemLabel } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
@@ -23,11 +24,13 @@ import { Places } from "./places.js";
 import type { Progress, SourceProject } from "./project.js";
 
 export class Inspection {
+    queryLimits: ProjectLimits | null;
     parsed: Syntax | null;
     bound: Bindings | null;
     evidence: Evidence;
 
     constructor() {
+        this.queryLimits = null;
         this.parsed = null;
         this.bound = null;
         this.evidence = new Evidence();
@@ -89,6 +92,7 @@ export function inspectSource(project: mut<SourceProject>, inspection: mut<Inspe
 }
 
 function checkProgress(progress: owned<Progress>, input: ProjectInput, inspection: mut<Inspection>): Outcome {
+    inspection.queryLimits = progress.queryLimits;
     const problems = move(progress.problems);
     progress.problems = null;
     let reports = move(progress.reports);
