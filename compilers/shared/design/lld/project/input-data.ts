@@ -187,6 +187,10 @@ export class ProjectInput {
         design();
     }
 
+    nativeSlots(this: mut<ProjectInput>, slots: NativeSlots | null): void {
+        design();
+    }
+
     nativeEnding(this: mut<ProjectInput>, extension: string): void {
         design();
     }
