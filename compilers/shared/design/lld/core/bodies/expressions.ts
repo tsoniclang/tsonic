@@ -16,8 +16,10 @@ import type { BindingRef, Point } from "./structure.js";
 export class Literal implements ImplicitlyCopyable {
     /** [lld] Identity in the program's constant table. */
     readonly constant: ConstantId;
+    /** [lld] Write of a materialized constant. Null for a direct literal. */
+    readonly install: Point | null;
 
-    constructor(constant: ConstantId) {
+    constructor(constant: ConstantId, install: Point | null) {
         design();
     }
 }
@@ -385,8 +387,10 @@ export class FunctionValue<U> {
     readonly functionId: BodyId | ExternalId;
     /** [lld] Capture uses in acquisition order. */
     readonly captures: List<U>;
+    /** [lld] Creation of the function value even when there are no captures. */
+    readonly complete: Point;
 
-    constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>) {
+    constructor(functionId: BodyId | ExternalId, captures: owned<List<U>>, complete: Point) {
         design();
     }
 }

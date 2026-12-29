@@ -6,6 +6,9 @@
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.
  * Written array elements are individual inputs of Construct.
+ * Preserve the write returned by stored as Literal.install. A direct
+ * constant has no staging write. Keep Closed.handoff as FunctionValue.complete
+ * for every closure, including one that captures nothing.
  * For a numeric or interface Cast take the input at the Convert returned
  * with the result. For a direct computation take its inputs together at
  * the operation and use that same point for Scalar.compute. An open

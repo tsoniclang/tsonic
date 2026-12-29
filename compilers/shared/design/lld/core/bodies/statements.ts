@@ -326,6 +326,14 @@ export class Arm<U> {
      * Exclude the subject, guard, destination and other arms.
      */
     readonly labelPoints: List<Point> | null;
+    /** [lld]
+     * Separate joint Test of the key results, if present. A hit skips later
+     * keys. Before this test, complete the reached key decisions from
+     * innermost to outermost. This test or a direct key selects the guard
+     * and body or the remaining arms. Complete each enclosing decision
+     * only if its chosen path rejoins normally. A default has no test.
+     */
+    readonly decision: Point | null;
     /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
     /** [lld] Shared destination of the matching labels. */
@@ -337,6 +345,7 @@ export class Arm<U> {
         body: StatementRef,
         constants: owned<List<ConstantId> | null>,
         labelPoints: owned<List<Point> | null>,
+        decision: Point | null,
     ) {
         design();
     }
@@ -599,8 +608,10 @@ export class ReturnValue<U> {
     readonly value: origins<U | null, value>;
     /** [lld] Departure after evaluating and installing the result, including a bare return. */
     readonly leave: Point;
+    /** [lld] Write of the held return value before leaving. Null when no result was staged. */
+    readonly install: Point | null;
 
-    constructor(value: owned<U | null>, leave: Point) {
+    constructor(value: owned<U | null>, leave: Point, install: Point | null) {
         design();
     }
 }
