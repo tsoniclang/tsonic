@@ -850,3 +850,53 @@ test("a pending result becomes live before entering finally and ends once on dis
         [3, 1, "failed"],
     );
 });
+
+test("a discarded pop ends its result before the next statement", async () => {
+    const { api, seen } = await host(`
+        export function pop(): void {
+            let files: File[] = [new File(1), new File(2)];
+            files.pop();
+            record(9);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.pop()),
+        [2, 9, 1],
+    );
+});
+
+test("the outer finalizer displaces the return resumed by the inner finalizer", async () => {
+    const { api, seen } = await host(`
+        function choose(early: boolean) {
+            try {
+                try { if (early) return new File(1); }
+                finally { record(5); }
+                return new File(2);
+            } finally { record(6); return; }
+        }
+        export function run(early: boolean): void { choose(early); }
+    `);
+    assert.deepEqual(
+        seen(() => api.run(true)),
+        [5, 6, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.run(false)),
+        [5, 6, 2],
+    );
+});
+
+test("a saved return and its pending payload share one home across await", async () => {
+    const { api, trace } = await host(`
+        async function later(): Task<void> { record(1); }
+        export async function read(n: int32): Task<int32> {
+            try {
+                if (n === 0) throw new Error("zero");
+                return n;
+            } finally { await later(); }
+        }
+    `);
+    assert.equal(await api.read(7), 7);
+    await assert.rejects(async () => api.read(0), /zero/);
+    assert.deepEqual(trace, [1, 1]);
+});

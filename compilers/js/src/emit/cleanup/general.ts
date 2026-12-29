@@ -76,7 +76,11 @@ export function writeGeneral(
 
 function installOnBoth(frame: Frame, source: Source, step: Action, failure: Departure, owner: EntryKey): boolean {
     const successor = step.success;
-    if (successor === null || dispatch(source, failure) !== null || !soleInstall(source.cleanup, successor, owner)) {
+    if (
+        successor === null ||
+        dispatch(source, failure.arrival) !== null ||
+        !soleInstall(source.cleanup, successor, owner)
+    ) {
         return false;
     }
     const first = source.cleanup.first(failure.entry);

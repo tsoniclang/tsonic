@@ -12,7 +12,7 @@ import {
     OrderedStart,
     StepRef,
 } from "@program/targets/control/cleanup";
-import { Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import { type Arrival, type Event, Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Caught, Protect, Raise } from "../../tree/statement.js";
@@ -110,12 +110,24 @@ export function enterCleanup(
         key = entry.success;
     }
     if (is<Departure>(start)) {
-        const to = dispatch(source, start);
-        if (to !== null) {
-            const selector = frame.selector(to.body);
-            const context = integer(frame.link.tree, to.context);
-            frame.setPending(selector, context);
-        }
+        selectArrival(frame, source, start.arrival);
+    }
+}
+
+function selectArrival(frame: mut<Frame>, source: Source, arrival: Arrival): void {
+    const to = dispatch(source, arrival);
+    if (to !== null) {
+        const selector = frame.selector(to.body);
+        const context = integer(frame.link.tree, to.context);
+        frame.setPending(selector, context);
+    }
+}
+
+export function resumeWaiting(frame: mut<Frame>, source: Source, end: Event): void {
+    const exits = outcomesAt(end, frame, source);
+    const path: borrow<Outcome | null> = exits.completed;
+    if (is<Path>(path) && rowCount(path.transfer.continuation) !== 0) {
+        selectArrival(frame, source, rowAt(path.transfer.continuation, 0));
     }
 }
 

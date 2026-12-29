@@ -3,14 +3,24 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindNever } from "@types/domains/domains";
 import { widen, widensByArm } from "../values/union.js";
 import { IdList } from "@base/identity/list";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, Leave } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import type { Expression } from "../../tree/expression.js";
 import { integer, list } from "../frame/expression.js";
 import { cell } from "../../layout/loans/forms.js";
-import { declare } from "../frame/bindings.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
+import { declare, storePending } from "../frame/bindings.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
-import { CopyValue, Deref, Lend, type Location, SelectOnly, type Use } from "@program/targets/control/events";
+import {
+    Path,
+    type Outcome,
+    CopyValue,
+    Deref,
+    Lend,
+    type Location,
+    SelectOnly,
+    type Use,
+} from "@program/targets/control/events";
 import {
     ArrayShape,
     FunctionShape,
@@ -124,9 +134,27 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     if (home.mode.owned()) {
         ready = represented(frame, source, source.body.expression(use.expression).type, home.type, ready);
     }
-    declare(frame, source, id, ready);
+    if (pendingOperand(frame, source, use, id)) {
+        storePending(frame, source, id, ready);
+    } else {
+        declare(frame, source, id, ready);
+    }
     if (boxed) {
         return new Stored(frame.homes.value(id), null);
     }
     return new Stored(frame.homes.base(id), value.key === null ? null : slot);
+}
+
+function pendingOperand(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
+    const handoff = eventAt(source.body, use.handoff);
+    if (!handoff.reachable || !is<Leave>(handoff.phase)) {
+        return false;
+    }
+    const exits = outcomesAt(handoff, frame, source);
+    const left: borrow<Outcome | null> = exits.left;
+    if (!is<Path>(left)) {
+        return false;
+    }
+    const payload = left.transfer.pending.payload;
+    return payload !== null && payload.position === id.position;
 }

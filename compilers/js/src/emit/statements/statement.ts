@@ -68,7 +68,7 @@ import {
     Switch,
     Variable,
 } from "../../tree/statement.js";
-import { complete, onExit, protectedWork, quiet } from "../cleanup/entries.js";
+import { complete, resumeWaiting, onExit, protectedWork, quiet } from "../cleanup/entries.js";
 import {
     bounds,
     decision,
@@ -79,7 +79,7 @@ import {
     writeValue,
 } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
-import { binding, declare } from "../frame/bindings.js";
+import { binding, declare, storePending } from "../frame/bindings.js";
 import { contexts, eventAt, finalizerEntry, outcomesAt } from "../frame/events.js";
 import {
     binary,
@@ -131,7 +131,9 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         }
     }
     const end = eventAt(source.body, node.fallthrough);
-    if (end.reachable && !end.resumesWaiting) {
+    if (end.reachable && end.resumesWaiting) {
+        resumeWaiting(frame, source, end);
+    } else if (end.reachable) {
         const exits = outcomesAt(end, frame, source);
         onExit(frame, source, exits.completed);
         onExit(frame, source, exits.left);
@@ -522,13 +524,13 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         const write = frame.link.tree.addExpression(new Assign(dest, key));
         frame.effect(write);
     }
-    const returned = exitingValue(frame, source, id, result);
+    const returned = exitingValue(frame, source, id, result, value.save);
     frame.statement(new Return(returned));
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const error = writeUse(frame, source, node.error);
-    const held = exitingValue(frame, source, id, error);
+    const held = exitingValue(frame, source, id, error, node.error.save);
     frame.statement(new Raise(held));
 }
 
@@ -658,7 +660,13 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     return frame.link.tree.block(items);
 }
 
-function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
+function exitingValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    result: Stored,
+    saved: BindingRef | null,
+): ExpressionId {
     frame.enter();
     const payload = leave(frame, source, id);
     const cleanup = frame.leave();
@@ -669,20 +677,10 @@ function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, resul
     if (payload === null) {
         returned = frame.keep(result.value, "result");
     } else {
-        let value = result.value;
-        if (cell(source.program.types, source.body.binding(payload))) {
-            let items = new IdList<Expression>();
-            items.append(value);
-            value = list(frame.link.tree, items);
+        if (saved === null || saved.position !== payload.position) {
+            storePending(frame, source, payload, result);
         }
-        const binding = frame.homes.name(payload);
-        frame.setPending(binding, value);
-        const key = result.key;
-        if (key !== null) {
-            const companion = frame.homes.keyName(payload);
-            frame.setPending(companion, key);
-        }
-        returned = key === null ? frame.homes.value(payload) : frame.homes.base(payload);
+        returned = result.key === null ? frame.homes.value(payload) : frame.homes.base(payload);
     }
     for (let i: uint32 = 0; i < cleanup.count(); i += 1) {
         frame.include(cleanup.at(i));

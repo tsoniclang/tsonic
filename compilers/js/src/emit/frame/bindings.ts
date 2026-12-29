@@ -197,3 +197,19 @@ export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input
         frame.statement(local.mutable ? new Variable(second, given) : new Constant(second, given));
     }
 }
+
+export function storePending(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored): void {
+    let value = input.value;
+    if (cell(source.program.types, source.body.binding(id))) {
+        let items = new IdList<Expression>();
+        items.append(value);
+        value = list(frame.link.tree, items);
+    }
+    const binding = frame.homes.name(id);
+    frame.setPending(binding, value);
+    const key = input.key;
+    if (key !== null) {
+        const companion = frame.homes.keyName(id);
+        frame.setPending(companion, key);
+    }
+}

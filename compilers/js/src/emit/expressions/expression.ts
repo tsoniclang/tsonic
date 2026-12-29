@@ -135,8 +135,12 @@ export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored
 }
 
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
-    if (source.program.types.kind(source.body.expression(use.expression).type).same(kindNever)) {
-        return value;
+    const row = source.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (source.program.types.kind(row.type).same(kindNever)) {
+        return is<Call<Use, Invocation>>(kind)
+            ? delivery(frame, source, eventAt(source.body, kind.invoke), value)
+            : value;
     }
     const home = use.save;
     const place: borrow<Location | null> = use.place;
@@ -156,6 +160,9 @@ function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored,
     } else {
         const observed = observe(frame, source, use, value, passLocation);
         saved = save(frame, source, use, observed);
+    }
+    if (is<Call<Use, Invocation>>(kind)) {
+        saved = delivery(frame, source, eventAt(source.body, kind.invoke), saved);
     }
     if (quiet(frame, source, use.observe)) {
         return saved;
@@ -599,7 +606,7 @@ export function writeCall(
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = invoke(frame, source, node, args, kernel);
-    return delivery(frame, source, event, value, effect);
+    return protectedOperation(frame, source, event, value, effect);
 }
 
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): Stored {
@@ -660,7 +667,8 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = unary(frame.link.tree, operatorAwait, promise);
-    const result = delivery(frame, source, at, new Stored(value, null), effect);
+    const received = protectedOperation(frame, source, at, new Stored(value, null), effect);
+    const result = delivery(frame, source, at, received);
     frame.enter();
     if (at.reachable) {
         const position = activeCase(frame, source, waiting);
@@ -879,8 +887,8 @@ function protectedOperation(frame: mut<Frame>, source: Source, event: Event, val
     return result;
 }
 
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
-    let result = protectedOperation(frame, source, event, value, effect);
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
+    let result = value;
     if (!event.reachable) {
         return result;
     }

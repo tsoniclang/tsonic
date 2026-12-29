@@ -8,7 +8,7 @@ import {
     type Cleanup,
     NoWork,
 } from "@program/targets/control/cleanup";
-import { type Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
+import { type Arrival, type Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -58,10 +58,9 @@ export function contexts(event: Event): uint32 {
     return is<Outcomes>(rows) ? 1 : rowCount(rows);
 }
 
-export function dispatch(source: Source, departure: Departure): FinalizeAt | null {
-    const to = departure.arrival;
-    if (is<FinalizeAt>(to) && contexts(finalizerEntry(source.body, to.body)) > 1) {
-        return to;
+export function dispatch(source: Source, arrival: Arrival): FinalizeAt | null {
+    if (is<FinalizeAt>(arrival) && contexts(finalizerEntry(source.body, arrival.body)) > 1) {
+        return arrival;
     }
     return null;
 }
@@ -90,7 +89,7 @@ export function silent(source: Source, signal: Outcome | null, limits: Uint32Vec
 }
 
 export function silentTransfer(source: Source, departure: Departure, limits: Uint32Vector | null): boolean {
-    if (dispatch(source, departure) !== null) {
+    if (dispatch(source, departure.arrival) !== null) {
         return false;
     }
     const first = source.cleanup.first(departure.entry);
