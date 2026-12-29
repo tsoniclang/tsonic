@@ -3,8 +3,11 @@
  * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
  */
 
-import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
+import type { Source } from "../frame/source.js";
+import { type ExpressionId } from "../frame/frame.js";
+import { type Guard } from "@program/targets/control/events";
+
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Departure, EntryKey } from "@program/targets/control/events";
@@ -31,5 +34,10 @@ export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departu
 
 /** [lld] Emit one entry join for its named start. Follow NoWork, the selected ordered suffix or a general step, then success or onFailure. */
 export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey): void {
+    design();
+}
+
+/** [lld] Resolve the guard snapshot from the current cleanup entry. */
+export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
     design();
 }

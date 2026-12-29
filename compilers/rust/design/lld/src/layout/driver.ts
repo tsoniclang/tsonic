@@ -10,6 +10,7 @@ import type { ExternalId } from "@core/storage/key";
 import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut, type uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
 import type { Layout } from "./layout.js";
 import { Binding } from "../tree/binding.js";
 import { type Expression } from "../tree/expression.js";
@@ -24,7 +25,7 @@ export function valueExecutor(selection: Selection, type: TypeId): boolean {
     design();
 }
 
-export function externalExecutor(selection: Selection, id: ExternalId): boolean {
+export function externalExecutor(program: Program, id: ExternalId): boolean {
     design();
 }
 

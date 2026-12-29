@@ -340,7 +340,6 @@ export class Group implements ImplicitlyCopyable {
 }
 
 /** [lld] In-place growth for the exact Store authorized by Event.giveTo. Both expressions have already been evaluated. */
-/** [lld] Extend the reserved list by moving or copying the range. */
 export class Grow implements ImplicitlyCopyable {
     readonly target: Id<Expression>;
     readonly suffix: Id<Expression>;
@@ -350,45 +349,13 @@ export class Grow implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] A Rust labelled block with one typed exit value. */
-export class JoinBlock implements ImplicitlyCopyable {
-    /** [lld] Label local to the emitted routine. */
-    readonly label: uint32;
-    /** [lld] Destination for the surviving native value, absent for unit. */
-    readonly target: Id<Binding> | null;
-    /** [lld] All preceding paths to this join. */
-    readonly body: Block;
-    constructor(label: uint32, target: Id<Binding> | null, body: Block) {
-        design();
-    }
-}
-
-/** [lld] Break to an enclosing typed join, optionally moving a pending value. */
-export class JoinExit implements ImplicitlyCopyable {
-    /** [lld] Enclosing label. */
-    readonly label: uint32;
-    /** [lld] Transferred expression, absent for unit. */
-    readonly value: Id<Expression> | null;
-    constructor(label: uint32, value: Id<Expression> | null) {
-        design();
-    }
-}
-
 export const pinTask: uint32 = 2;
 export const pinSequence: uint32 = 3;
 export const pinAsyncSequence: uint32 = 4;
+export const directSequence: uint32 = 5;
 export const runningLocal: uint32 = 6;
 export const runningIndependent: uint32 = 7;
 export const immediateTask: uint32 = 8;
-
-export class Depart implements ImplicitlyCopyable {
-    readonly number: uint32;
-    readonly error: boolean;
-    readonly mode: uint32;
-    constructor(number: uint32, error: boolean, mode: uint32) {
-        design();
-    }
-}
 
 export class PinnedFrame implements ImplicitlyCopyable {
     readonly target: Id<Binding>;
@@ -405,14 +372,13 @@ export type Statement =
     | Bisect
     | IndexGuard
     | PushItem
+    | JoinExit
+    | JoinBlock
     | Match
     | Choice
-    | Depart
     | PinnedFrame
     | Grow
     | ReserveList
-    | JoinBlock
-    | JoinExit
     | Offer
     | Request
     | CatchError
@@ -550,6 +516,30 @@ export class Installed implements ImplicitlyCopyable {
     readonly part: Part;
     readonly value: Id<Expression>;
     constructor(part: Part, value: Id<Expression>) {
+        design();
+    }
+}
+
+/** [lld] A Rust labelled block with one typed exit value. */
+export class JoinBlock implements ImplicitlyCopyable {
+    /** [lld] Label local to the emitted routine. */
+    readonly label: uint32;
+    /** [lld] Destination for the surviving native value, absent for unit. */
+    readonly target: Id<Binding> | null;
+    /** [lld] All preceding paths to this join. */
+    readonly body: Block;
+    constructor(label: uint32, target: Id<Binding> | null, body: Block) {
+        design();
+    }
+}
+
+/** [lld] Break to an enclosing typed join, optionally moving a pending value. */
+export class JoinExit implements ImplicitlyCopyable {
+    /** [lld] Enclosing label. */
+    readonly label: uint32;
+    /** [lld] Transferred expression, absent for unit. */
+    readonly value: Id<Expression> | null;
+    constructor(label: uint32, value: Id<Expression> | null) {
         design();
     }
 }

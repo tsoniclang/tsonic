@@ -4,27 +4,41 @@
  */
 
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
-import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Id } from "@base/identity/id";
 import type { SharedField } from "@core/bodies/expressions";
+import type { Forms } from "../types/typing.js";
+import type { ImplicitlyCopyable, mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
+import { type Expression } from "../../tree/expression.js";
+import type { Tree } from "../../tree/tree.js";
 
 /** [lld] Use the selected layout and Rust variant spelling. */
-export function armPath(frame: mut<Frame>, union: TypeId, arm: TypeId): string {
+export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
     design();
 }
 
 /** [lld] Construct a payload or niche without copying the value. */
-export function pack(frame: mut<Frame>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
     design();
 }
 
 /** [lld] Project each named member under its own native pattern. */
-export function common(frame: mut<Frame>, value: ExpressionId, field: SharedField): ExpressionId {
+export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: SharedField): Id<Expression> | null {
     design();
 }
 
+/** [lld] Carry the native owner, type and projection mode for a union component. */
+export class ArmSource implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly value: Id<Expression>;
+    readonly loan: boolean;
+    readonly write: boolean;
+    constructor(type: TypeId, value: Id<Expression>, loan: boolean, write: boolean) {
+        design();
+    }
+}
+
 /** [lld] Move or lend only the selected payload, preserving the loan interval. */
-export function selectArm(frame: mut<Frame>, value: ExpressionId, arm: TypeId, loan: boolean): ExpressionId {
+export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: TypeId): Id<Expression> | null {
     design();
 }

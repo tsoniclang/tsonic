@@ -3,7 +3,6 @@
  * Excludes: Visiting executable bodies.
  */
 
-import type { mut } from "@platform/core";
 import { design } from "../design.js";
 import { installed } from "@command/package/npm";
 import type { NativeSlots } from "@index";

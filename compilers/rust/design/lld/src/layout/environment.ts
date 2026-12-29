@@ -4,12 +4,14 @@
  */
 
 import { design } from "../../design.js";
-import type { uint32 } from "@platform/core";
-import type { Binding, CallbackSupplier, Signature } from "@program/targets/control/bodies";
+import { PairIndex } from "@base/identity/pair-index";
+import type { ClosureId } from "@core/storage/key";
+
 import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
-import type { ClosureId } from "@core/storage/key";
-import type { PairIndex } from "@base/identity/pair-index";
+import type { Program } from "@program/rows/program";
+
+import { type mut, type uint32 } from "@platform/core";
 
 /** [lld] Generate a private type name for the closed capture record. */
 export function environmentName(id: ClosureId): string {
@@ -17,7 +19,7 @@ export function environmentName(id: ClosureId): string {
 }
 
 /** [lld] Choose a plain Rust item when the selected callable representation permits it. */
-export function functionStorage(selected: Selection, type: TypeId): boolean {
+export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
     design();
 }
 
@@ -25,17 +27,75 @@ export function functionStorage(selected: Selection, type: TypeId): boolean {
 export class Environments {
     /** [lld] Rust enum variants by selected alternative. */
     variants: PairIndex;
+    /** [lld] Record the demanded native arrow representations by supplier type. */
+    suppliers: PairIndex;
     /** [lld] Native borrowed views of the selected environments. */
     views: PairIndex;
-    constructor(selected: Selection) {
+
+    constructor(program: Program, selected: Selection) {
         design();
     }
-    /** [lld] Tie a parameter only to an exposed capture loan. */
-    lifetime(signature: Signature, capture: Binding): boolean {
+
+    /** [lld] Keep the selected callable independent when the native adapter retains its invocation. */
+    retainIndependent(this: mut<Environments>, type: TypeId, invocation: uint32): void {
         design();
     }
-    /** [lld] Choose the wrapper for the supplied call and end obligations. */
-    adapter(supplier: CallbackSupplier, input: uint32): uint32 {
+
+    /** [lld] Report whether this arrow also admits independent calls. */
+    mixed(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Read the calling convention of this selected alternative. */
+    independent(type: TypeId, invocation: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Register the checked worker adapter and its exclusive calling convention. */
+    worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
+        design();
+    }
+
+    /** [lld] Read whether this supplier uses the native worker adapter. */
+    bounded(body: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Record the presence of an exposed capture loan. */
+    scope(this: mut<Environments>, body: uint32, capture: boolean): void {
+        design();
+    }
+    /** [lld] Use the selected Rust lifetime for a capture or parameter. */
+    lifetime(body: uint32, capture: boolean): boolean {
+        design();
+    }
+    /** [lld] Reserve the scoped worker token type. */
+    token(this: mut<Environments>, type: TypeId): void {
+        design();
+    }
+    /** [lld] Check the supplied token type against scoped worker groups. */
+    group(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Select the native end of a transferred environment. */
+    nativeEnd(body: uint32): boolean {
+        design();
+    }
+    /** [lld] Use a stored variant for an environment without a native adapter. */
+    stored(body: uint32): boolean {
+        design();
+    }
+    /** [lld] Use the local form only for an admitted direct environment. */
+    local(body: uint32): boolean {
+        design();
+    }
+    /** [lld] Read the mutable capture requirement of this arrow. */
+    changes(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Read the borrowed capture requirement of this arrow. */
+    borrows(type: TypeId): boolean {
         design();
     }
 }

@@ -12,12 +12,13 @@ import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames } from "./class.js";
 import { type List } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { type mut, type borrow, type owned, type uint32 } from "@platform/core";
+import { type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Environments } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
+import { Releasing } from "@program/targets/releasing";
 import type { RoutineName } from "../tree/routine.js";
 
 export class RoutineNames {
@@ -95,11 +96,9 @@ export class Layout {
     plainArrow(program: Program, type: TypeId): boolean {
         design();
     }
-
     plainMethod(program: Program, key: Id<Requirement>): boolean {
         design();
     }
-
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
@@ -107,6 +106,8 @@ export class Layout {
     arrow(program: Program, type: TypeId): ArrowForm {
         design();
     }
+    /** [lld] Native representation of selected release groups and their effects. */
+    readonly releasing: origins<Releasing, selection>;
 
     constructor(
         program: Program,

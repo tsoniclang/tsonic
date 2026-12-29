@@ -4,8 +4,8 @@
  */
 
 import { design } from "../design.js";
+import { type Assembly } from "@program/rows/program";
 import { Output } from "@command/output/output";
-import { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { Reader } from "../reader/describe";
 import { Selected } from "../src/selection/exports";
@@ -23,7 +23,7 @@ export class Bindings {
     prepare(
         this: mut<Bindings>,
         reader: Reader,
-        program: Program,
+        assembly: mut<Assembly>,
         options: mut<RustOptions>,
         output: mut<Output>,
     ): Selected | null {

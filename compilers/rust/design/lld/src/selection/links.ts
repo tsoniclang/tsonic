@@ -115,7 +115,3 @@ export function pendingKernel(program: Program, selection: Selection): Refusal |
 export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | null> | Refusal {
     design();
 }
-
-export function iteratorSites(rows: List<Link | null>, links: Links, providers: Providers): List<uint32> {
-    design();
-}

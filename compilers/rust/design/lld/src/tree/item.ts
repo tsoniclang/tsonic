@@ -303,10 +303,14 @@ export class TraitEnd implements ImplicitlyCopyable {
     group: uint32 | null;
     readonly releases: boolean;
     readonly fails: boolean;
+    /** [lld] Use a shared release queue for a recursive interface release group. */
+    readonly walk: boolean;
+    /** [lld] Dispatch the concrete member of the same release group. */
+    readonly visit: boolean;
 
     readonly executor: string | null;
     forwards: boolean;
-    constructor(releases: boolean, fails: boolean, executor: string | null) {
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
         design();
     }
 }

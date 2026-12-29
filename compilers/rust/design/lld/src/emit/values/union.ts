@@ -3,14 +3,32 @@
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
-import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { TypeId } from "@types/rows/type-rows";
-import type { mut } from "@platform/core";
-import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { Use } from "@program/targets/control/events";
-import type { TypeTest, Cast } from "@core/bodies/expressions";
+import type { Source } from "../frame/source.js";
+import { type Id } from "@base/identity/id";
+import { type mut } from "@platform/core";
+import { type TypeId } from "@types/rows/type-rows";
+import { type Cast, type TypeTest } from "@core/bodies/expressions";
+import { type Use } from "@program/targets/control/events";
+import { type Tree } from "../../tree/tree.js";
+import { type Expression, VariantPath } from "../../tree/expression.js";
+import { type Frame, type ExpressionId } from "../frame/frame.js";
+import { Forms } from "../types/typing.js";
 
+/** [lld] Build the selected Rust arm tag for the union representation. */
+export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
+    design();
+}
+
+/** [lld] Use the native code representation of a selected failure. */
+export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
+    design();
+}
+
+/** [lld] Use matches! on the selected alternatives without taking ownership of a tested payload. */
+export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
+    design();
+}
 /** [lld] Change the closed representation once at the supplied delivery. */
 export function widen(
     frame: mut<Frame>,
@@ -19,10 +37,5 @@ export function widen(
     value: ExpressionId,
     target: TypeId,
 ): ExpressionId | null {
-    design();
-}
-
-/** [lld] Use matches! on the selected alternatives without taking ownership of a tested payload. */
-export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     design();
 }
