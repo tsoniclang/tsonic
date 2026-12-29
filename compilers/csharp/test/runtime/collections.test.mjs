@@ -8,7 +8,6 @@ const files = [
     "collections/Fixed.cs",
     "collections/Slice.cs",
     "storage/Capacity.cs",
-    "storage/Pending.cs",
 ];
 const header = `using System;
 namespace Tsonic.Runtime;
@@ -29,8 +28,7 @@ struct Value : Items<int>
         if (id % 2 == 1) throw new Fault(id.ToString());
     }
 }
-
-}`;
+`;
 
 const changes = `
 class Probe
@@ -62,14 +60,28 @@ class Probe
         list.Add(1); list.Add(2); list.Add(3); list.Add(4); list.Add(5);
         int head = list.TakeAt(0);
         ListBlock<int,Value> rest = default;
-        rest.Range(in list, 3, uint.MaxValue);
+        rest.Range(ref list, 3, uint.MaxValue);
         try { list.EndRange(1, 3); throw new Exception(); } catch (Fault e) when (e.Message == "3") {}
         list.FinishUnpack();
         try { rest.End(); throw new Exception(); } catch (Fault e) when (e.Message == "5") {}
         try { Value.End(ref head); throw new Exception(); } catch (Fault e) when (e.Message == "1") {}
         if (trace != "V3V2V5V4V1" || list.HasStorage) throw new Exception(trace);
     }
-    static void Main() { Shrink(); BoundsAndUnpack(); }
+    static void Replace()
+    {
+        inspect = () => {};
+        trace = "";
+        list.Add(1);
+        ListBlock<int,Value> next = default;
+        next.Add(2);
+        try { list.Set(next.Take()); throw new Exception("missing failure"); }
+        catch (Fault error) when (error.Message == "1") {}
+        if (next.HasStorage || list.Count() != 1 || list.Element(0) != 2) { throw new Exception("transfer"); }
+        list.End();
+        next.End();
+        if (trace != "V1V2") { throw new Exception(trace); }
+    }
+    static void Main() { Shrink(); BoundsAndUnpack(); Replace(); }
 }`;
 
 test("collection changes publish the specified state before each possibly failing end", () => {
