@@ -314,3 +314,56 @@ export async function emissionCoverage(api) {
     assert.throws(() => handle(api, api.openEmission(body, api.textCleanup(body)), shared), /Foreign emission event/);
     assert.throws(() => api.openEmission(body, plan), /Foreign emission cleanup/);
 }
+
+export async function acknowledgement(api) {
+    const corpus = new URL("../../cases/corpus/", import.meta.url);
+    const expected = new Map([
+        ["Enclose", false],
+        ["Allocate", false],
+        ["Capacity", false],
+        ["Access", true],
+        ["Inspect", true],
+        ["Put", true],
+        ["Slide", true],
+        ["Transfer", true],
+        ["Free", true],
+        ["Take", true],
+        ["End", true],
+    ]);
+    const seen = new Set();
+    for (const group of ["copy", "cursor", "places", "storage"]) {
+        const cases = await readFileOfCases(corpus, "public-contracts/" + group);
+        for (const { name, content } of cases) {
+            if (!content.accepted) {
+                continue;
+            }
+            const result = api.checkSource(build(api, projectOf(content)));
+            assert.ok(result.assembly, name);
+            const selection = api.readingSelection(result.assembly, 0);
+            const actions = new Set();
+            for (const { number, device, proof } of api.readings(result.assembly, selection)) {
+                const body = api.readingBody(selection, number, device);
+                for (const ref of proof.expressions) {
+                    const kind = api.textExpression(body, ref).kind;
+                    if (api.variantExpression(kind) !== "Call") {
+                        continue;
+                    }
+                    const invocation = kind.value.target;
+                    if (api.variantTarget(invocation.target) !== "MachineTarget") {
+                        continue;
+                    }
+                    const op = invocation.target.value.operation;
+                    if (!["Interior", "Storage"].includes(api.variantMachine(op))) {
+                        continue;
+                    }
+                    const action = op.value.action.label;
+                    assert.equal(invocation.acknowledged, expected.get(action), name + " " + action);
+                    actions.add(action);
+                    seen.add(action);
+                }
+            }
+            assert.ok(actions.size > 0, name);
+        }
+    }
+    assert.deepEqual(seen, new Set(expected.keys()));
+}
