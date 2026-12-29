@@ -18,8 +18,12 @@ function rows(items) {
 }
 
 function detached(item) {
-    if (!item || typeof item !== "object") return item;
-    if (Array.isArray(item)) return Object.freeze(item.map(detached));
+    if (!item || typeof item !== "object") {
+        return item;
+    }
+    if (Array.isArray(item)) {
+        return Object.freeze(item.map(detached));
+    }
     return Object.freeze(Object.fromEntries(Object.entries(item).map(([key, entry]) => [key, detached(entry)])));
 }
 
@@ -53,9 +57,13 @@ class Revision {
         Object.freeze(this.result);
     }
     handle(kind, index) {
-        if (index === null) return null;
+        if (index === null) {
+            return null;
+        }
         let group = this.handles.get(kind);
-        if (!group) this.handles.set(kind, (group = new Map()));
+        if (!group) {
+            this.handles.set(kind, (group = new Map()));
+        }
         if (!group.has(index)) {
             const id = identity();
             this.ids.set(id, { kind, index });
@@ -64,7 +72,9 @@ class Revision {
         return group.get(index);
     }
     signature(type, declaration = null) {
-        if (type == null) return null;
+        if (type == null) {
+            return null;
+        }
         const handle = this.handle("signature", declaration === null ? type : type + "/" + declaration);
         const entry = this.ids.get(handle);
         entry.type = type;
@@ -76,21 +86,35 @@ class Revision {
         return Object.freeze({ ...detached(site), file: index < 0 ? null : this.handle("file", index) });
     }
     names() {
-        if (this.bound !== undefined) return this.bound;
+        if (this.bound !== undefined) {
+            return this.bound;
+        }
         const data = engine.inspectionNames(this.raw);
-        if (data === null) return (this.bound = null);
+        if (data === null) {
+            return (this.bound = null);
+        }
         const declared = engine.inspectionDeclarations(this.raw);
         const byNode = new Map(),
             byName = new Map(),
             uses = new Map();
-        for (const d of declared) byName.set(d.name, d);
+        for (const d of declared) {
+            byName.set(d.name, d);
+        }
         for (const use of data) {
             byNode.set(use.node, use);
             const key = use.declaration;
-            if (key === null) continue;
-            if (!byName.has(key)) byName.set(key, { node: key, name: key, parent: null });
-            if (key === use.node) continue;
-            if (!uses.has(key)) uses.set(key, []);
+            if (key === null) {
+                continue;
+            }
+            if (!byName.has(key)) {
+                byName.set(key, { node: key, name: key, parent: null });
+            }
+            if (key === use.node) {
+                continue;
+            }
+            if (!uses.has(key)) {
+                uses.set(key, []);
+            }
             uses.get(key).push(this.handle("name", use.node));
         }
         return (this.bound = { byNode, byName, uses });
@@ -132,12 +156,16 @@ export const fileInfo = read("file", (v, file) => {
     return value(Object.freeze({ ...info, kind: category }));
 });
 export const sourceText = read("file", (v, file, start, end) => {
-    if (!position(start) || !position(end) || start > end || end > v.files[file].length) return invalid;
+    if (!position(start) || !position(end) || start > end || end > v.files[file].length) {
+        return invalid;
+    }
     return value(engine.inspectionText(v.raw, file).slice(start, end));
 });
 export const tokens = read("file", (v, file) => {
     const found = engine.inspectionTokens(v.raw, file);
-    if (found === null) return unavailable("scan");
+    if (found === null) {
+        return unavailable("scan");
+    }
     return value(
         rows(found.map(t => Object.freeze({ kind: t.terminal, lineBefore: t.lineBefore, site: v.site(t.site, file) }))),
     );
@@ -146,7 +174,9 @@ export const rootNode = read("file", (v, file) => value(v.handle("node", v.files
 
 function nodeDetails(v, node) {
     const row = engine.inspectionNode(v.raw, node);
-    if (!row) return null;
+    if (!row) {
+        return null;
+    }
     return Object.freeze({
         kind: row.grammar.production,
         flags: rows([...row.grammar.flags]),
@@ -174,7 +204,9 @@ export const children = read("node", (v, node) => {
 
 export const names = read("node", (v, node) => {
     const bound = v.names();
-    if (bound === null) return unavailable("binding");
+    if (bound === null) {
+        return unavailable("binding");
+    }
     return value(rows(bound.byNode.has(node) ? [v.handle("name", node)] : []));
 });
 export const nameInfo = read("name", (v, node) => {
@@ -189,7 +221,9 @@ export const declaration = read("name", (v, node) =>
 export const declarationInfo = read("declaration", (v, id) => {
     const bound = v.names();
     const d = bound.byName.get(id);
-    if (!d) return unavailable("binding");
+    if (!d) {
+        return unavailable("binding");
+    }
     const info = nodeDetails(v, d.node);
     return value(
         Object.freeze({
@@ -208,14 +242,20 @@ export const references = read("declaration", (v, id) => value(rows([...(v.names
 
 export const contexts = read("node", (v, node) => {
     const answers = engine.inspectionContexts(v.raw, node);
-    if (answers === null) return unavailable("typing");
+    if (answers === null) {
+        return unavailable("typing");
+    }
     const result = [];
     for (const row of answers) {
         const handle = v.handle("context", row.index);
         const context = v.ids.get(handle);
         context.owner = row.owner;
-        if (!context.nodes) context.nodes = new Map();
-        if (!result.includes(handle)) result.push(handle);
+        if (!context.nodes) {
+            context.nodes = new Map();
+        }
+        if (!result.includes(handle)) {
+            result.push(handle);
+        }
         const prior = context.nodes.get(node);
         context.nodes.set(node, { type: row.type, call: row.call ?? prior?.call ?? null });
     }
@@ -227,10 +267,14 @@ export const contextInfo = read("context", (v, index) => {
 });
 function expression(v, node, handle) {
     const context = v.ids.get(handle);
-    if (context?.kind !== "context") return null;
+    if (context?.kind !== "context") {
+        return null;
+    }
     if (!context.nodes.has(node)) {
         const row = engine.inspectionContexts(v.raw, node)?.find(c => c.index === context.index);
-        if (row) context.nodes.set(node, row);
+        if (row) {
+            context.nodes.set(node, row);
+        }
     }
     return context.nodes.get(node);
 }
@@ -240,9 +284,13 @@ export const expressionType = read("node", (v, node, context) => {
 });
 export const callInfo = read("node", (v, node, context) => {
     const row = expression(v, node, context);
-    if (!row) return invalid;
+    if (!row) {
+        return invalid;
+    }
     const call = row.call;
-    if (call === null) return value(null);
+    if (call === null) {
+        return value(null);
+    }
     return value(
         Object.freeze({
             dispatch: call.dispatch,
@@ -256,7 +304,9 @@ export const callInfo = read("node", (v, node, context) => {
 
 export const typeInfo = read("type", (v, id) => {
     const t = engine.inspectionType(v.raw, id);
-    if (!t) return unavailable("typing");
+    if (!t) {
+        return unavailable("typing");
+    }
     return value(
         Object.freeze({
             kind: t.form,
@@ -269,7 +319,9 @@ export const typeInfo = read("type", (v, id) => {
 });
 export const members = read("type", (v, id) => {
     const t = engine.inspectionType(v.raw, id);
-    if (!t) return unavailable("typing");
+    if (!t) {
+        return unavailable("typing");
+    }
     return value(
         rows(
             t.members.map(m => {
@@ -298,7 +350,9 @@ function parameter(v, node) {
 
 export const signatureInfo = read("signature", (v, signature) => {
     const t = engine.inspectionType(v.raw, signature.type);
-    if (!t || t.form !== "signature") return unavailable("typing");
+    if (!t || t.form !== "signature") {
+        return unavailable("typing");
+    }
     const declaration = signature.declaration === null ? null : v.names().byName.get(signature.declaration);
     const inputs = t.parts.map((n, i) => {
         const node = declaration?.inputs?.[i];

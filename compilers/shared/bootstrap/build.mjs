@@ -44,7 +44,9 @@ async function index(staging, entries, target) {
     ]);
     known.set("createInspectionProject", 1);
     const exposed = [...known.keys()];
-    for (const [name, arity] of projections) known.set(name, arity);
+    for (const [name, arity] of projections) {
+        known.set(name, arity);
+    }
     const lines = [];
     for (const { module, name, parameters } of compilerEntries(entries)) {
         if (known.get(name) !== parameters.length) {
