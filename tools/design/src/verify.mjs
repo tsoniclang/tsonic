@@ -13,21 +13,29 @@ export function dependencies(components) {
     const roots = new Set();
     for (const c of components) {
         const { root, folders } = sourceTree(c.source);
-        if (!folders[0] || !["js", "csharp", "mojo", "rust"].includes(c.name)) continue;
+        if (!folders[0] || !["js", "csharp", "mojo", "rust"].includes(c.name)) {
+            continue;
+        }
         const folder = resolve(root);
         if (basename(folder) === c.name && basename(dirname(folder)) === "compilers") {
             roots.add(dirname(dirname(folder)));
         }
     }
-    if (!roots.size) return components;
-    if (roots.size !== 1) throw Error("Check writers from one repository at a time");
+    if (!roots.size) {
+        return components;
+    }
+    if (roots.size !== 1) {
+        throw Error("Check writers from one repository at a time");
+    }
     const [repository] = roots;
     const result = components.map(c => ({ ...c, repository }));
     for (const [name, location] of [
         ["shared", "compilers/shared"],
         ["command", "cli/command"],
     ]) {
-        if (result.some(c => c.name === name)) continue;
+        if (result.some(c => c.name === name)) {
+            continue;
+        }
         result.push({
             name,
             repository,
@@ -84,7 +92,9 @@ export async function snapshot(components, moving, compare = true) {
     const findings = [];
     const policies = policy(components, moving);
     for (const component of components) {
-        if (component.dependency) continue;
+        if (component.dependency) {
+            continue;
+        }
         const { name, source, design } = component;
         const checks = policies.get(name);
         const errors = [...(compare ? compareTrees(design, source) : sourceMarkers(source)), ...checks.findings];
