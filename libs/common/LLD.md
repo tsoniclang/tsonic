@@ -26,6 +26,12 @@ The node:readline Interface returns a Task from question. A single answer uses a
 
 ### Shared module programs
 
+Check each program with `lang:defaults` and its explicit imports. Import
+text operations from `common:text` and the map class from
+`common:collections` where used. Test list lengths with `len()`, explicit
+copies with `clone()` on the value and text queries as receiver calls.
+Keep checks that depend on a single provider with that provider.
+
 Keep one entry per public js: and node: module in
 [test/modules/features.json](../test/modules/features.json). Use the
 same entry, expected result and timeout fields as the feature contracts.
