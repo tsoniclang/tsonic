@@ -135,7 +135,7 @@ export function main(): void {
 test("an explicit raw file is checked and compiled separately from ordinary source", () => {
     const imports = `import { Counter } from "./left/tools.cs";
 import { attr, native } from "lang:attributes";`;
-    const declaration = (condition) => `attr(native({ binds: Counter.Next, thread: "program"${condition} }),
+    const declaration = condition => `attr(native({ binds: Counter.Next, thread: "program"${condition} }),
     { n: native({ escapes: "no" }) });
 declare function next(n: int32): int32;`;
     const main = `${imports}
@@ -191,7 +191,7 @@ export function main(): void {
     assert.equal(changed.status, 1);
     assert.match(changed.stdout + changed.stderr, /Changed generated storage operations or raw file/);
     writeFileSync(native, source);
-    const safe = (condition) => `${imports}
+    const safe = condition => `${imports}
 ${declaration(condition)}
 export function main(): void {
     if (next(41) !== 42) throw new Error("raw result");
