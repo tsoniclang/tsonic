@@ -9,6 +9,7 @@ test("parts of a path as values and as a list", () => {
     const output = built(
         {},
         `
+        import { split as splitText } from "common:text";
         import { join, resolve } from "path";
         import { join as posix } from "path/posix";
         import { join as win32 } from "path/win32";
@@ -17,13 +18,14 @@ test("parts of a path as values and as a list", () => {
         export function nine(): string { return join("1", "2", "3", "4", "5", "6", "7", "8", "9"); }
         export function ten(): string { return resolve("/", "1", "2", "3", "4", "5", "6", "7", "8", "9"); }
         export function all(parts: Slice<string>): string { return join(...parts); }
-        export function split(text: string): string { const parts = text.split("|"); return posix(...parts); }
-        export function front(text: string): string { const parts = text.split("|"); return join(...parts.slice(0, parts.count - 1)); }
-        export function back(text: string): string { const parts = text.split("|"); return resolve(...parts.slice(1, parts.count)); }
-        export function empty(text: string): string { const parts = text.split("|"); return join(...parts.slice(1, 1)); }
-        export function other(text: string): string { const parts = text.split("|"); return win32(...parts); }
+        export function split(text: string): string { const parts = text.splitText("|"); return posix(...parts); }
+        export function front(text: string): string { const parts = text.splitText("|"); return join(...parts.slice(0, parts.len() - 1)); }
+        export function back(text: string): string { const parts = text.splitText("|"); return resolve(...parts.slice(1, parts.len())); }
+        export function empty(text: string): string { const parts = text.splitText("|"); return join(...parts.slice(1, 1)); }
+        export function other(text: string): string { const parts = text.splitText("|"); return win32(...parts); }
     `,
         ["none", "several", "nine", "ten", "split", "front", "back", "empty", "other"],
+        { dependencies: { "@tsonic/common": "*" } },
     );
     exercise(
         output,

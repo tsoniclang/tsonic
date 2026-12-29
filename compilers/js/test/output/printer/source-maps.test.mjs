@@ -354,7 +354,8 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     const node = await import("@tsonic/javascript");
     const { api: bytes } = await inBytes(import.meta.resolve("@tsonic/javascript"));
     const source = unicodeSource;
-    const check = (api, text) => api.checkSource(build(api, projectOf({ source: text })));
+    const { withCaseDriver, frameSource } = await import(new URL("../program/entry/executor.mjs", cases));
+    const check = (api, text) => api.checkSource(build(withCaseDriver(api, frameSource), projectOf({ source: text })));
     function files(api) {
         const { program, diagnostics } = check(api, source);
         assert.ok(program, JSON.stringify(diagnostics));

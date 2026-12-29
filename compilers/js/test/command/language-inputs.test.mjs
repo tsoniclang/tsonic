@@ -24,7 +24,7 @@ export function collect(value: string): uint32[] {
     let result: uint32[] = [];
     for (const c of value) {
         if (c === char(",")) continue;
-        result.add(c.code);
+        result.push(c.code);
     }
     return move(result);
 }
@@ -113,7 +113,7 @@ declare function value(): int32;
 export function run(): int32 { return value(); }`,
             "main.mjs": "export function value() { return 42; }",
         },
-        { names: ["run"], reject: /JS_PROVIDER.*no link/ },
+        { names: ["run"], reject: /JS_PROVIDER value has no JavaScript provider/ },
     );
 });
 

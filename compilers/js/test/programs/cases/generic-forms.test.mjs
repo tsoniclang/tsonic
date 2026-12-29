@@ -1,6 +1,5 @@
 import { test } from "node:test";
-import * as api from "@tsonic/javascript";
-import { emit } from "../../support/adapter.mjs";
+import { caseAPI as api, emit } from "../../support/adapter.mjs";
 
 const cases = new URL("../test/cases/", import.meta.resolve("@tsonic/host/build"));
 const { compiler } = await import(new URL("current.mjs", cases));

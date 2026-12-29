@@ -148,7 +148,7 @@ test("a program waits for a promise of a library, and a library for a task", () 
         import { finish, later, many, never } from "shapes";
         export async function twice(value: owned<string>): Task<string> { return (await later(1, value)) + (await later(1, value)); }
         export async function caught(): Task<string> { try { return await later(1, "bad"); } catch (error) { return error.message; } }
-        export async function count(ms: owned<float64>): Task<uint32> { await never(1); const found = await many(ms); return found === null ? 0 : found.count; }
+        export async function count(ms: owned<float64>): Task<uint32> { await never(1); const found = await many(ms); return found === null ? 0 : found.len(); }
         export function given(value: string): void { const own = value; finish(twice(own)); }
         export function dropped(): void { const work = later(1, "bad"); throw new Error("caller"); }
     `,

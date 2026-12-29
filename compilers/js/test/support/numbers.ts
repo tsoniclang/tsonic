@@ -31,7 +31,7 @@ import {
     opShiftRight,
     opSubtract,
 } from "@syntax/tokens/operators";
-import { modeChecked, modeWrapping, NumericConversion, NumericOperation } from "@types/domains/operators";
+import { convertingTo, NumericConversion, NumericOperation } from "@types/domains/operators";
 import { Error, is, move, type mut, type origins } from "@platform/core";
 import { reference } from "../../src/emit/frame/expression.js";
 import { FaultSite, Frame } from "../../src/emit/frame/frame.js";
@@ -140,15 +140,13 @@ function publish(link: mut<Link>, name: string, body: Routine): void {
     link.item(new Export(binding, name));
 }
 
-// `mode` is wrapping, checked, or sure for a checked operation that cannot fail.
+// Use the selected arithmetic rule. A proof of safety removes the failure edge.
 export function add(link: mut<Link>, name: string, operation: string, type: string, mode: string): void {
-    const policy = mode === "wrapping" ? modeWrapping : modeChecked;
-    publishNumber(link, name, new NumericOperation(operator(operation), domain(type), policy), operation, mode);
+    publishNumber(link, name, NumericOperation.select(operator(operation), domain(type)), operation, mode);
 }
 
 export function addConversion(link: mut<Link>, name: string, from: string, to: string, mode: string): void {
-    const policy = mode === "wrapping" ? modeWrapping : modeChecked;
-    publishNumber(link, name, new NumericConversion(domain(from), domain(to), policy), "Convert", mode);
+    publishNumber(link, name, convertingTo(domain(from), domain(to)), "Convert", mode);
 }
 
 function publishNumber(
@@ -179,7 +177,7 @@ function publishNumber(
     } else {
         const one = operation === "Negate" || operation === "Complement";
         const value = one
-            ? single(frame, new Unary(result, rule, input, mode !== "sure"), first, fault)
+            ? single(frame, new Unary(result, rule, input), first)
             : arithmetic(
                   frame,
                   new Arithmetic(result, rule, input, new Id<Place>(1), mode !== "sure"),

@@ -55,14 +55,10 @@ function nativeFaults({ source, calls }) {
         output,
         `
         const faults = {
-            small: { category: "Overflow", operation: "Convert" },
-            wide: { category: "ConversionRange", operation: "Convert" },
-            safe: { category: "Overflow", operation: "Add" },
+            asUint8: { category: "ConversionRange", operation: "Convert" },
             divide: { category: "ZeroDivisor", operation: "Divide" },
             div: { category: "ZeroDivisor", operation: "Divide" },
             rem: { category: "ZeroDivisor", operation: "Remainder" },
-            strict: { category: "Overflow", operation: "Divide" },
-            exact: { category: "Overflow", operation: "Power" },
             left: { category: "ShiftRange", operation: "ShiftLeft" },
             fill: { category: "ShiftRange" }
         };
@@ -72,7 +68,7 @@ function nativeFaults({ source, calls }) {
 }
 
 test("numeric failures retain their categories and operations", async () => {
-    nativeFaults((await examples("numbers/conversions/destination-interval"))["wide-and-narrow"]);
+    nativeFaults((await examples("numbers/conversions/domains"))["floating-conversion-truncates-before-destination-1"]);
     for (const signed of [true, false]) {
         for (const width of [8, 16, 32, 64]) {
             nativeFaults(integer(width, signed));
