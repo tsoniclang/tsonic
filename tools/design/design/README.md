@@ -2,7 +2,8 @@
 
 From the root run `npm run design -- check` after building the shared compiler.
 `npm run design -- generate` creates missing design files from the public
-surface, including private constructors and dependencies needed by constants.
+surface, including private constructors, storage that gives a result its borrowed
+origins and dependencies needed by constants.
 It uses the root formatter, inserts a call to `design()` in place of a body
 and opens each new file exclusively. It never updates an existing file.
 

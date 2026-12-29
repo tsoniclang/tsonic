@@ -1,0 +1,200 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, posix } from "node:path";
+import ts from "typescript";
+import * as prettier from "prettier";
+import options from "../../../prettier.config.mjs";
+import { exposed, files, fn, target, tree, visible } from "./tree.mjs";
+
+export const stub = 'export function design(): never { throw new Error("This is a design."); }';
+
+// Follow calls made while evaluating constants, even through a renamed export.
+function executions({ parsed, checker }) {
+    const keep = new Set(),
+        work = [];
+    function add(node) {
+        if (node && !keep.has(node)) {
+            keep.add(node);
+            work.push(node);
+        }
+    }
+    function visit(node) {
+        if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+            const expression = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression;
+            for (const d of target(checker, expression)?.declarations ?? []) {
+                if (ts.isClassDeclaration(d)) {
+                    for (const member of d.members) {
+                        if (ts.isConstructorDeclaration(member) || ts.isPropertyDeclaration(member)) {
+                            add(member);
+                        }
+                    }
+                } else if (fn(d)) {
+                    add(d);
+                }
+            }
+        }
+        ts.forEachChild(node, visit);
+    }
+    // The presence of borrowed storage is observable through origins<T, ...>.
+    function storage(node) {
+        if (ts.isTypeReferenceNode(node) && node.typeName.getText() === "origins") {
+            const result = node.typeArguments?.[0];
+            if (result && ts.isTypeReferenceNode(result)) {
+                for (const def of target(checker, result.typeName)?.declarations ?? []) {
+                    if (ts.isClassDeclaration(def)) {
+                        for (const member of def.members) {
+                            if (
+                                ts.isPropertyDeclaration(member) &&
+                                member.type &&
+                                /\b(?:borrow|mut)\s*</.test(member.type.getText())
+                            ) {
+                                keep.add(member);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ts.forEachChild(node, storage);
+    }
+    for (const file of parsed.values()) {
+        storage(file);
+        for (const s of file.statements) {
+            if (ts.isVariableStatement(s)) {
+                visit(s);
+            }
+        }
+    }
+    while (work.length) {
+        visit(work.pop());
+    }
+    return keep;
+}
+
+function surface(file, kept) {
+    const used = new Set(),
+        declarations = new Map(),
+        waiting = [];
+    let needsStub = false;
+    function note(node) {
+        if (ts.isIdentifier(node)) {
+            used.add(node.text);
+        }
+        ts.forEachChild(node, note);
+    }
+    function member(node) {
+        if (!fn(node) || !node.body || kept.has(node)) {
+            note(node);
+            return node;
+        }
+        ts.forEachChild(node, c => {
+            if (c !== node.body) {
+                note(c);
+            }
+        });
+        needsStub = true;
+        const block = ts.factory.createBlock([
+            ts.factory.createExpressionStatement(
+                ts.factory.createCallExpression(ts.factory.createIdentifier("design"), undefined, []),
+            ),
+        ]);
+        return ts.visitEachChild(node, c => (c === node.body ? block : c), ts.nullTransformationContext);
+    }
+    function include(node) {
+        if (ts.isClassDeclaration(node)) {
+            ts.forEachChild(node, c => {
+                if (!node.members.includes(c)) {
+                    note(c);
+                }
+            });
+            const members = node.members.filter(m => visible(m) || kept.has(m)).map(member);
+            declarations.set(
+                node,
+                ts.factory.updateClassDeclaration(
+                    node,
+                    node.modifiers,
+                    node.name,
+                    node.typeParameters,
+                    node.heritageClauses,
+                    members,
+                ),
+            );
+        } else {
+            declarations.set(node, member(node));
+        }
+    }
+    for (const node of file.statements) {
+        if (ts.isImportDeclaration(node)) {
+            continue;
+        }
+        if (exposed(node)) {
+            include(node);
+        } else {
+            waiting.push(node);
+        }
+    }
+    for (let i = 0; i < waiting.length; i++) {
+        const n = waiting[i];
+        const needed = ts.isVariableStatement(n)
+            ? n.declarationList.declarations.some(d => used.has(d.name.getText()))
+            : n.name && used.has(n.name.getText());
+        if (needed && !declarations.has(n)) {
+            include(n);
+            i = -1;
+        }
+    }
+    const printer = ts.createPrinter({ removeComments: true });
+    const lines = [];
+    if (needsStub) {
+        const prefix = posix.relative(posix.dirname(file.fileName), ".") || ".";
+        lines.push(`import { design } from "${prefix}/design.js";`);
+    }
+    for (const n of file.statements) {
+        let node = declarations.get(n);
+        if (ts.isImportDeclaration(n)) {
+            const clause = n.importClause,
+                bindings = clause?.namedBindings;
+            node = n;
+            if (bindings && ts.isNamedImports(bindings)) {
+                const keep = bindings.elements.filter(e => used.has(e.name.text));
+                if (!keep.length && !clause.name) {
+                    continue;
+                }
+                const imports = ts.factory.updateImportClause(
+                    clause,
+                    clause.isTypeOnly,
+                    clause.name,
+                    keep.length ? ts.factory.updateNamedImports(bindings, keep) : undefined,
+                );
+                node = ts.factory.updateImportDeclaration(n, n.modifiers, imports, n.moduleSpecifier, n.attributes);
+            }
+        }
+        if (node) {
+            lines.push(printer.printNode(ts.EmitHint.Unspecified, node, file));
+        }
+    }
+    return lines.join("\n");
+}
+
+export async function generate(source, design) {
+    const model = tree(files(source));
+    if (model.parsed.has("design.ts")) {
+        throw Error("design.ts is reserved for the design stub");
+    }
+    const kept = executions(model),
+        created = [];
+    async function add(name, read) {
+        const path = join(design, name);
+        if (existsSync(path)) {
+            return;
+        }
+        const text = await prettier.format(read(), { ...options, filepath: name });
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text, { flag: "wx" });
+        created.push(name);
+    }
+    await add("design.ts", () => stub);
+    for (const [name, file] of model.parsed) {
+        await add(name, () => surface(file, kept));
+    }
+    return created;
+}

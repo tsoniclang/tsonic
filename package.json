@@ -7,6 +7,7 @@
   },
   "scripts": {
     "prepare": "if test -e .git; then git config --worktree core.hooksPath .githooks; fi",
+    "design": "node tools/design/src/design.mjs",
     "format": "node tools/build/src/format.mjs --write",
     "format:check": "node tools/build/src/format.mjs --check",
     "test": "npm run format:check && npm --prefix compilers/shared test"
