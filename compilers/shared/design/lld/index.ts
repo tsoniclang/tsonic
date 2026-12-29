@@ -164,6 +164,17 @@ export function describeModule(
     design();
 }
 
+export function declareBinding(
+    project: mut<SourceProject>,
+    id: string,
+    owner: string | null,
+    name: string,
+    kind: string,
+    arity: uint32,
+): void {
+    design();
+}
+
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void {
     design();
 }

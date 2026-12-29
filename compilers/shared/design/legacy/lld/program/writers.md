@@ -11,6 +11,12 @@ A null optional field means the stated absence. A missing required answer
 is a publication failure. No writer retries by checking syntax or by
 matching the name of a type.
 
+## Native export identity
+
+A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the count of explicit arguments. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
+
+Only an authored `native({ binds: X })` can use that identity. Shared checks the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. An ordinary import used as a type or value needs a typed description. When a typed description is supplied, shared still compares the two contracts in full.
+
 ## Delivery
 
 1. Supply the target, ABI, supported systems and native reader to the
