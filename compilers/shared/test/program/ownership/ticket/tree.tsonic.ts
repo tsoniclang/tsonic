@@ -24,6 +24,7 @@ import {
     ExpressionRef,
     Handoff,
     Invoke,
+    Observe,
     Leave,
     type Phase,
     Point,
@@ -73,6 +74,7 @@ export class TicketTree {
         let phases = createList<Phase>();
         appendRow<Phase>(phases, new Handoff());
         appendRow<Phase>(phases, new Invoke());
+        appendRow<Phase>(phases, new Observe());
         if (tested) {
             appendRow<Phase>(phases, new Test());
         }
@@ -96,6 +98,7 @@ export class TicketTree {
         appendRow<Phase>(phases, new Suspend());
         appendRow<Phase>(phases, new Resume());
         appendRow<Phase>(phases, new Close());
+        appendRow<Phase>(phases, new Observe());
         const input = new Child(task, ownedPassing, new Point(id, 1), null);
         const pause = new Pause(new Point(id, 2), new Point(id, 3), new Point(id, 4));
         const kind = new Wait<Child, Pause>(input, pause);
@@ -145,7 +148,7 @@ export class TicketTree {
         appendRow<Phase>(phases, new ProofOnly());
         appendRow<Phase>(phases, new Resume());
         appendRow<Phase>(phases, new Leave());
-        const decision = new Point(test, 2);
+        const decision = new Point(test, 3);
         const input = new Child(test, ownedPassing, decision, decision);
         const kind = new Loop<Child>(null, input, false, body, null, new Point(id, 1), new Point(id, 2));
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind)));

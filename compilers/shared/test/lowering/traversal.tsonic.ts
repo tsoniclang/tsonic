@@ -15,7 +15,7 @@ import {
     Traversal,
     Update as Add,
 } from "../../src/core/bodies/statements.js";
-import { BodyStamps, Deliver, ExpressionRef, type Point, Request } from "../../src/core/bodies/structure.js";
+import { BodyStamps, Deliver, ExpressionRef, Observe, type Point, Request } from "../../src/core/bodies/structure.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../src/core/operations/call.js";
 import { Choose } from "../../src/core/operations/control.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/storage/constant.js";
@@ -367,6 +367,18 @@ export function grouped(written: boolean): boolean {
     const root = rowAt(tree.statements, tree.root.position);
     if (found !== 1 || !is<Sequence>(root.kind) || rowCount(root.kind.children) !== 3) {
         return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const site = rowAt(tree.expressions, i).site;
+        let observed = false;
+        for (let j: uint32 = 0; j < rowCount(site.phases); j += 1) {
+            if (is<Observe>(rowAt(site.phases, j))) {
+                observed = true;
+            }
+        }
+        if (!observed) {
+            return false;
+        }
     }
     const fill = rowAt(tree.expressions, 0);
     const quote = rowAt(tree.expressions, 1);
