@@ -1,3 +1,4 @@
+import { heldAs, exposed, type Frame } from "./frame/frame.js";
 import type { Reading } from "./frame/source.js";
 import {
     type Signature,
@@ -25,7 +26,6 @@ import { receiver } from "../tree/expression.js";
 import { Deprecation, RoutineLabels, Routine } from "../tree/routine.js";
 import type { Block } from "../tree/block.js";
 import type { Run } from "../tree/run.js";
-import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
 export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> {
@@ -103,7 +103,8 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
                 is<Id<ClosureKey>>(closure) && row.mode.owned() && frame.link.layout.environments.needsEnd(closure)
                     ? method0(frame.link.tree, field, "at")
                     : field;
-            const captured = row.mode.owned() ? value : load(frame.link.tree, value, row.mode.mutable());
+            const held = heldAs(frame.link, row.type, row.mode);
+            const captured = exposed(frame.link, value, held);
             frame.bind(capture, captured);
         }
     }

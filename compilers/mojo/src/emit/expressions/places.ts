@@ -56,7 +56,8 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
             selected = frame.link.tree.addExpression(new Subscript(selected, index));
         } else if (is<ArmPath>(step)) {
             selected = armOut(frame.link, type, step.type, selected);
-        } else {
+        } else if (i !== 0 || !is<BindingRef>(root)) {
+            // location supplies the exposed binding. Only a nested loan still holds a pointer.
             selected = load(frame.link.tree, selected, null);
         }
         type = is<FieldPath>(step)

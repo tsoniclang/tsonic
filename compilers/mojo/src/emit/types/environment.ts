@@ -1,11 +1,5 @@
-import {
-    runtimeLend,
-    runtimeLendmut,
-    runtimeNewobject,
-    runtimeObjectof,
-    runtimeFailure,
-    runtimeTakeobject,
-} from "../../runtime/catalog.js";
+import { heldAs, holding, type Frame } from "../frame/frame.js";
+import { runtimeNewobject, runtimeObjectof, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Host, type Binding as SelectedBinding, type SelectedBody } from "@program/targets/control/bodies";
@@ -34,7 +28,6 @@ import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { endField, ending, Endings } from "../releases/ending.js";
-import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { contentType, loopParameter, origin, pointerTo, storeType } from "./typing.js";
 
@@ -208,10 +201,8 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
         const row = captureSlot(frame.link, id, i);
         const fieldType = row.type;
         const mode = row.mode;
-        let value = values.at(i);
-        if (!mode.owned()) {
-            value = runtimeCall(frame.link, mode.mutable() ? runtimeLendmut : runtimeLend, value);
-        }
+        const held = heldAs(frame.link, fieldType, mode);
+        let value = holding(frame.link, values.at(i), held);
         if (mode.owned() && frame.link.layout.environments.needsEnd(id)) {
             const form = contentType(frame.link, fieldType, mode);
             const kept = storeType(frame.link, form, true);

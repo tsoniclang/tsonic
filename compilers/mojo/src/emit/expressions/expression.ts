@@ -16,17 +16,7 @@ import type { Fault } from "@types/domains/operators";
 import { floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
 import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
 import { absence, onlyArm } from "../../layout/union.js";
-import {
-    take,
-    binary,
-    unary,
-    reference,
-    load,
-    member,
-    method0,
-    named,
-    type ExpressionId,
-} from "../frame/expression.js";
+import { take, binary, unary, reference, member, method0, named, type ExpressionId } from "../frame/expression.js";
 import { activeCase, awaitTask } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
@@ -263,7 +253,8 @@ function writeProjection(
         }
         return deviceRead(frame, resultType, element, checked);
     }
-    return load(frame.link.tree, base, null);
+    // ThroughLoan uses the referent supplied by the input, local or field access.
+    return base;
 }
 
 function writeTypeTest(
@@ -456,14 +447,23 @@ function writeConstruct(
                 complete(reading, frame, part.install);
             }
         } else if (is<AppendRange<Use>>(part)) {
-            const value = required(reading, frame, part.source);
+            const value = writeUse(reading, frame, part.source);
+            if (value === null) {
+                return null;
+            }
             appendRange(reading, frame, node.receiver, part, value);
         } else {
-            const value = required(reading, frame, part.source);
+            const value = writeUse(reading, frame, part.source);
+            if (value === null) {
+                return null;
+            }
             installGroup(reading, frame, part, value);
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
-                const item = required(reading, frame, field.value);
+                const item = writeUse(reading, frame, field.value);
+                if (item === null) {
+                    return null;
+                }
                 recordField(frame, type, field, item, fields);
                 complete(reading, frame, field.install);
             }

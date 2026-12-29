@@ -1,3 +1,4 @@
+import { counted, viewed } from "../adapters/view.js";
 import { Binding } from "../../tree/binding.js";
 import { scalar } from "../../layout/union.js";
 import { Ordinary, Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
@@ -34,19 +35,8 @@ import {
     Protect,
     jumpBreak,
 } from "../../tree/statement.js";
-import {
-    invoke0,
-    reference,
-    method0,
-    type ExpressionId,
-    invoke1,
-    integer,
-    binary,
-    unary,
-    truth,
-} from "../frame/expression.js";
+import { invoke0, reference, method0, type ExpressionId, integer, binary, unary, truth } from "../frame/expression.js";
 import { plainType } from "../../layout/shape.js";
-import { viewed } from "../adapters/view.js";
 import { holding, heldAs, type Frame } from "../frame/frame.js";
 import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
@@ -60,7 +50,6 @@ import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tre
 import type { ConstantId } from "@core/storage/constant";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { constantOperand } from "../values/constant.js";
-import { intrinsicLen } from "../../tree/intrinsic.js";
 import type { Reading } from "../frame/source.js";
 import {
     type StatementKind,
@@ -249,8 +238,7 @@ function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef,
     const base = node.source.save !== null ? value : frame.temporary(value, !node.source.mode.owned());
     const count = node.count;
     if (count !== null) {
-        const length = frame.link.tree.addExpression(intrinsicLen);
-        const size = invoke1(frame.link.tree, length, base);
+        const size = counted(frame.link, base);
         save(reading, frame, count, size);
     }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {

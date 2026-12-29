@@ -1,3 +1,6 @@
+import { kindSlice } from "@types/domains/domains";
+import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
+import { rowAt } from "@platform/list";
 import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
 import {
     Path,
@@ -18,7 +21,6 @@ import {
 } from "../../runtime/catalog.js";
 import { Handler, Variable, Assign, For, If, While, Protect, Evaluate, jumpBreak } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
-import { intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import {
     method1,
     invoke0,
@@ -62,10 +64,18 @@ export function request(
         frame.begin();
     }
     if (is<Elements>(protocol) && loop.deliver.sourceUnchanged && loop.waiting === null && protocol.index === null) {
-        const name = frame.name(loop.item);
+        const home = rowAt(frame.storage, loop.item.position);
+        const direct = home.field === null && !home.guarded;
+        const name = direct ? frame.name(loop.item) : frame.link.tree.bindings.add(new Binding(null));
         frame.begin();
         complete(reading, frame, loop.request);
-        complete(reading, frame, loop.deliver.point);
+        const item = reference(frame.link.tree, name);
+        if (direct) {
+            frame.bind(loop.item, item);
+            complete(reading, frame, loop.deliver.point);
+        } else {
+            deliver(reading, frame, loop, item);
+        }
         writeStatement(reading, frame, loop.body);
         complete(reading, frame, loop.onContinue);
         const body = frame.end();
@@ -73,11 +83,14 @@ export function request(
     } else {
         // The cursor was installed at source.save. The advance call names
         // that binding and performs its own receiver observation.
-        const iterator = is<Cursor<Use>>(protocol) ? source : frame.temporary(source, !loop.source.mode.owned());
+        const type = reading.body.expression(loop.source.expression).type;
+        const loan = !loop.source.mode.owned() && !reading.program.types.kind(type).same(kindSlice);
+        const iterator = is<Cursor<Use>>(protocol) ? source : frame.temporary(source, loan);
         let counter: ExpressionId | null = null;
         if (is<Elements>(protocol) || is<Scalars>(protocol)) {
             const zero = integer(frame.link.tree, 0);
-            counter = frame.temporary(zero, false);
+            const start = is<Elements>(protocol) ? plainInvoke(frame.link, intrinsicUInt32, zero) : zero;
+            counter = frame.temporary(start, false);
         }
         frame.begin();
         complete(reading, frame, loop.request);
