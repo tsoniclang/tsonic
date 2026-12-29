@@ -1,12 +1,53 @@
+import type { Body } from "../../core/bodies/body.js";
+import { Id } from "../../base/identity/id.js";
+import { Call } from "../../core/operations/call.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import type { InstanceKey } from "../../core/storage/key.js";
+import { argument, buildAt } from "../rows/function-source.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import type { uint32 } from "../../platform/core.js";
-import type { List } from "../../platform/list.js";
+import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Program } from "../rows/program.js";
 import { type Supplier, SupplyGraph, SupplyScope } from "./selection/jobs.js";
 import type { Selection } from "./selection/selection.js";
 
 export { Supplier } from "./selection/jobs.js";
+
+export class InputSupplier implements ImplicitlyCopyable {
+    readonly supplier: Supplier;
+    readonly invocation: uint32;
+    readonly callExecutor: boolean;
+    readonly endExecutor: boolean;
+
+    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+        this.supplier = supplier;
+        this.invocation = invocation;
+        this.callExecutor = callExecutor;
+        this.endExecutor = endExecutor;
+    }
+}
+
+function evidence(program: Program, selection: Selection, supplier: Supplier): InputSupplier {
+    const source = supplier.source;
+    if (is<Id<InstanceKey>>(source)) {
+        const invocation = selection.bodies.instance(source);
+        return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), false);
+    }
+    const creator: borrow<Body> = selection.bodies.code(program, supplier.body).body;
+    const build = buildAt(creator.rows, source);
+    const invocation = selection.bodies.closure(build.body);
+    let end = false;
+    for (let i: uint32 = 0; i < build.captures.count; i += 1) {
+        const capture = creator.capture(creator.at(build.captures, i));
+        const value = creator.slot(capture.value);
+        if (value.content.owned() && selection.needsExecutorRelease(value.type)) {
+            end = true;
+            break;
+        }
+    }
+    return new InputSupplier(supplier, invocation, selection.needsExecutor(invocation), end);
+}
 
 export class Suppliers {
     private readonly graph: SupplyGraph;
@@ -27,5 +68,36 @@ export class Suppliers {
             return null;
         }
         return this.graph.resolve(program, body, value);
+    }
+
+    input(
+        program: Program,
+        selection: Selection,
+        body: uint32,
+        operation: OperationId,
+        position: uint32,
+    ): List<InputSupplier> | null {
+        if (body >= selection.bodies.count || !selection.index.body(body)) {
+            return null;
+        }
+        const code = selection.bodies.code(program, body);
+        if (!code.reached(operation)) {
+            return null;
+        }
+        const call = code.body.row(operation).operation;
+        if (!is<Call>(call) || position >= call.inputs.count) {
+            return null;
+        }
+        const selected = selection.index.call(body, operation, call);
+        const actual = argument(code.body.rows, selected, position);
+        const found = this.graph.resolve(program, body, actual);
+        if (found === null || rowCount(found) === 0) {
+            return null;
+        }
+        let result = createList<InputSupplier>();
+        for (let i: uint32 = 0; i < rowCount(found); i += 1) {
+            appendRow(result, evidence(program, selection, rowAt(found, i)));
+        }
+        return move(result);
     }
 }
