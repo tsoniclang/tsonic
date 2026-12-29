@@ -17,7 +17,7 @@ import {
     type ExternalId,
     ExternalKey,
     type InstanceId,
-    type InstanceKey,
+    InstanceKey,
     ModuleConstantKey,
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -30,7 +30,15 @@ import { Relocation } from "../../instances/relocate.js";
 import { witness } from "../../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../../instances/shared-fields.js";
 import { substitute } from "../../instances/substitute.js";
-import type { BodyUse, CopyUse, ExternalUse, Part, References, RequirementUse } from "../../instances/part.js";
+import type {
+    BodyUse,
+    CopyUse,
+    ExternalUse,
+    OperatorUse,
+    Part,
+    References,
+    RequirementUse,
+} from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
@@ -411,6 +419,45 @@ class Filling {
         }
     }
 
+    private operators(
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        reports: mut<Reports>,
+    ): boolean {
+        const uses: borrow<List<OperatorUse>> = this.part.references.operators;
+        for (let i: uint32 = 0; i < rowCount(uses); i += 1) {
+            const use: OperatorUse = rowAt(uses, i);
+            const bound = use.bound;
+            const left = map.type(bound.left);
+            const right = map.type(bound.right);
+            const evidence = headers.operator(
+                demand.bindings,
+                bound.requirement.operator,
+                left,
+                right,
+                this.site,
+                reports,
+            );
+            if (evidence === null || !evidence.result.same(map.type(bound.result))) {
+                if (reports.stopped()) {
+                    return false;
+                }
+                throw new Error("Missing checked operator evidence");
+            }
+            if (evidence.method === null) {
+                continue;
+            }
+            const key = new InstanceKey(evidence.method, null, evidence.actuals, null);
+            const answer = this.implementation(headers, demand, key, use.origin, reports);
+            if (answer === null) {
+                return false;
+            }
+            map.supplyOperator(bound, answer);
+        }
+        return true;
+    }
+
     private copies(headers: mut<Headers>, demand: mut<Demand>, map: mut<Relocation>, reports: mut<Reports>): boolean {
         const copies: borrow<List<CopyUse>> = this.part.references.copies;
         for (let i: uint32 = 0; i < rowCount(copies); i += 1) {
@@ -441,7 +488,7 @@ class Filling {
         if (!this.types(headers, context, demand, map, reports)) {
             return null;
         }
-        if (!this.copies(headers, demand, map, reports)) {
+        if (!this.operators(headers, demand, map, reports) || !this.copies(headers, demand, map, reports)) {
             return null;
         }
         if (!this.calls(headers, context, demand, map, reports)) {

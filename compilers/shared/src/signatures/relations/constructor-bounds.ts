@@ -36,7 +36,7 @@ function unmet(
     if (!headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)) {
         return issueSEND01;
     }
-    if (headers.missing(filled, site, reports) !== null || reports.stopped()) {
+    if (headers.missing(bindings, filled, site, reports) !== null || reports.stopped()) {
         return issueBOUND01;
     }
     return meetsShape(bindings, headers, filled, site, reports) ? null : issueBOUND01;
@@ -96,7 +96,7 @@ function misfit(
         if (reports.stopped()) {
             return null;
         }
-        const bound = headers.missing(filled, site, reports);
+        const bound = headers.missing(bindings, filled, site, reports);
         return bound ?? bindings.syntax().child(list, parameter === null ? slot : parameter.position);
     }
     return null;

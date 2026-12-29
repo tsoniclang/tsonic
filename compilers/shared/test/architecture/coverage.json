@@ -217,6 +217,7 @@
         "generics/arguments/wildcards.json",
         "generics/bounds/capabilities.json",
         "generics/bounds/expanded-bounds.json",
+        "generics/bounds/operators.json",
         "generics/bounds/partitions.json",
         "generics/bounds/plain.json",
         "generics/bounds/shape-bounds.json",

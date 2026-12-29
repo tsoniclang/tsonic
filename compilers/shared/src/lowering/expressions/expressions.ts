@@ -1,3 +1,4 @@
+import { Call } from "../../core/operations/call.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -50,6 +51,7 @@ import {
     Tested,
     View,
     Transfer,
+    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -79,7 +81,7 @@ import { emptyObject, quotedInput } from "../frame/construction.js";
 import { indexed, named, projected, rootOf, Segment } from "../places/places.js";
 import { buildRecord, takeFields } from "./records.js";
 import { deliver, read } from "../places/transfers.js";
-import { invoke, invokeValue, required } from "../calls/calls.js";
+import { argumentsOf, invoke, invokeValue, required } from "../calls/calls.js";
 import { createError } from "../frame/errors.js";
 import { Fork, predicate } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
@@ -89,7 +91,7 @@ import { binary, unary } from "../values/operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { converts, test, tested, widen } from "../places/unions.js";
-import { constant, stored } from "../values/values.js";
+import { constant, resultOfExpression, stored } from "../values/values.js";
 import {
     Arm,
     Computed,
@@ -315,6 +317,8 @@ class Expressions {
             this.choose(rows, op, visit.mode ?? ownedPassing);
         } else if (is<ShortCircuit>(op)) {
             this.push(Visit.value(op.left, ownedPassing));
+        } else if (is<BoundCalculation>(op)) {
+            this.pair(op.left, op.right, readPassing);
         } else if (is<Calculation>(op)) {
             this.pair(op.left, op.right, ownedPassing);
         } else if (is<OpenCalculation>(op)) {
@@ -542,6 +546,12 @@ class Expressions {
         let value: Taken | null = null;
         if (is<DirectCall>(op)) {
             value = invoke(frame, row, op, this.values);
+        } else if (is<BoundCalculation>(op)) {
+            const run = argumentsOf(frame, 2, this.values);
+            if (run !== null) {
+                value = resultOfExpression(frame, row.type, ownedPassing);
+                frame.emit(new Origin(row.node, roleWritten), new Call(value, op.bound, run));
+            }
         } else if (is<ValueCall>(op)) {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
@@ -631,12 +641,15 @@ class Expressions {
 
     supplied(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId, first: Taken): Taken | null {
         const call = rows.expressions.at(id).meaning;
-        if (!is<DirectCall>(call)) {
-            throw new Error("Expected a call with its first input");
-        }
         this.put(first);
         this.push(new Finish(Visit.value(id, ownedPassing)));
-        this.inputs(frame, rows, call, true);
+        if (is<BoundCalculation>(call)) {
+            this.push(Visit.value(call.right, readPassing));
+        } else if (is<DirectCall>(call)) {
+            this.inputs(frame, rows, call, true);
+        } else {
+            throw new Error("Expected a call with its first input");
+        }
         return this.drain(frame, rows);
     }
 
