@@ -11,8 +11,8 @@ export function compile(text, path = "main.ts") {
     api.addModule(source, "project", path, Buffer.from(text));
     api.addRoot(source, "project", path);
     const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const result = emitClient(checked.program, api.createOptions());
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const result = emitClient(checked.assembly, api.createOptions());
     assert.equal(result.diagnostic, null, JSON.stringify(result.diagnostic));
     return application(result.project);
 }
@@ -65,18 +65,18 @@ function check(files, options, slash) {
     assert.equal(checked.issue, null);
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
-    assert.ok(checked.program);
-    return { program: checked.program };
+    assert.ok(checked.assembly);
+    return { assembly: checked.assembly };
 }
 
 export function runProgram(files, args, slash = false, inspect) {
     const options = api.createOptions();
-    const { program } = check(files, options, slash);
+    const { assembly } = check(files, options, slash);
     api.linkFunction(options, "console#print", "native::print");
     api.linkValue(options, "str");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitUniform(program, options);
+    const { project, diagnostic } = emitUniform(assembly, options);
     assert.equal(diagnostic, null);
     inspect?.(project.files);
     const sources = project.files.map(file =>

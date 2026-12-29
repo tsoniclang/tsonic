@@ -1,6 +1,5 @@
 import type { Source } from "../frame/source.js";
-import type { borrow } from "@platform/core";
-import type { InstallValue } from "@program/targets/control/cleanup";
+
 import { Id } from "@base/identity/id";
 import { type Binding } from "../../tree/binding.js";
 import { type ExpressionId } from "../frame/frame.js";
@@ -12,7 +11,7 @@ import { EntryKey as NextEntry } from "@program/targets/control/events";
 import { Hold, Declare, Assign } from "../../tree/statement.js";
 import { Type, Parameter } from "../../tree/type.js";
 import { Truth } from "../../tree/expression.js";
-import { install } from "../statements/stores.js";
+
 import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
 import { applyChanges } from "./ends.js";
@@ -67,8 +66,7 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey): void
         if (region === null || !is<Ordered>(region.form)) throw new Error("Missing ordered Rust end");
         writeOrdered(frame, page, entry, region.form, start);
     } else if (is<StepRef>(start)) writeStep(frame, page, start);
-    const work: borrow<InstallValue | null> = entry.install;
-    if (work !== null) install(frame, page, work);
+
     while (frame.sample.count() > level) frame.sample.pop();
     const next = entry.success;
     if (is<NextEntry>(next)) entryBlock(frame, page, next);

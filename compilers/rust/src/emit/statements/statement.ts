@@ -12,7 +12,7 @@ import { Path, Impossible, BoundCheck, Proven, TestOnly } from "@program/targets
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { type Point } from "@core/bodies/structure";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -129,9 +129,11 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     const value = initial === null ? null : writeUse(frame, page, initial);
     const name = frame.name(node.binding);
     const parameter = new Parameter(name, frame.type(node.binding));
-    if (frame.tree.bindings.at(name).manual) frame.statement(new Storage(parameter, false));
+    if (frame.tree.bindings.at(name).manual) {
+        frame.statement(new Storage(parameter, false));
+        if (value !== null) frame.statement(new Assign(name, value));
+    } else if (value !== null) frame.statement(new Hold(name, value));
     else frame.statement(new Local(parameter));
-    if (value !== null) frame.statement(new Assign(name, value));
     point(frame, page, node.complete);
 }
 
@@ -139,6 +141,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const source = operand(frame, page, node.source);
     const type = page.body.expression(node.source.expression).type;
     const fixed = page.program.types.kind(type).same(kindArray);
+    const dynamic = page.program.types.kind(type).same(kindList);
     let named = new IdList<Destination>();
     let gap: uint32 = 0;
     let rest: Remainder | null = null;
@@ -153,7 +156,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
             rest = new Remainder(null, null, tail, fixed, gap);
         } else if (binding === null) gap += 1;
         else {
-            const position = part.field;
+            const position = fixed || dynamic ? null : part.field;
             const field = position === null ? "" : fieldPath(page.program, page.layout.fields, type, position);
             if (position !== null) structure = page.layout.structs.path(type);
             const home = frame.name(binding);
@@ -163,7 +166,10 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
         point(frame, page, part.acquire);
     }
     const targets = frame.tree.destinations.run(named);
-    frame.statement(new Decompose(source, targets, rest, rowCount(node.parts), new BindingPattern(structure, true)));
+    const pattern = dynamic ? null : new BindingPattern(structure, true);
+    if (fixed && rest === null) rest = new Remainder(null, null, null, true, gap);
+    if (dynamic && rest === null) rest = new Remainder(null, null, null, false, gap);
+    frame.statement(new Decompose(source, targets, rest, rowCount(node.parts), pattern));
     point(frame, page, node.complete);
 }
 

@@ -14,7 +14,7 @@ export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef):
     design();
 }
 
-/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. */
+/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Read Entry.install on that action without entering the entry again. */
 export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
     design();
 }

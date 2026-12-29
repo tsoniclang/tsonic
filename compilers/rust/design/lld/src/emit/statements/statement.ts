@@ -51,7 +51,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     design();
 }
 
-/** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. */
+/** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. Fixed arrays use a suffix pattern and transfer the suffix into a Vec. */
 function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
@@ -81,7 +81,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     design();
 }
 
-/** [lld] Bind the subject once. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
+/** [lld] Bind the subject once. Use one match arm for each supplied constant run if all qualify. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }

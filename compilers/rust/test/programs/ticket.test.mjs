@@ -14,7 +14,7 @@ function ticketWriter() {
     });
 }
 
-function emit(api, program) {
+function emit(api, assembly) {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Ticket", "crate::provider::Ticket");
@@ -23,7 +23,7 @@ function emit(api, program) {
         api.linkValue(options, "direct");
         api.linkNeeds(options, name === "check" ? "failure" : "none", name === "tick" ? "failure" : null, null, "safe");
     }
-    const { project, diagnostic } = api.emitRust(program, options);
+    const { project, diagnostic } = api.emitRust(assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     assert.deepEqual(
         project.manifest.exports.map(row => row.name),
@@ -101,8 +101,8 @@ pub fn ticket() -> Owned<HeldTicket> {
 
 test("the published Ticket body runs every observable departure on Rust", async () => {
     const api = await ticketWriter();
-    await run(emit(api, api.ticketProgram()), client, plainInput);
-    await run(emit(api, api.failingTicketProgram()), failing, heldInput);
+    await run(emit(api, api.ticketAssembly()), client, plainInput);
+    await run(emit(api, api.failingTicketAssembly()), failing, heldInput);
 });
 
 async function run(project, client, input) {

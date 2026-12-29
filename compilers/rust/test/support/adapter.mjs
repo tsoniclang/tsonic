@@ -26,18 +26,18 @@ export function sourceProject(application, text = null, imports = []) {
     return source;
 }
 
-export function emit(program, root, names) {
+export function emit(assembly, root, names) {
     const options = api.createOptions();
     for (const name of names) {
         api.selectNamedEntry(options, root, name);
     }
-    const { project, diagnostic } = selected(program, options);
+    const { project, diagnostic } = selected(assembly, options);
     return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
 }
 
-export function selected(program, options) {
-    const support = boundary(program, options);
-    const { project, diagnostic } = emitClient(program, options);
+export function selected(assembly, options) {
+    const support = boundary(assembly.program, options);
+    const { project, diagnostic } = emitClient(assembly, options);
     return { diagnostic, project: support && project ? { ...project, support } : project };
 }
 

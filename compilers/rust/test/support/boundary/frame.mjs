@@ -45,13 +45,13 @@ export function linkFrame(program, options, uniform) {
     }
 }
 
-export function emitUniform(program, options) {
-    return emitClient(program, options, true);
+export function emitUniform(assembly, options) {
+    return emitClient(assembly, options, true);
 }
 
-export function emitClient(program, options, uniform = false) {
-    linkFrame(program, options, uniform);
-    const result = api.emitRust(program, options);
+export function emitClient(assembly, options, uniform = false) {
+    linkFrame(assembly.program, options, uniform);
+    const result = api.emitRust(assembly, options);
     const project = result.project;
     if (!project?.files.some(file => file.text.includes("crate::case_driver::"))) {
         return result;

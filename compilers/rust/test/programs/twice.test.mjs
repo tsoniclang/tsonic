@@ -26,8 +26,8 @@ function twice(expected) {
     assert.equal(checked.issue, null);
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
-    assert.ok(checked.program);
-    const result = api.emitRust(checked.program, api.createOptions());
+    assert.ok(checked.assembly);
+    const result = api.emitRust(checked.assembly, api.createOptions());
     assert.equal(result.diagnostic, null);
     const folder = application(result.project);
     return execute(folder, build(folder, false), []);

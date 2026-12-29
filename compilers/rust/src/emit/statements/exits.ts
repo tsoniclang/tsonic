@@ -24,6 +24,7 @@ import {
     CatchError,
     Hold,
 } from "../../tree/statement.js";
+import { Arrive, NoWork } from "@program/targets/control/cleanup";
 import { enterCleanup } from "../cleanup/entries.js";
 
 import type { mut } from "@platform/core";
@@ -33,7 +34,15 @@ import type { Departure, Pending, Arrival } from "@program/targets/control/event
 export function depart(frame: mut<Frame>, page: Source, exit: Departure): void {
     const payload = exit.pending.payload;
     const saved = frame.result;
-    if (payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
+    const entry = rowAt(page.cleanup.entries, exit.entry.position);
+    const direct =
+        is<Finish>(exit.arrival) &&
+        is<NoWork>(entry.start) &&
+        is<Arrive>(entry.success) &&
+        rowCount(entry.sample) === 0 &&
+        rowCount(entry.changes) === 0 &&
+        rowCount(exit.changes) === 0;
+    if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
         const target = frame.name(payload);
         frame.statement(new Hold(target, saved));
         frame.result = null;
@@ -67,7 +76,7 @@ export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pendin
     if (is<Point>(arrival)) return;
     const payload = pending.payload;
     const error = is<Raise>(reason);
-    const value = error ? null : payload === null ? frame.result : frame.local(payload);
+    const value = error ? null : frame.result !== null || payload === null ? frame.result : frame.local(payload);
     const form = page.body.form;
     if (is<SequenceBody | AsyncSequence>(form)) {
         frame.statement(new Complete(value, error, is<Closing>(reason)));

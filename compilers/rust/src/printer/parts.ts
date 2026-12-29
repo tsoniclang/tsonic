@@ -96,6 +96,9 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
             out.text(", ");
         }
         const part = tree.destinations.at(tree.destinations.item(row.named, i));
+        if (structure === null) {
+            for (let slot: uint32 = 0; slot < part.gap; slot += 1) out.text("_, ");
+        }
         if (structure !== null) {
             out.text(part.field);
             out.text(": ");
@@ -105,8 +108,31 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
         }
         out.text(binding(tree, part.target));
     }
+    const rest = row.rest;
+    if (rest !== null && rest.fixed) {
+        if (row.named.count !== 0) out.text(", ");
+        for (let slot: uint32 = 0; slot < rest.gap; slot += 1) out.text("_, ");
+        const tail = rest.tail;
+        if (tail !== null) {
+            out.text(binding(tree, tail));
+            out.text(" @ ");
+        }
+        out.text("..");
+    }
     out.text(structure === null ? "] = " : ", .. } = ");
     expression(out, tree, row.owner);
+    if (rest !== null && rest.fixed) {
+        const tail = rest.tail;
+        if (tail !== null) {
+            out.text(";");
+            out.line();
+            out.text(tree.mutable(tail) ? "let mut " : "let ");
+            out.text(binding(tree, tail));
+            out.text(" = Vec::from(");
+            out.text(binding(tree, tail));
+            out.text(")");
+        }
+    }
 }
 
 export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {

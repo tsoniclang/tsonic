@@ -1,3 +1,4 @@
+import { Hold } from "./statement.js";
 import type { ClosureCase } from "./expression.js";
 import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
@@ -348,6 +349,8 @@ export class Tree {
         } else if (is<Handled>(row)) {
             const repeated = loop && !this.exitsLoop(row.handler);
             this.assigned(row.error, repeated);
+        } else if (is<Hold>(row)) {
+            this.assigned(row.target, false);
         } else if (is<Assign>(row)) {
             this.assigned(row.target, loop);
         } else if (is<Delivery>(row)) {
@@ -397,7 +400,7 @@ export class Tree {
         }
         const name = this.bindings.at(id).wanted;
         if (name === null) {
-            return true;
+            return writes !== 0;
         }
         if (name === "environment") {
             return false;

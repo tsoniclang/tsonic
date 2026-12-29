@@ -61,7 +61,7 @@ function networkProject() {
     `,
     );
     const result = api.checkSource(edgeProject(entry, edge));
-    assert.ok(result.program, JSON.stringify(result.diagnostics));
+    assert.ok(result.assembly, JSON.stringify(result.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     // A non-Clone type in a different crate makes both copying and an
@@ -78,7 +78,7 @@ function networkProject() {
         }
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    const { project, diagnostic } = emitUniform(result.program, options);
+    const { project, diagnostic } = emitUniform(result.assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     return project;
 }
@@ -175,7 +175,7 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
             limits,
         }),
     );
-    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "Deque", "crate::provider::Deque");
@@ -191,7 +191,7 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
         }
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    return emitUniform(checked.program, options);
+    return emitUniform(checked.assembly, options);
 }
 
 const camera = `
@@ -307,13 +307,13 @@ test("only the native invocation receives the UTF-8 premise", () => {
         }`,
     );
     const checked = api.checkSource(edgeProject(entry, edge, false));
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.linkFunction(options, "edge#textOf", "alloc::str::from_utf8_unchecked");
     api.linkValue(options, "&");
     api.linkValue(options, "copy-str");
     api.linkNeeds(options, "none", null, null, "unsafe");
-    const { project, diagnostic } = emitUniform(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(
@@ -348,14 +348,14 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
             }`,
         );
         const checked = api.checkSource(edgeProject(entry, edge));
-        assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+        assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
         function emit(width) {
             const options = api.createOptions();
             api.selectEntry(options, 0);
             api.linkClass(options, "edge#Record", "native::Record");
             api.linkTrait(options, "edge#Record", "core::marker::Copy");
             api.linkField(options, "edge#Record", "length", "length", width);
-            return emitUniform(checked.program, options);
+            return emitUniform(checked.assembly, options);
         }
         assert.equal(emit(other).diagnostic.code, "RUST_LINK");
         const { project, diagnostic } = emit(storage);
@@ -383,14 +383,14 @@ test("public bindings identify foreign owners independently of class names", () 
     `,
     );
     const checked = api.checkSource(edgeProject(entry, edge));
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "edge#Token", "native::Token");
     api.linkClass(options, "edge#Counter", "native::Counter");
     api.linkTrait(options, "edge#Counter", "core::marker::Copy");
     api.linkField(options, "edge#Counter", "n", "n", "direct");
-    const { project, diagnostic } = emitUniform(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const token = project.manifest.types.find(row => row.name === "Token");
     assert.equal(token.nativeOwner, true);
@@ -462,7 +462,7 @@ function workerProject(worker = "worker", retirement = false) {
         facts: { fails: name === "submit", thread: "any", requires: "nothing", inputs: [facts] },
     }));
     const checked = api.checkSource(edgeProject(entry, edge));
-    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     for (const [name, mode, error] of [
@@ -474,7 +474,7 @@ function workerProject(worker = "worker", retirement = false) {
         api.linkValue(options, "direct");
         api.linkNeeds(options, error, null, null, "safe");
     }
-    return emitUniform(checked.program, options);
+    return emitUniform(checked.assembly, options);
 }
 
 test("a stored Send job is consumed on early completion or rejection and ends exactly once", () => {
@@ -600,7 +600,7 @@ test("a bound on a type witness transfers no release duty until an owned value c
             },
         };
         const checked = api.checkSource(edgeProject(entry, [edge]));
-        assert.ok(checked.program, mode + JSON.stringify(checked.issue ?? checked.diagnostics));
+        assert.ok(checked.assembly, mode + JSON.stringify(checked.issue ?? checked.diagnostics));
         const options = api.createOptions();
         api.selectEntry(options, 0);
         api.linkFunction(options, edge.id, "native::reserve");
@@ -610,7 +610,7 @@ test("a bound on a type witness transfers no release duty until an owned value c
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
         api.linkActual(options, 0, 0, "'static");
-        const { diagnostic } = emitUniform(checked.program, options);
+        const { diagnostic } = emitUniform(checked.assembly, options);
         if (moving) {
             assert.match(JSON.stringify(diagnostic), /needs planned release/);
         } else {
@@ -634,7 +634,7 @@ test("a native Copy argument reads the value once and raw path segments keep the
         'import { Token, peek } from "edge"; export function run(t: Token): int32 { return peek(t); }',
     );
     const checked = api.checkSource(edgeProject(entry, edge));
-    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+    assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkClass(options, "edge#Token", "crate::native::loop::Token");
@@ -643,7 +643,7 @@ test("a native Copy argument reads the value once and raw path segments keep the
     api.linkValue(options, "direct");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitUniform(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const root = project.files.find(file => file.path === "lib.rs");
     assert.doesNotMatch(root.text, /extern crate alloc/);

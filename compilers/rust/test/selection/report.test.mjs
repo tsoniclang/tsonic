@@ -38,7 +38,7 @@ test("host failures keep the selected code alternative, message and place", () =
         assert.equal(checked.issue, null);
         assert.equal(checked.limit, null);
         assert.deepEqual(checked.diagnostics, []);
-        const { project, diagnostic } = api.emitRust(checked.program, api.createOptions());
+        const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
         assert.equal(diagnostic, null);
         assert.ok(!project.files.some(file => file.path === "fault.rs"));
         const code = project.files.map(file => file.text).join("\n");
@@ -57,7 +57,7 @@ test("host failures keep the selected code alternative, message and place", () =
 test("the shared role check rejects a missing or incorrectly typed native code arm", () => {
     for (const type of ["null | string", "null | string | uint32"]) {
         const result = restoration(type, "null");
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.ok(
             result.diagnostics.some(row => row.code === "EXTERNAL02"),
             JSON.stringify(result.diagnostics),

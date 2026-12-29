@@ -163,12 +163,12 @@ test("a repeated selection reports the second position and emits nothing", () =>
     const source = sourceProject(false);
     api.addModule(source, "project", "main.ts", Buffer.from("export function f(): void {}"));
     api.addRoot(source, "project", "main.ts");
-    const { program, diagnostics } = api.checkSource(source);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.selectEntry(options, 0);
-    const { project, diagnostic } = emitClient(program, options);
+    const { project, diagnostic } = emitClient(assembly, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_EXPORT");
     assert.match(diagnostic.message, /repeat|duplicate/i);
@@ -197,11 +197,11 @@ export function read(value:Box):int32 {return value.n;}`),
         );
         api.addRoot(source, "project", path);
     }
-    const { program, diagnostics } = api.checkSource(source);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
-    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = emitClient(program, options);
+    api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = emitClient(assembly, options);
     assert.equal(diagnostic, null);
     const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
     assert.match(exports.count, /::types::Label$/);
@@ -242,13 +242,13 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         "concurrency/sequences/results-without-values:async-generator-of-an-interface-gives-an-error",
     ];
     for (const { name, content } of await readCases(cases)) {
-        const { program, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
-        assert.ok(program, JSON.stringify(diagnostics));
+        const { assembly, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
+        assert.ok(assembly, JSON.stringify(diagnostics));
         const options = api.createOptions();
-        const index = api.programEntries(program).findIndex(e => e.name === "run");
+        const index = api.programEntries(assembly.program).findIndex(e => e.name === "run");
         assert.ok(index >= 0, name);
         api.selectEntry(options, index);
-        const { project, diagnostic } = emitClient(program, options);
+        const { project, diagnostic } = emitClient(assembly, options);
         if (name.startsWith("modules/")) {
             assert.equal(diagnostic.code, "RUST_LINK");
             assert.match(diagnostic.message, /GPU/);
@@ -404,17 +404,17 @@ test("kernel demand names the first selected launch before Rust provider lookup"
     );
     const first = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     assert.ok(first >= 0);
-    const { program, diagnostics } = api.checkSource(
+    const { assembly, diagnostics } = api.checkSource(
         build(caseApi, { ...projectOf({ ...content, modules }), library: true }),
     );
-    assert.ok(program, JSON.stringify(diagnostics));
-    const names = api.programEntries(program).map(entry => entry.name);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const names = api.programEntries(assembly.program).map(entry => entry.name);
     for (const testBuild of [false, true]) {
         const select = name => {
             const options = api.createOptions();
             options.test = testBuild;
             api.selectEntry(options, names.indexOf(name));
-            return emitClient(program, options);
+            return emitClient(assembly, options);
         };
         const cpu = select("cpu");
         assert.equal(cpu.diagnostic, null);
@@ -616,15 +616,15 @@ ${extra}`),
         );
         api.addRoot(source, instance, path);
     }
-    const { program, diagnostics } = api.checkSource(source);
-    assert.ok(program, JSON.stringify(diagnostics));
-    const ids = [...api.programEntries(program).keys()];
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const ids = [...api.programEntries(assembly.program).keys()];
     for (const order of [ids, ids.toReversed()]) {
         const options = api.createOptions();
         for (const i of order) {
             api.selectEntry(options, i);
         }
-        const { project, diagnostic } = emitClient(program, options);
+        const { project, diagnostic } = emitClient(assembly, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
             "other::main",

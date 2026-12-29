@@ -7,7 +7,10 @@ import { rowAt, rowCount } from "@platform/list";
 import { Guarded, Install } from "@program/targets/control/cleanup";
 import { Branch } from "../../tree/statement.js";
 import { depart } from "../statements/exits.js";
-import { entryBlock, sampled } from "./entries.js";
+import { install } from "../statements/stores.js";
+import type { InstallValue } from "@program/targets/control/cleanup";
+import { Error } from "@platform/core";
+import { sampled } from "./entries.js";
 import { writeEnd, applyChanges } from "./ends.js";
 
 import type { mut } from "@platform/core";
@@ -37,8 +40,13 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef): void {
     }
     applyChanges(frame, step.before);
     const work: borrow<Work> = step.work;
-    if (is<Install>(work)) entryBlock(frame, page, work.entry);
-    else {
+    if (is<Install>(work)) {
+        const owner = rowAt(page.cleanup.entries, work.entry.position);
+        const value: borrow<InstallValue | null> = owner.install;
+        if (owner.key.owner.serial !== work.entry.owner.serial || value === null)
+            throw new Error("Missing selected replacement");
+        install(frame, page, value);
+    } else {
         const before = frame.selectedFailure;
         const remember = frame.rememberFailure;
         const failed: borrow<Departure | null> = step.failure;

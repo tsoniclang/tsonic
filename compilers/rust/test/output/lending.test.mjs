@@ -303,9 +303,9 @@ ${body}`;
     api.stateThread(source, "native#unit", "any", 0);
     api.stateFact(source, "native#unit", "input", 0, "escapes", result.startsWith("borrow") ? "result" : "no");
     const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
+    assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
     api.selectEntry(options, 0);
-    const missing = emitUniform(checked.program, options);
+    const missing = emitUniform(checked.assembly, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
     assert.deepEqual(missing.diagnostic.site, {
@@ -318,7 +318,7 @@ ${body}`;
         api.linkValue(options, "direct");
     }
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitUniform(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.assembly, options);
     assert.equal(diagnostic, null);
     return project.files.map(file => file.text).join("\n");
 }

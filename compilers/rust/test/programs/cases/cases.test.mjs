@@ -225,11 +225,11 @@ import { read, type Row, type Choice } from "./left";
 export function visit(row: Row, item: Choice): int32 { return read(row, item); }`),
     );
     api.addRoot(input, "project", "left.ts");
-    const { program, diagnostics } = api.checkSource(input);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
-    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = api.emitRust(program, options);
+    api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.equal(types.match(/pub struct Row\b/g)?.length, 1, types);
@@ -248,7 +248,7 @@ fn main() {
 // Other refusals, including a refused single entry, fail the test.
 function additional(rows, name) {
     return {
-        emit(program, positions) {
+        emit(assembly, positions) {
             if (!positions.length) {
                 return null;
             }
@@ -256,7 +256,7 @@ function additional(rows, name) {
             for (const position of positions) {
                 api.selectEntry(options, position);
             }
-            return { ...selected(program, options), multiple: positions.length > 1 };
+            return { ...selected(assembly, options), multiple: positions.length > 1 };
         },
         single(output) {
             return (
@@ -285,15 +285,15 @@ test("Cargo checks accepted original libraries without calls", async context => 
         if (!content.accepted?.length || content.calls !== undefined) {
             continue;
         }
-        const { program, differences } = found(compiler, content);
+        const { program: assembly, differences } = found(compiler, content);
         assert.deepEqual(differences, [], name);
         const check = additional(rows, name);
-        const positions = [...api.programEntries(program).keys()];
+        const positions = [...api.programEntries(assembly.program).keys()];
         assert.ok(positions.length, name);
-        const output = check.emit(program, positions);
+        const output = check.emit(assembly, positions);
         if (check.single(output)) {
             for (const position of positions) {
-                assert.equal(check.check(check.emit(program, [position])), null, name);
+                assert.equal(check.check(check.emit(assembly, [position])), null, name);
             }
         } else {
             assert.equal(check.check(output), null, name);
