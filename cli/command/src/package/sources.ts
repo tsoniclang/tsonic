@@ -19,7 +19,7 @@ export function isFolder(path: string): boolean {
 // The path of a file in messages, from the folder of the command.
 export function shown(path: string): string {
     const short = relative(cwd(), path);
-    return short.isEmpty ? "." : forward(short);
+    return short.isEmpty() ? "." : forward(short);
 }
 
 // The real path of a folder that need not exist yet.
@@ -48,9 +48,9 @@ export class Sources {
             findings.add(shown(path), "FILE03", "With this file the sources have more than 64 MiB.");
             return null;
         }
-        this.files.add(path);
+        this.files.push(path);
         const content = readFileSync(path);
-        this.left -= int64(content.count);
+        this.left -= int64(content.len());
         return move(content);
     }
 
@@ -61,8 +61,8 @@ export class Sources {
             findings.add(name, "SET01", "A file of settings has at most 1 MiB.");
             return null;
         }
-        this.files.add(path);
-        const text = string.fromBytes(readFileSync(path));
+        this.files.push(path);
+        const text = fromBytes(readFileSync(path));
         if (text === null) {
             findings.add(name, "SET01", "The file is no text in UTF-8.");
             return null;

@@ -279,7 +279,7 @@ class Writer {
         if (is<Build>(operation)) {
             return reusesValue(this.source, id, operation);
         }
-        return is<Split>(operation) || (is<Call>(operation) && reusesInput(this.source, operation));
+        return is<Split>(operation) || (is<Call>(operation) && reusesInput(this.source, id, operation));
     }
 
     private simple(this: mut<Writer>, id: OperationId): void {

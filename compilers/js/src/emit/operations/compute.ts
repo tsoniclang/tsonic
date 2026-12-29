@@ -107,12 +107,7 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     }
     if (is<Unary>(operation)) {
         const value = operand(frame, source, operation.operand);
-        return single(
-            frame,
-            operation,
-            value,
-            operation.fails ? faultSite(source, id, operation.operator.label) : null,
-        );
+        return single(frame, operation, value);
     }
     if (is<Compare>(operation)) {
         const left = compared(frame, source, operation, operation.left);

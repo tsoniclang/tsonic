@@ -3,7 +3,7 @@ import type { InputBytes } from "../platform/input.js";
 import { appendRow, createList, editRow, rowCount, type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
-import type { ItemForm } from "../source/items.js";
+import type { ItemForm, NativeBinding } from "../source/items.js";
 import type { Statement } from "../source/facts.js";
 import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
 
@@ -100,6 +100,7 @@ export class DescribedInput {
     readonly native: string;
     readonly content: string;
     items: List<ItemInput>;
+    bindings: List<NativeBinding>;
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
 
@@ -108,6 +109,7 @@ export class DescribedInput {
         this.native = native;
         this.content = content;
         this.items = createList<ItemInput>();
+        this.bindings = createList<NativeBinding>();
         this.references = createList<ReferenceInput>();
         this.omissions = createList<OmissionInput>();
     }
@@ -316,7 +318,6 @@ export class ProjectInput {
     }
 
     slash(this: mut<ProjectInput>, row: SlashInput): void {
-        this.fixed("slash");
         this.source("slash");
         appendRow(this.slashes, row);
     }

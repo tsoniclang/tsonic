@@ -3,7 +3,7 @@ import type { NamedElement, Parts, UnpackList } from "@core/operations/parts";
 import { partsOf, Unpack } from "@core/operations/parts";
 import type { OperationId } from "@core/operations/operation";
 import { pattern, type Pattern } from "@program/reads/pattern";
-import type { Run } from "@core/storage/run";
+import type { BodyPool, Run } from "@core/storage/run";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Split } from "@core/operations/split";
 import type { TypeId } from "@types/rows/type-rows";
@@ -32,7 +32,7 @@ import { Whole } from "../values/slice.js";
 import { faultSite, type Source } from "../frame/source.js";
 
 // const one = make(); const a = one.a; const b = one.b;
-function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, parts: Run<Slot>): void {
+function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, parts: Run<Slot, BodyPool>): void {
     const type = source.slot(value).type;
     let object = slotValue(frame, source, value);
     let used: uint32 = 0;
@@ -174,7 +174,7 @@ class Elements implements ImplicitlyCopyable {
     }
 }
 
-function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
+function namedAt(source: Source, named: Run<NamedElement, BodyPool>, position: uint32): NamedElement {
     return source.code.body.element(source.code.body.at(named, position));
 }
 

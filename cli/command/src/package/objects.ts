@@ -7,12 +7,12 @@ export class Definitions {
     }
 
     add(this: mut<Definitions>, name: string, callable: boolean): void {
-        const unique = !this.functions.has(name);
+        const unique = !this.functions.containsKey(name);
         this.functions.set(name, unique && callable);
     }
 
     defines(name: string): boolean {
-        return this.functions.has(name);
+        return this.functions.containsKey(name);
     }
     callable(name: string): boolean {
         return this.functions.get(name) ?? false;
@@ -24,14 +24,14 @@ function invalid(): never {
 }
 
 function half(data: Slice<uint8>, at: uint32): uint32 {
-    if (at > data.count || data.count - at < 2) {
+    if (at > data.len() || data.len() - at < 2) {
         invalid();
     }
     return uint32(data[at]) | (uint32(data[at + 1]) << 8);
 }
 
 function word(data: Slice<uint8>, at: uint32): uint32 {
-    if (at > data.count || data.count - at < 4) {
+    if (at > data.len() || data.len() - at < 4) {
         invalid();
     }
     return half(data, at) | (half(data, at + 2) << 16);
@@ -40,14 +40,14 @@ function word(data: Slice<uint8>, at: uint32): uint32 {
 // An offset or extent in this file has to fit the input slice.
 function size(data: Slice<uint8>, at: uint32): uint32 {
     const value = word(data, at);
-    if (word(data, at + 4) !== 0 || value > data.count) {
+    if (word(data, at + 4) !== 0 || value > data.len()) {
         invalid();
     }
     return value;
 }
 
 function fits(data: Slice<uint8>, at: uint32, length: uint32): void {
-    if (at > data.count || length > data.count - at) {
+    if (at > data.len() || length > data.len() - at) {
         invalid();
     }
 }
@@ -60,7 +60,7 @@ function terminated(data: Slice<uint8>, start: uint32, end: uint32): string {
     if (at >= end) {
         invalid();
     }
-    return string.fromBytes(data.slice(start, at)) ?? "";
+    return fromBytes(data.slice(start, at)) ?? "";
 }
 
 function elfSymbols(data: Slice<uint8>, table: uint32, count: uint32, header: uint32, found: mut<Definitions>): void {
@@ -102,7 +102,7 @@ function elfSymbols(data: Slice<uint8>, table: uint32, count: uint32, header: ui
 
 function elf(data: Slice<uint8>, found: mut<Definitions>): void {
     if (
-        data.count < 64 ||
+        data.len() < 64 ||
         word(data, 0) !== 0x464c457f ||
         data[4] !== 2 ||
         data[5] !== 1 ||
@@ -134,7 +134,7 @@ function elf(data: Slice<uint8>, found: mut<Definitions>): void {
 }
 
 function machSymbols(data: Slice<uint8>, command: uint32, code: Set<uint32>, found: mut<Definitions>): void {
-    const start = word(data, command + 8);
+    const table = word(data, command + 8);
     const count = word(data, command + 12);
     const first = word(data, command + 16);
     const length = word(data, command + 20);
@@ -142,9 +142,9 @@ function machSymbols(data: Slice<uint8>, command: uint32, code: Set<uint32>, fou
     if (count > 268435455) {
         invalid();
     }
-    fits(data, start, count * 16);
+    fits(data, table, count * 16);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const at = start + i * 16;
+        const at = table + i * 16;
         // N_SECT | N_EXT, with neither N_STAB nor N_PEXT.
         if (data[at + 4] !== 15) {
             continue;
@@ -154,15 +154,15 @@ function machSymbols(data: Slice<uint8>, command: uint32, code: Set<uint32>, fou
             invalid();
         }
         const raw = terminated(data, first + offset, first + length);
-        const after = raw.start.after("_");
+        const after = raw.start().after("_");
         if (after !== null) {
-            found.add(raw.slice(after), code.has(uint32(data[at + 5])));
+            found.add(raw.slice(after), code.contains(uint32(data[at + 5])));
         }
     }
 }
 
 function mach(data: Slice<uint8>, found: mut<Definitions>): void {
-    if (data.count < 32 || word(data, 0) !== 0xfeedfacf || word(data, 4) !== 0x0100000c || word(data, 12) !== 1) {
+    if (data.len() < 32 || word(data, 0) !== 0xfeedfacf || word(data, 4) !== 0x0100000c || word(data, 12) !== 1) {
         invalid();
     }
     const count = word(data, 16);
@@ -200,7 +200,7 @@ function mach(data: Slice<uint8>, found: mut<Definitions>): void {
                     continue;
                 }
                 fits(data, word(data, area + 48), size(data, area + 40));
-                code.add(sections);
+                code.insert(sections);
             }
         }
         at += bytes;
@@ -216,7 +216,7 @@ function mach(data: Slice<uint8>, found: mut<Definitions>): void {
 function decimal(data: Slice<uint8>): uint32 {
     let value: uint32 = 0;
     let end = false;
-    if (data.count === 0 || data[0] === 32) {
+    if (data.len() === 0 || data[0] === 32) {
         invalid();
     }
     for (const byte of data) {
@@ -233,7 +233,7 @@ function decimal(data: Slice<uint8>): uint32 {
 }
 
 function member(header: Slice<uint8>, data: Slice<uint8>, linux: boolean, found: mut<Definitions>): void {
-    const name = string.fromBytes(header.slice(0, 16)) ?? "";
+    const name = fromBytes(header.slice(0, 16)) ?? "";
     if (name.startsWith("/ ") || name.startsWith("// ") || name.startsWith("/SYM64/ ")) {
         return;
     }
@@ -245,7 +245,7 @@ function member(header: Slice<uint8>, data: Slice<uint8>, linux: boolean, found:
         while (end < start && data[end] !== 0) {
             end += 1;
         }
-        const memberName = string.fromBytes(data.slice(0, end)) ?? "";
+        const memberName = fromBytes(data.slice(0, end)) ?? "";
         if (
             memberName === "__.SYMDEF" ||
             memberName === "__.SYMDEF SORTED" ||
@@ -266,12 +266,12 @@ function member(header: Slice<uint8>, data: Slice<uint8>, linux: boolean, found:
 
 export function definitions(data: Slice<uint8>, linux: boolean): Definitions {
     // Reject thin archives. Only embedded members are build inputs of this package.
-    if (data.count < 8 || (string.fromBytes(data.slice(0, 8)) ?? "") !== "!<arch>\n") {
+    if (data.len() < 8 || (fromBytes(data.slice(0, 8)) ?? "") !== "!<arch>\n") {
         invalid();
     }
     let found = new Definitions();
     let at: uint32 = 8;
-    while (at < data.count) {
+    while (at < data.len()) {
         fits(data, at, 60);
         if (data[at + 58] !== 96 || data[at + 59] !== 10) {
             invalid();
@@ -282,7 +282,7 @@ export function definitions(data: Slice<uint8>, linux: boolean): Definitions {
         member(data.slice(at, start), data.slice(start, start + length), linux, found);
         at = start + length;
         if (length % 2 === 1) {
-            if (at === data.count || data[at] !== 10) {
+            if (at === data.len() || data[at] !== 10) {
                 invalid();
             }
             at += 1;

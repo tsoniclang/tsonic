@@ -87,30 +87,30 @@ export class Output {
     }
     // An input of the build, so that replacing the output does not remove it.
     uses(this: mut<Output>, path: string): void {
-        this.used.add(path);
+        this.used.insert(path);
     }
     fail(this: mut<Output>, message: string): void {
         this.failure = message;
     }
     refuse(this: mut<Output>, code: string, sentence: string): void {
-        this.refusals.add(new Refusal("", null, 0, code, sentence));
+        this.refusals.push(new Refusal("", null, 0, code, sentence));
     }
 
     // `start` is an offset in the source of the module.
     refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
-        this.refusals.add(new Refusal(instance, module, start, code, sentence));
+        this.refusals.push(new Refusal(instance, module, start, code, sentence));
     }
 
     relate(this: mut<Output>, start: uint32): void {
-        this.refusals[this.refusals.count - 1].related = start;
+        this.refusals[this.refusals.len() - 1].related = start;
     }
 
     next(this: mut<Output>, line: string): void {
-        this.lines.add(line);
+        this.lines.push(line);
     }
 
     private add(this: mut<Output>, path: string, content: owned<Contents>): void {
-        const right = staysInside(path) && cleaned(path) === path && !path.isEmpty && path !== marker;
+        const right = staysInside(path) && cleaned(path) === path && !path.isEmpty() && path !== marker;
         if (!right || !this.enter(path)) {
             throw new Error(`The target gave a wrong or double path for a file: ${path}`);
         }
@@ -119,7 +119,7 @@ export class Output {
 
     // Whether nothing else has this path, and no folder of it is a file or a link.
     private enter(this: mut<Output>, path: string): boolean {
-        if (this.files.has(path) || this.folders.has(path)) {
+        if (this.files.containsKey(path) || this.folders.contains(path)) {
             return false;
         }
         let parts = path.split("/");
@@ -127,10 +127,10 @@ export class Output {
         let folder = "";
         for (const part of parts) {
             folder = joined(folder, part);
-            if (this.files.has(folder)) {
+            if (this.files.containsKey(folder)) {
                 return false;
             }
-            this.folders.add(folder);
+            this.folders.insert(folder);
         }
         return true;
     }

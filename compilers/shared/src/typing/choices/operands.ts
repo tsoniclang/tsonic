@@ -12,6 +12,7 @@ import {
     Family,
     LocalValue,
     NamespaceValue,
+    NativeValue,
     QuotedValue,
 } from "../../names/declarations/symbol.js";
 import { SlashLiteral } from "../../syntax/nodes/pattern.js";
@@ -227,7 +228,7 @@ export class Request implements ImplicitlyCopyable {
             reports.report(Finding.hinted(issueCODE01, syntax.span(this.node), null, calledOnly));
             return faulty(context, rows, this.node);
         }
-        if (is<CoreDeclaration | NamespaceValue>(value)) {
+        if (is<CoreDeclaration | NamespaceValue | NativeValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);
         }

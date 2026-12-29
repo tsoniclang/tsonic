@@ -1,5 +1,16 @@
-import { atomicElement } from "@types/builtins/orders";
-import { Word } from "@types/rows/carrier";
+import {
+    type Kind,
+    kindBoolean,
+    kindInt8,
+    kindInt16,
+    kindInt32,
+    kindInt64,
+    kindUInt8,
+    kindUInt16,
+    kindUInt32,
+    kindUInt64,
+} from "@types/domains/domains";
+import { carrierWord } from "@types/rows/carrier";
 import { Id } from "@base/identity/id";
 import { Cleanup, FieldPart } from "@core/storage/layout";
 import { is, type uint32 } from "@platform/core";
@@ -13,6 +24,20 @@ import { codeProvider } from "./diagnostic.js";
 
 // An owner can have a checked end hook. It cannot expose the private
 // storage of a native provider to generated field cleanup.
+function supportedWord(kind: Kind): boolean {
+    return (
+        kind.same(kindBoolean) ||
+        kind.same(kindInt8) ||
+        kind.same(kindInt16) ||
+        kind.same(kindInt32) ||
+        kind.same(kindInt64) ||
+        kind.same(kindUInt8) ||
+        kind.same(kindUInt16) ||
+        kind.same(kindUInt32) ||
+        kind.same(kindUInt64)
+    );
+}
+
 export function checkOwners(program: Program, layout: Layout): Refusal | null {
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
@@ -20,7 +45,7 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
             continue;
         }
         const carrier = program.types.carrier(type);
-        if (carrier !== null && is<Word>(carrier.kind) && !atomicElement(program.types.kind(carrier.element), false)) {
+        if (carrier !== null && carrierWord.same(carrier.kind) && !supportedWord(program.types.kind(carrier.element))) {
             return new Refusal(codeProvider, "JavaScript requires a boolean or integer word", null);
         }
         const row = program.classLayout(type);

@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
 import type { ModuleRow } from "@public/program";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
 import { Request, requestOf, usage } from "./arguments";
 import { Created, newPackage, newTarget } from "./output/create";
@@ -100,7 +100,7 @@ function listCreated<T extends Target>(created: Created, target: T): void {
 
 function create<T extends Target>(target: mut<T>, request: Request): int32 {
     const folder = cwd();
-    if (!isFile(join(folder, settingsName))) {
+    if (!isFile(joinPath(folder, settingsName))) {
         const library = request.library;
         if (library !== null) {
             const reason = plainName(library)
@@ -112,7 +112,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
             }
         }
         const created = newPackage(folder, target, library);
-        if (created.written.count === 0) {
+        if (created.written.len() === 0) {
             complain(`Nothing was written, because this exists: ${created.kept.join(", ")}`);
             return misused;
         }
@@ -136,7 +136,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
 // The settings of the package of the command, which has to be made for the target.
 function settingsHere(folder: string, target: string, own: mut<Fields>, findings: mut<Findings>): Settings | null {
     let sources = new Sources();
-    const file = sources.text(join(folder, settingsName), findings);
+    const file = sources.text(joinPath(folder, settingsName), findings);
     if (file === null) {
         return null;
     }
@@ -159,7 +159,7 @@ function settingsHere(folder: string, target: string, own: mut<Fields>, findings
 // `check` and `build`.
 function make<T extends Target>(target: mut<T>, request: Request): int32 {
     const folder = cwd();
-    if (!isFile(join(folder, settingsName))) {
+    if (!isFile(joinPath(folder, settingsName))) {
         complain(`There is no ${settingsName} in this folder. The command new makes a package.`);
         return misused;
     }
@@ -169,9 +169,9 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     if (settings === null) {
         return report(findings);
     }
-    let plan = new Plan(folder, settings.layout.source, join(folder, settings.layout.output), request.test);
+    let plan = new Plan(folder, settings.layout.source, joinPath(folder, settings.layout.output), request.test);
     target.configure(own, plan);
-    const writes = settings.main !== null || plan.entries.count > 0;
+    const writes = settings.main !== null || plan.entries.len() > 0;
     checkEntries(settings, plan, own);
     own.finish();
     if (!findings.fields(settings.file, own)) {
@@ -192,8 +192,8 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     );
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
-    for (let i: uint32 = 0; i < plan.drivers.count && collecting.findings.none(); i += 1) {
-        collecting.driver(plan.drivers[i], target);
+    for (let i: uint32 = 0; i < plan.imports.len() && collecting.findings.none(); i += 1) {
+        collecting.wrapperImport(plan.imports[i], target);
     }
     if (collecting.findings.none()) {
         collecting.run(target, plan.linux);
@@ -246,7 +246,7 @@ function finish<T extends Target>(
     if (failure !== null) {
         return defect(failure);
     }
-    if (output.refusals.count > 0) {
+    if (output.refusals.len() > 0) {
         return report(refused(program, output));
     }
     const place = shown(plan.output);
@@ -287,7 +287,7 @@ function refused(program: Program, output: Output): Findings {
                 path = module.path;
             }
         }
-        const text = path !== settingsName && isFile(path) ? string.fromBytes(readFileSync(path)) : null;
+        const text = path !== settingsName && isFile(path) ? fromBytes(readFileSync(path)) : null;
         if (text === null) {
             findings.add(path, row.code, row.sentence);
         } else {
@@ -321,27 +321,27 @@ function addRoots<T extends Target>(collecting: mut<Collecting>, plan: Plan, tar
     const settings: borrow<Settings> = collecting.libraries.packages[0].settings;
     const main: borrow<TextValue | null> = settings.main;
     if (main !== null) {
-        modules.add(main.text);
-        places.add(main.at);
-    } else if (plan.entries.count > 0) {
+        modules.push(main.text);
+        places.push(main.at);
+    } else if (plan.entries.len() > 0) {
         let known = new Set<string>();
         for (const entry of plan.entries) {
-            if (!known.add(entry.module)) {
+            if (!known.insert(entry.module)) {
                 continue;
             }
-            modules.add(entry.module);
-            places.add(entry.at);
+            modules.push(entry.module);
+            places.push(entry.at);
         }
     } else {
         modules = modulesOf(collecting.libraries.packages[0], target.name());
-        while (places.count < modules.count) {
-            places.add(settings.targets.at);
+        while (places.len() < modules.len()) {
+            places.push(settings.targets.at);
         }
-        if (modules.count === 0) {
+        if (modules.len() === 0) {
             collecting.findings.add(settingsName, "SET03", "There is no source in the folder of the sources.");
         }
     }
-    for (let position: uint32 = 0; position < modules.count; position += 1) {
+    for (let position: uint32 = 0; position < modules.len(); position += 1) {
         if (collecting.root(modules[position], target)) {
             continue;
         }

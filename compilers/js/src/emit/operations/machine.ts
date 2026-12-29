@@ -1,21 +1,19 @@
 import {
     type MachineTarget,
-    validMachineShape,
-    validWord,
     Storage,
-    type StorageKind,
-    Allocate,
-    Capacity,
-    Put,
-    Read,
-    Edit,
-    Take,
-    End,
-    Transfer,
-    Slide,
+    type StorageMethod,
+    storageAllocate,
+    storageCapacity,
+    storagePut,
+    storageRead,
+    storageEdit,
+    storageTake,
+    storageEnd,
+    storageTransfer,
+    storageSlide,
     Interior,
-    Enclose,
-    Open,
+    interiorEnclose,
+    interiorOpen,
     Atomic,
     Init,
     Load,
@@ -25,25 +23,24 @@ import {
     FetchAdd,
     ListAction,
     type ListActionKind,
-    Len,
-    Push,
-    Insert,
-    Append,
-    AppendOwned,
-    Pop,
-    Remove,
-    Swap,
-    Clear,
-    Reserve,
+    listLen,
+    listPush,
+    listInsert,
+    listAppend,
+    listAppendOwned,
+    listPop,
+    listRemove,
+    listSwap,
+    listClear,
+    listReserve,
     SliceAction,
     ScalarUnit,
-    CharCode,
-    Code8,
-    Code16,
+    scalarCharCode,
+    scalarCode8,
+    scalarCode16,
     ErrorAction,
-    NativeError,
+    errorNativeError,
 } from "@core/operations/machine";
-import type { Carrier } from "@types/rows/carrier";
 import {
     type Kind,
     kindBoolean,
@@ -59,7 +56,7 @@ import {
     kindFloat64,
     kindSlice,
 } from "@types/domains/domains";
-import { Error, is, type uint32 } from "@platform/core";
+import { Error, is } from "@platform/core";
 import {
     type RuntimeFunction,
     machineAddI16,
@@ -157,29 +154,29 @@ export function arrayKind(kind: Kind): string {
     return "Array";
 }
 
-function storage(action: StorageKind): RuntimeFunction {
-    if (is<Allocate>(action)) {
+function storage(action: StorageMethod): RuntimeFunction {
+    if (storageAllocate.same(action)) {
         return machineAllocate;
     }
-    if (is<Capacity>(action)) {
+    if (storageCapacity.same(action)) {
         return machineCapacity;
     }
-    if (is<Put>(action)) {
+    if (storagePut.same(action)) {
         return machinePut;
     }
-    if (is<Read>(action) || is<Edit>(action)) {
+    if (storageRead.same(action) || storageEdit.same(action)) {
         return machineProject;
     }
-    if (is<Take>(action)) {
+    if (storageTake.same(action)) {
         return machineTake;
     }
-    if (is<End>(action)) {
+    if (storageEnd.same(action)) {
         return machineEnd;
     }
-    if (is<Transfer>(action)) {
+    if (storageTransfer.same(action)) {
         return machineTransfer;
     }
-    if (is<Slide>(action)) {
+    if (storageSlide.same(action)) {
         return machineSlide;
     }
     return machineFree;
@@ -214,9 +211,6 @@ function addition(kind: Kind): RuntimeFunction {
 }
 
 function word(operation: Atomic, kind: Kind, crosses: boolean): RuntimeFunction {
-    if (!validWord(operation, kind, false)) {
-        throw new Error("Unsupported JavaScript word element");
-    }
     const action = operation.action;
     if (is<Init>(action)) {
         return crosses ? runtimeCreateAtomic : machineInline;
@@ -253,54 +247,44 @@ function word(operation: Atomic, kind: Kind, crosses: boolean): RuntimeFunction 
 }
 
 export function sequence(action: ListActionKind, packed: boolean, slice: boolean): RuntimeFunction {
-    if (is<Len>(action)) {
+    if (listLen.same(action)) {
         return packed || slice ? machineLiveCount : machineLengthOf;
     }
-    if (is<Swap>(action)) {
+    if (listSwap.same(action)) {
         return runtimeExchange;
     }
-    if (is<Push>(action)) {
+    if (listPush.same(action)) {
         return packed ? runtimeAddByte : machinePushItem;
     }
-    if (is<Insert>(action)) {
+    if (listInsert.same(action)) {
         return packed ? runtimeInsertByte : machineInsertItem;
     }
-    if (is<Append>(action) || is<AppendOwned>(action)) {
+    if (listAppend.same(action) || listAppendOwned.same(action)) {
         return packed ? runtimeAppendBytes : runtimeAppendAll;
     }
-    if (is<Pop>(action)) {
+    if (listPop.same(action)) {
         return packed ? runtimePopByte : machinePopItem;
     }
-    if (is<Remove>(action)) {
+    if (listRemove.same(action)) {
         return packed ? runtimeRemoveByte : machineRemoveItem;
     }
-    if (is<Clear>(action)) {
+    if (listClear.same(action)) {
         return packed ? runtimeClearBytes : machineClearItems;
     }
-    if (is<Reserve>(action)) {
+    if (listReserve.same(action)) {
         return packed ? machineReserveAdditional : machineReserveItems;
     }
     return packed ? runtimeResizeBytes : runtimeResizeList;
 }
 
-// carrier comes from the same type table as target.type. The last argument
-// selects shared backing for a Word and packed backing for a byte list.
-export function instruction(
-    target: MachineTarget,
-    carrier: Carrier | null,
-    kind: Kind,
-    count: uint32,
-    specialized: boolean,
-): RuntimeFunction {
-    if (!validMachineShape(target, carrier, count)) {
-        throw new Error("Invalid machine call");
-    }
+// Use shared backing for a crossing word and packed backing for a byte list.
+export function instruction(target: MachineTarget, kind: Kind, specialized: boolean): RuntimeFunction {
     const op = target.operation;
     if (is<Storage>(op)) {
         return storage(op.action);
     }
     if (is<Interior>(op)) {
-        return is<Enclose>(op.action) || is<Open>(op.action) ? machineInline : machineProjectPlace;
+        return interiorEnclose.same(op.action) || interiorOpen.same(op.action) ? machineInline : machineProjectPlace;
     }
     if (is<Atomic>(op)) {
         return word(op, kind, specialized);
@@ -312,19 +296,19 @@ export function instruction(
         return machineSubrange;
     }
     if (is<ScalarUnit>(op)) {
-        if (is<CharCode>(op.action)) {
+        if (scalarCharCode.same(op.action)) {
             return machineInline;
         }
-        if (is<Code8>(op.action)) {
+        if (scalarCode8.same(op.action)) {
             return machineCode8;
         }
-        if (is<Code16>(op.action)) {
+        if (scalarCode16.same(op.action)) {
             return machineCode16;
         }
         return machineCharacter;
     }
     if (is<ErrorAction>(op)) {
-        return is<NativeError>(op.action) ? runtimeErrorFrom : runtimeFailure;
+        return errorNativeError.same(op.action) ? runtimeErrorFrom : runtimeFailure;
     }
     return machineReplacePlace;
 }

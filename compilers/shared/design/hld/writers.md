@@ -11,6 +11,12 @@ A null optional field means the stated absence. A missing required answer
 is a publication failure. No writer retries by checking syntax or by
 matching the name of a type.
 
+## Native export identity
+
+A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the count of explicit arguments. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
+
+Only an authored `native({ binds: X })` can use that identity. Shared checks the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. An ordinary import used as a type or value needs a typed description. When a typed description is supplied, shared still compares the two contracts in full.
+
 ## Delivery
 
 1. Supply the target, ABI, supported systems and native reader to the
@@ -241,6 +247,32 @@ its own executor. Keep this distinct from `startsTask` and thread affinity.
 The driver package owns waiting, ports, timers, idle accounting, shutdown
 and listeners. Its ordinary call edges select only the implementation
 actually used. No hidden second event loop.
+
+### Installed driver inputs
+
+The JavaScript, C#, Rust and Mojo wrappers each install `@tsonic/common`
+as a direct dependency. It installs `@tsonic/platform-js`,
+`@tsonic/platform-csharp`, `@tsonic/platform-rust` and
+`@tsonic/platform-mojo`. Only the package for the selected target supplies
+`platform:` in that installation. Keep the same instance through ordinary
+imports and re-exports.
+
+| Slot | Import from the wrapper | Export | Declaration and check |
+| --- | --- | --- | --- |
+| `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
+| `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
+| `uncaught` | `common:tasks` | `uncaught` | Common declares the external with role `task.uncaught`. |
+| `host` | `common:host-failure` | `raise` | Re-export of `platform:diagnostics` with role `failure.host`. |
+| `claim` | `common:host-failure` | `claim` | Re-export of `platform:diagnostics` with role `failure.claim`. |
+| `executor` | `common:executor/driver` | `Executor` | Re-export of the `platform:loop` class with a receiver callback. |
+
+These names describe the distributed installation. A replacement can
+supply other modules and export names with the same contracts. The
+command resolves each wrapper import and registers its slot, instance,
+module and export with `addDriver` before the first discovery round.
+Two slots may use the same module. An ordinary native binding alone
+cannot supply a required runtime role. Shared checks the resolved
+declarations and writers consume only the selected identities.
 
 ### Suspension on the owner
 

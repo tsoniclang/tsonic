@@ -101,6 +101,14 @@ export class Bindings {
         design();
     }
 
+    bindNative(this: mut<Bindings>, id: DeclarationId, position: uint32): void {
+        design();
+    }
+
+    boundNative(id: DeclarationId): uint32 | null {
+        design();
+    }
+
     provide(this: mut<Bindings>, id: DeclarationId, source: DeclarationId): void {
         design();
     }

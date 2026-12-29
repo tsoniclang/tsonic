@@ -1,3 +1,4 @@
+import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import type { ResultMode } from "@types/rows/origins";
 import { Id } from "@base/identity/id";
 import {
@@ -27,19 +28,10 @@ import {
 } from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { ClassForm, Field } from "@core/storage/layout";
-import type { Run } from "@core/storage/run";
-import { categoryValue } from "@source/facts";
+import type { ProgramPool, Run } from "@core/storage/run";
+import { categoryValue, roleSimdPacked } from "@source/facts";
 import type { Program } from "@program/rows/program";
-import {
-    type Kind,
-    kindAbsence,
-    kindBoolean,
-    kindChar,
-    kindFloat16,
-    kindString,
-    kindUnsafeCell,
-    kindWord,
-} from "@types/domains/domains";
+import { type Kind, kindAbsence, kindBoolean, kindChar, kindFloat16, kindString } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -89,11 +81,11 @@ export class NumberShape implements ImplicitlyCopyable {
 
 // An object with fields that the program names: a class or a record type.
 export class ObjectShape implements ImplicitlyCopyable {
-    readonly fields: Run<Field>;
+    readonly fields: Run<Field, ProgramPool>;
     // Null for a record type.
     readonly form: ClassForm | null;
 
-    constructor(fields: Run<Field>, form: ClassForm | null) {
+    constructor(fields: Run<Field, ProgramPool>, form: ClassForm | null) {
         this.fields = fields;
         this.form = form;
     }
@@ -268,8 +260,8 @@ export function replaceable(types: Types, type: TypeId, mode: ResultMode): boole
     if (mode.mutable()) {
         return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
     }
-    const kind = types.kind(type);
-    return kind.same(kindUnsafeCell) || kind.same(kindWord);
+    const carrier = types.carrier(type);
+    return carrier !== null && (carrierUnsafeCell.same(carrier.kind) || carrierWord.same(carrier.kind));
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {
@@ -345,7 +337,7 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     }
     // Packed lanes are immutable between the two copying boundaries.
     const runtime = layout.form.runtime;
-    if (runtime !== null && runtime === "simd.Packed") {
+    if (roleSimdPacked.same(runtime)) {
         return new HandleShape();
     }
     const category = layout.form.category;

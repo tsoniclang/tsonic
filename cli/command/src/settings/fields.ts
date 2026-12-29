@@ -17,17 +17,17 @@ export class Fields {
     names(): string[] {
         let names: string[] = [];
         for (const entry of this.whole.fields) {
-            names.add(entry.key);
+            names.push(entry.key);
         }
         return move(names);
     }
 
     // The place of the name of a field, or of the whole object without such a field.
     has(name: string): boolean {
-        return this.whole.names.has(name);
+        return this.whole.names.containsKey(name);
     }
     place(name: string): Span {
-        return this.whole.names.has(name) ? this.whole.names[name] : this.whole.at;
+        return this.whole.names.containsKey(name) ? this.whole.names[name] : this.whole.at;
     }
 
     take(this: mut<Fields>, name: string): Value | null {
@@ -41,7 +41,7 @@ export class Fields {
             return null;
         }
         if (is<TextValue>(value)) {
-            if (!value.text.isEmpty) {
+            if (!value.text.isEmpty()) {
                 return move(value);
             }
         }
@@ -90,8 +90,8 @@ export class Fields {
         }
         for (const item of value.items) {
             if (is<TextValue>(item)) {
-                if (!item.text.isEmpty) {
-                    result.add(new TextValue(item.text, item.at));
+                if (!item.text.isEmpty()) {
+                    result.push(new TextValue(item.text, item.at));
                     continue;
                 }
             }
@@ -113,7 +113,7 @@ export class Fields {
 
     // A mistake at the place of a field or of a value.
     refuse(this: mut<Fields>, at: Span, sentence: string): void {
-        this.wrongs.add(new Wrong("SET03", at, sentence, null));
+        this.wrongs.push(new Wrong("SET03", at, sentence, null));
     }
 
     // The mistakes of an object in this one.
@@ -123,7 +123,7 @@ export class Fields {
             if (wrong === null) {
                 return;
             }
-            this.wrongs.add(move(wrong));
+            this.wrongs.push(move(wrong));
         }
     }
 
@@ -131,7 +131,7 @@ export class Fields {
     finish(this: mut<Fields>): void {
         for (const entry of this.whole.fields) {
             const sentence = `The field ${this.before}${entry.key} is not known.`;
-            this.wrongs.add(new Wrong("SET02", this.whole.names[entry.key], sentence, null));
+            this.wrongs.push(new Wrong("SET02", this.whole.names[entry.key], sentence, null));
         }
         this.whole.fields.clear();
     }

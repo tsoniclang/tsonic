@@ -2,7 +2,7 @@ import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Field } from "@core/storage/layout";
-import type { Run } from "@core/storage/run";
+import type { ProgramPool, Run } from "@core/storage/run";
 import { type Library, libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { Program } from "@program/rows/program";
 import type { Types } from "@types/formation/formation";
@@ -262,7 +262,7 @@ function connectParts(program: Program, shapes: Shapes, type: TypeId, around: mu
 
 function connectFields(
     program: Program,
-    fields: Run<Field>,
+    fields: Run<Field, ProgramPool>,
     type: TypeId,
     around: mut<Graph>,
     holders: mut<Graph>,

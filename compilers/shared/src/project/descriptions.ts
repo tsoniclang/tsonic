@@ -586,6 +586,12 @@ export function placeItems(input: ProjectInput, syntax: mut<Syntax>): InputIssue
         if (!syntax.file(file).parsed.complete()) {
             return invalid(row, null, "text");
         }
+        for (let index: uint32 = 0; index < rowCount(row.bindings); index += 1) {
+            const symbol = rowAt(row.bindings, index);
+            if (!validLabel(symbol.id) || !validLabel(symbol.name) || !syntax.items.bind(file, symbol)) {
+                return invalid(row, symbol.id, "native binding");
+            }
+        }
         const aliases = aliasCount(syntax.items, row);
         const issue = follow(syntax, file, row, start, aliases);
         if (issue !== null) {
