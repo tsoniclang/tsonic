@@ -65,6 +65,7 @@ import {
 import { PointUses } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
+import { ListAction, MachineTarget, listLen } from "../../core/operations/machine.js";
 import { Call, openTarget, type Target } from "../../core/operations/call.js";
 import { below, Bound, Test as Presence } from "../../core/operations/compute.js";
 import { Advance, Await, Choose as Choice, Leave, Protect, Yield } from "../../core/operations/control.js";
@@ -640,7 +641,32 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
     return true;
 }
 
-function checkedPhase(tree: Structure, at: Point, op: Operation): boolean {
+function indexedLength(code: Verified, points: PointUses, at: Point, call: Call, check: Point): boolean {
+    const target = call.target;
+    const result = call.result;
+    if (
+        !is<MachineTarget>(target) ||
+        !is<ListAction>(target.operation) ||
+        !listLen.same(target.operation.action) ||
+        call.inputs.count !== 1 ||
+        result === null ||
+        at.phase >= check.phase ||
+        !is<Check>(phase(code.body.structure(), check)) ||
+        points.count(at) !== 1 ||
+        points.count(check) !== 1
+    ) {
+        return false;
+    }
+    const bound = code.body.row(points.operation(check, 0)).operation;
+    if (!is<Bound>(bound) || !is<Id<Place>>(bound.length)) {
+        return false;
+    }
+    const slot = wholeSlot(code.body, bound.length);
+    return slot !== null && slot.same(result);
+}
+
+function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operation): boolean {
+    const tree = code.body.structure();
     const step = phase(tree, at);
     if (step === null) {
         return false;
@@ -659,6 +685,9 @@ function checkedPhase(tree: Structure, at: Point, op: Operation): boolean {
         const row = rowAt(tree.expressions, owner.position);
         const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
         if (is<Invoke>(step)) {
+            if (is<Projection<Child>>(kind) && is<Element<Child>>(kind.part)) {
+                return indexedLength(code, points, at, op, kind.part.bounds);
+            }
             return is<InvokeValue<Child, Target>>(kind) && kind.invoke.phase === at.phase;
         }
         if (is<Install>(step) && is<Construct<Child>>(kind)) {
@@ -699,7 +728,7 @@ function ordered(code: Verified, statements: Statements, points: PointUses): boo
             const id = code.body.operation(block, i);
             const link = tree.link(id);
             if (
-                !checkedPhase(tree, link.point, code.body.row(id).operation) ||
+                !checkedPhase(code, points, link.point, code.body.row(id).operation) ||
                 !points.operation(link.point, link.position).same(id)
             ) {
                 return false;

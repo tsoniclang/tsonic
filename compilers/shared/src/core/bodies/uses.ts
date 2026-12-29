@@ -51,12 +51,15 @@ import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Arithmetic, Bound, Convert } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
-import { Fillers, wholeSlot } from "./fillers.js";
+import { filled, Fillers, wholeSlot } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
 import {
     AppendRange,
     Call as InvokeValue,
+    Coalesce,
+    Conditional,
     Construct,
+    ShortCircuit,
     type ExpressionKind,
     Initializer,
     Literal,
@@ -586,16 +589,66 @@ function matchesRead(code: Verified, read: Read, id: PlaceId): boolean {
     return !is<Id<Slot>>(actual) && root.same(actual);
 }
 
-// CopiedInput lends an owned result to a read formal. Follow only the
-// parent's recorded conversions, stopping at this exact child's producer.
-function copiedInput(code: Verified, makers: Fillers, edge: Child, slot: SlotId): boolean {
+// Fillers identifies a unique operation. At a join the supplier is instead
+// the expression that installed every incoming value of the whole slot.
+class Producers {
+    readonly makers: borrow<Fillers, makers>;
+    readonly joined: Uint32Vector;
+
+    constructor(code: Verified, makers: Fillers) {
+        this.makers = makers;
+        const tree = code.body.structure();
+        let joined = zeros(code.body.slotCount());
+        const conflict: uint32 = 0xffff_ffff;
+        for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+            const id = new Id<OperationRow>(i);
+            if (!code.reached(id)) {
+                continue;
+            }
+            const op = code.body.row(id).operation;
+            if (is<Parts>(op)) {
+                const slots = partSlots(code.body, op);
+                for (let j: uint32 = 0; j < slots.count(); j += 1) {
+                    joined.replace(slots.at(j).position, conflict);
+                }
+                continue;
+            }
+            if (is<Borrow>(op) && op.access.mutable()) {
+                const lent = wholeSlot(code.body, op.place);
+                if (lent !== null) {
+                    joined.replace(lent.position, conflict);
+                }
+            }
+            const slot = filled(code.body, op);
+            if (slot === null || makers.source(slot) !== null) {
+                continue;
+            }
+            const at = tree.link(id).point;
+            const node = at.node;
+            const previous = joined.at(slot.position);
+            if (is<Write>(op) && is<ExpressionRef>(node) && (previous === 0 || previous === node.position + 1)) {
+                const row = rowAt(tree.expressions, node.position);
+                if (is<Install>(rowAt(row.site.phases, at.phase))) {
+                    joined.replace(slot.position, node.position + 1);
+                    continue;
+                }
+            }
+            joined.replace(slot.position, conflict);
+        }
+        this.joined = move(joined);
+    }
+}
+
+// An operand can name a temporary instead of the expression's original
+// place. Follow the consuming parent's conversions only to this exact child.
+function supplies(code: Verified, sources: Producers, edge: Child, slot: SlotId, loan: boolean): boolean {
     const tree = code.body.structure();
     const owner = edge.take.node;
-    if (!is<ExpressionRef>(owner)) {
-        return false;
-    }
-    const phases: borrow<List<Phase>> = rowAt(tree.expressions, owner.position).site.phases;
-    if (!is<Handoff>(rowAt(phases, edge.take.phase))) {
+    if (
+        loan &&
+        (!is<ExpressionRef>(owner) ||
+            !is<Handoff>(rowAt(rowAt(tree.expressions, owner.position).site.phases, edge.take.phase)))
+    ) {
         return false;
     }
     const row = rowAt(tree.expressions, edge.expression.position);
@@ -603,11 +656,21 @@ function copiedInput(code: Verified, makers: Fillers, edge: Child, slot: SlotId)
     let before = edge.take.phase;
     let at: Taken = slot;
     while (is<Id<Slot>>(at)) {
-        const source = makers.source(at);
-        if (source === null || !code.reached(source) || !isTemporary(code.body.slot(at))) {
+        if (!isTemporary(code.body.slot(at))) {
             return false;
         }
+        const source = sources.makers.source(at);
+        if (source === null) {
+            return (
+                code.body.slot(at).content.owned() &&
+                sources.joined.at(at.position) === edge.expression.position + 1 &&
+                is<Conditional<Child> | ShortCircuit<Child> | Coalesce<Child>>(kind)
+            );
+        }
         const point = tree.link(source).point;
+        if (!code.reached(source) || (sameNode(point.node, owner) && point.phase >= before)) {
+            return false;
+        }
         const op = code.body.row(source).operation;
         if (sameNode(point.node, edge.expression)) {
             if (!code.body.slot(at).content.owned()) {
@@ -618,10 +681,10 @@ function copiedInput(code: Verified, makers: Fillers, edge: Child, slot: SlotId)
             }
             return !is<Literal>(kind) || (is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value));
         }
-        if (!sameNode(point.node, owner) || point.phase >= before) {
+        if (!loan || !is<ExpressionRef>(owner) || !sameNode(point.node, owner)) {
             return false;
         }
-        const phase = rowAt(phases, point.phase);
+        const phase = rowAt(rowAt(tree.expressions, owner.position).site.phases, point.phase);
         if (is<Borrow>(op) && is<Acquire>(phase) && before === edge.take.phase && op.access.read()) {
             const value = wholeSlot(code.body, op.place);
             if (value === null || !code.body.slot(value).content.owned()) {
@@ -640,7 +703,7 @@ function copiedInput(code: Verified, makers: Fillers, edge: Child, slot: SlotId)
     return is<Literal>(kind) && is<Id<Constant>>(at) && kind.constant.same(at);
 }
 
-function accepts(code: Verified, makers: Fillers, edge: Child, use: Use): boolean {
+function accepts(code: Verified, sources: Producers, edge: Child, use: Use): boolean {
     const tree = code.body.structure();
     const row = rowAt(tree.expressions, edge.expression.position);
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
@@ -649,12 +712,18 @@ function accepts(code: Verified, makers: Fillers, edge: Child, use: Use): boolea
         return !is<Literal>(kind) || kind.constant.same(subject);
     }
     if (is<Id<Place>>(subject)) {
-        return !is<Read>(kind) || matchesRead(code, kind, subject);
+        if (!is<Read>(kind) || matchesRead(code, kind, subject)) {
+            return true;
+        }
+        const slot = wholeSlot(code.body, subject);
+        return slot !== null && supplies(code, sources, edge, slot, false);
     }
     if (!use.action.same(useTake) || edge.mode.same(use.access)) {
         return true;
     }
-    return edge.mode.owned() && use.access.read() && is<Id<Slot>>(subject) && copiedInput(code, makers, edge, subject);
+    return (
+        edge.mode.owned() && use.access.read() && is<Id<Slot>>(subject) && supplies(code, sources, edge, subject, true)
+    );
 }
 
 function updateOperand(code: Verified, makers: Fillers, at: Point, op: Arithmetic): boolean {
@@ -747,7 +816,7 @@ function onlyFinal(ids: mut<IdList<Use>>): void {
 
 function bindOperands(
     code: Verified,
-    makers: Fillers,
+    sources: Producers,
     consumers: List<Child>,
     operations: IdList<OperationRow>,
     inputs: mut<List<InputUse>>,
@@ -770,16 +839,14 @@ function bindOperands(
                 return false;
             }
             if (count !== size) {
-                if (
-                    count !== 1 ||
-                    !installation(code, makers, code.body.structure().link(id).point, operation, rowAt(consumers, 0))
-                ) {
+                const at = code.body.structure().link(id).point;
+                if (count !== 1 || !installation(code, sources.makers, at, operation, rowAt(consumers, 0))) {
                     return false;
                 }
                 onlyFinal(ids);
             }
         } else if (is<Arithmetic>(operation) && ids.count() === 2 && count === 1) {
-            if (!updateOperand(code, makers, code.body.structure().link(id).point, operation)) {
+            if (!updateOperand(code, sources.makers, code.body.structure().link(id).point, operation)) {
                 return false;
             }
             onlyFinal(ids);
@@ -797,7 +864,7 @@ function bindOperands(
             const edge = rowAt(consumers, cursor);
             const key = ids.at(j);
             const use = code.use(key);
-            if (!accepts(code, makers, edge, use)) {
+            if (!accepts(code, sources, edge, use)) {
                 return false;
             }
             const child = edge.expression.position;
@@ -920,9 +987,10 @@ export class PointUses {
         let valid = table.link(code);
         const makers = new Fillers(code.body);
         if (valid) {
+            const sources = new Producers(code, makers);
             for (let i: uint32 = 0; i < rowCount(table.phases); i += 1) {
                 const phase = rowAt(table.phases, i);
-                if (!bindOperands(code, makers, phase.children, phase.operations, table.inputs)) {
+                if (!bindOperands(code, sources, phase.children, phase.operations, table.inputs)) {
                     valid = false;
                     break;
                 }
