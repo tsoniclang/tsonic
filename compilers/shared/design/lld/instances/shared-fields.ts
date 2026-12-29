@@ -4,6 +4,7 @@
 
 import { design } from "../design.js";
 import { IdList } from "../base/identity/list.js";
+import type { Field, SharedField } from "../core/bodies/expressions.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { FieldStep, SharedStep } from "../core/storage/place.js";
 import { type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -22,6 +23,17 @@ export class SharedFields {
         design();
     }
 
+    /**
+     * [lld] One rule for typed projections and proof steps. Given the substituted member types, expand closed
+     * unions in member order, keep the first occurrence of each type and resolve its selected position.
+     * A single layout yields Field. Otherwise keep the spelling, projected type and exact Member alternatives
+     * in SharedField. Preserve the absence of a physical field without inventing a position.
+     */
+    field(row: SharedField, parent: TypeId | null): Field | SharedField {
+        design();
+    }
+
+    /** [lld] Use field for the same member decision, then store its result in the place's proof representation. */
     step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep {
         design();
     }

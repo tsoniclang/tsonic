@@ -13,16 +13,37 @@ import { NamedElement } from "../core/operations/parts.js";
 import { Place, type Step, type Taken } from "../core/storage/place.js";
 import type { Pool } from "../core/storage/pool.js";
 import type { Run, BodyPool } from "../core/storage/run.js";
-import { Slot } from "../core/storage/slot.js";
-import { type mut, type uint32 } from "../platform/core.js";
+import { Slot, type SlotId } from "../core/storage/slot.js";
+import { type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Kept } from "./kept.js";
+import type { Retained } from "./retained.js";
 import type { Uses } from "./uses.js";
 
 export class Renumbering {
+    /** [lld] Borrow the final operation widths and selected blocks throughout this numbering. */
+    readonly kept: borrow<Kept, kept>;
+
+    /** [lld] Return the selected children that determined these slot and scope numbers. */
+    retained(): borrow<Retained, this> {
+        design();
+    }
+
+    /** [lld] First output id for a surviving operation. Block lists and structural links use this one table. */
+    first(id: OperationId): OperationId {
+        design();
+    }
+
+    /** [lld] Assign dense numbers from the completed use marks. Reserve both destinations of a split input. */
     constructor(rows: BodyRows, uses: Uses, kept: Kept) {
         design();
     }
 
+    /** [lld] Translate a retained Local with the very same slot numbers used by places, inputs and captures. */
+    slot(id: SlotId): SlotId {
+        design();
+    }
+
+    /** [lld] Translate ScopeRow.proof as well as slot scopes. An unmarked scope is an error. */
     scope(id: ScopeId): ScopeId {
         design();
     }

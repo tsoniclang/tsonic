@@ -4,9 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
+import type { BodyOutput } from "../applications/translation.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type InstanceId, type InstanceKey } from "../../core/storage/key.js";
@@ -65,11 +64,12 @@ export class Origin implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Reborrow the same output for operand formation and storage, also for a fragment reduced to a literal. */
     lower(
         headers: mut<Headers>,
         demand: mut<Demand>,
         outer: TypedRows,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         design();
