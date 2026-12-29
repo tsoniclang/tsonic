@@ -1,4 +1,13 @@
-import { Check as CheckPhase, Complete as CompletePhase, Invoke as InvokePhase } from "../../core/bodies/structure.js";
+import {
+    AppendRange,
+    Construct,
+    type ConstructionPart,
+    Fill as ZeroFill,
+    Initializer,
+} from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
+import { Enter, Install } from "../../core/bodies/structure.js";
+import { Complete as CompletePhase, Invoke as InvokePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
@@ -13,20 +22,21 @@ import {
     listPush,
 } from "../../core/operations/machine.js";
 import { below, Bound } from "../../core/operations/compute.js";
-import { StaticConstant } from "../../core/storage/constant.js";
+import { type ConstantId, StaticConstant } from "../../core/storage/constant.js";
 import { Origin, patternOrigin, roleWritten } from "../../core/storage/origin.js";
 import { ElementStep, type PlaceId, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { type List, popRow } from "../../platform/list.js";
+import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
 import { mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import {
+    type ArrayValue,
     type Element,
     type ExpressionId,
     ListSource,
@@ -39,12 +49,12 @@ import { unpin } from "../places/pins.js";
 import { read } from "../places/transfers.js";
 import { constant, operand } from "../values/values.js";
 
-export function unsigned(frame: mut<Frame>, n: uint32): Taken {
+export function unsigned(frame: mut<Frame>, n: uint32): ConstantId {
     const type = frame.targets.primitive(kindUInt32);
     return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, n)));
 }
 
-export function extentOf(frame: mut<Frame>, term: TypeId): Taken {
+export function extentOf(frame: mut<Frame>, term: TypeId): ConstantId {
     if (frame.targets.open(term)) {
         const domain = frame.targets.primitive(kindUInt32);
         return frame.constants.add(new StaticConstant(domain, term));
@@ -76,25 +86,36 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
     return lengthVaries(kind) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
+// These fixed inputs install together after the last argument has arrived.
+function initial(frame: mut<Frame>, count: uint32, parts: mut<List<ConstructionPart<Child>>>): void {
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const install = frame.builder.point(new Install());
+        const child = frame.occurrences.child(install);
+        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(i, child, install));
+    }
+}
+
 export function buildArray(
     frame: mut<Frame>,
     row: TypedExpression,
-    count: uint32,
-    fill: boolean,
+    array: ArrayValue,
     values: mut<List<Taken | null>>,
-): SlotId | null {
-    const inputs = argumentsOf(frame, count, values);
-    if (inputs === null) {
-        return null;
-    }
+): Construct<Child> | ZeroFill {
+    const inputs = argumentsOf(frame, array.count, values);
     const result = frame.temporary(row.type);
     const site = new Origin(row.node, roleWritten);
-    if (fill) {
+    appendRow<Taken | null>(values, inputs === null ? null : result);
+    if (array.fill) {
         frame.emit(site, new ArrayFill(result, row.type), new CompletePhase());
-    } else {
-        frame.emit(site, new ArrayBuild(result, row.type, inputs), new CompletePhase());
+        return new ZeroFill();
     }
-    return result;
+    let parts = createList<ConstructionPart<Child>>();
+    initial(frame, array.count, parts);
+    const complete = frame.builder.point(new CompletePhase());
+    if (inputs !== null) {
+        frame.emitAt(site, new ArrayBuild(result, row.type, inputs), complete);
+    }
+    return new Construct<Child>(frame.builder.binding(result), move(parts), complete);
 }
 
 // The number of single elements before the first source.
@@ -118,23 +139,43 @@ export class Fill implements ImplicitlyCopyable {
         this.count = count;
     }
 
-    apply(frame: mut<Frame>, rows: TypedRows, values: mut<List<Taken | null>>): Taken | null {
+    apply(
+        frame: mut<Frame>,
+        rows: TypedRows,
+        values: mut<List<Taken | null>>,
+        parts: mut<List<ConstructionPart<Child>>>,
+    ): Taken | null {
         const row = rows.expressions.at(this.id);
         const id = this.part;
         if (id === null) {
-            return buildArray(frame, row, this.count, false, values);
+            const inputs = argumentsOf(frame, this.count, values);
+            initial(frame, this.count, parts);
+            if (inputs === null) {
+                return null;
+            }
+            const result = frame.temporary(row.type);
+            frame.emit(new Origin(row.node, roleWritten), new ArrayBuild(result, row.type, inputs), new Enter());
+            return result;
         }
         const value = popRow(values);
         const target = popRow(values);
+        const part = rows.expressions.at(id);
+        const source = part.meaning;
+        const install = frame.builder.point(new Install());
+        const child = frame.occurrences.child(install);
+        if (is<ListSource>(source)) {
+            appendRow<ConstructionPart<Child>>(parts, new AppendRange<Child>(child, this.count, install));
+        } else {
+            const position = rowCount(parts);
+            appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(position, child, install));
+        }
         if (value === null || !is<Id<Slot>>(target)) {
             return null;
         }
-        const part = rows.expressions.at(id);
         const place = frame.builder.place(target);
         const held = read(frame, part.node, place, mutablePassing);
         let inputs = new IdList<Taken>();
         inputs.append(frame.builder.rows.taken.add(held));
-        const source = part.meaning;
         let operation: ListActionKind = listPush;
         if (is<ListSource>(source)) {
             const lent = frame.targets.kind(rows.expressions.at(source.list).type).same(kindSlice);
@@ -144,10 +185,10 @@ export class Fill implements ImplicitlyCopyable {
         }
         inputs.append(frame.builder.rows.taken.add(value));
         const taken = frame.builder.rows.pool.run(inputs);
-        frame.emit(
+        frame.emitAt(
             new Origin(part.node, roleWritten),
             new Call(null, new MachineTarget(new ListAction(operation), row.type), taken),
-            new InvokePhase(),
+            install,
         );
         return target;
     }
@@ -191,10 +232,11 @@ export class Snapshot implements ImplicitlyCopyable {
             const site = generated
                 ? patternOrigin(row.node, rows.expressions.at(part.base).node)
                 : new Origin(row.node, roleWritten);
-            check = frame.emit(
+            const bounds = frame.occurrences.bounds(frame.builder);
+            check = frame.emitAt(
                 site,
                 new Bound(left, right, below, true, rows.acknowledged(this.id)),
-                new CheckPhase(),
+                bounds,
             ).position;
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));

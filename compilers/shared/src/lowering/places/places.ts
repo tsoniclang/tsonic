@@ -1,3 +1,15 @@
+import {
+    ArmValue,
+    Cast,
+    Element as AtIndex,
+    Field,
+    Member,
+    Projection as Access,
+    Read as BindingRead,
+    SharedField,
+} from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
+import { SelectPlace } from "../../core/bodies/structure.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -13,7 +25,7 @@ import {
 } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { rowAt } from "../../platform/list.js";
+import { appendRow, createList, rowAt } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import {
@@ -230,4 +242,39 @@ export function extended(frame: mut<Frame>, parent: PlaceId, step: Id<Step>, typ
     path.append(step);
     const steps = frame.builder.rows.pool.run(path);
     return frame.builder.rows.places.add(new Place(root, steps, type));
+}
+
+export function pathKind(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    id: ExpressionId,
+): BindingRead | Access<Child> | Cast<Child> {
+    const row = rows.expressions.at(id);
+    const slot = named(frame, rows, id);
+    if (slot !== null) {
+        return new BindingRead(frame.builder.binding(slot));
+    }
+    const part = row.meaning;
+    const base = frame.occurrences.child(frame.builder.point(new SelectPlace()));
+    if (is<Projection>(part)) {
+        const shared = part.shared;
+        if (shared === null) {
+            return new Access<Child>(base, new Field(part.position));
+        }
+        let members = createList<Member>();
+        for (let i: uint32 = 0; i < shared.count; i += 1) {
+            const member = rowAt(rows.members, shared.first + i);
+            appendRow(members, new Member(member.type, member.position));
+        }
+        return new Access<Child>(base, new SharedField(shared.text, row.type, move(members)));
+    }
+    if (is<Element>(part)) {
+        const bounds = frame.occurrences.bounds(frame.builder);
+        const index = frame.occurrences.child(bounds);
+        return new Access<Child>(base, new AtIndex<Child>(index, bounds));
+    }
+    if (is<View>(part) && part.payload) {
+        return new Access<Child>(base, new ArmValue(row.type));
+    }
+    return new Cast<Child>(base, null, null);
 }

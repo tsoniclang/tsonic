@@ -3,6 +3,7 @@ import type { ExpressionKind } from "../../core/bodies/expressions.js";
 import { Child, type OpenQuotation, type OpenScalar, Pause } from "../../core/bodies/links.js";
 import type { StatementKind } from "../../core/bodies/statements.js";
 import {
+    Check,
     Close,
     type ExpressionRef,
     type Point,
@@ -34,6 +35,7 @@ class Open {
     readonly expression: ExpressionRef | null;
     values: List<Result>;
     branches: List<StatementRef>;
+    bounds: Point | null;
     input: uint32;
     step: uint32;
 
@@ -42,6 +44,7 @@ class Open {
         this.expression = expression;
         this.values = createList<Result>();
         this.branches = createList<StatementRef>();
+        this.bounds = null;
         this.input = 0;
         this.step = 0;
     }
@@ -92,6 +95,18 @@ export class Occurrences {
             throw new Error("A selecting test needs a decision");
         }
         return point;
+    }
+
+    bounds(this: mut<Occurrences>, builder: mut<Builder>): Point {
+        const top = this.top();
+        let current = editRow(this.stack, top);
+        const existing = current.bounds;
+        if (existing !== null) {
+            return existing;
+        }
+        const check = builder.point(new Check());
+        current.bounds = check;
+        return check;
     }
 
     child(this: mut<Occurrences>, take: Point): Child {

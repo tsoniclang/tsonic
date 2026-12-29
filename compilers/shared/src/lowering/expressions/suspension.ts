@@ -1,8 +1,6 @@
-import {
-    Observe as ObservePhase,
-    Request as RequestPhase,
-    Suspend as SuspendPhase,
-} from "../../core/bodies/structure.js";
+import type { Pause } from "../../core/bodies/links.js";
+import { pause } from "../frame/occurrences.js";
+import { Observe as ObservePhase, Request as RequestPhase } from "../../core/bodies/structure.js";
 import { Await, Start, Yield } from "../../core/operations/control.js";
 import { Origin, roleImplicitCopy, roleSuspension, roleWritten } from "../../core/storage/origin.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -43,19 +41,21 @@ export function own(frame: mut<Frame>, locals: Locals): void {
     }
 }
 
-export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null): SlotId | null {
+export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null, waiting: Pause): SlotId | null {
     if (task === null) {
         return null;
     }
     const result = resultOfExpression(frame, row.type, ownedPassing);
-    frame.emit(new Origin(row.node, roleWritten), new Await(result, task), new SuspendPhase());
+    frame.emitAt(new Origin(row.node, roleWritten), new Await(result, task), waiting.suspend);
     return result;
 }
 
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): void {
+export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): Pause {
     const source = rows.expressions.at(action.value);
     const value = widen(frame, source, source.type, action.element, given);
+    const waiting = pause(frame.builder);
     if (value !== null) {
-        frame.emit(new Origin(node, roleWritten), new Yield(value), new SuspendPhase());
+        frame.emitAt(new Origin(node, roleWritten), new Yield(value), waiting.suspend);
     }
+    return waiting;
 }

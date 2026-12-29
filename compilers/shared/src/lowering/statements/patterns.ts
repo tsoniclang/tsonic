@@ -1,5 +1,7 @@
+import { Literal, Read } from "../../core/bodies/expressions.js";
+import { kindUInt32 } from "../../types/domains/domains.js";
 import { Complete } from "../../core/bodies/structure.js";
-import { Destructure, Part } from "../../core/bodies/statements.js";
+import { Destructure, Part, PatternCheck } from "../../core/bodies/statements.js";
 import type { Child } from "../../core/bodies/links.js";
 import { appendRow, createList } from "../../platform/list.js";
 import { Acquire as AcquirePhase, Check as CheckPhase } from "../../core/bodies/structure.js";
@@ -142,7 +144,23 @@ export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void
     const position = unsigned(frame, action.position);
     const index = operand(frame, position);
     const limit = action.limit;
-    const size: Taken = is<Id<Local>>(limit) ? frame.slot(limit) : extentOf(frame, limit);
+    const origin = patternOrigin(node, action.source);
+    const type = frame.targets.primitive(kindUInt32);
+    frame.occurrences.expression(frame.builder, origin, type);
+    let size: Taken;
+    if (is<Id<Local>>(limit)) {
+        const slot = frame.slot(limit);
+        const read = new Read(frame.builder.binding(slot));
+        frame.occurrences.endExpression(frame.builder, read, ownedPassing, null);
+        size = slot;
+    } else {
+        const extent = extentOf(frame, limit);
+        frame.occurrences.endExpression(frame.builder, new Literal(extent), ownedPassing, null);
+        size = extent;
+    }
     const count = operand(frame, size);
-    frame.emit(patternOrigin(node, action.source), new Bound(index, count, below, true, false), new CheckPhase());
+    const check = frame.builder.point(new CheckPhase());
+    const child = frame.occurrences.child(check);
+    frame.emitAt(origin, new Bound(index, count, below, true, false), check);
+    frame.occurrences.endStatement(frame.builder, new PatternCheck<Child>(child, action.position, check));
 }
