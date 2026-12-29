@@ -230,6 +230,9 @@ function installedLibraries(command, folder) {
 
     test("the private launcher comes from the selected wrapper installation", async () => {
         await checkDriver(join(folder, "checked-driver"), command, write);
+    });
+
+    test("a native source type resolves its dependencies from the selected wrapper installation", async () => {
         await checkSourceType(join(folder, "wrapper-type"), command, write);
     });
 }
