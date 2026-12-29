@@ -43,7 +43,9 @@ attr(
 );
 export declare class KeyIndex<
     K extends string | boolean | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128,
-> implements Unsafe<Send>, Unsafe<Sync> {
+>
+    implements Unsafe<Send>, Unsafe<Sync>
+{
     constructor();
     len(): uint32;
     find(key: K): uint32 | null;

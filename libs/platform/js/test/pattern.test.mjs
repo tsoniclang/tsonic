@@ -12,7 +12,9 @@ test("a dynamic pattern resets its cursor after a hit, a miss and a failed searc
     t.mock.method(RegExp.prototype, "exec", function (text) {
         if (this.hasIndices && this.source === "(a)?b") {
             cursor = this;
-            if (text === "fail") throw failure;
+            if (text === "fail") {
+                throw failure;
+            }
         }
         return exec.call(this, text);
     });
