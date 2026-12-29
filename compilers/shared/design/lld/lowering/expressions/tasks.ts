@@ -83,6 +83,11 @@ export class Arm implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * A projection through a choice evaluates its remaining path on the selected
+ * arm. The arm starts from path.leaf and closes the outermost projection,
+ * including its selector, with the type and origin of the projected result.
+ */
 export class Project implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly path: Segment;
