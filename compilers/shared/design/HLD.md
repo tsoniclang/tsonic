@@ -57,7 +57,7 @@ Each row gives the guarantee that would be lost with an ordinary call.
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
 
 The [core program](#5-core-program) defines the work. The [backend boundary](#9-backends)
-separates checked decisions from representation choices. The [closed typed body](hld/bodies.md) is the single executable interface to every writer. Its attached proof records ordering, access, transfers and exits. See [one page for all four writers](hld/body-page.md), [examples](hld/body-examples.md) and [scope of the change](hld/body-change.md).
+separates checked decisions from representation choices. The [closed typed body](hld/bodies.md) is the single executable interface to every writer. Its attached proof records ordering, access, transfers and exits. See [one page for all four writers](hld/body-page.md), [writer decisions](hld/body-answers.md), [four readings](hld/body-readings.md), [examples](hld/body-examples.md) and [scope of the change](hld/body-change.md).
 
 ## First condition: native first
 

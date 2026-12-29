@@ -81,7 +81,7 @@ The last column names the test folder relative to `test`.
 | program/targets/control | Delivers selected typed bodies, projects scoped cleanup and proves where frames may live | bodies cleanup events exits flags frames releases stays storage | program/ownership |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | clones demand entries instantiate pending requirements sites targets translation | program/entry |
-| program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests templates | program |
+| program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests sources templates | program |
 | program/search | Discovers the bodies and generated functions required by each entry | activations bodies waiting walk | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | constants outcomes prerequisites | program |
 | program/assembly | Produces the closed program after all required bodies have been checked | compile native-evidence | program/entry |
@@ -149,7 +149,7 @@ External library imports have their own contracts.
 | core/operations | base/identity, core/storage, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/formation, types/rows |
 | core/bodies | base/identity, core/operations, core/storage, platform, source, types/builtins, types/domains, types/rows |
 | lowering/frame | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, syntax/nodes, types/domains, types/formation, types/rows, typing/context, typing/rows |
-| lowering/values | base/identity, core/operations, core/storage, lowering/frame, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
+| lowering/values | base/identity, core/bodies, core/operations, core/storage, lowering/frame, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/places | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/calls | base/identity, core/operations, core/storage, lowering/frame, lowering/values, platform, types/rows, typing/rows |
 | lowering/expressions | base/identity, core/operations, core/storage, lowering/calls, lowering/frame, lowering/places, lowering/values, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/rows, typing/rows |

@@ -1,6 +1,6 @@
 /** [lld]
  * Owns: Named statement children before and after selection, in evaluation order
- * Excludes: Selecting the use U or the suspension answer W
+ * Excludes: Selecting use U, suspension W or delivery D
  */
 
 import { design } from "../../design.js";
@@ -266,7 +266,7 @@ export class Producer implements ImplicitlyCopyable {}
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
 /** [lld] Bind each delivery once and preserve the exit paths. */
-export class Traversal<U, W> {
+export class Traversal<U, W, D> {
     /** [lld] Iterable evaluated once. */
     readonly source: origins<U, source>;
     /** [lld] Selected form of advancement. */
@@ -277,8 +277,8 @@ export class Traversal<U, W> {
     readonly waiting: origins<W | null, waiting>;
     /** [lld] Item storage initialized on successful delivery. */
     readonly item: BindingRef;
-    /** [lld] Point where the item is acquired. */
-    readonly deliver: Point;
+    /** [lld] Private acquisition point, replaced by the selected item delivery at that point. */
+    readonly deliver: origins<D, deliver>;
     /** [lld] Statement executed for a delivered item. */
     readonly body: StatementRef;
     /** [lld] Point reached for the next iteration. */
@@ -296,7 +296,7 @@ export class Traversal<U, W> {
         request: Point,
         waiting: owned<W | null>,
         item: BindingRef,
-        deliver: Point,
+        deliver: owned<D>,
         body: StatementRef,
         onContinue: Point,
         onBreak: Point,
@@ -394,8 +394,8 @@ export class Offer<U, W> {
     }
 }
 
-/** [lld] The complete executable statement alternatives parameterized by child and suspension facts. */
-export type StatementKind<U, W> =
+/** [lld] The complete executable statement alternatives parameterized by child, suspension and delivery facts. */
+export type StatementKind<U, W, D> =
     | Sequence
     | Evaluate<U>
     | Declare<U>
@@ -406,7 +406,7 @@ export type StatementKind<U, W> =
     | Branch<U>
     | Choose<U>
     | Loop<U>
-    | Traversal<U, W>
+    | Traversal<U, W, D>
     | Protected
     | ReturnValue<U>
     | ThrowValue<U>

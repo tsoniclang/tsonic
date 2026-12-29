@@ -13,14 +13,60 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
 import type { Change, Departure, EntryKey, Guard, Location } from "./events.js";
 
-/** [lld] Address a step in one region. */
-export class StepRef implements ImplicitlyCopyable {
-    /** [lld] Region containing the step. */
+/** [lld] Propagate this incoming failure unchanged. No local work or transfer handling is required. */
+export class PassOn implements ImplicitlyCopyable {}
+
+/** [lld] Begin at the first projected scope requiring cleanup, skipping empty entries. */
+export class EnterCleanup implements ImplicitlyCopyable {
+    /** [lld] Scope containing the first duty or required entry change. */
     readonly scope: ScopeRef;
-    /** [lld] Local index in execution storage. */
+    /** [lld] Exact entry in that scope. Preserve the original departure's pending transfer. */
+    readonly entry: EntryKey;
+
+    constructor(scope: ScopeRef, entry: EntryKey) {
+        design();
+    }
+}
+
+/** [lld] Handle the supplied departure locally, including a catch, finalizer or saved transfer. */
+export class Handler implements ImplicitlyCopyable {}
+
+/** [lld] Direct action for a failing exit after the native storage set is known. */
+export type Failure = PassOn | EnterCleanup | Handler;
+
+/** [lld] This entry owes no local actions. Preserve any independent changes and continue at success. */
+export class NoWork implements ImplicitlyCopyable {}
+
+/** [lld] Run the nonempty suffix of a proved order from this end through the last one. */
+export class OrderedStart implements ImplicitlyCopyable {
+    /** [lld] Index of the first acquired end in Ordered.ends for this exit. */
+    readonly index: uint32;
+
+    constructor(index: uint32) {
+        design();
+    }
+}
+
+/** [lld] Identify a general cleanup plan independently of the lexical scope owning the storage. */
+export class GeneralRef implements ImplicitlyCopyable {
+    /** [lld] Selected owner of the plan. */
+    readonly owner: BodyStamp;
+    /** [lld] Index in this projection's Cleanup.generals. */
     readonly position: uint32;
 
-    constructor(scope: ScopeRef, position: uint32) {
+    constructor(owner: BodyStamp, position: uint32) {
+        design();
+    }
+}
+
+/** [lld] Address one step without consulting a lexical region's form. */
+export class StepRef implements ImplicitlyCopyable {
+    /** [lld] Exact plan of this replacement, residual work or general scope exit. */
+    readonly plan: GeneralRef;
+    /** [lld] Local position in General.steps. */
+    readonly position: uint32;
+
+    constructor(plan: GeneralRef, position: uint32) {
         design();
     }
 }
@@ -28,43 +74,56 @@ export class StepRef implements ImplicitlyCopyable {
 /** [lld] Deliver the surviving pending transfer to its supplied destination. */
 export class Arrive implements ImplicitlyCopyable {}
 
-/** [lld] Continue work, enter an outer region or deliver the pending transfer. */
-export type Next = StepRef | EntryKey | Arrive;
-
-/** [lld] Start at the live prefix for a departure. */
+/** [lld]
+ * Project one entry. Sample conditions, apply the entry changes and start
+ * local work. Carry the pending transfer through a normal completion. An
+ * incoming failure and a new failure of an end have separate answers.
+ */
 export class Entry {
-    /** [lld] Stable key even when no physical work remains. */
+    /** [lld] Stable index in Cleanup.entries even when nothing is retained. */
     readonly key: EntryKey;
-    /** [lld] First remaining scope if any. */
+    /** [lld] Scope owning the guards and storage, null for a direct arrival that enters no scope. */
     readonly scope: ScopeRef | null;
     /** [lld] Conditions to capture before applying entry changes. */
     readonly sample: List<Guard>;
     /** [lld] Changes applied once on this entry. */
     readonly changes: List<Change>;
-    /** [lld] First step, outer entry or arrival. */
-    readonly first: Next;
+    /** [lld] NoWork, a suffix of the scope's Ordered.ends or a step in the directly named plan. */
+    readonly start: NoWork | OrderedStart | StepRef;
+    /** [lld] Next enclosing entry or arrival with the original transfer after successful local work. */
+    readonly success: EntryKey | Arrive;
+    /** [lld] For a fallible ordered suffix only, departure carrying its last escaping error after every end. */
+    readonly onFailure: Departure | null;
+    /** [lld] Direct decision for the incoming failure. Null on entries without an incoming error. */
+    readonly failure: Failure | null;
+    /** [lld] Installation owned by this replacement, shared by its normal and residual paths. */
+    readonly install: InstallValue | null;
 
     constructor(
         key: EntryKey,
         scope: ScopeRef | null,
         sample: owned<List<Guard>>,
         changes: owned<List<Change>>,
-        first: Next,
+        start: NoWork | OrderedStart | StepRef,
+        success: EntryKey | Arrive,
+        onFailure: owned<Departure | null>,
+        failure: Failure | null,
+        install: owned<InstallValue | null>,
     ) {
         design();
     }
 }
 
-/** [lld] Select work or a conditional order using the entry snapshot. */
+/** [lld] Select conditional order in a General region. A null arm continues at Entry.success. */
 export class Guarded implements ImplicitlyCopyable {
     /** [lld] Guard captured before changes. */
     readonly sample: Guard;
-    /** [lld] Successor when the sampled flag was true. */
-    readonly yes: Next;
-    /** [lld] Successor when false, bypassing any omitted work and changes. */
-    readonly no: Next;
+    /** [lld] Local successor on true. */
+    readonly yes: StepRef | null;
+    /** [lld] Local successor on false, skipping the omitted work and its changes. */
+    readonly no: StepRef | null;
 
-    constructor(sample: Guard, yes: Next, no: Next) {
+    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null) {
         design();
     }
 }
@@ -131,8 +190,21 @@ export class ReleaseStorage implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] One semantic duty or retained physical operation. */
-export type Work = EndValue | EndRange | InstallValue | EndOffer | ReleaseStorage;
+/** [lld] A single selected end, including an observable infallible end or retained storage release. */
+export type End = EndValue | EndRange | EndOffer | ReleaseStorage;
+
+/** [lld] Execute the installation owned by the original store, including after its old end failed. */
+export class Install implements ImplicitlyCopyable {
+    /** [lld] Read install on this entry even if the current entry is a failed-end continuation. */
+    readonly entry: EntryKey;
+
+    constructor(entry: EntryKey) {
+        design();
+    }
+}
+
+/** [lld] A General region can also install a replacement between ends. */
+export type Work = End | Install;
 
 /** [lld] Execute one duty and handle an escaping failure once. */
 export class Action {
@@ -142,8 +214,8 @@ export class Action {
     readonly site: SourceSite;
     /** [lld] Updates before invoking the work, including duty consumption. */
     readonly before: List<Change>;
-    /** [lld] Successor retaining the pending transfer. */
-    readonly success: Next;
+    /** [lld] Local successor preserving the pending transfer. Null completes this entry at Entry.success. */
+    readonly success: StepRef | null;
     /** [lld] Replacement and residual work when failure can escape. */
     readonly failure: Departure | null;
 
@@ -151,7 +223,7 @@ export class Action {
         work: owned<Work>,
         site: SourceSite,
         before: owned<List<Change>>,
-        success: Next,
+        success: StepRef | null,
         failure: owned<Departure | null>,
     ) {
         design();
@@ -173,16 +245,64 @@ export class InitialFlag implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Share cleanup tails within one scope. */
+/** [lld] One end in a proved order. A false condition skips both the end and its changes. */
+export class OrderedEnd {
+    /** [lld] Selected end of this live value, part or storage. */
+    readonly work: End;
+    /** [lld] Named entry snapshot to test. Null is unconditional. */
+    readonly condition: Guard | null;
+    /** [lld] Consume this duty before its end, applying guarded changes against their snapshot. */
+    readonly before: List<Change>;
+    /** [lld] Original location of the end. */
+    readonly site: SourceSite;
+    /** [lld] This end can replace the pending error. Later ends must still run. */
+    readonly fails: boolean;
+
+    constructor(
+        work: owned<End>,
+        condition: Guard | null,
+        before: owned<List<Change>>,
+        site: SourceSite,
+        fails: boolean,
+    ) {
+        design();
+    }
+}
+
+/** [lld]
+ * Every entry selects a suffix. Execute its enabled ends once in order,
+ * retaining the most recent failure until the list is exhausted. Use
+ * Entry.onFailure if any end failed, otherwise Entry.success.
+ */
+export class Ordered {
+    /** [lld] Exact end order with one optional named condition per item. */
+    readonly ends: List<OrderedEnd>;
+
+    constructor(ends: owned<List<OrderedEnd>>) {
+        design();
+    }
+}
+
+/** [lld] Explicit conditional order, installations or divergent residual work which cannot use Ordered. */
+export class General {
+    /** [lld] Actions and decisions of this one local operation or scope exit. Enter at the supplied StepRef. */
+    readonly steps: List<Step>;
+
+    constructor(steps: owned<List<Step>>) {
+        design();
+    }
+}
+
+/** [lld] Shared chooses one proved cleanup form for each scope requiring work or tracked state. */
 export class Region {
     /** [lld] Owning scope. */
     readonly scope: ScopeRef;
     /** [lld] Flags initialized on each activation. */
     readonly initial: List<InitialFlag>;
-    /** [lld] Local work indexed by step position. */
-    readonly steps: List<Step>;
+    /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */
+    readonly form: Ordered | GeneralRef;
 
-    constructor(scope: ScopeRef, initial: owned<List<InitialFlag>>, steps: owned<List<Step>>) {
+    constructor(scope: ScopeRef, initial: owned<List<InitialFlag>>, form: owned<Ordered | GeneralRef>) {
         design();
     }
 }
@@ -191,12 +311,20 @@ export class Region {
 export class Cleanup {
     /** [lld] Body stamp against which references were checked. */
     readonly owner: BodyStamp;
-    /** [lld] One entry per departure key, including work-free exits. */
+    /** [lld] Index by the checked EntryKey.position for the projection's failure and start answers. */
     readonly entries: List<Entry>;
-    /** [lld] One position per scope, empty where no region is needed. */
+    /** [lld] Index by scope position. Null means no local work or guard storage is required. */
     readonly regions: List<Region | null>;
 
-    constructor(owner: BodyStamp, entries: owned<List<Entry>>, regions: owned<List<Region | null>>) {
+    /** [lld] General plans for local work and for scopes which require explicit successors. */
+    readonly generals: List<General>;
+
+    constructor(
+        owner: BodyStamp,
+        entries: owned<List<Entry>>,
+        regions: owned<List<Region | null>>,
+        generals: owned<List<General>>,
+    ) {
         design();
     }
 }
