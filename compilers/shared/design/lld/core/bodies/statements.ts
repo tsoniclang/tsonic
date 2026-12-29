@@ -528,6 +528,17 @@ export class ProtectedOffers implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] The three written regions, before attaching selected reachability and the continuation. */
+export class ProtectedParts implements ImplicitlyCopyable {
+    readonly body: StatementRef;
+    readonly handler: Handler | null;
+    readonly finalizer: StatementRef | null;
+
+    constructor(body: StatementRef, handler: Handler | null, finalizer: StatementRef | null) {
+        design();
+    }
+}
+
 /** [lld] Execute a protected statement with its bound continuations. */
 export class Protected implements ImplicitlyCopyable {
     /** [lld] Protected child. */
@@ -547,14 +558,7 @@ export class Protected implements ImplicitlyCopyable {
     /** [lld] Continuation on normal completion. */
     readonly after: Point;
 
-    constructor(
-        body: StatementRef,
-        handler: Handler | null,
-        finalizer: StatementRef | null,
-        leavesFinalizer: boolean,
-        offers: ProtectedOffers,
-        after: Point,
-    ) {
+    constructor(parts: ProtectedParts, leavesFinalizer: boolean, offers: ProtectedOffers, after: Point) {
         design();
     }
 }
