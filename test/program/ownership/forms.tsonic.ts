@@ -1,3 +1,6 @@
+import { resourceTarget } from "../../../src/lowering/expressions/resources.js";
+import { ResourceCall } from "../../../src/typing/rows/expressions.js";
+import { OrderChoice, relaxed } from "../../../src/types/builtins/orders.js";
 import { rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Action } from "../../../src/core/bodies/release.js";
 import { orderedActionUses, orderedUses } from "../../../src/core/bodies/uses.js";
@@ -11,7 +14,7 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import { Inputs, partSlots, resultOf } from "../../../src/core/bodies/inputs.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../../../src/core/operations/build.js";
-import { BuiltInTarget, Call, ValueTarget } from "../../../src/core/operations/call.js";
+import { Call, ValueTarget } from "../../../src/core/operations/call.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import { Advance, Await, Background, BreakExit, Choose, Element, Finalizer, Leave, Loop, Protect, ReturnExit, Scope, Start, Yield } from "../../../src/core/operations/control.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
@@ -166,18 +169,21 @@ export function pathInputs(): boolean {
 }
 
 function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | null, z: PassingMode | null): boolean {
-    const target = new BuiltInTarget(operation, type, null, null);
     let rows = new BodyRows();
     let ids = new IdList<Taken>();
     if (x !== null) ids.append(rows.taken.add(left));
     if (y !== null) ids.append(rows.taken.add(right));
     if (z !== null) ids.append(rows.taken.add(second));
     const args = rows.pool.run(ids);
+    let typed = new ResourceCall(operation, type, 0, args.count, null);
+    if (operation.same(builtLoad) || operation.same(builtStore)) typed.orders = new OrderChoice(relaxed, null);
+    if (operation.same(builtCompareExchange)) typed.orders = new OrderChoice(relaxed, relaxed);
+    const target = resourceTarget(typed);
     const call = new Call(null, target, args);
     let inputs = new Inputs();
     inputs.read(rows, call);
-    if (inputs.count() !== args.count || !is<BuiltInTarget>(call.target)) return false;
-    const modes = target.operation.inputs;
+    if (inputs.count() !== args.count) return false;
+    const modes = operation.inputs;
     return (x === null || modes.at(0).same(x)) && (y === null || modes.at(1).same(y)) && (z === null || modes.at(2).same(z));
 }
 

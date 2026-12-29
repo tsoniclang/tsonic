@@ -1,7 +1,7 @@
 import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
 import { Append, ListAction, MachineTarget, Part, Push, SliceAction } from "../../../src/core/operations/machine.js";
-import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { Call } from "../../../src/core/operations/call.js";
 import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
 import { Arm, Facts, neverFails, type Verified, None, OperationFacts, Outcome, Use, UseDetails,
@@ -47,7 +47,6 @@ function part(code: Verified, id: Id<OperationRow>): string {
     if (is<Write>(op)) return "write";
     if (!is<Call>(op)) return "other";
     const target = op.target;
-    if (is<BuiltInTarget>(target)) return target.operation.label;
     if (!is<MachineTarget>(target)) return "other";
     const action = target.operation;
     if (is<SliceAction>(action) && is<Part>(action.action)) return "part";

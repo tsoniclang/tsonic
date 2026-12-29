@@ -78,6 +78,18 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     return new Id<TypeRow>(row);
 }
 
+// A constructor supplied in the prefix has already expanded. Never guess one by reversing an alias. Records have the same head
+// if they have the same names.
+export function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
+    const p = types.at(pattern).shape;
+    const a = types.at(actual).shape;
+    if (is<ClassType>(p)) return is<ClassType>(a) && p.declaration.same(a.declaration);
+    if (is<InterfaceType>(p)) return is<InterfaceType>(a) && p.declaration.same(a.declaration);
+    if (is<LibraryType>(p)) return is<LibraryType>(a) && p.family.same(a.family);
+    if (is<RecordType>(p)) return is<RecordType>(a) && p.names.set === a.names.set;
+    return is<Application>(p) && is<Application>(a) && p.head.same(a.head);
+}
+
 // The types that a type is made of. The result of a function type is not one of them.
 export function children(shape: Type): TypeRange | null {
     if (is<Signature>(shape)) return shape.inputs;
@@ -88,6 +100,26 @@ export function children(shape: Type): TypeRange | null {
     if (is<ClassType>(shape)) return shape.actuals;
     if (is<RecordType>(shape)) return shape.fields;
     return null;
+}
+
+// Reuse the original constructor when mapping its children in either direction.
+export function assembledType(types: mut<Types>, type: TypeId, items: TypeList, reports: mut<Reports>, site: Span): TypeId | null {
+    const shape = types.at(type).shape;
+    if (is<Application>(shape)) return types.application(shape.head, items);
+    if (is<LibraryType>(shape)) {
+        const kind = types.kind(type);
+        return types.library(kind, items);
+    }
+    if (is<ClassType>(shape)) {
+        const nominal = types.nominal(shape.declaration, items, kindNominal);
+        const actuals = types.actuals(nominal);
+        types.calculations.require(shape.declaration, actuals, site);
+        return nominal;
+    }
+    if (is<InterfaceType>(shape)) return types.nominal(shape.declaration, items, kindInterface);
+    if (is<UnionType>(shape)) return types.union(items, reports, site);
+    if (is<RecordType>(shape)) return types.recordOf(shape.names, items);
+    throw new Error("Unexpected substitution target");
 }
 
 export class Substitutions {
@@ -268,25 +300,12 @@ export class Substitutions {
             const child = types.argument(step.parts, index);
             this.items.append(mapped(this.cache, scope, child));
         }
-        if (is<LibraryType>(shape)) {
-            const kind = types.kind(type);
-            return types.library(kind, this.items);
-        }
         if (is<StaticCalculation>(shape)) {
             const owner = types.nominal(shape.declaration, this.items, kindNominal);
             const actuals = types.actuals(owner);
             return this.memberSize(types, shape, actuals, site, reports);
         }
-        if (is<ClassType>(shape)) {
-            const type = types.nominal(shape.declaration, this.items, kindNominal);
-            const actuals = types.actuals(type);
-            types.calculations.require(shape.declaration, actuals, site);
-            return type;
-        }
-        if (is<InterfaceType>(shape)) return types.nominal(shape.declaration, this.items, kindInterface);
-        if (is<UnionType>(shape)) return types.union(this.items, reports, site);
-        if (is<RecordType>(shape)) return types.recordOf(shape.names, this.items);
-        throw new Error("Unexpected substitution target");
+        return assembledType(types, type, this.items, reports, site);
     }
 
     // An open receiver carries its own arguments. A closed one needs the declaration's value before fitting.

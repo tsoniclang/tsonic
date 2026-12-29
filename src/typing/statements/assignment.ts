@@ -96,7 +96,7 @@ export class Destined implements ImplicitlyCopyable {
     }
 
     static open(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, role: AssignmentOperator, reports: mut<Reports>): Destined | null {
-        const read = checkExpression(context, rows, new Request(target, null, false, false), reports);
+        const read = checkExpression(context, rows, Request.destination(target), reports);
         if (read === null) return null;
         const view = rows.expressions.at(read).meaning;
         const simple = role.same(simpleAssignment);

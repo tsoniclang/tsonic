@@ -5,7 +5,7 @@ import type { BodyRows } from "../../core/bodies/body.js";
 import { Inputs, resultOf } from "../../core/bodies/inputs.js";
 import { blocksOf } from "../../core/bodies/walk.js";
 import { InterfaceBuild, Join, Quoted } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, externalOfTarget, SlotTarget } from "../../core/operations/call.js";
+import { Call, externalOfTarget, SlotTarget } from "../../core/operations/call.js";
 import { OpenCompute } from "../../core/operations/compute.js";
 import { Advance, Await, Background, Choose, Element, Leave, Protect, Start, ThrowExit, Yield } from "../../core/operations/control.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
@@ -63,7 +63,7 @@ function permitted(program: Program, operation: Operation): boolean {
     if (!is<Call>(operation)) return true;
     const target = operation.target;
     if (is<SlotTarget>(target)) return false;
-    if (!is<MachineTarget>(target)) return !is<BuiltInTarget>(target);
+    if (!is<MachineTarget>(target)) return true;
     const action = target.operation;
     if (is<ReplaceValue>(action)) return true;
     const kind = program.types.kind(target.type);
@@ -172,7 +172,7 @@ class Inspection {
         if (!is<Call>(op)) return false;
         const external = externalOfTarget(op.target);
         if (external === null) {
-            if (!is<BuiltInTarget | MachineTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
+            if (!is<MachineTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
                 return this.visits.refuse(issueKERNEL02, origin, index, reports);
             }
             this.visits.follow(index, id, guard, 0);

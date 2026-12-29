@@ -1,8 +1,9 @@
+import { cloneOf, MachineTarget } from "../../../src/core/operations/machine.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
+import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { Advance, Await, Background, Loop, Produce, Yield } from "../../../src/core/operations/control.js";
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
@@ -291,7 +292,9 @@ class SlowSearch {
         if (is<SlotTarget>(target)) {
             return this.requirement(program, slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0))), target.position);
         }
-        if (!is<BuiltInTarget>(target)) return true;
+        if (!is<MachineTarget>(target)) return true;
+        const clone = cloneOf(target.operation);
+        if (clone !== null && this.body(program, new BodyList(program).instance(clone))) return true;
         const element = releasedElement(program.types, call);
         return element !== null && this.release(program, element);
     }

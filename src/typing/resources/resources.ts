@@ -238,7 +238,10 @@ export class ResourceUse implements ImplicitlyCopyable {
         return new ResourceUse(work, base.type, result, target.receiver, null);
     }
 
-    expected(position: uint32): Destination { return inputAt(this.work, position); }
+    expected(position: uint32): Destination {
+        const slot = this.receiver === null ? position : position + 1;
+        return inputAt(this.work, position).passing(this.work.operation.inputs.at(slot));
+    }
 
     // An operation that changes its receiver needs it for itself.
     private admits(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): boolean {

@@ -424,7 +424,7 @@ class Ranking implements ImplicitlyCopyable {
             appendRow(winners, call);
             if (!substitutions.next(context.headers.types())) break;
         }
-        const result = covered(context, inputs, winners, move(proof));
+        const result = covered(context, inputs, winners, move(proof), reports);
         if (result === null) substitutions.refuse(context, inputs, representative.declaration, false, reports);
         else if (context.choices.active()) note(context, rows, inputs, winners, representative);
         return result;

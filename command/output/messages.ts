@@ -164,7 +164,7 @@ const sentences = [
     "UNSAFE01", "Acknowledge this unsafe operation at the call site.",
     "UNSAFE02", "Write one index or one assignment to an index, or acknowledge a call or construction with a precondition directly.",
     "UNSAFE03", "A known argument violates the unsafe operation's precondition.",
-    "RESOURCE01", "Check the resource type, payload and construction arguments.",
+    "RESOURCE01", "Use an integer, a boolean or a pointer that one atomic word can hold.",
     "DROP01", "Check the drop method declaration and receiver.",
     "DROP02", "A drop method is invoked by cleanup and cannot be called directly.",
     "DROP03", "A drop method must keep its receiver intact and prevent errors from escaping.",

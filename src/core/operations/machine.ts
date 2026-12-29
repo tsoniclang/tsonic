@@ -1,6 +1,6 @@
 import { type BuiltIn, builtWordInit, builtLoad, builtStore, builtCompareExchange, builtAtomicExchange, builtFetchAdd } from "../../types/builtins/operations.js";
 import { Error as CompilerError, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
-import { type AtomicOrders, type Order, atomicElement, atomicInteger, permitsLoad, permitsStore, permitsUpdate } from "../../types/builtins/orders.js";
+import { type OrderChoice, type OrderArgument, MemoryOrder, atomicElement, atomicInteger, permitsLoad, permitsStore, permitsUpdate } from "../../types/builtins/orders.js";
 import type { Kind } from "../../types/domains/domains.js";
 import { Block, type Carrier, UnsafeCell, Word } from "../../types/rows/carrier.js";
 import { type TypeId, type PassingMode, mutablePassing, readPassing } from "../../types/rows/type-rows.js";
@@ -52,10 +52,10 @@ export type AtomicKind = Init | Load | Store | Exchange | CompareExchange | Fetc
 
 export class Atomic implements ImplicitlyCopyable {
     readonly action: AtomicKind;
-    readonly order: Order | null;
-    readonly failure: Order | null;
+    readonly order: OrderArgument | null;
+    readonly failure: OrderArgument | null;
 
-    constructor(action: AtomicKind, order: Order | null, failure: Order | null) {
+    constructor(action: AtomicKind, order: OrderArgument | null, failure: OrderArgument | null) {
         this.action = action;
         this.order = order;
         this.failure = failure;
@@ -113,7 +113,8 @@ export class ScalarUnit implements ImplicitlyCopyable {
 
 export class Error implements ImplicitlyCopyable {}
 export class NativeError implements ImplicitlyCopyable {}
-export type ErrorActionKind = Error | NativeError;
+export class Message implements ImplicitlyCopyable {}
+export type ErrorActionKind = Error | NativeError | Message;
 
 export class ErrorAction implements ImplicitlyCopyable {
     readonly action: ErrorActionKind;
@@ -173,7 +174,7 @@ function atomicAction(op: BuiltIn): AtomicKind {
     throw new CompilerError("Expected a Word operation");
 }
 
-export function wordTarget(op: BuiltIn, word: TypeId, orders: AtomicOrders | null): MachineTarget {
+export function wordTarget(op: BuiltIn, word: TypeId, orders: OrderChoice | null): MachineTarget {
     const success = orders === null ? null : orders.success;
     const failure = orders === null ? null : orders.failure;
     return new MachineTarget(new Atomic(atomicAction(op), success, failure), word, null);
@@ -189,7 +190,7 @@ function validAtomic(operation: Atomic, count: uint32): boolean {
     const order = operation.order;
     const failure = operation.failure;
     if (is<Init>(action)) return count === 1 && order === null && failure === null;
-    if (order === null) return false;
+    if (!is<MemoryOrder>(order) || (failure !== null && !is<MemoryOrder>(failure))) return false;
     if (is<CompareExchange>(action)) {
         return count === 3 && permitsUpdate(order) && failure !== null && permitsLoad(failure);
     }
