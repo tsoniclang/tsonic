@@ -169,12 +169,17 @@ export class EndValue {
 export class InstallValue {
     /** [lld] Selected destination whose old occupant was displaced. */
     readonly destination: Location;
-    /** [lld] Saved replacement or a constant. */
-    readonly source: BindingRef | ConstantId;
+    /** [lld]
+     * Saved replacement or a constant. Null denotes the value just
+     * computed by this operation for its own install, such as the result
+     * of Update.compute. Preserve that value across the old end and
+     * install it exactly once on either outcome. Never recompute it.
+     */
+    readonly source: BindingRef | ConstantId | null;
     /** [lld] Original installation point. */
     readonly at: Point;
 
-    constructor(destination: owned<Location>, source: BindingRef | ConstantId, at: Point) {
+    constructor(destination: owned<Location>, source: BindingRef | ConstantId | null, at: Point) {
         design();
     }
 }
@@ -352,16 +357,25 @@ export class Region {
     /** [lld] Owning scope. */
     readonly scope: ScopeRef;
     /** [lld]
-     * Initialize at Sequence.enter for a lexical scope. For a scope with
-     * no Sequence initialize once on fresh routine entry. Published changes
-     * establish the required state before every guard use on re-entry,
-     * including a loop backedge. Resumption preserves the current state.
+     * Exact Sequence.enter for this scope. Null identifies a scope with
+     * no owning Sequence, initialized at fresh routine entry instead.
+     */
+    readonly enter: Point | null;
+    /** [lld]
+     * Initialize on every fresh entry identified above. Published changes
+     * establish the state before each later guard use, including across a
+     * loop backedge. Resumption preserves the current state.
      */
     readonly initial: List<InitialFlag>;
     /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */
     readonly form: Ordered | GeneralRef;
 
-    constructor(scope: ScopeRef, initial: owned<List<InitialFlag>>, form: owned<Ordered | GeneralRef>) {
+    constructor(
+        scope: ScopeRef,
+        enter: Point | null,
+        initial: owned<List<InitialFlag>>,
+        form: owned<Ordered | GeneralRef>,
+    ) {
         design();
     }
 }

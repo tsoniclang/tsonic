@@ -54,6 +54,9 @@ export class CleanupPlan {
      * Resolve StepRef against that plan directly, including a local install
      * with its own key in a scope whose lexical exit is Ordered. Give every
      * empty suffix NoWork. No duties or guard state means a null region.
+     * Keep Region.enter unchanged for every surviving region, including
+     * one retaining only initial guards. Projection cannot move a lexical
+     * initialization to routine entry or turn a resume into a fresh entry.
      *
      * Resolve incoming failures outward once. EnterCleanup names the first
      * effective scope and its exact entry. Bypass only entries with no work,
