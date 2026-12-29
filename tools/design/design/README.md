@@ -24,8 +24,8 @@ unreadable input or parse failure also fails the check.
 
 Run `npm run test:design` for the tool suite. Normal tests exercise a freshly
 generated skeleton in isolation and the checked-in design when present.
-Use `--moving` only until the folder table lands. This permits a missing
-table while the existing dependency tests run. See [shared structure
+Shared runs without `--moving`. A component still defining its table can use
+`--moving` to permit a missing table. See [shared structure
 coverage](shared-tests.md) for the separate guarantees.
 
 A snapshot hints when a named export has no observed outside use or use
@@ -90,6 +90,8 @@ Read one Markdown table with columns `Folder` and `May use`. Entries are
 source-relative folders, comma separated. A dot names the root. An empty
 cell grants no other folder. The longest matching row owns each file.
 Imports within a folder are free. Check private files and re-exports too.
+In shared, `@folder/file` refers to a shared module. In a writer it crosses
+the component boundary.
 With a row granting `verify` access to `flow`, an import from `flow` passes.
 An import from `lowering`, a row naming a nonexistent folder or a grant
 that no import uses fails.
