@@ -16,13 +16,14 @@ import {
 import { Binding } from "../../tree/binding.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
+import { absent } from "../../tree/literal.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { applied2, runtimeCall } from "../adapters/apply.js";
 import { binary, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, loopInput, loopParameter, valueType } from "./typing.js";
+import { frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
 
 export const stepFrames = "stepframes";
 export const closeFrames = "closeframes";
@@ -48,18 +49,21 @@ function dispatch(link: mut<Link>, close: boolean): void {
     const at = link.tree.bindings.add(new Binding("at"));
     const address = link.runtimeType(runtimeAddress);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, at, address)));
-    const loop = loopParameter(link, inputs);
+    const demanding = link.layout.selected.driver.executor !== null;
+    const loop = frameParameter(link, inputs, demanding);
     let statements = new IdList<Statement>();
     const count = link.names.frames.count();
     const total = link.layout.selected.driver.install === null ? count : count + 1;
     const action = close ? runtimeCloseframe : runtimeRunframe;
     for (let index: uint32 = 0; index < total; index += 1) {
-        if (index < count && !link.layout.looped(link.names.frames.row(index).body)) {
+        if (index < count && !link.names.frames.dispatched(link.program, link.layout, index)) {
             continue;
         }
         const form = frameAt(link, index);
         const place = reference(link.tree, at);
-        const call = applied2(link, action, form, place, loop);
+        const loan = index >= count || link.layout.looped(link.names.frames.row(index).body);
+        const argument = loan ? loop : link.tree.expressions.add(absent);
+        const call = applied2(link, action, form, place, argument);
         let inside = new IdList<Statement>();
         inside.append(link.tree.addStatement(new Evaluate(call, true)));
         inside.append(link.tree.addStatement(new Return(null)));
