@@ -179,18 +179,19 @@ required entry fails selection. There is no list of package method names
 or separate driver discovery by a writer.
 
 Build the checked `start` as a call to the profile's selected `launch`
-overload with `main`. The compiler admits a private source module with
-no path from a user import or ambient list. Import the registered launch
-export when present and the application main for `start`. Check, lower
-and verify these functions once with the rest of the sources. Attribute
-the generated module to the registration of `launch`. Without one,
-attribute it to the module of the admitted statement that asks for a
-fresh executor. If several qualify, use the smallest `ModuleKey`. The
-order of descriptions never changes a path or a finding. A plain job
-requires no launch declaration.
+overload with `main`. Exactly when a `launch` input exists, the compiler
+admits a private source module with no path from a user import or ambient
+list. Import the registered launch export, and the application main for
+`start`. Check, lower and verify these functions once with the rest of the
+sources. Attribute the generated module to the registration of `launch`.
+The order of descriptions never changes a path or a finding. Without
+`launch` there is no such module and no executor to enter: at a fresh
+callback `Targets.job` gives null, and the writer passes the job itself.
+For example, a package whose fresh jobs are all synchronous needs no
+`launch`.
 
 At an executor receiver callback pass the receiver as its hidden executor.
-For a fresh callback emit an ordinary private call at the evaluation of
+With a `launch` input, emit for a fresh callback an ordinary private call at the evaluation of
 that input. Its two possible bodies take and return the same owned
 once-only Send job. `plain(job)` returns `move(job)`. `fresh(job)` returns
 the closure `() => launch(job)` with the job moved into it. Both consume
@@ -201,7 +202,8 @@ If a later argument fails, retire the returned value in its normal place.
 Before demanding either body, close the suppliers of the original input
 at that call site. Include their calls and releases. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
-suppliers or a missing required launch. Store the choice by body and
+suppliers. An `executor` input without `launch` was refused at admission.
+Store the choice by body and
 operation in the shared selection. Read `selection.index.target(body,
 operation, call)` for the ordinary selected target. All discovery, effect,
 release and writer reads use that same decision. The unused alternative

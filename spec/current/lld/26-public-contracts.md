@@ -298,13 +298,31 @@ that field. Assignment changes the whole referent under the same rules as
 an indexed write.
 
 Evaluate base then key once. A write, compound assignment or exclusive
-argument calls only the exclusive method. Resolve and check the place before
+argument calls only the exclusive method. The receiver of a method that
+changes it and the initializer of a local of type `mut<T>` are exclusive
+arguments too. A method call first selects its method. The read form gives
+the type for this, and both forms have the same one. The mode of the
+selected receiver then decides which form is called, so one projection
+runs. This reaches through fields and further projections to the base.
+
+    guard.value.put(move(bytes));            // put changes its receiver: derefMut
+    row[0].items.push(3);                    // push changes its receiver: indexMut
+    let v: mut<Codec> = guard.value;         // derefMut
+
+Resolve and check the place before
 evaluating the right side. Read its old value once where required. Hold
 the grant through replacement, including any old-value cleanup. A failing
 projection skips the right side. An overlapping use of the base must pass
 ordinary place conflict checks. Refuse `const fixed = new Row(); fixed[0] = 2;`
 because there is no exclusive receiver. Built-in array and slice places
 retain part 17's extent checks.
+
+A projection of a class is not a stable place for a test, because each
+written projection calls the method again and it can return another place.
+Name the loan and test the name.
+
+    if (guard.value !== null) guard.value.wake();                              // FIELD04: tests nothing
+    let v: mut<WaitSet | null> = guard.value; if (v !== null) v.wake();        // right
 
 ## 5. Borrowed iteration
 

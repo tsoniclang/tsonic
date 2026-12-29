@@ -295,8 +295,7 @@ cycle fails selection. Ordinary recursion remains valid. Include the
 executor type only when reached work uses it. Unselected library entries,
 unused registrations and device-only operations contribute no host demand.
 
-One query gives the element ended by a call for both built-in and machine
-targets. Use it both to demand the end and to connect that release to
+One query gives the element ended by a machine call. Use it both to demand the end and to connect that release to
 the caller in the invocation graph. Include `Storage.End`, `Clear` and
 the shrinking path of `Resize`. Transfer, take, swap and removal that
 returns the value preserve ownership without calling its end. Follow an
