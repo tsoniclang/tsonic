@@ -1,3 +1,5 @@
+import { rowAt, rowCount } from "@platform/list";
+import { Action, Install, StepRef } from "@program/targets/control/cleanup";
 import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
 import type { Use } from "@program/targets/control/events";
@@ -35,10 +37,19 @@ export function replace(
     }
     const before = frame.replacement;
     const destination = frame.replacementPlace;
-    const saved = frame.fresh();
-    frame.statement(new Hold(saved, value));
-    const staged = frame.tree.read(saved);
-    frame.replacement = staged;
+    const plan = rowAt(page.cleanup.entries, entry.position);
+    const start = plan.start;
+    let direct = false;
+    if (is<StepRef>(start) && rowCount(plan.sample) === 0 && rowCount(plan.changes) === 0) {
+        const step = rowAt(rowAt(page.cleanup.generals, start.plan.position).steps, start.position);
+        direct = is<Action>(step) && is<Install>(step.work) && rowCount(step.before) === 0;
+    }
+    if (direct) frame.replacement = value;
+    else {
+        const saved = frame.fresh();
+        frame.statement(new Hold(saved, value));
+        frame.replacement = frame.tree.read(saved);
+    }
     frame.replacementPlace = place;
     entryBlock(frame, page, entry);
     frame.replacement = before;

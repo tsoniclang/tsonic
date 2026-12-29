@@ -1,3 +1,4 @@
+import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Target as SharedTarget } from "@program/targets/control/bodies";
@@ -56,8 +57,9 @@ export function handoff(
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (use.activation !== null && is<Lend>(use.access)) {
             const value = values.at(i);
-            const byReference = frame.tree.isReference(value);
-            values.replace(i, frame.expression(new Address(value, use.mode.mutable(), byReference)));
+            const type = page.body.expression(use.expression).type;
+            if (pointer(page.program, type, use.mode, page.layout) && !frame.tree.isReference(value))
+                values.replace(i, frame.expression(new Address(value, use.mode.mutable(), false)));
         }
     }
     applyChanges(frame, eventAt(page.body, call.handoff).changes);

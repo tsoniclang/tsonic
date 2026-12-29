@@ -1,3 +1,4 @@
+import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Protocol } from "@core/bodies/statements";
@@ -66,7 +67,11 @@ export function request(
     const index = is<Elements>(kind) ? kind.index : null;
     const scalar = is<Scalars>(kind);
     const changing = !scalar && !loop.deliver.sourceUnchanged;
-    const copy = is<CopyValue>(access) && !scalar;
+    const binding = page.body.binding(loop.item);
+    const copy =
+        !scalar &&
+        !is<MoveValue>(access) &&
+        (is<CopyValue>(access) || !pointer(page.program, binding.type, binding.mode, page.layout));
     let iter = source;
     if (scalar) iter = frame.expression(new Method(source, "chars"));
     else if (!changing && index !== null) {

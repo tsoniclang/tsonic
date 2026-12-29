@@ -1,3 +1,4 @@
+import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -75,10 +76,19 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     applyChanges(frame, observation.changes);
+    const place = use.place;
+    if (place !== null && use.mode.mutable()) {
+        const root = place.root;
+        if (is<BindingRef>(root)) {
+            const name = frame.name(root);
+            if (!frame.tree.reference(name)) frame.tree.place(name, true, false);
+        }
+    }
     if (is<Lend>(use.access)) {
-        if (use.activation !== null) return value;
-        const byReference = frame.tree.isReference(value);
-        return frame.expression(new Address(value, use.mode.mutable(), byReference));
+        if (use.activation !== null || frame.tree.isReference(value)) return value;
+        const type = page.body.expression(use.expression).type;
+        if (!pointer(page.program, type, use.mode, page.layout)) return value;
+        return frame.expression(new Address(value, use.mode.mutable(), false));
     }
     if (
         is<CopyValue>(use.access) &&

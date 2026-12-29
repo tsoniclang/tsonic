@@ -46,24 +46,12 @@ export class Environments {
     private mutable: Uint32Vector;
     private borrowed: Uint32Vector;
     private adapted: Uint32Vector;
-    private transfers: PairIndex;
     private tokens: Uint32Vector;
-    private jobSites: PairIndex;
     private independents: PairIndex;
-    private namedJobs: PairIndex;
     private workers: PairIndex;
     private scopes: PairIndex;
     suppliers: PairIndex;
     views: PairIndex;
-
-    inherited(type: TypeId): boolean {
-        for (let i: uint32 = 0; i < this.views.count(); i += 1) {
-            if (this.views.rightAt(i) === type.position) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     // Each direct upcast adds a supertrait. A concrete supplier must also
     // implement the parents inherited through intervening contracts.
@@ -82,11 +70,8 @@ export class Environments {
     }
 
     constructor(program: Program, selected: Selection) {
-        this.transfers = new PairIndex();
         this.tokens = zeros(program.types.count());
-        this.jobSites = new PairIndex();
         this.independents = new PairIndex();
-        this.namedJobs = new PairIndex();
         this.workers = new PairIndex();
         this.scopes = new PairIndex();
         this.suppliers = new PairIndex();
@@ -119,7 +104,6 @@ export class Environments {
                 const capture = body.binding(rowAt(captures, j));
                 if (capture.mutable || capture.mode.mutable() || capture.storage.changedAfterCapture) {
                     this.mutable.replace(type.position, 1);
-                    this.workers.insert(number, 1, 1);
                 }
                 if (
                     pointer(program, capture.type, capture.mode, null) ||
@@ -143,11 +127,6 @@ export class Environments {
         }
     }
 
-    transfer(this: mut<Environments>, body: uint32, slot: uint32, closure: uint32): void {
-        this.transfers.insert(body, slot, 1);
-        this.adapted.replace(closure, 1);
-    }
-
     retainIndependent(this: mut<Environments>, type: TypeId, invocation: uint32): void {
         this.independents.insert(type.position, 0, 1);
         this.independents.insert(type.position, invocation + 1, 1);
@@ -161,21 +140,6 @@ export class Environments {
         return this.independents.lookup(type.position, invocation + 1) !== null;
     }
 
-    jobSlot(this: mut<Environments>, body: uint32, slot: uint32): void {
-        this.transfers.insert(body, slot, 2);
-    }
-
-    named(this: mut<Environments>, body: uint32, operation: uint32, input: uint32, constant: uint32): void {
-        const next = this.jobSites.count();
-        const site = this.jobSites.insert(body, operation, next) ?? next;
-        this.namedJobs.insert(site, input, constant);
-    }
-
-    namedJob(body: uint32, operation: uint32, input: uint32): uint32 | null {
-        const site = this.jobSites.lookup(body, operation);
-        return site === null ? null : this.namedJobs.lookup(site, input);
-    }
-
     worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
         this.adapted.replace(body, 2);
         this.workers.insert(body, 0, exclusive ? 1 : 0);
@@ -183,9 +147,6 @@ export class Environments {
 
     bounded(body: uint32): boolean {
         return this.workers.lookup(body, 0) !== null;
-    }
-    exclusive(body: uint32): boolean {
-        return (this.workers.lookup(body, 0) ?? this.workers.lookup(body, 1) ?? 0) === 1;
     }
 
     scope(this: mut<Environments>, body: uint32, capture: boolean): void {
@@ -195,18 +156,11 @@ export class Environments {
         return this.scopes.lookup(body, capture ? 1 : 0) !== null;
     }
 
-    job(body: uint32, slot: uint32): boolean {
-        return (this.transfers.lookup(body, slot) ?? 0) === 2;
-    }
     token(this: mut<Environments>, type: TypeId): void {
         this.tokens.replace(type.position, 1);
     }
     group(type: TypeId): boolean {
         return this.tokens.at(type.position) !== 0;
-    }
-
-    transferred(body: uint32, slot: uint32): boolean {
-        return this.transfers.lookup(body, slot) !== null;
     }
 
     nativeEnd(body: uint32): boolean {

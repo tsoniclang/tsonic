@@ -44,7 +44,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const signature: borrow<Signature> = body.signature;
     const result = signature.result;
     const forms = new Forms(page.program, page.layout);
-    const output = contentType(frame.tree, forms, result.type, result.mode, false);
+    const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
+    const output = contentType(frame.tree, forms, outputType, result.mode, false);
     if (output === null) return internal("selected result representation", body.definition.site);
     let inputs = new IdList<Parameter>();
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {

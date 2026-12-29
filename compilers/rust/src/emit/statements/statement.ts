@@ -44,14 +44,14 @@ import {
 } from "../../tree/statement.js";
 import { Negated, Truth, IfValue, TailValue, Binary, Optional, Matches } from "../../tree/expression.js";
 import { Type, Parameter } from "../../tree/type.js";
-import { rustEqual } from "../../tree/operator.js";
+
 import { type Block } from "../../tree/block.js";
 import { type Binding } from "../../tree/binding.js";
 import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId } from "../frame/frame.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
-import { writeUse, operand } from "../expressions/expression.js";
+import { writeUse, writeExpression, operand } from "../expressions/expression.js";
 import { completeReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
 import { finishScope } from "../cleanup/entries.js";
@@ -259,18 +259,26 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
 }
 
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
-    const subject = operand(frame, page, node.subject);
+    const miss = node.miss;
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
+        if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) continue;
         if (arm.guard !== null || arm.constants === null) {
-            selectionArm(frame, page, subject, node, 0);
+            const saved = operand(frame, page, node.subject);
+            selectionArm(frame, page, saved, node, 0);
             return;
         }
     }
+    const subject = writeExpression(frame, page, node.subject.expression);
+    if (subject === null) throw new Error("Missing Rust switch subject");
+    applyChanges(frame, eventAt(page.body, node.subject.observe).changes);
+    if (node.subject.observe.phase !== node.subject.handoff.phase)
+        applyChanges(frame, eventAt(page.body, node.subject.handoff).changes);
     const forms = new Forms(page.program, page.layout);
     let arms = new IdList<MatchArm>();
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
+        if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) continue;
         const constants: borrow<List<ConstantId> | null> = arm.constants;
         if (constants === null) throw new Error("Missing constant pattern");
         let keys = new IdList<Expression>();
@@ -404,7 +412,9 @@ function writeContinueLoop(frame: mut<Frame>, page: Source, id: StatementRef, no
 }
 
 function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node: CloseBody): void {
-    leave(frame, page, id, null);
+    const form = page.body.form;
+    const value = is<ConstructorBody>(form) ? completeReceiver(frame, page, form.receiver) : null;
+    leave(frame, page, id, value);
 }
 
 function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
@@ -430,8 +440,11 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
     const event = eventAt(page.body, at);
     if (!event.reachable) return;
     applyChanges(frame, event.changes);
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    const answers = outcomesAt(event, frame.context);
+    const outcome: borrow<Outcome | null> = answers.completed;
+    const left: borrow<Outcome | null> = answers.left;
     if (is<Path>(outcome)) depart(frame, page, outcome.transfer);
+    else if (is<Path>(left)) depart(frame, page, left.transfer);
 }
 function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
     const previous = frame.result;
@@ -465,11 +478,13 @@ function selectionArm(frame: mut<Frame>, page: Source, subject: ExpressionId, no
         return;
     }
     const arm = rowAt(node.arms, index);
+    const miss = node.miss;
+    if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0)
+        return selectionArm(frame, page, subject, node, index + 1);
     let test = frame.expression(new Truth(false));
     for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
         frame.begin();
-        const key = operand(frame, page, rowAt(arm.keys, i));
-        const compare = frame.expression(new Binary(subject, rustEqual, key));
+        const compare = operand(frame, page, rowAt(arm.keys, i));
         const prefix = frame.end();
         const next = prefix.count === 0 ? compare : frame.expression(new TailValue(prefix, compare));
         const yes = frame.expression(new Truth(true));

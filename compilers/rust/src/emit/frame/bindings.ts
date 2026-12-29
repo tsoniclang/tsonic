@@ -1,3 +1,4 @@
+import { pointer } from "../../layout/loan.js";
 import type { Storage as SharedStorage } from "@program/targets/control/bodies";
 import { is } from "@platform/core";
 import { AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
@@ -48,7 +49,7 @@ export function homes(tree: mut<Tree>, program: Program, layout: Layout, body: S
         const word = row.name;
         const name = word === null ? null : new LocalName(word, row.declaration === null, true);
         const home = tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, null));
-        if (!row.mode.owned()) tree.markReference(home);
+        if (pointer(program, row.type, row.mode, layout)) tree.markReference(home);
         appendRow(result, new Home(item, field, explicitEnd));
     }
     return move(result);

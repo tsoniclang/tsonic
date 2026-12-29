@@ -78,12 +78,12 @@ export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pendin
     const error = is<Raise>(reason);
     const value = error ? null : frame.result !== null || payload === null ? frame.result : frame.local(payload);
     const form = page.body.form;
-    if (is<SequenceBody | AsyncSequence>(form)) {
+    if (is<SequenceBody | AsyncSequence | Task>(form)) {
         frame.statement(new Complete(value, error, is<Closing>(reason)));
         return;
     }
     if (is<ReturnResult | Raise | Closing>(reason) || is<Finish>(arrival)) {
-        frame.statement(new Return(value, !error && (page.body.signature.fails || is<Task>(form)), error));
+        frame.statement(new Return(value, !error && page.body.signature.fails, error));
     }
 }
 
