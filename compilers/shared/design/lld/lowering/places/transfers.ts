@@ -3,7 +3,7 @@
  * Excludes: Selection of a grant
  */
 
-import type { Point } from "../../core/bodies/structure.js";
+import type { Acquire, Observe, Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
@@ -26,7 +26,7 @@ export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pa
 }
 
 /** [lld]
- * Copy at the supplied Observe or lend at the supplied Acquire. The
+ * Copy at the supplied Observe or lend at the point of the agreed use. The
  * caller retains that exact point when the result is an old operand.
  */
 export function viewedAt(
@@ -53,10 +53,28 @@ export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, resu
     design();
 }
 
-export function deliver(frame: mut<Frame>, node: NodeId, value: Taken | null, mode: PassingMode | null): Taken | null {
+/** [lld]
+ * A loan of a newly produced value belongs to its observation after
+ * production and before the consumer. An operand prepared later by
+ * its parent has its own point in that parent. Never issue a transfer
+ * just to return a value that already has the requested access.
+ */
+export function deliver(
+    frame: mut<Frame>,
+    node: NodeId,
+    value: Taken | null,
+    mode: PassingMode | null,
+    loan: Observe | Acquire,
+): Taken | null {
     design();
 }
 
-export function deliverSlot(frame: mut<Frame>, node: NodeId, value: SlotId, mode: PassingMode): SlotId {
+export function deliverSlot(
+    frame: mut<Frame>,
+    node: NodeId,
+    value: SlotId,
+    mode: PassingMode,
+    loan: Observe | Acquire,
+): SlotId {
     design();
 }
