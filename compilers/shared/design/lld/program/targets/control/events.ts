@@ -281,7 +281,10 @@ export class ContinueAt implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Carry the close of a suspended activation. */
+/** [lld]
+ * Carry the close of a suspended activation. A null payload closes it
+ * normally. A non-null payload is always the failure replacing that close.
+ */
 export class Closing implements ImplicitlyCopyable {}
 
 /** [lld] Identify the transfer pending while cleanup executes. */
@@ -345,7 +348,11 @@ export class Waiting {
     }
 }
 
-/** [lld] Distinguish activations sharing a site but resuming different transfers. */
+/** [lld]
+ * Match contexts across events by value, comparing the full ordered
+ * waiting and closing chains, including each protect, pending transfer,
+ * resume list and saved closing chain. An index is local to one event.
+ */
 export class Context {
     /** [lld] Suspended protected transfers, innermost first. */
     readonly waiting: List<Waiting>;
@@ -506,6 +513,7 @@ export class Outcomes {
     /** [lld]
      * Exact enclosing transfers still live at this phase. The single Leave
      * of a return or throw escaping a finalizer excludes displaced waits.
+     * A shared local completion leaves the surrounding context unchanged.
      */
     readonly context: Context;
     /** [lld] Local success, including delivery of a request or value. */

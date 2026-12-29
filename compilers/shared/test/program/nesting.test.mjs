@@ -725,3 +725,45 @@ test("a caught throw in finally preserves the still active transfer", () => {
         assert.equal(api.variantArrival(row.left.value.transfer.arrival), "CatchAt");
     }
 });
+
+test("replacing a whole owner preserves its first acquisition, moving it away breaks the interval", () => {
+    const select = compile(`
+        function* source(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        class File {
+            n: int32;
+            items: Sequence<int32>;
+            constructor(n: int32) { this.n = n; this.items = source(); }
+        }
+        function load(n: int32): File {
+            if (n < 0) throw new Error("open");
+            return new File(n);
+        }
+        function consume(file: owned<File>): void {}
+        export function change(a: int32, b: int32): int32 {
+            let file = load(a);
+            file = load(b);
+            return file.n;
+        }
+        export function moved(a: int32, b: int32): int32 {
+            let file = load(a);
+            consume(move(file));
+            file = load(b);
+            return file.n;
+        }
+    `);
+    for (const name of ["change", "moved"]) {
+        const body = select(name);
+        const declaration = body.named("declare")[0].value;
+        const block = body.named("sequence")[0].value;
+        for (const keep of [false, true]) {
+            const plan = api.cleanupOf(body.sample, keep);
+            const ends = plan.regions[block.scope.position].form.value.ends;
+            assert.equal(ends.length, 1);
+            assert.deepEqual(ends[0].work.value.value.root.value, declaration.binding);
+            assert.ok(ends[0].fails);
+            assert.deepEqual(ends[0].activeFrom, name === "change" ? declaration.complete : null);
+        }
+    }
+});

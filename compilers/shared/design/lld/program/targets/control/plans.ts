@@ -15,6 +15,11 @@ import type { CleanupPlan } from "./projection.js";
  * installation. Both the successful and failed old end lead to it before
  * any handler can observe the destination.
  *
+ * Preserve the first completed acquisition across a later whole store
+ * only for an occupied destination when every reachable replacement
+ * context installs that store on success and on any failed end. A move of
+ * the owner or a part, or uncertain occupancy, breaks the proof.
+ *
  * Emit changes exactly once at event completion, transfer, entry or action.
  * On resuming a pending transfer use its own first entry for the changes
  * after finalizer cleanup, before ending any more enclosing scopes.
