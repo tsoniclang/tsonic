@@ -3,11 +3,11 @@
  * Excludes: Selecting a continuation from the presence of an exception.
  */
 
+import type { uint32, mut } from "@platform/core";
 import type { FinalizeAt, Pending } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 

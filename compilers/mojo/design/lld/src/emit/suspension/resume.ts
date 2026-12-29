@@ -3,8 +3,8 @@
  * Excludes: Discovering a wait by tracing calls or recursively resuming parents.
  */
 
+import type { uint32, borrow, mut } from "@platform/core";
 import type { Block } from "../../tree/block.js";
-import type { borrow, mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";

@@ -22,7 +22,7 @@ export function handoff(
     design();
 }
 
-/** [lld] Only a successful call marked retainsTask registers a still pending task without a root. Retire its wake before transfer or close. */
+/** [lld] Only a successful call marked retainsTask registers a still pending task without a root. Retire its wake before transfer or close. When admission is refused, release the registration inputs once, retain the failed task and continue the caller. Its wait observes the error. Forwarding that task never adds an admission or reports it as a background failure. */
 export function retained(frame: mut<Frame>, call: Invocation, type: TypeId, value: ExpressionId): ExpressionId {
     design();
 }
