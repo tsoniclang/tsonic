@@ -29,7 +29,7 @@ Use the supplied operations even when Rust would allow an extra bit copy. Native
 
 **Installation.** [Part 7](lld/07-command.md#distribution) describes the shared `tsonic` launcher and the `@tsonic/rust` backend on npm. The launcher runs the native command for `targets: ["rust"]`. Node 26.13.1 on Linux x64 builds the initial compiler. The finished native binary and its output run without Node. npm installs all Tsonic libraries. Cargo builds the output and resolves the Rust runtime and native dependencies. A Tsonic package with native Rust code also supplies a crate referenced by path from the project manifest.
 
-**Version.** Use the project pin Rust 1.98.1 and edition 2024 for acceptance. Keep the edition fixed because temporary scopes can change with editions. Check the actual tool version and signature format when inspection is needed. Generated source uses stable features. Cargo inspection can run dependencies, scripts and macros. A plain language check can proceed when the cargo executable is missing. Report the skipped manifest check once. Building requires Cargo. A failed Cargo invocation is an error.
+**Version.** Use the project pin Rust 1.98.1 and edition 2024 for acceptance. Keep the edition fixed because temporary scopes can change with editions. Check the actual tool version and signature format when inspection is needed. Generated source uses stable features. Cargo inspection can run dependencies, scripts and macros. The Rust target requires Cargo and rustc for both check and build. Even an empty application reaches the platform library. A failed Cargo invocation is an error.
 
 ## 2. From Program to the native program
 

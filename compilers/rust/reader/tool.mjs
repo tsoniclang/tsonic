@@ -1,116 +1,98 @@
 // Bootstrap for Node. Return Cargo fields verbatim. The version policy lives in cargo.ts.
 import { readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parse, stringify } from "smol-toml";
 
 export function version() {
     return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 }
 
-function workspaceRoot(folder, cargo) {
-    if (typeof cargo.package?.workspace === "string") {
-        return realpathSync(resolve(folder, cargo.package.workspace));
-    }
-    for (let dir = realpathSync(folder); ; dir = dirname(dir)) {
-        const file = join(dir, "Cargo.toml");
-        if (existsSync(file) && parse(readFileSync(file, "utf8")).workspace) {
-            return dir;
-        }
-        if (dir === dirname(dir)) {
-            throw Error("Cannot find [workspace] for inherited Cargo fields");
-        }
-    }
+function project(folder) {
+    const args = ["metadata", "--offline", "--no-deps", "--format-version", "1"];
+    const graph = JSON.parse(run(folder, "cargo", args));
+    return { pkg: localPackage(graph, folder), base: graph.workspace_root };
 }
 
-function resolved(folder, base, workspace, key, dep) {
-    if (dep?.workspace === true) {
-        const source = workspace?.dependencies?.[key];
-        if (!source) {
-            throw Error("Missing workspace.dependencies." + key);
-        }
-        const row = typeof source === "string" ? { version: source } : { ...source };
-        if (dep.features) {
-            row.features = [...(row.features ?? []), ...dep.features];
-        }
-        for (const field of ["optional", "default-features", "public"]) {
-            if (dep[field] !== undefined) {
-                row[field] = dep[field];
-            }
-        }
-        dep = row;
-        folder = base;
-    }
-    return typeof dep?.path === "string" ? { ...dep, path: resolve(folder, dep.path) } : dep;
+export function cargoPackage(folder) {
+    return project(folder).pkg;
 }
 
 export function manifest(folder) {
     try {
-        const cargo = parse(readFileSync(join(folder, "Cargo.toml"), "utf8"));
-        let dependency = cargo.dependencies?.tsonic_runtime;
-        const keys = ["edition", "rust-version"];
-        const inputs = [];
-        if (dependency?.workspace === true || keys.some(key => cargo.package?.[key]?.workspace === true)) {
-            const base = workspaceRoot(folder, cargo);
-            inputs.push(join(base, "Cargo.toml"));
-            const parent = parse(readFileSync(inputs[0], "utf8")).workspace;
-            if (!parent) {
-                throw Error("Expected [workspace]");
-            }
-            for (const key of keys) {
-                if (cargo.package?.[key]?.workspace === true) {
-                    const value = parent.package?.[key];
-                    if (value === undefined) {
-                        throw Error("Missing workspace.package." + key);
-                    }
-                    cargo.package[key] = value;
-                }
-            }
-            dependency = resolved(folder, base, parent, "tsonic_runtime", dependency);
-        }
-        const [name, release] = runtime(folder, dependency);
-        const fields = [cargo.package?.edition, cargo.package?.["rust-version"], name, release];
-        return [
-            "",
-            ...fields.map(field =>
-                field === undefined ? "" : typeof field === "string" ? field : "<inherited or invalid>",
-            ),
-            ...inputs,
-        ];
+        const root = realpathSync(folder);
+        const { pkg, base } = project(root);
+        const workspace = realpathSync(base) === root ? [] : [realpathSync(join(base, "Cargo.toml"))];
+        const [name, release] = runtime(root, pkg);
+        return ["", pkg.edition, pkg.rust_version ?? "", name, release, ...workspace];
     } catch (error) {
-        return [error.message];
+        return [String(error.stderr || error.message)];
     }
 }
 
 export function roots(folder) {
     try {
-        const cargo = parse(readFileSync(join(folder, "Cargo.toml"), "utf8"));
-        const paths = Array.isArray(cargo.bin) ? cargo.bin.map(bin => bin.path) : [];
-        const values = [cargo.package?.name, cargo.lib?.path, ...paths];
-        return ["", ...values.map(field => (typeof field === "string" ? field : ""))];
+        const root = realpathSync(folder);
+        const { pkg } = project(root);
+        const path = target => relative(root, target.src_path);
+        const lib = pkg.targets.find(t => t.kind.some(k => ["lib", "rlib", "cdylib", "staticlib"].includes(k)));
+        return ["", pkg.name, lib ? path(lib) : "", ...pkg.targets.filter(t => t.kind.includes("bin")).map(path)];
     } catch (error) {
-        return [error.message];
+        return [String(error.stderr || error.message)];
     }
 }
 
-function runtime(folder, dependency) {
-    if (
-        dependency?.optional === true ||
-        typeof dependency?.path !== "string" ||
-        (dependency.package !== undefined && dependency.package !== "tsonic_runtime")
-    ) {
-        return [];
-    }
-    try {
-        const path = realpathSync(resolve(folder, dependency.path));
-        if (path !== realpathSync(join(folder, "node_modules/@tsonic/rust/runtime"))) {
-            return [];
+function runtime(folder, pkg) {
+    const expected = "tsonic_runtime";
+    const dep = pkg.dependencies.find(
+        row =>
+            row.name === expected &&
+            (row.rename ?? row.name) === expected &&
+            row.kind === null &&
+            !row.optional &&
+            !row.target &&
+            row.path,
+    );
+    if (dep) {
+        const dir = join(folder, "node_modules/@tsonic/rust/runtime");
+        if (existsSync(dir) && existsSync(dep.path) && realpathSync(dir) === realpathSync(dep.path)) {
+            const runtime = project(dir).pkg;
+            return [runtime.name, runtime.version];
         }
-        const crate = parse(readFileSync(join(path, "Cargo.toml"), "utf8"));
-        return [crate.package?.name, crate.package?.version];
-    } catch {
-        return [];
     }
+    return ["", ""];
 }
+
+// Cargo owns the inventory. Only accept bytes with the full record written by Cargo.
+export function archive(pkg, locked, homes) {
+    const { name, version, source } = pkg;
+    if (!/^[\w-]+$/.test(name) || !/^[\w.+-]+$/.test(version) || !source?.startsWith("registry+")) {
+        throw Error("Invalid Cargo registry identity");
+    }
+    locked = locked.replaceAll("\r\n", "\n");
+    const filename = name + "-" + version + ".crate";
+    const record = [
+        "[[package]]",
+        ...Object.entries({ name, version, source }).map(([key, value]) => key + " = " + JSON.stringify(value)),
+    ].join("\n");
+    for (const home of homes) {
+        const cache = join(home, "registry/cache");
+        if (!existsSync(cache)) {
+            continue;
+        }
+        for (const index of readdirSync(cache)) {
+            const file = join(cache, index, filename);
+            if (!existsSync(file)) {
+                continue;
+            }
+            const bytes = readFileSync(file);
+            const checksum = digest(bytes);
+            if (locked.includes("\n" + record + '\nchecksum = "' + checksum + '"\n')) {
+                return { bytes, checksum };
+            }
+        }
+    }
+    throw Error("No cached archive matches Cargo.lock for " + filename);
+}
+
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -203,13 +185,8 @@ function snapshot(root, graph, selected, compiler, target) {
     const locked = readFileSync(lock);
     state.files.set(lock, digest(locked));
     const pkg = selected.pkg;
-    const entry = parse(locked.toString()).package?.find(
-        row => row.name === pkg.name && row.version === pkg.version && (row.source ?? null) === pkg.source,
-    );
-    if (!entry) {
-        throw Error("Missing Cargo.lock entry for " + pkg.id);
-    }
-    let checksum = entry.checksum;
+    const home = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
+    let checksum = pkg.source?.startsWith("registry+") ? archive(pkg, locked.toString(), [home]).checksum : null;
     const reached = new Set();
     function visit(id) {
         if (reached.has(id)) {
@@ -241,7 +218,6 @@ function snapshot(root, graph, selected, compiler, target) {
         }
     }
     visit(selected.pkg.id);
-    const home = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
     for (const name of ["config", "config.toml"]) {
         const path = join(home, name);
         if (existsSync(path)) {
@@ -286,9 +262,9 @@ function intermediates(folder, graph, compiler, target) {
     return ["--config", "build.build-dir=" + JSON.stringify(dir)];
 }
 
-function inspect(folder, alias, compiler, target) {
+function inspect(folder, alias, compiler, target, producer) {
     const graph = metadata(folder, target);
-    const selected = resolveEdge(graph, folder, alias);
+    const selected = resolveEdge(graph, producer, alias);
     const { pkg, lib, features } = selected;
     const before = snapshot(folder, graph, selected, compiler, target);
     const base = join(folder, "target/tsonic/read", before.key);
@@ -471,7 +447,16 @@ function flatten(data) {
     return rows;
 }
 
-export function documentation(folder, alias) {
+export function cargoGraph(folder) {
+    try {
+        const target = process.env.CARGO_BUILD_TARGET ?? /^host: (.+)$/m.exec(run(folder, "rustdoc", ["-vV"]))[1];
+        return [""].concat(flatten(metadata(folder, target)));
+    } catch (error) {
+        return [String(error.stderr || error.message)];
+    }
+}
+
+export function documentation(folder, alias, producer = folder) {
     const read = ["std", "alloc", "core"].includes(alias) ? standard : inspect;
     try {
         const compiler = run(folder, read === standard ? process.env.RUSTC || "rustc" : "rustdoc", ["-vV"]);
@@ -479,7 +464,7 @@ export function documentation(folder, alias) {
         if (!target || !/^[a-zA-Z0-9_.-]+$/.test(target)) {
             throw Error("Expected a Rust target triple");
         }
-        const doc = read(realpathSync(folder), alias, compiler, target);
+        const doc = read(realpathSync(folder), alias, compiler, target, producer);
         if (read === standard) {
             doc.crate = [alias, /^release: (.+)$/m.exec(compiler)?.[1] ?? "", digest(doc.text)];
         }
@@ -559,33 +544,99 @@ function dependencies(graph, folder) {
         .sort();
 }
 
-function probeManifest(folder, pkg, base) {
-    const parent = parse(readFileSync(join(base, "Cargo.toml"), "utf8"));
-    const original = parse(readFileSync(pkg.manifest_path, "utf8"));
-    const probe = {
-        package: { name: pkg.name, version: pkg.version, edition: pkg.edition, build: false, autobins: false },
-        lib: { name: "tsonic_probe", path: "lib.rs" },
-        workspace: {},
-        features: original.features ?? {},
-        dependencies: original.dependencies ?? {},
-        target: original.target ?? {},
-        patch: parent.patch ?? {},
-    };
-    function absolute(table, origin) {
-        for (const [name, dep] of Object.entries(table ?? {})) {
-            table[name] = resolved(origin, base, parent.workspace, name, dep);
+// Cargo expands workspace field inheritance and resolves paths relative to their declaration.
+function sourceFields(dep) {
+    if (dep.path) {
+        return { path: dep.path };
+    }
+    if (dep.source?.startsWith("git+")) {
+        const [git, query] = dep.source.slice(4).split("#")[0].split("?");
+        const fields = { git };
+        for (const [key, value] of new URLSearchParams(query)) {
+            if (!["branch", "tag", "rev"].includes(key)) {
+                throw Error("Unknown Git dependency selector " + key);
+            }
+            fields[key] = value;
+        }
+        return fields;
+    }
+    return dep.registry ? { "registry-index": dep.registry } : {};
+}
+
+function table(name, fields) {
+    const entries = Object.entries(fields).map(([key, value]) => key + " = " + JSON.stringify(value));
+    return JSON.stringify(name) + " = { " + entries.join(", ") + " }";
+}
+
+function patches(graph) {
+    const packages = new Map(graph.packages.map(p => [p.id, p]));
+    const corrections = new Map();
+    for (const node of graph.resolve.nodes) {
+        const from = packages.get(node.id);
+        for (const edge of node.deps) {
+            const actual = packages.get(edge.pkg);
+            for (const dep of from.dependencies) {
+                if (
+                    dep.name !== actual.name ||
+                    !dep.source ||
+                    actual.source?.split("#")[0] === dep.source ||
+                    !edge.dep_kinds.some(k => k.kind === dep.kind && k.target === dep.target)
+                ) {
+                    continue;
+                }
+                const source = dep.source.replace(/^(registry|git)\+/, "").split("?")[0];
+                const key =
+                    "patch." + JSON.stringify(source) + "." + JSON.stringify(actual.name + "-" + actual.version);
+                const origin = actual.source ? sourceFields(actual) : { path: dirname(actual.manifest_path) };
+                corrections.set(key, table(actual.name, { package: actual.name, ...origin }));
+            }
         }
     }
-    absolute(probe.dependencies, folder);
-    for (const group of Object.values(probe.target)) {
-        for (const key of ["dependencies", "build-dependencies", "dev-dependencies"]) {
-            absolute(group[key], folder);
+    return [...corrections].map(([key, value]) => key + value.slice(value.indexOf(" = ")));
+}
+
+function probeManifest(pkg, graph) {
+    const quote = JSON.stringify;
+    const lines = [
+        ...patches(graph),
+        "[package]",
+        "name = " + quote(pkg.name),
+        "version = " + quote(pkg.version),
+        "edition = " + quote(pkg.edition),
+        "build = false",
+        "autobins = false",
+        "[lib]",
+        'name = "tsonic_probe"',
+        'path = "lib.rs"',
+        "[workspace]",
+        "[features]",
+    ];
+    for (const [name, values] of Object.entries(pkg.features)) {
+        lines.push(quote(name) + " = " + quote(values));
+    }
+    const groups = new Map();
+    for (const dep of pkg.dependencies) {
+        const target = dep.target ? "target." + quote(dep.target) + "." : "";
+        const key = target + (dep.kind ? dep.kind + "-" : "") + "dependencies";
+        if (!groups.has(key)) {
+            groups.set(key, []);
         }
+        const fields = {
+            package: dep.name,
+            version: dep.req,
+            ...sourceFields(dep),
+            features: dep.features,
+            "default-features": dep.uses_default_features,
+        };
+        if (dep.optional) {
+            fields.optional = true;
+        }
+        groups.get(key).push(table(dep.rename ?? dep.name, fields));
     }
-    for (const group of Object.values(probe.patch)) {
-        absolute(group, base);
+    for (const [key, values] of groups) {
+        lines.push("[" + key + "]", ...values);
     }
-    return stringify(probe);
+    return lines.join("\n") + "\n";
 }
 
 // Each generated module identifier is paired with its explicit Rust source path.
@@ -619,7 +670,7 @@ export function application(folder, modules) {
         const work = mkdtempSync(join(base, "probe-"));
         const manifest = join(work, "Cargo.toml");
         const before = files.map(file => digest(readFileSync(file)));
-        writeFileSync(manifest, probeManifest(folder, pkg, graph.workspace_root));
+        writeFileSync(manifest, probeManifest(pkg, graph));
         writeFileSync(join(work, "lib.rs"), lines.join("\n"));
         writeFileSync(join(work, "Cargo.lock"), readFileSync(lock));
         const probe = metadata(work, target);

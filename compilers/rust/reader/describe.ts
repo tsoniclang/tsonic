@@ -29,7 +29,7 @@ function header(lib: mut<Library>, rows: string[]): uint32 {
     return count + 7;
 }
 
-function selected(folder: string, module: string, requested: string[], reader: mut<Reader>): Library {
+function selected(folder: string, module: string, requested: string[], reader: mut<Reader>, producer: string): Library {
     const root = module.split("::")[0];
     const reason = reader.tools.missing(folder, root !== "std" && root !== "core" && root !== "alloc");
     if (reason !== null) {
@@ -40,7 +40,7 @@ function selected(folder: string, module: string, requested: string[], reader: m
     }
     const modules: string[] = [module];
     reader.folder = folder;
-    let result = indexed(root, documentation(folder, root), modules, requested, reader);
+    let result = indexed(root, documentation(folder, root, producer), modules, requested, reader);
     return result.remove(0);
 }
 
@@ -57,7 +57,7 @@ export function applicationModules(folder: string, modules: string[], reader: mu
 // Only public module declarations in the crate can supply an installed file.
 export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
     reader.folder = folder;
-    const rows = documentation(folder, alias);
+    const rows = documentation(folder, alias, folder);
     let lib = new Library(alias);
     const offset = header(lib, rows);
     if (offset === 0) {
@@ -252,6 +252,7 @@ export class Reader {
         }
     }
 
+    private missingEdges: Map<uint32, string>;
     private ids: Map<string, uint32>;
     private links: Link[];
     wrapperHomes: Map<string, string>;
@@ -272,6 +273,7 @@ export class Reader {
         this.crates = [];
         this.described = new Set<string>();
         this.ids = new Map<string, uint32>();
+        this.missingEdges = new Map<uint32, string>();
         this.links = [];
         this.wrapperHomes = new Map<string, string>();
         this.inspected = new Set<string>();
@@ -319,7 +321,7 @@ export class Reader {
         if (this.inspected.contains(root)) {
             return "";
         }
-        let rows = documentation(folder, root);
+        let rows = documentation(folder, root, folder);
         let lib = new Library(root);
         const offset = header(lib, rows);
         if (offset === 0) {
@@ -391,13 +393,17 @@ export class Reader {
     }
 
     select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
+        return this.selectFrom(folder, specifier, requested, folder);
+    }
+
+    selectFrom(this: mut<Reader>, folder: string, specifier: string, requested: string[], producer: string): Library {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
-        let lib = selected(folder, parts.join("::"), requested, this);
+        let lib = selected(folder, parts.join("::"), requested, this, producer);
         this.remember(lib);
         if (!lib.redirect.isEmpty()) {
             const destination = lib.redirect;
-            lib = selected(folder, destination, requested, this);
+            lib = selected(folder, destination, requested, this, producer);
             this.remember(lib);
         }
         this.register(folder, lib);
@@ -472,6 +478,21 @@ export class Reader {
         }
         this.ids.set(alias, index);
         return true;
+    }
+
+    // Bind the remedy to the same index as the selected item, including forwarded names.
+    requireEdge(this: mut<Reader>, lib: Library, message: string): void {
+        for (const item of lib.items) {
+            const index = this.ids.get(item.id);
+            if (index !== null) {
+                this.missingEdges.set(index, message);
+            }
+        }
+    }
+
+    missingEdge(id: string): string | null {
+        const index = this.ids.get(id);
+        return index === null ? null : this.missingEdges.get(index);
     }
 
     find(id: string): Link | null {
