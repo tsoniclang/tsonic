@@ -1,13 +1,28 @@
+import { type Destructure, Store, type Update } from "@core/bodies/statements";
+import { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import { viewed } from "../adapters/view.js";
+import { save } from "../expressions/places.js";
+import { kindList } from "@types/domains/domains";
+import { integer, list, method1, type ExpressionId } from "../frame/expression.js";
+import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
+import {
+    runtimeSkippedof,
+    runtimeSkippedfrom,
+    runtimeTakeelement,
+    runtimeSpentlist,
+    runtimeForget,
+    runtimeTailof,
+    runtimeFillplace,
+} from "../../runtime/catalog.js";
+import { handled } from "../frame/signals.js";
+import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import { If, Evaluate, Assign } from "../../tree/statement.js";
 import type { Block } from "../../tree/block.js";
 import { inGroup } from "../values/guard.js";
 import { ActiveRow, type Frame } from "../frame/frame.js";
-import { Store, type Update } from "@core/bodies/statements";
 import { type Use, type Location, Deref } from "@program/targets/control/events";
-import { method1, type ExpressionId } from "../frame/expression.js";
 import { type ImplicitlyCopyable, type uint32, is, type borrow, Error, type mut } from "@platform/core";
-import { runtimeFillplace } from "../../runtime/catalog.js";
-import { runtimeCall2 } from "../adapters/apply.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
@@ -113,6 +128,7 @@ function replaceAt(
         }
         const installation = new Installation(place, given, pointer, false);
         entryBlock(reading, frame, entry, installation);
+        handled(reading, frame, event, signalReplacement, writtenSignal);
         return true;
     }
     if (is<Store<Use>>(node) && node.previous === null && node.condition === null && node.place.save === null) {
@@ -152,4 +168,56 @@ export function install(
         frame.statement(new Assign(target, given));
     }
     complete(reading, frame, work.at);
+}
+
+export function splitOwner(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Destructure<Use>,
+    owner: ExpressionId,
+    skipped: BindingRef,
+): void {
+    const type = reading.body.expression(node.source.expression).type;
+    const view = viewed(frame.link, type, owner);
+    let gaps = new IdList<Expression>();
+    let width: uint32 = 0;
+    let rest = false;
+    let open = false;
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        const index = integer(frame.link.tree, part.field ?? i);
+        const binding = part.binding;
+        if (binding === null) {
+            if (!open) {
+                gaps.append(index);
+                open = true;
+            }
+        } else {
+            if (open) {
+                gaps.append(index);
+                open = false;
+            }
+            const item = runtimeCall2(frame.link, part.rest ? runtimeTailof : runtimeTakeelement, view, index);
+            save(reading, frame, binding, item);
+        }
+        if (part.rest) {
+            rest = true;
+        } else {
+            width += 1;
+        }
+        complete(reading, frame, part.acquire);
+    }
+    const end = integer(frame.link.tree, width);
+    if (open) {
+        gaps.append(end);
+    }
+    const intervals = list(frame.link.tree, gaps);
+    const remainder = rest
+        ? runtimeCall2(frame.link, runtimeSkippedof, view, intervals)
+        : runtimeCall3(frame.link, runtimeSkippedfrom, view, intervals, end);
+    save(reading, frame, skipped, remainder);
+    const moved = movedOut(frame.link, type, owner);
+    const dynamic = reading.program.types.kind(type).same(kindList);
+    const empty = runtimeCall(frame.link, dynamic ? runtimeSpentlist : runtimeForget, moved);
+    frame.statement(new Evaluate(empty, true));
 }

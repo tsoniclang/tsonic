@@ -1,5 +1,8 @@
+import { type Point, BindingRef, type ExpressionRef } from "@core/bodies/structure";
+import { loanBacking, savedOperand, reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
+import { checkedOperation, complete, checkAt } from "../statements/exits.js";
+import { inlinePhases } from "../frame/signals.js";
 import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
-import { savedOperand, reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
 import { tagged, absence, onlyArm } from "../../layout/union.js";
 import { operatorNotEqual, operatorNot, operatorIsNot } from "../../tree/operator.js";
 import {
@@ -81,7 +84,6 @@ import {
 import { deviceNumber } from "../adapters/numeric.js";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { IdList } from "@base/identity/list";
-import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import { NumericDomain } from "@names/declarations/standard";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
@@ -92,7 +94,6 @@ import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
 import { newObject } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
-import { complete, checkAt } from "../statements/exits.js";
 import { settleCaptures } from "../types/environment.js";
 import { plainFunction, valueOf } from "../types/receiver.js";
 import { armOut } from "../values/arm.js";
@@ -121,6 +122,14 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     const observed = extracted ? value : observe(reading, frame, use, value);
     const saved = use.save;
     let result = observed;
+    if (
+        saved === null &&
+        !use.mode.owned() &&
+        (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
+        use.wholeBacking !== null
+    ) {
+        result = loanBacking(reading, frame, use, observed);
+    }
     if (saved !== null) {
         const storage = reading.body.binding(saved);
         const received =
@@ -150,6 +159,16 @@ export function writeExpression(
     if (!reading.body.expression(id).reachable) {
         return null;
     }
+    const value = writeExpressionForm(reading, frame, id, use);
+    inlinePhases(reading, frame, reading.body.expression(id).events);
+    return value;
+}
+function writeExpressionForm(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    use: Use | null,
+): ExpressionId | null {
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(id).kind;
     if (is<Literal>(node)) {
         return writeLiteral(reading, frame, id, node, use);
@@ -345,8 +364,12 @@ function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node:
     const expression = reading.body.expression(id);
     const conversion = node.numeric;
     if (conversion !== null) {
-        const where = numericSite(reading, frame, id);
-        return convert(frame.link, conversion, value, where);
+        const point = numericEvent(reading, id);
+        const where = point === null ? null : frame.link.place(eventAt(reading.body, point).site);
+        const converted = convert(frame.link, conversion, value, where);
+        return point === null
+            ? converted
+            : checkedOperation(reading, frame, eventAt(reading.body, point), converted, expression.type);
     }
     const delivery = node.delivery;
     if (delivery !== null) {
@@ -362,18 +385,36 @@ function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
         return single(frame.link, node.operation, left);
     }
     const right = required(reading, frame, other);
-    const place = numericSite(reading, frame, id);
-    if (frame.link.inDevice() && place !== null) {
+    const point = numericEvent(reading, id);
+    const place = point === null ? null : frame.link.place(eventAt(reading.body, point).site);
+    if (frame.link.inDevice() && point !== null) {
         const operator = node.operation.operator;
         const site = reading.body.expression(id).site;
         if (!floating(node.operation.domain) && (operator.same(opDivide) || operator.same(opRemainder))) {
-            return division(frame, node.operation, left, right, site);
+            const result = division(frame, node.operation, left, right, site);
+            return checkedOperation(
+                reading,
+                frame,
+                eventAt(reading.body, point),
+                result,
+                reading.body.expression(id).type,
+            );
         }
         if (operator.same(opShiftLeft) || operator.same(opShiftRight) || operator.same(opShiftRightUnsigned)) {
-            return deviceNumber(frame, node.operation, left, right, site);
+            const result = deviceNumber(frame, node.operation, left, right, site);
+            return checkedOperation(
+                reading,
+                frame,
+                eventAt(reading.body, point),
+                result,
+                reading.body.expression(id).type,
+            );
         }
     }
-    return arithmetic(frame.link, node.operation, left, right, place);
+    const answer = arithmetic(frame.link, node.operation, left, right, place);
+    return point === null
+        ? answer
+        : checkedOperation(reading, frame, eventAt(reading.body, point), answer, reading.body.expression(id).type);
 }
 
 function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
@@ -823,13 +864,13 @@ function branchValue(
     return frame.end();
 }
 
-function numericSite(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
+function numericEvent(reading: Reading, id: ExpressionRef): Point | null {
     const events: borrow<List<Event>> = reading.body.expression(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
         const check: borrow<Fault | BoundCheck | null> = event.check;
         if (event.reachable && check !== null && !is<BoundCheck>(check)) {
-            return frame.link.place(event.site);
+            return event.point;
         }
     }
     return null;

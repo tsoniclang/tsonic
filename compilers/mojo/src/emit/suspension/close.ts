@@ -1,3 +1,5 @@
+import { handled, disposition } from "../frame/signals.js";
+import { signalClosed } from "@program/targets/control/bodies";
 import { ActiveRow, type Frame } from "../frame/frame.js";
 import { is, type borrow, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -20,6 +22,9 @@ export function closeUnopened(reading: Reading, frame: mut<Frame>, initial: Susp
     const event = eventAt(reading.body, initial.point);
     const outcomes = outcomesAt(event, frame.contextAt(event));
     follow(reading, frame, outcomes.closed);
+    if (outcomes.closed !== null) {
+        handled(reading, frame, event, signalClosed, disposition(outcomes.closed));
+    }
 }
 
 export function closePaused(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
@@ -30,6 +35,9 @@ export function closePaused(reading: Reading, frame: mut<Frame>, wait: Suspensio
     const event = eventAt(reading.body, wait.point);
     const edges = outcomesAt(event, active.context);
     follow(reading, frame, edges.closed);
+    if (edges.closed !== null) {
+        handled(reading, frame, event, signalClosed, disposition(edges.closed));
+    }
     frame.context = outer;
     frame.outstanding = previous;
 }

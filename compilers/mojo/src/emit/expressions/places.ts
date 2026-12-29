@@ -208,18 +208,7 @@ export function savedOperand(
         place = onward(frame.link, binding.type, value);
     }
     if (!held.same(heldValue) && (is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
-        const backing: borrow<Location | null> = use.wholeBacking;
-        if (
-            backing !== null &&
-            is<BindingRef>(backing.root) &&
-            backing.root.position !== id.position &&
-            rowCount(backing.path) === 0 &&
-            reading.body.binding(backing.root).mode.owned()
-        ) {
-            place = save(reading, frame, backing.root, value);
-        } else {
-            place = frame.temporary(value, false);
-        }
+        place = loanBacking(reading, frame, use, value);
     }
     return save(reading, frame, id, place);
 }
@@ -244,4 +233,19 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     } else {
         frame.statement(new Variable(name, container, empty));
     }
+}
+
+export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    const backing: borrow<Location | null> = use.wholeBacking;
+    const saved = use.save;
+    if (
+        backing !== null &&
+        is<BindingRef>(backing.root) &&
+        (saved === null || backing.root.position !== saved.position) &&
+        rowCount(backing.path) === 0 &&
+        reading.body.binding(backing.root).mode.owned()
+    ) {
+        return save(reading, frame, backing.root, value);
+    }
+    return saved === null ? value : frame.temporary(value, false);
 }

@@ -1,3 +1,5 @@
+import { handled, disposition } from "../frame/signals.js";
+import { signalCompleted } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
 import { method0, binary, reference, integer, type ExpressionId } from "../frame/expression.js";
 import type { NativeGroup } from "@program/targets/control/cleanup";
@@ -144,6 +146,9 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
     const count = rowCount(frame.nativeRoutes);
     if (count === 0 || !sameNode(rowAt(frame.nativeRoutes, count - 1).target, id)) {
         const edge: borrow<Outcome | null> = event.at(frame.contextAt(event)).completed;
+        if (edge !== null) {
+            handled(reading, frame, event, signalCompleted, disposition(edge));
+        }
         if (edge !== null && is<Path>(edge)) {
             enterCleanup(reading, frame, edge.transfer, null);
         }
@@ -155,6 +160,9 @@ export function finishWaiting(reading: Reading, frame: mut<Frame>, id: Statement
     for (let i = rowCount(groups); i > 0; i -= 1) {
         const group = rowAt(groups, i - 1);
         const edge: borrow<Outcome | null> = event.at(group.representative).completed;
+        if (edge !== null) {
+            frame.emission.handle(event, group, signalCompleted, disposition(edge));
+        }
         frame.begin();
         if (edge !== null && is<Path>(edge)) {
             enterCleanup(reading, frame, edge.transfer, null);

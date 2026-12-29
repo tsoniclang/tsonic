@@ -1,3 +1,4 @@
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import { samePoint, type ScopeRef, StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
 import { intrinsicRebind } from "../../tree/intrinsic.js";
 import { typeValue, load, integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
@@ -32,12 +33,12 @@ import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import type { Link } from "./link.js";
 import { concat, decimal } from "../../platform/format.js";
-import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Home } from "./bindings.js";
 
 // How many expressions can be inside each other. A deeper one gets a name.
 
 export class Frame {
+    emission: Emission;
     terminal: ScopeRef | null;
     position: ExpressionId | null;
     at(): ExpressionId {
@@ -177,6 +178,7 @@ export class Frame {
         this.position = null;
         this.terminal = null;
         this.body = body;
+        this.emission = body.emission();
         this.storage = move(storage);
 
         this.context = null;

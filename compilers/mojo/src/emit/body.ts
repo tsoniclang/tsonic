@@ -38,7 +38,9 @@ export function writeBody(
     const inputs = bindInputs(reading, frame);
     initializeFlags(reading, frame, suspended);
     if (suspended) {
-        return writeSuspended(reading, frame, inputs);
+        const routine = writeSuspended(reading, frame, inputs);
+        frame.emission.check();
+        return routine;
     }
     for (let i: uint32 = 0; i < rowCount(body.signature.homes); i += 1) {
         const init = rowAt(body.signature.homes, i);
@@ -49,6 +51,7 @@ export function writeBody(
         save(reading, frame, init.home, value);
     }
     writeStatement(reading, frame, body.root);
+    frame.emission.check();
     const code = frame.end();
     if (is<Task>(body.form) && body.signature.fails) {
         const failure = frame.link.tree.bindings.add(new Binding("failure"));

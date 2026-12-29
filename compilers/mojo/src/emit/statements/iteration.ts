@@ -1,3 +1,22 @@
+import {
+    signalLeft,
+    signalExhausted,
+    signalFailed,
+    nativeSignal,
+    writtenSignal,
+    impossibleSignal,
+} from "@program/targets/control/bodies";
+import { enterCleanup } from "../cleanup/entries.js";
+import {
+    Impossible,
+    Path,
+    type Outcome,
+    MoveValue,
+    type ItemDelivery,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
+import { handled, disposition } from "../frame/signals.js";
 import type { Point, BindingRef } from "@core/bodies/structure";
 import { Producer, Scalars, type Protocol, Cursor, Elements, type Traversal } from "@core/bodies/statements";
 import { Error, type borrow, is, type mut } from "@platform/core";
@@ -6,14 +25,6 @@ import { activeCase, awaitItem, freshPrefix, awaitTask } from "../suspension/res
 import { kindList, kindSlice } from "@types/domains/domains";
 import { heldAs, exposed, type Frame } from "../frame/frame.js";
 import { intrinsicUInt32, intrinsicOptional, intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
-import {
-    Path,
-    type Outcome,
-    MoveValue,
-    type ItemDelivery,
-    type Suspension,
-    type Use,
-} from "@program/targets/control/events";
 import {
     runtimeTakeitem,
     runtimeAddress,
@@ -189,9 +200,23 @@ export function deliver(
 }
 
 export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    const request = eventAt(reading.body, loop.request);
+    const exhausted: borrow<Outcome | null> = request.at(frame.contextAt(request)).exhausted;
+    if (exhausted !== null) {
+        follow(reading, frame, exhausted);
+        handled(reading, frame, request, signalExhausted, disposition(exhausted));
+    }
     const event = eventAt(reading.body, loop.exhausted);
     const edges = outcomesAt(event, frame.contextAt(event));
-    follow(reading, frame, edges.exhausted ?? edges.completed);
+    const exit: borrow<Outcome | null> = edges.left;
+    if (exit !== null) {
+        if (is<Path>(exit)) {
+            enterCleanup(reading, frame, exit.transfer, null);
+        }
+        handled(reading, frame, event, signalLeft, disposition(exit));
+    } else {
+        complete(reading, frame, loop.exhausted);
+    }
 }
 
 export function close(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
@@ -262,8 +287,10 @@ function producer(
         const input = frameArgument(frame.link, frame.loop, loan);
         next = method1(frame.link.tree, sequence, "next", input);
     }
-    const point = waiting === null ? loop.request : waiting.resume;
-    const result = answer(reading, frame, point, next);
+    const result = answer(reading, frame, loop.request, next);
+    if (waiting !== null) {
+        complete(reading, frame, waiting.resume);
+    }
     const none = frame.link.tree.addExpression(absent);
     const done = binary(frame.link.tree, operatorIs, result, none);
     stop(reading, frame, loop, done);
@@ -308,6 +335,14 @@ function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: Expr
             const handler = frame.end();
             frame.statement(new Protect(call, new Handler(null, handler), null));
         }
+    }
+    if (failed !== null) {
+        const how = is<Impossible>(failed)
+            ? impossibleSignal
+            : is<Path>(failed) && !passThrough(reading, frame, failed.transfer)
+              ? writtenSignal
+              : nativeSignal;
+        handled(reading, frame, event, signalFailed, how);
     }
     complete(reading, frame, point);
     return result;

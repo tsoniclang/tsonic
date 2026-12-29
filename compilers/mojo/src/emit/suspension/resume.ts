@@ -1,3 +1,25 @@
+import {
+    Impossible,
+    type Outcome,
+    ErrorDelivery,
+    ExhaustedDelivery,
+    Path,
+    ValueDelivery,
+    RequestDelivery,
+    type Suspension,
+    type Resumption,
+    type Delivery,
+} from "@program/targets/control/events";
+import { handled, disposition } from "../frame/signals.js";
+import {
+    signalClosed,
+    signalCompleted,
+    signalFailed,
+    signalExhausted,
+    nativeSignal,
+    writtenSignal,
+    impossibleSignal,
+} from "@program/targets/control/bodies";
 import { concreteField, ActiveRow, type Frame } from "../frame/frame.js";
 import {
     runtimeBase,
@@ -34,17 +56,6 @@ import { IdList } from "@base/identity/list";
 import type { Type } from "../../tree/type.js";
 import { passThrough, complete, follow, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
-import {
-    type Outcome,
-    ErrorDelivery,
-    ExhaustedDelivery,
-    Path,
-    ValueDelivery,
-    RequestDelivery,
-    type Suspension,
-    type Resumption,
-    type Delivery,
-} from "@program/targets/control/events";
 import { ExpressionRef } from "@core/bodies/structure";
 import { Error, is, type uint32, type borrow, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -77,10 +88,19 @@ export function resume(
     const edges = outcomesAt(event, frame.contextAt(event));
     if (is<ErrorDelivery>(delivery)) {
         follow(reading, frame, edges.failed);
+        if (edges.failed !== null) {
+            handled(reading, frame, event, signalFailed, disposition(edges.failed));
+        }
     } else if (is<ExhaustedDelivery>(delivery)) {
         follow(reading, frame, edges.exhausted);
+        if (edges.exhausted !== null) {
+            handled(reading, frame, event, signalExhausted, disposition(edges.exhausted));
+        }
     } else {
         follow(reading, frame, edges.completed);
+        if (edges.completed !== null) {
+            handled(reading, frame, event, signalCompleted, disposition(edges.completed));
+        }
     }
     frame.context = outer;
 }
@@ -157,6 +177,9 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     frame.segment(state, label);
     if (!direct) {
         enterResume(reading, frame, wait, active);
+    } else {
+        const paused = eventAt(reading.body, wait.point);
+        frame.emission.handle(paused, active.context, signalClosed, nativeSignal);
     }
     const delivery = eventAt(reading.body, wait.resume);
     const node = wait.point.node;
@@ -174,8 +197,17 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     const receive = frame.link.tree.addExpression(new Specialize(receiveBinding, run));
     const receiving = baseField(frame, "head");
     const received = invoke3(frame.link.tree, receive, receiving, loop, dispatch);
-    const error: borrow<Outcome | null> = outcomesAt(delivery, frame.contextAt(delivery)).failed;
+    const attempt = eventAt(reading.body, wait.point);
+    const error: borrow<Outcome | null> = outcomesAt(attempt, active.context).failed;
     const completed: borrow<Outcome | null> = outcomesAt(delivery, frame.contextAt(delivery)).completed;
+    if (error !== null) {
+        const how = is<Impossible>(error)
+            ? impossibleSignal
+            : is<Path>(error) && !passThrough(reading, frame, error.transfer)
+              ? writtenSignal
+              : nativeSignal;
+        handled(reading, frame, attempt, signalFailed, how);
+    }
     if (
         (error === null || !is<Path>(error) || passThrough(reading, frame, error.transfer)) &&
         (completed === null || !is<Path>(completed))
