@@ -20,6 +20,12 @@ import type { Observations } from "./observations.js";
  * and signal. Preserve the pending reason, payload and rights at each nesting
  * level, innermost first. Resolve each destination from its linked occurrence,
  * including an empty block, step, loop exit, handler, finalizer and caller.
+ * At the Leave of an explicit return or throw escaping a finalizer,
+ * publish one departure for the new transfer without the displaced waiting
+ * contexts. Preserve cleanup of displaced payloads, guards, failed ends and
+ * the surviving destination in that entry. Never resume the displaced work.
+ * Evaluate the operand first in its incoming context. An inner catch that
+ * keeps the finalizer active and normal fallthrough retain their resumptions.
  * Reserve entry keys before following failed ends or saved continuations.
  * Use SignalOwners before partitioning. Each observable start has one
  * named point per path and context. Never overwrite a start carrying work.

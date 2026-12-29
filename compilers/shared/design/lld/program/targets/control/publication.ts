@@ -38,6 +38,7 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
 /** [lld]
  * Before exposing a body, reject any lost or multiply assigned observable
  * transition at its source site. No writer reconstructs a proof-only exit.
+ * An update uses the selected old snapshot if needed, before its right use.
  * Map the count and skipped homes with the other pattern bindings. Preserve
  * each switch arm’s closed constants in label order alongside its predicates.
  * Bind the existing statement and expression alternatives in place order.
@@ -49,6 +50,12 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * verified cost. Publish canSuspend from the reachable possible suspensions
  * in Departures. Transfer the complete ordered binding table once, without
  * duplicating its rows for lookup or storage planning.
+ * Publish Signature.captures from the body in capture order. When the
+ * selected closure convention retains an environment, publish its one
+ * implicit Environment using the same binding table as the executor.
+ * Use the selected callable type and root scope for this carrier. Do not
+ * give it ownership of the captures a second time. A fixed device supplier
+ * names its own layout and does not imply a host environment pointer.
  *
  * For a host with kernel bindings, index the selected launches by host
  * instance, linked call and input once. Publish a Submissions table only at
