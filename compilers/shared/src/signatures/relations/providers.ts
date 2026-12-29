@@ -324,6 +324,7 @@ function pairedMember(bindings: Bindings, id: DeclarationId): boolean {
 // by the reader, before publishing any external id.
 function nativeCallable(
     bindings: mut<Bindings>,
+    headers: Headers,
     id: DeclarationId,
     owner: uint32 | null,
     reference: uint32 | null,
@@ -364,6 +365,13 @@ function nativeCallable(
     }
     if (target === null) {
         return false;
+    }
+    const source = headers.at(id);
+    if (!is<CallableHeader>(source) || source.external === null) {
+        return false;
+    }
+    if (headers.rules(source.external).effects.needsExecutor) {
+        arity += 1;
     }
     const row = syntax.items.binding(target);
     if (!row.kind.same(kind) || row.arity !== arity) {
@@ -428,7 +436,7 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
         const owner = parent === null ? null : bindings.boundNative(parent);
         const reference = nativeReference(bindings, id);
         if (owner !== null || reference !== null) {
-            if (!nativeCallable(bindings, id, owner, reference)) {
+            if (!nativeCallable(bindings, headers, id, owner, reference)) {
                 return refuse(bindings, id, reports);
             }
             continue;
