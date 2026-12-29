@@ -49,3 +49,16 @@ test("a conditional store writes the observed place on exactly the indicated ans
         assert.equal(points.conditional(fault), false);
     }
 });
+
+test("all incoming writes must install the same joined input before it is lent", () => {
+    assert.equal(points.copied(4), true);
+    assert.equal(points.copied(5), false);
+});
+
+test("indexed access consumes its own selector copy and the result of its implicit length call", () => {
+    assert.equal(points.indexed(0), true);
+    assert.equal(points.indexed(1), false, "copy of a different binding");
+    assert.equal(points.indexed(2), false, "an unrelated limit");
+    assert.equal(points.indexed(3), false, "a mutating list operation in place of length");
+    assert.equal(points.indexed(4), false, "copy owned by the wrong occurrence");
+});
