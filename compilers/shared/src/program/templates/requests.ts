@@ -3,7 +3,7 @@ import { answerKey } from "../projection/answers.js";
 import type { Body } from "../../core/bodies/body.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import { Fragment } from "../../lowering/frame/required.js";
-import { gather, operand } from "../../lowering/statements/lower.js";
+import { LoweringInputs, gather, operand } from "../../lowering/statements/lower.js";
 import { operandRows, Range } from "../../typing/context/requests.js";
 import { ResolvedTargets } from "../applications/targets.js";
 import { Id } from "../../base/identity/id.js";
@@ -163,14 +163,8 @@ export class Origin implements ImplicitlyCopyable {
         let arrows = new Arrows(demand.arrows.count());
         gather(rows, range, arrows);
         const fragment = new Fragment(rows, range, form.operand);
-        const code = operand(
-            output.stamps,
-            fragment,
-            arrows,
-            new ResolvedTargets(headers, demand),
-            output.constants,
-            reports,
-        );
+        const targets = new ResolvedTargets(headers, demand);
+        const code = operand(output.stamps, fragment, new LoweringInputs(arrows, targets), output.constants, reports);
         demand.arrows.append(arrows);
         return code === null ? null : output.stored(headers, demand, this.owner, move(code), reports);
     }

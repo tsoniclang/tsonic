@@ -1,7 +1,7 @@
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import type { Body } from "../../src/core/bodies/body.js";
-import { Builder } from "../../src/core/bodies/builder.js";
+import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import {
     AppendRange,
     Conditional,
@@ -14,6 +14,8 @@ import {
 } from "../../src/core/bodies/expressions.js";
 import { Child, type OpenScalar, type OpenQuotation, Pause, type Structure } from "../../src/core/bodies/links.js";
 import {
+    TraversalBounds,
+    LoopControl,
     Destructure,
     Evaluate,
     Offer,
@@ -93,7 +95,11 @@ function pattern(builder: mut<Builder>, slot: SlotId, block: mut<IdList<Operatio
     const scope = builder.root;
     let parts = createList<Part<Child>>();
     for (let i: uint32 = 0; i < 2; i += 1) {
-        const local = builder.local(new Id<TypeRow>(1), ownedPassing, null, scope, false, statement);
+        const local = builder.local(
+            new Id<TypeRow>(1),
+            ownedPassing,
+            new LocalDeclaration(null, scope, false, statement),
+        );
         const binding = builder.binding(local);
         const acquire = builder.point(new Acquire());
         builder.append(block, at(2), new Copy(local, place), acquire);
@@ -122,7 +128,7 @@ function traversal(builder: mut<Builder>, slot: SlotId): StatementRef {
     const root = builder.root;
     const inside = builder.scope(root);
     const scope = builder.scopeRef(inside);
-    const item = builder.local(new Id<TypeRow>(1), ownedPassing, null, inside, false, statement);
+    const item = builder.local(new Id<TypeRow>(1), ownedPassing, new LocalDeclaration(null, inside, false, statement));
     const binding = builder.binding(item);
     const source = read(builder, slot, 3);
     const request = builder.point(new Request());
@@ -141,14 +147,8 @@ function traversal(builder: mut<Builder>, slot: SlotId): StatementRef {
     const loop = new Traversal<Child, Pause, Point>(
         source,
         new Producer(),
-        request,
         waiting,
-        binding,
-        deliver,
-        body,
-        again,
-        exit,
-        exhausted,
+        new TraversalBounds<Point>(request, binding, deliver, exhausted, new LoopControl(body, again, exit)),
         close,
     );
     builder.endStatement(statement, move(loop));

@@ -2,6 +2,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
 import {
+    CallPoints,
     AppendRange,
     ArmValue,
     Call as InvocationNode,
@@ -35,6 +36,9 @@ import {
 } from "../../../core/bodies/expressions.js";
 import { type Child, OpenQuotation, OpenScalar, type Pause } from "../../../core/bodies/links.js";
 import {
+    TraversalBounds,
+    LoopControl,
+    SplitBindings,
     Arm,
     Branch,
     BreakLoop,
@@ -235,14 +239,14 @@ function traversal(exits: Departures, value: Traversal<Child, Pause, Point>): Tr
     return new Traversal<Use, Suspension, ItemDelivery>(
         view.use(value.source),
         protocol(view, value.protocol),
-        view.point(value.request),
         waiting === null ? null : exits.suspension(waiting),
-        binding(view, value.item),
-        view.item(value.deliver),
-        ref(view, value.body),
-        view.point(value.onContinue),
-        view.point(value.onBreak),
-        view.point(value.exhausted),
+        new TraversalBounds<ItemDelivery>(
+            view.point(value.request),
+            binding(view, value.item),
+            view.item(value.deliver),
+            view.point(value.exhausted),
+            new LoopControl(ref(view, value.body), view.point(value.onContinue), view.point(value.onBreak)),
+        ),
         optional(view, value.close),
     );
 }
@@ -304,9 +308,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return new Split<Use>(
             view.use(op.source),
             view.use(op.at),
-            binding(view, op.left),
-            binding(view, op.right),
-            op.mode,
+            new SplitBindings(binding(view, op.left), binding(view, op.right), op.mode),
             view.point(op.begin),
             view.point(op.end),
         );
@@ -322,10 +324,8 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             optionalRef(view, op.initial),
             optional(view, op.test),
             op.testAfterBody,
-            ref(view, op.body),
+            new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak)),
             optionalRef(view, op.step),
-            view.point(op.onContinue),
-            view.point(op.onBreak),
         );
     }
     if (is<Traversal<Child, Pause, Point>>(op)) {
@@ -515,8 +515,7 @@ function expression(
             optional(view, op.callee),
             optional(view, op.receiver),
             operands(view, op.inputs),
-            view.point(op.handoff),
-            view.point(op.invoke),
+            new CallPoints(view.point(op.handoff), view.point(op.invoke)),
         );
     }
     if (is<Start<Child>>(op)) {

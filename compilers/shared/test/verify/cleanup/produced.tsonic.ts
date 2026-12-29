@@ -17,7 +17,7 @@ import { Arena } from "../../../src/base/identity/arena.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { ordinaryForm } from "../../../src/core/bodies/function.js";
 import { formOf } from "../../../src/program/types/declarations.js";
-import { arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
+import { LoweringInputs, arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
 import { popRow, rowCount } from "../../../src/platform/list.js";
 import { Demand, demandCode } from "../../../src/program/applications/demand.js";
 import { ResolvedTargets } from "../../../src/program/applications/targets.js";
@@ -46,7 +46,8 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     let constants = new Arena<Constant>();
     const arrows = arrowsOf(body.rows, 0);
     let stamps = new BodyStamps();
-    let bodies = lower(stamps, body, arrows, new ResolvedTargets(context.headers, demand), constants, reports);
+    const targets = new ResolvedTargets(context.headers, demand);
+    let bodies = lower(stamps, body, new LoweringInputs(arrows, targets), constants, reports);
     if (bodies === null) {
         throw new Error("Stopped lowering a function");
     }

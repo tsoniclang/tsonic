@@ -982,7 +982,12 @@ common:executor/loop to generated Future or coroutine adapters.
   once. No restart at exit. Respect the resulting status on success.
   Later escaping cleanup failures replace earlier ones under the failure model.
   Propagate the final owned failure from run after cleanup. Generated
-  main alone prints Error: <text> on standard error and returns 1.
+  main alone writes `Error: <message>` followed by a newline on standard
+  error and returns 1. When the final failure carries a place, write a
+  second line `    at <place>` with four leading spaces. Use the original
+  `<file>:<line>:<column>` with one-based coordinates for a source site.
+  Preserve a supplied native place. Without a place, emit only the first
+  line. Rethrowing preserves the place of the original failure.
   Retire slots last. Test acceptance, refusal, a failing listener,
   late failure, idle with and without new work and one exit.
 
