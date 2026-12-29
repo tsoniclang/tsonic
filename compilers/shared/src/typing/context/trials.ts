@@ -1,9 +1,27 @@
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { TextIndex } from "../../base/text/text-index.js";
-import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueEXTERNAL01, issueEXTERNAL02, issueFIELD02,
-    issueFIELD03, issueFIELD06, issueLOAN01, issueLOAN02, issueLOCAL01, issueLOCAL02, issueLOCAL03, issueMOVE01, issueMOVE02,
-    issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../../diagnostics/codes.js";
+import {
+    issueACCESS01,
+    issueACCESS02,
+    issueACCESS03,
+    issueARROW02,
+    issueEXTERNAL01,
+    issueEXTERNAL02,
+    issueFIELD02,
+    issueFIELD03,
+    issueFIELD06,
+    issueLOAN01,
+    issueLOAN02,
+    issueLOCAL01,
+    issueLOCAL02,
+    issueLOCAL03,
+    issueMOVE01,
+    issueMOVE02,
+    issueUNSAFE01,
+    issueUNSAFE02,
+    issueUNSAFE03,
+} from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -14,7 +32,9 @@ import type { ParameterList, PassingMode, TypeId, TypeRange, TypeRow } from "../
 import { Unresolved } from "../rows/returned.js";
 
 function token(access: PassingMode): uint32 {
-    if (access.owned()) {return 0;}
+    if (access.owned()) {
+        return 0;
+    }
     return access.mutable() ? 2 : 1;
 }
 
@@ -57,7 +77,9 @@ export class ScalarTrial implements ImplicitlyCopyable {
 
     member(types: Types, type: TypeId): TypeId {
         for (let i: uint32 = 0; i < this.parameters.count; i += 1) {
-            if (types.argument(this.parameters, i).same(type)) {return types.argument(this.members, i);}
+            if (types.argument(this.parameters, i).same(type)) {
+                return types.argument(this.members, i);
+            }
         }
         return type;
     }
@@ -96,14 +118,18 @@ export class Trials {
 
     // Ends the check, with everything that is tried around this place.
     need(this: mut<Trials>, site: NodeId, declaration: DeclarationId, reports: mut<Reports>): void {
-        if (reports.suspend()) {this.missing = new Unresolved(site, declaration);}
+        if (reports.suspend()) {
+            this.missing = new Unresolved(site, declaration);
+        }
     }
 
     // What the check that has just ended needs. Its findings do not count.
     unresolved(this: mut<Trials>, reports: mut<Reports>): Unresolved | null {
         const missing = this.missing;
         this.missing = null;
-        if (missing !== null) {reports.resume();}
+        if (missing !== null) {
+            reports.resume();
+        }
         return missing;
     }
 
@@ -114,7 +140,9 @@ export class Trials {
 
     text(this: mut<Trials>, value: string): uint32 {
         const text = this.texts.intern(value);
-        if (text === null) {throw new Error("Too many known texts");}
+        if (text === null) {
+            throw new Error("Too many known texts");
+        }
         return text;
     }
 
@@ -130,14 +158,18 @@ export class Trials {
 
     given(path: uint32): BodyType | null {
         const known = this.results.lookup(path, 0);
-        if (known === null) {return null;}
+        if (known === null) {
+            return null;
+        }
         return new BodyType(known === 0 ? null : new Id<TypeRow>(known - 1), this.results.lookup(path, 1) !== null);
     }
 
     give(this: mut<Trials>, path: uint32, body: BodyType): void {
         const type = body.type;
         this.results.insert(path, 0, type === null ? 0 : type.position + 1);
-        if (body.claims) {this.results.insert(path, 1, 1);}
+        if (body.claims) {
+            this.results.insert(path, 1, 1);
+        }
     }
 
     answer(path: uint32, type: TypeId): BodyFit | null {
@@ -153,19 +185,35 @@ export class Trials {
 // These depend on what is allowed, and the types fit.
 function permission(code: DiagnosticCode): boolean {
     const name = code.name;
-    return name === issueLOCAL01.name || name === issueLOCAL02.name || name === issueLOCAL03.name
-        || name === issueMOVE01.name || name === issueMOVE02.name
-        || name === issueACCESS01.name || name === issueACCESS02.name || name === issueACCESS03.name
-        || name === issueFIELD02.name || name === issueFIELD03.name || name === issueFIELD06.name
-        || name === issueLOAN01.name || name === issueLOAN02.name || name === issueARROW02.name
-        || name === issueUNSAFE01.name || name === issueUNSAFE02.name || name === issueUNSAFE03.name
-        || name === issueEXTERNAL01.name || name === issueEXTERNAL02.name;
+    return (
+        name === issueLOCAL01.name ||
+        name === issueLOCAL02.name ||
+        name === issueLOCAL03.name ||
+        name === issueMOVE01.name ||
+        name === issueMOVE02.name ||
+        name === issueACCESS01.name ||
+        name === issueACCESS02.name ||
+        name === issueACCESS03.name ||
+        name === issueFIELD02.name ||
+        name === issueFIELD03.name ||
+        name === issueFIELD06.name ||
+        name === issueLOAN01.name ||
+        name === issueLOAN02.name ||
+        name === issueARROW02.name ||
+        name === issueUNSAFE01.name ||
+        name === issueUNSAFE02.name ||
+        name === issueUNSAFE03.name ||
+        name === issueEXTERNAL01.name ||
+        name === issueEXTERNAL02.name
+    );
 }
 
 // Whether a finding of a trial, from `first` on, says that the types do not fit.
 export function contradicted(first: uint32, reports: Reports): boolean {
     for (let i = first; i < reports.findingCount(); i += 1) {
-        if (!permission(reports.codeAt(i))) {return true;}
+        if (!permission(reports.codeAt(i))) {
+            return true;
+        }
     }
     return false;
 }

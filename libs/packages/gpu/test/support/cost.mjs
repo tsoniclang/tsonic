@@ -15,7 +15,9 @@ function samples(program) {
         assert(Number.isFinite(duration) && duration > 0, line);
         rows.get(name).push(duration);
     }
-    for (const [name, values] of rows) {assert.equal(values.length, 16, program + " " + name);}
+    for (const [name, values] of rows) {
+        assert.equal(values.length, 16, program + " " + name);
+    }
     return rows;
 }
 
@@ -24,13 +26,13 @@ const checked = samples("checked");
 const generated = samples("generated");
 // GTX 1070 warm ratios and the corresponding operations in design/LLD.md.
 const limits = new Map([
-    ["transpose", 1.40], // 1.164 including output initialization
-    ["reduce", 1.45],    // 1.102 including the workspace, room checks and owned result
-    ["sum", 1.45],       // 1.267 with the same checked fold
-    ["min", 1.45],       // 1.288 with the same checked fold
-    ["max", 1.45],       // 1.279 with the same checked fold
-    ["filter", 1.20],    // 1.094 including an asynchronous checked count
-    ["sort", 1.30],      // 1.110 including checked comparison loads and initialized scratch
+    ["transpose", 1.4], // 1.164 including output initialization
+    ["reduce", 1.45], // 1.102 including the workspace, room checks and owned result
+    ["sum", 1.45], // 1.267 with the same checked fold
+    ["min", 1.45], // 1.288 with the same checked fold
+    ["max", 1.45], // 1.279 with the same checked fold
+    ["filter", 1.2], // 1.094 including an asynchronous checked count
+    ["sort", 1.3], // 1.110 including checked comparison loads and initialized scratch
 ]);
 const failed = [];
 console.log("operation\tchecked us\tgenerated us\tratio\tlimit\tdirect sync us");
@@ -39,8 +41,19 @@ for (const name of operations) {
     const result = best(generated.get(name));
     const ratio = result / reference;
     const direct = checked.get("direct-" + name);
-    const limit = limits.get(name) ?? 1.10;
-    console.log([name, reference.toFixed(2), result.toFixed(2), ratio.toFixed(3), limit.toFixed(2), direct ? best(direct).toFixed(2) : "-"].join("\t"));
-    if (ratio > limit) {failed.push(name);}
+    const limit = limits.get(name) ?? 1.1;
+    console.log(
+        [
+            name,
+            reference.toFixed(2),
+            result.toFixed(2),
+            ratio.toFixed(3),
+            limit.toFixed(2),
+            direct ? best(direct).toFixed(2) : "-",
+        ].join("\t"),
+    );
+    if (ratio > limit) {
+        failed.push(name);
+    }
 }
 assert.deepEqual(failed, [], "Operations above their cost limits");

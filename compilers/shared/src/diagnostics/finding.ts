@@ -4,8 +4,24 @@ import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
 import { issueBIND05, issueCONST04, issueLINK02, issueSYN06 } from "./codes.js";
-import { Advice, Decorator, Difference, Wanted, ExpectedName, FaultReport, Missing, Reference, Unavailable, Unsupported, diagnosticCode,
-    type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
+import {
+    Advice,
+    Decorator,
+    Difference,
+    Wanted,
+    ExpectedName,
+    FaultReport,
+    Missing,
+    Reference,
+    Unavailable,
+    Unsupported,
+    diagnosticCode,
+    type Actual,
+    type Code,
+    type Detail,
+    type DiagnosticCode,
+    type Expected,
+} from "./detail.js";
 
 class RelatedTrail {
     readonly first: Span;
@@ -20,7 +36,9 @@ class RelatedTrail {
 type Related = Span | RelatedTrail | null;
 
 function relatedSpan(evidence: Related): Span | null {
-    if (is<RelatedTrail>(evidence)) {return evidence.first;}
+    if (is<RelatedTrail>(evidence)) {
+        return evidence.first;
+    }
     return evidence;
 }
 
@@ -41,8 +59,12 @@ export class Finding {
         this.requests = null;
     }
 
-    code(): DiagnosticCode { return diagnosticCode(this.detail); }
-    related(): Span | null { return relatedSpan(this.evidence); }
+    code(): DiagnosticCode {
+        return diagnosticCode(this.detail);
+    }
+    related(): Span | null {
+        return relatedSpan(this.evidence);
+    }
 
     // With the place of the report, and without a related place in the source of the language.
     shown(this: owned<Finding>, site: Span): Finding {
@@ -59,7 +81,9 @@ export class Finding {
 
     trailAt(index: uint32): Span {
         const evidence: borrow<Related> = this.evidence;
-        if (!is<RelatedTrail>(evidence)) {throw new Error("Missing related site");}
+        if (!is<RelatedTrail>(evidence)) {
+            throw new Error("Missing related site");
+        }
         return rowAt(evidence.trail, index);
     }
 
@@ -84,8 +108,13 @@ export class Finding {
         return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
     }
 
-    static expectedName(code: Code<ExpectedName>, span: Span, related: Span | null,
-        expected: Expected, spelling: string): Finding {
+    static expectedName(
+        code: Code<ExpectedName>,
+        span: Span,
+        related: Span | null,
+        expected: Expected,
+        spelling: string,
+    ): Finding {
         return new Finding(span, new ExpectedName(code.diagnostic, expected, spelling), related);
     }
 
@@ -93,16 +122,25 @@ export class Finding {
         return new Finding(span, new Wanted(code.diagnostic, expected), related);
     }
 
-    static difference(code: Code<Difference>, span: Span, related: Span | null,
-        expected: Expected, actual: Actual): Finding {
+    static difference(
+        code: Code<Difference>,
+        span: Span,
+        related: Span | null,
+        expected: Expected,
+        actual: Actual,
+    ): Finding {
         return new Finding(span, new Difference(code.diagnostic, expected, actual), related);
     }
 
-    static advised(advice: Advice, span: Span, related: Span | null): Finding { return new Finding(span, advice, related); }
+    static advised(advice: Advice, span: Span, related: Span | null): Finding {
+        return new Finding(span, advice, related);
+    }
 
     // With what to write instead, if that is known.
     static hinted(code: DiagnosticCode, span: Span, related: Span | null, reason: string | null): Finding {
-        return reason === null ? new Finding(span, code, related) : new Finding(span, new Advice(code, null, null, reason), related);
+        return reason === null
+            ? new Finding(span, code, related)
+            : new Finding(span, new Advice(code, null, null, reason), related);
     }
 
     static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {
@@ -113,7 +151,9 @@ export class Finding {
         return new Finding(span, new Unsupported(issueSYN06.diagnostic, production, actual, reason), null);
     }
 
-    static missing(member: Missing, span: Span, related: Span | null): Finding { return new Finding(span, member, related); }
+    static missing(member: Missing, span: Span, related: Span | null): Finding {
+        return new Finding(span, member, related);
+    }
 
     static traced(code: DiagnosticCode, span: Span, first: Span, trail: owned<List<Span>>): Finding {
         return new Finding(span, code, new RelatedTrail(first, move(trail)));
@@ -129,13 +169,21 @@ export class Finding {
     }
 
     static fault(span: Span, first: Span, trail: owned<List<Span>>, fault: EvaluationFault, text: string): Finding {
-        return new Finding(span, new FaultReport(issueCONST04.diagnostic, fault, text), new RelatedTrail(first, move(trail)));
+        return new Finding(
+            span,
+            new FaultReport(issueCONST04.diagnostic, fault, text),
+            new RelatedTrail(first, move(trail)),
+        );
     }
 
-    requestPosition(): uint32 | null { return this.requests; }
+    requestPosition(): uint32 | null {
+        return this.requests;
+    }
 
     attach(this: mut<Finding>, position: uint32): void {
-        if (this.requests !== null) {throw new Error("Repeated specialization chain");}
+        if (this.requests !== null) {
+            throw new Error("Repeated specialization chain");
+        }
         this.requests = position;
     }
 }

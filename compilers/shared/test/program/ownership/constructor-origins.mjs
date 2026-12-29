@@ -17,7 +17,11 @@ const fields = `
 
 export function checkConstructorOrigins(check, accepted) {
     test("a field can have no loans for one supplied constructor and a nested loan for another", () => {
-        accepted(check({ "entry.ts": fields + `
+        accepted(
+            check({
+                "entry.ts":
+                    fields +
+                    `
             function complete(given: Box<Maybe>): Box<Whole> {
                 return new Box<Whole>(given.item ?? 35);
             }
@@ -28,11 +32,15 @@ export function checkConstructorOrigins(check, accepted) {
                 const b = complete(a);
                 return ref.item.x + b.item;
             }
-        ` }));
+        `,
+            }),
+        );
     });
 
     test("a loan introduced by the supplied constructor follows the field through the projection", () => {
-        const text = fields + `
+        const text =
+            fields +
+            `
             function pass(given: owned<Box<Store>>): origins<Box<Store>, given> { return move(given); }
             export function run(): int32 {
                 let n = 7;
@@ -43,15 +51,23 @@ export function checkConstructorOrigins(check, accepted) {
         `;
         const result = check({ "entry.ts": text });
         assert.equal(result.program, null);
-        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
-            [["LOAN02", "ref.item.x"]]);
+        assert.deepEqual(
+            result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
+            [["LOAN02", "ref.item.x"]],
+        );
     });
 
     function source(text, code, site) {
         const result = check({ "entry.ts": text });
-        if (!code) {return accepted(result);}
+        if (!code) {
+            return accepted(result);
+        }
         assert.equal(result.program, null, text);
-        assert.deepEqual(result.diagnostics.map(d => d.code), [code], text);
+        assert.deepEqual(
+            result.diagnostics.map(d => d.code),
+            [code],
+            text,
+        );
         if (site) {
             const place = result.diagnostics[0].site;
             assert.equal(text.slice(place.start, place.end), site, text);
@@ -65,10 +81,14 @@ export function checkConstructorOrigins(check, accepted) {
         source(`export function log(a: owned<string>): origins<() => string, never> {
             return move(() => a);
         }`);
-        source(`export function log(a: string, choose: boolean): origins<() => string, never> {
+        source(
+            `export function log(a: string, choose: boolean): origins<() => string, never> {
             if (choose) return () => "ready";
             return () => a;
-        }`, "ORIGIN02", "() => a");
+        }`,
+            "ORIGIN02",
+            "() => a",
+        );
     });
 
     test("empty origins check a field at construction and at every later write", () => {
@@ -78,21 +98,30 @@ export function checkConstructorOrigins(check, accepted) {
         }
         export function change(a: string, r: mut<Reader>): void { r.state = () => "ok"; }`;
         source(text);
-        source(text.replace('() => "ready"', '() => path'), "ORIGIN02", "() => path");
-        source(text.replace('() => "ok"', '() => a'), "ORIGIN02", "() => a");
+        source(text.replace('() => "ready"', "() => path"), "ORIGIN02", "() => path");
+        source(text.replace('() => "ok"', "() => a"), "ORIGIN02", "() => a");
         source(text + `export function own(x: owned<Reader>): origins<Reader, never> { return move(x); }`);
-        source(text + `export function later(a: string): void {
+        source(
+            text +
+                `export function later(a: string): void {
             let reader = new Reader(a, a); reader.state = () => a;
-        }`, "ORIGIN02", "() => a");
+        }`,
+            "ORIGIN02",
+            "() => a",
+        );
     });
 
     test("empty origins also apply to a loan in a closed type argument", () => {
-        const closed = fields + `
+        const closed =
+            fields +
+            `
             function give<T>(x: owned<T>): origins<T, never> { return move(x); }
             export function run(n: int32): void { give<int32>(n); }`;
         source(closed);
         source(closed.replace("give<int32>(n)", "give<View>(new View(n))"), "ORIGIN02");
-        const box = fields + `
+        const box =
+            fields +
+            `
             class Cell<T> { value: origins<T, never>; constructor(v: owned<T>) { this.value = move(v); } }
             export function run(n: int32): void { const x = new Cell<int32>(n); }`;
         source(box);
@@ -106,9 +135,15 @@ export function checkConstructorOrigins(check, accepted) {
         for (const name of ["borrow", "mut"]) {
             source(`export function log(a: mut<string>): ${name}<string, never> { return a; }`, "ORIGIN01");
         }
-        source(`class Fixed { state: origins<int32, a | never>;
-            constructor(a: int32) { this.state = a; } } export function run(): void {}`, "ORIGIN01");
-        source(`class Reader { state: origins<() => string, a | never>;
-            constructor(a: string) { this.state = () => a; } } export function run(): void {}`, "ORIGIN01");
+        source(
+            `class Fixed { state: origins<int32, a | never>;
+            constructor(a: int32) { this.state = a; } } export function run(): void {}`,
+            "ORIGIN01",
+        );
+        source(
+            `class Reader { state: origins<() => string, a | never>;
+            constructor(a: string) { this.state = () => a; } } export function run(): void {}`,
+            "ORIGIN01",
+        );
     });
 }

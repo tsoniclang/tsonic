@@ -1,12 +1,18 @@
 export const now = () => performance.now() * 1e6;
-export function report(name, value) { console.log(name, value); }
+export function report(name, value) {
+    console.log(name, value);
+}
 
 function range(data, start) {
-    if (start > data.length || data.length - start < 8) {throw new Error("The vector exceeds the slice");}
+    if (start > data.length || data.length - start < 8) {
+        throw new Error("The vector exceeds the slice");
+    }
 }
 
 function handDot(a, b, checked) {
-    if (a.length % 8 || a.length !== b.length) {throw new Error("dot inputs");}
+    if (a.length % 8 || a.length !== b.length) {
+        throw new Error("dot inputs");
+    }
     let total = 0;
     for (let i = 0; i < a.length; i += 8) {
         if (checked) {
@@ -23,7 +29,9 @@ function handDot(a, b, checked) {
 }
 
 function handAdd(a, b, z, checked) {
-    if (a.length % 8 || a.length !== b.length || a.length !== z.length) {throw new Error("multiply-add inputs");}
+    if (a.length % 8 || a.length !== b.length || a.length !== z.length) {
+        throw new Error("multiply-add inputs");
+    }
     for (let i = 0; i < a.length; i += 8) {
         if (checked) {
             range(a, i);
@@ -41,7 +49,9 @@ function handAdd(a, b, z, checked) {
 const order = [2, 0, 1, 5, 7, 4, 6, 3];
 
 function handLanes(a, output, operation) {
-    if (a.length % 8 || a.length !== output.length) {throw new Error("lane inputs");}
+    if (a.length % 8 || a.length !== output.length) {
+        throw new Error("lane inputs");
+    }
     for (let i = 0; i < a.length; i += 8) {
         range(output, i);
         range(a, i);
@@ -50,7 +60,7 @@ function handLanes(a, output, operation) {
             const input = operation === 2 && j % 2 ? -1 : a[i + (operation === 0 ? order[j] : j)];
             const sum = input + value;
             const limited = operation === 1 ? Math.min(32767, Math.max(-32768, sum)) : sum;
-            output[i + j] = limited << 16 >> 16;
+            output[i + j] = (limited << 16) >> 16;
         }
     }
 }
@@ -59,13 +69,19 @@ export function products(a, b, checked) {
     const kind = checked ? "hand-checked-" : "hand-raw-";
     let total = 0;
     const start = now();
-    for (let k = 0; k < 8; k++) {total = Math.fround(total + handDot(a, b, checked));}
+    for (let k = 0; k < 8; k++) {
+        total = Math.fround(total + handDot(a, b, checked));
+    }
     report(kind + "dot", now() - start);
-    if (total !== 114688) {throw new Error("dot result");}
+    if (total !== 114688) {
+        throw new Error("dot result");
+    }
 
     const output = new Array(a.length).fill(0);
     const next = now();
-    for (let k = 0; k < 8; k++) {handAdd(a, b, output, checked);}
+    for (let k = 0; k < 8; k++) {
+        handAdd(a, b, output, checked);
+    }
     report(kind + "add", now() - next);
     return output;
 }
@@ -73,7 +89,9 @@ export function products(a, b, checked) {
 export function integers(a, operation, name) {
     const output = new Array(a.length).fill(0);
     const start = now();
-    for (let k = 0; k < 8; k++) {handLanes(a, output, operation);}
+    for (let k = 0; k < 8; k++) {
+        handLanes(a, output, operation);
+    }
     report("hand-" + name, now() - start);
     return output;
 }

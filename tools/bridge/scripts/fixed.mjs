@@ -31,11 +31,17 @@ export function expression(result, at, source, local) {
     const read = result.kind.startsWith("int") ? "signed" : "unsigned";
     const word = local(read) + "(" + source + ", " + at + ", " + result.width + ")";
     switch (result.kind) {
-        case "boolean": return local("flag") + "(" + source + ", " + at + ")";
-        case "int64": case "uint64": return word;
-        case "float32": return local("floatOf32") + "(uint32(" + word + "))";
-        case "float64": return local("floatOf64") + "(" + word + ")";
-        default: return result.kind + "(" + word + ")";
+        case "boolean":
+            return local("flag") + "(" + source + ", " + at + ")";
+        case "int64":
+        case "uint64":
+            return word;
+        case "float32":
+            return local("floatOf32") + "(uint32(" + word + "))";
+        case "float64":
+            return local("floatOf64") + "(" + word + ")";
+        default:
+            return result.kind + "(" + word + ")";
     }
 }
 

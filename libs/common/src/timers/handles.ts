@@ -23,23 +23,36 @@ export class Registration implements Clone {
         this.cancelled = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 
-    closed(): boolean { return !this.active.value.load(); }
-    wasCancelled(): boolean { return this.cancelled.value.load(); }
+    closed(): boolean {
+        return !this.active.value.load();
+    }
+    wasCancelled(): boolean {
+        return this.cancelled.value.load();
+    }
 
     cancel(): boolean {
-        if (this.closed()) {return false;}
+        if (this.closed()) {
+            return false;
+        }
         this.active.value.store(false);
         this.cancelled.value.store(true);
         return true;
     }
 
-    retire(): void { this.active.value.store(false); }
+    retire(): void {
+        this.active.value.store(false);
+    }
 
     invoke(repeat: boolean, callback: () => void): void {
-        if (this.closed()) {return;}
-        if (!repeat) {this.active.value.store(false);}
-        try { callback(); }
-        catch (error) {
+        if (this.closed()) {
+            return;
+        }
+        if (!repeat) {
+            this.active.value.store(false);
+        }
+        try {
+            callback();
+        } catch (error) {
             this.active.value.store(false);
             throw move(error);
         }
@@ -73,23 +86,33 @@ export class Ticks implements Clone {
 
     push(): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed) {return false;}
-        if (guard.value.count === 0xffffffffffffffff) {throw new Error("Too many pending ticks");}
+        if (guard.value.closed) {
+            return false;
+        }
+        if (guard.value.count === 0xffffffffffffffff) {
+            throw new Error("Too many pending ticks");
+        }
         guard.value.count += 1;
         return guard.value.count === 1;
     }
 
     take(): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed) {throw new Error("Interval is closed");}
-        if (guard.value.count === 0) {return false;}
+        if (guard.value.closed) {
+            throw new Error("Interval is closed");
+        }
+        if (guard.value.count === 0) {
+            return false;
+        }
         guard.value.count -= 1;
         return true;
     }
 
     close(): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed) {return false;}
+        if (guard.value.closed) {
+            return false;
+        }
         guard.value.closed = true;
         guard.value.count = 0;
         return true;

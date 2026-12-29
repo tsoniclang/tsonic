@@ -12,34 +12,59 @@ import { Primitive, UnionType, type TypeList, type TypeRow } from "./type-rows.j
 // Pays for the comparisons that put this many rows in order.
 export function admitOrdering(count: uint32, reports: mut<Reports>, span: Span): boolean {
     for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
-        if (!reports.admitWork(chargeOrdering, count, span)) {return false;}
+        if (!reports.admitWork(chargeOrdering, count, span)) {
+            return false;
+        }
     }
     return true;
 }
 
 // Interned unions are already flat. Reading a member therefore takes either
 // one step or one pass over its arms, even for deeply nested source syntax.
-export function normalized(rows: Arena<TypeRow>, sequences: Sequences, members: TypeList,
-    reports: mut<Reports>, span: Span): TypeList | null {
-    if (reports.stopped()) {return null;}
-    if (members.count() < 2) {throw new Error("Expected at least two union members");}
-    if (!reports.admitWork(chargeAlternatives, members.count(), span)) {return null;}
+export function normalized(
+    rows: Arena<TypeRow>,
+    sequences: Sequences,
+    members: TypeList,
+    reports: mut<Reports>,
+    span: Span,
+): TypeList | null {
+    if (reports.stopped()) {
+        return null;
+    }
+    if (members.count() < 2) {
+        throw new Error("Expected at least two union members");
+    }
+    if (!reports.admitWork(chargeAlternatives, members.count(), span)) {
+        return null;
+    }
     let flat = new IdList<TypeRow>();
     for (let position: uint32 = 0; position < members.count(); position += 1) {
         const type = members.at(position);
         const shape = rows.at(type).shape;
         if (is<UnionType>(shape)) {
             const arms = shape.alternatives;
-            if (!reports.admitWork(chargeAlternatives, arms.count, span)) {return null;}
-            for (let index: uint32 = 0; index < arms.count; index += 1) {flat.append(sequences.argument(arms, index));}
+            if (!reports.admitWork(chargeAlternatives, arms.count, span)) {
+                return null;
+            }
+            for (let index: uint32 = 0; index < arms.count; index += 1) {
+                flat.append(sequences.argument(arms, index));
+            }
         } else {
-            if (is<Primitive>(shape) && shape.domain.same(kindVoid)) {throw new Error("Void is not a value type");}
-            if (!is<Primitive>(shape) || !shape.domain.same(kindNever)) {flat.append(type);}
+            if (is<Primitive>(shape) && shape.domain.same(kindVoid)) {
+                throw new Error("Void is not a value type");
+            }
+            if (!is<Primitive>(shape) || !shape.domain.same(kindNever)) {
+                flat.append(type);
+            }
         }
     }
-    if (flat.count() < 2) {return move(flat);}
+    if (flat.count() < 2) {
+        return move(flat);
+    }
     const count = flat.count();
-    if (!admitOrdering(count, reports, span)) {return null;}
+    if (!admitOrdering(count, reports, span)) {
+        return null;
+    }
     const order = new OrderedPositions(count, (left, right) => {
         const first = flat.at(left).position;
         const second = flat.at(right).position;
@@ -48,7 +73,9 @@ export function normalized(rows: Arena<TypeRow>, sequences: Sequences, members: 
     let unique = new IdList<TypeRow>();
     for (let index: uint32 = 0; index < order.count(); index += 1) {
         const type = flat.at(order.at(index));
-        if (index === 0 || !type.same(unique.at(unique.count() - 1))) {unique.append(type);}
+        if (index === 0 || !type.same(unique.at(unique.count() - 1))) {
+            unique.append(type);
+        }
     }
     return move(unique);
 }

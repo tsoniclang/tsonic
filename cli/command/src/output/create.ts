@@ -29,7 +29,7 @@ function write(folder: string, name: string, text: string): void {
 }
 
 function settingsText(target: string, library: string | null): string {
-    const first = library === null ? "\"main\": \"src/main.ts\"" : `"name": "${library}"`;
+    const first = library === null ? '"main": "src/main.ts"' : `"name": "${library}"`;
     return `{\n    ${first},\n    "targets": ["${target}"]\n}\n`;
 }
 
@@ -46,9 +46,13 @@ function paths<T extends Target>(folder: string, target: T): string {
     for (const row of target.installed(folder, true)) {
         let findings = new Findings();
         const library = libraryIn(row.instance, row.folder, target.name(), findings);
-        if (library === null || !findings.none() || !library.settings.isFor(target.name())) {continue;}
+        if (library === null || !findings.none() || !library.settings.isFor(target.name())) {
+            continue;
+        }
         const name = library.settings.uses.name;
-        if (name === null) {continue;}
+        if (name === null) {
+            continue;
+        }
         if (places.has(name)) {
             places.set(name, "");
             continue;
@@ -61,9 +65,12 @@ function paths<T extends Target>(folder: string, target: T): string {
     let rows: string[] = [];
     for (const name of names) {
         const base = places[name];
-        if (base.isEmpty) {continue;}
-        if (name.endsWith(":")) {rows.add(pathRow(name + "*", base, false));}
-        else {
+        if (base.isEmpty) {
+            continue;
+        }
+        if (name.endsWith(":")) {
+            rows.add(pathRow(name + "*", base, false));
+        } else {
             rows.add(pathRow(name, base, true));
             rows.add(pathRow(name + "/*", base, false));
         }
@@ -78,7 +85,10 @@ function editor<T extends Target>(result: mut<Created>, folder: string, target: 
         result.kept.add(path);
         return;
     }
-    write(folder, path, `{
+    write(
+        folder,
+        path,
+        `{
     "compilerOptions": {
         "module": "esnext",
         "target": "esnext",
@@ -96,7 +106,8 @@ function editor<T extends Target>(result: mut<Created>, folder: string, target: 
     },
     "include": ["src"]
 }
-`);
+`,
+    );
     result.written.add(path);
 }
 

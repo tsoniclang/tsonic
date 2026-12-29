@@ -7,7 +7,14 @@ import { Place, type Step } from "../../core/storage/place.js";
 import { localSlot, Slot } from "../../core/storage/slot.js";
 import { rootScope } from "../../core/storage/marks.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
-import { Facts, neverFails, type Outcome, releaseFailureOnly, Verified, writtenFailurePossible } from "../../core/bodies/verified.js";
+import {
+    Facts,
+    neverFails,
+    type Outcome,
+    releaseFailureOnly,
+    Verified,
+    writtenFailurePossible,
+} from "../../core/bodies/verified.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Region } from "../../flow/regions.js";
@@ -40,7 +47,9 @@ import { type Mark, Survivors, Suspension, waits } from "../releases/suspension.
 import { relate } from "../obligations/threads.js";
 
 function sameSpan(left: Span | null, right: Span | null): boolean {
-    if (left === null || right === null) {return left === null && right === null;}
+    if (left === null || right === null) {
+        return left === null && right === null;
+    }
     return left.start() === right.start() && left.end() === right.end();
 }
 
@@ -68,13 +77,23 @@ class Told {
             if (exit !== null && other.displaced !== null && exit.same(other.displaced)) {
                 const before = other.related;
                 const at = entry.related;
-                if (at !== null && before !== null && at.start() < before.start()) {exchangeRow(this.entries, next, entry);}
+                if (at !== null && before !== null && at.start() < before.start()) {
+                    exchangeRow(this.entries, next, entry);
+                }
                 return;
             }
-            if (exit === null && other.displaced === null && other.code.name === entry.code.name
-                && sameSpan(other.related, entry.related)) {return;}
+            if (
+                exit === null &&
+                other.displaced === null &&
+                other.code.name === entry.code.name &&
+                sameSpan(other.related, entry.related)
+            ) {
+                return;
+            }
             const link = this.links.at(next);
-            if (link === 0) {this.links.replace(next, count + 1);}
+            if (link === 0) {
+                this.links.replace(next, count + 1);
+            }
             next = link === 0 ? count : link - 1;
         }
         appendRow(this.entries, entry);
@@ -84,7 +103,9 @@ class Told {
     report(reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < rowCount(this.entries); i += 1) {
             const entry: Misuse = rowAt(this.entries, i);
-            if (!reports.report(Finding.hinted(entry.code, entry.site, entry.related, entry.advice))) {return false;}
+            if (!reports.report(Finding.hinted(entry.code, entry.site, entry.related, entry.advice))) {
+                return false;
+            }
         }
         return rowCount(this.entries) === 0;
     }
@@ -95,29 +116,52 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
     let told = new Told();
     for (let position: uint32 = 0; position < journal.count(); position += 1) {
         const entry = journal.at(position);
-        if (is<Misuse>(entry)) {told.add(entry);}
+        if (is<Misuse>(entry)) {
+            told.add(entry);
+        }
     }
     return told.report(reports);
 }
 
 // All loan requests use the settled comparison answers from the owner walk.
-function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): boolean {
-    if (!lends(course.body, course.evidence)) {return true;}
+function checkLoans(
+    course: Course,
+    owners: Ownership,
+    suppliers: Suppliers,
+    handover: mut<Handover>,
+    reports: mut<Reports>,
+): boolean {
+    if (!lends(course.body, course.evidence)) {
+        return true;
+    }
     let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions, false);
-    if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) {return false;}
+    if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) {
+        return false;
+    }
     move(rule).finish();
     return true;
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
-function checkSuspensions(course: Course, owners: Ownership, suppliers: Suppliers, reports: mut<Reports>): Survivors | null {
-    if (!waits(course.body)) {return new Survivors(course.body);}
+function checkSuspensions(
+    course: Course,
+    owners: Ownership,
+    suppliers: Suppliers,
+    reports: mut<Reports>,
+): Survivors | null {
+    if (!waits(course.body)) {
+        return new Survivors(course.body);
+    }
     let rule = new Suspension(course, owners.records, owners.fallible, suppliers);
     let walk = new Forward<Slot, Mark>(course.body, owners.conditions, false);
     rule.begin(walk.facts);
-    if (!walk.run(course, rule, reports)) {return null;}
-    if (!clean(rule.journal, reports)) {return null;}
+    if (!walk.run(course, rule, reports)) {
+        return null;
+    }
+    if (!clean(rule.journal, reports)) {
+        return null;
+    }
     const none = new Survivors(course.body);
     const survivors = move(rule.survivors);
     rule.survivors = move(none);
@@ -140,13 +184,17 @@ class Published {
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): Published | null {
     const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
-    if (conditions === null) {return null;}
+    if (conditions === null) {
+        return null;
+    }
     const suppliers = new Suppliers(course.body.rows, fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, fillers, handover.request);
     let walk = new Forward<Subject, State>(course.body, conditions, true);
     rule.begin(walk.facts);
-    if (!walk.run(course, rule, reports)) {return null;}
+    if (!walk.run(course, rule, reports)) {
+        return null;
+    }
     const empty = createList<Outcome>();
     const outcomes = move(walk.outcomes);
     walk.outcomes = move(empty);
@@ -154,18 +202,26 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     let held = move(walk.facts);
     walk.facts = move(spent);
     rule.records.points = move(walk).takePoints();
-    if (facts.fails && !course.effects.contained(bodyOf(handover.owner))) {facts.paths = rule.escapes.paths(rule.records.points, rule.fallible.reasons);}
+    if (facts.fails && !course.effects.contained(bodyOf(handover.owner))) {
+        facts.paths = rule.escapes.paths(rule.records.points, rule.fallible.reasons);
+    }
     requestComparisons(course, rule.records);
     solveComparisons(course, rule.records);
     checkComparisons(course, rule.records);
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) {return null;}
+    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) {
+        return null;
+    }
     const survivors = checkSuspensions(course, rule, suppliers, reports);
-    if (survivors === null) {return null;}
+    if (survivors === null) {
+        return null;
+    }
     crossed(handover, rule.records);
     relate(handover.threads, handover.owner, rule.records, outcomes, course);
     const work = planPublication(rule.records, held, reports);
-    if (work === null) {return null;}
+    if (work === null) {
+        return null;
+    }
     let publisher = new Publication(rule.records, move(work), facts, rule.fallible, handover.uses);
     const needsError = publisher.run(survivors, outcomes);
     const none = createList<Slot>();
@@ -190,15 +246,27 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 
 // Null after a finding or if the work is refused. `reports` has the reason. After the last body the caller has to solve
 // the demands that the handovers have recorded.
-export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
+export function verify(
+    body: owned<Body>,
+    effects: Effects,
+    evidence: Evidence,
+    handover: mut<Handover>,
+    reports: mut<Reports>,
+): Verified | null {
     const owner = bodyOf(handover.owner);
     const status = effects.of(effects.row(owner));
     let facts = new Facts(status.written ? writtenFailurePossible : status.fails ? releaseFailureOnly : neverFails);
     const places = analyse(new Course(body, effects, evidence, askRight), handover, facts, reports);
-    if (places === null) {return null;}
+    if (places === null) {
+        return null;
+    }
     addPlaces(body, places.places);
-    if (places.error) {body.error = body.rows.slots.add(new Slot(localSlot, evidence.errorType(), ownedPassing, null, rootScope()));}
-    for (let i: uint32 = 0; i < rowCount(places.homes); i += 1) {body.rows.slots.add(rowAt(places.homes, i));}
+    if (places.error) {
+        body.error = body.rows.slots.add(new Slot(localSlot, evidence.errorType(), ownedPassing, null, rootScope()));
+    }
+    for (let i: uint32 = 0; i < rowCount(places.homes); i += 1) {
+        body.rows.slots.add(rowAt(places.homes, i));
+    }
     fillPrefixes(body, facts);
     return new Verified(move(body), move(facts));
 }

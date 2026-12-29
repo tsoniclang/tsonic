@@ -4,13 +4,28 @@ import { BitConverter, OperatingSystem } from "System";
 import { IPAddress } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";
 import {
-    AddressFamily, IPv6MulticastOption, LingerOption, MulticastOption,
-    Socket, SocketOptionLevel, SocketOptionName
+    AddressFamily,
+    IPv6MulticastOption,
+    LingerOption,
+    MulticastOption,
+    Socket,
+    SocketOptionLevel,
+    SocketOptionName,
 } from "System.Net.Sockets";
 import { ip } from "./address";
 import {
-    Address, Option, Reuse, IPv6Only, ResetOnClose, KeepAlive, BufferSize,
-    TimeToLive, Broadcast, NoDelay, MulticastLoopback, Membership
+    Address,
+    Option,
+    Reuse,
+    IPv6Only,
+    ResetOnClose,
+    KeepAlive,
+    BufferSize,
+    TimeToLive,
+    Broadcast,
+    NoDelay,
+    MulticastLoopback,
+    Membership,
 } from "./types";
 
 function reuse(socket: Socket, port: boolean): void {
@@ -20,12 +35,16 @@ function reuse(socket: Socket, port: boolean): void {
     const enabled = BitConverter.GetBytes(int32(1)).toList();
     // The synchronous operation reads exactly one host-endian int32.
     unsafe(() => socket.SetRawSocketOption(level, mac ? 4 : 2, enabled));
-    if (port) {unsafe(() => socket.SetRawSocketOption(level, mac ? 0x200 : 15, enabled));}
+    if (port) {
+        unsafe(() => socket.SetRawSocketOption(level, mac ? 0x200 : 15, enabled));
+    }
 }
 
 function keepAlive(socket: Socket, value: KeepAlive): void {
     socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, value.enabled);
-    if (!value.enabled || value.milliseconds < 1000) {return;}
+    if (!value.enabled || value.milliseconds < 1000) {
+        return;
+    }
     const level = SocketOptionLevel.Tcp;
     socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveTime, int32(value.milliseconds / 1000));
     socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveInterval, int32(1));
@@ -34,19 +53,29 @@ function keepAlive(socket: Socket, value: KeepAlive): void {
 
 function sameAddress(left: IPAddress, right: IPAddress): boolean {
     const family = left.AddressFamily();
-    if (family !== right.AddressFamily()) {return false;}
-    if (family === AddressFamily.InterNetworkV6 && left.ScopeId() !== right.ScopeId()) {return false;}
+    if (family !== right.AddressFamily()) {
+        return false;
+    }
+    if (family === AddressFamily.InterNetworkV6 && left.ScopeId() !== right.ScopeId()) {
+        return false;
+    }
     const a = left.GetAddressBytes();
     const b = right.GetAddressBytes();
     for (let i: int32 = 0; i < a.length(); i += 1) {
-        if (a.get(i) !== b.get(i)) {return false;}
+        if (a.get(i) !== b.get(i)) {
+            return false;
+        }
     }
     return true;
 }
 
 function ipv6Index(local: Address): int64 {
-    if (local.scope !== 0) {return int64(local.scope);}
-    if (local.text === "::") {return 0;}
+    if (local.scope !== 0) {
+        return int64(local.scope);
+    }
+    if (local.text === "::") {
+        return 0;
+    }
     const address = ip(local);
     const interfaces = NetworkInterface.GetAllNetworkInterfaces();
     for (let i: int32 = 0; i < interfaces.length(); i += 1) {
@@ -54,9 +83,13 @@ function ipv6Index(local: Address): int64 {
         const entries = props.UnicastAddresses();
         for (let j: int32 = 0; j < entries.Count(); j += 1) {
             const candidate = entries.get(j).Address();
-            if (!sameAddress(candidate, address)) {continue;}
+            if (!sameAddress(candidate, address)) {
+                continue;
+            }
             const v6 = props.GetIPv6Properties();
-            if (v6 !== null) {return int64(v6.Index());}
+            if (v6 !== null) {
+                return int64(v6.Index());
+            }
         }
     }
     throw new Error("EADDRNOTAVAIL: No interface for the local address");
@@ -78,9 +111,14 @@ function membership(socket: Socket, request: Membership): void {
 }
 
 function size(socket: Socket, request: BufferSize): void {
-    if (request.bytes > 2147483647) {throw new Error("EINVAL: Buffer size exceeds the system limit");}
-    if (request.send) {socket.SendBufferSize(int32(request.bytes));}
-    else {socket.ReceiveBufferSize(int32(request.bytes));}
+    if (request.bytes > 2147483647) {
+        throw new Error("EINVAL: Buffer size exceeds the system limit");
+    }
+    if (request.send) {
+        socket.SendBufferSize(int32(request.bytes));
+    } else {
+        socket.ReceiveBufferSize(int32(request.bytes));
+    }
 }
 
 function lifetime(socket: Socket, request: TimeToLive): void {
@@ -88,19 +126,33 @@ function lifetime(socket: Socket, request: TimeToLive): void {
         const ipv6 = socket.AddressFamily() === AddressFamily.InterNetworkV6;
         const level = ipv6 ? SocketOptionLevel.IPv6 : SocketOptionLevel.IP;
         socket.SetSocketOption(level, SocketOptionName.MulticastTimeToLive, int32(request.hops));
-    } else {socket.Ttl(int16(request.hops));}
+    } else {
+        socket.Ttl(int16(request.hops));
+    }
 }
 
 export function applyOption(socket: Socket, value: Option): void {
-    if (is<Reuse>(value)) {reuse(socket, value.port);}
-    else if (is<IPv6Only>(value)) {socket.DualMode(false);}
-    else if (is<NoDelay>(value)) {socket.NoDelay(value.enabled);}
-    else if (is<ResetOnClose>(value)) {socket.LingerState(new LingerOption(true, 0));}
-    else if (is<KeepAlive>(value)) {keepAlive(socket, value);}
-    else if (is<BufferSize>(value)) {size(socket, value);}
-    else if (is<TimeToLive>(value)) {lifetime(socket, value);}
-    else if (is<Broadcast>(value)) {socket.EnableBroadcast(value.enabled);}
-    else if (is<MulticastLoopback>(value)) {socket.MulticastLoopback(value.enabled);}
-    else if (is<Membership>(value)) {membership(socket, value);}
-    else {throw new Error("EINVAL: Unsupported socket option");}
+    if (is<Reuse>(value)) {
+        reuse(socket, value.port);
+    } else if (is<IPv6Only>(value)) {
+        socket.DualMode(false);
+    } else if (is<NoDelay>(value)) {
+        socket.NoDelay(value.enabled);
+    } else if (is<ResetOnClose>(value)) {
+        socket.LingerState(new LingerOption(true, 0));
+    } else if (is<KeepAlive>(value)) {
+        keepAlive(socket, value);
+    } else if (is<BufferSize>(value)) {
+        size(socket, value);
+    } else if (is<TimeToLive>(value)) {
+        lifetime(socket, value);
+    } else if (is<Broadcast>(value)) {
+        socket.EnableBroadcast(value.enabled);
+    } else if (is<MulticastLoopback>(value)) {
+        socket.MulticastLoopback(value.enabled);
+    } else if (is<Membership>(value)) {
+        membership(socket, value);
+    } else {
+        throw new Error("EINVAL: Unsupported socket option");
+    }
 }

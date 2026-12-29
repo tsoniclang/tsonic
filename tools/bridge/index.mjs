@@ -6,13 +6,30 @@ import * as author from "./scripts/author.mjs";
 
 const reader = fileURLToPath(new URL("./src/index.ts", import.meta.url));
 const builds = new WeakMap();
-const fields = ["prefix", "provider", "consumerPackage", "consumers", "systems", "resources",
-    "output", "runtime", "dependencies", "sources", "readers", "internal", "threads"];
+const fields = [
+    "prefix",
+    "provider",
+    "consumerPackage",
+    "consumers",
+    "systems",
+    "resources",
+    "output",
+    "runtime",
+    "dependencies",
+    "sources",
+    "readers",
+    "internal",
+    "threads",
+];
 
 function only(value, allowed, label) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {throw Error("Expected " + label);}
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw Error("Expected " + label);
+    }
     for (const key of Object.keys(value)) {
-        if (!allowed.includes(key)) {throw Error("Unknown " + label + " field " + key);}
+        if (!allowed.includes(key)) {
+            throw Error("Unknown " + label + " field " + key);
+        }
     }
 }
 
@@ -21,14 +38,20 @@ function validate(settings) {
     validateOptions(settings);
     validateSources(settings);
     const { resources = [], dependencies = [] } = settings;
-    if (!Array.isArray(resources) || !Array.isArray(dependencies)) {throw Error("Expected resources and dependencies lists");}
+    if (!Array.isArray(resources) || !Array.isArray(dependencies)) {
+        throw Error("Expected resources and dependencies lists");
+    }
     for (const resource of resources) {
         only(resource, ["retire", "closed"], "resource");
         only(resource.closed, ["kind", "code", "message"], "closed failure");
-        if (typeof resource.retire !== "string" || !resource.retire) {throw Error("Expected retirement name");}
+        if (typeof resource.retire !== "string" || !resource.retire) {
+            throw Error("Expected retirement name");
+        }
     }
     for (const path of [settings.output, settings.runtime, ...dependencies]) {
-        if (path !== undefined && typeof path !== "string") {throw Error("Expected project-relative path");}
+        if (path !== undefined && typeof path !== "string") {
+            throw Error("Expected project-relative path");
+        }
     }
 }
 
@@ -45,7 +68,9 @@ export function prepareLibrary(producer, destination, settings) {
 }
 
 function prepared(handle) {
-    if (!builds.has(handle)) {throw Error("Expected the original prepared library");}
+    if (!builds.has(handle)) {
+        throw Error("Expected the original prepared library");
+    }
     return builds.get(handle);
 }
 

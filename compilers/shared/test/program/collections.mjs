@@ -31,8 +31,10 @@ function collectionLiteralTests(facts) {
         for (const value of ["(x??y)??(true)", "true?(x??y):(true)"]) {
             const text = maybe + "return " + value + ";}";
             const span = site => text.slice(site.start, site.end);
-            assert.deepEqual(run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
-                [["BODY03", "(true)", ["(x??y)"]]]);
+            assert.deepEqual(
+                run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
+                [["BODY03", "(true)", ["(x??y)"]]],
+            );
         }
     });
 }
@@ -48,7 +50,9 @@ function collectionFlowTests(facts) {
             "return x===null ? y??2 : x;",
             "return x??y??4;",
             "if(!(x===null))return x;return 0;",
-        ]) {ok(maybe + body + "}");}
+        ]) {
+            ok(maybe + body + "}");
+        }
     });
 
     test("a mutable parameter can change an exact arm but cannot replace a narrower owner", () => {
@@ -69,10 +73,14 @@ function collectionFlowTests(facts) {
     });
 
     test("a union retains hidden loans at both the test and the use of the payload", () => {
-        const text = "class V{a:borrow<int32,a>;b:borrow<int32,b>;constructor(a:int32,b:int32){this.a=a;this.b=b;}}" +
+        const text =
+            "class V{a:borrow<int32,a>;b:borrow<int32,b>;constructor(a:int32,b:int32){this.a=a;this.b=b;}}" +
             "function see(n:int32):void{} export function f():void{let a=1;let v:V|null=null;" +
             "v=new V(a,a);a=2;if(v!==null)see(v.a);}";
-        assert.deepEqual(diagnostics(text), [["LOAN02", "v"], ["LOAN02", "v.a"]]);
+        assert.deepEqual(diagnostics(text), [
+            ["LOAN02", "v"],
+            ["LOAN02", "v.a"],
+        ]);
     });
 }
 
@@ -96,12 +104,13 @@ function collectionArrayTests(facts) {
             [row + "pair(r[0],r[0]);", "ACCESS03"],
             [row + "pair(r[0],r[i]);", "ACCESS03"],
             [row + "move(r[0]);", "MOVE01"],
-        ]) {assert.deepEqual(codes(inArray(body)), [code], body);}
+        ]) {
+            assert.deepEqual(codes(inArray(body)), [code], body);
+        }
     });
 
     test("an unknown subscript invalidates all overlapping facts but a distinct element keeps its fact", () => {
-        const prefix = "export function f(i:uint32):int32{let a:(int32|null)[2]=[1,2];" +
-            "if(a[0]===null)return 0;";
+        const prefix = "export function f(i:uint32):int32{let a:(int32|null)[2]=[1,2];" + "if(a[0]===null)return 0;";
         ok(prefix + "a[1]=null;return a[0];}");
         assert.deepEqual(codes(prefix + "a[i]=null;return a[0];}"), ["BODY02"]);
         assert.deepEqual(codes(prefix + "if(a[i]===null)return 0;return a[i];}"), ["BODY02"]);
@@ -112,7 +121,8 @@ function collectionPlaceTests(facts) {
     const { run, ok, codes } = facts;
 
     test("a projected coalescing choice retains the selected member only", () => {
-        const prefix = "class N{v:int32;constructor(){this.v=1;}}" +
+        const prefix =
+            "class N{v:int32;constructor(){this.v=1;}}" +
             "class P{a:N;b:N;constructor(){this.a=new N();this.b=new N();}}" +
             "function take(n:N,m:mut<N>):void{} export function f(x:owned<P|null>,y:owned<P>):void{";
         const both = "take((x??y).a,y.a);}";
@@ -123,7 +133,8 @@ function collectionPlaceTests(facts) {
     });
 
     test("a read loan of the original union can come from either arm", () => {
-        const prefix = "class N{v:int32;constructor(){this.v=1;}}function use(a:N|null,b:mut<N|null>):void{}" +
+        const prefix =
+            "class N{v:int32;constructor(){this.v=1;}}function use(a:N|null,b:mut<N|null>):void{}" +
             "export function f():void{let x:N|null=new N();let y:N|null=new N();let z:N|null=new N();";
         for (const place of ["x", "y"]) {
             assert.deepEqual(codes(prefix + "use(x??y," + place + ");}"), ["ACCESS03"]);
@@ -132,20 +143,24 @@ function collectionPlaceTests(facts) {
     });
 
     test("an index holds its array and a write holds only the enclosing place", () => {
-        const matrix = "type Row=int32[2];" +
+        const matrix =
+            "type Row=int32[2];" +
             "function edit(r:mut<Row>):uint32{r[0]=2;return 1;}" +
             "export function f(a:mut<Row[2]>):int32{";
         ok(matrix + "return a[0][edit(a[1])];}");
         assert.deepEqual(codes(matrix + "return a[0][edit(a[0])];}"), ["ACCESS03"]);
-        const point = "class P{x:int32;y:int32;constructor(){this.x=1;this.y=2;}}" +
+        const point =
+            "class P{x:int32;y:int32;constructor(){this.x=1;this.y=2;}}" +
             "function change(n:mut<int32>):int32{n=3;return 4;}" +
             "function reset(p:mut<P>):int32{p=new P();return 5;}" +
             "export function f(p:mut<P>):void{";
         ok(point + "p.x=change(p.y);p.x=change(p.x);}");
         const text = point + "p.x=reset(p);}";
         const span = site => text.slice(site.start, site.end);
-        assert.deepEqual(run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
-            [["ACCESS03", "p", ["p.x"]]]);
+        assert.deepEqual(
+            run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
+            [["ACCESS03", "p", ["p.x"]]],
+        );
     });
 }
 
@@ -153,7 +168,8 @@ function collectionLookupTests(facts) {
     const { ok, codes } = facts;
 
     test("a member needs one possible receiver and a test refines only stable storage", () => {
-        const prefix = "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
+        const prefix =
+            "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
             "export function f(x:A|B|null):int32{";
         assert.deepEqual(codes(prefix + "return x.n;}"), ["FIELD04"]);
         ok(prefix + "if(x===null)return 0;return x.n;}");

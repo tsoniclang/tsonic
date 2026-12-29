@@ -1,8 +1,15 @@
 import test from "node:test";
 import { run } from "./probe.mjs";
 
-const files = ["Fault.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs",
-    "collections/Slice.cs", "storage/Capacity.cs", "storage/Pending.cs"];
+const files = [
+    "Fault.cs",
+    "collections/Items.cs",
+    "collections/List.cs",
+    "collections/Fixed.cs",
+    "collections/Slice.cs",
+    "storage/Capacity.cs",
+    "storage/Pending.cs",
+];
 const header = `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds="index", Order="order", Key="key", Separator="separator"; }
@@ -165,12 +172,14 @@ class Probe
     }
 }`;
 
-const formatted = [...files, "text/Text.cs",
-    "text/Format.cs", "numbers/NumberText.cs"];
-test("prepared parts preserve prefixes and scalar traversal skips surrogate halves", () => run(formatted,
-    header + prepared));
+const formatted = [...files, "text/Text.cs", "text/Format.cs", "numbers/NumberText.cs"];
+test("prepared parts preserve prefixes and scalar traversal skips surrogate halves", () =>
+    run(formatted, header + prepared));
 test("a count wider than a CLR span follows the terminal storage rule before access", () => {
-    run(files, header + `
+    run(
+        files,
+        header +
+            `
 sealed class Exhausted : Exception { }
 static class Environment {
     internal static void FailFast(string message, Exception error = null) => throw new Exhausted();
@@ -187,12 +196,22 @@ static class Probe {
         one.Span()[0] = 6;
         if (one.ReadOnlySpan()[0] != 6) throw new Exception("live range");
     }
-}`);
+}`,
+    );
 });
 
 test("managed list export preserves repeated identities after the list ends", () => {
-    run([...files, "collections/ManagedArrays.cs", "storage/Managed.cs", "storage/Root.cs",
-        "numbers/SmallFloat.cs", "text/Message.cs"], header + `
+    run(
+        [
+            ...files,
+            "collections/ManagedArrays.cs",
+            "storage/Managed.cs",
+            "storage/Root.cs",
+            "numbers/SmallFloat.cs",
+            "text/Message.cs",
+        ],
+        header +
+            `
 class Probe {
     static void Main() {
         var a = new object();
@@ -205,5 +224,6 @@ class Probe {
         if (results.Length != 3 || results[0] != a || results[1] != b || results[2] != a)
             throw new Exception("lost identity");
     }
-}`);
+}`,
+    );
 });

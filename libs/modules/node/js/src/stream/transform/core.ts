@@ -12,17 +12,9 @@ import {
     prematureCloseMessage,
     wakeAll,
     WaitTicket,
-    chooseError
+    chooseError,
 } from "../state";
-import {
-    reserve,
-    stop,
-    TransformDefinition,
-    TransformState,
-    waitForSpace,
-    waitForTurn,
-    waitWriteEnded
-} from "./state";
+import { reserve, stop, TransformDefinition, TransformState, waitForSpace, waitForTurn, waitWriteEnded } from "./state";
 
 function completeTurn(state: mut<TransformState>, id: uint64, settled: boolean, ending: boolean): Wake[] {
     let wakes = state.queue.tickets.leave(id);
@@ -46,9 +38,7 @@ export class TransformEngine implements TransformEndpoint {
     private readonly definition: Rc<TransformDefinition>;
 
     constructor(definition: owned<TransformDefinition>, highWaterMark: uint32) {
-        this.state = new Rc<Mutex<TransformState>>(
-            new Mutex<TransformState>(new TransformState(highWaterMark))
-        );
+        this.state = new Rc<Mutex<TransformState>>(new Mutex<TransformState>(new TransformState(highWaterMark)));
         this.definition = new Rc<TransformDefinition>(move(definition));
     }
 
@@ -77,16 +67,23 @@ export class TransformEngine implements TransformEndpoint {
             await waitForTurn(state, pending);
             responsible = true;
             let result: uint8[] | null = null;
-            if (data === null) {result = await definition.value.applyFlush();}
-            else {
+            if (data === null) {
+                result = await definition.value.applyFlush();
+            } else {
                 await waitForSpace(state);
                 result = await definition.value.apply(move(data));
             }
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-                if (result !== null) {guard.value.output.push(move(result));}
-                if (ending) {guard.value.writeDone = true;}
+                if (guard.value.errorText !== null) {
+                    throw new Error(guard.value.errorText.clone());
+                }
+                if (result !== null) {
+                    guard.value.output.push(move(result));
+                }
+                if (ending) {
+                    guard.value.writeDone = true;
+                }
             }
             settled = true;
         } catch (error) {
@@ -109,7 +106,9 @@ export class TransformEngine implements TransformEndpoint {
             }
             wakeAll(move(wakes));
         }
-        if (failure !== null) {throw new Error(move(failure));}
+        if (failure !== null) {
+            throw new Error(move(failure));
+        }
     }
 
     async read(): Task<uint8[] | null> {
@@ -138,7 +137,9 @@ export class TransformEngine implements TransformEndpoint {
                 let ticket: WaitTicket | null = null;
                 {
                     let guard = state.value.lock();
-                    if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
+                    if (guard.value.errorText !== null) {
+                        throw new Error(guard.value.errorText.clone());
+                    }
                     if (!guard.value.output.isEmpty()) {
                         chunk = guard.value.output.take();
                         wakes = guard.value.spaceWaiters.drain();
@@ -170,7 +171,9 @@ export class TransformEngine implements TransformEndpoint {
 
     @drop
     release(this: mut<TransformEngine>): void {
-        try { this.close(); } catch {}
+        try {
+            this.close();
+        } catch {}
     }
 
     close(): void {
@@ -178,7 +181,9 @@ export class TransformEngine implements TransformEndpoint {
         let wakes: Wake[] = [];
         {
             let guard = state.value.lock();
-            if (guard.value.closed) {return;}
+            if (guard.value.closed) {
+                return;
+            }
             guard.value.closed = true;
             if (guard.value.errorText === null && !guard.value.complete()) {
                 guard.value.errorText = prematureCloseMessage();
@@ -194,10 +199,16 @@ export class TransformEngine implements TransformEndpoint {
             let ticket: WaitTicket | null = null;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-                if (!guard.value.complete()) {ticket = guard.value.finishWaiters.add();}
+                if (guard.value.errorText !== null) {
+                    throw new Error(guard.value.errorText.clone());
+                }
+                if (!guard.value.complete()) {
+                    ticket = guard.value.finishWaiters.add();
+                }
             }
-            if (ticket === null) {return;}
+            if (ticket === null) {
+                return;
+            }
             const pending = ticket.clone();
             try {
                 await pending.wake.wait();

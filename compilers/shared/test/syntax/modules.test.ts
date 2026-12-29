@@ -23,7 +23,9 @@ test("type and as are contextual names; only a modifier creates a type-only item
             assert.equal(syntax.role(entry), kind, text);
             assert.equal(syntax.childCount(entry), alias === null ? 1 : 2);
             assert.equal(syntax.spelling(syntax.child(entry, 0)), name);
-            if (alias !== null) {assert.equal(syntax.spelling(syntax.child(entry, 1)), alias);}
+            if (alias !== null) {
+                assert.equal(syntax.spelling(syntax.child(entry, 1)), alias);
+            }
             const range = syntax.span(entry);
             assert.equal(text.slice(range.start(), range.end()), clause);
             assert.equal(syntax.file(0).parsed.pathCount(), 1);
@@ -33,11 +35,20 @@ test("type and as are contextual names; only a modifier creates a type-only item
 });
 
 test("unsupported or malformed module entries cannot create a completed edge", () => {
-    for (const clause of ['import "other";', 'import {} from "other";',
-        'import { missing };', 'import { X as class } from "other";', 'import { X } from name;',
-        'export * as other from "other";', 'export *;', 'export type { type Name } from "other";', 'export { name as default };',
-        'import { default as Name } from "other";', 'export { X } from "other" more;',
-        'import { X, , Y } from "other";']) {
+    for (const clause of [
+        'import "other";',
+        'import {} from "other";',
+        "import { missing };",
+        'import { X as class } from "other";',
+        "import { X } from name;",
+        'export * as other from "other";',
+        "export *;",
+        'export type { type Name } from "other";',
+        "export { name as default };",
+        'import { default as Name } from "other";',
+        'export { X } from "other" more;',
+        'import { X, , Y } from "other";',
+    ]) {
         const { syntax, reports } = parsed(clause);
         assert.equal(reports.hasErrors(), true, clause);
         assert.equal(syntax.file(0).parsed.pathCount(), 0, clause);

@@ -7,8 +7,14 @@ import { toInt32Value } from "../process/native";
 import { validateSignal } from "../process/events";
 import { ChildExit } from "./native";
 import {
-    ChildProcessHandle, ChildCompletion, waitChild, killChild,
-    onChildSpawn, onChildExit, onChildClose, onChildError
+    ChildProcessHandle,
+    ChildCompletion,
+    waitChild,
+    killChild,
+    onChildSpawn,
+    onChildExit,
+    onChildClose,
+    onChildError,
 } from "./bindings";
 
 export class ChildProcess {
@@ -35,7 +41,9 @@ export class ChildProcess {
 
     exitCode(): int32 | null {
         const value = this.handle.exitCode();
-        if (value === null) {return null;}
+        if (value === null) {
+            return null;
+        }
         return toInt32Value(value, "ERR_OUT_OF_RANGE: The exit code must fit in int32");
     }
 
@@ -62,15 +70,13 @@ export class ChildProcess {
         return new ChildExit(exitCode, signal);
     }
 
-    onExit(
-        listener: owned<(code: int32 | null, signal: string | null) => void>
-    ): origins<EventSubscription, listener> {
+    onExit(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener> {
         const remove = onChildExit(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
 
     onClose(
-        listener: owned<(code: int32 | null, signal: string | null) => void>
+        listener: owned<(code: int32 | null, signal: string | null) => void>,
     ): origins<EventSubscription, listener> {
         const remove = onChildClose(this.handle, move(listener));
         return new EventSubscription(move(remove));

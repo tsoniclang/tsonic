@@ -15,30 +15,77 @@ const turnsSample = "100_000";
 const name = "&name";
 const pairs = {
     basics: {
-        chains: ["25_000"], calls: ["28"], divisions: [sample, "17"], series: [sample], texts: ["10_000", name],
+        chains: ["25_000"],
+        calls: ["28"],
+        divisions: [sample, "17"],
+        series: [sample],
+        texts: ["10_000", name],
     },
     growth: { localText: [sample, name], fieldText: [sample, name] },
     lists: {
-        sieve: [sample], matrix: ["96"], sorted: ["40_000"], points: [sample], words: ["10_000", name],
-        counted: [sample], spread: ["&bytes"], middle: ["&bytes", "37", "61_007"], transfer: ["bytes.clone()"],
+        sieve: [sample],
+        matrix: ["96"],
+        sorted: ["40_000"],
+        points: [sample],
+        words: ["10_000", name],
+        counted: [sample],
+        spread: ["&bytes"],
+        middle: ["&bytes", "37", "61_007"],
+        transfer: ["bytes.clone()"],
         copyWords: ["&words"],
     },
     operations: {
-        methods: [sample, "17"], captures: [sample, "17"], joined: ["10_000", name], cuts: [sample, name],
-        largeCut: ["2000", "&text"], compared: [sample, name], spelling: [sample], records: [sample],
-        countedWords: [sample, name], removals: [sample], choices: [sample], optional: [sample],
-        caught: [sample], owners: [sample, "17"], labelledBreak: [sample, "17"], floatText: ["12345.625f64"],
+        methods: [sample, "17"],
+        captures: [sample, "17"],
+        joined: ["10_000", name],
+        cuts: [sample, name],
+        largeCut: ["2000", "&text"],
+        compared: [sample, name],
+        spelling: [sample],
+        records: [sample],
+        countedWords: [sample, name],
+        removals: [sample],
+        choices: [sample],
+        optional: [sample],
+        caught: [sample],
+        owners: [sample, "17"],
+        labelledBreak: [sample, "17"],
+        floatText: ["12345.625f64"],
     },
     waits: {
-        items: [sample], early: [sample], nested: [sample], returned: [sample], throwing: [sample], continued: [sample],
-        asyncReady: [turnsSample], asyncWaiting: [turnsSample], bodyWaiting: [turnsSample],
-        delegated: [turnsSample], tree: [turnsSample], passed: [turnsSample], stored: [turnsSample], repeated: [turnsSample],
+        items: [sample],
+        early: [sample],
+        nested: [sample],
+        returned: [sample],
+        throwing: [sample],
+        continued: [sample],
+        asyncReady: [turnsSample],
+        asyncWaiting: [turnsSample],
+        bodyWaiting: [turnsSample],
+        delegated: [turnsSample],
+        tree: [turnsSample],
+        passed: [turnsSample],
+        stored: [turnsSample],
+        repeated: [turnsSample],
     },
 };
-const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "middle", "cuts", "largeCut", "countedWords", "owners", "labelledBreak"]);
+const checked = new Set([
+    "divisions",
+    "sieve",
+    "matrix",
+    "sorted",
+    "points",
+    "middle",
+    "cuts",
+    "largeCut",
+    "countedWords",
+    "owners",
+    "labelledBreak",
+]);
 const repeats = { spread: 512, transfer: 512, middle: 512, copyWords: 32, floatText: 4096 };
 const limits = {
-    passed: 2.50, stored: 2.50, // Part 8 §6. The producer is erased across the parameter or field.
+    passed: 2.5,
+    stored: 2.5, // Part 8 §6. The producer is erased across the parameter or field.
     records: 1.5, // Part 8 §6. Conditional addition versus Rust's vectorized filter and sum.
     countedWords: 1.5, // Map insertion receives an owned key even on a hit.
     words: 1.25, // Part 8 §6. The current row retains its claim. Handwritten Rust uses a borrowed string.
@@ -48,7 +95,8 @@ const limits = {
 
 const turns = { asyncReady: 0, asyncWaiting: 98, bodyWaiting: 65 };
 
-const sharedCost = name => readFileSync(new URL("../../../tests/cost/" + name, import.meta.resolve("@tsonic/host/build")), "utf8");
+const sharedCost = name =>
+    readFileSync(new URL("../../../tests/cost/" + name, import.meta.resolve("@tsonic/host/build")), "utf8");
 
 function clock(source) {
     const declaration = sharedCost("clock.ts");
@@ -60,7 +108,9 @@ function compile(group, selected) {
     const controls = group === "waits" ? readFileSync(file("waits/main.ts"), "utf8") : "";
     const input = sharedCost(group + ".ts") + "\n" + controls;
     api.addModule(source, "project", "main.ts", Buffer.from(input));
-    if (group === "waits") {clock(source);}
+    if (group === "waits") {
+        clock(source);
+    }
     api.addRoot(source, "project", "main.ts");
     const result = api.checkSource(source);
     assert.ok(result.program, JSON.stringify(result.diagnostics));
@@ -68,7 +118,9 @@ function compile(group, selected) {
     const names = [];
     api.programEntries(result.program).forEach((entry, index) => {
         names.push(entry.name);
-        if (selected.includes(entry.name)) {api.selectEntry(options, index);}
+        if (selected.includes(entry.name)) {
+            api.selectEntry(options, index);
+        }
     });
     assert.deepEqual(names.sort(), Object.keys(pairs[group]).sort());
     if (group === "waits" && selected.some(name => turns[name] > 0)) {
@@ -104,7 +156,8 @@ function line(group, entry) {
         }`);
         return `    measure::pair("${name}", 1, ${hand}, ${actual});`;
     }
-    const hand = waits ? "measure::delivered(hand::start_" + functionName + "(" + args + "))"
+    const hand = waits
+        ? "measure::delivered(hand::start_" + functionName + "(" + args + "))"
         : "hand::" + functionName + "(" + args + ")" + (checked.has(name) ? ".unwrap()" : "");
     const invoked = "generated::" + symbol + "(" + args + ")" + (fails ? ".unwrap()" : "");
     const generated = waits ? "measure::delivered(" + invoked + ")" : invoked;
@@ -118,7 +171,9 @@ function client(group, project, emit = line) {
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, row.text);
     }
-    writeFileSync(join(dir, "Cargo.toml"), `[package]
+    writeFileSync(
+        join(dir, "Cargo.toml"),
+        `[package]
 name = "cost"
 version = "0.0.0"
 edition = "2024"
@@ -136,8 +191,11 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 [profile.release]
 opt-level = 3
 lto = "off"
-`);
-    writeFileSync(join(dir, "main.rs"), `#![allow(dead_code, unused_variables)]
+`,
+    );
+    writeFileSync(
+        join(dir, "main.rs"),
+        `#![allow(dead_code, unused_variables)]
 #[path = ${JSON.stringify(file(group + "/hand.rs"))}] mod hand;
 #[path = ${JSON.stringify(file("measure.rs"))}] mod measure;
 #[cfg(feature = "allocations")]
@@ -146,16 +204,23 @@ use std::hint::black_box;
 use tsonic_runtime::Text;
 fn main() {
     tsonic_runtime::start::enter(|| { compare(); Ok(()) }).unwrap();
-${project.manifest.exports.filter(e => turns[e.name] !== undefined).map(e => emit(group, e)).join("\n")}
+${project.manifest.exports
+    .filter(e => turns[e.name] !== undefined)
+    .map(e => emit(group, e))
+    .join("\n")}
 }
 fn compare() {
     let name = Text::literal("alpha-λ");
     let text = Text::from(format!("{}{{abc}}", "prefix".repeat(2048)).as_str());
     let bytes = vec![17u8; 65536];
     let words = vec![Text::from("counted text"); 4096];
-${project.manifest.exports.filter(e => turns[e.name] === undefined).map(entry => emit(group, entry)).join("\n")}
+${project.manifest.exports
+    .filter(e => turns[e.name] === undefined)
+    .map(entry => emit(group, entry))
+    .join("\n")}
 }
-`);
+`,
+    );
     return dir;
 }
 
@@ -166,7 +231,10 @@ for (const group of Object.keys(pairs)) {
         const run = execute(folder, "cargo", ["run", "--release", "--offline", "--quiet", "--features", "allocations"]);
         assert.equal(run.status, 0, run.stderr);
         assert.equal(run.stderr, "");
-        const rows = run.stdout.trim().split("\n").map(row => row.split(" "));
+        const rows = run.stdout
+            .trim()
+            .split("\n")
+            .map(row => row.split(" "));
         assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
         const defects = [];
         for (const [name, hand, emitted] of rows) {
@@ -192,7 +260,10 @@ for (const group of Object.keys(pairs)) {
             const run = execute(folder, binary, []);
             assert.equal(run.status, 0, run.stderr);
             assert.equal(run.stderr, "");
-            const rows = run.stdout.trim().split("\n").map(row => row.split(" "));
+            const rows = run.stdout
+                .trim()
+                .split("\n")
+                .map(row => row.split(" "));
             assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
             for (const [name, hand, emitted] of rows) {
                 const ratio = Number(emitted) / Number(hand);
@@ -205,10 +276,21 @@ for (const group of Object.keys(pairs)) {
             const ratios = observations.map(row => row.ratio);
             const { hand, emitted, ratio } = observations.sort((a, b) => a.ratio - b.ratio)[2];
             const pending = turns[name];
-            const timing = name + " " + hand + " ns by hand, " + emitted + " ns generated, median " + ratio + ", ratios " + ratios.join(", ");
+            const timing =
+                name +
+                " " +
+                hand +
+                " ns by hand, " +
+                emitted +
+                " ns generated, median " +
+                ratio +
+                ", ratios " +
+                ratios.join(", ");
             context.diagnostic(pending === undefined ? timing : timing + ", pending " + pending);
             const limit = limits[name] ?? 1.1;
-            if (pending === undefined && ratio > limit) {defects.push(name + " ratio " + ratio);}
+            if (pending === undefined && ratio > limit) {
+                defects.push(name + " ratio " + ratio);
+            }
         }
         assert.deepEqual(defects, []);
     });

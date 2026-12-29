@@ -3,15 +3,21 @@ import { RegExp, type Match } from "common:pattern";
 
 function expect(source: string, flags: string, text: string, answer: boolean): void {
     const pattern = new RegExp(source, flags);
-    if ((pattern.find(text) !== null) !== answer) {throw new Error(source + " on " + text);}
+    if ((pattern.find(text) !== null) !== answer) {
+        throw new Error(source + " on " + text);
+    }
 }
 
 function capture(source: string, text: string, index: uint32, answer: string | null): void {
     const pattern = new RegExp(source, "");
     const hit = pattern.find(text);
-    if (hit === null) {throw new Error(source);}
+    if (hit === null) {
+        throw new Error(source);
+    }
     const result = hit.group(index);
-    if (answer === null ? result !== null : result === null || result !== answer) {throw new Error(source + " on " + text);}
+    if (answer === null ? result !== null : result === null || result !== answer) {
+        throw new Error(source + " on " + text);
+    }
 }
 
 function ordered(): void {
@@ -62,31 +68,57 @@ function scans(): void {
         let at = text.start();
         let count: uint32 = 0;
         for (const hit of matches) {
-            if (hit.start() !== at || hit.end() !== at || count >= 4) {throw new Error("empty scan");}
+            if (hit.start() !== at || hit.end() !== at || count >= 4) {
+                throw new Error("empty scan");
+            }
             at = at.next() ?? text.end();
             count += 1;
         }
-        if (count !== 4) {throw new Error("independent scan");}
+        if (count !== 4) {
+            throw new Error("independent scan");
+        }
     }
     const before = new RegExp("(?<=(?<left>A)).", "");
     const hit = before.find(text, text.start().next() ?? text.end());
-    if (hit === null || (hit.group("left") ?? "") !== "A" || (hit.group(0) ?? "") !== "😀") {throw new Error("context");}
+    if (hit === null || (hit.group("left") ?? "") !== "A" || (hit.group(0) ?? "") !== "😀") {
+        throw new Error("context");
+    }
     let failed = false;
-    try { hit.group("unknown"); } catch (e) { failed = e.message === "The pattern has no such group"; }
-    if (!failed) {throw new Error("unknown");}
+    try {
+        hit.group("unknown");
+    } catch (e) {
+        failed = e.message === "The pattern has no such group";
+    }
+    if (!failed) {
+        throw new Error("unknown");
+    }
 }
 
-function wrap(hit: Match): string { return "<" + (hit.group(0) ?? "") + ">"; }
+function wrap(hit: Match): string {
+    return "<" + (hit.group(0) ?? "") + ">";
+}
 
 function pieces(): void {
     const empty = new RegExp("(?:)", "");
     const a = new RegExp("(a)", "");
-    if ("aba".replace(a, "$1") !== "$1ba") {throw new Error("literal");}
-    if ("aba".replaceAll(a, wrap) !== "<a>b<a>") {throw new Error("callback");}
-    if ("😀".replaceAll(empty, "-") !== "-😀-") {throw new Error("empty");}
-    if ("aba".split(a).join(":") !== ":b:") {throw new Error("split");}
-    if ("😀b".split(empty).join(":") !== "😀:b") {throw new Error("empty split");}
-    if ("".split(empty).len() !== 0 || "".split(a).len() !== 1) {throw new Error("empty input");}
+    if ("aba".replace(a, "$1") !== "$1ba") {
+        throw new Error("literal");
+    }
+    if ("aba".replaceAll(a, wrap) !== "<a>b<a>") {
+        throw new Error("callback");
+    }
+    if ("😀".replaceAll(empty, "-") !== "-😀-") {
+        throw new Error("empty");
+    }
+    if ("aba".split(a).join(":") !== ":b:") {
+        throw new Error("split");
+    }
+    if ("😀b".split(empty).join(":") !== "😀:b") {
+        throw new Error("empty split");
+    }
+    if ("".split(empty).len() !== 0 || "".split(a).len() !== 1) {
+        throw new Error("empty input");
+    }
 }
 
 export function main(): void {

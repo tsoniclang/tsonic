@@ -6,15 +6,7 @@ import { Wake } from "common:tasks/completion";
 import { Completion } from "./completion";
 import { StreamCompletion, WritableSink } from "./contracts";
 import { WritableEndpoint } from "./endpoint";
-import {
-    appendWakes,
-    chooseError,
-    prematureCloseMessage,
-    wakeAll,
-    WaiterSet,
-    WaitTicket,
-    WriteQueue
-} from "./state";
+import { appendWakes, chooseError, prematureCloseMessage, wakeAll, WaiterSet, WaitTicket, WriteQueue } from "./state";
 
 class WriteState {
     queue: WriteQueue;
@@ -46,8 +38,12 @@ async function waitForTurn(state: Rc<Mutex<WriteState>>, ticket: WaitTicket): Ta
     while (true) {
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-            if (guard.value.queue.tickets.isFirst(id)) {return;}
+            if (guard.value.errorText !== null) {
+                throw new Error(guard.value.errorText.clone());
+            }
+            if (guard.value.queue.tickets.isFirst(id)) {
+                return;
+            }
         }
         await wake.wait();
     }
@@ -59,10 +55,16 @@ async function waitWriteEnded(state: Rc<Mutex<WriteState>>): Task<void> {
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-            if (!guard.value.writeEnded) {ticket = guard.value.writeWaiters.add();}
+            if (guard.value.errorText !== null) {
+                throw new Error(guard.value.errorText.clone());
+            }
+            if (!guard.value.writeEnded) {
+                ticket = guard.value.writeWaiters.add();
+            }
         }
-        if (ticket === null) {return;}
+        if (ticket === null) {
+            return;
+        }
         const pending = ticket.clone();
         try {
             await pending.wake.wait();
@@ -110,12 +112,19 @@ export class WritableCore implements WritableSink, StreamCompletion, Clone {
         try {
             await waitForTurn(state, pending);
             responsible = true;
-            if (data === null) {await endpoint.value.end();}
-            else {await endpoint.value.write(move(data));}
+            if (data === null) {
+                await endpoint.value.end();
+            } else {
+                await endpoint.value.write(move(data));
+            }
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-                if (ending) {guard.value.writeEnded = true;}
+                if (guard.value.errorText !== null) {
+                    throw new Error(guard.value.errorText.clone());
+                }
+                if (ending) {
+                    guard.value.writeEnded = true;
+                }
             }
             settled = true;
         } catch (error) {
@@ -140,11 +149,16 @@ export class WritableCore implements WritableSink, StreamCompletion, Clone {
                     appendWakes(wakes, move(others));
                 }
             }
-            if (failure !== null) {completion.fail(failure);}
-            else if (ending) {completion.completeWrite();}
+            if (failure !== null) {
+                completion.fail(failure);
+            } else if (ending) {
+                completion.completeWrite();
+            }
             wakeAll(move(wakes));
         }
-        if (failure !== null) {throw new Error(move(failure));}
+        if (failure !== null) {
+            throw new Error(move(failure));
+        }
     }
 
     close(): void {

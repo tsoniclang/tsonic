@@ -17,7 +17,22 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { tagged } from "../layout/union.js";
-import { kindInterface, kindCallable, kindShared, kindWeak, kindMutex, kindGuard, kindTask, kindSequence, kindAsyncSequence, kindMap, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
+import {
+    kindInterface,
+    kindCallable,
+    kindShared,
+    kindWeak,
+    kindMutex,
+    kindGuard,
+    kindTask,
+    kindSequence,
+    kindAsyncSequence,
+    kindMap,
+    kindSet,
+    kindArray,
+    kindList,
+    kindSlice,
+} from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // The shared rules establish the receiver, passing modes and result
@@ -27,14 +42,25 @@ function payloads(program: Program, providers: Providers, classes: Links): Refus
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const row = program.external(providers.externals.at(i));
         const role = row.rules.effects.runtime ?? "";
-        if (role !== "io.adopt" && role !== "io.file") {continue;}
+        if (role !== "io.adopt" && role !== "io.file") {
+            continue;
+        }
         const signature = row.signature;
         const type = role === "io.file" ? signature.result : program.input(program.at(signature.inputs, 0)).type;
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const id = layout === null ? null : layout.form.external;
         const link = id === null ? null : classes.find(id);
-        if (link === null || link.path !== "std::fs::File" || program.copies(type) || (file !== null && file.position !== type.position)) {
-            return new Refusal("RUST_LINK", "The endpoint payload must be the same owned std::fs::File", siteOf(program, row.origin));
+        if (
+            link === null ||
+            link.path !== "std::fs::File" ||
+            program.copies(type) ||
+            (file !== null && file.position !== type.position)
+        ) {
+            return new Refusal(
+                "RUST_LINK",
+                "The endpoint payload must be the same owned std::fs::File",
+                siteOf(program, row.origin),
+            );
         }
         file = type;
     }
@@ -51,7 +77,6 @@ export class OutputStructs {
     exposed: uint32;
     sequences: IdList<TypeRow>;
 
-
     constructor(program: Program, selection: Selection) {
         this.exposed = 0;
         this.sequences = new IdList<TypeRow>();
@@ -67,8 +92,11 @@ export class OutputStructs {
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
             const row = rowAt(selection.demand, i);
             const id = row.subject;
-            if (is<Id<DeliveryKey>>(id) && row.reason === "Delivery") {this.deliveries.append(id);}
-            else if (is<Id<TypeRow>>(id) && row.reason === "Type") {this.include(program, id);}
+            if (is<Id<DeliveryKey>>(id) && row.reason === "Delivery") {
+                this.deliveries.append(id);
+            } else if (is<Id<TypeRow>>(id) && row.reason === "Type") {
+                this.include(program, id);
+            }
         }
     }
 
@@ -82,7 +110,14 @@ export class OutputStructs {
         }
     }
 
-    resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>, selection: Selection, providers: Providers): Refusal | null {
+    resolve(
+        this: mut<OutputStructs>,
+        program: Program,
+        classes: Links,
+        fields: List<FieldName>,
+        selection: Selection,
+        providers: Providers,
+    ): Refusal | null {
         let endpoint = false;
         let lease = false;
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
@@ -95,33 +130,65 @@ export class OutputStructs {
             const role = layout.form.runtime;
             const link = classes.find(id);
             if (role !== null) {
-                if (link !== null) {return providers.classProblem(program, selection, this.types.at(i), "Runtime type already has a provider");}
-                if (role === "pointer.Pointer") {appendRow(this.native, "core::ptr::NonNull");}
-                else if (role === "thread.handle") {appendRow(this.native, "std::thread::JoinHandle");}
-                else if (role === "io.endpoint" && !endpoint) {
+                if (link !== null) {
+                    return providers.classProblem(
+                        program,
+                        selection,
+                        this.types.at(i),
+                        "Runtime type already has a provider",
+                    );
+                }
+                if (role === "pointer.Pointer") {
+                    appendRow(this.native, "core::ptr::NonNull");
+                } else if (role === "thread.handle") {
+                    appendRow(this.native, "std::thread::JoinHandle");
+                } else if (role === "io.endpoint" && !endpoint) {
                     endpoint = true;
                     appendRow(this.native, "IoEndpoint");
                 } else if (role === "io.lease" && !lease) {
                     lease = true;
                     appendRow(this.native, "IoPayload");
-                } else {return providers.classProblem(program, selection, this.types.at(i), concat("Duplicate or unavailable Rust runtime type ", role));}
+                } else {
+                    return providers.classProblem(
+                        program,
+                        selection,
+                        this.types.at(i),
+                        concat("Duplicate or unavailable Rust runtime type ", role),
+                    );
+                }
                 continue;
             }
             if (link === null) {
-                return providers.classProblem(program, selection, this.types.at(i), "Expected exactly one native type path for this class");
+                return providers.classProblem(
+                    program,
+                    selection,
+                    this.types.at(i),
+                    "Expected exactly one native type path for this class",
+                );
             }
             if (!validPath(link.path)) {
-                return new Refusal("RUST_LINK", "Invalid native type path for this class", siteOf(program, layout.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "Invalid native type path for this class",
+                    siteOf(program, layout.origin),
+                );
             }
             if (!members(program, layout, id, fields)) {
-                return providers.classProblem(program, selection, this.types.at(i), "Invalid native field name or repeated mapping");
+                return providers.classProblem(
+                    program,
+                    selection,
+                    this.types.at(i),
+                    "Invalid native field name or repeated mapping",
+                );
             }
             appendRow(this.native, link.path);
         }
         return payloads(program, providers, classes);
     }
 
-    path(i: uint32): string { return rowAt(this.native, i); }
+    path(i: uint32): string {
+        return rowAt(this.native, i);
+    }
 
     private expand(this: mut<OutputStructs>, program: Program): void {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
@@ -155,9 +222,13 @@ export class OutputStructs {
                 }
                 continue;
             }
-            if (layout !== null) {continue;}
+            if (layout !== null) {
+                continue;
+            }
             const fields = program.fieldsOf(type);
-            if (fields === null) {continue;}
+            if (fields === null) {
+                continue;
+            }
             for (let j: uint32 = 0; j < fields.count; j += 1) {
                 this.add(program, program.field(program.at(fields, j)).type);
             }
@@ -166,7 +237,9 @@ export class OutputStructs {
 
     private requirements(this: mut<OutputStructs>, program: Program, type: TypeId): void {
         const layout: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
-        if (layout === null) {return;}
+        if (layout === null) {
+            return;
+        }
         for (let i: uint32 = 0; i < layout.requirements.count; i += 1) {
             const signature = program.requirement(program.requirementAt(type, i)).signature;
             this.add(program, signature.result);
@@ -180,26 +253,51 @@ export class OutputStructs {
         let id = type;
         for (;;) {
             const arm = optionalPayload(program, id);
-            if (arm !== null) {id = arm;}
-            else if (program.types.kind(id).same(kindShared) || program.types.kind(id).same(kindWeak)
-                || program.types.kind(id).same(kindGuard) || program.types.kind(id).same(kindMutex)) {id = program.types.argument(id, 0);}
-            else if (program.types.kind(id).same(kindSequence) || program.types.kind(id).same(kindAsyncSequence)) {
+            if (arm !== null) {
+                id = arm;
+            } else if (
+                program.types.kind(id).same(kindShared) ||
+                program.types.kind(id).same(kindWeak) ||
+                program.types.kind(id).same(kindGuard) ||
+                program.types.kind(id).same(kindMutex)
+            ) {
+                id = program.types.argument(id, 0);
+            } else if (program.types.kind(id).same(kindSequence) || program.types.kind(id).same(kindAsyncSequence)) {
                 if (this.known.at(id.position) === 0) {
                     this.known.replace(id.position, 1);
                     this.sequences.append(id);
                 }
                 id = program.types.argument(id, 0);
-            } else if (program.types.kind(id).same(kindTask) || program.types.kind(id).same(kindSet)) {id = program.types.argument(id, 0);}
-            else if (program.types.kind(id).same(kindList) || program.types.kind(id).same(kindArray) || program.types.kind(id).same(kindSlice)) {id = program.types.argument(id, 0);}
-            else {break;}
+            } else if (program.types.kind(id).same(kindTask) || program.types.kind(id).same(kindSet)) {
+                id = program.types.argument(id, 0);
+            } else if (
+                program.types.kind(id).same(kindList) ||
+                program.types.kind(id).same(kindArray) ||
+                program.types.kind(id).same(kindSlice)
+            ) {
+                id = program.types.argument(id, 0);
+            } else {
+                break;
+            }
         }
         this.include(program, id);
     }
 
     private include(this: mut<OutputStructs>, program: Program, id: TypeId): void {
-        if (this.known.at(id.position) !== 0) {return;}
+        if (this.known.at(id.position) !== 0) {
+            return;
+        }
         this.known.replace(id.position, 1);
-        if (program.types.kind(id).same(kindInterface) || program.types.kind(id).same(kindCallable) || program.types.kind(id).same(kindMap) || tagged(program, id) || program.fieldsOf(id) !== null || program.classLayout(id) !== null) {this.types.append(id);}
+        if (
+            program.types.kind(id).same(kindInterface) ||
+            program.types.kind(id).same(kindCallable) ||
+            program.types.kind(id).same(kindMap) ||
+            tagged(program, id) ||
+            program.fieldsOf(id) !== null ||
+            program.classLayout(id) !== null
+        ) {
+            this.types.append(id);
+        }
     }
 }
 
@@ -211,24 +309,45 @@ function members(program: Program, layout: ClassLayout, id: string, fields: List
         let mapped = false;
         for (let j: uint32 = 0; j < rowCount(fields); j += 1) {
             const field = rowAt(fields, j);
-            if (field.owner !== id || field.source !== source) {continue;}
-            if (mapped) {return false;}
+            if (field.owner !== id || field.source !== source) {
+                continue;
+            }
+            if (mapped) {
+                return false;
+            }
             const type = program.field(program.at(layout.fields, i)).type;
             if (field.storage === "usize" || field.storage === "isize") {
                 const domain = program.types.kind(type).domain();
-                if (domain === null || !domain.same(field.storage === "usize" ? domainUInt64 : domainInt64)) {return false;}
+                if (domain === null || !domain.same(field.storage === "usize" ? domainUInt64 : domainInt64)) {
+                    return false;
+                }
             } else if (field.storage !== "direct") {
-                if (field.storage !== "raw-result" && field.storage !== "raw-constant") {return false;}
+                if (field.storage !== "raw-result" && field.storage !== "raw-constant") {
+                    return false;
+                }
                 const payload = optionalPayload(program, type);
-                if (payload === null || !pointerClass(program, payload)) {return false;}
+                if (payload === null || !pointerClass(program, payload)) {
+                    return false;
+                }
             }
             name = field.native;
             mapped = true;
         }
         const index = names.intern(name);
-        if (index === null || index !== i) {return false;}
-        if (!validPath(name) || findUnits(name, ":", 0) !== null || name === "_" ||
-            name === "self" || name === "Self" || name === "crate" || name === "super") {return false;}
+        if (index === null || index !== i) {
+            return false;
+        }
+        if (
+            !validPath(name) ||
+            findUnits(name, ":", 0) !== null ||
+            name === "_" ||
+            name === "self" ||
+            name === "Self" ||
+            name === "crate" ||
+            name === "super"
+        ) {
+            return false;
+        }
     }
     return true;
 }

@@ -2,9 +2,12 @@
 export function plainName(name: string): boolean {
     for (const character of name) {
         const code = character.code;
-        const letter = (code >= char("a").code && code <= char("z").code) || (code >= char("A").code && code <= char("Z").code);
+        const letter =
+            (code >= char("a").code && code <= char("z").code) || (code >= char("A").code && code <= char("Z").code);
         const digit = code >= char("0").code && code <= char("9").code;
-        if (!letter && !digit && !"-_.:/@".contains(string.fromCode(code) ?? " ")) {return false;}
+        if (!letter && !digit && !"-_.:/@".contains(string.fromCode(code) ?? " ")) {
+            return false;
+        }
     }
     return !name.isEmpty;
 }

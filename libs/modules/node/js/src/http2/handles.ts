@@ -1,14 +1,5 @@
-import {
-    ServerPlatform,
-    SessionPlatform,
-    StreamPlatform
-} from "./handles-host.js";
-export {
-    ServerHandle,
-    ServerPlatform,
-    SessionPlatform,
-    StreamPlatform
-} from "./handles-host.js";
+import { ServerPlatform, SessionPlatform, StreamPlatform } from "./handles-host.js";
+export { ServerHandle, ServerPlatform, SessionPlatform, StreamPlatform } from "./handles-host.js";
 import type { ListenerGroup } from "../events/transport";
 
 export function setServerTimeout(server: ServerPlatform, milliseconds: uint32): void {
@@ -19,9 +10,13 @@ export function setSessionTimeout(session: SessionPlatform, milliseconds: uint32
 }
 
 export function destroySession(session: SessionPlatform): void {
-    if (!session.destroyed()) {session.destroy();}
+    if (!session.destroyed()) {
+        session.destroy();
+    }
 }
 
 export function destroyStream(stream: StreamPlatform): void {
-    if (!stream.destroyed()) {stream.destroy();}
+    if (!stream.destroyed()) {
+        stream.destroy();
+    }
 }

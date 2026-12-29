@@ -42,19 +42,26 @@ test("JavaScript refuses the described marker at its alias and names the library
 });
 
 test("a case with a text added gives the same results", () => {
-    const step = Number(process.env.STEP ?? 9), first = Number(process.env.FIRST ?? 0);
-    return agrees(addedTo(compiler(api, emit)), called.filter(({ content }) => takes(content)).filter((_, at) => at % step === first));
+    const step = Number(process.env.STEP ?? 9),
+        first = Number(process.env.FIRST ?? 0);
+    return agrees(
+        addedTo(compiler(api, emit)),
+        called.filter(({ content }) => takes(content)).filter((_, at) => at % step === first),
+    );
 });
 
 function output(program, positions) {
     const options = api.createOptions(false);
     const choices = api.createChoices();
-    for (const position of positions) {api.selectEntry(choices, position);}
+    for (const position of positions) {
+        api.selectEntry(choices, position);
+    }
     const { request, issue } = api.prepareJavaScript(program, choices);
     if (issue !== null) {
         // The extra export check can ask for no entries or for different overloads of one name.
-        if (issue.reason === "NoLibraryEntry") {assert.equal(positions.length, 0);}
-        else {
+        if (issue.reason === "NoLibraryEntry") {
+            assert.equal(positions.length, 0);
+        } else {
             assert.equal(issue.reason, "Repeated");
             assert.ok(positions.length > 1);
             assert.equal(new Set(positions).size, positions.length);
@@ -78,7 +85,9 @@ test("only selected declarations supply markers, even when two aliases share a l
     const { program } = api.checkSource(build(api, projectOf({ source, library: true })));
     assert.ok(program);
     const entry = name => api.programEntries(program).findIndex(row => row.name === name);
-    const current = entry("current"), prior = entry("prior"), foreign = entry("foreign");
+    const current = entry("current"),
+        prior = entry("prior"),
+        foreign = entry("foreign");
     for (const positions of [[current], [prior], [prior, current], [current, prior]]) {
         const { diagnostic, project } = output(program, positions);
         assert.equal(diagnostic, null);
@@ -94,7 +103,10 @@ test("only selected declarations supply markers, even when two aliases share a l
 });
 
 const taskLosses = new Map([
-    ["failure/results/replaced-values:a-failing-instance-that-nobody-asks-for", ["unused", ["none", "start", "run"], 343, 334]],
+    [
+        "failure/results/replaced-values:a-failing-instance-that-nobody-asks-for",
+        ["unused", ["none", "start", "run"], 343, 334],
+    ],
     ["concurrency/waiting/sequences:closing-task-sequence-can-fail-1", ["f", ["pau", "main"], 153, 163]],
     ["ownership/control/departures:l17", ["run", ["observe"], 131, null]],
 ]);
@@ -114,15 +126,21 @@ for (const [name, [entry, others, start, related]] of taskLosses) {
             emit(program, positions) {
                 const entries = api.programEntries(program);
                 const names = positions.map(i => entries[i].name);
-                assert.deepEqual(names.filter(n => n !== entry), others);
+                assert.deepEqual(
+                    names.filter(n => n !== entry),
+                    others,
+                );
                 assert.equal(names.length, others.length + 1);
                 for (const i of positions) {
                     const single = output(program, [i]);
-                    if (entries[i].name === entry) {loss(single);}
-                    else {
+                    if (entries[i].name === entry) {
+                        loss(single);
+                    } else {
                         assert.equal(single.diagnostic, null);
                         assert.ok(single.project.files.length > 0);
-                        for (const file of single.project.files) {parsed(file.text);}
+                        for (const file of single.project.files) {
+                            parsed(file.text);
+                        }
                     }
                 }
                 return output(program, positions);
@@ -141,8 +159,12 @@ test("the other accepted cases have parseable output for every exported function
         emit: output,
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",
         check({ project, diagnostic }) {
-            if (diagnostic !== null) {return diagnostic.message;}
-            for (const file of project.files) {parsed(file.text);}
+            if (diagnostic !== null) {
+                return diagnostic.message;
+            }
+            for (const file of project.files) {
+                parsed(file.text);
+            }
             return null;
         },
     });

@@ -5,7 +5,10 @@ import { random, run } from "../../support/source.mjs";
 test("a temporary is written where it is used, and a returned value in the return", async () => {
     const { text, api } = await run("export function add(a:int32,b:int32):int32 { return checked(a+b); }");
     assert.equal(api.add(2, 3), 5);
-    assert.throws(() => api.add(2147483647, 1), error => error instanceof Error && error.name === "Error" && error.category === "Overflow");
+    assert.throws(
+        () => api.add(2147483647, 1),
+        error => error instanceof Error && error.name === "Error" && error.category === "Overflow",
+    );
     assert.doesNotMatch(text, /let /);
 });
 
@@ -50,7 +53,8 @@ test("a copy is independent if the original can change", async () => {
         type Line = { from:Pixel, to:Pixel };
         export function clone(line:Line):Line { return copy(line); }
     `);
-    const old = { from: { red: 1 }, to: { red: 2 } }, next = api.clone(old);
+    const old = { from: { red: 1 }, to: { red: 2 } },
+        next = api.clone(old);
     assert.deepEqual(next, old);
     next.from.red = 9;
     assert.equal(old.from.red, 1);
@@ -65,25 +69,62 @@ test("the test of an arm fits the form of the union", async () => {
         export function none(v:Pixel|null):boolean { return v === null; }
     `);
     const cases = [
-        ["number", [[3, true], ["a", false], [null, false]]],
-        ["object", [[{ red: 1 }, true], [null, false], ["a", false]]],
-        ["there", [[{ red: 1 }, true], [null, false]]],
-        ["none", [[{ red: 1 }, false], [null, true]]],
+        [
+            "number",
+            [
+                [3, true],
+                ["a", false],
+                [null, false],
+            ],
+        ],
+        [
+            "object",
+            [
+                [{ red: 1 }, true],
+                [null, false],
+                ["a", false],
+            ],
+        ],
+        [
+            "there",
+            [
+                [{ red: 1 }, true],
+                [null, false],
+            ],
+        ],
+        [
+            "none",
+            [
+                [{ red: 1 }, false],
+                [null, true],
+            ],
+        ],
     ];
-    for (const [name, samples] of cases) {for (const [value, wanted] of samples) {assert.equal(api[name](value), wanted, name);}}
+    for (const [name, samples] of cases) {
+        for (const [value, wanted] of samples) {
+            assert.equal(api[name](value), wanted, name);
+        }
+    }
 });
 
 // Each expression has a source spelling and an independent operation on the interpreter's locals.
-function local(name) { return { text: name, value: slots => slots[name] }; }
+function local(name) {
+    return { text: name, value: slots => slots[name] };
+}
 
 function operand({ pick, locals }) {
-    if (pick(4)) {return local(locals[pick(locals.length)]);}
+    if (pick(4)) {
+        return local(locals[pick(locals.length)]);
+    }
     const n = pick(9);
     return { text: String(n), value: () => n };
 }
 
 function condition(state) {
-    const a = operand(state), b = operand(state), less = state.pick(2), negate = !state.pick(3);
+    const a = operand(state),
+        b = operand(state),
+        less = state.pick(2),
+        negate = !state.pick(3);
     return {
         text: (negate ? "!" : "") + "(" + a.text + (less ? " < " : " === ") + b.text + ")",
         value: slots => negate !== (less ? a.value(slots) < b.value(slots) : a.value(slots) === b.value(slots)),
@@ -92,22 +133,30 @@ function condition(state) {
 
 function expression(state, depth) {
     const { pick, locals } = state;
-    if (!depth || !pick(4)) {return local(locals[pick(locals.length)]);}
+    if (!depth || !pick(4)) {
+        return local(locals[pick(locals.length)]);
+    }
     if (!pick(5)) {
-        const test = condition(state), yes = expression(state, depth - 1), no = expression(state, depth - 1);
+        const test = condition(state),
+            yes = expression(state, depth - 1),
+            no = expression(state, depth - 1);
         return {
             text: "(" + test.text + " ? " + yes.text + " : " + no.text + ")",
             value: slots => (test.value(slots) ? yes : no).value(slots),
         };
     }
-    const a = expression(state, depth - 1), b = pick(2) ? expression(state, depth - 1) : operand(state);
+    const a = expression(state, depth - 1),
+        b = pick(2) ? expression(state, depth - 1) : operand(state);
     const op = pick(3);
     return {
         text: "checked(" + a.text + ["+", "-", "*"][op] + b.text + ")",
         value(slots) {
-            const x = BigInt(a.value(slots)), y = BigInt(b.value(slots));
+            const x = BigInt(a.value(slots)),
+                y = BigInt(b.value(slots));
             const exact = op === 0 ? x + y : op === 1 ? x - y : x * y;
-            if (exact !== BigInt.asIntN(32, exact)) {throw new RangeError(["Add", "Subtract", "Multiply"][op]);}
+            if (exact !== BigInt.asIntN(32, exact)) {
+                throw new RangeError(["Add", "Subtract", "Multiply"][op]);
+            }
             return Number(exact);
         },
     };
@@ -117,10 +166,14 @@ function store(state, create = false) {
     const { pick, locals } = state;
     const slot = create ? "v" + state.serial++ : locals[pick(locals.length)];
     const from = expression(state, 3);
-    if (create) {locals.push(slot);}
+    if (create) {
+        locals.push(slot);
+    }
     return {
         text: (create ? "let " + slot + ":int32" : slot) + " = " + from.text + ";",
-        run(slots) { slots[slot] = from.value(slots); },
+        run(slots) {
+            slots[slot] = from.value(slots);
+        },
     };
 }
 
@@ -136,32 +189,58 @@ function leave(state, kind, mark) {
 function statement(state, depth, loops) {
     const { pick } = state;
     const kind = pick(depth ? 7 : 3);
-    if (kind < 3) {return store(state, kind === 2);}
-    if (kind >= 5) {return repeat(state, depth, loops);}
-    const test = condition(state), last = pick(4), mark = loops[pick(loops.length)];
+    if (kind < 3) {
+        return store(state, kind === 2);
+    }
+    if (kind >= 5) {
+        return repeat(state, depth, loops);
+    }
+    const test = condition(state),
+        last = pick(4),
+        mark = loops[pick(loops.length)];
     const yes = block(state, depth - 1, loops);
     const exit = last < 2 ? leave(state, last, mark) : null;
     const no = pick(2) ? block(state, depth - 1, loops) : null;
     return {
         text: "if (" + test.text + ") {" + yes.text + (exit?.text ?? "") + "}" + (no ? " else {" + no.text + "}" : ""),
-        run: slots => test.value(slots) ? yes.run(slots) ?? exit?.run(slots) : no?.run(slots),
+        run: slots => (test.value(slots) ? (yes.run(slots) ?? exit?.run(slots)) : no?.run(slots)),
     };
 }
 
 function repeat(state, depth, loops) {
-    const i = "i" + state.serial++, mark = "loop" + i, limit = state.pick(4);
+    const i = "i" + state.serial++,
+        mark = "loop" + i,
+        limit = state.pick(4);
     const body = block(state, depth - 1, [...loops, mark]);
     const step = !state.pick(3) ? store(state) : null;
     // The extra step runs on continue and before the last test as well.
     return {
-        text: mark + ": for(let " + i + ":int32=0;;" + i + " = checked(" + i + "+1)) {" +
+        text:
+            mark +
+            ": for(let " +
+            i +
+            ":int32=0;;" +
+            i +
+            " = checked(" +
+            i +
+            "+1)) {" +
             (step ? "if (" + i + " !== 0) {" + step.text + "}" : "") +
-            "if (" + i + " >= " + limit + ") break;" + body.text + "}",
+            "if (" +
+            i +
+            " >= " +
+            limit +
+            ") break;" +
+            body.text +
+            "}",
         run(slots) {
             for (let round = 0; round < limit; round++) {
                 const result = body.run(slots);
-                if (result && result.mark !== mark) {return result;}
-                if (result?.jump === "break") {return;}
+                if (result && result.mark !== mark) {
+                    return result;
+                }
+                if (result?.jump === "break") {
+                    return;
+                }
                 step?.run(slots);
             }
         },
@@ -177,7 +256,9 @@ function block(state, depth, loops) {
         run(slots) {
             for (const step of steps) {
                 const result = step.run(slots);
-                if (result) {return result;}
+                if (result) {
+                    return result;
+                }
             }
         },
     };
@@ -186,9 +267,16 @@ function block(state, depth, loops) {
 function randomBody(seed) {
     const source = random(seed);
     const state = { serial: 0, locals: ["x", "y"], pick: count => source.next().value % count };
-    const body = block(state, 3, []), end = leave(state, 0);
+    const body = block(state, 3, []),
+        end = leave(state, 0);
     return {
-        text: "export function run" + seed + "(a:int32,b:int32):int32 {let x:int32 = a;let y:int32 = b;" + body.text + end.text + "}",
+        text:
+            "export function run" +
+            seed +
+            "(a:int32,b:int32):int32 {let x:int32 = a;let y:int32 = b;" +
+            body.text +
+            end.text +
+            "}",
         interpret(x, y) {
             const slots = { x, y };
             return (body.run(slots) ?? end.run(slots)).value;
@@ -197,35 +285,57 @@ function randomBody(seed) {
 }
 
 function outcome(action) {
-    try { return String(action()); } catch (error) {
-        if (error instanceof RangeError) {return "fault " + error.message;}
-        if (error instanceof Error && error.name === "Error" && error.category === "Overflow") {return "fault " + error.operation;}
+    try {
+        return String(action());
+    } catch (error) {
+        if (error instanceof RangeError) {
+            return "fault " + error.message;
+        }
+        if (error instanceof Error && error.name === "Error" && error.category === "Overflow") {
+            return "fault " + error.operation;
+        }
         throw error;
     }
 }
 
 test("random bodies do what an interpreter of their operations does", async () => {
     const bodies = Array.from({ length: 400 }, (_, i) => [i + 1, randomBody(i + 1)]);
-    const { api } = await run(bodies.map(([, body]) => body.text).join("\n")), results = new Map();
-    for (const [seed, body] of bodies) {for (const inputs of [[0, 0], [1, 2], [-3, 5], [70000, 70000], [2147483647, -2147483648]]) {
-        const wanted = outcome(() => body.interpret(...inputs));
-        assert.equal(outcome(() => api["run" + seed](...inputs)), wanted, "seed " + seed + " with " + inputs);
-        const kind = wanted.startsWith("fault") ? "fault" : "value";
-        results.set(kind, (results.get(kind) ?? 0) + 1);
-    }}
+    const { api } = await run(bodies.map(([, body]) => body.text).join("\n")),
+        results = new Map();
+    for (const [seed, body] of bodies) {
+        for (const inputs of [
+            [0, 0],
+            [1, 2],
+            [-3, 5],
+            [70000, 70000],
+            [2147483647, -2147483648],
+        ]) {
+            const wanted = outcome(() => body.interpret(...inputs));
+            assert.equal(
+                outcome(() => api["run" + seed](...inputs)),
+                wanted,
+                "seed " + seed + " with " + inputs,
+            );
+            const kind = wanted.startsWith("fault") ? "fault" : "value";
+            results.set(kind, (results.get(kind) ?? 0) + 1);
+        }
+    }
     assert.ok(results.get("fault") > 100 && results.get("value") > 100, JSON.stringify([...results]));
 });
 
 test("an ignored map lookup still evaluates the key and a whole slice keeps the original range", async () => {
-    const { api, locate } = await run(`
+    const { api, locate } = await run(
+        `
         export declare function key():int32;
         export function probe(items:Map<int32,int32>):void { items.get(key()); }
         export function whole(input:Slice<int32>):borrow<Slice<int32>,input> { return input; }
         export function part(input:Slice<int32>):borrow<Slice<int32>,input> { return input.slice(0); }
-    `, {
-        rules: { key: { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] } },
-        provided: "export let calls = 0; export function key() { return ++calls; }",
-    });
+    `,
+        {
+            rules: { key: { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] } },
+            provided: "export let calls = 0; export function key() { return ++calls; }",
+        },
+    );
     const values = new Map([[1, 7]]);
     api.probe(values);
     api.probe(values);

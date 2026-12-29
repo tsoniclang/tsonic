@@ -8,19 +8,35 @@ import { ServerHandle } from "../../src/net/handles-host.js";
 import { guardConnections } from "../../src/net/host.js";
 import { guardServer as guardH2, connectNode } from "../../src/http2/server-host.js";
 import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session-host.js";
+import { additionalHeaders, respond, streamId, onStreamResponse } from "../../src/http2/channel-host.js";
 import {
-    additionalHeaders, respond, streamId, onStreamResponse
-} from "../../src/http2/channel-host.js";
-import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
-    closeSocket } from "../../src/dgram/platform-host.js";
+    bindNative as bindDatagram,
+    onMessageNative,
+    disconnectNative,
+    peerFields,
+    boundFields,
+    closeSocket,
+} from "../../src/dgram/platform-host.js";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2/server-host.js";
 import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/session-host.js";
-import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
-    writeSocketString } from "../../src/net/host.js";
+import {
+    closeServer,
+    listenServer,
+    connectSocketPathNode,
+    endSocket,
+    finishedSocket,
+    onSocketDrain,
+    waitConnect,
+    waitListening,
+    writeSocketString,
+} from "../../src/net/host.js";
 import { onStreamTimeout, onStreamError } from "../../src/http2/channel-host.js";
 
 for (const scheme of ["https", "wss", "HTTPS"]) {
-    assert.throws(() => connectNode(scheme + "://localhost:1", null, null), /^Error: ERR_TLS_UNAVAILABLE: TLS is not part of the library$/);
+    assert.throws(
+        () => connectNode(scheme + "://localhost:1", null, null),
+        /^Error: ERR_TLS_UNAVAILABLE: TLS is not part of the library$/,
+    );
 }
 assert.throws(() => connectNode("ftp://localhost", null, null), /^Error: ERR_INVALID_PROTOCOL:/);
 assert.throws(() => connectNode("invalid", null, null), /^Error: ERR_INVALID_URL:/);
@@ -133,8 +149,11 @@ for (const error of [null, failure]) {
 for (const operation of [waitConnect, endSocket, writeSocketString]) {
     const target = new Socket();
     target.on("error", () => {});
-    if (operation === waitConnect) {connectSocketPathNode(target, "./absent-test-listener.sock");}
-    else {target.cork();}
+    if (operation === waitConnect) {
+        connectSocketPathNode(target, "./absent-test-listener.sock");
+    } else {
+        target.cork();
+    }
     const result = operation(target, "held");
     target.destroy(failure);
     target.emit("close");
@@ -216,8 +235,12 @@ for (const create of [createServer, createHttpServer, createH2Server]) {
     await Promise.all([closeSession(session), closeSession(session)]);
     assert(session.destroyed);
     assert.deepEqual(remoteSettings(session), {
-        headerTableSize: null, enablePush: null, maxConcurrentStreams: null,
-        initialWindowSize: null, maxFrameSize: null, maxHeaderListSize: null
+        headerTableSize: null,
+        enablePush: null,
+        maxConcurrentStreams: null,
+        initialWindowSize: null,
+        maxFrameSize: null,
+        maxHeaderListSize: null,
     });
     await closeSession(session);
     await assert.rejects(waitConnectSession(session), premature);
@@ -256,8 +279,10 @@ for (const create of [createServer, createHttpServer, createH2Server]) {
         target.once("stream", stream => {
             respond(stream, [":status", "set-cookie"], [["200"], ["a=1", "b=2"]], false, null);
             assert.throws(() => respond(stream, [], [], true, null), /^Error: ERR_HTTP2_HEADERS_SENT:/);
-            assert.throws(() => additionalHeaders(stream, [":status"], [["103"]]),
-                /^Error: ERR_HTTP2_HEADERS_AFTER_RESPOND:/);
+            assert.throws(
+                () => additionalHeaders(stream, [":status"], [["103"]]),
+                /^Error: ERR_HTTP2_HEADERS_AFTER_RESPOND:/,
+            );
             stream.end();
         });
         const client = session.request({ ":path": "/" });
@@ -270,7 +295,9 @@ for (const create of [createServer, createHttpServer, createH2Server]) {
         unsubscribe();
         assert.deepEqual(cookies, ["a=1", "b=2"]);
         let reason;
-        const stop = onSessionGoaway(session, (code, last, data) => { reason = [code, last, data]; });
+        const stop = onSessionGoaway(session, (code, last, data) => {
+            reason = [code, last, data];
+        });
         const bytes = Buffer.from([5, 6]);
         session.emit("goaway", 0, 3, bytes);
         bytes.fill(0);

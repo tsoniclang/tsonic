@@ -5,7 +5,9 @@ import { lengthSymbol } from "./prefix";
 function ranked(frequencies: Slice<uint32>): uint32[] {
     let order: uint32[] = [];
     for (let i: uint32 = 0; i < frequencies.len(); i += 1) {
-        if (frequencies[i] === 0) {continue;}
+        if (frequencies[i] === 0) {
+            continue;
+        }
         let at = order.len();
         order.push(i);
         while (at !== 0 && frequencies[order[at - 1]] < frequencies[i]) {
@@ -14,13 +16,17 @@ function ranked(frequencies: Slice<uint32>): uint32[] {
         }
         order[at] = i;
     }
-    if (order.len() === 0) {order.push(0);}
+    if (order.len() === 0) {
+        order.push(0);
+    }
     return move(order);
 }
 
 function width(count: uint32): uint32 {
     let result: uint32 = 0;
-    while (power(result) < count) {result += 1;}
+    while (power(result) < count) {
+        result += 1;
+    }
     return result;
 }
 
@@ -43,7 +49,9 @@ export class Alphabet {
         let low: uint32 = 0;
         let high = short * 2;
         for (let i: uint32 = 0; i < widths.len(); i += 1) {
-            if (widths[i] === 0) {continue;}
+            if (widths[i] === 0) {
+                continue;
+            }
             if (widths[i] === longest) {
                 values[i] = high;
                 high += 1;
@@ -71,10 +79,15 @@ export class Alphabet {
             } else if (this.widths[symbol] === 0) {
                 out.put(0, 2);
             } else {
-                if (this.widths[symbol] === 1) {out.put(7, 4);}
-                else {out.put(3, 3);}
+                if (this.widths[symbol] === 1) {
+                    out.put(7, 4);
+                } else {
+                    out.put(3, 3);
+                }
                 left -= 1;
-                if (left === 0) {break;}
+                if (left === 0) {
+                    break;
+                }
             }
         }
     }
@@ -84,18 +97,28 @@ export class Alphabet {
             out.put(1, 2);
             out.put(this.order.len() - 1, 2);
             const bits = width(this.widths.len());
-            for (const symbol of this.order) {out.put(symbol, bits);}
-            if (this.order.len() === 4) {out.put(0, 1);}
+            for (const symbol of this.order) {
+                out.put(symbol, bits);
+            }
+            if (this.order.len() === 4) {
+                out.put(0, 1);
+            }
             return;
         }
         out.put(0, 2);
         let size = this.widths.len();
-        while (this.widths[size - 1] === 0) {size -= 1;}
+        while (this.widths[size - 1] === 0) {
+            size -= 1;
+        }
         let histogram: uint32[] = [];
         histogram.resize(18, 0);
-        for (let i: uint32 = 0; i < size; i += 1) {histogram[this.widths[i]] += 1;}
+        for (let i: uint32 = 0; i < size; i += 1) {
+            histogram[this.widths[i]] += 1;
+        }
         const code = new Alphabet(histogram);
         code.lengths(out);
-        for (let i: uint32 = 0; i < size; i += 1) {code.write(out, this.widths[i]);}
+        for (let i: uint32 = 0; i < size; i += 1) {
+            code.write(out, this.widths[i]);
+        }
     }
 }

@@ -1,11 +1,21 @@
 import { URL, URLSearchParams } from "js:url";
 import {
-    HttpUrlOptions, LegacyUrl, domainToASCII, domainToUnicode, fileURLToPath, format, parse,
-    pathToFileURL, resolve, urlToHttpOptions
+    HttpUrlOptions,
+    LegacyUrl,
+    domainToASCII,
+    domainToUnicode,
+    fileURLToPath,
+    format,
+    parse,
+    pathToFileURL,
+    resolve,
+    urlToHttpOptions,
 } from "node:url";
 
 export function main(): void {
-    if (domainToUnicode(domainToASCII("example.org")) !== "example.org") {throw new Error("domain");}
+    if (domainToUnicode(domainToASCII("example.org")) !== "example.org") {
+        throw new Error("domain");
+    }
 }
 
 // The checker validates these calls without executing host operations.
@@ -25,7 +35,7 @@ function checkHttpUrlOptionsConstruction(
     hostname: string,
     port: string,
     path: string,
-    auth: string | null
+    auth: string | null,
 ): void {
     new HttpUrlOptions(protocol, hostname, port, path, auth);
 }
@@ -57,16 +67,32 @@ function checkLegacyUrlConstruction(
     query: URLSearchParams | null,
     pathname: string | null,
     path: string | null,
-    href: string | null
+    href: string | null,
 ): void {
     new LegacyUrl(protocol, slashes, auth, host, port, hostname, hash, search, query, pathname, path, href);
 }
 
-function checkDomainToASCII(domain: string): void { domainToASCII(domain); }
-function checkDomainToUnicode(domain: string): void { domainToUnicode(domain); }
-function checkFileURLToPath(url: URL): void { fileURLToPath(url); }
-function checkFormat(url: LegacyUrl): void { format(url); }
-function checkParse(input: string): void { parse(input); }
-function checkPathToFileURL(path: string): void { pathToFileURL(path); }
-function checkResolve(from: string, to: string): void { resolve(from, to); }
-function checkUrlToHttpOptions(url: URL): void { urlToHttpOptions(url); }
+function checkDomainToASCII(domain: string): void {
+    domainToASCII(domain);
+}
+function checkDomainToUnicode(domain: string): void {
+    domainToUnicode(domain);
+}
+function checkFileURLToPath(url: URL): void {
+    fileURLToPath(url);
+}
+function checkFormat(url: LegacyUrl): void {
+    format(url);
+}
+function checkParse(input: string): void {
+    parse(input);
+}
+function checkPathToFileURL(path: string): void {
+    pathToFileURL(path);
+}
+function checkResolve(from: string, to: string): void {
+    resolve(from, to);
+}
+function checkUrlToHttpOptions(url: URL): void {
+    urlToHttpOptions(url);
+}

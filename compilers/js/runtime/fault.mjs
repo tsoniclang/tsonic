@@ -6,17 +6,36 @@ export function installFailure(factory, tags) {
 }
 
 const codes = {
-    ENOENT: "NotFound", ENOTDIR: "NotDirectory", EACCES: "PermissionDenied", EPERM: "PermissionDenied",
-    EEXIST: "AlreadyExists", EISDIR: "IsDirectory", ENOTEMPTY: "DirectoryNotEmpty", EINVAL: "InvalidInput",
-    EROFS: "ReadOnlyFilesystem", EXDEV: "CrossesDevices", ELOOP: "TooManyLinks", EBUSY: "Busy",
-    ENAMETOOLONG: "NameTooLong", ENOSPC: "NoSpace", EMFILE: "TooManyOpenFiles", ENFILE: "SystemFileLimit",
-    ENOBUFS: "NoBuffers", ENOMEM: "OutOfMemory", EAFNOSUPPORT: "FamilyUnsupported",
-    EADDRNOTAVAIL: "AddressUnavailable", ECONNREFUSED: "ConnectionRefused", EAGAIN: "WouldBlock",
-    EWOULDBLOCK: "WouldBlock", EPIPE: "BrokenPipe"
+    ENOENT: "NotFound",
+    ENOTDIR: "NotDirectory",
+    EACCES: "PermissionDenied",
+    EPERM: "PermissionDenied",
+    EEXIST: "AlreadyExists",
+    EISDIR: "IsDirectory",
+    ENOTEMPTY: "DirectoryNotEmpty",
+    EINVAL: "InvalidInput",
+    EROFS: "ReadOnlyFilesystem",
+    EXDEV: "CrossesDevices",
+    ELOOP: "TooManyLinks",
+    EBUSY: "Busy",
+    ENAMETOOLONG: "NameTooLong",
+    ENOSPC: "NoSpace",
+    EMFILE: "TooManyOpenFiles",
+    ENFILE: "SystemFileLimit",
+    ENOBUFS: "NoBuffers",
+    ENOMEM: "OutOfMemory",
+    EAFNOSUPPORT: "FamilyUnsupported",
+    EADDRNOTAVAIL: "AddressUnavailable",
+    ECONNREFUSED: "ConnectionRefused",
+    EAGAIN: "WouldBlock",
+    EWOULDBLOCK: "WouldBlock",
+    EPIPE: "BrokenPipe",
 };
 
 function detail(code) {
-    if (code === null || kinds === undefined) {return null;}
+    if (code === null || kinds === undefined) {
+        return null;
+    }
     const name = Object.hasOwn(codes, code) ? codes[code] : "Other";
     const tag = kinds[name] ?? kinds.Other;
     return tag === undefined ? null : { kind: { tag, value: {} }, nativeCode: code };
@@ -30,7 +49,9 @@ export function failureDetail(error) {
 
 export function claimFailure(base, key) {
     const report = base[key].report;
-    if (report.offered) {return false;}
+    if (report.offered) {
+        return false;
+    }
     report.offered = true;
     return true;
 }
@@ -39,7 +60,9 @@ export function claimFailure(base, key) {
 export const Failure = class Error extends globalThis.Error {
     constructor(text, place = "", options, code = null) {
         super(text, options);
-        if (makeReport !== undefined) {this.report = makeReport(text, place, detail(code));}
+        if (makeReport !== undefined) {
+            this.report = makeReport(text, place, detail(code));
+        }
     }
 };
 
@@ -57,26 +80,46 @@ function fault(category, text, operation, site, start, end) {
     throw error;
 }
 
-export function divisor(operation, site, start, end) { fault("ZeroDivisor", "Division by zero", operation, site, start, end); }
-export function overflow(operation, site, start, end) { fault("Overflow", "The result does not fit the type", operation, site, start, end); }
-export function shift(operation, site, start, end) { fault("ShiftRange", "The shift count is out of range", operation, site, start, end); }
-export function conversion(operation, site, start, end) { fault("ConversionRange", "The value does not fit the type", operation, site, start, end); }
-export function bounds(operation, site, start, end) { fault("Bounds", "The index is out of range", operation, site, start, end); }
-export function order(operation, site, start, end) { fault("Order", "The end is before the start", operation, site, start, end); }
+export function divisor(operation, site, start, end) {
+    fault("ZeroDivisor", "Division by zero", operation, site, start, end);
+}
+export function overflow(operation, site, start, end) {
+    fault("Overflow", "The result does not fit the type", operation, site, start, end);
+}
+export function shift(operation, site, start, end) {
+    fault("ShiftRange", "The shift count is out of range", operation, site, start, end);
+}
+export function conversion(operation, site, start, end) {
+    fault("ConversionRange", "The value does not fit the type", operation, site, start, end);
+}
+export function bounds(operation, site, start, end) {
+    fault("Bounds", "The index is out of range", operation, site, start, end);
+}
+export function order(operation, site, start, end) {
+    fault("Order", "The end is before the start", operation, site, start, end);
+}
 // A copy of a member that has none. The compiler has excluded it, so this is a mistake in the output.
-export function uncopied() { throw new Error("Internal error: this member of a union has no copy"); }
+export function uncopied() {
+    throw new Error("Internal error: this member of a union has no copy");
+}
 
 export function code8(code, ...site) {
-    if (code > 0x7f) {conversion(...site);}
+    if (code > 0x7f) {
+        conversion(...site);
+    }
     return code;
 }
 
 export function code16(code, ...site) {
-    if (code > 0xffff) {conversion(...site);}
+    if (code > 0xffff) {
+        conversion(...site);
+    }
     return code;
 }
 
 export function character(code, ...site) {
-    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {conversion(...site);}
+    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        conversion(...site);
+    }
     return code;
 }

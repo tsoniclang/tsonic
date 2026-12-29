@@ -9,14 +9,40 @@ import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { checkProject } from "./project/check.js";
 import { itemMember, itemType, itemWhole } from "./source/items.js";
-import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, SettingsSpan, SlashInput, StatementInput } from "./project/input-data.js";
+import {
+    AmbientInput,
+    DescribedInput,
+    ItemInput,
+    OmissionInput,
+    OmittedRow,
+    ReferenceInput,
+    Refusal,
+    SettingsSpan,
+    SlashInput,
+    StatementInput,
+} from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, Requires, requiresNamed, Statement, type Subject,
-    subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
+import {
+    AllowedNumber,
+    AllowedText,
+    AllowedTruth,
+    callTimeNamed,
+    type Fact,
+    factNamed,
+    Requires,
+    requiresNamed,
+    Statement,
+    type Subject,
+    subjectInput,
+    subjectNamed,
+    subjectWhole,
+    threadNamed,
+    writesNamed,
+} from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { DriverInput, libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
 
@@ -29,7 +55,13 @@ export function nativeEnding(project: mut<SourceProject>, extension: string): vo
     project.input.nativeEnding(extension);
 }
 
-export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void {
+export function limitSource(
+    project: mut<SourceProject>,
+    modules: uint32,
+    bytes: uint32,
+    nodes: uint32,
+    diagnostics: uint32,
+): void {
     project.input.limit().source = new SourceLimits(modules, bytes, nodes, diagnostics);
 }
 
@@ -42,7 +74,12 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 }
 
 // The bytes must not change before the project is checked.
-export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
+export function addModule(
+    project: mut<SourceProject>,
+    instance: string,
+    module: string,
+    bytes: owned<InputBytes>,
+): void {
     project.input.module(new ModuleKey(instance, module, 0), move(bytes), false);
 }
 
@@ -68,32 +105,67 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
 }
 
 // Driver inputs do not add user-visible entries.
-export function addDriver(project: mut<SourceProject>, slot: string, instance: string, module: string, exported: string): void {
+export function addDriver(
+    project: mut<SourceProject>,
+    slot: string,
+    instance: string,
+    module: string,
+    exported: string,
+): void {
     project.input.driver(new DriverInput(slot, new ModuleKey(instance, module, 0), exported));
 }
 
-export function reservedLibraryReason(name: string): string | null { return libraryReservation(name); }
+export function reservedLibraryReason(name: string): string | null {
+    return libraryReservation(name);
+}
 
 // In the package `owner` the specifier means this module.
-export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
+export function mapModule(
+    project: mut<SourceProject>,
+    owner: string,
+    specifier: string,
+    instance: string,
+    module: string,
+): void {
     project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module, 0)));
 }
 
-export function settingsSpan(start: uint32, end: uint32): SettingsSpan { return new SettingsSpan(start, end); }
+export function settingsSpan(start: uint32, end: uint32): SettingsSpan {
+    return new SettingsSpan(start, end);
+}
 
-export function useSlash(project: mut<SourceProject>, instance: string, specifier: string, exported: string, path: string,
-    moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void {
+export function useSlash(
+    project: mut<SourceProject>,
+    instance: string,
+    specifier: string,
+    exported: string,
+    path: string,
+    moduleSpan: SettingsSpan,
+    nameSpan: SettingsSpan,
+): void {
     project.input.slash(new SlashInput(new ModuleKey(instance, path, 0), specifier, exported, moduleSpan, nameSpan));
 }
 
 // The presence of an explicit list distinguishes no imports from the package default.
-export function beginAutoImports(project: mut<SourceProject>, instance: string, path: string, start: uint32, end: uint32): void {
+export function beginAutoImports(
+    project: mut<SourceProject>,
+    instance: string,
+    path: string,
+    start: uint32,
+    end: uint32,
+): void {
     project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), null, start, end));
 }
 
 // Every file of the package can use the exports of this module without an import. The place is in the settings of the package.
-export function useAmbient(project: mut<SourceProject>, instance: string, specifier: string, path: string, start: uint32,
-    end: uint32): void {
+export function useAmbient(
+    project: mut<SourceProject>,
+    instance: string,
+    specifier: string,
+    path: string,
+    start: uint32,
+    end: uint32,
+): void {
     project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), specifier, start, end));
 }
 
@@ -103,12 +175,18 @@ export function restrictModule(project: mut<SourceProject>, instance: string, mo
 }
 
 // The modules that are missing. The caller adds or refuses each of them and asks again.
-export function wantedModules(project: mut<SourceProject>): Wanted { return new Wanted(project.wanted()); }
+export function wantedModules(project: mut<SourceProject>): Wanted {
+    return new Wanted(project.wanted());
+}
 
-export function activeModules(project: mut<SourceProject>, linux: boolean): Wanted { return new Wanted(project.active(linux)); }
+export function activeModules(project: mut<SourceProject>, linux: boolean): Wanted {
+    return new Wanted(project.active(linux));
+}
 
 // Every name behind a point in the sources that were found so far.
-export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }
+export function spelledMembers(project: mut<SourceProject>): List<string> {
+    return project.spelled();
+}
 
 export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void {
     project.input.refuse(new Refusal(instance, path, false, null, false));
@@ -124,7 +202,13 @@ export function answerSeveral(project: mut<SourceProject>, instance: string, spe
 }
 
 // A module of a library. `native` is its name for messages, and `content` is the state of the library that was read.
-export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void {
+export function describeModule(
+    project: mut<SourceProject>,
+    instance: string,
+    module: string,
+    native: string,
+    content: string,
+): void {
     project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), native, content));
 }
 
@@ -153,7 +237,13 @@ export function referTo(project: mut<SourceProject>, name: string, id: string): 
 }
 
 // Import an exported type of a project source under a local name.
-export function referSource(project: mut<SourceProject>, name: string, instance: string, module: string, exported: string): void {
+export function referSource(
+    project: mut<SourceProject>,
+    name: string,
+    instance: string,
+    module: string,
+    exported: string,
+): void {
     let description = project.input.lastDescribed();
     appendRow(description.references, ReferenceInput.source(name, new ModuleKey(instance, module, 0), exported));
 }
@@ -164,8 +254,14 @@ export function passOn(project: mut<SourceProject>, name: string, id: string): v
     appendRow(module.references, ReferenceInput.declaration(name, id, true));
 }
 
-export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null,
-    reason: string): void {
+export function omitItem(
+    project: mut<SourceProject>,
+    id: string,
+    owner: string | null,
+    name: string,
+    count: uint32 | null,
+    reason: string,
+): void {
     let module = project.input.lastDescribed();
     appendRow(module.omissions, new OmissionInput(id, owner, name, count, reason));
 }
@@ -187,23 +283,49 @@ function stated(subject: Subject | null, position: uint32, fact: Fact | null): S
     return subject === null || fact === null ? null : new Statement(subject, position, fact);
 }
 
-export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void {
+export function stateFact(
+    project: mut<SourceProject>,
+    id: string,
+    subject: string,
+    position: uint32,
+    fact: string,
+    value: string,
+): void {
     state(project, id, fact, stated(subjectNamed(subject), position, factNamed(fact, value)));
 }
 
-export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string,
-    error: string): void {
+export function stateWrites(
+    project: mut<SourceProject>,
+    id: string,
+    subject: string,
+    position: uint32,
+    success: string,
+    error: string,
+): void {
     state(project, id, "writes", stated(subjectNamed(subject), position, writesNamed(success, error)));
 }
 
 // One row for each time at which a function that is passed can be called, or one that says that it is never called.
-export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, how: string): void {
+export function stateCalls(
+    project: mut<SourceProject>,
+    id: string,
+    subject: string,
+    position: uint32,
+    how: string,
+): void {
     state(project, id, "calls", stated(subjectNamed(subject), position, callTimeNamed(how)));
 }
 
-export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,
-    text: string | null): void {
-    const rule = condition === "required" && text === null ? new Requires(new Required()) : requiresNamed(condition, text);
+export function stateRequires(
+    project: mut<SourceProject>,
+    id: string,
+    subject: string,
+    position: uint32,
+    condition: string,
+    text: string | null,
+): void {
+    const rule =
+        condition === "required" && text === null ? new Requires(new Required()) : requiresNamed(condition, text);
     state(project, id, "requires", stated(subjectNamed(subject), position, rule));
 }
 
@@ -226,11 +348,21 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
 
 export function checkSource(project: mut<SourceProject>): Check {
     const outcome = checkProject(project);
-    if (is<Program>(outcome)) {return Check.accepted(move(outcome));}
-    if (is<InputIssue>(outcome)) {return Check.invalid(outcome);}
-    if (is<Diagnostics>(outcome)) {return Check.rejected(outcome);}
+    if (is<Program>(outcome)) {
+        return Check.accepted(move(outcome));
+    }
+    if (is<InputIssue>(outcome)) {
+        return Check.invalid(outcome);
+    }
+    if (is<Diagnostics>(outcome)) {
+        return Check.rejected(outcome);
+    }
     return Check.limited(outcome);
 }
 
-export function programModules(program: Program): List<ModuleRow> { return moduleRows(program); }
-export function programEntries(program: Program): List<EntryRow> { return entryRows(program); }
+export function programModules(program: Program): List<ModuleRow> {
+    return moduleRows(program);
+}
+export function programEntries(program: Program): List<EntryRow> {
+    return entryRows(program);
+}

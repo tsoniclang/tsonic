@@ -7,14 +7,36 @@ import { Edge, wayLeft } from "../../src/core/bodies/edge.js";
 import { LoopMark } from "../../src/core/storage/marks.js";
 import { OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
-import { Action, always, Caller, CallerError, FailedEnd, type FlagChange, Possible, Release, Route,
-    RunEnd, ScopeExit, Start } from "../../src/core/bodies/release.js";
+import {
+    Action,
+    always,
+    Caller,
+    CallerError,
+    FailedEnd,
+    type FlagChange,
+    Possible,
+    Release,
+    Route,
+    RunEnd,
+    ScopeExit,
+    Start,
+} from "../../src/core/bodies/release.js";
 import { Raising, Returning, Void } from "../../src/core/bodies/ways.js";
 import { Run } from "../../src/core/storage/run.js";
 import { SlotName } from "../../src/core/storage/slot.js";
 import { Facts, releaseFailureOnly, Verified } from "../../src/core/bodies/verified.js";
-import { after, afterLoop, control, Cursor, enterBody, enterStep, last, loopBody,
-    loopStep, propagate } from "../../src/core/bodies/walk.js";
+import {
+    after,
+    afterLoop,
+    control,
+    Cursor,
+    enterBody,
+    enterStep,
+    last,
+    loopBody,
+    loopStep,
+    propagate,
+} from "../../src/core/bodies/walk.js";
 import { is, move } from "../../src/platform/core.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
 import { ownedPassing, type TypeRow } from "../../src/types/rows/type-rows.js";
@@ -24,13 +46,15 @@ export function phases(): boolean {
     const mark = new Id<LoopMark>(0);
     const outer = new Id<LoopMark>(1);
     const loop = new Loop(mark, empty, empty);
-    return afterLoop(loop, loopBody, null).same(enterStep)
-        && afterLoop(loop, loopStep, null).same(enterBody)
-        && afterLoop(loop, loopBody, new ContinueExit(mark)).same(enterStep)
-        && afterLoop(loop, loopBody, new BreakExit(mark)).same(after)
-        && afterLoop(loop, loopBody, new BreakExit(outer)).same(propagate)
-        && afterLoop(loop, loopStep, new ContinueExit(outer)).same(propagate)
-        && afterLoop(loop, loopBody, new ReturnExit(null)).same(propagate);
+    return (
+        afterLoop(loop, loopBody, null).same(enterStep) &&
+        afterLoop(loop, loopStep, null).same(enterBody) &&
+        afterLoop(loop, loopBody, new ContinueExit(mark)).same(enterStep) &&
+        afterLoop(loop, loopBody, new BreakExit(mark)).same(after) &&
+        afterLoop(loop, loopBody, new BreakExit(outer)).same(propagate) &&
+        afterLoop(loop, loopStep, new ContinueExit(outer)).same(propagate) &&
+        afterLoop(loop, loopBody, new ReturnExit(null)).same(propagate)
+    );
 }
 
 export function order(): boolean {
@@ -54,12 +78,22 @@ export function order(): boolean {
     const second = cursor.next().current(body);
     const nested = last(body, child);
     const end = last(body, block);
-    return first !== null && first.same(loop) && second !== null && second.same(done)
-        && cursor.next().next().current(body) === null && last(body, empty) === null
-        && nested !== null && nested.same(jump) && end !== null && end.same(done)
-        && is<Loop>(control(body.rows.operations.at(first).operation))
-        && is<Leave>(control(body.rows.operations.at(second).operation))
-        && body.rows.places.at(place).type.same(type) && body.rows.pool.at(body.inputs, 0).same(input);
+    return (
+        first !== null &&
+        first.same(loop) &&
+        second !== null &&
+        second.same(done) &&
+        cursor.next().next().current(body) === null &&
+        last(body, empty) === null &&
+        nested !== null &&
+        nested.same(jump) &&
+        end !== null &&
+        end.same(done) &&
+        is<Loop>(control(body.rows.operations.at(first).operation)) &&
+        is<Leave>(control(body.rows.operations.at(second).operation)) &&
+        body.rows.places.at(place).type.same(type) &&
+        body.rows.pool.at(body.inputs, 0).same(input)
+    );
 }
 
 // The original return has one end. Its failure has already consumed that
@@ -79,7 +113,9 @@ export function releases(): boolean {
     let facts = new Facts(releaseFailureOnly);
     const failure = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
     const step = facts.releases.add(new Release(place, type, always, false));
-    const action = facts.actions.add(new Action(scope, new RunEnd(step), null, new Possible(failure), new Run<FlagChange>(0, 0)));
+    const action = facts.actions.add(
+        new Action(scope, new RunEnd(step), null, new Possible(failure), new Run<FlagChange>(0, 0)),
+    );
     const result = new Void();
     const normal = facts.routes.add(new Route(new Returning(result), action, new Caller(result)));
     const leave = facts.starts.add(new Start(new Edge(operation, wayLeft), null, null));
@@ -97,7 +133,15 @@ export function releases(): boolean {
     const lastExit = verified.exit(verified.at(verified.exits(failed), 0));
     const answer = verified.answer(failed);
     const onError = verified.action(action).failure;
-    return first !== null && first.same(action) && lastExit.start.same(failed) && lastExit.first === null && lastExit.after === null
-        && is<Possible>(answer) && is<Possible>(onError) && onError.route.same(answer.route)
-        && is<CallerError>(verified.route(answer.route).to);
+    return (
+        first !== null &&
+        first.same(action) &&
+        lastExit.start.same(failed) &&
+        lastExit.first === null &&
+        lastExit.after === null &&
+        is<Possible>(answer) &&
+        is<Possible>(onError) &&
+        onError.route.same(answer.route) &&
+        is<CallerError>(verified.route(answer.route).to)
+    );
 }

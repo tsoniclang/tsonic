@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/ownership/structure.tsonic.ts"); });
+before(async () => {
+    api = await compileClient("test/program/ownership/structure.tsonic.ts");
+});
 
 test("only a hook or a native mark activates the ticket and only the hook can fail", () => {
     assert.equal(api.ticketEnd(false), "inactive");

@@ -1,1 +1,3 @@
-export function average(left, right) { return (left + right) / 2; }
+export function average(left, right) {
+    return (left + right) / 2;
+}

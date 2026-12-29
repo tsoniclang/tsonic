@@ -29,9 +29,15 @@ function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId
     }
     const types = new Closed(program, layout);
     // A class that no value of the interface comes back to has its release as the step. It ignores the list.
-    const release = returns(types, row.seen, row.concrete) && layout.releasing.has(row.concrete) ? stepOf(link, row.concrete)
-        : releaser(link, program, layout, row.concrete);
-    fields.append(link.tree.fields.add(new FieldValue(layout.releasing.group(row.seen) === null ? releaseName : stepName, release)));
+    const release =
+        returns(types, row.seen, row.concrete) && layout.releasing.has(row.concrete)
+            ? stepOf(link, row.concrete)
+            : releaser(link, program, layout, row.concrete);
+    fields.append(
+        link.tree.fields.add(
+            new FieldValue(layout.releasing.group(row.seen) === null ? releaseName : stepName, release),
+        ),
+    );
     return object(link.tree, fields);
 }
 

@@ -60,7 +60,9 @@ test("an index that is computed for the loan gets a constant", async () => {
 });
 
 test("a copy that nobody changes uses the variable", async () => {
-    const { api, text } = await run("export function later(n: int32): () => int32 { return move((): int32 => n + 1); }");
+    const { api, text } = await run(
+        "export function later(n: int32): () => int32 { return move((): int32 => n + 1); }",
+    );
     assert.equal(api.later(4)(), 5);
     assert.doesNotMatch(text, /\[|\b(?:let|const) \S+ = n;/);
 });
@@ -94,7 +96,10 @@ test("every round of a loop has its own variable", async () => {
             for (let n: int32 = 0; n < 3; n += 1) all.add(move((): int32 => n + 1));
             return move(all);
         }`);
-    assert.deepEqual(api.rows().map(read => read()), [1, 2, 3]);
+    assert.deepEqual(
+        api.rows().map(read => read()),
+        [1, 2, 3],
+    );
 });
 
 test("a copy of an object that changes is another object, a moved one is the same", async () => {
@@ -191,7 +196,8 @@ test("a closure keeps the object of a variable that gets another one", async () 
             add(3);
             kept.p.red += 100;
         }`);
-    const first = { red: 1, blue: 0 }, second = { red: 1, blue: 0 };
+    const first = { red: 1, blue: 0 },
+        second = { red: 1, blue: 0 };
     api.change([first], 0, [second], 0);
     assert.deepEqual([first.red, second.red], [4, 101]);
 });
@@ -213,9 +219,16 @@ test("a closure in a closure keeps its place if the outer one goes on", async ()
             };
             outer();
         }`);
-    const given = { first: [1, 1], second: [1, 1] }, next = { first: [1, 1], second: [1, 1] };
+    const given = { first: [1, 1], second: [1, 1] },
+        next = { first: [1, 1], second: [1, 1] };
     api.change([given], 0, [next], 0);
-    assert.deepEqual([given, next], [{ first: [1, 11], second: [1, 1] }, { first: [1, 1], second: [0, 1] }]);
+    assert.deepEqual(
+        [given, next],
+        [
+            { first: [1, 11], second: [1, 1] },
+            { first: [1, 1], second: [0, 1] },
+        ],
+    );
 });
 
 test("a closure in a closure keeps an object if the index or the variable changes", async () => {
@@ -242,10 +255,15 @@ test("a closure in a closure keeps an object if the index or the variable change
             };
             outer();
         }`);
-    const one = () => ({ red: 1, blue: 0 }), pixels = [one(), one()];
+    const one = () => ({ red: 1, blue: 0 }),
+        pixels = [one(), one()];
     api.turn([pixels], 0);
-    assert.deepEqual(pixels.map(it => it.red), [0, 6]);
-    const from = one(), more = one();
+    assert.deepEqual(
+        pixels.map(it => it.red),
+        [0, 6],
+    );
+    const from = one(),
+        more = one();
     api.switchInput([from], 0, [more], 0);
     assert.deepEqual([from.red, more.red], [6, 101]);
 });
@@ -259,7 +277,10 @@ test("a closure uses an object that is only in a temporary", async () => {
             add(5);
         }`);
     const all = [];
-    api.change(() => { all.push({ red: 1, blue: 0 }); return all.at(-1); });
+    api.change(() => {
+        all.push({ red: 1, blue: 0 });
+        return all.at(-1);
+    });
     assert.deepEqual(all, [{ red: 11, blue: 0 }]);
 });
 
@@ -278,9 +299,16 @@ test("a closure can put another loan into its variable", async () => {
             };
             next();
         }`);
-    const first = { red: 0, blue: 0 }, second = { red: 0, blue: 0 };
+    const first = { red: 0, blue: 0 },
+        second = { red: 0, blue: 0 };
     api.change([first], 0, [second], 0);
-    assert.deepEqual([first, second], [{ red: 1, blue: 10 }, { red: 0, blue: 11 }]);
+    assert.deepEqual(
+        [first, second],
+        [
+            { red: 1, blue: 10 },
+            { red: 0, blue: 11 },
+        ],
+    );
 });
 
 test("a closure returns a loan with a key", async () => {

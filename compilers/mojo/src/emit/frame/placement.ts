@@ -36,15 +36,23 @@ export class Child implements ImplicitlyCopyable {
 export function childOf(link: Link, source: Source, id: OperationId, operation: Call): Child | null {
     const inside = source.layout.frames.inside(source.body, id);
     const stays = source.holdsInputs(id);
-    if (!inside && !stays) {return null;}
-    const body = frameBody(source.program, source.layout.bodies, operation);
-    if (body === null) {
-        if (inside) {throw new Error("A contained call must have a known frame");}
+    if (!inside && !stays) {
         return null;
     }
-    if (link.names.functions.mixed && link.layout.bodies.form(source.program, body).same(taskForm)) {return null;}
+    const body = frameBody(source.program, source.layout.bodies, operation);
+    if (body === null) {
+        if (inside) {
+            throw new Error("A contained call must have a known frame");
+        }
+        return null;
+    }
+    if (link.names.functions.mixed && link.layout.bodies.form(source.program, body).same(taskForm)) {
+        return null;
+    }
     const pending = link.names.frames.at(body).inputs !== null;
-    if (pending ? !stays : !inside) {return null;}
+    if (pending ? !stays : !inside) {
+        return null;
+    }
     const traversal = source.layout.frames.traversal(source.body, id, source.running);
     const request = pending && inside && (traversal === null || source.needsRequests(traversal));
     return new Child(body, pending, request);
@@ -52,13 +60,17 @@ export function childOf(link: Link, source: Source, id: OperationId, operation: 
 
 export function giveFrame(frame: mut<Frame>, source: Source, operation: Call, inputs: mut<IdList<Expression>>): void {
     const child = childOf(frame.link, source, frame.current, operation);
-    if (child === null) {return;}
+    if (child === null) {
+        return;
+    }
     const index = frame.link.names.frames.number(child.body, frame.link.gpu.host) - 1;
     const pending = child.pending;
     if (child.request) {
         const request = cellOf(frame, index, false, runtimeRequestcell);
         inputs.append(request);
-    } else if (pending) {inputs.append(frame.link.tree.expressions.add(absent));}
+    } else if (pending) {
+        inputs.append(frame.link.tree.expressions.add(absent));
+    }
     const cell = cellOf(frame, index, pending, runtimeFramecell);
     inputs.append(cell);
 }
@@ -88,9 +100,13 @@ function cellOf(frame: mut<Frame>, index: uint32, pending: boolean, kind: Runtim
 // result in the caller. Save the action itself, including its FailedEnd.
 export function crosses(frame: mut<Frame>, source: Source, step: Release, id: ActionId, failing: boolean): boolean {
     const delivery = frame.delivery;
-    if (delivery === null) {return false;}
+    if (delivery === null) {
+        return false;
+    }
     const root = source.place(step.place).root;
-    if (!is<Id<Slot>>(root) || !root.same(delivery.owner)) {return false;}
+    if (!is<Id<Slot>>(root) || !root.same(delivery.owner)) {
+        return false;
+    }
     const index = integer(frame.link.tree, id.position + 1);
     frame.statement(new Assign(delivery.route, index));
     appendRow(frame.stops, new Stop(id, failing));

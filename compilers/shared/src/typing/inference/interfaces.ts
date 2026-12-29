@@ -44,7 +44,9 @@ export class BoundFamily implements ImplicitlyCopyable {
         this.width = width;
     }
 
-    count(): uint32 { return this.width; }
+    count(): uint32 {
+        return this.width;
+    }
 
     at(rows: List<Requirement>, index: uint32): Receiver {
         return new Receiver(this.id, this.type, rowAt(rows, this.first + index));
@@ -62,26 +64,41 @@ export class RequiredOperator implements ImplicitlyCopyable {
 }
 
 // Keep the proving head even if two bounds project the same signature.
-export function requiredMembers(context: Context, receiver: Receiver, name: NodeId | RequiredOperator,
-    rows: mut<List<Requirement>>, reports: mut<Reports>): BoundFamily | null {
+export function requiredMembers(
+    context: Context,
+    receiver: Receiver,
+    name: NodeId | RequiredOperator,
+    rows: mut<List<Requirement>>,
+    reports: mut<Reports>,
+): BoundFamily | null {
     const type = receiver.type;
-    if (!context.headers.types().kind(type).same(kindVariable)) {return null;}
+    if (!context.headers.types().kind(type).same(kindVariable)) {
+        return null;
+    }
     const first = rowCount(rows);
     const count = context.headers.claimCount(type);
     const site = context.bindings.syntax().span(is<RequiredOperator>(name) ? name.node : name);
-    if (!reports.admitWork(chargeCandidate, count, site)) {return null;}
+    if (!reports.admitWork(chargeCandidate, count, site)) {
+        return null;
+    }
     for (let i: uint32 = 0; i < count; i += 1) {
         const bound = context.headers.claim(type, i);
         const owner = bound.environment.owner;
         const family = is<RequiredOperator>(name) ? context.bindings.operatorFamily(owner, name.key) : null;
         const member = is<RequiredOperator>(name) ? null : context.bindings.instanceMember(owner, name);
-        if (family === null && member === null) {continue;}
+        if (family === null && member === null) {
+            continue;
+        }
         const width: uint32 = family === null ? 1 : family.count();
         for (let j: uint32 = 0; j < width; j += 1) {
             const method = family === null ? member : context.bindings.overload(family, j);
-            if (method === null) {throw new Error("Missing bound member");}
+            if (method === null) {
+                throw new Error("Missing bound member");
+            }
             const signature = context.headers.requirement(bound.head, method);
-            if (signature === null) {throw new Error("Missing projected interface requirement");}
+            if (signature === null) {
+                throw new Error("Missing projected interface requirement");
+            }
             appendRow(rows, new Requirement(bound.head, method, signature));
         }
     }
@@ -91,7 +108,13 @@ export function requiredMembers(context: Context, receiver: Receiver, name: Node
 
 export function requiredHeader(context: Context, requirement: Requirement, header: CallableHeader): CallableHeader {
     const signature = requirement.signature;
-    return new CallableHeader(signature, header.receiver, context.headers.types().resultType(signature), null, header.suspension);
+    return new CallableHeader(
+        signature,
+        header.receiver,
+        context.headers.types().resultType(signature),
+        null,
+        header.suspension,
+    );
 }
 
 // The interface that a destination shows, and what proves it.
@@ -113,18 +136,30 @@ function concrete(context: Context, type: TypeId): boolean {
 
 // The only interface of the destination that the type fits. Null if the destination has the type itself.
 function interfaceOf(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): Fit | null {
-    if (!concrete(context, from)) {return null;}
+    if (!concrete(context, from)) {
+        return null;
+    }
     const union = context.headers.types().kind(to).same(kindUnion);
     const count: uint32 = union ? context.headers.types().alternativeCount(to) : 1;
     let found: Fit | null = null;
     for (let i: uint32 = 0; i < count; i += 1) {
         const arm = union ? context.headers.types().alternative(to, i) : to;
-        if (arm.same(from)) {return null;}
-        if (!context.headers.types().kind(arm).same(kindInterface)) {continue;}
+        if (arm.same(from)) {
+            return null;
+        }
+        if (!context.headers.types().kind(arm).same(kindInterface)) {
+            continue;
+        }
         const head = context.headers.shows(from, arm, site, reports);
-        if (reports.stopped()) {return null;}
-        if (head === null) {continue;}
-        if (found !== null) {return null;}
+        if (reports.stopped()) {
+            return null;
+        }
+        if (head === null) {
+            continue;
+        }
+        if (found !== null) {
+            return null;
+        }
         found = new Fit(arm, head);
     }
     return found;
@@ -135,38 +170,71 @@ export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: 
 }
 
 // The value as this destination holds it. A value that is not converted keeps its row.
-export function shown(context: mut<Context>, rows: mut<TypedRows>, grant: Grant, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+export function shown(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    grant: Grant,
+    id: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId {
     const value: TypedExpression = rows.expressions.at(id);
-    if (is<Faulty>(value.meaning)) {return id;}
+    if (is<Faulty>(value.meaning)) {
+        return id;
+    }
     const site = context.bindings.syntax().span(value.node);
     const reference = value.meaning;
-    if (is<FunctionReference>(reference) && context.headers.types().baseType(grant.type).same(value.type)
-        && !grant.type.same(value.type)) {return rows.expression(value.node, grant.type, reference);}
+    if (
+        is<FunctionReference>(reference) &&
+        context.headers.types().baseType(grant.type).same(value.type) &&
+        !grant.type.same(value.type)
+    ) {
+        return rows.expression(value.node, grant.type, reference);
+    }
     const fit = interfaceOf(context, grant.type, value.type, site, reports);
-    if (fit === null) {return viewed(context, rows, grant, id, reports);}
+    if (fit === null) {
+        return viewed(context, rows, grant, id, reports);
+    }
     const contract = context.headers.types().at(fit.seen).contract;
     if (contract !== null) {
         const syntax = context.bindings.syntax();
-        if ((contract.sends && !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, sendable), reports))
-            || (contract.shares && !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, shareable), reports))) {
-            if (!reports.stopped()) {reports.report(Finding.plain(issueSEND01, site, null));}
+        if (
+            (contract.sends &&
+                !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, sendable), reports)) ||
+            (contract.shares &&
+                !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, shareable), reports))
+        ) {
+            if (!reports.stopped()) {
+                reports.report(Finding.plain(issueSEND01, site, null));
+            }
             return id;
         }
     }
     const result = rows.expression(value.node, fit.seen, new Shown(id, fit.head));
-    if (rows.fails(id)) {rows.fail(result);}
+    if (rows.fails(id)) {
+        rows.fail(result);
+    }
     return result;
 }
 
 // The same for a place that can have a loan for change. Only storage of exactly its type can be changed as this type.
-export function held(context: mut<Context>, rows: mut<TypedRows>, grant: Grant, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+export function held(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    grant: Grant,
+    id: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId {
     return grant.mode.mutable() ? viewed(context, rows, grant, id, reports) : shown(context, rows, grant, id, reports);
 }
 
 // Whether an argument of a class says nothing about the parameter.
 export function silent(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
-    if (!concrete(context, from)) {return false;}
+    if (!concrete(context, from)) {
+        return false;
+    }
     const types = context.headers.types();
-    if (types.kind(to).same(kindInterface)) {return true;}
+    if (types.kind(to).same(kindInterface)) {
+        return true;
+    }
     return types.kind(to).same(kindUnion) && converts(context, to, from, site, reports);
 }

@@ -3,7 +3,7 @@ export type Consumer = "csharp" | "mojo";
 
 export interface Resource {
     readonly retire: string;
-    readonly closed: { readonly kind: string, readonly code: string, readonly message: string };
+    readonly closed: { readonly kind: string; readonly code: string; readonly message: string };
 }
 
 export interface Settings {
@@ -39,4 +39,8 @@ export type CommandPackage = (destination: string, projection: string) => Promis
 export function stageCommand(commandPackage: CommandPackage, destination: string): Promise<void>;
 export function prepareLibrary(producer: string, destination: string, settings: Settings): Prepared;
 export function stageSystem(handle: Prepared, messages: string): Product;
-export function packLibrary(handle: Prepared, messages: string, otherSystems?: Partial<Record<System, string>>): Product;
+export function packLibrary(
+    handle: Prepared,
+    messages: string,
+    otherSystems?: Partial<Record<System, string>>,
+): Product;

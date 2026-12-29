@@ -7,38 +7,58 @@ import { targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
 
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
-const [{ build, outcomeOf }, { projectOf, readCases, readFileOfCases }] = await Promise.all(["current.mjs", "read.mjs"].map(load));
+const [{ build, outcomeOf }, { projectOf, readCases, readFileOfCases }] = await Promise.all(
+    ["current.mjs", "read.mjs"].map(load),
+);
 
 // Cases whose answers require Mojo's immediate cleanup of a waiting task or sequence.
 export async function localCases() {
     const folder = new URL("../programs/cases/", import.meta.url);
     const files = (await readdir(folder, { recursive: true })).filter(path => path.endsWith(".json")).sort();
-    return (await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/"))))).flat();
+    return (
+        await Promise.all(files.map(path => readFileOfCases(folder, path.slice(0, -5).replaceAll("\\", "/"))))
+    ).flat();
 }
 
 // Links with invented names for the functions and classes without a body.
 function linkAll(options, program) {
-    const used = linkBoundary(program, options), linked = new Set(used);
+    const used = linkBoundary(program, options),
+        linked = new Set(used);
     for (const { id, fails, declaringClass, constructs, name, inputs } of api.externals(program)) {
-        if (linked.has(id)) {continue;}
+        if (linked.has(id)) {
+            continue;
+        }
         linked.add(id);
-        if (id === turn) { linkTurn(options); continue; }
+        if (id === turn) {
+            linkTurn(options);
+            continue;
+        }
         api.linkFunction(options, id, "native", declaringClass ?? "", constructs ? "__init__" : name);
         api.linkNeeds(options, fails, false, "");
         for (const [index, input] of inputs.entries()) {
-            if (input.type === "DeviceCallback") {api.linkCallback(options, index, "native", "DeviceCallback");}
+            if (input.type === "DeviceCallback") {
+                api.linkCallback(options, index, "native", "DeviceCallback");
+            }
         }
     }
-    for (const { id, name } of api.externalClasses(program)) {if (!used.has(id)) {api.linkClass(options, id, "native", name);}}
+    for (const { id, name } of api.externalClasses(program)) {
+        if (!used.has(id)) {
+            api.linkClass(options, id, "native", name);
+        }
+    }
     return used;
 }
 
 function emitted(program, positions) {
     const options = api.createOptions();
-    for (const position of positions) {api.selectEntry(options, position);}
+    for (const position of positions) {
+        api.selectEntry(options, position);
+    }
     const used = linkAll(options, program);
     const { project, diagnostic } = api.emitMojo(program, options);
-    if (diagnostic !== null) {return { diagnostic };}
+    if (diagnostic !== null) {
+        return { diagnostic };
+    }
     return { project: { ...project, files: boundaryFiles(project.files, used) }, diagnostic };
 }
 
@@ -50,8 +70,13 @@ export function signatureOutcome(source) {
 // its own.
 export function projectsOf(content) {
     const source = targetFiles(projectOf(content));
-    const result = api.checkSource(build(api, source)), { program } = result;
-    if (program === null) {throw new Error("The case is refused: " + JSON.stringify(outcomeOf(api, result).refused.map(row => [row.code, row.reason])));}
+    const result = api.checkSource(build(api, source)),
+        { program } = result;
+    if (program === null) {
+        throw new Error(
+            "The case is refused: " + JSON.stringify(outcomeOf(api, result).refused.map(row => [row.code, row.reason])),
+        );
+    }
     // An application has its main. A library with no entries must refuse an empty selection.
     const entries = api.programEntries(program);
     const rounds = content.library ? entryGroups(entries, content.accepted) : [[]];
@@ -60,7 +85,9 @@ export function projectsOf(content) {
     }
     const projects = rounds.map(positions => {
         const { project, diagnostic } = emitted(program, positions);
-        if (diagnostic !== null) {throw new Error(diagnostic.code + " " + diagnostic.message);}
+        if (diagnostic !== null) {
+            throw new Error(diagnostic.code + " " + diagnostic.message);
+        }
         return project;
     });
     const outside = [...api.externals(program), ...api.externalClasses(program)];
@@ -75,13 +102,22 @@ export function projectsOf(content) {
 
 // Hold every export of an uncovered selection. Stand-in links allow emission only.
 export async function* emittedCases(start = "") {
-    for (const { name, content } of [...await readCases(), ...await localCases()]) {
-        if (content.accepted === undefined || !name.startsWith(start)) {continue;}
+    for (const { name, content } of [...(await readCases()), ...(await localCases())]) {
+        if (content.accepted === undefined || !name.startsWith(start)) {
+            continue;
+        }
         try {
             const { projects, hold, linked } = projectsOf({ ...content, name });
             yield { name, projects, hold, linked, called: content.calls !== undefined };
         } catch (error) {
-            yield { name, failed: error.stack.split("\n").slice(0, 4).map(line => line.trim()).join(" < ") };
+            yield {
+                name,
+                failed: error.stack
+                    .split("\n")
+                    .slice(0, 4)
+                    .map(line => line.trim())
+                    .join(" < "),
+            };
         }
     }
 }

@@ -1,7 +1,11 @@
 import { utcText } from "common:date";
 import {
-    nativeLocalInstant, nativeNow, nativeLocalOffset, nativeToString, nativeToDateString,
-    nativeToTimeString
+    nativeLocalInstant,
+    nativeNow,
+    nativeLocalOffset,
+    nativeToString,
+    nativeToDateString,
+    nativeToTimeString,
 } from "common:date/zone";
 // Owns the Date API: range checks, construction, accessors, and ISO conversion.
 import { inRange } from "common:date/range";
@@ -20,7 +24,9 @@ function localDayOf(milliseconds: int64): int32 {
 
 function fromLocal(parts: int32[7]): int64 {
     const result = nativeLocalInstant(wallMilliseconds(parts));
-    if (!inRange(result)) {throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");}
+    if (!inRange(result)) {
+        throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
+    }
     return result;
 }
 
@@ -63,7 +69,15 @@ export class Date {
         this.milliseconds = fromLocal(parts);
     }
 
-    constructor(year: int32, month: int32, day: int32, hours: int32, minutes: int32, seconds: int32, milliseconds: int32) {
+    constructor(
+        year: int32,
+        month: int32,
+        day: int32,
+        hours: int32,
+        minutes: int32,
+        seconds: int32,
+        milliseconds: int32,
+    ) {
         const parts: int32[7] = [year, month, day, hours, minutes, seconds, milliseconds];
         this.milliseconds = fromLocal(parts);
     }
@@ -83,9 +97,11 @@ export class Date {
         hours: int32,
         minutes: int32,
         seconds: int32,
-        milliseconds: int32
+        milliseconds: int32,
     ): int64 | null {
-        if (month < 0 || month > 11) {return null;}
+        if (month < 0 || month > 11) {
+            return null;
+        }
         return millisecondsOf({ year, month: month + 1, day, hours, minutes, seconds, milliseconds });
     }
 

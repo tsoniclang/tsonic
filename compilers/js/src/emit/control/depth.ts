@@ -19,7 +19,9 @@ export function alternative(code: Verified, block: Block): uint32 {
     while (end !== 0) {
         end -= 1;
         const id = code.body.operation(block, end);
-        if (code.reached(id)) {return is<Choose>(code.body.row(id).operation) ? end : block.count;}
+        if (code.reached(id)) {
+            return is<Choose>(code.body.row(id).operation) ? end : block.count;
+        }
     }
     return block.count;
 }
@@ -51,20 +53,32 @@ export function tooDeep(program: Program, bodies: BodyList, instance: InstanceId
         for (let position: uint32 = 0; position < level.block.count; position += 1) {
             const row = code.body.row(code.body.operation(level.block, position));
             const operation = row.operation;
-            if (is<ClosureBuild>(operation) && program.kernels.deviceOnly(bodies.closure(operation.body))) {continue;}
+            if (is<ClosureBuild>(operation) && program.kernels.deviceOnly(bodies.closure(operation.body))) {
+                continue;
+            }
             const depth = position === level.continuation ? level.depth - 1 : level.depth;
             if (is<Choose>(operation)) {
-                if (depth === deepest) {return row.origin;}
+                if (depth === deepest) {
+                    return row.origin;
+                }
                 appendRow(open, new Level(level.body, operation.yes, depth + 1, operation.yes.count));
                 appendRow(open, new Level(level.body, operation.no, depth + 1, alternative(code, operation.no)));
                 continue;
             }
             const inside: List<Block> = blocksOf(operation);
             const closes = is<ClosureBuild>(operation);
-            if (rowCount(inside) === 0 && !closes) {continue;}
-            if (depth === deepest) {return row.origin;}
-            for (let next: uint32 = 0; next < rowCount(inside); next += 1) {appendRow(open, new Level(level.body, rowAt(inside, next), depth + 1, 0xffff_ffff));}
-            if (!is<ClosureBuild>(operation)) {continue;}
+            if (rowCount(inside) === 0 && !closes) {
+                continue;
+            }
+            if (depth === deepest) {
+                return row.origin;
+            }
+            for (let next: uint32 = 0; next < rowCount(inside); next += 1) {
+                appendRow(open, new Level(level.body, rowAt(inside, next), depth + 1, 0xffff_ffff));
+            }
+            if (!is<ClosureBuild>(operation)) {
+                continue;
+            }
             const body = bodies.closure(operation.body);
             appendRow(open, new Level(body, bodies.code(program, body).body.root, depth + 1, 0xffff_ffff));
         }

@@ -10,9 +10,15 @@ import { applyOption } from "./options";
 import { Endpoint, adopt, socket } from "../io";
 
 function familyOf(family: int32): AddressFamily {
-    if (family === 4) {return AddressFamily.InterNetwork;}
-    if (family === 6) {return AddressFamily.InterNetworkV6;}
-    if (family === 0) {return AddressFamily.Unix;}
+    if (family === 4) {
+        return AddressFamily.InterNetwork;
+    }
+    if (family === 6) {
+        return AddressFamily.InterNetworkV6;
+    }
+    if (family === 0) {
+        return AddressFamily.Unix;
+    }
     throw new Error("EAFNOSUPPORT: Unsupported address family");
 }
 
@@ -28,8 +34,7 @@ function publish(value: Socket): Endpoint {
 
 export function open(family: int32, datagram: boolean): Endpoint {
     const kind = datagram ? SocketType.Dgram : SocketType.Stream;
-    const protocol = family === 0 ? ProtocolType.Unspecified :
-        (datagram ? ProtocolType.Udp : ProtocolType.Tcp);
+    const protocol = family === 0 ? ProtocolType.Unspecified : datagram ? ProtocolType.Udp : ProtocolType.Tcp;
     return publish(new Socket(familyOf(family), kind, protocol));
 }
 
@@ -53,21 +58,28 @@ export function finishConnect(port: Endpoint): void {
     const lease = port.acquire();
     const value = socket(lease).GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error);
     const code = Convert.ToInt32(value);
-    if (code !== 0) {SocketCalls.ThrowSocketError(code);}
+    if (code !== 0) {
+        SocketCalls.ThrowSocketError(code);
+    }
 }
 
 export function datagramPeer(port: Endpoint, address: Address | null): void {
     const lease = port.acquire();
     const value = socket(lease);
-    if (address === null) {value.Disconnect(true);}
-    else {value.Connect(endpoint(address));}
+    if (address === null) {
+        value.Disconnect(true);
+    } else {
+        value.Connect(endpoint(address));
+    }
 }
 
 export function name(port: Endpoint, peer: boolean): Address {
     const lease = port.acquire();
     const value = socket(lease);
     const selected = peer ? value.RemoteEndPoint() : value.LocalEndPoint();
-    if (selected === null) {throw new Error("ENOTCONN: Socket address unavailable");}
+    if (selected === null) {
+        throw new Error("ENOTCONN: Socket address unavailable");
+    }
     return addressOf(selected);
 }
 
@@ -108,8 +120,12 @@ export function send(port: Endpoint, data: Slice<uint8>, destination: Address | 
     const value = socket(lease);
     const flags = SocketFlags.None;
     // Both calls synchronously read the slice without retaining it.
-    const sent = destination === null ? unsafe(() => value.Send(data, flags)) :
-        unsafe(() => value.SendTo(data, flags, endpoint(destination)));
-    if (uint32(sent) !== data.len()) {throw new Error("EMSGSIZE: Incomplete datagram send");}
+    const sent =
+        destination === null
+            ? unsafe(() => value.Send(data, flags))
+            : unsafe(() => value.SendTo(data, flags, endpoint(destination)));
+    if (uint32(sent) !== data.len()) {
+        throw new Error("EMSGSIZE: Incomplete datagram send");
+    }
     return true;
 }

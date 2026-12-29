@@ -18,17 +18,27 @@ export class FieldNames {
         this.modes = createList<PassingMode>();
     }
 
-    append(this: mut<FieldNames>, name: string): void { this.field(name, ownedPassing); }
+    append(this: mut<FieldNames>, name: string): void {
+        this.field(name, ownedPassing);
+    }
 
     field(this: mut<FieldNames>, name: string, mode: PassingMode): void {
         appendRow(this.rows, name);
         appendRow(this.modes, mode);
     }
 
-    access(position: uint32): PassingMode { return rowAt(this.modes, position); }
-    count(): uint32 { return rowCount(this.rows); }
-    at(position: uint32): borrow<string, this> { return rowAt(this.rows, position); }
-    compare(left: uint32, right: uint32): int32 { return compareScalars(this.at(left), this.at(right)); }
+    access(position: uint32): PassingMode {
+        return rowAt(this.modes, position);
+    }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+    at(position: uint32): borrow<string, this> {
+        return rowAt(this.rows, position);
+    }
+    compare(left: uint32, right: uint32): int32 {
+        return compareScalars(this.at(left), this.at(right));
+    }
 }
 
 // The fields of a record in the order in which somebody has written them.
@@ -50,8 +60,12 @@ export class RecordFields {
         this.types.append(type);
     }
 
-    count(): uint32 { return this.names.count(); }
-    type(position: uint32): TypeId { return this.types.at(position); }
+    count(): uint32 {
+        return this.names.count();
+    }
+    type(position: uint32): TypeId {
+        return this.types.at(position);
+    }
 }
 
 // The sets of names of all record types. The position of a field is that of its name among the names of its set.
@@ -81,13 +95,19 @@ export class Records {
     // `order` sorts the fields by their names.
     names(this: mut<Records>, fields: FieldNames, order: OrderedPositions): RecordNames {
         const count = order.count();
-        if (count === 0) {throw new Error("A record needs a field");}
+        if (count === 0) {
+            throw new Error("A record needs a field");
+        }
         const start = this.slots.count();
         let set: uint32 = 0;
         for (let position: uint32 = 0; position < count; position += 1) {
             const text = this.texts.intern(fields.at(order.at(position)));
-            if (text === null) {throw new Error("Too many names of fields");}
-            if (position !== 0 && this.slots.at(start + position - 1) === text) {throw new Error("A record has a name twice");}
+            if (text === null) {
+                throw new Error("Too many names of fields");
+            }
+            if (position !== 0 && this.slots.at(start + position - 1) === text) {
+                throw new Error("A record has a name twice");
+            }
             this.slots.append(text);
             const next = this.runs.count() + 1;
             const access = fields.access(order.at(position));
@@ -110,15 +130,21 @@ export class Records {
         return names;
     }
 
-    owner(row: uint32): borrow<RecordNames, this> { return rowAt(this.sets, row); }
+    owner(row: uint32): borrow<RecordNames, this> {
+        return rowAt(this.sets, row);
+    }
 
     access(names: RecordNames, position: uint32): PassingMode {
-        if (position >= names.count) {invalidRange("Invalid field of a record");}
+        if (position >= names.count) {
+            invalidRange("Invalid field of a record");
+        }
         return rowAt(this.modes, names.start + position);
     }
 
     name(names: RecordNames, position: uint32): string {
-        if (position >= names.count) {invalidRange("Invalid field of a record");}
+        if (position >= names.count) {
+            invalidRange("Invalid field of a record");
+        }
         return this.texts.key(this.slots.at(names.start + position));
     }
 

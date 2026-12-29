@@ -13,15 +13,12 @@ import {
     nativeWebSocketOnOpen,
     nativeWebSocketRemove,
     nativeWebSocketSendBytes,
-    nativeWebSocketSendText
+    nativeWebSocketSendText,
 } from "./websocket/host.js";
 // Owns WebSocket and its typed connection snapshots over the platform global.
 import { reportError } from "./subscriptions/report";
 import { EventSubscription, SubscriptionHandle, closedSubscriptionHandle } from "./subscriptions/handle";
-import type {
-    NativeWebSocket,
-    NativeWebSocketListener
-} from "./websocket/handles";
+import type { NativeWebSocket, NativeWebSocketListener } from "./websocket/handles";
 
 function nativeWebSocketReadyState(socket: NativeWebSocket): uint8 {
     return uint8From(socket.readyState());
@@ -34,9 +31,15 @@ function nativeWebSocketCloseWithCode(socket: NativeWebSocket, code: int32, reas
     socket.close(float64(code), reason);
 }
 
-function nativeWebSocketOnClose(socket: NativeWebSocket, listener: owned<(code: int32, reason: string, wasClean: boolean) => void>): NativeWebSocketListener {
+function nativeWebSocketOnClose(
+    socket: NativeWebSocket,
+    listener: owned<(code: int32, reason: string, wasClean: boolean) => void>,
+): NativeWebSocketListener {
     const stored = move(listener);
-    return jsNativeWebSocketOnClose(socket, move((code, reason, wasClean) => stored(int32From(code), reason, wasClean)));
+    return jsNativeWebSocketOnClose(
+        socket,
+        move((code, reason, wasClean) => stored(int32From(code), reason, wasClean)),
+    );
 }
 
 export class WebSocketMessage {
@@ -85,9 +88,7 @@ class SubscriptionState {
 }
 
 function createSubscriptionState(): Rc<Mutex<SubscriptionState>> {
-    return new Rc<Mutex<SubscriptionState>>(
-        new Mutex<SubscriptionState>(new SubscriptionState())
-    );
+    return new Rc<Mutex<SubscriptionState>>(new Mutex<SubscriptionState>(new SubscriptionState()));
 }
 
 function allocateId(state: Rc<Mutex<SubscriptionState>>): uint32 {
@@ -100,11 +101,7 @@ function allocateId(state: Rc<Mutex<SubscriptionState>>): uint32 {
     return id;
 }
 
-function addEntry(
-    state: Rc<Mutex<SubscriptionState>>,
-    id: uint32,
-    handle: SubscriptionHandle
-): void {
+function addEntry(state: Rc<Mutex<SubscriptionState>>, id: uint32, handle: SubscriptionHandle): void {
     const entry = new SubscriptionEntry(id, handle);
     {
         let guard = state.value.lock();
@@ -114,7 +111,9 @@ function addEntry(
 
 function detachEntry(weak: Weak<Mutex<SubscriptionState>>, id: uint32): void {
     const state = weak.upgrade();
-    if (state === null) {return;}
+    if (state === null) {
+        return;
+    }
     {
         let guard = state.value.lock();
         let i: uint32 = 0;
@@ -135,34 +134,32 @@ function closeSubscriptions(state: Rc<Mutex<SubscriptionState>>): void {
         let empty: SubscriptionEntry[] = [];
         entries = replace(guard.value.entries, move(empty));
     }
-    for (const entry of entries) {entry.handle.close();}
+    for (const entry of entries) {
+        entry.handle.close();
+    }
 }
 
-function finishSubscription(
-    state: Rc<Mutex<SubscriptionState>>,
-    token: NativeWebSocketListener
-): EventSubscription {
+function finishSubscription(state: Rc<Mutex<SubscriptionState>>, token: NativeWebSocketListener): EventSubscription {
     const id = allocateId(state);
     const entryId = id;
     const weakState = state.downgrade();
-    const handle = new SubscriptionHandle(move((): void => {
-        detachEntry(weakState, entryId);
-        nativeWebSocketRemove(token);
-    }));
+    const handle = new SubscriptionHandle(
+        move((): void => {
+            detachEntry(weakState, entryId);
+            nativeWebSocketRemove(token);
+        }),
+    );
     addEntry(state, id, handle);
     return new EventSubscription(handle);
 }
 
-function attachCloseCleanup(
-    socket: NativeWebSocket,
-    state: Rc<Mutex<SubscriptionState>>
-): NativeWebSocketListener {
+function attachCloseCleanup(socket: NativeWebSocket, state: Rc<Mutex<SubscriptionState>>): NativeWebSocketListener {
     const currentState = state.clone();
     return nativeWebSocketOnClose(
         socket,
         move((code: int32, reason: string, wasClean: boolean): void => {
             closeSubscriptions(currentState);
-        })
+        }),
     );
 }
 
@@ -228,13 +225,17 @@ export class WebSocket {
 
     close(): void {
         const state = this.readyState();
-        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {return;}
+        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {
+            return;
+        }
         this.handle.close();
     }
 
     close(code: int32, reason: string): void {
         const state = this.readyState();
-        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {return;}
+        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {
+            return;
+        }
         if (code !== 1000 && (code < 3000 || code > 4999)) {
             throw new Error("ERR_INVALID_ARG_VALUE: Invalid WebSocket close code");
         }
@@ -245,22 +246,27 @@ export class WebSocket {
     }
 
     onOpen(listener: owned<() => void>): EventSubscription {
-        if (this.readyState() === WebSocket.CLOSED) {return new EventSubscription(closedSubscriptionHandle());}
+        if (this.readyState() === WebSocket.CLOSED) {
+            return new EventSubscription(closedSubscriptionHandle());
+        }
         const callback = move(listener);
-        const token = nativeWebSocketOnOpen(this.handle, move((): void => {
-            try {
-                callback();
-            } catch (error) {
-                reportError(move(error));
-            }
-        }));
+        const token = nativeWebSocketOnOpen(
+            this.handle,
+            move((): void => {
+                try {
+                    callback();
+                } catch (error) {
+                    reportError(move(error));
+                }
+            }),
+        );
         return finishSubscription(this.state, token);
     }
 
-    onMessage(
-        listener: owned<(message: WebSocketMessage) => void>
-    ): EventSubscription {
-        if (this.readyState() === WebSocket.CLOSED) {return new EventSubscription(closedSubscriptionHandle());}
+    onMessage(listener: owned<(message: WebSocketMessage) => void>): EventSubscription {
+        if (this.readyState() === WebSocket.CLOSED) {
+            return new EventSubscription(closedSubscriptionHandle());
+        }
         const callback = move(listener);
         const token = nativeWebSocketOnMessage(
             this.handle,
@@ -274,15 +280,15 @@ export class WebSocket {
                 } catch (error) {
                     reportError(move(error));
                 }
-            })
+            }),
         );
         return finishSubscription(this.state, token);
     }
 
-    onError(
-        listener: owned<(error: Error) => void>
-    ): EventSubscription {
-        if (this.readyState() === WebSocket.CLOSED) {return new EventSubscription(closedSubscriptionHandle());}
+    onError(listener: owned<(error: Error) => void>): EventSubscription {
+        if (this.readyState() === WebSocket.CLOSED) {
+            return new EventSubscription(closedSubscriptionHandle());
+        }
         const callback = move(listener);
         const token = nativeWebSocketOnError(
             this.handle,
@@ -292,15 +298,15 @@ export class WebSocket {
                 } catch (error) {
                     reportError(move(error));
                 }
-            })
+            }),
         );
         return finishSubscription(this.state, token);
     }
 
-    onClose(
-        listener: owned<(event: WebSocketCloseEvent) => void>
-    ): EventSubscription {
-        if (this.readyState() === WebSocket.CLOSED) {return new EventSubscription(closedSubscriptionHandle());}
+    onClose(listener: owned<(event: WebSocketCloseEvent) => void>): EventSubscription {
+        if (this.readyState() === WebSocket.CLOSED) {
+            return new EventSubscription(closedSubscriptionHandle());
+        }
         const callback = move(listener);
         const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         const finished = closed.clone();
@@ -314,11 +320,14 @@ export class WebSocket {
                 } catch (error) {
                     reportError(move(error));
                 }
-            })
+            }),
         );
-        const handle = new SubscriptionHandle(move((): void => {
-            nativeWebSocketRemove(token);
-        }), closed);
+        const handle = new SubscriptionHandle(
+            move((): void => {
+                nativeWebSocketRemove(token);
+            }),
+            closed,
+        );
         return new EventSubscription(handle);
     }
 }

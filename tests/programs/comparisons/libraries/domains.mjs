@@ -32,12 +32,20 @@ function* versions() {
 // Try each opening independently. An incomplete outer pair can still contain a complete pair.
 function firstPair(text) {
     for (let start = 0; start < text.length; start++) {
-        if (text[start] !== "(") {continue;}
+        if (text[start] !== "(") {
+            continue;
+        }
         let depth = 1;
         for (let end = start + 1; end < text.length; end++) {
-            if (text[end] === "(") {depth++;}
-            if (text[end] === ")") {depth--;}
-            if (depth === 0) {return 10 * start + end;}
+            if (text[end] === "(") {
+                depth++;
+            }
+            if (text[end] === ")") {
+                depth--;
+            }
+            if (depth === 0) {
+                return 10 * start + end;
+            }
         }
     }
     return -1;
@@ -49,7 +57,9 @@ function* ranges() {
         for (const [code, text] of texts.entries()) {
             yield { call: "range", with: [code, length], gives: firstPair(text) };
         }
-        if (length < 8) {texts = ["x", "(", ")"].flatMap(token => texts.map(text => text + token));}
+        if (length < 8) {
+            texts = ["x", "(", ")"].flatMap(token => texts.map(text => text + token));
+        }
     }
 }
 
@@ -119,11 +129,41 @@ function* delays() {
 }
 
 export const libraryDomains = [
-    ["libraries/abbrev:abbrev-prefix-middle-three-bit", abbreviations, 56, "2cabf6531621c6c540dfe614115289c5c460f98220bb914c508b0e6753e1f292"],
-    ["libraries/fastest-levenshtein:levenshtein-bounded-bitvector", distances, 961, "5e75b200a1f5857b554e03a6048260b65b1b7cfea2cbe867dbd07ca55b870c27"],
-    ["libraries/lru-cache:capacity-two-lru-get-set-and-eviction", evictions, 1458, "2f076d321cdc17615890b248c3e181f2bd09d91d3bcdb082d9aef2d5dadeed16"],
-    ["libraries/exponential-backoff:saturated-exponential-backoff-delay", delays, 6720, "bb227a2d4c71d4236283d25dc00cf3c930f97e35f9cc78289cbbfeda40d9bb49"],
+    [
+        "libraries/abbrev:abbrev-prefix-middle-three-bit",
+        abbreviations,
+        56,
+        "2cabf6531621c6c540dfe614115289c5c460f98220bb914c508b0e6753e1f292",
+    ],
+    [
+        "libraries/fastest-levenshtein:levenshtein-bounded-bitvector",
+        distances,
+        961,
+        "5e75b200a1f5857b554e03a6048260b65b1b7cfea2cbe867dbd07ca55b870c27",
+    ],
+    [
+        "libraries/lru-cache:capacity-two-lru-get-set-and-eviction",
+        evictions,
+        1458,
+        "2f076d321cdc17615890b248c3e181f2bd09d91d3bcdb082d9aef2d5dadeed16",
+    ],
+    [
+        "libraries/exponential-backoff:saturated-exponential-backoff-delay",
+        delays,
+        6720,
+        "bb227a2d4c71d4236283d25dc00cf3c930f97e35f9cc78289cbbfeda40d9bb49",
+    ],
     ["libraries/ms:ms-duration", durations, 519, "93e593ef1cc0d7aec1eef78257675bca53e681626078c4518168a67bdb35fdaf"],
-    ["libraries/semver:semver-core", versions, 4096, "6bd1fae5507588a0a14d3ebc850bf03b29134f6a5f1fe9dfe1ecee78a2f1d3ca"],
-    ["libraries/balanced-match:balanced-range", ranges, 9841, "2370e70e2941b7b03a5b944eb3fe469fb9d38a59004fb3876628c4efdec5aaca"],
+    [
+        "libraries/semver:semver-core",
+        versions,
+        4096,
+        "6bd1fae5507588a0a14d3ebc850bf03b29134f6a5f1fe9dfe1ecee78a2f1d3ca",
+    ],
+    [
+        "libraries/balanced-match:balanced-range",
+        ranges,
+        9841,
+        "2370e70e2941b7b03a5b944eb3fe469fb9d38a59004fb3876628c4efdec5aaca",
+    ],
 ];

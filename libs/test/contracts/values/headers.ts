@@ -15,14 +15,20 @@ attr(packed(2));
 export class Pair implements Plain {
     marker: uint8;
     count: uint32;
-    constructor(n: uint32) { this.marker = 5; this.count = n; }
+    constructor(n: uint32) {
+        this.marker = 5;
+        this.count = n;
+    }
 }
 
 attr(packed(1), align(4));
 export class Aligned implements Plain {
     tag: uint8;
     value: uint32;
-    constructor(n: uint32) { this.tag = 2; this.value = n; }
+    constructor(n: uint32) {
+        this.tag = 2;
+        this.value = n;
+    }
 }
 
 attr(packed(1));

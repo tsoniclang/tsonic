@@ -15,7 +15,9 @@ import type { Frame } from "../frame/frame.js";
 
 export function emptyValue(tree: mut<Tree>, program: Program, frame: Frame, open: Begin): Id<Expression> {
     const fields = tree.initializers.run(new IdList<Initializer>());
-    return tree.expressions.add(new ObjectValue(frame.layout.structs.path(open.type), fields, identity(program, open.type)));
+    return tree.expressions.add(
+        new ObjectValue(frame.layout.structs.path(open.type), fields, identity(program, open.type)),
+    );
 }
 
 class Input implements ImplicitlyCopyable {
@@ -47,7 +49,9 @@ export class Fields {
 
     assemble(tree: mut<Tree>, program: Program, frame: Frame, open: Begin, out: mut<IdList<Statement>>): void {
         const count = rowCount(this.parts);
-        if (count === 0) {throw new Error("Missing construction inputs");}
+        if (count === 0) {
+            throw new Error("Missing construction inputs");
+        }
         const last = rowAt(this.parts, count - 1).position;
         let fields = new IdList<Initializer>();
         let step: uint32 = 0;
@@ -66,9 +70,15 @@ export class Fields {
             const part = initializer(tree, new Forms(program, frame.layout), open.type, input.field, value);
             fields.append(tree.initializers.add(part));
         }
-        const object = new ObjectValue(frame.layout.structs.path(open.type), tree.initializers.run(fields), identity(program, open.type));
+        const object = new ObjectValue(
+            frame.layout.structs.path(open.type),
+            tree.initializers.run(fields),
+            identity(program, open.type),
+        );
         const result = tree.expressions.add(object);
         out.append(tree.addStatement(new Assign(frame.name(open.result), result)));
-        for (let i = step; i < this.work.count(); i += 1) {out.append(this.work.at(i));}
+        for (let i = step; i < this.work.count(); i += 1) {
+            out.append(this.work.at(i));
+        }
     }
 }

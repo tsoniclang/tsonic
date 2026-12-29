@@ -30,7 +30,9 @@ export function halvesOf(context: Context, pattern: NodeId, source: NodeId): Nod
     const data = syntax.production(pattern);
     const call = ungroup(syntax, source);
     const form = syntax.production(call);
-    if (!is<Parts>(data) || data.named || !is<Call>(form)) {return null;}
+    if (!is<Parts>(data) || data.named || !is<Call>(form)) {
+        return null;
+    }
     const callee = ungroup(syntax, form.callee.of(call));
     const member = syntax.production(callee);
     return is<Member>(member) && spelling(syntax, member.name.of(callee)) === "split" ? call : null;
@@ -44,7 +46,9 @@ export function splits(rows: TypedRows, id: ExpressionId): boolean {
 // Whether the position is proved to be inside. A known one that is outside was refused before.
 function proved(context: Context, rows: TypedRows, id: ExpressionId): boolean {
     const call = rows.expressions.at(id).meaning;
-    if (!is<ResourceCall>(call)) {return false;}
+    if (!is<ResourceCall>(call)) {
+        return false;
+    }
     const types = context.headers.types();
     const known = types.kind(call.type).same(kindArray) && types.size(types.extent(call.type)) !== null;
     return known && is<Scalar>(rows.known.constant(rows.expressions, rows.argument(call.first, 1)));
@@ -70,50 +74,90 @@ export class Halving implements ImplicitlyCopyable {
         for (let position: uint32 = 0; position < data.items.count; position += 1) {
             const node = itemAt(context, this.pattern, position);
             const item = syntax.production(node);
-            if (is<GapPart>(item)) {continue;}
+            if (is<GapPart>(item)) {
+                continue;
+            }
             names += 1;
-            if (is<Part>(item) && item.other === null && is<PartName>(syntax.production(item.target.of(node)))) {continue;}
+            if (is<Part>(item) && item.other === null && is<PartName>(syntax.production(item.target.of(node)))) {
+                continue;
+            }
             reports.report(Finding.plain(issuePATTERN04, syntax.span(node), null));
             return false;
         }
-        if (names !== 0 && data.items.count < 3) {return true;}
+        if (names !== 0 && data.items.count < 3) {
+            return true;
+        }
         reports.report(Finding.plain(issuePATTERN04, syntax.span(this.pattern), null));
         return false;
     }
 
     // The call as the names hold its halves, or null after a finding.
-    private held(context: mut<Context>, rows: mut<TypedRows>, call: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    private held(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        call: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(call);
         const annotation = this.annotation;
         const written = annotation === null ? null : context.headers.typeAt(annotation);
-        if (annotation !== null && written !== null
-            && !Destination.value(written, annotation).fits(context, rows, value.node, value, reports)) {return null;}
-        const mode = annotation === null ? rights(context, rows, value).content : new PassingMode(context.headers.loanAccess(annotation));
+        if (
+            annotation !== null &&
+            written !== null &&
+            !Destination.value(written, annotation).fits(context, rows, value.node, value, reports)
+        ) {
+            return null;
+        }
+        const mode =
+            annotation === null
+                ? rights(context, rows, value).content
+                : new PassingMode(context.headers.loanAccess(annotation));
         const grant = Grant.binding(mode, value.type);
         const id = viewed(context, rows, grant, call, reports);
         const row: TypedExpression = rows.expressions.at(id);
-        if (is<Faulty>(row.meaning) || !grant.accepts(context, rows, row, reports) || !lasting(context, rows, id, reports)) {return null;}
+        if (
+            is<Faulty>(row.meaning) ||
+            !grant.accepts(context, rows, row, reports) ||
+            !lasting(context, rows, id, reports)
+        ) {
+            return null;
+        }
         return mode.mutable() || settled(context, rows, id, reports) ? id : null;
     }
 
     // Null if the half has no name.
     private name(context: Context, rows: mut<TypedRows>, position: uint32, call: ExpressionId): LocalId | null {
         const syntax = context.bindings.syntax();
-        if (partsAt(context, this.pattern).items.count <= position) {return null;}
+        if (partsAt(context, this.pattern).items.count <= position) {
+            return null;
+        }
         const node = itemAt(context, this.pattern, position);
         const item = syntax.production(node);
-        if (!is<Part>(item)) {return null;}
+        if (!is<Part>(item)) {
+            return null;
+        }
         const site = item.target.of(node);
         const data = syntax.production(site);
-        if (!is<PartName>(data)) {throw new Error("Expected the name of a half");}
+        if (!is<PartName>(data)) {
+            throw new Error("Expected the name of a half");
+        }
         const row: TypedExpression = rows.expressions.at(call);
         const mode = rights(context, rows, row).content;
         const name = data.name.of(site);
-        return rows.locals.declare(site, new Local(name, spelling(syntax, name), row.type, mode, this.variable && mode.mutable()));
+        return rows.locals.declare(
+            site,
+            new Local(name, spelling(syntax, name), row.type, mode, this.variable && mode.mutable()),
+        );
     }
 
     // Adds the statement that makes both halves.
-    bind(context: mut<Context>, rows: mut<TypedRows>, steps: mut<Steps>, call: ExpressionId, reports: mut<Reports>): void {
+    bind(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        steps: mut<Steps>,
+        call: ExpressionId,
+        reports: mut<Reports>,
+    ): void {
         const id = this.admits(context, reports) ? this.held(context, rows, call, reports) : null;
         if (id === null) {
             steps.sound = false;

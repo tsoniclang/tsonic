@@ -4,8 +4,12 @@ import type { NodeKind } from "../../platform/vocabulary.js";
 class NameRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: NameRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: NameRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { NameRole };
@@ -24,8 +28,12 @@ export const valueNameRole = new NameRole("ValueName");
 class Primitive implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: Primitive): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: Primitive): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Primitive };
@@ -40,8 +48,12 @@ export const primitiveNullType = new Primitive("NullType");
 class StaticAtom implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: StaticAtom): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: StaticAtom): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { StaticAtom };
@@ -56,7 +68,9 @@ export const staticFalseArgument = new StaticAtom("FalseArgument");
 class Modifier implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
 }
 
 export type { Modifier };
@@ -69,8 +83,12 @@ export const modifierReadonly = new Modifier("Readonly");
 class Literal implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: Literal): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: Literal): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Literal };
@@ -103,8 +121,12 @@ export class LoopExit implements ImplicitlyCopyable {
 export class CaseLabel implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: CaseLabel): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: CaseLabel): boolean {
+        return this.label === other.label;
+    }
 }
 
 export const caseAbsent = new CaseLabel("AbsentCase");

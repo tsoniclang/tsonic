@@ -22,9 +22,12 @@ export async function runPairs(compiler, [group, samples, members, inputs, minim
     function* cases() {
         let number = 0;
         for (const row of samples) {
-            if (group === "led" && !row.runs) {continue;}
+            if (group === "led" && !row.runs) {
+                continue;
+            }
             const name = `${group} ${number++} / ${row.name}`;
-            const source = row[members[0]], checked = prepare(compiler, source, false, true);
+            const source = row[members[0]],
+                checked = prepare(compiler, source, false, true);
             if (!checked.program && members.length === 2) {
                 // If the open declaration itself is invalid, writing a concrete type can make it valid.
                 // The frontend compares diagnostics, including the declaration without that instantiation.
@@ -33,11 +36,15 @@ export async function runPairs(compiler, [group, samples, members, inputs, minim
             }
             const calls = inputs.map(given => ({ call: "run", with: given, ...modelled(source, "run", given) }));
             yield { name: name + " " + members[0], checked, calls };
-            if (members.length === 2) {yield { name: name + " " + members[1], source: row[members[1]], boundary: true, calls };}
+            if (members.length === 2) {
+                yield { name: name + " " + members[1], source: row[members[1]], boundary: true, calls };
+            }
             ran += 1;
         }
     }
     const { counts } = await runSet(compiler, cases(), options);
-    if (fullSample) {assert.ok(ran > minimum, group + " " + ran);}
+    if (fullSample) {
+        assert.ok(ran > minimum, group + " " + ran);
+    }
     return { ...counts, groups: ran };
 }

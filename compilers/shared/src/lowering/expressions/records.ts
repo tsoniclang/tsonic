@@ -22,8 +22,14 @@ function width(rows: TypedRows, literal: RecordValue): uint32 {
     let count = literal.count;
     for (let position: uint32 = 0; position < literal.count; position += 1) {
         const source = rows.expressions.at(rows.part(literal, position).value).meaning;
-        if (!is<RecordSource>(source)) {continue;}
-        for (let at: uint32 = 0; at < source.count; at += 1) {if (rows.sourceField(source, at).place !== null) {count += 1;}}
+        if (!is<RecordSource>(source)) {
+            continue;
+        }
+        for (let at: uint32 = 0; at < source.count; at += 1) {
+            if (rows.sourceField(source, at).place !== null) {
+                count += 1;
+            }
+        }
     }
     return count;
 }
@@ -42,7 +48,9 @@ class Filled implements ImplicitlyCopyable {
 }
 
 function fill(frame: mut<Frame>, result: SlotId, field: Filled, value: Taken | null): void {
-    if (value === null) {return;}
+    if (value === null) {
+        return;
+    }
     const step = frame.builder.rows.steps.add(new FieldStep(field.place, field.type));
     const path = frame.builder.rows.pool.single(step);
     const place = frame.builder.rows.places.add(new Place(result, path, field.type));
@@ -50,27 +58,40 @@ function fill(frame: mut<Frame>, result: SlotId, field: Filled, value: Taken | n
 }
 
 // Leaves the source and after it each field that the literal takes, copied from a loan or taken out of a new value.
-export function takeFields(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, source: RecordSource,
-    values: mut<List<Taken | null>>): void {
+export function takeFields(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    row: TypedExpression,
+    source: RecordSource,
+    values: mut<List<Taken | null>>,
+): void {
     const held = popRow(values);
-    if (held !== null && !is<Id<Slot>>(held)) {throw new Error("A record spread needs a slot");}
+    if (held !== null && !is<Id<Slot>>(held)) {
+        throw new Error("A record spread needs a slot");
+    }
     let slots = new IdList<Slot>();
     if (held !== null && !source.lent) {
-        for (let at: uint32 = 0; at < source.count; at += 1) {slots.append(frame.temporary(rows.sourceField(source, at).type));}
+        for (let at: uint32 = 0; at < source.count; at += 1) {
+            slots.append(frame.temporary(rows.sourceField(source, at).type));
+        }
         const parts = frame.builder.rows.pool.run(slots);
         frame.emit(new Origin(row.node, roleWritten), new Unpack(held, parts));
     }
     appendRow<Taken | null>(values, held);
     for (let at: uint32 = 0; at < source.count; at += 1) {
         const field = rows.sourceField(source, at);
-        if (field.place === null) {continue;}
+        if (field.place === null) {
+            continue;
+        }
         let value: Taken | null = null;
         if (held !== null && source.lent) {
             const whole = through(frame, held);
             const step = frame.builder.rows.steps.add(new FieldStep(at, field.type));
             const place = extended(frame, whole, step, field.type);
             value = read(frame, row.node, place, ownedPassing);
-        } else if (held !== null) {value = slots.at(at);}
+        } else if (held !== null) {
+            value = slots.at(at);
+        }
         const wide = widen(frame, row, field.type, field.to, value);
         appendRow<Taken | null>(values, wide);
     }
@@ -78,16 +99,25 @@ export function takeFields(frame: mut<Frame>, rows: TypedRows, row: TypedExpress
 
 // The last values are those of the fields, in the order of the source. Nothing between the first and the last operation can
 // fail or wait. Past a value that never arrives there is no record.
-export function buildRecord(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, literal: RecordValue,
-    values: mut<List<Taken | null>>): SlotId | null {
+export function buildRecord(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    row: TypedExpression,
+    literal: RecordValue,
+    values: mut<List<Taken | null>>,
+): SlotId | null {
     const first = rowCount(values) - width(rows, literal);
     let complete = true;
     for (let position = first; position < rowCount(values); position += 1) {
         const value: Taken | null = rowAt(values, position);
-        if (value === null) {complete = false;}
+        if (value === null) {
+            complete = false;
+        }
     }
     if (!complete) {
-        while (rowCount(values) > first) {popRow(values);}
+        while (rowCount(values) > first) {
+            popRow(values);
+        }
         return null;
     }
     const result = frame.temporary(row.type);
@@ -105,7 +135,9 @@ export function buildRecord(frame: mut<Frame>, rows: TypedRows, row: TypedExpres
             for (let at: uint32 = 0; at < source.count; at += 1) {
                 const field = rows.sourceField(source, at);
                 const to = field.place;
-                if (to === null) {continue;}
+                if (to === null) {
+                    continue;
+                }
                 fill(frame, result, new Filled(row.node, to, field.to), rowAt(values, next));
                 next += 1;
             }
@@ -114,7 +146,9 @@ export function buildRecord(frame: mut<Frame>, rows: TypedRows, row: TypedExpres
             next += 1;
         }
     }
-    while (rowCount(values) > first) {popRow(values);}
+    while (rowCount(values) > first) {
+        popRow(values);
+    }
     frame.emit(origin, new Complete(result));
     return result;
 }

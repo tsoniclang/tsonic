@@ -14,10 +14,15 @@ test("count every name in code, excluding string contents and comments", () => {
         "var b: Pointer[Int, MutUntrackedOrigin]",
     ].join("\n");
     const rows = inventory("example.mojo", text);
-    assert.deepEqual(rows.map(r => [r.line, r.column, r.word, r.row]), [
-        [4, 3, "unsafe_get", 11], [4, 17, "unsafe_value", 12],
-        [5, 21, "MutUnsafeAnyOrigin", 7], [6, 21, "MutUntrackedOrigin", 7],
-    ]);
+    assert.deepEqual(
+        rows.map(r => [r.line, r.column, r.word, r.row]),
+        [
+            [4, 3, "unsafe_get", 11],
+            [4, 17, "unsafe_value", 12],
+            [5, 21, "MutUnsafeAnyOrigin", 7],
+            [6, 21, "MutUntrackedOrigin", 7],
+        ],
+    );
     assert.ok(rows.every(r => r.status === "blocked"));
 });
 
@@ -25,9 +30,13 @@ test("a row, a matching path or an unknown spelling cannot grant permission", ()
     const path = "numbers/remainder.mojo";
     const call = 'return external_call["fmod", Float64](left, right)';
     assert.equal(inventory(path, call, true)[0].status, "blocked");
-    for (const row of [inventory(path, call), inventory("elsewhere.mojo", call, true),
-        inventory(path, call.replace("Float64", "Float32"), true), inventory(path, "unsafe_other()", true),
-        inventory("async/loop.mojo", "from std.ffi import external_call", true)]) {
+    for (const row of [
+        inventory(path, call),
+        inventory("elsewhere.mojo", call, true),
+        inventory(path, call.replace("Float64", "Float32"), true),
+        inventory(path, "unsafe_other()", true),
+        inventory("async/loop.mojo", "from std.ffi import external_call", true),
+    ]) {
         assert.equal(row[0].status, "blocked");
     }
     assert.equal(inventory(path, "bitcast[DType.uint64](v)")[0].status, "checked");
@@ -35,18 +44,30 @@ test("a row, a matching path or an unknown spelling cannot grant permission", ()
 
 test("only the shipped row 22 helper returns the acknowledged element", () => {
     const path = "collections/slice.mojo";
-    const source = "def acknowledgedindex[T: AnyType, o: Origin](view: Span[T, o], at: Int) -> ref[o] T:\n    return view.unsafe_get(at)";
-    assert.deepEqual(inventory(path, source, true).map(x => [x.row, x.status]), [[22, "boundary"]]);
-    for (const places of [inventory(path, source), inventory("elsewhere.mojo", source, true),
-        inventory(path, source.replace("(at)", "(at+1)"), true), inventory(path, source + "\n" + source, true)]) {
+    const source =
+        "def acknowledgedindex[T: AnyType, o: Origin](view: Span[T, o], at: Int) -> ref[o] T:\n    return view.unsafe_get(at)";
+    assert.deepEqual(
+        inventory(path, source, true).map(x => [x.row, x.status]),
+        [[22, "boundary"]],
+    );
+    for (const places of [
+        inventory(path, source),
+        inventory("elsewhere.mojo", source, true),
+        inventory(path, source.replace("(at)", "(at+1)"), true),
+        inventory(path, source + "\n" + source, true),
+    ]) {
         assert.ok(places.length > 0 && places.every(x => x.status === "blocked"));
     }
 });
 
 test("only the signed Mojo rows can admit an unchecked operation", async () => {
     const path = process.env.TSONIC_MOJO_EXCEPTIONS;
-    if (process.env.TSONIC_MOJO_RELEASE) {assert.ok(path, "supply the signed exception table");}
-    if (path) {assert.ok(exceptionsMatch(await readFile(path, "utf8")));}
+    if (process.env.TSONIC_MOJO_RELEASE) {
+        assert.ok(path, "supply the signed exception table");
+    }
+    if (path) {
+        assert.ok(exceptionsMatch(await readFile(path, "utf8")));
+    }
     assert.ok(!exceptionsMatch("| Mojo | row 99: anything |"));
 });
 
@@ -58,12 +79,25 @@ test("identify new and retired unchecked places in generated output, runtime, he
     }`;
     const { projects } = projectsOf({ source, library: true });
     const packages = process.env.TSONIC_MOJO_PACKAGES;
-    const pending = (await readFile(new URL("pending.tsv", import.meta.url), "utf8")).split("\n")
+    const pending = (await readFile(new URL("pending.tsv", import.meta.url), "utf8"))
+        .split("\n")
         .filter(line => line && (packages || !line.startsWith("package\t")));
-    const actual = await outstanding(projects.flatMap(p => p.files), packages);
-    const known = new Set(pending), found = new Set(actual);
-    assert.deepEqual(actual.filter(row => !known.has(row)), [], "unapproved or changed site");
-    assert.deepEqual(pending.filter(row => !found.has(row)), [], "remove retired sites");
+    const actual = await outstanding(
+        projects.flatMap(p => p.files),
+        packages,
+    );
+    const known = new Set(pending),
+        found = new Set(actual);
+    assert.deepEqual(
+        actual.filter(row => !known.has(row)),
+        [],
+        "unapproved or changed site",
+    );
+    assert.deepEqual(
+        pending.filter(row => !found.has(row)),
+        [],
+        "remove retired sites",
+    );
     if (process.env.TSONIC_MOJO_RELEASE) {
         assert.ok(packages, "supply native package sources");
         assert.equal(pending.length, 0, "no pending operations may ship");

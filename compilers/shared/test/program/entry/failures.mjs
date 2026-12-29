@@ -12,8 +12,10 @@ export function failureTests(client, compile, range) {
                 assert.ok(entries.includes(id), id);
                 return entries.indexOf(id);
             };
-            const selection = second === undefined ? api.reachOf(program, pick(first))
-                : api.reachBoth(program, pick(first), pick(second));
+            const selection =
+                second === undefined
+                    ? api.reachOf(program, pick(first))
+                    : api.reachBoth(program, pick(first), pick(second));
             const number = names.indexOf(name);
             assert.ok(number >= 0 && api.reaches(selection, number), name);
             const read = query => api.selectedFailure(program, selection, number, query);
@@ -120,7 +122,9 @@ export function captured(task: owned<Task<void>>): int32 {
     });
 
     test("a caught invocation, a failing handler, a finalizer and an independent end keep distinct causes", () => {
-        const inspect = checked(functions + `
+        const inspect = checked(
+            functions +
+                `
 function take(f: F): int32 { try { return f(1); } catch { return 1; } }
 function again(f: F): int32 { try { return f(1); } catch { throw new Error("caught"); } }
 function always(f: F): int32 { try { return f(1); } finally { throw new Error("finally"); } }
@@ -135,7 +139,8 @@ export function handler(): int32 { return again(read); }
 export function finish(): int32 { return always(read); }
 export function cleanup(waits: mut<Task<void>[]>): int32 { return end(read, waits); }
 export function replace(): int32 { return replaced(fail); }
-export function resume(): int32 { return saved(read); }`);
+export function resume(): int32 { return saved(read); }`,
+        );
         assert.deepEqual(inspect("take", "caught"), [false, true, false]);
         assert.deepEqual(inspect("again", "handler"), closed);
         assert.deepEqual(inspect("again", "handler", "other"), open);
@@ -169,12 +174,15 @@ export function foreign(row: View): int32 { return use(row); }`);
     });
 
     test("a recursive dependency needs a real failure to start propagation", () => {
-        const inspect = checked(functions + `
+        const inspect = checked(
+            functions +
+                `
 function step(f: F, recur: boolean): int32 {
     if (recur) return step(f, false);
     return f(1);
 }
-export function run(): int32 { return step(read, true); }`);
+export function run(): int32 { return step(read, true); }`,
+        );
         assert.deepEqual(inspect("step", "run"), closed);
         assert.deepEqual(inspect("step", "run", "other"), open);
     });

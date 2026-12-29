@@ -20,13 +20,20 @@ function compile(text, external = null) {
     }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
-    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]), []);
+    assert.deepEqual(
+        [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]),
+        [],
+    );
     assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
     return result.program;
 }
 
 function body(program, name) {
-    for (let i = 0; i < api.bodyCount(program); i += 1) {if (api.bodyText(program, i) === name) {return i;}}
+    for (let i = 0; i < api.bodyCount(program); i += 1) {
+        if (api.bodyText(program, i) === name) {
+            return i;
+        }
+    }
     assert.fail("Missing body " + name);
 }
 
@@ -73,7 +80,9 @@ test("element stores preserve length and whole transfers carry later needs back"
             return xs[0] + zs[0];
         }`);
     assert.deepEqual(needs(program, "run", "xs"), []);
-    for (const name of ["ys", "zs"]) {assert.deepEqual(needs(program, "run", name), ["lengthChange", "capacity", "removal"]);}
+    for (const name of ["ys", "zs"]) {
+        assert.deepEqual(needs(program, "run", name), ["lengthChange", "capacity", "removal"]);
+    }
 });
 
 test("public inputs and escaping results require the general representation", () => {
@@ -130,13 +139,20 @@ function registeredDriver(main, options = {}) {
     api.addRoot(project, "app", "main.ts");
     if (!options.absent) {
         api.addModule(project, "private", "entry.ts", Buffer.from('export { run as startLoop } from "./loop.js";'));
-        api.addModule(project, "private", "loop.ts", Buffer.from(`
+        api.addModule(
+            project,
+            "private",
+            "loop.ts",
+            Buffer.from(`
             import { once } from "lang:ownership";
             export function run(job: owned<once<() => void>>): void { job(); }
             export function run(job: owned<once<() => Task<void>>>): void {}
-        `));
+        `),
+        );
         api.addDriver(project, "launch", "private", "entry.ts", options.name ?? "startLoop");
-        if (options.repeat) {api.addDriver(project, "launch", "private", "entry.ts", "startLoop");}
+        if (options.repeat) {
+            api.addDriver(project, "launch", "private", "entry.ts", "startLoop");
+        }
     }
     return api.checkSource(project);
 }
@@ -220,7 +236,9 @@ test("a traversal and an independent break are not ordinary tests", () => {
             for (;;) { n += 1; if (n > 3) break; }
             return n;
         }`);
-    for (const name of ["each", "stop"]) {assert.equal(api.loopPhase(program, body(program, name), false), null);}
+    for (const name of ["each", "stop"]) {
+        assert.equal(api.loopPhase(program, body(program, name), false), null);
+    }
 });
 
 test("the guard cannot subsume a suspension", () => {
@@ -254,14 +272,26 @@ function immediate(program) {
 
 test("expand each chain of immediate awaits independently, including repeated and recursive dependencies", () => {
     const calls = {
-        leaf: [], twice: ["leaf", "leaf"], middle: ["twice"], outer: ["twice", "middle"],
-        left: ["right"], right: ["left"], mixed: ["leaf", "right"], root: ["outer", "mixed"],
+        leaf: [],
+        twice: ["leaf", "leaf"],
+        middle: ["twice"],
+        outer: ["twice", "middle"],
+        left: ["right"],
+        right: ["left"],
+        mixed: ["leaf", "right"],
+        root: ["outer", "mixed"],
     };
-    const program = compile(Object.entries(calls).map(([name, children]) =>
-        `export async function ${name}(): Task<int32> {
+    const program = compile(
+        Object.entries(calls)
+            .map(
+                ([name, children]) =>
+                    `export async function ${name}(): Task<int32> {
             ${children.map(child => `await ${child}();`).join("\n")}
             return 1;
-        }`).join("\n"));
+        }`,
+            )
+            .join("\n"),
+    );
     const at = immediate(program);
     function finishes(name, chain) {
         return !chain.includes(name) && calls[name].every(child => finishes(child, [...chain, name]));
@@ -301,7 +331,9 @@ test("a saved task, a synchronous factory and an unknown task cannot prove compl
     const at = immediate(program);
     assert.equal(at("saved"), null);
     assert.equal(at("hold"), null);
-    for (let i = 0; i < 3; i += 1) {assert.equal(at("app", i), null);}
+    for (let i = 0; i < 3; i += 1) {
+        assert.equal(at("app", i), null);
+    }
 });
 
 test("finalizers and handlers participate even when the main path has no wait", () => {
@@ -363,23 +395,44 @@ test("walk each holder independently to compare groups and directed read demands
     const at = storageOf(program);
     const holders = ["run.a", "run.b", "run.dest", "run.c", "run.d", "relay.arg", "grow.values", "size.xs"];
     const results = new Map(holders.map(key => [key, at(...key.split("."))]));
-    const transfers = [["run.a", "run.dest"], ["run.b", "run.dest"], ["run.dest", "relay.arg"], ["relay.arg", "grow.values"]];
-    const reads = [["run.c", "size.xs"], ["run.dest", "size.xs"]];
-    const demands = new Map([["run.c", ["capacity"]], ["grow.values", ["lengthChange", "removal"]]]);
+    const transfers = [
+        ["run.a", "run.dest"],
+        ["run.b", "run.dest"],
+        ["run.dest", "relay.arg"],
+        ["relay.arg", "grow.values"],
+    ];
+    const reads = [
+        ["run.c", "size.xs"],
+        ["run.dest", "size.xs"],
+    ];
+    const demands = new Map([
+        ["run.c", ["capacity"]],
+        ["grow.values", ["lengthChange", "removal"]],
+    ]);
     for (const start of holders) {
         const same = new Set([start]);
         for (const here of same) {
             for (const [a, b] of transfers) {
-                if (a === here) {same.add(b);}
-                if (b === here) {same.add(a);}
+                if (a === here) {
+                    same.add(b);
+                }
+                if (b === here) {
+                    same.add(a);
+                }
             }
         }
         const actual = results.get(start);
-        for (const [other, view] of results) {assert.equal(view.group === actual.group, same.has(other), start + " and " + other);}
+        for (const [other, view] of results) {
+            assert.equal(view.group === actual.group, same.has(other), start + " and " + other);
+        }
         const marks = new Set();
         for (const here of same) {
-            for (const mark of demands.get(here) ?? []) {marks.add(mark);}
-            if (reads.some(([from]) => from === here)) {marks.add("readProjection");}
+            for (const mark of demands.get(here) ?? []) {
+                marks.add(mark);
+            }
+            if (reads.some(([from]) => from === here)) {
+                marks.add("readProjection");
+            }
         }
         assert.deepEqual(new Set(actual.needs), marks, start);
         assert.notEqual(actual.needs, null, start);
@@ -387,7 +440,8 @@ test("walk each holder independently to compare groups and directed read demands
 });
 
 test("field, capture, indirect call and external change all require general list storage", () => {
-    const program = compile(`
+    const program = compile(
+        `
         import { update } from "./native.js";
         class Bag {
             items: int32[];
@@ -403,14 +457,27 @@ test("field, capture, indirect call and external change all require general list
             let outside: int32[] = [4];
             update(outside);
             return read() + bag.items.len();
-        }`, {
-        text: "export declare function update(xs: mut<int32[]>): void;",
-        named: [{ id: "native#update", name: "update", facts: {
-            fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "no" }],
-        } }],
-    });
+        }`,
+        {
+            text: "export declare function update(xs: mut<int32[]>): void;",
+            named: [
+                {
+                    id: "native#update",
+                    name: "update",
+                    facts: {
+                        fails: false,
+                        thread: "any",
+                        requires: "nothing",
+                        inputs: [{ keeps: false, escapes: "no" }],
+                    },
+                },
+            ],
+        },
+    );
     const at = storageOf(program);
-    for (const name of ["field", "captured", "indirect", "outside"]) {assert.equal(at("run", name).needs, null, name);}
+    for (const name of ["field", "captured", "indirect", "outside"]) {
+        assert.equal(at("run", name).needs, null, name);
+    }
 });
 
 test("a header preserves the first check, a nonempty step and the destinations of labelled exits", () => {
@@ -469,7 +536,9 @@ test("the false path cannot bypass the end of a temporary in the condition", () 
             let n: int32 = 3;
             while (more(new Check(n))) n -= 1;
         }`);
-    for (const delayed of [false, true]) {assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);}
+    for (const delayed of [false, true]) {
+        assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);
+    }
 });
 
 test("a complete infallible end has a grant only at the actual whole action", () => {

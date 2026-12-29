@@ -38,7 +38,13 @@ export class Question {
     // Installed Tsonic packages that supplied a module, in discovery order.
     readonly libraries: Library[];
 
-    constructor(folder: string, library: boolean, uses: owned<Use[]>, members: owned<string[]>, libraries: owned<Library[]>) {
+    constructor(
+        folder: string,
+        library: boolean,
+        uses: owned<Use[]>,
+        members: owned<string[]>,
+        libraries: owned<Library[]>,
+    ) {
         this.folder = folder;
         this.library = library;
         this.uses = move(uses);

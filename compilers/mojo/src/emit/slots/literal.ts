@@ -22,11 +22,17 @@ export class Literals {
         this.order = new Uint32Vector(0xffff_ffff);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (!is<Begin>(operation)) {continue;}
+            if (!is<Begin>(operation)) {
+                continue;
+            }
             const object = source.object;
-            if (object !== null && operation.result.same(object)) {continue;}
+            if (object !== null && operation.result.same(object)) {
+                continue;
+            }
             const build = construction(source.program, code, outline, id);
-            if (build === null) {continue;}
+            if (build === null) {
+                continue;
+            }
             const start = this.order.count() + 1;
             this.starts.replace(id.position, start);
             for (let i: uint32 = 0; i < build.count(); i += 1) {
@@ -38,7 +44,9 @@ export class Literals {
         }
     }
 
-    has(id: OperationId): boolean { return this.starts.at(id.position) !== 0; }
+    has(id: OperationId): boolean {
+        return this.starts.at(id.position) !== 0;
+    }
 
     // At a write use offset zero. At Complete take the fields of the call in order.
     logical(id: OperationId, offset: uint32): uint32 {

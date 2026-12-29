@@ -40,11 +40,17 @@ function variant(type, arm, depth) {
     let pattern = "None";
     if (arm.value) {
         pattern = arm.variant + "(" + part + ")";
-        if (type.none >= 0) {pattern = "Some(" + pattern + ")";}
+        if (type.none >= 0) {
+            pattern = "Some(" + pattern + ")";
+        }
     }
     const body = ["packet.put(&" + arm.tag + "u32.to_le_bytes())?;"];
-    if (arm.value) {body.push(...encode(arm.value, part, depth + 1));}
-    if (arm.padding) {body.push("packet.padding(" + arm.padding + ")?;");}
+    if (arm.value) {
+        body.push(...encode(arm.value, part, depth + 1));
+    }
+    if (arm.padding) {
+        body.push("packet.padding(" + arm.padding + ")?;");
+    }
     return [pattern + " => {", ...indent(body), "},"];
 }
 
@@ -52,37 +58,43 @@ function encode(type, value, depth) {
     const child = "part" + depth;
     const sequence = "element" + depth;
     switch (type.kind) {
-        case "resource": return [
-            "let key = pending.insert(&" + type.table + ", " + value + ".clone(), cancel_" + type.index + ")?;",
-            "packet.put(&key.slot.to_le_bytes())?;",
-            "packet.put(&key.turn.to_le_bytes())?;"
-        ];
-        case "boolean": return ["packet.put(&[u8::from(*" + value + ")])?;"];
-        case "string": case "bytes": {
+        case "resource":
+            return [
+                "let key = pending.insert(&" + type.table + ", " + value + ".clone(), cancel_" + type.index + ")?;",
+                "packet.put(&key.slot.to_le_bytes())?;",
+                "packet.put(&key.turn.to_le_bytes())?;",
+            ];
+        case "boolean":
+            return ["packet.put(&[u8::from(*" + value + ")])?;"];
+        case "string":
+        case "bytes": {
             const bytes = type.kind === "string" ? value + ".as_str().as_bytes()" : value + ".as_slice()";
             return [count(bytes), "packet.put(" + bytes + ")?;"];
         }
-        case "list": case "fixed": {
+        case "list":
+        case "fixed": {
             const body = encode(type.item, sequence, depth + 1);
             const head = type.kind === "list" ? [count(value)] : [];
             return [...head, "for " + sequence + " in " + value + ".iter() {", ...indent(body), "}"];
         }
-        case "union": return ["match " + value + " {",
-            ...indent(type.cases.flatMap(arm => variant(type, arm, depth))), "}"];
+        case "union":
+            return ["match " + value + " {", ...indent(type.cases.flatMap(arm => variant(type, arm, depth))), "}"];
         case "optional": {
             const body = encode(type.item, child, depth + 1);
             return [
                 "if let Some(" + child + ") = " + value + ".as_ref() {",
                 "    packet.put(&" + type.some + "u32.to_le_bytes())?;",
-                ...indent(body), "} else {",
+                ...indent(body),
+                "} else {",
                 "    packet.put(&" + type.none + "u32.to_le_bytes())?;",
                 ...(type.item.width ? ["    packet.padding(" + type.item.width + ")?;"] : []),
-                "}"
+                "}",
             ];
         }
-        case "record": return type.fields.flatMap(field =>
-            encode(field.value, value + ".get_" + field.name + "()", depth + 1));
-        default: return ["packet.put(&" + value + ".to_le_bytes())?;"];
+        case "record":
+            return type.fields.flatMap(field => encode(field.value, value + ".get_" + field.name + "()", depth + 1));
+        default:
+            return ["packet.put(&" + value + ".to_le_bytes())?;"];
     }
 }
 
@@ -96,17 +108,23 @@ function count(expr) {
 
 export function packed(type) {
     const body = encode(type, "(&value)", 0);
-    if (type.width === null) {return [
-        ...(type.owners ? ["let mut pending = Batch::<0>::new();"] : []),
-        "let mut packet = Packet::Variable(Vec::new());", ...body,
-        "let Packet::Variable(bytes) = packet else { return Err(INTERNAL) };",
-        type.owners ? "offer(output, bytes, 1, Some(pending))" : "publish(output, bytes, 1)"
-    ];}
+    if (type.width === null) {
+        return [
+            ...(type.owners ? ["let mut pending = Batch::<0>::new();"] : []),
+            "let mut packet = Packet::Variable(Vec::new());",
+            ...body,
+            "let Packet::Variable(bytes) = packet else { return Err(INTERNAL) };",
+            type.owners ? "offer(output, bytes, 1, Some(pending))" : "publish(output, bytes, 1)",
+        ];
+    }
     return [
         ...(type.fixedOwners ? ["let mut pending = Batch::<" + type.fixedOwners + ">::new();"] : []),
-        "output.fill(0);", "let mut packet = Packet::Fixed(output, 0);", ...body,
+        "output.fill(0);",
+        "let mut packet = Packet::Fixed(output, 0);",
+        ...body,
         "if !matches!(packet, Packet::Fixed(_, " + type.width + ")) { return Err(INTERNAL); }",
-        ...(type.fixedOwners ? ["pending.commit();"] : []), "Ok(0)"
+        ...(type.fixedOwners ? ["pending.commit();"] : []),
+        "Ok(0)",
     ];
 }
 

@@ -8,7 +8,18 @@ import { TruthName, type Type } from "../../tree/type.js";
 import { valueType } from "../types/typing.js";
 import { intrinsicInt, intrinsicUntracked } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
-import { type ExpressionId, invoke, invoke0, invoke1, load, member, method0, method1, reference, typeValue } from "../frame/expression.js";
+import {
+    type ExpressionId,
+    invoke,
+    invoke0,
+    invoke1,
+    load,
+    member,
+    method0,
+    method1,
+    reference,
+    typeValue,
+} from "../frame/expression.js";
 import { localCall } from "./local.js";
 import type { Link } from "../frame/link.js";
 
@@ -37,7 +48,14 @@ function spanAddress(link: mut<Link>, view: ExpressionId, change: boolean): Expr
     return invoke0(link.tree, untracked);
 }
 
-export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, role: string, given: IdList<Expression>, place: ExpressionId): ExpressionId {
+export function runtimeExpression(
+    link: mut<Link>,
+    loop: ExpressionId | null,
+    id: ExternalId,
+    role: string,
+    given: IdList<Expression>,
+    place: ExpressionId,
+): ExpressionId {
     if (role === "failure.host") {
         const name = link.library(faultFile, "raiseHost");
         const callee = reference(link.tree, name);
@@ -47,16 +65,29 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
         const detail = member(link.tree, given.at(0), "detail");
         return method0(link.tree, detail, "copy");
     }
-    if (role === "failure.damaged") {return damaged(link, given.at(0));}
+    if (role === "failure.damaged") {
+        return damaged(link, given.at(0));
+    }
     if (role === "target.linux") {
         const target = link.library("std.sys.info", "CompilationTarget");
         const name = reference(link.tree, target);
         return method0(link.tree, name, "is_linux");
     }
-    if (role === "task.suspend" || role === "task.spawn" || role === "task.background"
-        || role === "thread.spawn" || role === "thread.join"
-        || role === "failure.claim" || role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
-        || role === "pointer.freeBlock" || role === "pointer.copyPrefix") {return localCall(link, loop, id, role, given, place);}
+    if (
+        role === "task.suspend" ||
+        role === "task.spawn" ||
+        role === "task.background" ||
+        role === "thread.spawn" ||
+        role === "thread.join" ||
+        role === "failure.claim" ||
+        role === "loop.idle" ||
+        role === "diagnostics.stack" ||
+        role === "pointer.heapAllocate" ||
+        role === "pointer.freeBlock" ||
+        role === "pointer.copyPrefix"
+    ) {
+        return localCall(link, loop, id, role, given, place);
+    }
     const signature = link.program.external(id).signature;
     if (role === "pointer.address") {
         const span = link.program.input(link.program.at(signature.inputs, 0));
@@ -74,7 +105,9 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
     }
     if (role === "pointer.read") {
         const element = load(link.tree, given.at(0), false);
-        if (plainType(link.program, signature.result)) {return element;}
+        if (plainType(link.program, signature.result)) {
+            return element;
+        }
         return method0(link.tree, element, "copy");
     }
     if (role === "pointer.write") {

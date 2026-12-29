@@ -18,12 +18,20 @@ export class Externals {
         this.contracts = new Table<ExternalKey, ExternalRules>();
     }
 
-    count(): uint32 { return this.keys.count(); }
-    at(id: ExternalId): borrow<InstanceKey, this> { return this.keys.at(id.position); }
+    count(): uint32 {
+        return this.keys.count();
+    }
+    at(id: ExternalId): borrow<InstanceKey, this> {
+        return this.keys.at(id.position);
+    }
 
     // The signature and the contract have the type arguments in them.
-    header(id: ExternalId): borrow<CallableHeader, this> { return this.headers.at(id); }
-    rules(id: owned<ExternalId>): borrow<ExternalRules> { return this.contracts.at(id); }
+    header(id: ExternalId): borrow<CallableHeader, this> {
+        return this.headers.at(id);
+    }
+    rules(id: owned<ExternalId>): borrow<ExternalRules> {
+        return this.contracts.at(id);
+    }
 
     find(key: InstanceKey): ExternalId | null {
         const id = this.keys.lookup(key);
@@ -32,7 +40,9 @@ export class Externals {
 
     lookup(key: InstanceKey): ExternalId {
         const id = this.find(key);
-        if (id === null) {throw new Error("External operation was not reserved");}
+        if (id === null) {
+            throw new Error("External operation was not reserved");
+        }
         return id;
     }
 

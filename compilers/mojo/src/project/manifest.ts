@@ -62,7 +62,12 @@ export class MojoManifest {
     readonly exports: List<MojoExport>;
     readonly types: List<MojoType>;
 
-    constructor(start: boolean, files: owned<List<string>>, exports: owned<List<MojoExport>>, types: owned<List<MojoType>>) {
+    constructor(
+        start: boolean,
+        files: owned<List<string>>,
+        exports: owned<List<MojoExport>>,
+        types: owned<List<MojoType>>,
+    ) {
         this.start = start;
         this.files = move(files);
         this.exports = move(exports);

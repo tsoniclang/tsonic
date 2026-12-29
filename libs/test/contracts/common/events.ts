@@ -8,7 +8,9 @@ import { Owner, Warning } from "./events/registry";
 import { Registration, Ticks } from "./timers/handles";
 
 function check(value: boolean, what: string): void {
-    if (!value) {throw new Error(what);}
+    if (!value) {
+        throw new Error(what);
+    }
 }
 
 function ignoreNumber(n: int32): void {}
@@ -19,14 +21,20 @@ function privateDelivery(): void {
     const calls = new Rc<Atomic<int32>>(new Atomic<int32>(0));
     const seen = calls.clone();
     const inner = owner.clone();
-    const first = owner.privateListener(9, move((code: int32): void => {
-        seen.value.store(code);
-        inner.dispatchPrivate(9, code + 1);
-    }));
+    const first = owner.privateListener(
+        9,
+        move((code: int32): void => {
+            seen.value.store(code);
+            inner.dispatchPrivate(9, code + 1);
+        }),
+    );
     const count = calls.clone();
-    owner.privateListener(9, move((code: int32): void => {
-        count.value.store(count.value.load() * 10 + code);
-    }));
+    owner.privateListener(
+        9,
+        move((code: int32): void => {
+            count.value.store(count.value.load() * 10 + code);
+        }),
+    );
     owner.dispatchPrivate(9, 2);
     check(calls.value.load() === 232, "nested delivery");
     first.detach();
@@ -43,17 +51,21 @@ function warningOrder(): void {
     const owner = new Owner();
     const calls = new Rc<Atomic<int32>>(new Atomic<int32>(0));
     const seen = calls.clone();
-    owner.warningListener(move((message: string, name: string, code: string | null, detail: string | null): void => {
-        seen.value.store(seen.value.load() * 10 + (message === "one" ? 1 : 2));
-    }));
+    owner.warningListener(
+        move((message: string, name: string, code: string | null, detail: string | null): void => {
+            seen.value.store(seen.value.load() * 10 + (message === "one" ? 1 : 2));
+        }),
+    );
     const a = new Warning("one", "W", "CODE", "detail");
     check(a.line(7) === "(node:7) [CODE] W: one\ndetail\n", "stderr");
     check(owner.enqueue(a) && !owner.enqueue(new Warning("two", "W", null, null)), "one turn");
     owner.ending(true, 0, 7, ignoreLine, ignoreNumber);
     check(calls.value.load() === 12, "flush");
     check(!owner.uncaught("absent", true), "unhandled");
-    const ticket = owner.failureListener(false,
-        (message: string, name: string, code: string | null, detail: string | null): void => {});
+    const ticket = owner.failureListener(
+        false,
+        (message: string, name: string, code: string | null, detail: string | null): void => {},
+    );
     check(owner.uncaught("task", true), "fallback");
     ticket.detach();
     owner.ending(false, 0, 7, ignoreLine, ignoreNumber);
@@ -61,14 +73,24 @@ function warningOrder(): void {
 
 function timers(): void {
     const once = new Registration();
-    once.invoke(false, (): void => { check(once.closed(), "closed before call"); });
+    once.invoke(false, (): void => {
+        check(once.closed(), "closed before call");
+    });
     check(!once.cancel() && !once.wasCancelled(), "fired");
     const repeat = new Registration();
-    repeat.invoke(true, (): void => { repeat.cancel(); });
-    repeat.invoke(true, (): void => { throw new Error("retired"); });
+    repeat.invoke(true, (): void => {
+        repeat.cancel();
+    });
+    repeat.invoke(true, (): void => {
+        throw new Error("retired");
+    });
     check(repeat.wasCancelled() && !repeat.cancel(), "cancelled");
     const failed = new Registration();
-    try { failed.invoke(true, (): void => { throw new Error("bad tick"); }); } catch {}
+    try {
+        failed.invoke(true, (): void => {
+            throw new Error("bad tick");
+        });
+    } catch {}
     check(failed.closed(), "failed tick");
     const ticks = new Ticks();
     check(!ticks.take() && ticks.push() && !ticks.push(), "coalesce");

@@ -8,7 +8,11 @@ import { Endpoint, requirePlain } from "../url/endpoint";
 import { handshake, start } from "./driver";
 import { Accept, Failure, Notify, Registry, Request, Session } from "./handles";
 import {
-    ClientSessionOptions, ServerOptions, SettingsSnapshot, snapshot, validateClientSessionOptions
+    ClientSessionOptions,
+    ServerOptions,
+    SettingsSnapshot,
+    snapshot,
+    validateClientSessionOptions,
 } from "./options";
 import { startEngine } from "./session";
 import { ClientHttp2Session } from "./sessions";
@@ -26,19 +30,33 @@ export class ServerHandle {
     constructor(listener: owned<Listener>, settings: owned<SettingsSnapshot | null>, maximum: uint32 | null) {
         const server = new Rc<Registry>(new Registry(listener.source.value.errors, move(settings), maximum ?? 100));
         const registry = server.clone();
-        listener.source.value.protocol.add(move((socket: owned<SocketHandle>): Task<void> => {
-            return accept(registry.clone(), move(socket));
-        }));
+        listener.source.value.protocol.add(
+            move((socket: owned<SocketHandle>): Task<void> => {
+                return accept(registry.clone(), move(socket));
+            }),
+        );
         this.listener = move(listener);
         this.registry = move(server);
     }
 
-    listen(port: uint32, host: string): Task<AddressInfo> { return this.listener.listen(port, host); }
-    listen(port: uint32): Task<AddressInfo> { return this.listener.listen(port, ""); }
-    address(): AddressInfo | null { return this.listener.address(); }
-    closed(): Task<void> { return this.listener.closed(); }
-    close(): Task<void> { return this.listener.close(); }
-    setTimeout(milliseconds: uint32): void { this.registry.value.delay.store(milliseconds); }
+    listen(port: uint32, host: string): Task<AddressInfo> {
+        return this.listener.listen(port, host);
+    }
+    listen(port: uint32): Task<AddressInfo> {
+        return this.listener.listen(port, "");
+    }
+    address(): AddressInfo | null {
+        return this.listener.address();
+    }
+    closed(): Task<void> {
+        return this.listener.closed();
+    }
+    close(): Task<void> {
+        return this.listener.close();
+    }
+    setTimeout(milliseconds: uint32): void {
+        this.registry.value.delay.store(milliseconds);
+    }
 
     onSession(handler: owned<Accept>): origins<EventSubscription, handler> {
         return this.registry.value.sessions.add(move(handler));

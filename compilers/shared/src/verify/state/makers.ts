@@ -26,7 +26,14 @@ export class Makers {
         return this.grants.insert(entry.region.position, grant === null ? 0 : grant.position + 1, next) ?? next;
     }
 
-    made(this: mut<Makers>, supports: Supports, cell: RegionId, support: SupportId, source: RegionId, by: OperationId): void {
+    made(
+        this: mut<Makers>,
+        supports: Supports,
+        cell: RegionId,
+        support: SupportId,
+        source: RegionId,
+        by: OperationId,
+    ): void {
         for (let position: uint32 = 0; position < supports.entryCount(support); position += 1) {
             const key = this.key(supports.entryAt(support, position));
             const inner = this.known.lookup(source.position, key);
@@ -39,20 +46,26 @@ export class Makers {
     inherit(this: mut<Makers>, cell: RegionId, entry: Entry, source: RegionId, parent: Entry): void {
         const prior = this.key(parent);
         const maker = this.known.lookup(source.position, prior);
-        if (maker === null) {return;}
+        if (maker === null) {
+            return;
+        }
         const key = this.key(entry);
         this.known.record(cell.position, key, maker);
     }
 
     broken(this: mut<Makers>, cell: RegionId, operation: uint32, entry: Entry): void {
         // Unpin knows the precise destination. A pin cannot be transferred.
-        if (entry.access.pins) {return;}
+        if (entry.access.pins) {
+            return;
+        }
         const key = this.key(entry);
         // A parent grant can break in its original temporary, before
         // any transfer has copied a witness into this holder.
         const grant = entry.status.grant;
         const maker = this.known.lookup(cell.position, key) ?? (grant === null ? null : grant.position);
-        if (maker !== null) {this.cuts.record(cell.position, operation, maker);}
+        if (maker !== null) {
+            this.cuts.record(cell.position, operation, maker);
+        }
     }
 
     maker(cell: RegionId, broken: OperationId): OperationId | null {
@@ -78,7 +91,10 @@ class Witnesses {
 
     record(this: mut<Witnesses>, cell: uint32, cause: uint32, maker: uint32): void {
         const at = this.keys.insert(cell, cause, this.sources.count());
-        if (at === null) {this.sources.append(maker);}
-        else if (this.sources.at(at) > maker) {this.sources.replace(at, maker);}
+        if (at === null) {
+            this.sources.append(maker);
+        } else if (this.sources.at(at) > maker) {
+            this.sources.replace(at, maker);
+        }
     }
 }

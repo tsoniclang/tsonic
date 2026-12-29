@@ -8,7 +8,13 @@ import { floating } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { is, type mut, type uint32 } from "@platform/core";
 import { formString, NumberShape, wide } from "../../layout/model/shape.js";
-import { type RuntimeFunction, runtimeShowHalf, runtimeShowBFloat, runtimeShowDouble, runtimeShowSingle } from "../../runtime/catalog.js";
+import {
+    type RuntimeFunction,
+    runtimeShowHalf,
+    runtimeShowBFloat,
+    runtimeShowDouble,
+    runtimeShowSingle,
+} from "../../runtime/catalog.js";
 import { assign } from "../slots/result.js";
 import { Choice, type Expression } from "../../tree/expression.js";
 import { operatorAdd, operatorGreater } from "../../tree/operator.js";
@@ -35,7 +41,9 @@ export function character(frame: mut<Frame>, source: ExpressionId, index: Expres
 
 // The type of a part, or null for a text that is a constant.
 function partType(source: Source, value: Taken): TypeId | null {
-    if (!is<Id<Constant>>(value)) {return source.slot(value).type;}
+    if (!is<Id<Constant>>(value)) {
+        return source.slot(value).type;
+    }
     const constant = source.program.value(value);
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
@@ -43,9 +51,15 @@ function partType(source: Source, value: Taken): TypeId | null {
 // The runtime function that writes a part, or null if `+` writes it as the language does.
 function shown(source: Source, type: TypeId | null): RuntimeFunction | null {
     const shape = type === null ? null : source.layout.shapes.at(type);
-    if (!is<NumberShape>(shape) || !floating(shape.domain)) {return null;}
-    if (shape.domain.same(domainFloat16)) {return runtimeShowHalf;}
-    if (shape.domain.same(domainBFloat16)) {return runtimeShowBFloat;}
+    if (!is<NumberShape>(shape) || !floating(shape.domain)) {
+        return null;
+    }
+    if (shape.domain.same(domainFloat16)) {
+        return runtimeShowHalf;
+    }
+    if (shape.domain.same(domainBFloat16)) {
+        return runtimeShowBFloat;
+    }
     return shape.domain.same(domainFloat32) ? runtimeShowSingle : runtimeShowDouble;
 }
 
@@ -59,7 +73,9 @@ export function joined(frame: mut<Frame>, source: Source, operation: Join): Expr
         const show = shown(source, type);
         const given = incoming(frame, source, value, false).value;
         parts.append(show === null ? given : frame.link.invoke1(show, given));
-        if (position < 2 && (type === null || show !== null || source.layout.shapes.form(type).same(formString))) {texts = true;}
+        if (position < 2 && (type === null || show !== null || source.layout.shapes.form(type).same(formString))) {
+            texts = true;
+        }
     }
     let result = texts ? parts.at(0) : text(frame.link.tree, "");
     for (let position: uint32 = texts ? 1 : 0; position < parts.count(); position += 1) {

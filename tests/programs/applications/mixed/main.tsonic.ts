@@ -4,16 +4,25 @@ import { print } from "./console.js";
 
 class Mark {
     name: string;
-    constructor(name: string) { this.name = name; }
-    @drop end(this: mut<Mark>): void { print(`end of ${this.name}`); }
+    constructor(name: string) {
+        this.name = name;
+    }
+    @drop end(this: mut<Mark>): void {
+        print(`end of ${this.name}`);
+    }
 }
-@reference class Link {
+@reference
+class Link {
     next: Link | null;
-    constructor() { this.next = null; }
+    constructor() {
+        this.next = null;
+    }
 }
 class Empty {}
 
-function read(link: Link, mark: Mark): string { return link.next === null ? mark.name : ""; }
+function read(link: Link, mark: Mark): string {
+    return link.next === null ? mark.name : "";
+}
 
 function captured(): void {
     const list: Mark[] = [new Mark("a"), new Mark("b")];
@@ -52,7 +61,9 @@ function nested(way: int32): int32 {
             }
         }
         mark = new Mark("third");
-        if (way === 3) {throw new Error("thrown");}
+        if (way === 3) {
+            throw new Error("thrown");
+        }
         return 3;
     } finally {
         print("outer");
@@ -66,15 +77,21 @@ function rounds(): void {
         try {
             index += 1;
             mark = new Mark(`round ${index}`);
-            if (index === 1) {continue;}
-            if (index === 2) {break;}
+            if (index === 1) {
+                continue;
+            }
+            if (index === 2) {
+                break;
+            }
         } finally {
             print("round");
         }
     }
 }
 
-function up(found: Match): string { return `<${found.text}>`; }
+function up(found: Match): string {
+    return `<${found.text}>`;
+}
 
 export function main(): void {
     new Empty();

@@ -61,7 +61,7 @@ export function prepareWorkerOptions(options: WorkerOptions): WorkerCreateOption
         stdin: options.stdin,
         stdout: options.stdout,
         stderr: options.stderr,
-        name: options.name
+        name: options.name,
     };
 }
 

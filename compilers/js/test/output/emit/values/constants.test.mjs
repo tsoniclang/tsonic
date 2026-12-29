@@ -17,7 +17,13 @@ test("an object that never changes is one constant of the module, any other is n
         export function fixed(): Pixel { return comptime(pixel()); }
         export function changed(): Other { return comptime(other()); }
         export function change(it: mut<Other>): void { it.count = 2; }`);
-    assert.deepEqual([api.fixed(), api.changed()], [{ red: 1, blue: -2 }, { from: { red: 1, blue: -2 }, count: 3 }]);
+    assert.deepEqual(
+        [api.fixed(), api.changed()],
+        [
+            { red: 1, blue: -2 },
+            { from: { red: 1, blue: -2 }, count: 3 },
+        ],
+    );
     assert.equal(api.fixed(), api.fixed());
     assert.notEqual(api.changed(), api.changed());
     const object = api.changed();
@@ -27,7 +33,8 @@ test("an object that never changes is one constant of the module, any other is n
 });
 
 test("constants of every kind", async () => {
-    const { text, api } = await run(`
+    const { text, api } = await run(
+        `
         type Wide = int32 | float64 | string | null;
         type Action = (n: int32) => int32;
         function increment(n: int32): int32 { return n + 1; }
@@ -46,12 +53,17 @@ test("constants of every kind", async () => {
         export function call(): Action { return increment; }
         export function other(): Action { return double; }
         export function get(): All { return copy(table); }
-        export function apply(): int32 { const f: Action = increment; return f(1); }`, {
-        rules: { double: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
-        provided: "export function double(value) { return value * 2; }",
-    });
+        export function apply(): int32 { const f: Action = increment; return f(1); }`,
+        {
+            rules: { double: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
+            provided: "export function double(value) { return value * 2; }",
+        },
+    );
     const it = api.get();
-    assert.deepEqual([api.row(), it.wide.value, it.word.value, it.none, it.plain, it.truth], [[1, -1, 1], 1, "a\"b\n", null, 1, true]);
+    assert.deepEqual(
+        [api.row(), it.wide.value, it.word.value, it.none, it.plain, it.truth],
+        [[1, -1, 1], 1, 'a"b\n', null, 1, true],
+    );
     assert.notEqual(it.wide.tag, it.word.tag);
     assert.deepEqual([api.call()(4), api.other()(4), api.apply()], [5, 8, 2]);
     assert.equal(api.get(), it);
@@ -80,47 +92,59 @@ test("an array that is mostly zero is written with its changes only", async () =
 });
 
 test("a module imports functions and constants of another one", async () => {
-    const output = compile({
-        "first.ts": "export const base: int32 = 5; export function get(): int32 { return base; }",
-        "main.ts": `
+    const output = compile(
+        {
+            "first.ts": "export const base: int32 = 5; export function get(): int32 { return base; }",
+            "main.ts": `
             import { get as read, base } from "./first.ts";
             export function get(): int32 { return read() + base; }
             export function last(): int32 { return get(); }`,
-    }, { names: ["get", "last"] });
+        },
+        { names: ["get", "last"] },
+    );
     exercise(output, "assert.deepEqual([api.get(), api.last()], [10, 10]);");
-    assert.match(output.modules.map(file => text(output, file)).join(""), /import \{ [^}]*\bbase\b[^}]* \} from "\.\/module\d+\.mjs";/);
+    assert.match(
+        output.modules.map(file => text(output, file)).join(""),
+        /import \{ [^}]*\bbase\b[^}]* \} from "\.\/module\d+\.mjs";/,
+    );
 });
 
 // Calls and loans.
 
 test("a constant without parts is written in place, and a name of the module needs no second one", async () => {
-    const { text, api } = await run(`
+    const { text, api } = await run(
+        `
         const base: int32 = 5;
         declare function take(left: int32, right: int32): int32;
         export function plain(): int32 | string { return 7; }
-        export function sum(a: int32): int32 { return take(base, a + 1); }`, {
-        rules: { take: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}, {}] } },
-        provided: "export function take(left, right) { return left + right; }",
-    });
+        export function sum(a: int32): int32 { return take(base, a + 1); }`,
+        {
+            rules: { take: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}, {}] } },
+            provided: "export function take(left, right) { return left + right; }",
+        },
+    );
     assert.deepEqual([api.plain(), api.sum(2)], [7, 8]);
     assert.match(text, /return 7;/);
     assert.match(text, /return take\(base, /);
 });
 
 test("a constant of a class has the name of the class in front", () => {
-    const output = compile({
-        "sizes.ts": `
+    const output = compile(
+        {
+            "sizes.ts": `
             export class Packet { static readonly size: int32 = 4; private static readonly half: int32 = Packet.size / 2; static middle(): int32 { return Packet.half; } }
             export class Box<T> { static readonly size: int32 = 8; static readonly names: string[2] = ["a", "b"]; value: T; constructor(value: owned<T>) { this.value = move(value); } }
         `,
-        "main.ts": `
+            "main.ts": `
             import { Box, Packet } from "./sizes.ts";
             const size: int32 = 1;
             class Limits { static readonly names: string[2] = ["c", "d"]; }
             export function sum(): int32 { return size + Packet.size + Packet.middle() + Box.size; }
             export function name(at: uint32): string { return Box.names[at] + Limits.names[at]; }
         `,
-    }, { names: ["sum", "name"] });
+        },
+        { names: ["sum", "name"] },
+    );
     exercise(output, `assert.equal(api.sum(), 15); assert.equal(api.name(1), "bd");`);
     const all = output.modules.map(file => text(output, file)).join("");
     assert.match(all, /const Limits_names = /);
@@ -176,5 +200,8 @@ test("an optional regular expression constant still tests the caller's text", ()
         export function find(text: string): boolean { const p = pattern; return p !== null && p.test(text); }
     `;
     const output = compile({ "main.ts": source }, { names: ["find"] });
-    exercise(output, 'assert.deepEqual([api.find("cat"), api.find("cat"), api.find("dog"), api.find("cat")], [true, true, false, true]);');
+    exercise(
+        output,
+        'assert.deepEqual([api.find("cat"), api.find("cat"), api.find("dog"), api.find("cat")], [true, true, false, true]);',
+    );
 });

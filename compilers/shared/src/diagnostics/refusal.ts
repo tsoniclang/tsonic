@@ -35,7 +35,12 @@ export class LimitIssue {
     // `place` is named for one in the source of the language, and the `code` for one in its text.
     shown(this: owned<LimitIssue>, place: Span | null, made: MadePlaces, places: Extents): LimitIssue {
         const charge = this.charge.shown(place, made, places);
-        return new LimitIssue(this.reason, new Usage(this.usage.dimension, this.usage.used, this.usage.ceiling), this.requested, move(charge));
+        return new LimitIssue(
+            this.reason,
+            new Usage(this.usage.dimension, this.usage.used, this.usage.ceiling),
+            this.requested,
+            move(charge),
+        );
     }
 
     // The target cannot represent the request.

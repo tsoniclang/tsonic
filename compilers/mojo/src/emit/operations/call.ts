@@ -48,7 +48,9 @@ function apart(frame: mut<Frame>, inputs: IdList<Expression>, changes: Uint32Vec
         let twice = false;
         for (let other: uint32 = 0; variable !== null && other < inputs.count(); other += 1) {
             const beside = other === position ? null : variableOf(frame, inputs.at(other));
-            if (beside !== null && beside.same(variable)) {twice = true;}
+            if (beside !== null && beside.same(variable)) {
+                twice = true;
+            }
         }
         if (!twice) {
             result.append(input);
@@ -69,22 +71,29 @@ function specialized(link: mut<Link>, index: uint32): ExpressionId {
 function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<InstanceKey>): ExpressionId {
     const object = frame.link.names.constructors.type(id);
     const selected = frame.link.gpu.selected(source.program, source.body, frame.current);
-    const elements = source.forwardsPosition(operation.result) ? frame.link.names.elements.at(id, 0)
+    const elements = source.forwardsPosition(operation.result)
+        ? frame.link.names.elements.at(id, 0)
         : frame.link.names.elements.selected(source.body, frame.current);
     const form = elements === null ? null : frame.link.names.elements.form(elements).pair;
     const binding = elements !== null ? frame.link.elementFunction(id, elements) : null;
     const method = frame.link.gpu.device === null ? frame.link.names.methods.name(id) : null;
     let inputs = new IdList<Expression>();
     const number: uint32 = object === null ? 0 : frame.link.names.constructors.number(id);
-    if (number !== 0) {inputs.append(whichConstructor(frame.link, number));}
+    if (number !== 0) {
+        inputs.append(whichConstructor(frame.link, number));
+    }
     if (source.layout.looped(source.layout.bodies.instance(id))) {
         const loop = frame.loop;
-        if (loop === null) {throw new Error("A function without the loop calls one that needs it");}
+        if (loop === null) {
+            throw new Error("A function without the loop calls one that needs it");
+        }
         inputs.append(loop);
     }
     // By input: one if the function changes it.
     let changes = new Uint32Vector(0xffff_ffff);
-    for (let hidden: uint32 = 0; hidden < inputs.count(); hidden += 1) {changes.append(0);}
+    for (let hidden: uint32 = 0; hidden < inputs.count(); hidden += 1) {
+        changes.append(0);
+    }
     const rows = source.program.instance(id).signature.inputs;
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
@@ -92,7 +101,9 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
         const given = passed(frame, source, value, row.type, row.content);
         if (form !== null && form.projects(position)) {
             const part = frame.link.tree.expressions.at(given);
-            if (!is<Subscript>(part)) {throw new Error("Expected a direct element of the selected collection");}
+            if (!is<Subscript>(part)) {
+                throw new Error("Expected a direct element of the selected collection");
+            }
             if (position === form.first) {
                 inputs.append(part.value);
                 changes.append(1);
@@ -110,11 +121,19 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
         const at: uint32 = source.layout.looped(source.layout.bodies.instance(id)) ? 1 : 0;
         const callee = member(frame.link.tree, given.at(at), method);
         let args = new IdList<Expression>();
-        for (let i: uint32 = 0; i < given.count(); i += 1) {if (i !== at) {args.append(given.at(i));}}
+        for (let i: uint32 = 0; i < given.count(); i += 1) {
+            if (i !== at) {
+                args.append(given.at(i));
+            }
+        }
         return invoke(frame.link.tree, callee, args);
     }
-    const callee = binding !== null ? reference(frame.link.tree, binding)
-        : selected === null ? calledInstance(frame.link, id) : specialized(frame.link, selected);
+    const callee =
+        binding !== null
+            ? reference(frame.link.tree, binding)
+            : selected === null
+              ? calledInstance(frame.link, id)
+              : specialized(frame.link, selected);
     return invoke(frame.link.tree, callee, given);
 }
 
@@ -125,14 +144,22 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         return finish(frame, source, variables, id, value);
     }
     if (is<BuiltInTarget>(target)) {
-        if (!target.operation.same(builtErrorText)) {throw new Error("Expected an error message");}
+        if (!target.operation.same(builtErrorText)) {
+            throw new Error("Expected an error message");
+        }
         const error = input(frame, source, operation, 0);
         const value = member(frame.link.tree, error, "text");
         return finish(frame, source, variables, id, value);
     }
-    if (frame.link.gpu.device !== null) {return deviceCall(frame, source, variables, id, operation);}
-    if (is<SlotTarget>(target)) {return viewCall(frame, source, variables, id, operation);}
-    if (is<ValueTarget>(target)) {return valueCall(frame, source, variables, id, operation);}
+    if (frame.link.gpu.device !== null) {
+        return deviceCall(frame, source, variables, id, operation);
+    }
+    if (is<SlotTarget>(target)) {
+        return viewCall(frame, source, variables, id, operation);
+    }
+    if (is<ValueTarget>(target)) {
+        return valueCall(frame, source, variables, id, operation);
+    }
     if (is<Id<InstanceKey>>(target)) {
         const value = direct(frame, source, operation, target);
         const result = operation.result;
@@ -145,13 +172,17 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         const holder = frame.link.names.elements.positions.holder(source.body, id);
         if (holder !== null) {
             const field = frame.space(holder);
-            if (field === null) {throw new Error("A returned position without a frame field");}
+            if (field === null) {
+                throw new Error("A returned position without a frame field");
+            }
             const wrap = frame.link.tree.expressions.add(intrinsicOptional);
             const save = invoke1(frame.link.tree, wrap, value);
             return frame.statement(new Assign(field, save));
         }
         return finish(frame, source, variables, id, value);
     }
-    if (!is<Id<ExternalKey>>(target)) {throw new Error("Expected a closed call target");}
+    if (!is<Id<ExternalKey>>(target)) {
+        throw new Error("Expected a closed call target");
+    }
     libraryCall(frame, source, variables, id, operation);
 }

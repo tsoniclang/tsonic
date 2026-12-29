@@ -52,17 +52,25 @@ export class Levels {
         this.places = zeros(count);
         this.depths = zeros(count);
         this.guarded = zeros(count);
-        for (let place: uint32 = 0; place < this.order.count(); place += 1) {this.ranks.replace(this.order.at(place).position, place);}
+        for (let place: uint32 = 0; place < this.order.count(); place += 1) {
+            this.ranks.replace(this.order.at(place).position, place);
+        }
         // A block has a larger number than the one around it.
-        for (let block: uint32 = 0; block < outline.count(); block += 1) {this.operations(outline, projection, code, block);}
+        for (let block: uint32 = 0; block < outline.count(); block += 1) {
+            this.operations(outline, projection, code, block);
+        }
     }
 
     // The block of the output for what no region of this block contains.
     private merged(this: mut<Levels>, outline: Outline, block: uint32): uint32 {
         const owner = outline.owner(block);
-        if (owner === 0) {return block;}
+        if (owner === 0) {
+            return block;
+        }
         const around = this.operation(new Id<OperationRow>(owner - 1));
-        if (outline.scopeOf(block) !== null) {return around.block;}
+        if (outline.scopeOf(block) !== null) {
+            return around.block;
+        }
         this.nest(block, around);
         return block;
     }
@@ -74,7 +82,13 @@ export class Levels {
         this.depths.replace(block, depth);
     }
 
-    private operations(this: mut<Levels>, outline: Outline, projection: Projection, code: Verified, block: uint32): void {
+    private operations(
+        this: mut<Levels>,
+        outline: Outline,
+        projection: Projection,
+        code: Verified,
+        block: uint32,
+    ): void {
         const level = this.merged(outline, block);
         const scope = outline.scopeOf(block);
         let first: uint32 = 0;
@@ -91,7 +105,9 @@ export class Levels {
         if (owner !== 0 && level === block) {
             const operation = code.body.row(new Id<OperationRow>(owner - 1)).operation;
             const inside = is<Protect>(operation) && operation.finalizer !== null && !outline.last(block);
-            if (inside || this.guarded.at(this.outer.at(block)) !== 0) {this.guarded.replace(block, 1);}
+            if (inside || this.guarded.at(this.outer.at(block)) !== 0) {
+                this.guarded.replace(block, 1);
+            }
         }
         for (let position: uint32 = 0; position < outline.size(block); position += 1) {
             const id = code.body.operation(rows, position);
@@ -110,12 +126,18 @@ export class Levels {
         }
     }
 
-    guardedAt(id: OperationId): boolean { return this.guarded.at(this.inside.at(id.position)) !== 0; }
+    guardedAt(id: OperationId): boolean {
+        return this.guarded.at(this.inside.at(id.position)) !== 0;
+    }
 
-    operation(id: OperationId): Spot { return new Spot(this.inside.at(id.position), this.ranks.at(id.position)); }
+    operation(id: OperationId): Spot {
+        return new Spot(this.inside.at(id.position), this.ranks.at(id.position));
+    }
 
     // The operation at a position.
-    at(spot: Spot): OperationId { return this.order.at(spot.position); }
+    at(spot: Spot): OperationId {
+        return this.order.at(spot.position);
+    }
 
     // The scope whose `try` begins at this position, if the position is not in that `try`.
     begins(spot: Spot): ScopeId | null {
@@ -124,13 +146,17 @@ export class Levels {
     }
 
     // The position in the next block outside.
-    around(spot: Spot): Spot { return new Spot(this.outer.at(spot.block), this.places.at(spot.block)); }
+    around(spot: Spot): Spot {
+        return new Spot(this.outer.at(spot.block), this.places.at(spot.block));
+    }
 
     // Whether the first block is the second one, or only regions are between them.
     opens(outer: uint32, inner: uint32): boolean {
         let block = inner;
         while (block !== outer) {
-            if (block < this.blocks) {return false;}
+            if (block < this.blocks) {
+                return false;
+            }
             block = this.outer.at(block);
         }
         return true;
@@ -140,7 +166,9 @@ export class Levels {
     outside(scope: ScopeId, spot: Spot): Spot {
         const region = this.blocks + scope.position;
         // Only a region has a block around it.
-        return this.depths.at(region) === 0 ? spot : this.join(spot, new Spot(this.outer.at(region), this.places.at(region)));
+        return this.depths.at(region) === 0
+            ? spot
+            : this.join(spot, new Spot(this.outer.at(region), this.places.at(region)));
     }
 
     // The first of two positions in the innermost block that contains both.
@@ -148,8 +176,11 @@ export class Levels {
         let first = left;
         let second = right;
         while (first.block !== second.block) {
-            if (this.depths.at(first.block) >= this.depths.at(second.block)) {first = this.around(first);}
-            else {second = this.around(second);}
+            if (this.depths.at(first.block) >= this.depths.at(second.block)) {
+                first = this.around(first);
+            } else {
+                second = this.around(second);
+            }
         }
         return first.position <= second.position ? first : second;
     }

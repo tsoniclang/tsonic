@@ -5,7 +5,9 @@ import { unsafe } from "lang:unsafe";
 import { replace } from "../ownership";
 
 function successor(n: uint32): uint32 {
-    if (n === 4294967295) {throw new Error("Too many references");}
+    if (n === 4294967295) {
+        throw new Error("Too many references");
+    }
     return n + 1;
 }
 
@@ -14,25 +16,38 @@ function successor(n: uint32): uint32 {
 export class LocalCount implements ThreadBound {
     private readonly count: UnsafeCell<uint32>;
 
-    constructor() { this.count = enclose<uint32>(1); }
+    constructor() {
+        this.count = enclose<uint32>(1);
+    }
 
     retain(): void {
         const n: uint32 = unsafe(() => inspect(this.count));
         const next = successor(n);
-        replace(unsafe(() => access(this.count)), next);
+        replace(
+            unsafe(() => access(this.count)),
+            next,
+        );
     }
 
     upgrade(): boolean {
         const n: uint32 = unsafe(() => inspect(this.count));
-        if (n === 0) {return false;}
+        if (n === 0) {
+            return false;
+        }
         const next = successor(n);
-        replace(unsafe(() => access(this.count)), next);
+        replace(
+            unsafe(() => access(this.count)),
+            next,
+        );
         return true;
     }
 
     release(): boolean {
         const n: uint32 = unsafe(() => inspect(this.count));
-        replace(unsafe(() => access(this.count)), n - 1);
+        replace(
+            unsafe(() => access(this.count)),
+            n - 1,
+        );
         return n === 1;
     }
 }
@@ -40,12 +55,16 @@ export class LocalCount implements ThreadBound {
 export class AtomicCount {
     private readonly count: Word<uint32>;
 
-    constructor() { this.count = init<uint32>(1); }
+    constructor() {
+        this.count = init<uint32>(1);
+    }
 
     // The caller holds a live claim. A rejected increment is paid back
     // before any callback or failure. See the concurrency bound in the LLD.
     retain(): void {
-        if (fetchAdd<uint32, 0>(this.count, 1) < 2147483648) {return;}
+        if (fetchAdd<uint32, 0>(this.count, 1) < 2147483648) {
+            return;
+        }
         fetchAdd<uint32, 0>(this.count, 4294967295);
         throw new Error("Too many references");
     }
@@ -55,9 +74,13 @@ export class AtomicCount {
     upgrade(): boolean {
         let n = load<uint32, 0>(this.count);
         while (n !== 0) {
-            if (n >= 2147483648) {throw new Error("Too many references");}
+            if (n >= 2147483648) {
+                throw new Error("Too many references");
+            }
             const seen = compareExchange<uint32, 0, 0>(this.count, n, n + 1);
-            if (seen === n) {return true;}
+            if (seen === n) {
+                return true;
+            }
             n = seen;
         }
         return false;
@@ -65,7 +88,9 @@ export class AtomicCount {
 
     release(): boolean {
         // Exactly one claim pays for this wrapping subtraction.
-        if (fetchAdd<uint32, 2>(this.count, 4294967295) !== 1) {return false;}
+        if (fetchAdd<uint32, 2>(this.count, 4294967295) !== 1) {
+            return false;
+        }
         // This acquire observes the terminal zero and the release sequence.
         return load<uint32, 1>(this.count) === 0;
     }

@@ -1,4 +1,13 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import {
+    Arithmetic,
+    Bound,
+    Compare,
+    type Compute,
+    Convert,
+    OpenCompute,
+    Test,
+    Unary,
+} from "../../core/operations/compute.js";
 import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -6,7 +15,16 @@ import { Id } from "../../base/identity/id.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
-import { orderOf, compareIdentity, compareText, type Fault, faultBounds, PlainSubject, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
+import {
+    orderOf,
+    compareIdentity,
+    compareText,
+    type Fault,
+    faultBounds,
+    PlainSubject,
+    relationEqual,
+    relationNotEqual,
+} from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import { isUnion } from "../state/constants.js";
 import { armAt, give, resolve, scalarAt, valueAt } from "../state/location.js";
@@ -15,9 +33,17 @@ import type { Source } from "../state/source.js";
 import { CellPlace, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue, type Value } from "../state/value.js";
 
 // `fails` is what the body says about the operation. A fault that it excludes is a mistake of the compiler.
-function number(machine: mut<Machine>, slot: SlotId, domain: NumericDomain, bits: NumericBits | null, fails: boolean): Fault | null {
+function number(
+    machine: mut<Machine>,
+    slot: SlotId,
+    domain: NumericDomain,
+    bits: NumericBits | null,
+    fails: boolean,
+): Fault | null {
     if (bits === null) {
-        if (!fails) {throw new Error("A calculation has failed that cannot fail");}
+        if (!fails) {
+            throw new Error("A calculation has failed that cannot fail");
+        }
         return machine.calculation.takeFault();
     }
     give(machine, slot, plainCell(Scalar.number(domain, bits)));
@@ -48,26 +74,38 @@ function objectOf(machine: Machine, value: Value): ObjectId {
     let current = value;
     while (!is<Id<ObjectMark>>(current)) {
         const place = is<ShownValue>(current) ? current.inside : current;
-        if (!is<CellPlace>(place)) {throw new Error("Expected an object");}
+        if (!is<CellPlace>(place)) {
+            throw new Error("Expected an object");
+        }
         const inside = machine.memory.read(place.object, place.position).value;
-        if (inside === null) {throw new Error("The place is empty");}
+        if (inside === null) {
+            throw new Error("The place is empty");
+        }
         current = inside;
     }
     return current;
 }
 
 function text(value: Value): string {
-    if (!is<TextValue>(value)) {throw new Error("Expected a text");}
+    if (!is<TextValue>(value)) {
+        throw new Error("Expected a text");
+    }
     return value.text;
 }
 
 function equal(machine: Machine, source: Source, code: Verified, subject: PlainSubject, operation: Compare): boolean {
     const left = valueAt(machine, source, code, operation.left);
     const right = valueAt(machine, source, code, operation.right);
-    if (subject.same(compareText)) {return text(left) === text(right);}
-    if (subject.same(compareIdentity)) {return objectOf(machine, left).same(objectOf(machine, right));}
+    if (subject.same(compareText)) {
+        return text(left) === text(right);
+    }
+    if (subject.same(compareIdentity)) {
+        return objectOf(machine, left).same(objectOf(machine, right));
+    }
     // Truth values and indexes.
-    if (!is<Scalar>(left) || !is<Scalar>(right)) {throw new Error("Expected a number or a truth value");}
+    if (!is<Scalar>(left) || !is<Scalar>(right)) {
+        throw new Error("Expected a number or a truth value");
+    }
     return left.bits.word3 === right.bits.word3;
 }
 
@@ -76,32 +114,45 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
     const relation = operation.relation;
     const equality = relation.same(relationEqual) || relation.same(relationNotEqual);
     if (is<PlainSubject>(subject)) {
-        if (!equality) {throw new Error("The values have no order");}
+        if (!equality) {
+            throw new Error("The values have no order");
+        }
         return equal(machine, source, code, subject, operation) === relation.same(relationEqual);
     }
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
-    if (equality) {return machine.calculation.equal(left, right, subject) === relation.same(relationEqual);}
+    if (equality) {
+        return machine.calculation.equal(left, right, subject) === relation.same(relationEqual);
+    }
     return machine.calculation.compare(orderOf(relation), subject, left, right);
 }
 
 function bound(machine: Machine, source: Source, code: Verified, bound: Bound): Fault | null {
     const position = scalarAt(machine, source, code, bound.index).bits;
-    return (position.word0 | position.word1 | position.word2) === 0 && bound.comparison.permits(position.word3, scalarAt(machine, source, code, bound.length).bits.word3) ? null : faultBounds;
+    return (position.word0 | position.word1 | position.word2) === 0 &&
+        bound.comparison.permits(position.word3, scalarAt(machine, source, code, bound.length).bits.word3)
+        ? null
+        : faultBounds;
 }
 
 function test(machine: Machine, source: Source, code: Verified, operation: Test): boolean {
     const type = code.body.rows.places.at(operation.place).type;
-    const arm = isUnion(source.types(), type) ? armAt(machine, source, resolve(machine, source, code, operation.place)) : type;
+    const arm = isUnion(source.types(), type)
+        ? armAt(machine, source, resolve(machine, source, code, operation.place))
+        : type;
     for (let position: uint32 = 0; position < operation.arms.count; position += 1) {
-        if (code.body.rows.pool.at(operation.arms, position).same(arm)) {return true;}
+        if (code.body.rows.pool.at(operation.arms, position).same(arm)) {
+            return true;
+        }
     }
     return false;
 }
 
 export function booleanAt(machine: Machine, source: Source, code: Verified, operand: Operand): boolean {
     const value = scalarAt(machine, source, code, operand).booleanValue();
-    if (value === null) {throw new Error("Expected a truth value");}
+    if (value === null) {
+        throw new Error("Expected a truth value");
+    }
     return value;
 }
 
@@ -111,11 +162,21 @@ function answer(machine: mut<Machine>, slot: SlotId, value: boolean): null {
 }
 
 export function compute(machine: mut<Machine>, source: Source, code: Verified, operation: Compute): Fault | null {
-    if (is<Arithmetic>(operation)) {return arithmetic(machine, source, code, operation);}
-    if (is<Unary>(operation)) {return unary(machine, source, code, operation);}
-    if (is<Convert>(operation)) {return convert(machine, source, code, operation);}
-    if (is<OpenCompute>(operation)) {throw new Error("Evaluation of a template");}
-    if (is<Bound>(operation)) {return bound(machine, source, code, operation);}
+    if (is<Arithmetic>(operation)) {
+        return arithmetic(machine, source, code, operation);
+    }
+    if (is<Unary>(operation)) {
+        return unary(machine, source, code, operation);
+    }
+    if (is<Convert>(operation)) {
+        return convert(machine, source, code, operation);
+    }
+    if (is<OpenCompute>(operation)) {
+        throw new Error("Evaluation of a template");
+    }
+    if (is<Bound>(operation)) {
+        return bound(machine, source, code, operation);
+    }
     if (is<Compare>(operation)) {
         const same = compare(machine, source, code, operation);
         return answer(machine, operation.result, same);

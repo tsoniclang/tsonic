@@ -24,11 +24,15 @@ class ByteRange implements Clone {
         this.data = parent.data.clone();
     }
 
-    bytes(): uint8[] { return [...this.data.value.slice(this.start, this.end)]; }
+    bytes(): uint8[] {
+        return [...this.data.value.slice(this.start, this.end)];
+    }
 }
 
 async function* chunks(range: owned<ByteRange>): AsyncSequence<uint8[]> {
-    if (range.start !== range.end) {yield range.bytes();}
+    if (range.start !== range.end) {
+        yield range.bytes();
+    }
 }
 
 export class Blob implements Clone {
@@ -55,17 +59,29 @@ export class Blob implements Clone {
         this.range = move(range);
     }
 
-    async bytes(): Task<uint8[]> { return this.range.bytes(); }
-    async text(): Task<string> { return decodeUtf8(this.range.bytes()); }
-    stream(): ReadableStream { return ReadableStream.from(chunks(this.range.clone())); }
+    async bytes(): Task<uint8[]> {
+        return this.range.bytes();
+    }
+    async text(): Task<string> {
+        return decodeUtf8(this.range.bytes());
+    }
+    stream(): ReadableStream {
+        return ReadableStream.from(chunks(this.range.clone()));
+    }
 
-    slice(start: int64): Blob { return this.slice(start, this.size, ""); }
-    slice(start: int64, end: int64): Blob { return this.slice(start, end, ""); }
+    slice(start: int64): Blob {
+        return this.slice(start, this.size, "");
+    }
+    slice(start: int64, end: int64): Blob {
+        return this.slice(start, end, "");
+    }
     slice(start: int64, end: int64, mediaType: string): Blob {
         return new Blob(new ByteRange(this.range, start, end), mediaType);
     }
 
-    prepare(target: mut<FetchInput<ByteRange>>): void { target.value = this.range.clone(); }
+    prepare(target: mut<FetchInput<ByteRange>>): void {
+        target.value = this.range.clone();
+    }
 }
 
 export function blobFromBytes(data: owned<uint8[]>, media: string): Blob {
@@ -93,11 +109,25 @@ export class File implements Clone {
         this.type = this.data.type;
     }
 
-    bytes(): Task<uint8[]> { return this.data.bytes(); }
-    text(): Task<string> { return this.data.text(); }
-    stream(): ReadableStream { return this.data.stream(); }
-    slice(start: int64): Blob { return this.data.slice(start); }
-    slice(start: int64, end: int64): Blob { return this.data.slice(start, end); }
-    slice(start: int64, end: int64, mediaType: string): Blob { return this.data.slice(start, end, mediaType); }
-    blob(): Blob { return this.data.clone(); }
+    bytes(): Task<uint8[]> {
+        return this.data.bytes();
+    }
+    text(): Task<string> {
+        return this.data.text();
+    }
+    stream(): ReadableStream {
+        return this.data.stream();
+    }
+    slice(start: int64): Blob {
+        return this.data.slice(start);
+    }
+    slice(start: int64, end: int64): Blob {
+        return this.data.slice(start, end);
+    }
+    slice(start: int64, end: int64, mediaType: string): Blob {
+        return this.data.slice(start, end, mediaType);
+    }
+    blob(): Blob {
+        return this.data.clone();
+    }
 }

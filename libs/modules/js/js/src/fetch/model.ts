@@ -30,12 +30,7 @@ export class FormDataEntry {
     readonly bytes: uint8[] | null;
     readonly fileName: string | null;
 
-    constructor(
-        name: string,
-        text: string | null,
-        bytes: uint8[] | null,
-        fileName: string | null
-    ) {
+    constructor(name: string, text: string | null, bytes: uint8[] | null, fileName: string | null) {
         this.name = name;
         this.text = text;
         this.fileName = fileName;

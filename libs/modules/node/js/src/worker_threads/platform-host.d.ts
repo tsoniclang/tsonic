@@ -81,10 +81,21 @@ export declare class BroadcastChannelHandle {
     private constructor();
     private readonly identity: never;
 }
-export declare function createWorker(filename: string, options: HostWorkerCreateOptions, inputs: HostWorkerArguments): HostWorkerStart;
+export declare function createWorker(
+    filename: string,
+    options: HostWorkerCreateOptions,
+    inputs: HostWorkerArguments,
+): HostWorkerStart;
 export declare function terminateWorker(handle: WorkerHandle): Promise<number>;
-export declare function postWorkerMessage(handle: WorkerHandle, data: HostPayload, transferPort: MessagePortHandle | null): void;
-export declare function onWorkerMessage(handle: WorkerHandle, listener: (message: HostPayload, ports: MessagePortHandle[]) => void): () => void;
+export declare function postWorkerMessage(
+    handle: WorkerHandle,
+    data: HostPayload,
+    transferPort: MessagePortHandle | null,
+): void;
+export declare function onWorkerMessage(
+    handle: WorkerHandle,
+    listener: (message: HostPayload, ports: MessagePortHandle[]) => void,
+): () => void;
 export declare function onWorkerMessageError(handle: WorkerHandle, listener: (error: Error) => void): () => void;
 export declare function onWorkerError(handle: WorkerHandle, listener: (error: Error) => void): () => void;
 export declare function onWorkerExit(handle: WorkerHandle, listener: (code: number) => void): () => void;
@@ -94,16 +105,29 @@ export declare function workerThreadName(handle: WorkerHandle): string | null;
 export declare function parentPortHandle(): MessagePortHandle | null;
 export declare function workerDataPayload(): HostPayload | null;
 export declare function createMessageChannel(): HostPortPair;
-export declare function portPostMessage(handle: MessagePortHandle, data: HostPayload, transferPort: MessagePortHandle | null): void;
+export declare function portPostMessage(
+    handle: MessagePortHandle,
+    data: HostPayload,
+    transferPort: MessagePortHandle | null,
+): void;
 export declare function portClose(handle: MessagePortHandle): void;
-export declare function onPortMessage(handle: MessagePortHandle, listener: (message: HostPayload, ports: MessagePortHandle[]) => void): () => void;
+export declare function onPortMessage(
+    handle: MessagePortHandle,
+    listener: (message: HostPayload, ports: MessagePortHandle[]) => void,
+): () => void;
 export declare function onPortMessageError(handle: MessagePortHandle, listener: (error: Error) => void): () => void;
 export declare function onPortClose(handle: MessagePortHandle, listener: () => void): () => void;
 export declare function createBroadcastChannel(name: string): BroadcastChannelHandle;
 export declare function channelPost(handle: BroadcastChannelHandle, data: HostPayload): void;
 export declare function channelClose(handle: BroadcastChannelHandle): void;
-export declare function onChannelMessage(handle: BroadcastChannelHandle, listener: (message: HostPayload) => void): () => void;
-export declare function onChannelMessageError(handle: BroadcastChannelHandle, listener: (error: Error) => void): () => void;
+export declare function onChannelMessage(
+    handle: BroadcastChannelHandle,
+    listener: (message: HostPayload) => void,
+): () => void;
+export declare function onChannelMessageError(
+    handle: BroadcastChannelHandle,
+    listener: (error: Error) => void,
+): () => void;
 
 export declare class HostEnvironment {
     constructor(entries: HostEnvironmentEntry[]);

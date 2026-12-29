@@ -15,7 +15,9 @@ export function startWatchNative(path, persistent, recursive) {
         });
         watcher.once(errorMonitor, error => {
             queueMicrotask(() => closeWatchNative(handle));
-            if (watcher.listenerCount("error") === 0) {throw coded(error);}
+            if (watcher.listenerCount("error") === 0) {
+                throw coded(error);
+            }
         });
         return handle;
     } catch (error) {
@@ -24,19 +26,29 @@ export function startWatchNative(path, persistent, recursive) {
 }
 
 export function watchChanges(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     return subscribe(handle.watcher, "change", listener, (call, type, filename) => {
-        if (!handle.closed) {call(type, filename ?? null);}
+        if (!handle.closed) {
+            call(type, filename ?? null);
+        }
     });
 }
 
 export function watchErrors(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     return subscribe(handle.watcher, "error", listener, (call, error) => call(coded(error)));
 }
 
 export function closeWatchNative(handle) {
-    if (handle.closed) {return;}
+    if (handle.closed) {
+        return;
+    }
     handle.closed = true;
     handle.watcher.close();
 }
@@ -46,21 +58,29 @@ export function watchIterableNative(path, persistent, recursive) {
     const events = watchFiles(path, { persistent, recursive, signal: controller.signal });
     return {
         async next() {
-            if (controller.signal.aborted) {return null;}
+            if (controller.signal.aborted) {
+                return null;
+            }
             try {
                 const result = await events.next();
-                if (result.done) {return null;}
+                if (result.done) {
+                    return null;
+                }
                 const { eventType, filename } = result.value;
                 return { eventType, filename: filename ?? null };
             } catch (error) {
-                if (controller.signal.aborted && error.name === "AbortError") {return null;}
+                if (controller.signal.aborted && error.name === "AbortError") {
+                    return null;
+                }
                 throw coded(error);
             }
         },
         close() {
-            if (controller.signal.aborted) {return;}
+            if (controller.signal.aborted) {
+                return;
+            }
             controller.abort();
             events.return().catch(reportError);
-        }
+        },
     };
 }

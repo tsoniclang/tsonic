@@ -3,7 +3,16 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
-import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type {
+    ClosureId,
+    ClosureKey,
+    DeliveryId,
+    DeliveryKey,
+    ExternalId,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+} from "@core/storage/key";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -12,7 +21,6 @@ import type { Program } from "@program/rows/program";
 import type { HostInstances } from "./kernels.js";
 import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
-
 
 // A function that a function value can be, or a class behind an interface.
 export class Callable implements ImplicitlyCopyable {
@@ -58,11 +66,15 @@ export class Callables {
         }
         // Each selected delivery contributes once, after all its builds have supplied their access.
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
-            if (this.deliveries.at(position) === 0) {continue;}
+            if (this.deliveries.at(position) === 0) {
+                continue;
+            }
             const delivery = program.delivery(new Id<DeliveryKey>(position));
             const type = delivery.seen;
             const previous = this.readArms.at(type.position);
-            if (previous === 0xffff_ffff) {continue;}
+            if (previous === 0xffff_ffff) {
+                continue;
+            }
             let reads = this.owners.at(position) === 0 && !order.selection.outside.gives(type);
             for (let i: uint32 = 0; reads && i < delivery.functions.count; i += 1) {
                 const id = program.at(delivery.functions, i);
@@ -73,10 +85,20 @@ export class Callables {
         }
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const constant = program.value(new Id<Constant>(position));
-            if (!is<CallableConstant>(constant)) {continue;}
+            if (!is<CallableConstant>(constant)) {
+                continue;
+            }
             const target = constant.target;
-            if (is<Id<InstanceKey>>(target) && !order.selection.index.body(bodies.instance(target)) && !program.kernels.deviceOnly(target.position)) {continue;}
-            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) {continue;}
+            if (
+                is<Id<InstanceKey>>(target) &&
+                !order.selection.index.body(bodies.instance(target)) &&
+                !program.kernels.deviceOnly(target.position)
+            ) {
+                continue;
+            }
+            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) {
+                continue;
+            }
             this.add(constant.type, target);
             this.constants.replace(position, rowCount(this.rows));
         }
@@ -90,10 +112,16 @@ export class Callables {
                 this.add(rows.slot(operation.result).type, operation.body);
                 this.closures.replace(operation.body.position, rowCount(this.rows));
             }
-            if (!is<InterfaceBuild>(operation)) {continue;}
+            if (!is<InterfaceBuild>(operation)) {
+                continue;
+            }
             const id = operation.delivery;
-            if (operation.access.owned()) {this.owners.replace(id.position, 1);}
-            if (this.deliveries.at(id.position) !== 0) {continue;}
+            if (operation.access.owned()) {
+                this.owners.replace(id.position, 1);
+            }
+            if (this.deliveries.at(id.position) !== 0) {
+                continue;
+            }
             this.add(program.delivery(id).seen, id);
             this.deliveries.replace(id.position, rowCount(this.rows));
         }
@@ -102,29 +130,44 @@ export class Callables {
     private add(this: mut<Callables>, type: TypeId, target: ClosureId | InstanceId | DeliveryId | ExternalId): void {
         const last = this.ends.at(type.position);
         let number: uint32 = 0;
-        if (last !== 0) {number = rowAt(this.rows, last - 1).number + 1;}
+        if (last !== 0) {
+            number = rowAt(this.rows, last - 1).number + 1;
+        }
         appendRow(this.rows, new Callable(target, number));
         this.rest.append(0);
         const row = rowCount(this.rows);
-        if (last === 0) {this.heads.replace(type.position, row);}
-        else {this.rest.replace(last - 1, row);}
+        if (last === 0) {
+            this.heads.replace(type.position, row);
+        } else {
+            this.rest.replace(last - 1, row);
+        }
         this.ends.replace(type.position, row);
     }
 
     private number(row: uint32): uint32 {
-        if (row === 0) {throw new Error("A function that was not found before");}
+        if (row === 0) {
+            throw new Error("A function that was not found before");
+        }
         return rowAt(this.rows, row - 1).number;
     }
 
-    closure(id: ClosureId): uint32 { return this.number(this.closures.at(id.position)); }
-    constant(id: ConstantId): uint32 { return this.number(this.constants.at(id.position)); }
-    delivery(id: DeliveryId): uint32 { return this.number(this.deliveries.at(id.position)); }
+    closure(id: ClosureId): uint32 {
+        return this.number(this.closures.at(id.position));
+    }
+    constant(id: ConstantId): uint32 {
+        return this.number(this.constants.at(id.position));
+    }
+    delivery(id: DeliveryId): uint32 {
+        return this.number(this.deliveries.at(id.position));
+    }
     receivers(type: TypeId): uint32 {
         const count = this.readArms.at(type.position);
         return count === 0xffff_ffff ? 0 : count;
     }
 
-    owns(id: DeliveryId): boolean { return this.owners.at(id.position) !== 0; }
+    owns(id: DeliveryId): boolean {
+        return this.owners.at(id.position) !== 0;
+    }
 
     // Dispatch omits device-only code. Release still needs the environments at their original numbers.
     called(program: Program, type: TypeId, hosts: HostInstances): List<Callable> {
@@ -132,9 +175,14 @@ export class Callables {
         for (let link = this.heads.at(type.position); link !== 0; link = this.rest.at(link - 1)) {
             const row = rowAt(this.rows, link - 1);
             const target = row.target;
-            const body = is<Id<ClosureKey>>(target) ? program.instances() + target.position
-                : is<Id<InstanceKey>>(target) ? target.position : null;
-            if (body !== null && (program.kernels.deviceOnly(body) || hosts.at(body, 0) !== null)) {continue;}
+            const body = is<Id<ClosureKey>>(target)
+                ? program.instances() + target.position
+                : is<Id<InstanceKey>>(target)
+                  ? target.position
+                  : null;
+            if (body !== null && (program.kernels.deviceOnly(body) || hosts.at(body, 0) !== null)) {
+                continue;
+            }
             appendRow(result, row);
         }
         return move(result);

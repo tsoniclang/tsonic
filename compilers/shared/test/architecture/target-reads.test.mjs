@@ -11,7 +11,10 @@ function check(text, dependencies = []) {
 
 test("the bootstrap includes every shared source that a target may import", () => {
     const roots = new Set(sources);
-    assert.deepEqual(targetSources().filter(path => !roots.has(path)), []);
+    assert.deepEqual(
+        targetSources().filter(path => !roots.has(path)),
+        [],
+    );
 });
 
 test("part 24 accepts only installed native files for static relative dependencies", () => {
@@ -20,14 +23,25 @@ test("part 24 accepts only installed native files for static relative dependenci
     const root = join(dir, "writer");
     mkdirSync(root);
     mkdirSync(join(root, "folder.cs"));
-    for (const name of ["source.cs", "source.rs", "source.mojo", "internal.ts"]) {writeFileSync(join(root, name), "");}
+    for (const name of ["source.cs", "source.rs", "source.mojo", "internal.ts"]) {
+        writeFileSync(join(root, name), "");
+    }
     writeFileSync(join(dir, "outside.cs"), "");
     symlinkSync("../outside.cs", join(root, "outside.cs"));
     symlinkSync("internal.ts", join(root, "alias.cs"));
     const read = text => checkTargetReads(new Map([["emit/client.ts", text]]), root);
     read('import { C } from "../source.cs"; export { R } from "../source.rs"; import { M } from "../source.mojo";');
-    for (const name of ["missing.cs", "missing.rs", "missing.mojo", "missing.ts", "missing.js",
-        "folder.cs", "outside.cs", "../outside.cs", "alias.cs"]) {
+    for (const name of [
+        "missing.cs",
+        "missing.rs",
+        "missing.mojo",
+        "missing.ts",
+        "missing.js",
+        "folder.cs",
+        "outside.cs",
+        "../outside.cs",
+        "alias.cs",
+    ]) {
         assert.throws(() => read('import { C } from "../' + name + '";'), /unresolved dependency/);
     }
     assert.throws(() => read('import("../source.cs");'), /unresolved dependency/);
@@ -72,8 +86,14 @@ test("a body supplies rows only to the checked operand reader", () => {
     `;
     check(reader);
     assert.throws(() => check(reader.replace("input(body.rows, call, 0)", "body.rows")), /Body.rows/);
-    assert.throws(() => check(reader.replace("input(body.rows", "argument(body.rows")
-        + "function argument(rows, call, slot) { return rows; }"), /Body.rows/);
+    assert.throws(
+        () =>
+            check(
+                reader.replace("input(body.rows", "argument(body.rows") +
+                    "function argument(rows, call, slot) { return rows; }",
+            ),
+        /Body.rows/,
+    );
 });
 
 test("a writer can read the selected job target and cannot change it", () => {
@@ -108,7 +128,10 @@ test("the writer reads provider bounds, exact suppliers and closed placement wit
         }
     `;
     check(reader);
-    assert.throws(() => check(reader.replace("p.packed(t)", "new PackedPlacement(t, 1, 1, 0)")), /cannot construct PackedPlacement/);
+    assert.throws(
+        () => check(reader.replace("p.packed(t)", "new PackedPlacement(t, 1, 1, 0)")),
+        /cannot construct PackedPlacement/,
+    );
     assert.throws(() => check(reader.replace("jobs.resolve", "jobs.table.gather")), /unlisted member Suppliers.table/);
 });
 
@@ -168,35 +191,41 @@ test("a writer cannot register a second route to a driver or a provider", () => 
 });
 
 test("part 24 follows type-only imports, relative dependencies and re-exports", () => {
-    assert.throws(() => check('import type { Result } from "./barrel.js";', [
-        ["emit/barrel.ts", 'export { Facts as Result } from "@core/bodies/verified";']
-    ]), /Facts/);
-    assert.throws(() => check('import "./helper.js";', [
-        ["emit/helper.ts", 'export * from "@verify/checks/verify";']
-    ]), /verify\/checks\/verify/);
+    assert.throws(
+        () =>
+            check('import type { Result } from "./barrel.js";', [
+                ["emit/barrel.ts", 'export { Facts as Result } from "@core/bodies/verified";'],
+            ]),
+        /Facts/,
+    );
+    assert.throws(
+        () => check('import "./helper.js";', [["emit/helper.ts", 'export * from "@verify/checks/verify";']]),
+        /verify\/checks\/verify/,
+    );
     assert.throws(() => check('import type { ProgramRows } from "@program/rows/program";'), /ProgramRows/);
     assert.throws(() => check('import type { Invented } from "@program/targets/supply";'), /Invented/);
     assert.throws(() => check('type Proof = import("@verify/checks/verify").Result;'), /verify\/checks\/verify/);
 });
 
 test("part 24 denies private constructors, table access and changes through aliases", () => {
-    const imports = 'import { Verified as V } from "@core/bodies/verified"; import type { Program as P } from "@program/rows/program";';
-    assert.throws(() => check(imports + 'const A = V; new A();'), /construct.*Verified/);
-    assert.throws(() => check(imports + 'function f(p: P){const q=p; return q.rows;}'), /Program.rows/);
-    assert.throws(() => check(imports + 'function f(p: P){const { rows } = p; return rows;}'), /Program.rows/);
+    const imports =
+        'import { Verified as V } from "@core/bodies/verified"; import type { Program as P } from "@program/rows/program";';
+    assert.throws(() => check(imports + "const A = V; new A();"), /construct.*Verified/);
+    assert.throws(() => check(imports + "function f(p: P){const q=p; return q.rows;}"), /Program.rows/);
+    assert.throws(() => check(imports + "function f(p: P){const { rows } = p; return rows;}"), /Program.rows/);
     assert.throws(() => check(imports + 'function f(p: P){return p["rows"];}'), /Program.rows/);
-    assert.throws(() => check(imports + 'function f(p: P){p.main = null;}'), /write/);
-    assert.throws(() => check(imports + 'function f(p: P){const v=p.main; if (v) v.position++;}'), /write/);
+    assert.throws(() => check(imports + "function f(p: P){p.main = null;}"), /write/);
+    assert.throws(() => check(imports + "function f(p: P){const v=p.main; if (v) v.position++;}"), /write/);
 });
 
 test("part 24 rejects release-list matching and missing required facts treated as false", () => {
     const reader = 'import type { Verified } from "@core/bodies/verified"; function read(body: Verified) {';
-    assert.throws(() => check(reader + 'return body.state;}'), /Verified.state/);
-    assert.throws(() => check(reader + 'return body.project;}'), /Verified.project/);
-    assert.throws(() => check(reader + 'return body.facts.lists.at(0) === body.facts.lists.at(1);}'), /Verified.facts/);
-    assert.throws(() => check(reader + 'const selected = body.reached(0); return selected ?? false;}'), /required/);
-    assert.throws(() => check(reader + 'return body?.reached(0) || false;}'), /required/);
-    check(reader + 'const flag = local(); return flag ?? false;} function local(){return true;}');
+    assert.throws(() => check(reader + "return body.state;}"), /Verified.state/);
+    assert.throws(() => check(reader + "return body.project;}"), /Verified.project/);
+    assert.throws(() => check(reader + "return body.facts.lists.at(0) === body.facts.lists.at(1);}"), /Verified.facts/);
+    assert.throws(() => check(reader + "const selected = body.reached(0); return selected ?? false;}"), /required/);
+    assert.throws(() => check(reader + "return body?.reached(0) || false;}"), /required/);
+    check(reader + "const flag = local(); return flag ?? false;} function local(){return true;}");
 });
 
 test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after narrowing", () => {
@@ -230,9 +259,21 @@ test("part 24 resolves shared command paths and distinguishes command inputs fro
         import { shift, opShiftLeft } from "@syntax/tokens/operators";
         function text(value: string) { return shift(opShiftLeft) && quoted(value); }
     `);
-    assert.throws(() => check('import { Use } from "@command/project/question"; new Use("a", "b", "c", []);'), /cannot construct Use/);
-    assert.throws(() => check('import type { Use } from "@command/project/question"; function edit(u: Use) { u.folder = ""; }'), /write to Use.folder/);
-    assert.throws(() => check('import type { Question } from "@command/project/question"; function edit(q: Question) { q.library = true; }'), /write to Question.library/);
+    assert.throws(
+        () => check('import { Use } from "@command/project/question"; new Use("a", "b", "c", []);'),
+        /cannot construct Use/,
+    );
+    assert.throws(
+        () => check('import type { Use } from "@command/project/question"; function edit(u: Use) { u.folder = ""; }'),
+        /write to Use.folder/,
+    );
+    assert.throws(
+        () =>
+            check(
+                'import type { Question } from "@command/project/question"; function edit(q: Question) { q.library = true; }',
+            ),
+        /write to Question.library/,
+    );
     assert.throws(() => check('import { replaced } from "@command/settings/paths";'), /paths.replaced/);
     assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
 });
@@ -263,7 +304,7 @@ test("targets enumerate operations and read uses without deriving flow from lexi
         assert.throws(() => check(imports + "function f(o: Outline) { return o." + name + "; }"), /Outline\./);
     }
     for (const name of ["Inputs", "SlotInput", "InputRun", "OperationInputs"]) {
-        assert.throws(() => check('import { ' + name + ' } from "@core/bodies/inputs";'), /inputs/);
+        assert.throws(() => check("import { " + name + ' } from "@core/bodies/inputs";'), /inputs/);
     }
 });
 
@@ -305,8 +346,12 @@ test("the target may initialize a fresh refusal but cannot overwrite shared inpu
         function make(other: Refusal) {
             let refusal = new Refusal("JS", "unsupported", null); `;
     check(lead + "refusal.related = null; }");
-    for (const line of ["other.related = null;", "refusal = other; refusal.related = null;",
-        "let alias = other; alias.related = null;", "refusal.code = 'x';"]) {
+    for (const line of [
+        "other.related = null;",
+        "refusal = other; refusal.related = null;",
+        "let alias = other; alias.related = null;",
+        "refusal.code = 'x';",
+    ]) {
         assert.throws(() => check(lead + line + "}"), /write to Refusal/);
     }
 });
@@ -324,19 +369,25 @@ test("part 24 permits querying operand slots without constructing new uses", () 
 
 test("part 24 permits the selected kernel plan and loan nodes only for reading", () => {
     const imports = 'import type { Selection, SelectedKernels } from "@program/targets/selection/selection";';
-    check(imports + `
+    check(
+        imports +
+            `
         function launch(k: SelectedKernels) { return [k.hosts, k.devices, k.launches]; }
         function leaves(s: Selection, p, b, id) {
             const nodes = s.loans.nodes;
             return [s.kernels.hosts, nodes.count(), nodes.outside, nodes.slots.result(p, s.bodies, b),
                 nodes.field(id), nodes.constant(id)];
-        }`);
+        }`,
+    );
     const reader = body => check(imports + "function change(s: Selection) { " + body + " }");
     assert.throws(() => reader("s.kernels.hosts = s.kernels.devices;"), /write to SelectedKernels.hosts/);
     assert.throws(() => reader("s.loans.nodes.outside = 1;"), /write to LoanNodes.outside/);
     assert.throws(() => reader("s.loans.nodes.reserve(1);"), /LoanNodes.reserve/);
     assert.throws(() => check(imports + "new SelectedKernels();"), /construct.*SelectedKernels/);
-    assert.throws(() => check('import { collectDemand } from "@program/targets/selection/demand";'), /selection\/demand/);
+    assert.throws(
+        () => check('import { collectDemand } from "@program/targets/selection/demand";'),
+        /selection\/demand/,
+    );
     assert.throws(() => check('import { LoanNodes } from "@program/loans/nodes";'), /LoanNodes/);
 });
 
@@ -350,32 +401,51 @@ test("reader and output utilities belong to the target command alone", () => {
     const command = text => checkTargetReads(new Map([["command/reader.mojo.ts", text]]));
     command(reader);
     assert.throws(() => checkTargetReads(new Map([["command/other.ts", reader]])), /mojo\/bytes.input/);
-    assert.throws(() => check(reader), error =>
-        ["Constant", "ListValue", "TextValue", "WordValue", "realFolder", "mojo/bytes.input"].every(name => error.message.includes(name)));
+    assert.throws(
+        () => check(reader),
+        error =>
+            ["Constant", "ListValue", "TextValue", "WordValue", "realFolder", "mojo/bytes.input"].every(name =>
+                error.message.includes(name),
+            ),
+    );
     assert.throws(() => command('export { realFolder } from "@command/package/sources";'), /sources.realFolder/);
     assert.throws(() => command('import { other } from "@mojo/bytes";'), /bytes.other/);
     assert.throws(() => command('import { programModules } from "@index";'), /index.programModules/);
 });
 
 test("part 24 exposes the checked origin of each entry for reading only", () => {
-    const imports = 'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
-    check(imports + 'function read(p: Program, e: Entry) {return [p.site(e.origin), p.site(p.entry(0).origin)];}');
-    assert.throws(() => check(imports + 'function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}'), /write/);
+    const imports =
+        'import type { Program } from "@program/rows/program"; import type { Entry } from "@program/targets/selection/selection";';
+    check(imports + "function read(p: Program, e: Entry) {return [p.site(e.origin), p.site(p.entry(0).origin)];}");
+    assert.throws(
+        () => check(imports + "function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}"),
+        /write/,
+    );
 });
 
 test("a target reads the selected duty without recomputing it from shared seeds", () => {
-    const imports = 'import type { Selection } from "@program/targets/selection/selection"; import type { TypeId } from "@types/rows/type-rows";';
-    check(imports + 'function read(s: Selection, t: TypeId) {return s.hasDuty(t);}');
-    assert.throws(() => check(imports + 'function f(s: Selection, t: TypeId) {return s.contents.directDuty(t);}'), /directDuty/);
-    assert.throws(() => check(imports + 'function f(s: Selection) {return s.index.ownsDelivery;}'), /ownsDelivery/);
+    const imports =
+        'import type { Selection } from "@program/targets/selection/selection"; import type { TypeId } from "@types/rows/type-rows";';
+    check(imports + "function read(s: Selection, t: TypeId) {return s.hasDuty(t);}");
+    assert.throws(
+        () => check(imports + "function f(s: Selection, t: TypeId) {return s.contents.directDuty(t);}"),
+        /directDuty/,
+    );
+    assert.throws(() => check(imports + "function f(s: Selection) {return s.index.ownsDelivery;}"), /ownsDelivery/);
 });
 
 test("a target can reuse the outline of the contained loop only for reading", () => {
-    const imports = 'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
-    check(imports + 'function read(f: Frames, call: OperationId) { return f.traversal(0, call, false); }');
-    check(imports + 'function round(f: Frames, loop: OperationId) { return f.walk(0, loop, true) && f.relay(0, loop) !== null; }');
-    check(imports + 'function under(s: Stays, loop: OperationId, id: OperationId) {return s.outline.contains(loop, id);}');
-    assert.throws(() => check(imports + 'function f(s: Stays) {s.outline = s.outline;}'), /write/);
+    const imports =
+        'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
+    check(imports + "function read(f: Frames, call: OperationId) { return f.traversal(0, call, false); }");
+    check(
+        imports +
+            "function round(f: Frames, loop: OperationId) { return f.walk(0, loop, true) && f.relay(0, loop) !== null; }",
+    );
+    check(
+        imports + "function under(s: Stays, loop: OperationId, id: OperationId) {return s.outline.contains(loop, id);}",
+    );
+    assert.throws(() => check(imports + "function f(s: Stays) {s.outline = s.outline;}"), /write/);
 });
 
 test("targets read outside crossings from the selection and cannot construct another analysis", () => {
@@ -385,10 +455,20 @@ test("targets read outside crossings from the selection and cannot construct ano
         import type { TypeId } from "@types/rows/type-rows";
         import { Outside as Boundary } from "@program/types/outside";
     `;
-    check(imports + 'function read(s: Selection, t: TypeId) { const b: Boundary = s.outside; return b.gives(t) || b.crosses(t); }');
-    assert.throws(() => check(imports + 'function f(s: Selection, p: Program) { return new Boundary(p, s.bodies, s.contents, s.index); }'), /cannot construct Outside/);
-    assert.throws(() => check(imports + 'const Make = Boundary; new Make();'), /cannot construct Outside/);
-    assert.throws(() => check(imports + 'function f(s: Selection) { s.outside = s.outside; }'), /write/);
+    check(
+        imports +
+            "function read(s: Selection, t: TypeId) { const b: Boundary = s.outside; return b.gives(t) || b.crosses(t); }",
+    );
+    assert.throws(
+        () =>
+            check(
+                imports +
+                    "function f(s: Selection, p: Program) { return new Boundary(p, s.bodies, s.contents, s.index); }",
+            ),
+        /cannot construct Outside/,
+    );
+    assert.throws(() => check(imports + "const Make = Boundary; new Make();"), /cannot construct Outside/);
+    assert.throws(() => check(imports + "function f(s: Selection) { s.outside = s.outside; }"), /write/);
 });
 
 test("a target can distinguish all checked end kinds but cannot create an answer", () => {
@@ -398,14 +478,17 @@ test("a target can distinguish all checked end kinds but cannot create an answer
         import type { TypeId } from "@types/rows/type-rows";
         import { type EndKind, NoEnd, Storage, Cleanup } from "@core/storage/layout";
     `;
-    check(imports + `
+    check(
+        imports +
+            `
         function read(p: Program, t: TypeId) {
             const end: EndKind = p.cleanup(t);
             if (is<NoEnd>(end)) return 0;
             if (is<Storage>(end)) return 1;
             if (is<Cleanup>(end)) return 2;
         }
-    `);
+    `,
+    );
     for (const kind of ["NoEnd", "Storage", "Cleanup"]) {
         assert.throws(() => check(imports + `new ${kind}();`), /cannot construct/);
     }

@@ -1,4 +1,8 @@
-export interface Utilization { utilization: number; active: number; idle: number }
+export interface Utilization {
+    utilization: number;
+    active: number;
+    idle: number;
+}
 export class Performance {
     eventLoopUtilization(previous?: Utilization): Utilization;
 }

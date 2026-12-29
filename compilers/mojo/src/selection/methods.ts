@@ -22,32 +22,58 @@ import { TakenNames } from "./taken.js";
 function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
     const instance = program.instance(id);
     const owner = instance.application.owner;
-    if (owner === null || instance.form.receiver !== null || instance.form.waits || instance.form.yields) {return null;}
-    if (!instance.signature.receiver || instance.signature.inputs.count === 0 || !structs.uses(owner)) {return null;}
+    if (owner === null || instance.form.receiver !== null || instance.form.waits || instance.form.yields) {
+        return null;
+    }
+    if (!instance.signature.receiver || instance.signature.inputs.count === 0 || !structs.uses(owner)) {
+        return null;
+    }
     const origin = program.classLayout(owner);
-    if (origin === null || origin.form.external !== null || program.attributes.find(instance.origin, attrCname) !== null) {return null;}
+    if (
+        origin === null ||
+        origin.form.external !== null ||
+        program.attributes.find(instance.origin, attrCname) !== null
+    ) {
+        return null;
+    }
     const module = structs.at(owner).module;
-    if (module === null || !module.same(instance.module) || layout.reads(owner) || layout.changes(owner)) {return null;}
+    if (module === null || !module.same(instance.module) || layout.reads(owner) || layout.changes(owner)) {
+        return null;
+    }
     const cleanup = program.cleanup(owner);
-    if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) {return null;}
+    if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) {
+        return null;
+    }
     const input = program.input(program.at(instance.signature.inputs, 0));
-    if (!input.type.same(owner) || input.content.owned()) {return null;}
-    if (input.content.read() && (layout.loans.cell(owner) || layout.loans.keeps(owner))) {return null;}
-    if (startsAt(instance.name, 0, "__")) {return null;}
+    if (!input.type.same(owner) || input.content.owned()) {
+        return null;
+    }
+    if (input.content.read() && (layout.loans.cell(owner) || layout.loans.keeps(owner))) {
+        return null;
+    }
+    if (startsAt(instance.name, 0, "__")) {
+        return null;
+    }
     return owner;
 }
 
 function reserveFields(program: Program, names: mut<TakenNames>, type: TypeId): void {
     const count = fieldRun(program, type).count;
-    for (let k: uint32 = 0; k < count; k += 1) {names.take(type.position, fieldName(program, type, fieldAt(program, type, k).name));}
+    for (let k: uint32 = 0; k < count; k += 1) {
+        names.take(type.position, fieldName(program, type, fieldAt(program, type, k).name));
+    }
 }
 
 function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
-    if (!ownStruct(program, type) || layout.releasing.has(type) || layout.reads(type) || layout.changes(type)) {return false;}
+    if (!ownStruct(program, type) || layout.releasing.has(type) || layout.reads(type) || layout.changes(type)) {
+        return false;
+    }
     const count = fieldRun(program, type).count;
     for (let i: uint32 = 0; i < count; i += 1) {
         const field = fieldAt(program, type, i);
-        if (field.content.owned() && !plainType(program, field.type)) {return true;}
+        if (field.content.owned() && !plainType(program, field.type)) {
+            return true;
+        }
     }
     return false;
 }
@@ -58,7 +84,14 @@ export class Methods {
     private names: List<string | null>;
     private transfers: List<string | null>;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout, structs: OutputStructs, variants: HostInstances, elements: ElementCalls) {
+    constructor(
+        program: Program,
+        order: OutputOrder,
+        layout: Layout,
+        structs: OutputStructs,
+        variants: HostInstances,
+        elements: ElementCalls,
+    ) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
@@ -67,8 +100,13 @@ export class Methods {
         let names = new TakenNames();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
-            const eligible = order.selection.index.body(i) && blocked.at(i) === 0 && !order.selection.index.entry(id)
-                && !program.kernels.deviceOnly(i) && variants.at(i, 0) === null && elements.at(id, 0) === null;
+            const eligible =
+                order.selection.index.body(i) &&
+                blocked.at(i) === 0 &&
+                !order.selection.index.entry(id) &&
+                !program.kernels.deviceOnly(i) &&
+                variants.at(i, 0) === null &&
+                elements.at(id, 0) === null;
             const type = eligible ? subject(program, layout, id, structs) : null;
             if (type === null) {
                 appendRow<string | null>(this.names, null);
@@ -88,14 +126,26 @@ export class Methods {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             if (elements.unpacks(type) && needsTransfer(program, layout, type)) {
-                if (this.heads.at(i) === 0) {reserveFields(program, names, type);}
+                if (this.heads.at(i) === 0) {
+                    reserveFields(program, names, type);
+                }
                 appendRow<string | null>(this.transfers, names.free(i, "unpack"));
-            } else {appendRow<string | null>(this.transfers, null);}
+            } else {
+                appendRow<string | null>(this.transfers, null);
+            }
         }
     }
 
-    transfer(type: TypeId): string | null { return rowAt(this.transfers, type.position); }
-    name(id: InstanceId): string | null { return rowAt(this.names, id.position); }
-    first(type: TypeId): uint32 { return this.heads.at(type.position); }
-    after(i: uint32): uint32 { return this.next.at(i - 1); }
+    transfer(type: TypeId): string | null {
+        return rowAt(this.transfers, type.position);
+    }
+    name(id: InstanceId): string | null {
+        return rowAt(this.names, id.position);
+    }
+    first(type: TypeId): uint32 {
+        return this.heads.at(type.position);
+    }
+    after(i: uint32): uint32 {
+        return this.next.at(i - 1);
+    }
 }

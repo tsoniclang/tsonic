@@ -2,7 +2,9 @@ import { Gpu, type Queue } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
-    if (gpu === null) {throw new Error("No device");}
+    if (gpu === null) {
+        throw new Error("No device");
+    }
     const second: Queue = gpu.queue();
     const next = gpu.empty<int32>(4);
     second.after(gpu.mark());
@@ -16,9 +18,13 @@ export async function main(): Task<void> {
     });
     await ready.reached();
     const result = await next.read();
-    if (result[0] !== 3 || result[3] !== 9) {throw new Error("Order");}
+    if (result[0] !== 3 || result[3] !== 9) {
+        throw new Error("Order");
+    }
     if (gpu.has("timing")) {
         const nanoseconds = await begin.until(ready);
-        if (nanoseconds === 0) {throw new Error("Elapsed time");}
+        if (nanoseconds === 0) {
+            throw new Error("Elapsed time");
+        }
     }
 }

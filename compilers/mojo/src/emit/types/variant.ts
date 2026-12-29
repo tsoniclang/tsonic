@@ -5,24 +5,66 @@ import { ownedPassing, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm, loanWide } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { absence, armTag } from "../../layout/union.js";
-import { runtimeArmloan, runtimeDroparm, runtimeFailure, runtimeLoanarm, runtimeLoanwide, runtimePartsof, runtimePutarm, runtimePutbits, runtimeUnpackarm,
-    runtimeUnionarm, runtimeUnionLoan, runtimeUnionParts, runtimeUnionwords, runtimeWidearm, runtimeWideLoan,
-    runtimeWordsin } from "../../runtime/catalog.js";
+import {
+    runtimeArmloan,
+    runtimeDroparm,
+    runtimeFailure,
+    runtimeLoanarm,
+    runtimeLoanwide,
+    runtimePartsof,
+    runtimePutarm,
+    runtimePutbits,
+    runtimeUnpackarm,
+    runtimeUnionarm,
+    runtimeUnionLoan,
+    runtimeUnionParts,
+    runtimeUnionwords,
+    runtimeWidearm,
+    runtimeWideLoan,
+    runtimeWordsin,
+} from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver } from "../../tree/expression.js";
-import { intrinsicAny, intrinsicArray, intrinsicRead, intrinsicSelf, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
+import {
+    intrinsicAny,
+    intrinsicArray,
+    intrinsicRead,
+    intrinsicSelf,
+    intrinsicUInt32,
+    intrinsicUInt64,
+} from "../../tree/intrinsic.js";
 import { copyNever, copySilent, copyWritten, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import { Parameter, ComputedName, conventionEnd, conventionMake, conventionNamed, conventionRead, Outcome, Type } from "../../tree/type.js";
+import {
+    Parameter,
+    ComputedName,
+    conventionEnd,
+    conventionMake,
+    conventionNamed,
+    conventionRead,
+    Outcome,
+    Type,
+} from "../../tree/type.js";
 import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
 import { writeFieldChoice } from "./fields.js";
 import { choiceType, nativeChoice } from "../values/choice.js";
 import { noArm } from "../values/arm.js";
 import { ending, structForm } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, invoke1, invoke2, load, member, method0, reference, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke1,
+    invoke2,
+    load,
+    member,
+    method0,
+    reference,
+    typeValue,
+} from "../frame/expression.js";
 import { heldAs, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { lentSpot, Spot } from "../values/place.js";
@@ -38,7 +80,9 @@ function wordCount(link: mut<Link>, type: TypeId, device: boolean): Id<Type> {
     let arms = new IdList<Type>();
     for (let position: uint32 = 0; position < link.program.types.memberCount(type); position += 1) {
         const arm = link.program.types.member(type, position);
-        if (absence(link.program, arm)) {continue;}
+        if (absence(link.program, arm)) {
+            continue;
+        }
         const mapped = device ? link.gpu.forms.lookup(arm.position, 0) : null;
         arms.append(mapped === null ? armType(link, arm) : new Id<Type>(mapped));
     }
@@ -53,7 +97,9 @@ function routine(link: mut<Link>, inputs: IdList<Parameter>, outcome: Outcome, s
     return new Routine(parameters, outcome, body, false, null);
 }
 
-function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void { statements.append(link.tree.addStatement(statement)); }
+function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void {
+    statements.append(link.tree.addStatement(statement));
+}
 
 // def __init__(out self, parts: UnionParts[_])
 function making(link: mut<Link>, count: Id<Type>): Method {
@@ -121,10 +167,14 @@ function lending(link: mut<Link>, type: TypeId): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (absence(link.program, arm)) {continue;}
+        if (absence(link.program, arm)) {
+            continue;
+        }
         const words = own(link, "words");
         let place = stored(link, arm, words);
-        if (link.layout.boxes.has(arm)) {place = method0(link.tree, place, "at");}
+        if (link.layout.boxes.has(arm)) {
+            place = method0(link.tree, place, "at");
+        }
         const lent = lentSpot(link, new Spot(place, arm, ownedPassing), readPassing);
         const held = heldAs(link, arm, readPassing);
         const loan = holding(link, lent, held);
@@ -134,7 +184,9 @@ function lending(link: mut<Link>, type: TypeId): Method {
         const test = own(link, "tag");
         chain = onlyFor(link, arm, test, new Return(value), chain);
     }
-    if (chain !== null) {add(link, statements, chain);}
+    if (chain !== null) {
+        add(link, statements, chain);
+    }
     const from = link.plain(intrinsicRead);
     const name = link.runtime(wide ? runtimeWideLoan : runtimeUnionLoan);
     const result = typeOf1(link, name, from);
@@ -162,14 +214,20 @@ function copying(link: mut<Link>, type: TypeId, device: boolean): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); !device && position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (link.layout.bitsOnly(arm) || plainType(link.program, arm) || !link.program.copies(arm)) {continue;}
-        if (link.layout.boxes.has(arm)) {throw new Error("A class cannot be copied, so no arm in a box can");}
+        if (link.layout.bitsOnly(arm) || plainType(link.program, arm) || !link.program.copies(arm)) {
+            continue;
+        }
+        if (link.layout.boxes.has(arm)) {
+            throw new Error("A class cannot be copied, so no arm in a box can");
+        }
         const place = stored(link, arm, from);
         const value = method0(link.tree, place, "copy");
         const store = runtimeCall2(link, runtimePutarm, words, value);
         chain = onlyFor(link, arm, number, new Evaluate(store, true), chain);
     }
-    if (chain !== null) {add(link, statements, chain);}
+    if (chain !== null) {
+        add(link, statements, chain);
+    }
     const itself = link.plain(intrinsicSelf);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionNamed, given, itself)));
@@ -197,7 +255,9 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (absence(link.program, arm) || !link.program.copies(arm)) {continue;}
+        if (absence(link.program, arm) || !link.program.copies(arm)) {
+            continue;
+        }
         const inside = loanType(link, arm, false);
         const held = applied(link, wide ? runtimeLoanwide : runtimeLoanarm, inside, loan);
         const pointer = !loanForm(link.program, arm, false).whole;
@@ -211,7 +271,9 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
         const store = runtimeCall2(link, runtimePutarm, words, value);
         chain = onlyFor(link, arm, number, new Evaluate(store, true), chain);
     }
-    if (chain !== null) {add(link, statements, chain);}
+    if (chain !== null) {
+        add(link, statements, chain);
+    }
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, given, form)));
     const written = routine(link, inputs, new Outcome(null, null), statements);
@@ -226,7 +288,9 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (link.layout.bitsOnly(arm)) {continue;}
+        if (link.layout.bitsOnly(arm)) {
+            continue;
+        }
         const words = own(link, "words");
         let end: Statement = new Evaluate(words, false);
         if (link.layout.releasing.has(arm)) {
@@ -241,7 +305,9 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
         const tag = own(link, "tag");
         chain = onlyFor(link, arm, tag, end, chain);
     }
-    if (chain !== null) {add(link, statements, chain);}
+    if (chain !== null) {
+        add(link, statements, chain);
+    }
     const error = planned && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
     const written = routine(link, inputs, new Outcome(null, error), statements);
     return new Method(planned ? "release" : "__deinit__", conventionEnd, null, written);
@@ -251,8 +317,12 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
 export function writeUnion(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
     const read = link.names.structs.at(type).readName;
-    if (read !== null) {return writeFieldChoice(link, type, binding, read);}
-    if (!nativeChoice(link, type)) {return variant(link, type, binding, false);}
+    if (read !== null) {
+        return writeFieldChoice(link, type, binding, read);
+    }
+    if (!nativeChoice(link, type)) {
+        return variant(link, type, binding, false);
+    }
     const payload = choiceType(link, type);
     oneField(link, binding, "payload", payload);
 }
@@ -281,7 +351,8 @@ export function deviceUnion(link: mut<Link>, type: TypeId): Id<Type> {
 function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: boolean): void {
     const bits = device || link.layout.bitsOnly(type);
     const copies = link.program.copies(type);
-    const form = device ? new StructForm(false, false, copySilent, null, null)
+    const form = device
+        ? new StructForm(false, false, copySilent, null, null)
         : structForm(link, type, copies ? copyWritten : copyNever);
     const count = wordCount(link, type, device);
     const word = link.plain(intrinsicUInt64);

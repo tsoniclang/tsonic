@@ -6,10 +6,15 @@ function invalidMethod() {
 }
 
 function isZlibMethod(method) {
-    return method === "gzip" || method === "gunzip" ||
-        method === "deflate" || method === "inflate" ||
-        method === "deflateRaw" || method === "inflateRaw" ||
-        method === "unzip";
+    return (
+        method === "gzip" ||
+        method === "gunzip" ||
+        method === "deflate" ||
+        method === "inflate" ||
+        method === "deflateRaw" ||
+        method === "inflateRaw" ||
+        method === "unzip"
+    );
 }
 
 function isBrotliMethod(method) {
@@ -22,23 +27,41 @@ function isZstdMethod(method) {
 
 function buildZlibOptions(options, hasDictionary, dictionary) {
     const native = {};
-    if (options.level !== null) {native.level = options.level;}
-    if (options.strategy !== null) {native.strategy = options.strategy;}
-    if (options.windowBits !== null) {native.windowBits = options.windowBits;}
-    if (options.memLevel !== null) {native.memLevel = options.memLevel;}
-    if (options.chunkSize !== null) {native.chunkSize = options.chunkSize;}
-    if (options.finishFlush !== null) {native.finishFlush = options.finishFlush;}
-    if (options.flush !== null) {native.flush = options.flush;}
+    if (options.level !== null) {
+        native.level = options.level;
+    }
+    if (options.strategy !== null) {
+        native.strategy = options.strategy;
+    }
+    if (options.windowBits !== null) {
+        native.windowBits = options.windowBits;
+    }
+    if (options.memLevel !== null) {
+        native.memLevel = options.memLevel;
+    }
+    if (options.chunkSize !== null) {
+        native.chunkSize = options.chunkSize;
+    }
+    if (options.finishFlush !== null) {
+        native.finishFlush = options.finishFlush;
+    }
+    if (options.flush !== null) {
+        native.flush = options.flush;
+    }
     if (options.maxOutputLength !== null) {
         native.maxOutputLength = Number(options.maxOutputLength);
     }
-    if (hasDictionary) {native.dictionary = dictionary;}
+    if (hasDictionary) {
+        native.dictionary = dictionary;
+    }
     return native;
 }
 
 function buildBrotliOptions(options) {
     const native = {};
-    if (options.chunkSize !== null) {native.chunkSize = options.chunkSize;}
+    if (options.chunkSize !== null) {
+        native.chunkSize = options.chunkSize;
+    }
     if (options.maxOutputLength !== null) {
         native.maxOutputLength = Number(options.maxOutputLength);
     }
@@ -56,13 +79,17 @@ function buildBrotliOptions(options) {
         params[zlib.constants.BROTLI_PARAM_MODE] = options.mode;
         hasParams = true;
     }
-    if (hasParams) {native.params = params;}
+    if (hasParams) {
+        native.params = params;
+    }
     return native;
 }
 
 function buildZstdOptions(options) {
     const native = {};
-    if (options.chunkSize !== null) {native.chunkSize = options.chunkSize;}
+    if (options.chunkSize !== null) {
+        native.chunkSize = options.chunkSize;
+    }
     if (options.maxOutputLength !== null) {
         native.maxOutputLength = Number(options.maxOutputLength);
     }
@@ -92,7 +119,7 @@ export async function compress(method, data, options, hasDictionary, dictionary)
     try {
         const native = buildOptions(method, options, hasDictionary, dictionary);
         return await new Promise((resolve, reject) => {
-            zlib[method](data, native, (error, value) => error ? reject(error) : resolve(value));
+            zlib[method](data, native, (error, value) => (error ? reject(error) : resolve(value)));
         });
     } catch (error) {
         throw coded(error);

@@ -12,15 +12,23 @@ function batch(seed: uint32): uint32 {
         right.push(seed + 1024 - i);
     }
     let sum = arena.used();
-    for (const value of left.slice()) {sum += value;}
-    for (const value of right.slice()) {sum += value;}
+    for (const value of left.slice()) {
+        sum += value;
+    }
+    for (const value of right.slice()) {
+        sum += value;
+    }
     return sum;
 }
 
 export async function bench(name: string): Task<void> {
-    if (name !== "arena") {throw new Error("Unknown arena case");}
+    if (name !== "arena") {
+        throw new Error("Unknown arena case");
+    }
     let total: uint32 = 0;
     const start = hrtime();
-    for (let i: uint32 = 0; i < 256; i += 1) {total += batch(i);}
+    for (let i: uint32 = 0; i < 256; i += 1) {
+        total += batch(i);
+    }
     stdout().write(`${hrtime() - start} ${total}\n`);
 }

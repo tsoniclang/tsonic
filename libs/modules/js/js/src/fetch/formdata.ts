@@ -11,7 +11,7 @@ import {
     nativeFormDataSetBlob,
     nativeFormDataSetBytes,
     nativeFormDataSetText,
-    nativeParseFormData
+    nativeParseFormData,
 } from "./formdata-host.js";
 // Owns FormData over its native entry handle and form-data parsing.
 import { FetchInput } from "./handles";
@@ -19,7 +19,7 @@ import type { NativeFormData, NativeBlob } from "./handles";
 import type { Blob, File } from "./entities";
 import { FormDataEntry } from "./model";
 
-type FormMeta = { name: string, text: string | null, fileName: string | null };
+type FormMeta = { name: string; text: string | null; fileName: string | null };
 
 function nativeFormDataEntries(form: NativeFormData): FormMeta[] {
     return readFormMetaList(jsNativeFormDataEntries(form));
@@ -36,8 +36,11 @@ export function nativeFormFromPublic(form: FormData): NativeFormData {
 
 function blobOf(value: Blob | File): NativeBlob {
     let target = new FetchInput<NativeBlob>();
-    if (is<File>(value)) {value.blob().prepare(target);}
-    else {value.prepare(target);}
+    if (is<File>(value)) {
+        value.blob().prepare(target);
+    } else {
+        value.prepare(target);
+    }
     return target.get();
 }
 
@@ -49,9 +52,15 @@ export async function parseFormData(bytes: owned<uint8[]>, contentType: string):
 export class FormData implements Clone {
     private readonly handle: NativeFormData;
 
-    constructor() { this.handle = nativeFormDataEmpty(); }
-    constructor(handle: NativeFormData) { this.handle = handle; }
-    prepare(target: mut<FetchInput<NativeFormData>>): void { target.value = this.handle; }
+    constructor() {
+        this.handle = nativeFormDataEmpty();
+    }
+    constructor(handle: NativeFormData) {
+        this.handle = handle;
+    }
+    prepare(target: mut<FetchInput<NativeFormData>>): void {
+        target.value = this.handle;
+    }
 
     append(this: mut<FormData>, name: string, value: string): void {
         nativeFormDataAppendText(this.handle, name, value);
@@ -104,7 +113,9 @@ export class FormData implements Clone {
     get(name: string): string | null {
         const metas = nativeFormDataEntries(this.handle);
         for (let i: uint32 = 0; i < metas.len(); i += 1) {
-            if (metas[i].name === name) {return metas[i].text;}
+            if (metas[i].name === name) {
+                return metas[i].text;
+            }
         }
         return null;
     }
@@ -113,7 +124,9 @@ export class FormData implements Clone {
         const metas = nativeFormDataEntries(this.handle);
         for (let i: uint32 = 0; i < metas.len(); i += 1) {
             if (metas[i].name === name) {
-                if (metas[i].text === null) {return nativeFormDataBytesAt(this.handle, i);}
+                if (metas[i].text === null) {
+                    return nativeFormDataBytesAt(this.handle, i);
+                }
                 return null;
             }
         }
@@ -125,7 +138,9 @@ export class FormData implements Clone {
         const metas = nativeFormDataEntries(this.handle);
         for (let i: uint32 = 0; i < metas.len(); i += 1) {
             const meta = metas[i];
-            if (meta.name !== name) {continue;}
+            if (meta.name !== name) {
+                continue;
+            }
             if (meta.text !== null) {
                 let item: string | uint8[] = meta.text;
                 result.push(move(item));
@@ -139,7 +154,9 @@ export class FormData implements Clone {
 
     has(name: string): boolean {
         for (const meta of nativeFormDataEntries(this.handle)) {
-            if (meta.name === name) {return true;}
+            if (meta.name === name) {
+                return true;
+            }
         }
         return false;
     }
@@ -168,7 +185,9 @@ export class FormData implements Clone {
     }
 
     forEach(callback: (entry: FormDataEntry) => void): void {
-        for (const entry of this.entries()) {callback(entry);}
+        for (const entry of this.entries()) {
+            callback(entry);
+        }
     }
 }
 
@@ -176,13 +195,15 @@ function readFormMeta(item: HostFormMeta_Object): FormMeta {
     return {
         name: item.name(),
         text: item.text(),
-        fileName: item.fileName()
+        fileName: item.fileName(),
     };
 }
 
 function readFormMetaList(items: HostFormMeta_Object[]): FormMeta[] {
     let result: FormMeta[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readFormMeta(item));}
+    for (const item of items) {
+        result.push(readFormMeta(item));
+    }
     return move(result);
 }

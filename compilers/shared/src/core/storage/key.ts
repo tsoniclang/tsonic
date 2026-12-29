@@ -15,18 +15,24 @@ export class InstanceKey implements ImplicitlyCopyable {
     readonly quotes: NodeId | null;
 
     constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
-        if (declaration === null && (owner === null || actuals.count !== 0 || quotes !== null)) {throw new Error("Invalid copy key");}
+        if (declaration === null && (owner === null || actuals.count !== 0 || quotes !== null)) {
+            throw new Error("Invalid copy key");
+        }
         this.source = declaration;
         this.owner = owner;
         this.actuals = actuals;
         this.quotes = quotes;
     }
 
-    made(): boolean { return this.source === null; }
+    made(): boolean {
+        return this.source === null;
+    }
 
     declaration(): DeclarationId {
         const source = this.source;
-        if (source === null) {throw new Error("A structural copy has no written declaration");}
+        if (source === null) {
+            throw new Error("A structural copy has no written declaration");
+        }
         return source;
     }
 }
@@ -35,7 +41,9 @@ export class InstanceKey implements ImplicitlyCopyable {
 export class ClosureKey implements ImplicitlyCopyable {
     readonly definition: NodeId;
 
-    constructor(definition: NodeId) { this.definition = definition; }
+    constructor(definition: NodeId) {
+        this.definition = definition;
+    }
 }
 
 // A class that is seen through an interface.
@@ -53,13 +61,17 @@ export class DeliveryKey implements ImplicitlyCopyable {
 export class ExternalKey implements ImplicitlyCopyable {
     readonly application: InstanceKey;
 
-    constructor(application: InstanceKey) { this.application = application; }
+    constructor(application: InstanceKey) {
+        this.application = application;
+    }
 }
 
 export class ModuleConstantKey implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
 
-    constructor(declaration: DeclarationId) { this.declaration = declaration; }
+    constructor(declaration: DeclarationId) {
+        this.declaration = declaration;
+    }
 }
 
 export type InstanceId = Id<InstanceKey>;

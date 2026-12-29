@@ -8,15 +8,20 @@ import { functions } from "../support/natives.mjs";
 import { createOptions, emitMojo, externals, linkCallback, linkFunction, selectEntry } from "@tsonic/mojo";
 import { checkedProgram, compileFolder, write } from "../support/program.mjs";
 
-const blocks = pathOf(scratch("blocks"), "blocks.o"), optimized = ["-O3", "-Xlinker", blocks];
+const blocks = pathOf(scratch("blocks"), "blocks.o"),
+    optimized = ["-O3", "-Xlinker", blocks];
 assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
 
-const { applications, printing, runApplication } = await import(new URL("../../../tests/programs/applications/run.mjs", import.meta.resolve("@tsonic/host/build")));
+const { applications, printing, runApplication } = await import(
+    new URL("../../../tests/programs/applications/run.mjs", import.meta.resolve("@tsonic/host/build"))
+);
 
 // The linked function of the shared printing declaration.
 function withPrint(files) {
     const folder = scratch("sources");
-    for (const [file, text] of Object.entries(files)) {write(folder, file, text);}
+    for (const [file, text] of Object.entries(files)) {
+        write(folder, file, text);
+    }
     write(folder, "console.mojo", readFileSync("test/programs/console.mojo"));
     return folder;
 }
@@ -28,8 +33,16 @@ function invoke(folder, inputs, options, library = false) {
     const source = join(output.folder, library ? "use.mojo" : "start.mojo");
     const program = buildMojo(source, ["-I", output.folder, ...(options.flags ?? options)]);
     const counted = options === optimized;
-    const { code, out, errors } = limited(program, inputs, counted ? { env: { ...process.env, TSONIC_BLOCKS: "1" } } : {}, options);
-    const text = errors.split("\n").filter(line => !line.includes("Crashpad")).join("\n");
+    const { code, out, errors } = limited(
+        program,
+        inputs,
+        counted ? { env: { ...process.env, TSONIC_BLOCKS: "1" } } : {},
+        options,
+    );
+    const text = errors
+        .split("\n")
+        .filter(line => !line.includes("Crashpad"))
+        .join("\n");
     const suffix = counted ? "blocks 0\n" : "";
     assert.ok(text.endsWith(suffix), text);
     return { code, output: out, errors: text.slice(0, text.length - suffix.length) };
@@ -37,7 +50,11 @@ function invoke(folder, inputs, options, library = false) {
 
 test("a lost block is still reported after the wait for workers", () => {
     const folder = scratch("leak");
-    write(folder, "leak.mojo", "from std.memory.alloc import unsafe_alloc\n\ndef main():\n    print(Int(unsafe_alloc[UInt8](1)))\n");
+    write(
+        folder,
+        "leak.mojo",
+        "from std.memory.alloc import unsafe_alloc\n\ndef main():\n    print(Int(unsafe_alloc[UInt8](1)))\n",
+    );
     const program = buildMojo(join(folder, "leak.mojo"), optimized);
     const start = performance.now();
     const { code, errors } = limited(program, [], { env: { ...process.env, TSONIC_BLOCKS: "1" } });
@@ -48,42 +65,62 @@ test("a lost block is still reported after the wait for workers", () => {
 
 function builds(name, checkers, exercise) {
     for (const options of [["-O0"], optimized, ...checkers]) {
-        const title = name + " " + (options.name ?? options.filter(part => part !== blocks && part !== "-Xlinker").join(" "));
+        const title =
+            name + " " + (options.name ?? options.filter(part => part !== blocks && part !== "-Xlinker").join(" "));
         test(title, () => exercise(options));
     }
 }
 
-const memory = memoryCheck(), thread = threadCheck();
+const memory = memoryCheck(),
+    thread = threadCheck();
 
-if (process.platform === "darwin") {test("the thread checker sees a race and a read after release", () => {
-    const folder = scratch("control");
-    write(folder, "control.mojo", readFileSync("test/programs/loops/control.mojo"));
-    const program = buildMojo(join(folder, "control.mojo"), thread.flags);
-    for (const [mode, issue] of [["race", "data race"], ["released", "heap-use-after-free"]]) {
-        const { code, errors } = limited(program, [mode], {}, thread);
-        assert.notEqual(code, 0, mode);
-        assert.ok(errors.includes("WARNING: ThreadSanitizer: " + issue), errors);
-    }
-});}
+if (process.platform === "darwin") {
+    test("the thread checker sees a race and a read after release", () => {
+        const folder = scratch("control");
+        write(folder, "control.mojo", readFileSync("test/programs/loops/control.mojo"));
+        const program = buildMojo(join(folder, "control.mojo"), thread.flags);
+        for (const [mode, issue] of [
+            ["race", "data race"],
+            ["released", "heap-use-after-free"],
+        ]) {
+            const { code, errors } = limited(program, [mode], {}, thread);
+            assert.notEqual(code, 0, mode);
+            assert.ok(errors.includes("WARNING: ThreadSanitizer: " + issue), errors);
+        }
+    });
+}
 
 for (const name of applications) {
     builds(name, ["primes", "nulls"].includes(name) ? [] : [memory], options =>
-        runApplication(name, (files, inputs) => invoke(withPrint(files), inputs, options)));
+        runApplication(name, (files, inputs) => invoke(withPrint(files), inputs, options)),
+    );
 }
 
 // The platform's loop, diagnostics and a library used from a native entry.
 const programs = [
-    ["status", 3, [memory]], ["closing", 1, [memory]], ["early", 1, []],
-    ["fault", 1, []], ["tasks", 0, [memory, thread]], ["latefault", 1, [memory]],
-    ["handler", 1, [memory]], ["cleanup", 1, [memory]], ["loops", 0, [memory, thread]],
+    ["status", 3, [memory]],
+    ["closing", 1, [memory]],
+    ["early", 1, []],
+    ["fault", 1, []],
+    ["tasks", 0, [memory, thread]],
+    ["latefault", 1, [memory]],
+    ["handler", 1, [memory]],
+    ["cleanup", 1, [memory]],
+    ["loops", 0, [memory, thread]],
 ];
 
-for (const [name, code, checkers] of programs) {builds(name, checkers, options => {
-    const folder = "test/programs/" + name;
-    const errors = existsSync(join(folder, "error.txt")) ? readFileSync(join(folder, "error.txt"), "utf8") : "";
-    const output = readFileSync(join(folder, "expected.txt"), "utf8");
-    assert.deepEqual(invoke(name === "fault" ? fault : folder, [], options, name === "loops"), { code, output, errors });
-});}
+for (const [name, code, checkers] of programs) {
+    builds(name, checkers, options => {
+        const folder = "test/programs/" + name;
+        const errors = existsSync(join(folder, "error.txt")) ? readFileSync(join(folder, "error.txt"), "utf8") : "";
+        const output = readFileSync(join(folder, "expected.txt"), "utf8");
+        assert.deepEqual(invoke(name === "fault" ? fault : folder, [], options, name === "loops"), {
+            code,
+            output,
+            errors,
+        });
+    });
+}
 
 // A signal with no sender remains pending. Put the deadline on the native
 // process inside the normal test limits, never on the supervisor.
@@ -99,12 +136,16 @@ builds("stuck", [memory], options => {
         if (child.error?.code !== "ETIMEDOUT" || child.signal !== "SIGKILL") process.exitCode = 1;
     `;
     const result = limited(process.execPath, ["--input-type=commonjs", "-e", observe, program]);
-    assert.deepEqual(result, { code: 0, out: readFileSync(join(folder, "expected.txt"), "utf8"),
-        errors: readFileSync(join(folder, "error.txt"), "utf8") });
+    assert.deepEqual(result, {
+        code: 0,
+        out: readFileSync(join(folder, "expected.txt"), "utf8"),
+        errors: readFileSync(join(folder, "error.txt"), "utf8"),
+    });
 });
 
 test("a function without a link is refused at its first use", () => {
-    const folder = fault, program = checkedProgram(folder, { functions });
+    const folder = fault,
+        program = checkedProgram(folder, { functions });
     const { project, diagnostic } = emitMojo(program, createOptions());
     assert.equal(project, null);
     assert.equal(diagnostic.code, "MOJO_LINK");
@@ -132,7 +173,9 @@ test("a caller must select at least one existing library entry", () => {
         [[0, 0], /index 1 in main\.ts\. Several selected functions are exported as first$/],
     ]) {
         const options = createOptions();
-        for (const entry of entries) {selectEntry(options, entry);}
+        for (const entry of entries) {
+            selectEntry(options, entry);
+        }
         const { project, diagnostic } = emitMojo(library, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "MOJO_EXPORT");
@@ -144,11 +187,18 @@ test("a caller must select at least one existing library entry", () => {
 test("a native function needs one link and callbacks on function inputs", () => {
     const program = checkedProgram(fault, { functions });
     const [site] = externals(program);
-    for (const [input, reason] of [[null, /Two links/], [1, /Missing callback input/], [0, /Expected a function input/]]) {
+    for (const [input, reason] of [
+        [null, /Two links/],
+        [1, /Missing callback input/],
+        [0, /Expected a function input/],
+    ]) {
         const options = createOptions();
         linkFunction(options, site.id, "console", "", "line");
-        if (input === null) {linkFunction(options, site.id, "console", "", "line");}
-        else {linkCallback(options, input, "console", "Sink");}
+        if (input === null) {
+            linkFunction(options, site.id, "console", "", "line");
+        } else {
+            linkCallback(options, input, "console", "Sink");
+        }
         const { project, diagnostic } = emitMojo(program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "MOJO_LINK");
@@ -160,7 +210,9 @@ test("a native function needs one link and callbacks on function inputs", () => 
 function background(source) {
     const native = folder => readFileSync("test/programs/latefault/later." + folder, "utf8");
     const folder = scratch("background");
-    for (const file of ["ts", "mojo"]) {write(folder, "later." + file, native(file));}
+    for (const file of ["ts", "mojo"]) {
+        write(folder, "later." + file, native(file));
+    }
     write(folder, "main.ts", 'import { print, sleep } from "./later.js";\n' + source);
     return folder;
 }
@@ -172,7 +224,11 @@ builds("background work outlives main and can start more work", [memory], option
         async function save(): Task<Result> { print("begin"); await sleep(1); print("saved"); child(); return new Result(); }
         export function main(): void { save(); print("end"); }
     `);
-    assert.deepEqual(invoke(folder, [], options), {code: 0, output: "begin\nend\nsaved\nreleased\nchild\n", errors: ""});
+    assert.deepEqual(invoke(folder, [], options), {
+        code: 0,
+        output: "begin\nend\nsaved\nreleased\nchild\n",
+        errors: "",
+    });
 });
 
 builds("a background error after main is uncaught", [memory], options => {
@@ -191,7 +247,7 @@ builds("a loop can hand off already finished tasks", [memory], options => {
         async function ready(): Task<int32> { return 1; }
         export function main(): void { for (let i: int32 = 0; i < 10000; i += 1) ready(); }
     `);
-    assert.deepEqual(invoke(folder, [], options), {code: 0, output: "", errors: ""});
+    assert.deepEqual(invoke(folder, [], options), { code: 0, output: "", errors: "" });
 });
 
 test("a forwarded background task reports each failure exactly once", async () => {

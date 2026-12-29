@@ -17,25 +17,18 @@ import {
     nativeRequestHeaderPairs as jsNativeRequestHeaderPairs,
     nativeRequestReadAll,
     nativeRequestReplaceHeaders as jsNativeRequestReplaceHeaders,
-    nativeRequestUsed
+    nativeRequestUsed,
 } from "./request-host.js";
 // Owns Request, its platform handle and its construction helpers.
 import { FetchInput } from "./handles";
 import type { AbortSignal } from "../abort";
 import { ReadableStream } from "../streams";
 import type { URL } from "../url";
-import type {
-    NativeFormData,
-    NativeRequest
-} from "./handles";
+import type { NativeFormData, NativeRequest } from "./handles";
 import type { RequestInit } from "./model";
 import { Blob, Headers, recordsOf, headersFromRecords } from "./entities";
 import type { HeaderRecord } from "./entities";
-import {
-    BodyHold,
-    ReadCancel,
-    createRequestGuard
-} from "./body";
+import { BodyHold, ReadCancel, createRequestGuard } from "./body";
 import {
     checkCache,
     checkCredentials,
@@ -45,30 +38,57 @@ import {
     checkRedirect,
     checkReferrerPolicy,
     decodeUtf8,
-    linkedSignal
+    linkedSignal,
 } from "./validation";
 import { FormData, nativeFormFromPublic, parseFormData } from "./formdata";
 
 type RequestDetails = {
-    url: string, method: string, redirect: string, mode: string, credentials: string,
-    cache: string, integrity: string, keepalive: boolean, destination: string,
-    referrer: string, referrerPolicy: string
+    url: string;
+    method: string;
+    redirect: string;
+    mode: string;
+    credentials: string;
+    cache: string;
+    integrity: string;
+    keepalive: boolean;
+    destination: string;
+    referrer: string;
+    referrerPolicy: string;
 };
 
 type RequestOptions = {
-    method: string | null, headerPairs: HeaderRecord[] | null, redirect: string | null,
-    mode: string | null, credentials: string | null, cache: string | null,
-    integrity: string | null, keepalive: boolean | null, referrer: string | null,
-    referrerPolicy: string | null, duplex: string | null, priority: string | null
+    method: string | null;
+    headerPairs: HeaderRecord[] | null;
+    redirect: string | null;
+    mode: string | null;
+    credentials: string | null;
+    cache: string | null;
+    integrity: string | null;
+    keepalive: boolean | null;
+    referrer: string | null;
+    referrerPolicy: string | null;
+    duplex: string | null;
+    priority: string | null;
 };
-type RequestBody = { text: string | null, form: NativeFormData | null };
-function nativeRequestCreate(base: NativeRequest | null, url: string, options: RequestOptions, body: RequestBody, bytes: uint8[] | null): NativeRequest {
-    if (bytes === null) {return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body));}
+type RequestBody = { text: string | null; form: NativeFormData | null };
+function nativeRequestCreate(
+    base: NativeRequest | null,
+    url: string,
+    options: RequestOptions,
+    body: RequestBody,
+    bytes: uint8[] | null,
+): NativeRequest {
+    if (bytes === null) {
+        return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body));
+    }
     return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body), bytes);
 }
 function nativeRequestCreateStream(
-    base: NativeRequest | null, url: string, options: RequestOptions,
-    sequence: owned<AsyncSequence<uint8[]>>, blobType: string
+    base: NativeRequest | null,
+    url: string,
+    options: RequestOptions,
+    sequence: owned<AsyncSequence<uint8[]>>,
+    blobType: string,
 ): NativeRequest {
     return jsNativeRequestCreateStream(base, url, sendRequestOptions(options), sourceStream(move(sequence)), blobType);
 }
@@ -90,26 +110,41 @@ function nativeRequestTakeSequence(request: NativeRequest): AsyncSequence<uint8[
 function requestOptions(init: RequestInit | null): RequestOptions {
     if (init === null) {
         return {
-            method: null, headerPairs: null, redirect: null, mode: null, credentials: null, cache: null,
-            integrity: null, keepalive: null, referrer: null, referrerPolicy: null, duplex: null, priority: null
+            method: null,
+            headerPairs: null,
+            redirect: null,
+            mode: null,
+            credentials: null,
+            cache: null,
+            integrity: null,
+            keepalive: null,
+            referrer: null,
+            referrerPolicy: null,
+            duplex: null,
+            priority: null,
         };
     }
     let headerPairs: HeaderRecord[] | null = null;
-    if (init.headers !== null) {headerPairs = recordsOf(init.headers);}
+    if (init.headers !== null) {
+        headerPairs = recordsOf(init.headers);
+    }
     return {
-        method: init.method, headerPairs: move(headerPairs), redirect: checkRedirect(init.redirect),
-        mode: checkMode(init.mode), credentials: checkCredentials(init.credentials), cache: checkCache(init.cache),
-        integrity: init.integrity, keepalive: init.keepalive, referrer: init.referrer,
-        referrerPolicy: checkReferrerPolicy(init.referrerPolicy), duplex: checkDuplex(init.duplex),
-        priority: checkPriority(init.priority)
+        method: init.method,
+        headerPairs: move(headerPairs),
+        redirect: checkRedirect(init.redirect),
+        mode: checkMode(init.mode),
+        credentials: checkCredentials(init.credentials),
+        cache: checkCache(init.cache),
+        integrity: init.integrity,
+        keepalive: init.keepalive,
+        referrer: init.referrer,
+        referrerPolicy: checkReferrerPolicy(init.referrerPolicy),
+        duplex: checkDuplex(init.duplex),
+        priority: checkPriority(init.priority),
     };
 }
 
-export function createNativeRequest(
-    base: NativeRequest | null,
-    url: string,
-    init: RequestInit | null
-): NativeRequest {
+export function createNativeRequest(base: NativeRequest | null, url: string, init: RequestInit | null): NativeRequest {
     const options = requestOptions(init);
     if (init !== null && init.body !== null) {
         if (is<string>(init.body)) {
@@ -153,44 +188,80 @@ export class Request implements Clone {
         const handle = createNativeRequest(null, input, null);
         const signal = linkedSignal(null);
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     constructor(input: string, init: RequestInit) {
         const handle = createNativeRequest(null, input, init);
         const signal = linkedSignal(init.signal);
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     constructor(input: URL) {
         const handle = createNativeRequest(null, input.href(), null);
         const signal = linkedSignal(null);
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     constructor(input: URL, init: RequestInit) {
         const handle = createNativeRequest(null, input.href(), init);
         const signal = linkedSignal(init.signal);
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     constructor(input: Request) {
@@ -198,11 +269,20 @@ export class Request implements Clone {
         const handle = createNativeRequest(input.handle, "", null);
         const signal = linkedSignal(input.signal);
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     constructor(input: Request, init: RequestInit) {
@@ -210,24 +290,44 @@ export class Request implements Clone {
         const handle = createNativeRequest(input.handle, "", init);
         const signal = init.signal !== null ? linkedSignal(init.signal) : linkedSignal(input.signal);
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     private constructor(handle: NativeRequest, signal: owned<AbortSignal>) {
         const info = nativeRequestDetails(handle);
-        this.handle = handle; this.signal = move(signal);
-        this.url = info.url; this.method = info.method; this.redirect = info.redirect; this.mode = info.mode;
-        this.credentials = info.credentials; this.cache = info.cache; this.integrity = info.integrity;
-        this.keepalive = info.keepalive; this.destination = info.destination; this.referrer = info.referrer;
-        this.referrerPolicy = info.referrerPolicy; this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
+        this.handle = handle;
+        this.signal = move(signal);
+        this.url = info.url;
+        this.method = info.method;
+        this.redirect = info.redirect;
+        this.mode = info.mode;
+        this.credentials = info.credentials;
+        this.cache = info.cache;
+        this.integrity = info.integrity;
+        this.keepalive = info.keepalive;
+        this.destination = info.destination;
+        this.referrer = info.referrer;
+        this.referrerPolicy = info.referrerPolicy;
+        this.headers = headersFromRecords(nativeRequestHeaderPairs(handle));
     }
 
     prepare(target: mut<FetchInput<NativeRequest>>): void {
-        if (this.bodyUsed()) {throw new Error("ERR_BODY_USED: The request body has already been used");}
+        if (this.bodyUsed()) {
+            throw new Error("ERR_BODY_USED: The request body has already been used");
+        }
         nativeRequestReplaceHeaders(this.handle, recordsOf(this.headers));
         target.value = this.handle;
     }
@@ -237,13 +337,17 @@ export class Request implements Clone {
     }
 
     body(this: mut<Request>): ReadableStream | null {
-        if (!nativeRequestHasBody(this.handle)) {return null;}
+        if (!nativeRequestHasBody(this.handle)) {
+            return null;
+        }
         let sequence = nativeRequestTakeSequence(this.handle);
         return new ReadableStream(move(sequence), new BodyHold(createRequestGuard(this.handle), null));
     }
 
     values(this: mut<Request>): AsyncSequence<uint8[]> | null {
-        if (!nativeRequestHasBody(this.handle)) {return null;}
+        if (!nativeRequestHasBody(this.handle)) {
+            return null;
+        }
         let sequence = nativeRequestTakeSequence(this.handle);
         return move(sequence);
     }
@@ -294,21 +398,22 @@ export class Request implements Clone {
 }
 
 function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
-    return new HostHeaderRecord(
-        item.name,
-        item.value
-    );
+    return new HostHeaderRecord(item.name, item.value);
 }
 
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(sendHeaderRecord(item));}
+    for (const item of items) {
+        result.push(sendHeaderRecord(item));
+    }
     return move(result);
 }
 
 function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaders | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return new HostHeaders(sendHeaderRecordList(item));
 }
 
@@ -325,15 +430,12 @@ function sendRequestOptions(item: RequestOptions): HostRequestOptions {
         item.referrer,
         item.referrerPolicy,
         item.duplex,
-        item.priority
+        item.priority,
     );
 }
 
 function sendRequestBody(item: RequestBody): HostRequestBody {
-    return new HostRequestBody(
-        item.text,
-        item.form
-    );
+    return new HostRequestBody(item.text, item.form);
 }
 
 function readRequestDetails(item: HostRequestDetails_Object): RequestDetails {
@@ -348,20 +450,22 @@ function readRequestDetails(item: HostRequestDetails_Object): RequestDetails {
         keepalive: item.keepalive(),
         destination: item.destination(),
         referrer: item.referrer(),
-        referrerPolicy: item.referrerPolicy()
+        referrerPolicy: item.referrerPolicy(),
     };
 }
 
 function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
     return {
         name: item.name(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readHeaderRecord(item));}
+    for (const item of items) {
+        result.push(readHeaderRecord(item));
+    }
     return move(result);
 }

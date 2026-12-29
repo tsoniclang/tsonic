@@ -22,20 +22,31 @@ function input(machine: mut<Machine>, source: Source, code: Verified, call: Call
 
 export function wrappingSum(before: Scalar, delta: Scalar): Scalar {
     const domain = before.kind.domain();
-    if (domain === null) {throw new Error("Expected an integer word");}
+    if (domain === null) {
+        throw new Error("Expected an integer word");
+    }
     const sum = addWide(wideInteger(before.bits), wideInteger(delta.bits));
     return Scalar.number(domain, wideBits(unsignedWide(sum, widthOf(domain))));
 }
 
-export function atomic(machine: mut<Machine>, source: Source, account: mut<Account>, site: Instruction,
-    operation: Atomic): Prohibited | null {
+export function atomic(
+    machine: mut<Machine>,
+    source: Source,
+    account: mut<Account>,
+    site: Instruction,
+    operation: Atomic,
+): Prohibited | null {
     const code: borrow<Verified> = site.code;
     const call = site.call;
     const action = operation.action;
     if (is<Init>(action)) {
         const value = input(machine, source, code, call, 0);
-        if (value === null) {return new Prohibited(machine.keepTrail(source), false, null);}
-        if (!account.takeObject(1)) {return null;}
+        if (value === null) {
+            return new Prohibited(machine.keepTrail(source), false, null);
+        }
+        if (!account.takeObject(1)) {
+            return null;
+        }
         const word = machine.memory.make(1);
         machine.memory.write(word, 0, plainCell(value));
         give(machine, resultOf(call), plainCell(word));
@@ -44,20 +55,30 @@ export function atomic(machine: mut<Machine>, source: Source, account: mut<Accou
     }
     const word = carrierInput(machine, code, call, 0);
     const before = machine.memory.read(word, 0).value;
-    if (!is<Scalar>(before)) {throw new Error("Expected an initialized word");}
+    if (!is<Scalar>(before)) {
+        throw new Error("Expected an initialized word");
+    }
     if (!is<Load>(action)) {
         const value = input(machine, source, code, call, 1);
-        if (value === null) {return new Prohibited(machine.keepTrail(source), false, null);}
+        if (value === null) {
+            return new Prohibited(machine.keepTrail(source), false, null);
+        }
         if (is<CompareExchange>(action)) {
             const desired = input(machine, source, code, call, 2);
-            if (desired === null) {return new Prohibited(machine.keepTrail(source), false, null);}
-            if (before.bits.same(value.bits)) {machine.memory.write(word, 0, plainCell(desired));}
+            if (desired === null) {
+                return new Prohibited(machine.keepTrail(source), false, null);
+            }
+            if (before.bits.same(value.bits)) {
+                machine.memory.write(word, 0, plainCell(desired));
+            }
         } else {
             const next = is<FetchAdd>(action) ? wrappingSum(before, value) : value;
             machine.memory.write(word, 0, plainCell(next));
         }
     }
-    if (!is<Store>(action)) {give(machine, resultOf(call), plainCell(before));}
+    if (!is<Store>(action)) {
+        give(machine, resultOf(call), plainCell(before));
+    }
     machine.advance(source);
     return null;
 }

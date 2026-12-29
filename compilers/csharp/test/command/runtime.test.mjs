@@ -60,13 +60,12 @@ test("checked keys survive renaming, executor detach and borrowed failure altern
     writeFileSync(join(cwd, "src/main.ts"), program);
     writeFileSync(join(cwd, "src/roles.ts"), declarations);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.match(moduleSource(cwd), /Fault\.Host\(/);
     assert.equal(existsSync(join(cwd, "out/csharp/generated/ForeignCalls.cs")), false);
     assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
 });
-
 
 const endpointProgram = `import { Socket, SocketType, ProtocolType, AddressFamily } from "System.Net.Sockets";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
@@ -110,13 +109,19 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     writeFileSync(join(cwd, "src/main.ts"), endpointProgram);
     endpointApplication(cwd);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.match(moduleSource(cwd), /LocalEndpoint\.Adopt/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {
+        cwd,
+        timeout: 60000,
+    });
     endpointApplication(cwd, true);
-    writeFileSync(join(cwd, "src/main.ts"), endpointProgram.replace(/    const resource:[^}]+/, "    resourceOf(lease); return 1;\n"));
-    const bad = spawnSync(process.execPath, [entry, "build"], {cwd, timeout: 60000, encoding: "utf8"});
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        endpointProgram.replace(/    const resource:[^}]+/, "    resourceOf(lease); return 1;\n"),
+    );
+    const bad = spawnSync(process.execPath, [entry, "build"], { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(bad.status, 1);
     assert.match(bad.stderr + bad.stdout, /CSHARP_LINK.*leased resource differs/);
 });
@@ -130,15 +135,17 @@ test("the selected broker follows only the reachable registration identity", () 
     const main = join(cwd, "src/main.ts");
     writeFileSync(main, "export function main(): void {}");
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    const build = () => execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    const build = () => execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     const holder = join(cwd, "out/csharp/generated/Broker.cs");
     const runtime = join(cwd, "out/csharp/runtime/async/Readiness.cs");
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     build();
     assert.equal(existsSync(holder), false);
     assert.equal(existsSync(runtime), false);
     endpointApplication(cwd);
-    writeFileSync(main, `import { standard, close } from "support:io";
+    writeFileSync(
+        main,
+        `import { standard, close } from "support:io";
 import { next } from "support:table";
 function live(): boolean { return true; }
 export async function main(): Task<void> {
@@ -147,12 +154,16 @@ export async function main(): Task<void> {
         await next(port, true, live);
         await next(port, false, live);
     } finally { close(port); }
-}`);
+}`,
+    );
     build();
     assert.equal(existsSync(holder), true);
     assert.equal(existsSync(runtime), false);
     moduleSource(cwd);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("failure claim needs no reached host factory and distinguishes equal messages", () => {
@@ -161,37 +172,48 @@ test("failure claim needs no reached host factory and distinguishes equal messag
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/roles.ts"), claimDeclaration);
-    writeFileSync(join(cwd, "src/main.ts"), `import { claim } from "./roles";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { claim } from "./roles";
 export function main(): void {
     let first = new Error("same");
     let second = new Error("same");
     if (!claim(first) || claim(first)) throw new Error("repeat");
     if (!claim(second) || claim(second) || first.message !== second.message) throw new Error("identity");
-}`);
+}`,
+    );
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
 });
 
 function failureProject() {
     const cwd = mkdtempSync(join(tmpdir(), "failure detail "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({private: true, dependencies: {"runtime-support": "1.0.0"}}));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, dependencies: { "runtime-support": "1.0.0" } }),
+    );
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     const lib = join(cwd, "node_modules/runtime-support/src");
-    writeFileSync(join(lib, "access.ts"), `import type { Detail } from "./problem";
+    writeFileSync(
+        join(lib, "access.ts"),
+        `import type { Detail } from "./problem";
 ${claimDeclaration}
 attr(native({runtime:"failure.detail", thread:"any", requires:"nothing", reenters:false, fails:false}),
     {error:native({escapes:"no"})});
-export declare function inspect(error: Error): Detail | null;`);
+export declare function inspect(error: Error): Detail | null;`,
+    );
     writeFileSync(join(cwd, "src/roles.ts"), declarations);
     return cwd;
 }
 
 test("failure detail reads checked ordinal order and preserves zero, empty text and absence after rethrow", () => {
     const cwd = failureProject();
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 import { inspect, claim } from "support:access";
 import { Missing, Taken } from "support:problem";
 import { fail } from "./roles";
@@ -234,11 +256,12 @@ export function main(): void {
     check(0, null);
     check(null, null);
     if (inspect(new Error("ordinary")) !== null) throw new Error("fabricated");
-}`);
+}`,
+    );
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.match(moduleSource(cwd), /Exception\.Detail/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
 });
 
 test("pointer casts preserve every address bit without raw access or a native dependency", () => {
@@ -247,29 +270,37 @@ test("pointer casts preserve every address bit without raw access or a native de
     application(cwd);
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    writeFileSync(join(cwd, "src/address.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/address.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}), {
     change:native({runtime:"pointer.cast", thread:"any", requires:"nothing", reenters:false,
         fails:false, types:[{takes:"any"}], receiver:{}})
 });
 export declare class Address<T extends Plain> implements Copy {
     change<U extends Plain>(): Address<U>;
-}`);
-    writeFileSync(join(cwd, "src/main.ts"), `import { Address } from "./address";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Address } from "./address";
 function bytes(p: Address<uint32>): Address<uint8> { return p.change<uint8>(); }
 function check(p: Address<uint32> | null): void {
     if (p !== null && bytes(p).change<uint32>() !== p) throw new Error("address");
 }
-export function main(): void { check(null); }`);
+export function main(): void { check(null); }`,
+    );
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
     const source = moduleSource(cwd);
     assert.match(source, /RawAddress<byte> N\d+\(in RawAddress<uint> a0\)/);
     assert.match(source, /return new\(a0\.Address\);/);
     assert.equal(existsSync(join(cwd, "out/csharp/generated/ForeignCalls.cs")), false);
-    writeFileSync(join(cwd, "Probe.cs"), `using Tsonic.Generated;
+    writeFileSync(
+        join(cwd, "Probe.cs"),
+        `using Tsonic.Generated;
 class Probe {
     static void Main() {
         foreach (nint address in new nint[] { 0, 1, -1, nint.MinValue, nint.MaxValue }) {
@@ -280,9 +311,20 @@ class Probe {
         }
         System.Console.WriteLine("address check passed");
     }
-}`);
-    const result = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-p:StartupObject=Probe",
-        "-p:AllowUnsafeBlocks=false", "--disable-build-servers"], {cwd, timeout: 60000, encoding: "utf8"});
+}`,
+    );
+    const result = execFileSync(
+        "dotnet",
+        [
+            "run",
+            "--project",
+            "Example.csproj",
+            "-p:StartupObject=Probe",
+            "-p:AllowUnsafeBlocks=false",
+            "--disable-build-servers",
+        ],
+        { cwd, timeout: 60000, encoding: "utf8" },
+    );
     assert.match(result, /address check passed/);
 });
 
@@ -292,7 +334,9 @@ test("CLR object inputs, enum values, native integers and explicit cursors keep 
     application(cwd);
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    writeFileSync(join(cwd, "src/main.ts"), `import { Environment, Object } from "System";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Environment, Object } from "System";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { IPAddress, IPEndPoint } from "System.Net";
 import { AddressFamily } from "System.Net.Sockets";
@@ -318,10 +362,14 @@ export function main(): void {
         count += 1;
     }
     if (count !== variables.Count()) throw new Error("inherited property");
-}`);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+}`,
+    );
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.match(moduleSource(cwd), /checked\(\(nint\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", "--disable-build-servers"], {
+        cwd,
+        timeout: 60000,
+    });
 });

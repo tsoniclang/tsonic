@@ -17,9 +17,31 @@ import type { OperationId, OperationRow } from "../operations/operation.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { Advance, Loop, Scope } from "../operations/control.js";
 import { Pool } from "../storage/pool.js";
-import { type Action, type ActionId, type Flag, type FlagChange, type LivePlace, type Release, type RemainingParts,
-    type Replacement, type ReplacementId, type ScopeExit, type Frame, type FrameDelivery, type Support, type Answer, type Closing,
-    type Context, Paused, Possible, type Route, type RouteId, type Start, type StartId, type Waiting } from "./release.js";
+import {
+    type Action,
+    type ActionId,
+    type Flag,
+    type FlagChange,
+    type LivePlace,
+    type Release,
+    type RemainingParts,
+    type Replacement,
+    type ReplacementId,
+    type ScopeExit,
+    type Frame,
+    type FrameDelivery,
+    type Support,
+    type Answer,
+    type Closing,
+    type Context,
+    Paused,
+    Possible,
+    type Route,
+    type RouteId,
+    type Start,
+    type StartId,
+    type Waiting,
+} from "./release.js";
 import type { Run } from "../storage/run.js";
 import type { Proof } from "./ways.js";
 
@@ -56,8 +78,12 @@ export class Conversion implements ImplicitlyCopyable {
 class UseAction implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: UseAction): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: UseAction): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { UseAction };
@@ -68,11 +94,17 @@ export const usePut = new UseAction("Put");
 export const useLend = new UseAction("Lend");
 export const useEnd = new UseAction("End");
 
-export class Callee implements ImplicitlyCopyable { constructor() {} }
+export class Callee implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export class Thread implements ImplicitlyCopyable { constructor() {} }
+export class Thread implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export class None implements ImplicitlyCopyable { constructor() {} }
+export class None implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export type Subject = PlaceId | SlotId | ConstantId;
 
@@ -117,7 +149,9 @@ export class Use implements ImplicitlyCopyable {
 export class Direct implements ImplicitlyCopyable {
     readonly step: OperationId;
 
-    constructor(step: OperationId) { this.step = step; }
+    constructor(step: OperationId) {
+        this.step = step;
+    }
 }
 
 export class Arm implements ImplicitlyCopyable {
@@ -149,8 +183,12 @@ export class Prefix implements ImplicitlyCopyable {
 class Effect implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Effect): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Effect): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Effect };
@@ -177,7 +215,13 @@ export class OperationFacts implements ImplicitlyCopyable {
     readonly continuations: Run<Waiting>;
     readonly uses: Run<Use>;
 
-    constructor(outcome: Outcome, starts: Run<Start>, live: Run<LivePlace>, continuations: Run<Waiting>, uses: Run<Use>) {
+    constructor(
+        outcome: Outcome,
+        starts: Run<Start>,
+        live: Run<LivePlace>,
+        continuations: Run<Waiting>,
+        uses: Run<Use>,
+    ) {
         this.outcome = outcome;
         this.starts = starts;
         this.live = live;
@@ -190,14 +234,18 @@ export class OperationFacts implements ImplicitlyCopyable {
 export class FunctionEnd implements ImplicitlyCopyable {
     readonly closure: ClosureId | null;
 
-    constructor(closure: ClosureId | null) { this.closure = closure; }
+    constructor(closure: ClosureId | null) {
+        this.closure = closure;
+    }
 }
 
 export class FunctionEnds {
     // Zero for no proof, one for a function without an environment, otherwise two more than the closure.
     private rows: Uint32Vector;
 
-    constructor() { this.rows = new Uint32Vector(0xffff_ffff); }
+    constructor() {
+        this.rows = new Uint32Vector(0xffff_ffff);
+    }
 
     note(this: mut<FunctionEnds>, slot: SlotId, known: FunctionEnd): void {
         this.rows.extend(slot.position + 1);
@@ -205,9 +253,13 @@ export class FunctionEnds {
     }
 
     at(slot: SlotId): FunctionEnd | null {
-        if (slot.position >= this.rows.count()) {return null;}
+        if (slot.position >= this.rows.count()) {
+            return null;
+        }
         const row = this.rows.at(slot.position);
-        if (row === 0) {return null;}
+        if (row === 0) {
+            return null;
+        }
         return new FunctionEnd(row === 1 ? null : new Id<ClosureKey>(row - 2));
     }
 }
@@ -329,68 +381,178 @@ export class Verified {
         this.body = move(body);
         let rows = move(facts);
         let ids = new IdList<Flag>();
-        for (let i: uint32 = 0; i < rows.flags.count(); i += 1) {ids.append(new Id<Flag>(i));}
+        for (let i: uint32 = 0; i < rows.flags.count(); i += 1) {
+            ids.append(new Id<Flag>(i));
+        }
         this.conditions = rows.pool.run(ids);
         this.facts = move(rows);
     }
 
-    at<T>(run: Run<T>, position: uint32): Id<T> { return this.facts.pool.at(run, position); }
-    block(id: Id<Block>): Block { return this.facts.blocks.at(id); }
-    start(id: Id<Start>): Start { return this.facts.starts.at(id); }
-    route(id: Id<Route>): Route { return this.facts.routes.at(id); }
-    action(id: Id<Action>): Action { return this.facts.actions.at(id); }
-    release(id: Id<Release>): Release { return this.facts.releases.at(id); }
-    remaining(id: Id<RemainingParts>): RemainingParts { return this.facts.parts.at(id); }
-    replacement(id: Id<Replacement>): Replacement { return this.facts.replacements.at(id); }
-    flag(id: Id<Flag>): Flag { return this.facts.flags.at(id); }
-    change(id: Id<FlagChange>): FlagChange { return this.facts.changes.at(id); }
-    exit(id: Id<ScopeExit>): ScopeExit { return this.facts.exits.at(id); }
-    proof(id: Id<Proof>): Proof { return this.facts.proofs.at(id); }
-    closing(id: Id<Closing>): Closing { return this.facts.closings.at(id); }
-    waiting(id: Id<Waiting>): Waiting { return this.facts.waiting.at(id); }
-    support(id: Id<Support>): Support { return this.facts.supports.at(id); }
-    livePlace(id: Id<LivePlace>): LivePlace { return this.facts.live.at(id); }
-    frameRow(id: Id<Frame>): Frame { return this.facts.frames.at(id); }
-    delivery(id: Id<FrameDelivery>): FrameDelivery { return this.facts.deliveries.at(id); }
-    use(id: Id<Use>): Use { return this.facts.uses.at(id); }
-    prefixRow(id: Id<Prefix>): Prefix { return this.facts.prefixes.at(id); }
-    source(id: Id<PrefixSource>): PrefixSource { return this.facts.sources.at(id); }
+    at<T>(run: Run<T>, position: uint32): Id<T> {
+        return this.facts.pool.at(run, position);
+    }
+    block(id: Id<Block>): Block {
+        return this.facts.blocks.at(id);
+    }
+    start(id: Id<Start>): Start {
+        return this.facts.starts.at(id);
+    }
+    route(id: Id<Route>): Route {
+        return this.facts.routes.at(id);
+    }
+    action(id: Id<Action>): Action {
+        return this.facts.actions.at(id);
+    }
+    release(id: Id<Release>): Release {
+        return this.facts.releases.at(id);
+    }
+    remaining(id: Id<RemainingParts>): RemainingParts {
+        return this.facts.parts.at(id);
+    }
+    replacement(id: Id<Replacement>): Replacement {
+        return this.facts.replacements.at(id);
+    }
+    flag(id: Id<Flag>): Flag {
+        return this.facts.flags.at(id);
+    }
+    change(id: Id<FlagChange>): FlagChange {
+        return this.facts.changes.at(id);
+    }
+    exit(id: Id<ScopeExit>): ScopeExit {
+        return this.facts.exits.at(id);
+    }
+    proof(id: Id<Proof>): Proof {
+        return this.facts.proofs.at(id);
+    }
+    closing(id: Id<Closing>): Closing {
+        return this.facts.closings.at(id);
+    }
+    waiting(id: Id<Waiting>): Waiting {
+        return this.facts.waiting.at(id);
+    }
+    support(id: Id<Support>): Support {
+        return this.facts.supports.at(id);
+    }
+    livePlace(id: Id<LivePlace>): LivePlace {
+        return this.facts.live.at(id);
+    }
+    frameRow(id: Id<Frame>): Frame {
+        return this.facts.frames.at(id);
+    }
+    delivery(id: Id<FrameDelivery>): FrameDelivery {
+        return this.facts.deliveries.at(id);
+    }
+    use(id: Id<Use>): Use {
+        return this.facts.uses.at(id);
+    }
+    prefixRow(id: Id<Prefix>): Prefix {
+        return this.facts.prefixes.at(id);
+    }
+    source(id: Id<PrefixSource>): PrefixSource {
+        return this.facts.sources.at(id);
+    }
 
-    blockCount(): uint32 { return this.facts.blocks.count(); }
-    startCount(): uint32 { return this.facts.starts.count(); }
-    routeCount(): uint32 { return this.facts.routes.count(); }
-    actionCount(): uint32 { return this.facts.actions.count(); }
-    releaseCount(): uint32 { return this.facts.releases.count(); }
-    remainingCount(): uint32 { return this.facts.parts.count(); }
-    replacementCount(): uint32 { return this.facts.replacements.count(); }
-    flagCount(): uint32 { return this.facts.flags.count(); }
-    changeCount(): uint32 { return this.facts.changes.count(); }
-    exitCount(): uint32 { return this.facts.exits.count(); }
-    proofCount(): uint32 { return this.facts.proofs.count(); }
-    closingCount(): uint32 { return this.facts.closings.count(); }
-    waitingCount(): uint32 { return this.facts.waiting.count(); }
-    supportCount(): uint32 { return this.facts.supports.count(); }
-    livePlaceCount(): uint32 { return this.facts.live.count(); }
-    frameRowCount(): uint32 { return this.facts.frames.count(); }
-    deliveryCount(): uint32 { return this.facts.deliveries.count(); }
-    useCount(): uint32 { return this.facts.uses.count(); }
-    prefixRowCount(): uint32 { return this.facts.prefixes.count(); }
-    sourceCount(): uint32 { return this.facts.sources.count(); }
+    blockCount(): uint32 {
+        return this.facts.blocks.count();
+    }
+    startCount(): uint32 {
+        return this.facts.starts.count();
+    }
+    routeCount(): uint32 {
+        return this.facts.routes.count();
+    }
+    actionCount(): uint32 {
+        return this.facts.actions.count();
+    }
+    releaseCount(): uint32 {
+        return this.facts.releases.count();
+    }
+    remainingCount(): uint32 {
+        return this.facts.parts.count();
+    }
+    replacementCount(): uint32 {
+        return this.facts.replacements.count();
+    }
+    flagCount(): uint32 {
+        return this.facts.flags.count();
+    }
+    changeCount(): uint32 {
+        return this.facts.changes.count();
+    }
+    exitCount(): uint32 {
+        return this.facts.exits.count();
+    }
+    proofCount(): uint32 {
+        return this.facts.proofs.count();
+    }
+    closingCount(): uint32 {
+        return this.facts.closings.count();
+    }
+    waitingCount(): uint32 {
+        return this.facts.waiting.count();
+    }
+    supportCount(): uint32 {
+        return this.facts.supports.count();
+    }
+    livePlaceCount(): uint32 {
+        return this.facts.live.count();
+    }
+    frameRowCount(): uint32 {
+        return this.facts.frames.count();
+    }
+    deliveryCount(): uint32 {
+        return this.facts.deliveries.count();
+    }
+    useCount(): uint32 {
+        return this.facts.uses.count();
+    }
+    prefixRowCount(): uint32 {
+        return this.facts.prefixes.count();
+    }
+    sourceCount(): uint32 {
+        return this.facts.sources.count();
+    }
 
-    effect(): Effect { return this.facts.effect; }
-    flags(): Run<Flag> { return this.conditions; }
-    reached(id: OperationId): boolean { return this.facts.operations.at(id).outcome.reached; }
-    fails(id: OperationId): boolean { return this.facts.operations.at(id).outcome.fails; }
-    completes(id: OperationId): boolean { return this.facts.operations.at(id).outcome.completes; }
+    effect(): Effect {
+        return this.facts.effect;
+    }
+    flags(): Run<Flag> {
+        return this.conditions;
+    }
+    reached(id: OperationId): boolean {
+        return this.facts.operations.at(id).outcome.reached;
+    }
+    fails(id: OperationId): boolean {
+        return this.facts.operations.at(id).outcome.fails;
+    }
+    completes(id: OperationId): boolean {
+        return this.facts.operations.at(id).outcome.completes;
+    }
 
-    starts(id: OperationId): Run<Start> { return this.facts.operations.at(id).starts; }
-    boundaries(id: ScopeId): Run<Start> { return this.facts.boundaries.at(id); }
-    answer(id: StartId): Answer { return this.facts.answers.at(id); }
-    arrival(id: RouteId): Context { return this.facts.arrivals.at(id); }
-    exits(id: StartId): Run<ScopeExit> { return this.facts.spans.at(id); }
-    continuations(id: OperationId): Run<Waiting> { return this.facts.operations.at(id).continuations; }
-    live(id: OperationId): Run<LivePlace> { return this.facts.operations.at(id).live; }
-    prefix(write: OperationId): Run<Prefix> { return this.facts.prefix.at(write); }
+    starts(id: OperationId): Run<Start> {
+        return this.facts.operations.at(id).starts;
+    }
+    boundaries(id: ScopeId): Run<Start> {
+        return this.facts.boundaries.at(id);
+    }
+    answer(id: StartId): Answer {
+        return this.facts.answers.at(id);
+    }
+    arrival(id: RouteId): Context {
+        return this.facts.arrivals.at(id);
+    }
+    exits(id: StartId): Run<ScopeExit> {
+        return this.facts.spans.at(id);
+    }
+    continuations(id: OperationId): Run<Waiting> {
+        return this.facts.operations.at(id).continuations;
+    }
+    live(id: OperationId): Run<LivePlace> {
+        return this.facts.operations.at(id).live;
+    }
+    prefix(write: OperationId): Run<Prefix> {
+        return this.facts.prefix.at(write);
+    }
 
     uses(site: OperationId | ActionId): Run<Use> {
         return is<Id<Action>>(site) ? this.facts.actionUses.at(site) : this.facts.operations.at(site).uses;
@@ -398,31 +560,45 @@ export class Verified {
 
     replaced(start: StartId): Replacement {
         const id = this.facts.replaced.at(start);
-        if (id === null) {throw new Error("No replacement for this start");}
+        if (id === null) {
+            throw new Error("No replacement for this start");
+        }
         return this.facts.replacements.at(id);
     }
 
     conversion(widen: OperationId): Conversion {
         const id = this.facts.conversion.at(widen);
-        if (id === null) {throw new Error("No conversion for this operation");}
+        if (id === null) {
+            throw new Error("No conversion for this operation");
+        }
         return this.facts.conversions.at(id);
     }
 
     frame(start: StartId): Frame {
         const answer = this.answer(start);
-        if (!is<Possible>(answer)) {throw new Error("Impossible suspension");}
+        if (!is<Possible>(answer)) {
+            throw new Error("Impossible suspension");
+        }
         const to = this.facts.routes.at(answer.route).to;
-        if (!is<Paused>(to)) {throw new Error("No frame at this start");}
+        if (!is<Paused>(to)) {
+            throw new Error("No frame at this start");
+        }
         return this.facts.frames.at(to.frame);
     }
 
     // The validated traversal shape starts a round scope with one request.
     request(loop: OperationId): OperationId | null {
         const op = this.body.rows.operations.at(loop).operation;
-        if (!is<Loop>(op)) {throw new Error("Request requires a loop");}
-        if (op.body.count === 0) {return null;}
+        if (!is<Loop>(op)) {
+            throw new Error("Request requires a loop");
+        }
+        if (op.body.count === 0) {
+            return null;
+        }
         const round = this.body.rows.operations.at(this.body.rows.operation(op.body, 0)).operation;
-        if (!is<Scope>(round) || round.body.count === 0) {return null;}
+        if (!is<Scope>(round) || round.body.count === 0) {
+            return null;
+        }
         const id = this.body.rows.operation(round.body, 0);
         return is<Advance>(this.body.rows.operations.at(id).operation) ? id : null;
     }
@@ -431,7 +607,9 @@ export class Verified {
     nextReached(start: uint32): OperationId | null {
         for (let position = start; position < this.facts.operations.count(); position += 1) {
             const id = new Id<OperationRow>(position);
-            if (this.reached(id)) {return id;}
+            if (this.reached(id)) {
+                return id;
+            }
         }
         return null;
     }

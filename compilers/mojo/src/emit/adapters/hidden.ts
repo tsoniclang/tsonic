@@ -18,7 +18,6 @@ import { binary, type ExpressionId, integer, load, member, method0 } from "../fr
 import type { Step } from "../releases/stepped.js";
 import { valueType } from "../types/typing.js";
 
-
 // step.place().name
 function part(step: mut<Step>, name: string): ExpressionId {
     const place = step.place();
@@ -61,10 +60,16 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
     for (let position: uint32 = 0; position < captureCount(step.link.program, id); position += 1) {
         const slot = captureSlot(step.link.program, id, position);
         const type = slot.type;
-        if (!slot.content.owned() || plainType(step.link.program, type) && !step.link.layout.releasing.has(type)) {continue;}
+        if (!slot.content.owned() || (plainType(step.link.program, type) && !step.link.layout.releasing.has(type))) {
+            continue;
+        }
         const numbered = step.link.layout.steps.at(type) !== null;
-        if (!numbered && stepped && step.link.layout.releasing.has(type)) {throw new Error("Expected steps for each planned capture");}
-        if (numbered) {stepped = true;}
+        if (!numbered && stepped && step.link.layout.releasing.has(type)) {
+            throw new Error("Expected steps for each planned capture");
+        }
+        if (numbered) {
+            stepped = true;
+        }
         const from = part(step, objectName);
         const pointer = applied(step.link, runtimeKnown, form, from);
         const all = load(step.link.tree, pointer, true);
@@ -83,7 +88,9 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
             }
             const guard = new If(present, step.link.tree.block(inside), null);
             statements.append(step.link.tree.addStatement(guard));
-        } else {step.end(statements, type, field);}
+        } else {
+            step.end(statements, type, field);
+        }
     }
 }
 
@@ -104,12 +111,16 @@ export function hidden(step: mut<Step>): IdList<Statement> {
         const target = row.target;
         let inside = new IdList<Statement>();
         if (is<Id<ClosureKey>>(target)) {
-            if (step.link.layout.environments.block(target)) {environment(step, inside, target);}
+            if (step.link.layout.environments.block(target)) {
+                environment(step, inside, target);
+            }
         } else if (is<Id<DeliveryKey>>(target) && step.link.names.callables.owns(target)) {
             const concrete = step.link.program.delivery(target).concrete;
             object(step, inside, concrete);
         }
-        if (inside.count() === 0) {continue;}
+        if (inside.count() === 0) {
+            continue;
+        }
         branch(step, result, row.number, inside);
     }
     if (step.link.layout.outside.gives(step.type)) {

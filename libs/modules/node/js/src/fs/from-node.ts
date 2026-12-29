@@ -3,13 +3,13 @@ import { Stats as NodeStats, Dirent as NodeDirent } from "fs";
 import { Dirent, StatFs, Stats } from "./stats";
 
 export type StatFsRecord = {
-    type: int64,
-    bsize: int64,
-    blocks: int64,
-    bfree: int64,
-    bavail: int64,
-    files: int64,
-    ffree: int64
+    type: int64;
+    bsize: int64;
+    blocks: int64;
+    bfree: int64;
+    bavail: int64;
+    files: int64;
+    ffree: int64;
 };
 
 export function toStats(found: NodeStats): Stats {
@@ -18,35 +18,29 @@ export function toStats(found: NodeStats): Stats {
     if (size > 9007199254740991) {
         throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
     }
-    return new Stats(
-        int64(size),
-        found.mtimeMs(),
-        found.isFile(),
-        found.isDirectory(),
-        found.isSymbolicLink()
-    );
+    return new Stats(int64(size), found.mtimeMs(), found.isFile(), found.isDirectory(), found.isSymbolicLink());
 }
 
 export function toDirent(entry: NodeDirent): Dirent {
     const name = entry.name();
-    if (!is<string>(name)) {throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");}
+    if (!is<string>(name)) {
+        throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");
+    }
     return new Dirent(
-        name, entry.parentPath(), entry.isFile(), entry.isDirectory(),
-        entry.isSymbolicLink(), entry.isFIFO(), entry.isSocket(),
-        entry.isBlockDevice(), entry.isCharacterDevice()
+        name,
+        entry.parentPath(),
+        entry.isFile(),
+        entry.isDirectory(),
+        entry.isSymbolicLink(),
+        entry.isFIFO(),
+        entry.isSocket(),
+        entry.isBlockDevice(),
+        entry.isCharacterDevice(),
     );
 }
 
 export function toStatFs(found: StatFsRecord): StatFs {
-    return new StatFs(
-        found.type,
-        found.bsize,
-        found.blocks,
-        found.bfree,
-        found.bavail,
-        found.files,
-        found.ffree
-    );
+    return new StatFs(found.type, found.bsize, found.blocks, found.bfree, found.bavail, found.files, found.ffree);
 }
 
 export function toDirents(records: NodeDirent[]): Dirent[] {
@@ -59,7 +53,9 @@ export function toDirents(records: NodeDirent[]): Dirent[] {
 }
 
 export function validateMode(mode: uint32): void {
-    if (mode > 2147483647) {throw new Error("ERR_OUT_OF_RANGE: The mode must fit a signed 32-bit integer");}
+    if (mode > 2147483647) {
+        throw new Error("ERR_OUT_OF_RANGE: The mode must fit a signed 32-bit integer");
+    }
 }
 
 export function validateLength(length: int64): void {

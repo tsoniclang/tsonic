@@ -24,12 +24,18 @@ export function refused(records: Records, body: Body, slot: SlotId): boolean {
 // Nothing can be moved out of shared storage.
 export function stored(records: mut<Records>, body: Body, row: Call, operation: OperationId): void {
     const target = elementUse(row.target);
-    if (target !== null && target.use.adds) {listed(records, target.type, operation);}
+    if (target !== null && target.use.adds) {
+        listed(records, target.type, operation);
+    }
     const result = row.result;
-    if (result === null || !records.evidence.stores(row.target)) {return;}
+    if (result === null || !records.evidence.stores(row.target)) {
+        return;
+    }
     const definition = records.evidence.obliged(body.rows.slots.at(result).type);
     const site = records.span(operation);
-    if (definition !== null) {records.blame(Misuse.plain(issueFINISH02, site, definition));}
+    if (definition !== null) {
+        records.blame(Misuse.plain(issueFINISH02, site, definition));
+    }
 }
 
 // Nobody can finish an item that is left behind when an asynchronous sequence is closed.
@@ -37,15 +43,21 @@ export function delivered(records: mut<Records>, body: Body, item: SlotId, opera
     const row = body.rows.slots.at(item);
     const definition = row.content.owned() ? records.evidence.obliged(row.type) : null;
     const site = records.span(operation);
-    if (definition !== null) {records.blame(Misuse.plain(issueFINISH02, site, definition));}
+    if (definition !== null) {
+        records.blame(Misuse.plain(issueFINISH02, site, definition));
+    }
 }
 
 // Insertion into a list, map or raw block cannot discharge an element duty.
 export function listed(records: mut<Records>, type: TypeId, operation: OperationId): void {
-    if (records.evidence.element(type) === null) {return;}
+    if (records.evidence.element(type) === null) {
+        return;
+    }
     const definition = records.evidence.obliged(type);
     const site = records.span(operation);
-    if (definition !== null) {records.blame(Misuse.plain(issueFINISH02, site, definition));}
+    if (definition !== null) {
+        records.blame(Misuse.plain(issueFINISH02, site, definition));
+    }
 }
 
 export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): void {
@@ -53,10 +65,14 @@ export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): 
         const capture = body.rows.captures.at(body.rows.pool.at(row.captures, position));
         const root = body.rows.places.at(capture.source).root;
         const value = capture.value;
-        if (!is<Id<Slot>>(root) || !refused(records, body, value)) {continue;}
+        if (!is<Id<Slot>>(root) || !refused(records, body, value)) {
+            continue;
+        }
         const source = body.rows.slots.at(root);
         // The arrow around this one has the finding.
-        if (is<CaptureSlot>(source.role)) {continue;}
+        if (is<CaptureSlot>(source.role)) {
+            continue;
+        }
         const name = source.name;
         const related = name === null ? null : records.evidence.declaration(name.origin);
         const site = records.evidence.span(capture.use);
@@ -66,14 +82,20 @@ export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): 
 
 // The next call of the closure needs everything that it owns.
 export function keepCaptures(records: mut<Records>, body: Body, held: Holdings, edge: Edge): void {
-    if (records.evidence.singleUseRoot()) {return;}
+    if (records.evidence.singleUseRoot()) {
+        return;
+    }
     for (let position: uint32 = 0; position < body.captures.count; position += 1) {
         const slot = body.rows.pool.at(body.captures, position);
         // The arrow was refused for this value.
-        if (refused(records, body, slot)) {continue;}
+        if (refused(records, body, slot)) {
+            continue;
+        }
         const subject = records.subjects.slot(slot);
         const there = whole(stateOf(records.subjects, held, subject));
-        if (there && hole(records.subjects, held, subject) === null) {continue;}
+        if (there && hole(records.subjects, held, subject) === null) {
+            continue;
+        }
         const site = records.span(edge.operation);
         const related = records.source(subject, site);
         records.blame(Misuse.plain(issueARROW02, site, related));

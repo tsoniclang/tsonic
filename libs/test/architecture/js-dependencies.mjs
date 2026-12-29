@@ -8,11 +8,15 @@ export function checkDependencies(info, lock) {
         installed.push("../../js/js", "node_modules/@tsonic/globals-js");
         assert.deepEqual(lock.packages["node_modules/@tsonic/globals-js"], { resolved: "../../js/js", link: true });
         assert.deepEqual(lock.packages["../../js/js"], {
-            name: "@tsonic/globals-js", version: info.version, license: "MIT", dependencies: { "@tsonic/common": info.version }
+            name: "@tsonic/globals-js",
+            version: info.version,
+            license: "MIT",
+            dependencies: { "@tsonic/common": info.version },
         });
     }
-    const platforms = Object.fromEntries(["rust", "mojo", "csharp", "js"].map(name =>
-        ["@tsonic/platform-" + name, info.version]));
+    const platforms = Object.fromEntries(
+        ["rust", "mojo", "csharp", "js"].map(name => ["@tsonic/platform-" + name, info.version]),
+    );
     assert.equal(lock.lockfileVersion, 3);
     assert.equal(lock.name, info.name);
     assert.equal(lock.version, info.version);
@@ -21,12 +25,20 @@ export function checkDependencies(info, lock) {
     assert.deepEqual(Object.keys(lock.packages).sort(), installed.sort());
     assert.deepEqual(lock.packages["node_modules/@tsonic/common"], { resolved: "../../../common", link: true });
     assert.deepEqual(lock.packages["../../../common"], {
-        name: "@tsonic/common", version: info.version, license: "MIT", dependencies: platforms
+        name: "@tsonic/common",
+        version: info.version,
+        license: "MIT",
+        dependencies: platforms,
     });
     for (const entry of [info, lock, lock.packages[""]]) {
         assert.deepEqual(entry.dependencies ?? {}, entry === lock ? {} : direct);
-        for (const key of ["devDependencies", "optionalDependencies", "peerDependencies",
-                           "bundledDependencies", "bundleDependencies"]) {
+        for (const key of [
+            "devDependencies",
+            "optionalDependencies",
+            "peerDependencies",
+            "bundledDependencies",
+            "bundleDependencies",
+        ]) {
             assert.equal(Object.keys(entry[key] ?? {}).length, 0, "Unexpected " + key);
         }
     }

@@ -20,9 +20,20 @@ export interface HostHeaderSnapshot {
     values: string[][];
 }
 
-export declare function observeServer(source: ServerPlatform, task: Promise<void>, onFailure: (error: Error) => void): void;
-export declare function createServerNode(settings: HostSettingsSnapshot | null, peerMaxConcurrentStreams: number | null): ServerPlatform;
-export declare function connectNode(authority: string, settings: HostSettingsSnapshot | null, peerMaxConcurrentStreams: number | null): SessionPlatform;
+export declare function observeServer(
+    source: ServerPlatform,
+    task: Promise<void>,
+    onFailure: (error: Error) => void,
+): void;
+export declare function createServerNode(
+    settings: HostSettingsSnapshot | null,
+    peerMaxConcurrentStreams: number | null,
+): ServerPlatform;
+export declare function connectNode(
+    authority: string,
+    settings: HostSettingsSnapshot | null,
+    peerMaxConcurrentStreams: number | null,
+): SessionPlatform;
 export declare function waitConnectSession(session: SessionPlatform): Promise<void>;
 export declare function listenServer(server: ServerPlatform, port: number, host: string | null): Promise<void>;
 export declare function closeServer(server: ServerPlatform): Promise<void>;
@@ -30,7 +41,10 @@ export declare function serverAddressFields(server: ServerPlatform): HostAddress
 export declare function guardServer(server: ServerPlatform): void;
 export declare function emitServerError(server: ServerPlatform, error: Error): void;
 export declare function onSession(server: ServerPlatform, sink: (session: SessionPlatform) => void): () => void;
-export declare function onServerStream(server: ServerPlatform, sink: (stream: StreamPlatform, headers: HostHeaderSnapshot) => void): () => void;
+export declare function onServerStream(
+    server: ServerPlatform,
+    sink: (stream: StreamPlatform, headers: HostHeaderSnapshot) => void,
+): () => void;
 export declare function onServerSessionError(server: ServerPlatform, sink: (error: Error) => void): () => void;
 export declare function onServerError(server: ServerPlatform, sink: (error: Error) => void): () => void;
 export declare function onServerTimeout(server: ServerPlatform, sink: () => void): () => void;

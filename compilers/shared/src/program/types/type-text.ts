@@ -12,14 +12,24 @@ import type { Program } from "../rows/program.js";
 class ProgramSource implements TypeSource {
     private readonly program: borrow<Program, program>;
 
-    constructor(program: Program) { this.program = program; }
+    constructor(program: Program) {
+        this.program = program;
+    }
 
-    types(): borrow<Types> { return this.program.types; }
-    nameOf(declaration: DeclarationId): string { return this.program.rows.nameOfDeclaration(declaration); }
-    nameOfParameter(_variable: Variable): string { throw new Error("Open type in a program"); }
+    types(): borrow<Types> {
+        return this.program.types;
+    }
+    nameOf(declaration: DeclarationId): string {
+        return this.program.rows.nameOfDeclaration(declaration);
+    }
+    nameOfParameter(_variable: Variable): string {
+        throw new Error("Open type in a program");
+    }
 }
 
-export function textOfType(program: Program, type: TypeId): string { return writtenType(new ProgramSource(program), type); }
+export function textOfType(program: Program, type: TypeId): string {
+    return writtenType(new ProgramSource(program), type);
+}
 
 // The name of a function with its closed arguments, for people: `combine<int32, Point>`, `Box<string>.get`.
 export function textOfInstance(program: Program, id: InstanceId): string {
@@ -37,7 +47,9 @@ export function textOfInstance(program: Program, id: InstanceId): string {
         writer.text(position === 0 ? "<" : ", ");
         writer.type(source, program.rows.pool.at(actuals, position));
     }
-    if (actuals.count !== 0) {writer.text(">");}
+    if (actuals.count !== 0) {
+        writer.text(">");
+    }
     return writer.result();
 }
 
@@ -50,11 +62,17 @@ export function appliedText(bindings: Bindings, headers: Headers, key: InstanceK
         writer.type(source, key.owner);
         writer.text(".");
     }
-    writer.text(hidden === null ? spelling(bindings.syntax(), bindings.nameNode(key.declaration())) : unnamed("a function of `", hidden));
+    writer.text(
+        hidden === null
+            ? spelling(bindings.syntax(), bindings.nameNode(key.declaration()))
+            : unnamed("a function of `", hidden),
+    );
     for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {
         writer.text(slot === 0 ? "<" : ", ");
         writer.type(source, headers.types().argument(key.actuals, slot));
     }
-    if (key.actuals.count !== 0) {writer.text(">");}
+    if (key.actuals.count !== 0) {
+        writer.text(">");
+    }
     return writer.result();
 }

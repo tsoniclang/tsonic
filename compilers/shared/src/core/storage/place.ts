@@ -38,14 +38,18 @@ export class ElementStep implements ImplicitlyCopyable {
 export class ArmStep implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 // The referent of a loan that a slot or a field holds.
 export class TargetStep implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 // Where one member of a union has the field. The position is null if only an instance knows it.
@@ -75,16 +79,26 @@ export class SharedStep implements ImplicitlyCopyable {
 export type Step = FieldStep | SharedStep | ElementStep | ArmStep | TargetStep;
 
 export function stepType(step: Step): TypeId {
-    if (is<FieldStep>(step)) {return step.type;}
-    if (is<SharedStep>(step)) {return step.type;}
-    if (is<ElementStep>(step)) {return step.type;}
-    if (is<ArmStep>(step)) {return step.type;}
+    if (is<FieldStep>(step)) {
+        return step.type;
+    }
+    if (is<SharedStep>(step)) {
+        return step.type;
+    }
+    if (is<ElementStep>(step)) {
+        return step.type;
+    }
+    if (is<ArmStep>(step)) {
+        return step.type;
+    }
     return step.type;
 }
 
 // The slot that says which part of the place it is.
 export function selector(step: Step): SlotId | null {
-    if (!is<ElementStep>(step)) {return null;}
+    if (!is<ElementStep>(step)) {
+        return null;
+    }
     const index = step.index;
     return is<Id<Slot>>(index) ? index : null;
 }

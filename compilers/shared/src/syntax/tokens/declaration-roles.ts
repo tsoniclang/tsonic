@@ -4,8 +4,12 @@ import type { NodeKind } from "../../platform/vocabulary.js";
 class RoutineRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: RoutineRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: RoutineRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { RoutineRole };
@@ -18,8 +22,12 @@ export const routineRequirement = new RoutineRole("Requirement");
 class ContractRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: ContractRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: ContractRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { ContractRole };
@@ -29,13 +37,19 @@ export const contractExternalClass = new ContractRole("ExternalClass");
 export const contractInterface = new ContractRole("Interface");
 
 // A class of the program or of a library.
-export function classRole(role: ContractRole): boolean { return !role.same(contractInterface); }
+export function classRole(role: ContractRole): boolean {
+    return !role.same(contractInterface);
+}
 
 class ParameterRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: ParameterRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: ParameterRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { ParameterRole };
@@ -52,8 +66,12 @@ export const signatureParameter = new ParameterRole("SignatureInput");
 class ModuleAction implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: ModuleAction): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: ModuleAction): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { ModuleAction };
@@ -66,8 +84,12 @@ export const moduleTypeExport = new ModuleAction("TypeExport");
 class LinkRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: LinkRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: LinkRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { LinkRole };
@@ -79,8 +101,12 @@ export const namespaceLink = new LinkRole("NamespaceLink");
 class SequenceRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: SequenceRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: SequenceRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { SequenceRole };

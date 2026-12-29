@@ -18,9 +18,15 @@ export class Trail {
         this.origins = createList<Origin>();
     }
 
-    add(this: mut<Trail>, origin: Origin): void { appendRow(this.origins, origin); }
-    count(): uint32 { return rowCount(this.origins); }
-    at(position: uint32): Origin { return rowAt(this.origins, position); }
+    add(this: mut<Trail>, origin: Origin): void {
+        appendRow(this.origins, origin);
+    }
+    count(): uint32 {
+        return rowCount(this.origins);
+    }
+    at(position: uint32): Origin {
+        return rowAt(this.origins, position);
+    }
 }
 
 // The body returned. A body without a result gives an empty cell.
@@ -38,13 +44,17 @@ export class Produced implements ImplicitlyCopyable {
 export class NeededInstance implements ImplicitlyCopyable {
     readonly instance: InstanceId;
 
-    constructor(instance: InstanceId) { this.instance = instance; }
+    constructor(instance: InstanceId) {
+        this.instance = instance;
+    }
 }
 
 export class NeededConstant implements ImplicitlyCopyable {
     readonly constant: ModuleConstantId;
 
-    constructor(constant: ModuleConstantId) { this.constant = constant; }
+    constructor(constant: ModuleConstantId) {
+        this.constant = constant;
+    }
 }
 
 // The trails of the outcomes are in the machine. A result that cannot be a constant has none.

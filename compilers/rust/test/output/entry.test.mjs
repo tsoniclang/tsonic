@@ -19,13 +19,16 @@ export function run(k: int32, other: int32, fail: boolean): int32 {
     return (m.get(k) ?? 0) * 100 + (m.get(other) ?? 0);
 }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     assert_eq!(library::run(4, 5, true).unwrap(), 1311);
     assert_eq!(library::run(4, 6, false).unwrap(), 911);
     assert_eq!(library::run(4, 4, false).unwrap(), 909);
     assert!(library::run(4, 6, true).is_err());
-}`);
+}`,
+    );
 });
 
 test("an exported view preserves the lifetime of a copied scalar provider", () => {
@@ -63,7 +66,9 @@ export function boxValue(value: Box): int32 { return value.n; }
 export function consume(s: owned<Sink>): int32 { return move(s).take(); }`;
     const { project, diagnostic } = emit(source);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 use library::types::{Row, Label, Sink};
 use tsonic_runtime::{Owned, Failure};
 struct Value(i32);
@@ -82,7 +87,8 @@ fn main() -> std::process::ExitCode {
         Ok(())
     })
 }
-`);
+`,
+    );
 });
 
 test("an earlier unrelated entry does not rename public functions, records or closed applications", () => {
@@ -94,14 +100,19 @@ export function width(value: {width:int32}): int32 {return value.width;}
 export function small(value: Parcel<int32>): int32 {return value.value;}
 export function large(value: Parcel<int64>): int64 {return value.value;}
 export function match(): int32 {return 1;}`;
-    const projects = [base, 'export function extra(r:{zone:string}): string {return copy(r.zone);}\n' + base].map(source => {
-        const {project, diagnostic} = emit(source);
-        assert.equal(diagnostic, null);
-        return project;
-    });
+    const projects = [base, "export function extra(r:{zone:string}): string {return copy(r.zone);}\n" + base].map(
+        source => {
+            const { project, diagnostic } = emit(source);
+            assert.equal(diagnostic, null);
+            return project;
+        },
+    );
     const [original, extended] = projects.map(({ manifest }) =>
-        Object.fromEntries(manifest.exports.map(e => [e.name, [e.symbol, ...e.types]])));
-    for (const [name, entry] of Object.entries(original)) {assert.deepEqual(extended[name], entry);}
+        Object.fromEntries(manifest.exports.map(e => [e.name, [e.symbol, ...e.types]])),
+    );
+    for (const [name, entry] of Object.entries(original)) {
+        assert.deepEqual(extended[name], entry);
+    }
     assert.equal(original.match[0], "r#match");
     assert.match(original.grams[1], /::types::Weight$/);
     assert.match(original.width[1], /::types::Record_[a-f0-9]{8}$/);
@@ -116,7 +127,9 @@ fn main() {
     let _: fn(&${parameter("small")}) -> i32 = library::small;
     let _: fn(&${parameter("large")}) -> i64 = library::large;
 }`;
-    for (const project of projects) {runClient(project, client);}
+    for (const project of projects) {
+        runClient(project, client);
+    }
 });
 
 test("public aliases take precedence over the helpers of a tagged union", () => {
@@ -162,14 +175,22 @@ test("module collisions qualify public types and functions and preserve a re-exp
     const source = sourceProject(false);
     api.addModule(source, "project", "row.ts", Buffer.from("export type Row = { count:int32 };"));
     for (const path of ["left.ts", "right.ts"]) {
-        const alias = path === "left.ts" ? `
+        const alias =
+            path === "left.ts"
+                ? `
 import type { Row } from "./row";
 export type { Row as Label } from "./row";
-export function count(value:Row):int32 {return value.count;}` : "";
-        api.addModule(source, "project", path, Buffer.from(`
+export function count(value:Row):int32 {return value.count;}`
+                : "";
+        api.addModule(
+            source,
+            "project",
+            path,
+            Buffer.from(`
 ${alias}
 export class Box { n:int32; constructor(n:int32){this.n=n;} }
-export function read(value:Box):int32 {return value.n;}`));
+export function read(value:Box):int32 {return value.n;}`),
+        );
         api.addRoot(source, "project", path);
     }
     const { program, diagnostics } = api.checkSource(source);
@@ -180,19 +201,22 @@ export function read(value:Box):int32 {return value.n;}`));
     assert.equal(diagnostic, null);
     const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
     assert.match(exports.count, /::types::Label$/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     assert_eq!(library::count(&library::types::Label::new(9)), 9);
     let _: fn(&library::types::left::Box) -> i32 = library::left::read;
     let _: fn(&library::types::right::Box) -> i32 = library::right::read;
-}`);
+}`,
+    );
     for (const path of ["left", "right"]) {
         assert.ok(exports[path + "::read"].endsWith("::types::" + path + "::Box"), JSON.stringify(exports));
     }
 });
 
 test("public sequences use aliases of the runtime type", () => {
-    const {project, diagnostic} = emit(`
+    const { project, diagnostic } = emit(`
 export type Steps = Sequence<int32>;
 export function* values(): Steps {yield 1;}
 export async function* later(): AsyncSequence<int32> {yield 2;}`);
@@ -204,9 +228,9 @@ export async function* later(): AsyncSequence<int32> {yield 2;}`);
 });
 
 test("selected public cases refuse kernels and preserve Rust wrapper types and cleanup reach", async () => {
-    const {shared} = await import("../support/adapter.mjs");
-    const {readCases, projectOf} = await shared("read.mjs");
-    const {build} = await shared("current.mjs");
+    const { shared } = await import("../support/adapter.mjs");
+    const { readCases, projectOf } = await shared("read.mjs");
+    const { build } = await shared("current.mjs");
     const cases = [
         "modules/kernels/barriers:captured-choice",
         "concurrency/sequences/results-without-values:generator-of-an-interface-gives-nothing",
@@ -214,15 +238,15 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         "concurrency/threads/weak-after-release:generic-upgrade",
         "loops/indexed:an-absent-value-is-tested-first",
     ];
-    for (const {name, content} of await readCases(cases)) {
-        const {program, diagnostics} = api.checkSource(build(api, {...projectOf(content), library:true}));
+    for (const { name, content } of await readCases(cases)) {
+        const { program, diagnostics } = api.checkSource(build(api, { ...projectOf(content), library: true }));
         assert.ok(program, JSON.stringify(diagnostics));
         const options = api.createOptions();
         const selected = name.includes("weak-after-release") ? "weak" : "run";
         const index = api.programEntries(program).findIndex(e => e.name === selected);
         assert.ok(index >= 0, name);
         api.selectEntry(options, index);
-        const {project, diagnostic} = api.emitRust(program, options);
+        const { project, diagnostic } = api.emitRust(program, options);
         if (name.startsWith("modules/")) {
             assert.equal(diagnostic.code, "RUST_LINK");
             assert.match(diagnostic.message, /GPU/);
@@ -231,14 +255,18 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         }
         assert.equal(diagnostic, null, name);
         const file = path => project.files.find(f => f.path === path).text;
-        if (selected === "weak") {assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);}
-        else if (name.startsWith("loops/")) {assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);}
-        else {assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);}
+        if (selected === "weak") {
+            assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);
+        } else if (name.startsWith("loops/")) {
+            assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);
+        } else {
+            assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
+        }
     }
 });
 
 test("loan union inputs and their variant table use the same public path", () => {
-    const {project, diagnostic} = emit("export function run(value: int32 | string): int32 { return 1; }");
+    const { project, diagnostic } = emit("export function run(value: int32 | string): int32 { return 1; }");
     assert.equal(diagnostic, null);
     const type = project.manifest.exports[0].types[0];
     const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + ">"));
@@ -247,7 +275,7 @@ test("loan union inputs and their variant table use the same public path", () =>
 });
 
 test("Rust normalization cannot merge two source names or the escape prefix", () => {
-    const {project, diagnostic} = emit(String.raw`
+    const { project, diagnostic } = emit(String.raw`
 export function é():int32 { return 1; }
 export function e\u0301():int32 { return 2; }
 export function ts0_101_769_():int32 { return 3; }
@@ -265,12 +293,18 @@ export function 𐐀():int32 { return 5; }`);
 });
 
 test("an explicit receiver inline mark suppresses the automatic hint", () => {
-    const {project, diagnostic} = emit(`
+    const { project, diagnostic } = emit(`
 attr({ get: inline });
 class Count { get():int32 {return 1;} }
 export function run():int32 {return new Count().get();}`);
     assert.equal(diagnostic, null);
-    assert.equal(project.files.map(f => f.text).join("").match(/#\[inline\]/g)?.length, 1);
+    assert.equal(
+        project.files
+            .map(f => f.text)
+            .join("")
+            .match(/#\[inline\]/g)?.length,
+        1,
+    );
 });
 
 test("an exported task finishes its initial read at call and stays on its loop thread", () => {
@@ -285,7 +319,9 @@ test("an exported task finishes its initial read at call and stays on its loop t
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, file.text);
     }
-    writeFileSync(join(dir, "Cargo.toml"), `[package]
+    writeFileSync(
+        join(dir, "Cargo.toml"),
+        `[package]
 name = "exports"
 edition = "2024"
 version = "0.1.0"
@@ -296,12 +332,14 @@ name = "client"
 path = "main.rs"
 [dependencies]
 tsonic_runtime = { path = ${JSON.stringify(runtime)} }
-`);
+`,
+    );
     const client = (code, action) => {
         writeFileSync(join(dir, "main.rs"), code);
         return execute(dir, "cargo", [action, "--bin", "client", "--offline", "--quiet"]);
     };
-    const run = client(`
+    const run = client(
+        `
 fn main() {
     let s = tsonic_runtime::Text::from("a😀");
     assert!(exports::bytes(&s).is_err());
@@ -310,9 +348,12 @@ fn main() {
         assert!(matches!(exports::bytes(&s)?.wait().await, Delivery::Delivered(5)));
         Ok(())
     }).unwrap();
-}`, "run");
+}`,
+        "run",
+    );
     assert.equal(run.status, 0, run.stderr);
-    const released = client(`
+    const released = client(
+        `
 fn main() {
     tsonic_runtime::start::finish(async {
         use tsonic_runtime::task::Delivery;
@@ -320,25 +361,33 @@ fn main() {
         assert!(matches!(handle.wait().await, Delivery::Delivered(5)));
         Ok(())
     }).unwrap();
-}`, "run");
+}`,
+        "run",
+    );
     assert.equal(released.status, 0, released.stderr);
-    const sent = client(`
+    const sent = client(
+        `
 fn send<T: Send>(_: T) {}
-fn main() { send(exports::identity(3)); }`, "check");
+fn main() { send(exports::identity(3)); }`,
+        "check",
+    );
     assert.notEqual(sent.status, 0);
     assert.match(sent.stderr, /E0277[\s\S]*cannot be sent between threads/);
 });
 
 test("kernel demand names the first selected launch before Rust provider lookup", async () => {
-    const {shared} = await import("../support/adapter.mjs");
-    const {readCases, projectOf} = await shared("read.mjs");
-    const {build} = await shared("current.mjs");
-    const [{content}] = await readCases(["modules/kernels/calls:two-arrows"]);
-    const modules = content.modules.map(row => row.module === "entry.ts" ?
-        {...row, text: row.text + "\nexport function cpu(): int32 { return 23; }"} : row);
+    const { shared } = await import("../support/adapter.mjs");
+    const { readCases, projectOf } = await shared("read.mjs");
+    const { build } = await shared("current.mjs");
+    const [{ content }] = await readCases(["modules/kernels/calls:two-arrows"]);
+    const modules = content.modules.map(row =>
+        row.module === "entry.ts" ? { ...row, text: row.text + "\nexport function cpu(): int32 { return 23; }" } : row,
+    );
     const first = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     assert.ok(first >= 0);
-    const {program, diagnostics} = api.checkSource(build(api, {...projectOf({...content, modules}), library: true}));
+    const { program, diagnostics } = api.checkSource(
+        build(api, { ...projectOf({ ...content, modules }), library: true }),
+    );
     assert.ok(program, JSON.stringify(diagnostics));
     const names = api.programEntries(program).map(entry => entry.name);
     for (const testBuild of [false, true]) {
@@ -351,7 +400,7 @@ test("kernel demand names the first selected launch before Rust provider lookup"
         const cpu = select("cpu");
         assert.equal(cpu.diagnostic, null);
         assert.ok(cpu.project);
-        const {diagnostic, project} = select("run");
+        const { diagnostic, project } = select("run");
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
         assert.match(diagnostic.message, /GPU/);
@@ -377,13 +426,16 @@ export function pick(k: int32): int32 {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("m0.rs")).text;
     assert.match(body, /'(choice\d+): \{[\s\S]*?break '\1;[\s\S]*?break '\1;/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     assert_eq!(library::pick(0).unwrap(), 100);
     assert_eq!(library::pick(1).unwrap(), 43);
     assert_eq!(library::pick(2).unwrap(), 6);
     assert!(library::pick(3).is_err());
-}`);
+}`,
+    );
 });
 
 test("an earlier class preserves the public value and loan arms of a union", () => {
@@ -413,7 +465,8 @@ fn main() {
         assert.equal(parts.length, 3);
         for (const name of parts) {
             for (const owner of ["Item", "Item_Loan"]) {
-                const found = project.files.flatMap(file => file.variants)
+                const found = project.files
+                    .flatMap(file => file.variants)
                     .filter(v => v.owner === "crate::types::" + owner && v.name === name);
                 assert.equal(found.length, 1, name);
             }
@@ -429,14 +482,17 @@ export function nothing(): void {}
 export function forever(): never { return forever(); }
 `);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 use core::convert::Infallible;
 fn main() {
     let _: fn() -> Infallible = library::forever;
     let _: () = library::nothing();
     let value: Option<Infallible> = library::absent();
     assert!(value.is_none());
-}`);
+}`,
+    );
 });
 
 test("a public change borrows a view without consuming its stored loan", () => {
@@ -449,13 +505,16 @@ class View {
 export function make(a: string): origins<View, a> { return new View(a); }
 export function inc(v: mut<View>): int32 { v.n += 1; return v.n; }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     let text = tsonic_runtime::Text::literal("example");
     let mut v = library::make(&text);
     assert_eq!(library::inc(&mut v), 1);
     assert_eq!(library::inc(&mut v), 2);
-}`);
+}`,
+    );
 });
 
 test("changing a planned public view twice leaves its one end with the caller", () => {
@@ -469,7 +528,9 @@ class View {
 export function make(ends: mut<int32>): origins<View, ends> { return new View(ends); }
 export function inc(v: mut<View>): int32 { v.n += 1; return v.n; }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     let mut ends = 0;
     let mut v = library::make(&mut ends);
@@ -477,7 +538,8 @@ fn main() {
     assert_eq!(library::inc(&mut v), 2);
     v.release().unwrap();
     assert_eq!(ends, 1);
-}`);
+}`,
+    );
 });
 
 test("a finish duty warns through the public re-export and a consuming call satisfies it", () => {
@@ -490,25 +552,37 @@ class Work {
 export function make(): Work { return new Work(); }
 export function closeWork(w: owned<Work>): void { move(w).end(); }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 #![deny(unused_must_use, unfulfilled_lint_expectations)]
 #[expect(unused_must_use)]
 fn ignores_result() { library::make(); }
 fn main() {
     let _ = ignores_result as fn();
     library::closeWork(library::make());
-}`);
+}`,
+    );
 });
 
 test("equal module paths in different packages qualify only the repeated public items", () => {
     const source = sourceProject(false);
-    for (const [instance, path, value] of [["alpha", "common", 10], ["beta", "common", 20], ["alpha", "other", 30]]) {
+    for (const [instance, path, value] of [
+        ["alpha", "common", 10],
+        ["beta", "common", 20],
+        ["alpha", "other", 30],
+    ]) {
         const extra = value === 10 ? "export function unique(): int32 { return 1; }" : "";
-        api.addModule(source, instance, path, Buffer.from(`
+        api.addModule(
+            source,
+            instance,
+            path,
+            Buffer.from(`
 export class Box { n: int32; constructor(n: int32) { this.n = n; } }
 export function read(b: Box): int32 { return b.n; }
 export function main(): int32 { return ${value}; }
-${extra}`));
+${extra}`),
+        );
         api.addRoot(source, instance, path);
     }
     const { program, diagnostics } = api.checkSource(source);
@@ -516,21 +590,31 @@ ${extra}`));
     const ids = [...api.programEntries(program).keys()];
     for (const order of [ids, ids.toReversed()]) {
         const options = api.createOptions();
-        for (const i of order) {api.selectEntry(options, i);}
+        for (const i of order) {
+            api.selectEntry(options, i);
+        }
         const { project, diagnostic } = api.emitRust(program, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
-            "other::main", "other::read", "ts0_package_alpha::common::main", "ts0_package_alpha::common::read",
-            "ts0_package_beta::common::main", "ts0_package_beta::common::read", "unique",
+            "other::main",
+            "other::read",
+            "ts0_package_alpha::common::main",
+            "ts0_package_alpha::common::read",
+            "ts0_package_beta::common::main",
+            "ts0_package_beta::common::read",
+            "unique",
         ]);
-        runClient(project, `
+        runClient(
+            project,
+            `
 use library::{types, ts0_package_alpha::common as a, ts0_package_beta::common as b};
 fn main() {
     let _: fn(&types::ts0_package_alpha::common::Box) -> i32 = a::read;
     let _: fn(&types::ts0_package_beta::common::Box) -> i32 = b::read;
     let _: fn(&types::other::Box) -> i32 = library::other::read;
     assert_eq!((a::main(), b::main(), library::other::main(), library::unique()), (10, 20, 30, 1));
-}`);
+}`,
+        );
     }
 });
 
@@ -550,7 +634,9 @@ export function run(): int32 {
     return n;
 }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 use library::types::Part;
 use tsonic_runtime::Failure;
 struct Value;
@@ -564,7 +650,8 @@ fn main() {
         assert_eq!(library::run()?, 2);
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("only direct self calls allow the Rust recursion lint, at any result type", () => {

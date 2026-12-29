@@ -29,20 +29,41 @@ export class Specialization implements ImplicitlyCopyable {
     project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
         const result = new Actuals(this.enclosing, this.callable).project(headers, template, site, reports);
         const locals = this.locals;
-        if (locals === null || result === null || !headers.types().open(result)) {return result;}
+        if (locals === null || result === null || !headers.types().open(result)) {
+            return result;
+        }
         return headers.project(locals, result, reports, site);
     }
 
-    signature(bindings: Bindings, headers: mut<Headers>, template: CallableHeader, site: Span, reports: mut<Reports>): CallableHeader | null {
+    signature(
+        bindings: Bindings,
+        headers: mut<Headers>,
+        template: CallableHeader,
+        site: Span,
+        reports: mut<Reports>,
+    ): CallableHeader | null {
         const signature = this.project(headers, template.signature, site, reports);
-        if (signature === null) {return null;}
+        if (signature === null) {
+            return null;
+        }
         const result = this.project(headers, template.bodyResult, site, reports);
-        if (result === null) {return null;}
+        if (result === null) {
+            return null;
+        }
         const rules = template.external;
-        if (rules === null) {return new CallableHeader(signature, template.receiver, result, null, template.suspension);}
-        const operation = new AppliedOperation(rules, template.receiver, signature, new Actuals(this.enclosing, this.callable));
+        if (rules === null) {
+            return new CallableHeader(signature, template.receiver, result, null, template.suspension);
+        }
+        const operation = new AppliedOperation(
+            rules,
+            template.receiver,
+            signature,
+            new Actuals(this.enclosing, this.callable),
+        );
         const closed = appliedRules(bindings, headers, operation, site, reports);
-        return closed === null ? null : new CallableHeader(signature, template.receiver, result, closed, template.suspension);
+        return closed === null
+            ? null
+            : new CallableHeader(signature, template.receiver, result, closed, template.suspension);
     }
 }
 
@@ -60,9 +81,13 @@ export class Application implements ImplicitlyCopyable {
         let enclosing: Environment | null = null;
         if (owner !== null && headers.types().argumentCount(owner) !== 0) {
             enclosing = headers.receiver(owner, reports, site);
-            if (enclosing === null) {return null;}
+            if (enclosing === null) {
+                return null;
+            }
         }
-        if (argumentsList.count() === 0) {return new Specialization(enclosing, null, null);}
+        if (argumentsList.count() === 0) {
+            return new Specialization(enclosing, null, null);
+        }
         const parameters = headers.bind(this.declaration, argumentsList, reports, site);
         return parameters === null ? null : new Specialization(enclosing, parameters, null);
     }

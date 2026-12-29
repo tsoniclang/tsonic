@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/entry/array-constants.tsonic.ts"); });
+before(async () => {
+    api = await compileClient("test/program/entry/array-constants.tsonic.ts");
+});
 
 test("a sparse constant checks its changed positions, types and exact zero value", () => {
     for (const change of ["last", "huge", "all zero", "negative zero", "present false"]) {

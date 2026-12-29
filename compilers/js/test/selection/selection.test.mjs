@@ -19,12 +19,15 @@ test("copyable fields are independent while transfer preserves a reference objec
     `;
     const output = compile({ "main.ts": source }, { names: ["duplicate", "transfer", "scalar"] });
     inert(output);
-    exercise(output, `
+    exercise(
+        output,
+        `
         const camera = {};
         assert.equal(api.duplicate(), 12);
         assert.equal(api.transfer(camera), camera);
         assert.equal(api.scalar(17), 17);
-    `);
+    `,
+    );
 });
 
 // The same spelling must still cite CALL04 at the use in command output.
@@ -32,8 +35,10 @@ for (const reverse of [false, true]) {
     test("the command reports a tie in either declaration order " + reverse, async () => {
         const selection = await examples("functions/selection/programs");
         const { source } = selection["order-" + Number(reverse)];
-        compile({ "main.ts": source + 'function tied(): string { return describe(int32(42)); }' },
-            { names: ["explicit", "byDefault", "narrow", "numeric", "text"], reject: /main\.ts:\d+:\d+ CALL04/ });
+        compile(
+            { "main.ts": source + "function tied(): string { return describe(int32(42)); }" },
+            { names: ["explicit", "byDefault", "narrow", "numeric", "text"], reject: /main\.ts:\d+:\d+ CALL04/ },
+        );
     });
 }
 import { examples } from "../support/run-text.mjs";

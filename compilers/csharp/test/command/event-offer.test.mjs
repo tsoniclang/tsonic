@@ -84,18 +84,24 @@ function project(main) {
     const cwd = mkdtempSync(join(tmpdir(), "failure offer "));
     application(cwd);
     mkdirSync(join(cwd, "src"));
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({private: true, dependencies: {"runtime-support": "1.0.0"}}));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, dependencies: { "runtime-support": "1.0.0" } }),
+    );
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
     writeFileSync(join(cwd, "src/roles.ts"), roles);
     writeFileSync(join(cwd, "node_modules/runtime-support/src/events.ts"), registry);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     const tool = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    const build = spawnSync(process.execPath, [tool, "build"], {cwd, timeout: 60000, encoding: "utf8"});
+    const build = spawnSync(process.execPath, [tool, "build"], { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(build.status, 0, build.stderr + build.stdout);
     moduleSource(cwd);
-    const compile = spawnSync("dotnet", ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-c", "Release"],
-        {cwd, timeout: 60000, encoding: "utf8"});
+    const compile = spawnSync(
+        "dotnet",
+        ["build", "Example.csproj", "--no-restore", "--disable-build-servers", "-c", "Release"],
+        { cwd, timeout: 60000, encoding: "utf8" },
+    );
     assert.equal(compile.status, 0, compile.stderr + compile.stdout);
     return cwd;
 }
@@ -103,13 +109,21 @@ function project(main) {
 function check(folder, mode, trace, failure = "") {
     const cwd = mkdtempSync(join(tmpdir(), "run offer "));
     const dll = join(folder, "bin/Release/net11.0/Example.dll");
-    const result = spawnSync("dotnet", [dll], {cwd, env: {...process.env, OFFER_MODE: mode}, timeout: 5000, encoding: "utf8"});
+    const result = spawnSync("dotnet", [dll], {
+        cwd,
+        env: { ...process.env, OFFER_MODE: mode },
+        timeout: 5000,
+        encoding: "utf8",
+    });
     const read = name => readFileSync(join(cwd, name), "utf8");
     assert.equal(result.status, failure ? 1 : 0, mode + " " + (result.error ?? result.stderr));
     assert.equal(read("trace"), trace, mode);
     assert.equal(read("handler"), read("owner"), mode);
-    if (!failure) {assert.equal(result.stderr, "");}
-    else {assert.equal(result.stderr.trim().split(/\r?\n/)[0], "Error: " + failure);}
+    if (!failure) {
+        assert.equal(result.stderr, "");
+    } else {
+        assert.equal(result.stderr.trim().split(/\r?\n/)[0], "Error: " + failure);
+    }
 }
 
 test("selected offer follows the registry independently of the broker and is called once per failure", () => {

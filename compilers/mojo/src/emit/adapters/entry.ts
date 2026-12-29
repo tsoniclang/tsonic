@@ -27,7 +27,9 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     const executor = reference(link.tree, name);
     const self = link.tree.expressions.add(receiver);
     const action = member(link.tree, self, "operation");
-    const call = link.layout.valueLooped(operation) ? method1(link.tree, action, "call", executor) : method0(link.tree, action, "call");
+    const call = link.layout.valueLooped(operation)
+        ? method1(link.tree, action, "call", executor)
+        : method0(link.tree, action, "call");
     let statements = new IdList<Statement>();
     add(link, statements, new Evaluate(call, true));
     let body = link.tree.block(statements);
@@ -48,7 +50,9 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
 
 function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Binding> {
     const executor = link.layout.selected.driver.executor;
-    if (executor === null) {throw new Error("A receiver entry needs the selected executor type");}
+    if (executor === null) {
+        throw new Error("A receiver entry needs the selected executor type");
+    }
     const source = link.names.functions.type(executor.position).module;
     const trait = link.library(source, "Entry");
     const inside = link.inside;
@@ -68,7 +72,13 @@ function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindi
     return name;
 }
 
-export function receiverEntry(link: mut<Link>, id: ExternalId, type: TypeId, value: ExpressionId, input: uint32): ExpressionId {
+export function receiverEntry(
+    link: mut<Link>,
+    id: ExternalId,
+    type: TypeId,
+    value: ExpressionId,
+    input: uint32,
+): ExpressionId {
     let position = link.localAdapters.lookup(id.position, input + 1);
     if (position === null) {
         position = entryType(link, id, type).position;

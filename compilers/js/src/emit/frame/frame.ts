@@ -92,7 +92,9 @@ export class Frame {
             return;
         }
         const height = this.height + 1;
-        if (height > this.tallest) {this.tallest = height;}
+        if (height > this.tallest) {
+            this.tallest = height;
+        }
         if (height <= highest) {
             this.add(value, height);
             return;
@@ -108,8 +110,12 @@ export class Frame {
 
     // The current operation builds an arrow, and this is the highest expression in its body.
     contain(this: mut<Frame>, height: uint32): void {
-        if (height > this.height) {this.height = height;}
-        if (height > this.tallest) {this.tallest = height;}
+        if (height > this.height) {
+            this.height = height;
+        }
+        if (height > this.tallest) {
+            this.tallest = height;
+        }
     }
 
     // An operation takes the last open expressions, and then reads them from left to right with `next`.
@@ -121,12 +127,16 @@ export class Frame {
         for (let position = start; position < this.open.count(); position += 1) {
             const value = this.open.at(position);
             this.taken.append(value);
-            if (this.heights.at(position) > this.height) {this.height = this.heights.at(position);}
+            if (this.heights.at(position) > this.height) {
+                this.height = this.heights.at(position);
+            }
         }
         this.open.truncate(start);
         this.heights.truncate(start);
         // A block inside a `try` can use names that were given before it.
-        if (start >= this.base()) {return;}
+        if (start >= this.base()) {
+            return;
+        }
         const last = this.bases.count() - 1;
         this.bases.replace(last, start);
     }
@@ -140,8 +150,16 @@ export class Frame {
     // Whether the value can be used twice, and later, without a difference.
     stable(value: ExpressionId): boolean {
         const row = this.link.tree.expressions.at(value);
-        if (is<Reference>(row)) {return this.link.settled(row.binding);}
-        return is<IntegerLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row) || is<WideLiteral>(row) || is<FloatLiteral>(row);
+        if (is<Reference>(row)) {
+            return this.link.settled(row.binding);
+        }
+        return (
+            is<IntegerLiteral>(row) ||
+            is<TextLiteral>(row) ||
+            is<TruthLiteral>(row) ||
+            is<WideLiteral>(row) ||
+            is<FloatLiteral>(row)
+        );
     }
 
     // Whether the value means the same outside of a block that began with so many bindings.
@@ -151,13 +169,17 @@ export class Frame {
     }
 
     // Marks a binding that is never assigned again, for example an input that no operation writes.
-    settle(this: mut<Frame>, binding: Id<Binding>): void { this.link.settle(binding); }
+    settle(this: mut<Frame>, binding: Id<Binding>): void {
+        this.link.settle(binding);
+    }
 
     // Every open expression of this block is computed before what comes next.
     flush(this: mut<Frame>): void {
         const start = this.base();
         const count = this.open.count();
-        if (count === start) {return;}
+        if (count === start) {
+            return;
+        }
         let named = new IdList<Expression>();
         for (let position = start; position < count; position += 1) {
             const value = this.open.at(position);
@@ -165,17 +187,25 @@ export class Frame {
         }
         this.open.truncate(start);
         this.heights.truncate(start);
-        for (let position: uint32 = 0; position < named.count(); position += 1) {this.add(named.at(position), 0);}
+        for (let position: uint32 = 0; position < named.count(); position += 1) {
+            this.add(named.at(position), 0);
+        }
     }
 
-    private base(): uint32 { return this.bases.count() === 0 ? 0 : this.bases.at(this.bases.count() - 1); }
+    private base(): uint32 {
+        return this.bases.count() === 0 ? 0 : this.bases.at(this.bases.count() - 1);
+    }
 
     // The open expressions of this block.
-    pending(): uint32 { return this.open.count() - this.base(); }
+    pending(): uint32 {
+        return this.open.count() - this.base();
+    }
 
     pop(this: mut<Frame>): ExpressionId {
         const height = this.heights.pop();
-        if (height > this.height) {this.height = height;}
+        if (height > this.height) {
+            this.height = height;
+        }
         return this.open.pop();
     }
 
@@ -200,9 +230,17 @@ export class Frame {
     // Computes a value that nothing uses. Reading a name does nothing.
     effect(this: mut<Frame>, value: ExpressionId): void {
         const row = this.link.tree.expressions.at(value);
-        if (this.stable(value) || is<Reference>(row)) {return;}
-        if (is<Binary>(row) && (row.operator.same(operatorEqual) || row.operator.same(operatorNotEqual))
-            && (this.stable(row.left) || is<Reference>(this.link.tree.expressions.at(row.left))) && this.stable(row.right)) {return;}
+        if (this.stable(value) || is<Reference>(row)) {
+            return;
+        }
+        if (
+            is<Binary>(row) &&
+            (row.operator.same(operatorEqual) || row.operator.same(operatorNotEqual)) &&
+            (this.stable(row.left) || is<Reference>(this.link.tree.expressions.at(row.left))) &&
+            this.stable(row.right)
+        ) {
+            return;
+        }
         this.statement(new Evaluate(value));
     }
 
@@ -215,7 +253,9 @@ export class Frame {
 
     // The value under a name, so that it can be used more than once.
     keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
-        if (this.stable(value)) {return value;}
+        if (this.stable(value)) {
+            return value;
+        }
         this.flush();
         return this.name(value, wanted);
     }
@@ -227,11 +267,15 @@ export class Frame {
     }
 
     leave(this: mut<Frame>): IdList<Statement> {
-        if (this.pending() !== 0) {throw new Error("The block ends with an unconsumed expression");}
+        if (this.pending() !== 0) {
+            throw new Error("The block ends with an unconsumed expression");
+        }
         this.bases.pop();
         const start = this.starts.pop();
         let inside = new IdList<Statement>();
-        for (let position = start; position < this.statements.count(); position += 1) {inside.append(this.statements.at(position));}
+        for (let position = start; position < this.statements.count(); position += 1) {
+            inside.append(this.statements.at(position));
+        }
         this.statements.truncate(start);
         return move(inside);
     }
@@ -256,15 +300,21 @@ export class Frame {
 
     // The statements of a body that is complete.
     finish(this: mut<Frame>): Block {
-        if (this.starts.count() !== 0 || this.open.count() !== 0) {throw new Error("The body is not complete");}
+        if (this.starts.count() !== 0 || this.open.count() !== 0) {
+            throw new Error("The body is not complete");
+        }
         const keys = this.keyArray;
-        if (keys === null) {return this.link.tree.block(this.statements);}
+        if (keys === null) {
+            return this.link.tree.block(this.statements);
+        }
         let items = new IdList<Expression>();
         items.append(nothing(this.link.tree));
         const cell = list(this.link.tree, items);
         let all = new IdList<Statement>();
         all.append(this.link.tree.addStatement(new Constant(keys, cell)));
-        for (let position: uint32 = 0; position < this.statements.count(); position += 1) {all.append(this.statements.at(position));}
+        for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
+            all.append(this.statements.at(position));
+        }
         return this.link.tree.block(all);
     }
 

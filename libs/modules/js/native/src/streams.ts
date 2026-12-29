@@ -1,6 +1,10 @@
 export {
-    StreamStrategy, PipeToOptions, ReadableStreamSource, ReadableStreamReadResult,
-    WritableStreamSink, TransformStreamTransformer
+    StreamStrategy,
+    PipeToOptions,
+    ReadableStreamSource,
+    ReadableStreamReadResult,
+    WritableStreamSink,
+    TransformStreamTransformer,
 } from "./streams/model";
 export { ReadableStreamDefaultController, ReadableStreamDefaultReader } from "./streams/read";
 export { ReadableStream } from "./streams/readable";

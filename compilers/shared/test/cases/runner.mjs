@@ -15,7 +15,9 @@ export async function calledCases() {
 // One case after the other, with an output that Node can load.
 async function eachAlone(rows) {
     const results = [];
-    for (const { output, calls } of rows) {results.push((await callAll(output, calls)).calls);}
+    for (const { output, calls } of rows) {
+        results.push((await callAll(output, calls)).calls);
+    }
     return results;
 }
 
@@ -35,7 +37,10 @@ export async function runCalls(compiler, cases, options) {
 // `runAll` gets { name, calls, output } of all cases and gives the results of the calls of each. `pending` has the
 // names of the cases that wait for something that the target does not have yet.
 export async function runBatch(compiler, cases, { runAll = eachAlone, pending = [] } = {}) {
-    const rows = [], inputs = [], wrong = [], waiting = new Set();
+    const rows = [],
+        inputs = [],
+        wrong = [],
+        waiting = new Set();
     for (const { name, project, program, differences, calls } of cases) {
         if (differences.length > 0) {
             wrong.push(name + " " + differences.join("; "));
@@ -46,13 +51,26 @@ export async function runBatch(compiler, cases, { runAll = eachAlone, pending = 
         if (output.failed === undefined) {
             rows.push({ name, calls, output });
             inputs.push({ name, calls: argumentsOnly, output });
-        } else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) {waiting.add(name);}
-        else {wrong.push(name + " not emitted: " + output.failed);}
+        } else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) {
+            waiting.add(name);
+        } else {
+            wrong.push(name + " not emitted: " + output.failed);
+        }
     }
     const listed = new Set(pending);
-    if (listed.size !== pending.length) {wrong.push("a name is twice in the list of the cases that wait");}
-    for (const name of listed) {if (!waiting.has(name)) {wrong.push(name + " is in the list and does not wait");}}
-    for (const name of waiting) {if (!listed.has(name)) {wrong.push(name + " waits and is not in the list");}}
+    if (listed.size !== pending.length) {
+        wrong.push("a name is twice in the list of the cases that wait");
+    }
+    for (const name of listed) {
+        if (!waiting.has(name)) {
+            wrong.push(name + " is in the list and does not wait");
+        }
+    }
+    for (const name of waiting) {
+        if (!listed.has(name)) {
+            wrong.push(name + " waits and is not in the list");
+        }
+    }
     const results = await runAll(inputs);
     assert.equal(results.length, rows.length);
     return { rows, results, wrong };
@@ -62,14 +80,21 @@ export async function runBatch(compiler, cases, { runAll = eachAlone, pending = 
 function opened(content) {
     const open = text => text.replace(/(^|[};] ?)(?=(?:async )?function[* ])/gm, "$1export ");
     const { source } = content;
-    if (typeof source === "string") {return { ...content, source: open(source), library: true };}
+    if (typeof source === "string") {
+        return { ...content, source: open(source), library: true };
+    }
     return Array.isArray(source) ? { ...content, source: source.map(open), library: true } : null;
 }
 
 async function* outputs(program, positions, { emit, single }) {
     const output = await emit(program, positions);
-    if (!await single(output)) {yield output;}
-    else if (positions.length > 1) {for (const position of positions) {yield* outputs(program, [position], { emit, single });}}
+    if (!(await single(output))) {
+        yield output;
+    } else if (positions.length > 1) {
+        for (const position of positions) {
+            yield* outputs(program, [position], { emit, single });
+        }
+    }
 }
 
 // The output of every function of the accepted cases. `single` says that one of the entries cannot be called from outside.
@@ -78,16 +103,24 @@ export async function everyOutput(api, cases, { emit, single, check }) {
     let emitted = 0;
     for (const { name, content } of cases) {
         const row = content.accepted !== undefined ? opened(content) : null;
-        if (row === null) {continue;}
+        if (row === null) {
+            continue;
+        }
         try {
             const { program } = api.checkSource(build(api, projectOf(row)));
-            if (program === null) {continue;}
+            if (program === null) {
+                continue;
+            }
             for await (const output of outputs(program, [...api.programEntries(program).keys()], { emit, single })) {
                 const text = await check(output);
-                if (text !== null) {wrong.push(name + " " + text);}
+                if (text !== null) {
+                    wrong.push(name + " " + text);
+                }
             }
             emitted += 1;
-        } catch (error) { wrong.push(name + " " + error.message); }
+        } catch (error) {
+            wrong.push(name + " " + error.message);
+        }
     }
     return { emitted, wrong };
 }

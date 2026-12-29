@@ -14,11 +14,37 @@ import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } fro
 import { IntegerLiteral } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, Handler, If, Inferred, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
+import {
+    Assign,
+    Evaluate,
+    Handler,
+    If,
+    Inferred,
+    Protect,
+    Raise,
+    Return,
+    type Statement,
+} from "../../tree/statement.js";
 import { conventionEnd, Outcome, type Parameter, type Type } from "../../tree/type.js";
 import { negated } from "../control/control.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, member, method0, method1, method2, reference,
-    take, text, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    invoke2,
+    invoke3,
+    member,
+    method0,
+    method1,
+    method2,
+    reference,
+    take,
+    text,
+    typeValue,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { add } from "../releases/stepped.js";
 import { discardValue, writeMixed } from "./mixed.js";
@@ -55,8 +81,15 @@ export function answers(link: mut<Link>, loop: ExpressionId): ExpressionId {
     return executorState(link, loop, position, type);
 }
 
-export function external(link: mut<Link>, loop: ExpressionId, id: InstanceId, inputs: mut<IdList<Expression>>): ExpressionId {
-    if (link.layout.looped(link.layout.bodies.instance(id))) {inputs.append(loop);}
+export function external(
+    link: mut<Link>,
+    loop: ExpressionId,
+    id: InstanceId,
+    inputs: mut<IdList<Expression>>,
+): ExpressionId {
+    if (link.layout.looped(link.layout.bodies.instance(id))) {
+        inputs.append(loop);
+    }
     const name = link.instance(id);
     return reference(link.tree, name);
 }
@@ -77,9 +110,17 @@ export function remove(link: mut<Link>, loop: ExpressionId, key: ExpressionId): 
 
 // Use the id of the result, never the address of a movable task. A subscription
 // is entered once and is taken before this call, including on detach failure.
-export function deliver(link: mut<Link>, loop: ExpressionId, key: ExpressionId, error: ExpressionId, body: mut<IdList<Statement>>): void {
+export function deliver(
+    link: mut<Link>,
+    loop: ExpressionId,
+    key: ExpressionId,
+    error: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("A delivery needs the checked executor");}
+    if (plan === null) {
+        throw new Error("A delivery needs the checked executor");
+    }
     const port = plan.port;
     const post = plan.post;
     const entries = answers(link, loop);
@@ -105,9 +146,17 @@ export function deliver(link: mut<Link>, loop: ExpressionId, key: ExpressionId, 
 }
 
 // Allocate before subscribe, which can call the user's register function.
-export function subscribe(link: mut<Link>, loop: ExpressionId, inputs: IdList<Expression>, place: ExpressionId, body: mut<IdList<Statement>>): void {
+export function subscribe(
+    link: mut<Link>,
+    loop: ExpressionId,
+    inputs: IdList<Expression>,
+    place: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("A subscription needs the checked executor");}
+    if (plan === null) {
+        throw new Error("A subscription needs the checked executor");
+    }
     const id = plan.subscribe;
     const optional = plan.referencedType;
     const deliveryType = plan.deliverType;
@@ -118,8 +167,11 @@ export function subscribe(link: mut<Link>, loop: ExpressionId, inputs: IdList<Ex
     args.append(inputs.at(1));
     const question = valueType(link, optional);
     const make = typeValue(link.tree, question);
-    if (inputs.count() === 3) {args.append(invoke0(link.tree, make));}
-    else {args.append(invoke1(link.tree, make, inputs.at(2)));}
+    if (inputs.count() === 3) {
+        args.append(invoke0(link.tree, make));
+    } else {
+        args.append(invoke1(link.tree, make, inputs.at(2)));
+    }
     args.append(deliveryFunction(link, deliveryType, key));
     const start = invoke(link.tree, begin, args);
     const ticket = local(link, body, "ticket", start);
@@ -127,7 +179,12 @@ export function subscribe(link: mut<Link>, loop: ExpressionId, inputs: IdList<Ex
     add(link, body, new Return(result));
 }
 
-export function nextKey(link: mut<Link>, loop: ExpressionId, place: ExpressionId | null, body: mut<IdList<Statement>>): ExpressionId {
+export function nextKey(
+    link: mut<Link>,
+    loop: ExpressionId,
+    place: ExpressionId | null,
+    body: mut<IdList<Statement>>,
+): ExpressionId {
     const serial = word(link, loop, "serial");
     const limit = link.tree.expressions.add(new IntegerLiteral(0xffff_ffff, 0xffff_ffff, false));
     const full = binary(link.tree, operatorEqual, serial, limit);
@@ -184,9 +241,13 @@ function forget(link: mut<Link>, loop: ExpressionId, key: ExpressionId): Express
 
 export function remember(link: mut<Link>, loop: ExpressionId, key: ExpressionId, body: mut<IdList<Statement>>): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("A wait needs the checked executor");}
+    if (plan === null) {
+        throw new Error("A wait needs the checked executor");
+    }
     const id = plan.current;
-    if (!link.names.reached(id)) {return;}
+    if (!link.names.reached(id)) {
+        return;
+    }
     let args = new IdList<Expression>();
     const current = external(link, loop, id, args);
     const read = invoke(link.tree, current, args);
@@ -208,13 +269,21 @@ export function watch(link: mut<Link>, loop: ExpressionId, frame: ExpressionId, 
     let register = new IdList<Statement>();
     const key = waitingKey(link, frame);
     remember(link, loop, key, register);
-    if (register.count() === 0) {return;}
+    if (register.count() === 0) {
+        return;
+    }
     const notify = link.tree.block(register);
     add(link, body, new If(active, notify, null));
 }
 
 // The checked callback has already removed the only producer before publication.
-function closeTicket(link: mut<Link>, loop: ExpressionId, id: InstanceId, ticket: ExpressionId, body: mut<IdList<Statement>>): void {
+function closeTicket(
+    link: mut<Link>,
+    loop: ExpressionId,
+    id: InstanceId,
+    ticket: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     let args = new IdList<Expression>();
     const end = external(link, loop, id, args);
     args.append(ticket);
@@ -224,7 +293,9 @@ function closeTicket(link: mut<Link>, loop: ExpressionId, id: InstanceId, ticket
 
 function release(link: mut<Link>): Method {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("No executor for a task");}
+    if (plan === null) {
+        throw new Error("No executor for a task");
+    }
     const cancel = plan.cancel;
     const stop = plan.stop;
     let inputs = new IdList<Parameter>();
@@ -263,7 +334,12 @@ function release(link: mut<Link>): Method {
     const parameters = link.tree.parameters.run(inputs);
     const failure = link.runtimeType(runtimeFailure);
     const block = link.tree.block(body);
-    return new Method("release", conventionEnd, null, new Routine(parameters, new Outcome(null, failure), block, false, null));
+    return new Method(
+        "release",
+        conventionEnd,
+        null,
+        new Routine(parameters, new Outcome(null, failure), block, false, null),
+    );
 }
 
 function claim(link: mut<Link>): Method {
@@ -274,11 +350,18 @@ function claim(link: mut<Link>): Method {
     const parameters = link.tree.parameters.run(new IdList<Parameter>());
     const number = link.plain(intrinsicUInt64);
     const block = link.tree.block(body);
-    return new Method("claim", conventionEnd, null, new Routine(parameters, new Outcome(number, null), block, false, null));
+    return new Method(
+        "claim",
+        conventionEnd,
+        null,
+        new Routine(parameters, new Outcome(number, null), block, false, null),
+    );
 }
 
 export function writeSubscriptions(link: mut<Link>): void {
-    if (!link.names.functions.mixed) {return;}
+    if (!link.names.functions.mixed) {
+        return;
+    }
     const name = link.common(taskName);
     let fields = new IdList<StructField>();
     const key = link.plain(intrinsicUInt64);
@@ -310,7 +393,12 @@ export function pendingAnswer(link: mut<Link>, loop: ExpressionId, frame: Expres
     return negated(link.tree, ready);
 }
 
-export function takeAnswer(link: mut<Link>, loop: ExpressionId, frame: ExpressionId, body: mut<IdList<Statement>>): ExpressionId {
+export function takeAnswer(
+    link: mut<Link>,
+    loop: ExpressionId,
+    frame: ExpressionId,
+    body: mut<IdList<Statement>>,
+): ExpressionId {
     const slot = member(link.tree, frame, "awaited");
     const owned = method0(link.tree, slot, "take");
     const number = method0(link.tree, owned, "claim");
@@ -325,7 +413,13 @@ export function takeAnswer(link: mut<Link>, loop: ExpressionId, frame: Expressio
     return key;
 }
 
-export function stopWait(link: mut<Link>, loop: ExpressionId, closing: ExpressionId, frame: ExpressionId, body: mut<IdList<Statement>>): void {
+export function stopWait(
+    link: mut<Link>,
+    loop: ExpressionId,
+    closing: ExpressionId,
+    frame: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     let release = new IdList<Statement>();
     const slot = member(link.tree, frame, "awaited");
     const task = method0(link.tree, slot, "take");

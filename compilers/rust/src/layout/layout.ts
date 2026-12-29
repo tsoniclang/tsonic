@@ -57,12 +57,20 @@ export class EntryContext {
     readonly timers: Uint32Vector;
     readonly iterators: List<uint32>;
     readonly names: ItemNames;
-    constructor(program: Program, test: boolean, sites: List<uint32>, iterators: owned<List<uint32>>, names: owned<ItemNames>) {
+    constructor(
+        program: Program,
+        test: boolean,
+        sites: List<uint32>,
+        iterators: owned<List<uint32>>,
+        names: owned<ItemNames>,
+    ) {
         this.names = move(names);
         this.iterators = move(iterators);
         this.test = test;
         let timers = zeros(rowCount(sites) === 0 ? 0 : program.externals());
-        for (let i: uint32 = 0; i < rowCount(sites); i += 1) {timers.replace(rowAt(sites, i), 1);}
+        for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
+            timers.replace(rowAt(sites, i), 1);
+        }
         this.timers = move(timers);
     }
 }
@@ -73,15 +81,23 @@ export class Layout {
     readonly whole: PairIndex;
     application: boolean;
     private readonly clones: Uint32Vector;
-    bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
+    bitwise(type: TypeId): boolean {
+        return this.clones.at(type.position) === 0;
+    }
 
-    carriesLoan(type: TypeId): boolean { return this.selection.contents.containsLoan(type); }
+    carriesLoan(type: TypeId): boolean {
+        return this.selection.contents.containsLoan(type);
+    }
 
     private readonly local: Uint32Vector;
-    independent(type: TypeId): boolean { return this.local.at(type.position) === 0; }
+    independent(type: TypeId): boolean {
+        return this.local.at(type.position) === 0;
+    }
 
     private readonly slices: Uint32Vector;
-    sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
+    sliced(type: TypeId): boolean {
+        return this.slices.at(type.position) !== 0;
+    }
 
     fields: FieldNames;
     readonly attributes: List<Mark>;
@@ -105,16 +121,33 @@ export class Layout {
     }
 
     drops(program: Program, type: TypeId): boolean {
-        if (this.releaseExecutor(type) !== null) {return false;}
-        if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {return false;}
-        if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {return false;}
+        if (this.releaseExecutor(type) !== null) {
+            return false;
+        }
+        if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
+            return false;
+        }
+        if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {
+            return false;
+        }
         const cleanup = program.cleanup(type);
-        if (!is<Cleanup>(cleanup) || cleanup.hook === null) {return false;}
+        if (!is<Cleanup>(cleanup) || cleanup.hook === null) {
+            return false;
+        }
         const fields = program.fieldsOf(type);
-        if (fields === null) {return false;}
+        if (fields === null) {
+            return false;
+        }
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
-            if (!field.content.owned() || !program.copies(field.type) || !this.bitwise(field.type) || this.releasing.has(field.type)) {return false;}
+            if (
+                !field.content.owned() ||
+                !program.copies(field.type) ||
+                !this.bitwise(field.type) ||
+                this.releasing.has(field.type)
+            ) {
+                return false;
+            }
         }
         return true;
     }
@@ -124,21 +157,34 @@ export class Layout {
     }
 
     fixed(type: TypeId): boolean {
-        if (this.functionPointer(type)) {return false;}
-        return this.selection.contents.functions(type) || this.selection.contents.interfaces(type) || this.carriesLoan(type);
+        if (this.functionPointer(type)) {
+            return false;
+        }
+        return (
+            this.selection.contents.functions(type) ||
+            this.selection.contents.interfaces(type) ||
+            this.carriesLoan(type)
+        );
     }
     private readonly starts: Reached;
     private readonly registers: Reached | null;
 
     // An adapter creating a Task must return the runtime startup Result.
     plainArrow(program: Program, type: TypeId): boolean {
-        if (this.selection.failures.value(type)) {return false;}
+        if (this.selection.failures.value(type)) {
+            return false;
+        }
         return !program.types.kind(program.types.resultType(type)).same(kindTask) || !this.starts.value(type);
     }
 
     plainMethod(program: Program, key: Id<Requirement>): boolean {
-        if (this.selection.failures.requirement(key)) {return false;}
-        return !program.types.kind(program.requirement(key).signature.result).same(kindTask) || !this.starts.requirement(key);
+        if (this.selection.failures.requirement(key)) {
+            return false;
+        }
+        return (
+            !program.types.kind(program.requirement(key).signature.result).same(kindTask) ||
+            !this.starts.requirement(key)
+        );
     }
 
     needsLoop(position: uint32): boolean {
@@ -154,16 +200,32 @@ export class Layout {
     readonly owners: SharedOwners;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" :
-            this.environments.typed(type) ? "stored" : "handle";
-        let row = new ArrowForm(this.plainArrow(program, type), form, this.environments.bound(type),
-            program.threadQualified(type, sendable), program.threadQualified(type, shareable));
+        const form = program.callableOnce(type)
+            ? "consuming"
+            : this.functionPointer(type)
+              ? "pointer"
+              : this.environments.typed(type)
+                ? "stored"
+                : "handle";
+        let row = new ArrowForm(
+            this.plainArrow(program, type),
+            form,
+            this.environments.bound(type),
+            program.threadQualified(type, sendable),
+            program.threadQualified(type, shareable),
+        );
         row.executor = this.releaseExecutor(type);
         return row;
     }
     readonly releasing: origins<Releasing, selection>;
 
-    constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
+    constructor(
+        program: Program,
+        attributes: owned<List<Mark>>,
+        context: EntryContext,
+        selection: Selection,
+        fields: owned<List<FieldName>>,
+    ) {
         this.application = false;
         this.structs = context.names.structs;
         this.routines = context.names.routines;
@@ -172,9 +234,13 @@ export class Layout {
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
             const demand = rowAt(selection.demand, i);
             const key = demand.subject;
-            if (!is<Id<DeliveryKey>>(key) || demand.reason !== "Delivery") {continue;}
+            if (!is<Id<DeliveryKey>>(key) || demand.reason !== "Delivery") {
+                continue;
+            }
             const row = program.delivery(key);
-            if (program.types.kind(row.concrete).same(kindSlice)) {slices.replace(row.seen.position, 1);}
+            if (program.types.kind(row.concrete).same(kindSlice)) {
+                slices.replace(row.seen.position, 1);
+            }
         }
         this.slices = move(slices);
         const places = placesOf(program, selection.contents);
@@ -202,14 +268,32 @@ export class Layout {
             const kind = program.types.kind(type);
             // Rustdoc publishes each lifetime and type parameter as a
             // private loan or retained field. Include both through named edges.
-            if (contents.containsLoan(type) || contents.functions(type) || contents.interfaces(type) ||
+            if (
+                contents.containsLoan(type) ||
+                contents.functions(type) ||
+                contents.interfaces(type) ||
                 kind.same(kindSlice) ||
-                kind.same(kindTask) || steps(kind)) {local.replace(i, 1);}
+                kind.same(kindTask) ||
+                steps(kind)
+            ) {
+                local.replace(i, 1);
+            }
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
             const resource = nativeOwner(program, type);
             const callable = kind.same(kindCallable) && functionStorage(program, selection, type);
-            if (resource || contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || callable || kind.same(kindShared) || kind.same(kindGuard)) {native.replace(i, 1);}
+            if (
+                resource ||
+                contents.group(type) !== null ||
+                kind.same(kindTask) ||
+                steps(kind) ||
+                kind.same(kindInterface) ||
+                callable ||
+                kind.same(kindShared) ||
+                kind.same(kindGuard)
+            ) {
+                native.replace(i, 1);
+            }
         }
         contents.named().spread(local);
         this.local = move(local);

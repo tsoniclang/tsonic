@@ -11,9 +11,13 @@ function refused(tooMany: boolean): Choice<SourceText, boolean> {
 
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean> {
     const count = bytes.content.count;
-    if (count > byteLimit) {return refused(true);}
+    if (count > byteLimit) {
+        return refused(true);
+    }
     const text = string.fromBytes(bytes.content);
-    if (text === null) {return refused(false);}
+    if (text === null) {
+        return refused(false);
+    }
     let choice = new Choice<SourceText, boolean>();
     choice.left = new SourceText(text, count);
     return move(choice);

@@ -10,15 +10,23 @@ const root = resolve(import.meta.dirname, "../..", library);
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const tests = join(root, "test");
 const driver = process.env.TSONIC_DRIVER;
-const native = driver && await import(pathToFileURL(resolve(driver)));
+const native = driver && (await import(pathToFileURL(resolve(driver))));
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/client-"));
-const refusals = library === "memory" ? {
-    cleanup: ["BOUND01"], missing: ["UNSAFE01", "UNSAFE01"]
-} : {
-    address: Array(3).fill("UNSAFE01"), missing: Array(4).fill("UNSAFE01"),
-    borrow: ["LOAN02"], contact: ["UNSAFE01"], readonly: ["ACCESS01"], threads: ["BOUND01", "BOUND01"]
-};
+const refusals =
+    library === "memory"
+        ? {
+              cleanup: ["BOUND01"],
+              missing: ["UNSAFE01", "UNSAFE01"],
+          }
+        : {
+              address: Array(3).fill("UNSAFE01"),
+              missing: Array(4).fill("UNSAFE01"),
+              borrow: ["LOAN02"],
+              contact: ["UNSAFE01"],
+              readonly: ["ACCESS01"],
+              threads: ["BOUND01", "BOUND01"],
+          };
 
 function install(cwd, directory) {
     const source = resolve(root, "..", directory);
@@ -44,13 +52,18 @@ function javascript(cwd) {
     };
     const cli = process.env.TSONIC_JS;
     const build = cli ? run(process.execPath, [cli, "build"]) : run("tsonic", ["build", "js"]);
-    if (build.status !== 0) {return { ok: false, buildCode: build.status, output: build.stdout, errors: build.stderr };}
+    if (build.status !== 0) {
+        return { ok: false, buildCode: build.status, output: build.stdout, errors: build.stderr };
+    }
     const result = run(process.execPath, ["out/js/start.mjs"]);
     return { ok: true, code: result.status, output: result.stdout, errors: result.stderr };
 }
 
 function sources(group) {
-    return readdirSync(join(tests, group)).filter(s => s.endsWith(".ts")).sort().map(name => name.slice(0, -3));
+    return readdirSync(join(tests, group))
+        .filter(s => s.endsWith(".ts"))
+        .sort()
+        .map(name => name.slice(0, -3));
 }
 
 async function run(group, name, expected, check) {
@@ -59,19 +72,23 @@ async function run(group, name, expected, check) {
     const file = join(tests, group, name + ".ts");
     mkdirSync(src, { recursive: true });
     copyFileSync(file, join(src, "main.ts"));
-    if (readFileSync(file, "utf8").includes('"./arena"')) {copyFileSync(join(tests, "arena.ts"), join(src, "arena.ts"));}
+    if (readFileSync(file, "utf8").includes('"./arena"')) {
+        copyFileSync(join(tests, "arena.ts"), join(src, "arena.ts"));
+    }
     const result = native ? await native.runClient(cwd, root, check ?? ["-O3"]) : javascript(cwd);
     const text = result.output + result.errors;
     if (expected) {
         assert.equal(result.ok, false, text);
         assert.equal(result.buildCode, 1, text);
         assert.deepEqual(text.match(/\b[A-Z]+\d{2}\b/g), expected, text);
-        if (expected[0] === "LINK07") {assert.match(text, /@tsonic\/pointers.*not made for js/);}
+        if (expected[0] === "LINK07") {
+            assert.match(text, /@tsonic\/pointers.*not made for js/);
+        }
     } else {
         assert.ok(result.ok && result.code === 0, text);
         assert.equal(text, "");
     }
-    console.log("PASS", native ? check?.name ?? "native" : "js", name);
+    console.log("PASS", native ? (check?.name ?? "native") : "js", name);
 }
 
 if (library === "pointers" && !native) {
@@ -82,7 +99,11 @@ if (library === "pointers" && !native) {
     assert.ok(clients.length);
     for (const name of clients) {
         await run("cases", name);
-        if (native) {await run("cases", name, null, native.memoryCheck());}
+        if (native) {
+            await run("cases", name, null, native.memoryCheck());
+        }
     }
-    for (const name of Object.keys(refusals)) {await run("refused", name, refusals[name]);}
+    for (const name of Object.keys(refusals)) {
+        await run("refused", name, refusals[name]);
+    }
 }

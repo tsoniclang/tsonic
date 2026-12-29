@@ -1,4 +1,9 @@
-import { acquireFence as HostAcquireFence, releaseFence as HostReleaseFence, acqRelFence as HostAcqRelFence, seqCstFence as HostSeqCstFence } from "./native/words.js";
+import {
+    acquireFence as HostAcquireFence,
+    releaseFence as HostReleaseFence,
+    acqRelFence as HostAcqRelFence,
+    seqCstFence as HostSeqCstFence,
+} from "./native/words.js";
 import { attr, native } from "lang:attributes";
 
 // The engine implements fences on a private shared word.

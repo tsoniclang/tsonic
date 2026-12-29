@@ -1,7 +1,9 @@
 export class Channel {
     level: int32;
 
-    constructor(level: int32) { this.level = level; }
+    constructor(level: int32) {
+        this.level = level;
+    }
 }
 
 function apply(channel: mut<Channel>, select: (input: mut<Channel>) => mut<int32>, gain: int32): void {

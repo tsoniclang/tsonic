@@ -13,19 +13,28 @@ const text = file => readFileSync(file, "utf8");
 const json = file => JSON.parse(text(file));
 const registry = "registry+https://github.com/rust-lang/crates.io-index";
 const crates = new Map([["libc", "https://github.com/rust-lang/libc"]]);
-const tools = new Map([["@tsonic/host", "../shared"], ["@tsonic/javascript", "../js"], ["@tsonic/node-js", "../../libs/modules/node/js"]]);
+const tools = new Map([
+    ["@tsonic/host", "../shared"],
+    ["@tsonic/javascript", "../js"],
+    ["@tsonic/node-js", "../../libs/modules/node/js"],
+]);
 
 test("the runtime inventory covers every handwritten and generated module", () => {
     const doc = text("design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
     const files = [...doc.matchAll(/^\| `([^`]+\.rs)` \| \S.+ \|$/gm)].map(match => match[1]).sort();
-    const sources = folder => readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".rs")).sort();
+    const sources = folder =>
+        readdirSync(folder, { recursive: true })
+            .filter(file => file.endsWith(".rs"))
+            .sort();
     assert.deepEqual(files, [...sources("runtime"), "pattern_reader.rs"].sort());
     assert.deepEqual(sources(runtime), files);
 });
 
 function denied(packages, local) {
     return packages.filter(pkg => {
-        if (pkg.source === null) {return local.get(pkg.name) !== pkg.manifest_path;}
+        if (pkg.source === null) {
+            return local.get(pkg.name) !== pkg.manifest_path;
+        }
         return pkg.source !== registry || !crates.has(pkg.name) || crates.get(pkg.name) !== pkg.repository;
     });
 }
@@ -36,7 +45,11 @@ function label(pkg) {
 
 function cargo(folder, ...args) {
     return execFileSync("cargo", [...args, "--offline"], {
-        cwd: folder, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"]
+        cwd: folder,
+        encoding: "utf8",
+        timeout: 30000,
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "pipe"],
     });
 }
 
@@ -44,9 +57,18 @@ function verify(context, folder, paths, locked = false) {
     const local = new Map(Object.entries(paths).map(([name, path]) => [name, realpathSync(join(path, "Cargo.toml"))]));
     const root = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--no-deps"));
     for (const pkg of root.packages) {
-        context.diagnostic(pkg.name + " declares " + pkg.dependencies.map(dep => dep.name + "@" + dep.req).sort().join(", "));
+        context.diagnostic(
+            pkg.name +
+                " declares " +
+                pkg.dependencies
+                    .map(dep => dep.name + "@" + dep.req)
+                    .sort()
+                    .join(", "),
+        );
     }
-    if (!locked) {cargo(folder, "generate-lockfile");}
+    if (!locked) {
+        cargo(folder, "generate-lockfile");
+    }
     const graph = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--locked"));
     assert.ok(graph.resolve?.root && graph.packages.length);
     context.diagnostic(graph.packages.map(label).sort().join(", "));
@@ -91,7 +113,11 @@ test("native compiler dependencies", async context => {
         assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, name, "tsonic.json")));
         assert.equal(existsSync(join(path, "Cargo.toml")), name === "platform-rust");
     }
-    verify(context, folder, { "tsonic-rust": folder, platform_rust: join(scope, "platform-rust"), tsonic_runtime: join(scope, "rust/runtime") });
+    verify(context, folder, {
+        "tsonic-rust": folder,
+        platform_rust: join(scope, "platform-rust"),
+        tsonic_runtime: join(scope, "rust/runtime"),
+    });
 });
 
 test("platform provider dependencies with all features", context => {
@@ -103,28 +129,45 @@ test("platform provider dependencies with all features", context => {
 });
 
 function npmEdges(manifest) {
-    return ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
-        .flatMap(kind => Object.entries(manifest[kind] ?? {}));
+    return ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"].flatMap(kind =>
+        Object.entries(manifest[kind] ?? {}),
+    );
 }
 
 function npmProblems(lock, manifests, inventory) {
     const failures = new Set();
     const allowed = new Map([...tools].map(([name, path]) => [path, name]));
     for (const [path, entry] of Object.entries(lock.packages)) {
-        if (path === "") {continue;}
-        if (entry.link && allowed.has(entry.resolved) && path === "node_modules/" + allowed.get(entry.resolved) &&
-            lock.packages[entry.resolved]?.name === allowed.get(entry.resolved)) {continue;}
+        if (path === "") {
+            continue;
+        }
+        if (
+            entry.link &&
+            allowed.has(entry.resolved) &&
+            path === "node_modules/" + allowed.get(entry.resolved) &&
+            lock.packages[entry.resolved]?.name === allowed.get(entry.resolved)
+        ) {
+            continue;
+        }
         inventory.add(path + "@" + entry.version);
-        if (!entry.name || allowed.get(path) !== entry.name) {failures.add(path);}
+        if (!entry.name || allowed.get(path) !== entry.name) {
+            failures.add(path);
+        }
     }
     for (const manifest of [...Object.values(lock.packages), ...manifests]) {
         for (const [name, version] of npmEdges(manifest)) {
             const row = manifest.name + " -> " + name + "@" + version;
             inventory.add(row);
             const target = tools.get(name);
-            if (!target || lock.packages[target]?.name !== name || !lock.packages["node_modules/" + name]?.link ||
+            if (
+                !target ||
+                lock.packages[target]?.name !== name ||
+                !lock.packages["node_modules/" + name]?.link ||
                 lock.packages["node_modules/" + name].resolved !== target ||
-                !["file:" + target, lock.packages[target].version].includes(version)) {failures.add(row);}
+                !["file:" + target, lock.packages[target].version].includes(version)
+            ) {
+                failures.add(row);
+            }
         }
     }
     return [...failures].sort();
@@ -153,7 +196,9 @@ test("indirect, renamed and substituted dependencies fail the same checks", () =
     const renamed = { ...libc, source: "git+https://example.invalid/libc" };
     const local = new Map([["platform_rust", "/expected/Cargo.toml"]]);
     assert.deepEqual(denied([libc, indirect, fake, renamed], local), [indirect, fake, renamed]);
-    const packages = { "../shared": { name: "@tsonic/host", optionalDependencies: { "@tsonic/host": "npm:alien@1" } },
-        "node_modules/@tsonic/host": { link: true, resolved: "../shared" } };
+    const packages = {
+        "../shared": { name: "@tsonic/host", optionalDependencies: { "@tsonic/host": "npm:alien@1" } },
+        "node_modules/@tsonic/host": { link: true, resolved: "../shared" },
+    };
     assert.deepEqual(npmProblems({ packages }, [], new Set()), ["@tsonic/host -> @tsonic/host@npm:alien@1"]);
 });

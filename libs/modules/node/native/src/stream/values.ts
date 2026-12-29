@@ -28,14 +28,11 @@ class ReaderHandle {
         }
         try {
             this.source.close();
-        } catch {
-        }
+        } catch {}
     }
 }
 
-async function* readValues(
-    handle: owned<ReaderHandle>
-): AsyncSequence<uint8[]> {
+async function* readValues(handle: owned<ReaderHandle>): AsyncSequence<uint8[]> {
     while (true) {
         const chunk = await handle.read();
         if (chunk === null) {
@@ -46,9 +43,7 @@ async function* readValues(
     }
 }
 
-export function valuesOf(
-    source: owned<ReadableSource>
-): AsyncSequence<uint8[]> {
+export function valuesOf(source: owned<ReadableSource>): AsyncSequence<uint8[]> {
     const handle = new ReaderHandle(move(source));
     return readValues(move(handle));
 }

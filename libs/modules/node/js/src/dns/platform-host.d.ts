@@ -3,7 +3,7 @@ import type {
     MxRecord as NodeMxRecord,
     NaptrRecord as NodeNaptrRecord,
     SoaRecord as NodeSoaRecord,
-    SrvRecord as NodeSrvRecord
+    SrvRecord as NodeSrvRecord,
 } from "../../node-types/dns.js";
 import type { Resolver as NodeResolver } from "../../node-types/dns/promises.js";
 
@@ -73,8 +73,20 @@ export declare class NodeAnyRecord {
     private constructor();
     private readonly identity: never;
 }
-export declare function lookupOneNative(hostname: string, family: number, hints: number | null, verbatim: boolean | null, order: string | null): Promise<NodeLookupAddress>;
-export declare function lookupAllNative(hostname: string, family: number, hints: number | null, verbatim: boolean | null, order: string | null): Promise<NodeLookupAddress[]>;
+export declare function lookupOneNative(
+    hostname: string,
+    family: number,
+    hints: number | null,
+    verbatim: boolean | null,
+    order: string | null,
+): Promise<NodeLookupAddress>;
+export declare function lookupAllNative(
+    hostname: string,
+    family: number,
+    hints: number | null,
+    verbatim: boolean | null,
+    order: string | null,
+): Promise<NodeLookupAddress[]>;
 export declare function lookupServiceNative(address: string, port: number): Promise<HostLookupServiceFields>;
 export declare function resolve4Native(resolver: NodeResolver | null, hostname: string): Promise<string[]>;
 export declare function resolve6Native(resolver: NodeResolver | null, hostname: string): Promise<string[]>;

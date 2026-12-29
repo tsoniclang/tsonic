@@ -2,7 +2,9 @@ import test from "node:test";
 import { run, tasks } from "./probe.mjs";
 
 test("provider continuations stay on the owning thread and end registration releases late work", () => {
-    run(tasks, `using System;
+    run(
+        tasks,
+        `using System;
 using System.Threading;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -50,11 +52,14 @@ static class Probe {
         } catch (ArgumentException) {}
         if (SynchronizationContext.Current != saved) throw new Exception("restore");
     }
-}`);
+}`,
+    );
 });
 
 test("program lifecycle reopens idle work, closes once and reports failures", () => {
-    run(tasks, `using System;
+    run(
+        tasks,
+        `using System;
 using System.Threading;
 using Register = System.Action<System.Action,System.Action>;
 namespace Tsonic.Runtime;
@@ -79,11 +84,14 @@ static class Probe {
         if (Loop.MainProgram(() => { throw new Fault("no handler"); }) != 1) throw new Exception();
         Environment.ExitCode = 0;
     }
-}`);
+}`,
+    );
 });
 
 test("idle snapshots drain posted failures without following a repeating timer forever", () => {
-    run(tasks, `using System;
+    run(
+        tasks,
+        `using System;
 using System.Threading;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -101,11 +109,14 @@ static class Probe {
         if (Loop.MainProgram(() => Loop.Current.Post(_ => throw new Exception("report"), null)) != 1)
             throw new Exception("lost report");
     }
-}`);
+}`,
+    );
 });
 
 test("a pending entry can be woken without a referenced host operation", () => {
-    run(tasks, `using System;
+    run(
+        tasks,
+        `using System;
 using System.Threading;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
@@ -119,12 +130,23 @@ static class Probe {
             if (source.Task.Result != 42) throw new Exception("timer");
         });
     }
-}`);
+}`,
+    );
 });
 
 test("abandoned native task disposes a late owner once without importing it", () => {
-    run([...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs",
-        "storage/TextBlock.cs", "storage/Allocation.cs", "text/Text.cs", "text/Boundary.cs"], `using System;
+    run(
+        [
+            ...tasks,
+            "async/Host.cs",
+            "async/Imports.cs",
+            "async/Publication.cs",
+            "storage/TextBlock.cs",
+            "storage/Allocation.cs",
+            "text/Text.cs",
+            "text/Boundary.cs",
+        ],
+        `using System;
 using System.Threading;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
@@ -143,11 +165,14 @@ sealed class Probe : IDisposable {
         if (!SpinWait.SpinUntil(() => Volatile.Read(ref value.calls) != 0, 5000) || value.calls != 1)
             throw new Exception("abandoned owner");
     }
-}`);
+}`,
+    );
 });
 
 test("an owner ready at close reports its disposal error to the closer exactly once", () => {
-    run([...tasks,"async/Host.cs","async/Imports.cs","async/Publication.cs"],`using System;
+    run(
+        [...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs"],
+        `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -163,11 +188,14 @@ static class Probe {
         });
         if (calls != 1) throw new Exception("disposal count " + calls);
     }
-}`);
+}`,
+    );
 });
 
 test("a disposal error after detachment is reported once by Uncaught", () => {
-    run([...tasks,"async/Host.cs","async/Imports.cs","async/Publication.cs"],`using System;
+    run(
+        [...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs"],
+        `using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -194,5 +222,6 @@ sealed class Probe : StringWriter {
         } finally { Console.SetError(previous); }
         if (output.ToString() != "Error: late disposal" + Environment.NewLine) throw new Exception(output.ToString());
     }
-}`);
+}`,
+    );
 });

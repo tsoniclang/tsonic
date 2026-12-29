@@ -22,7 +22,14 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { ArrowValue, DirectCall, type ExpressionId, Required, type TypedExpression, ValueCall } from "../../typing/rows/expressions.js";
+import {
+    ArrowValue,
+    DirectCall,
+    type ExpressionId,
+    Required,
+    type TypedExpression,
+    ValueCall,
+} from "../../typing/rows/expressions.js";
 import type { Demand } from "../applications/demand.js";
 import { stored } from "../applications/translation.js";
 
@@ -36,7 +43,9 @@ export class Applied implements ImplicitlyCopyable {
     }
 
     attach(before: uint32, reports: mut<Reports>): boolean {
-        if (reports.stopped()) {return false;}
+        if (reports.stopped()) {
+            return false;
+        }
         let sites = createList<Span>();
         appendRow(sites, this.site);
         return reports.attachRequests(before, move(sites));
@@ -46,18 +55,24 @@ export class Applied implements ImplicitlyCopyable {
 // A body with its arrows, each before the ones inside it.
 export function bodyCount(rows: TypedRows): uint32 {
     let count: uint32 = 1;
-    for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {count += bodyCount(rowAt(rows.arrows, i).rows);}
+    for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
+        count += bodyCount(rowAt(rows.arrows, i).rows);
+    }
     return count;
 }
 
 export function bodyAt(rows: TypedRows, position: uint32): borrow<TypedRows, rows> {
     let rest = position;
-    if (rest === 0) {return rows;}
+    if (rest === 0) {
+        return rows;
+    }
     rest -= 1;
     for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
         const inner: borrow<TypedRows> = rowAt(rows.arrows, i).rows;
         const count = bodyCount(inner);
-        if (rest < count) {return bodyAt(inner, rest);}
+        if (rest < count) {
+            return bodyAt(inner, rest);
+        }
         rest -= count;
     }
     throw new Error("Missing body of a request");
@@ -81,7 +96,9 @@ export function placeOf(rows: TypedRows, node: NodeId): RequestPlace {
         const inner: borrow<TypedRows> = bodyAt(rows, body);
         for (let i: uint32 = 0; inner.hasRequests && i < inner.expressions.count(); i += 1) {
             const row = inner.expressions.at(inner.expressionAt(i));
-            if (row.node.same(node) && is<Required>(row.meaning)) {return new RequestPlace(body, inner.expressionAt(i));}
+            if (row.node.same(node) && is<Required>(row.meaning)) {
+                return new RequestPlace(body, inner.expressionAt(i));
+            }
         }
     }
     throw new Error("Missing request of a function");
@@ -103,7 +120,9 @@ export function formOf(rows: TypedRows, node: NodeId): TypeId {
 // The distance of the body of this arrow from the one that has it.
 function arrowPosition(rows: TypedRows, arrow: uint32): uint32 {
     let position: uint32 = 1;
-    for (let i: uint32 = 0; i < arrow; i += 1) {position += bodyCount(rowAt(rows.arrows, i).rows);}
+    for (let i: uint32 = 0; i < arrow; i += 1) {
+        position += bodyCount(rowAt(rows.arrows, i).rows);
+    }
     return position;
 }
 
@@ -120,16 +139,29 @@ export class Origin implements ImplicitlyCopyable {
         this.row = row;
     }
 
-    lower(headers: mut<Headers>, demand: mut<Demand>, outer: TypedRows, constants: mut<Arena<Constant>>,
-        reports: mut<Reports>): List<Body> | null {
+    lower(
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        outer: TypedRows,
+        constants: mut<Arena<Constant>>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
         const rows: borrow<TypedRows> = bodyAt(outer, this.body);
         const form = rows.expressions.at(this.row).meaning;
-        if (!is<Required>(form)) {throw new Error("Missing required operand");}
+        if (!is<Required>(form)) {
+            throw new Error("Missing required operand");
+        }
         const range = new Range(rows, form.first, this.row.position);
-        if (!range.eligible(demand.bindings.syntax(), rows, this.row, reports)) {return null;}
+        if (!range.eligible(demand.bindings.syntax(), rows, this.row, reports)) {
+            return null;
+        }
         const first = demand.layouts.count();
-        if (!demand.references(headers, rows, range, reports)) {return null;}
-        if (!demand.expand(headers, this.owner, first, reports)) {return null;}
+        if (!demand.references(headers, rows, range, reports)) {
+            return null;
+        }
+        if (!demand.expand(headers, this.owner, first, reports)) {
+            return null;
+        }
         let arrows = new Arrows(demand.arrows.count());
         gather(rows, range, arrows);
         const fragment = new Fragment(rows, range, form.operand);
@@ -175,12 +207,18 @@ export class AppliedRequests {
         this.operands = createList<AppliedOperand>();
     }
 
-    end(): uint32 { return this.first + rowCount(this.operands); }
-    at(position: uint32): AppliedOperand { return rowAt(this.operands, position - this.first); }
+    end(): uint32 {
+        return this.first + rowCount(this.operands);
+    }
+    at(position: uint32): AppliedOperand {
+        return rowAt(this.operands, position - this.first);
+    }
 
     add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
         const key = answerKey(group.bindings, node, owner.key);
-        if (group.answers.has(node, key)) {return;}
+        if (group.answers.has(node, key)) {
+            return;
+        }
         const root = group.reserveFragment(owner.key, type, owner.site);
         group.answers.reserve(node, this.end(), root, key);
         appendRow(this.operands, new AppliedOperand(node, root, owner));
@@ -200,15 +238,25 @@ export class Texts {
     // The request at this place, in this application, gives the next text. The requests that it needs can stand before and behind it.
     mark(this: mut<Texts>, group: Demand, place: NodeId, key: InstanceKey | null, text: boolean): void {
         const answer = group.answers.at(place, key);
-        if (!is<Id<ModuleConstantKey>>(answer)) {throw new Error("A text has its value already");}
+        if (!is<Id<ModuleConstantKey>>(answer)) {
+            throw new Error("A text has its value already");
+        }
         const position = answer.position;
-        if (text) {this.numbers.insert(position, 0, rowCount(this.positions));}
+        if (text) {
+            this.numbers.insert(position, 0, rowCount(this.positions));
+        }
         appendRow(this.positions, position);
     }
 
-    count(): uint32 { return rowCount(this.positions); }
-    at(number: uint32): uint32 { return rowAt(this.positions, number); }
-    has(position: uint32): boolean { return this.numbers.lookup(position, 0) !== null; }
+    count(): uint32 {
+        return rowCount(this.positions);
+    }
+    at(number: uint32): uint32 {
+        return rowAt(this.positions, number);
+    }
+    has(position: uint32): boolean {
+        return this.numbers.lookup(position, 0) !== null;
+    }
 }
 
 // Checking can visit a later expression before an earlier arrow. Number the selected
@@ -233,7 +281,9 @@ export function requestOrder(selected: List<WrittenRequest>): OrderedPositions {
     return new OrderedPositions(rowCount(selected), (left, right) => {
         const a = rowAt(selected, left);
         const b = rowAt(selected, right);
-        if (a.end !== b.end) {return a.end < b.end ? -1 : 1;}
+        if (a.end !== b.end) {
+            return a.end < b.end ? -1 : 1;
+        }
         return a.node.same(b.node) ? 0 : a.node.position > b.node.position ? -1 : 1;
     });
 }
@@ -256,14 +306,20 @@ export class Requests {
         this.callers = new PairIndex();
     }
 
-    end(): uint32 { return this.first + rowCount(this.operands); }
-    at(position: uint32): Operand { return rowAt(this.operands, position - this.first); }
+    end(): uint32 {
+        return this.first + rowCount(this.operands);
+    }
+    at(position: uint32): Operand {
+        return rowAt(this.operands, position - this.first);
+    }
 
     // A prohibited argument can stop its call before the machine enters the callee.
     private inputs(this: mut<Requests>, rows: TypedRows, site: NodeId, first: uint32, count: uint32): void {
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = rows.expressions.at(rows.argument(first, i));
-            if (!argument.node.same(site)) {this.callers.insert(argument.node.position, 0, site.position);}
+            if (!argument.node.same(site)) {
+                this.callers.insert(argument.node.position, 0, site.position);
+            }
         }
     }
 
@@ -272,12 +328,22 @@ export class Requests {
         return position === null ? null : new Id<Node>(position);
     }
 
-    private reserve(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, selected: List<WrittenRequest>): void {
-        if (rowCount(selected) === 0) {return;}
+    private reserve(
+        this: mut<Requests>,
+        headers: Headers,
+        group: mut<Demand>,
+        owner: DeclarationId,
+        selected: List<WrittenRequest>,
+    ): void {
+        if (rowCount(selected) === 0) {
+            return;
+        }
         const order = requestOrder(selected);
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
             const input = rowAt(selected, order.at(i));
-            if (headers.learned(input.node) !== null || group.answers.has(input.node, null)) {continue;}
+            if (headers.learned(input.node) !== null || group.answers.has(input.node, null)) {
+                continue;
+            }
             const root = group.fragment(owner, input.type);
             group.answers.reserve(input.node, this.end(), root, null);
             appendRow(this.operands, new Operand(input.node, root, new Origin(owner, input.body, input.row)));
@@ -285,13 +351,22 @@ export class Requests {
     }
 
     // A generated text includes only its own operand and the arrows created inside it.
-    computed(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows, place: RequestPlace): void {
+    computed(
+        this: mut<Requests>,
+        headers: Headers,
+        group: mut<Demand>,
+        owner: DeclarationId,
+        outer: TypedRows,
+        place: RequestPlace,
+    ): void {
         const syntax = group.bindings.syntax();
         const rows: borrow<TypedRows> = bodyAt(outer, place.body);
         const needed = operandRows(rows, place.row);
         let selected = createList<WrittenRequest>();
         for (let i: uint32 = 0; i < needed.count(); i += 1) {
-            if (needed.at(i) === 0) {continue;}
+            if (needed.at(i) === 0) {
+                continue;
+            }
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const operation = row.meaning;
@@ -314,21 +389,41 @@ export class Requests {
         this.reserve(headers, group, owner, selected);
     }
 
-    collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows, literals: boolean): void {
+    collect(
+        this: mut<Requests>,
+        headers: Headers,
+        group: mut<Demand>,
+        owner: DeclarationId,
+        rows: TypedRows,
+        literals: boolean,
+    ): void {
         let selected = createList<WrittenRequest>();
         this.gather(group.bindings.syntax(), rows, 0, literals ? new Literals() : new Ordinary(), selected);
         this.reserve(headers, group, owner, selected);
     }
 
-    private gather(this: mut<Requests>, syntax: Syntax, rows: TypedRows, body: uint32, pass: RequestPass, selected: mut<List<WrittenRequest>>): uint32 {
+    private gather(
+        this: mut<Requests>,
+        syntax: Syntax,
+        rows: TypedRows,
+        body: uint32,
+        pass: RequestPass,
+        selected: mut<List<WrittenRequest>>,
+    ): uint32 {
         const made = is<Generated>(pass);
         const literals = is<Literals>(pass);
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const operation = row.meaning;
-            if (!made) {this.called(rows, row);}
-            if (is<Required>(operation) && operation.made === made && (!literals || is<SlashLiteral>(syntax.production(row.node)))) {
+            if (!made) {
+                this.called(rows, row);
+            }
+            if (
+                is<Required>(operation) &&
+                operation.made === made &&
+                (!literals || is<SlashLiteral>(syntax.production(row.node)))
+            ) {
                 appendRow(selected, new WrittenRequest(syntax, rows, body, id));
             }
         }
@@ -341,7 +436,11 @@ export class Requests {
 
     private called(this: mut<Requests>, rows: TypedRows, row: TypedExpression): void {
         const operation = row.meaning;
-        if (is<DirectCall>(operation)) {this.inputs(rows, row.node, operation.first, operation.count);}
-        if (is<ValueCall>(operation)) {this.inputs(rows, row.node, operation.first, operation.count);}
+        if (is<DirectCall>(operation)) {
+            this.inputs(rows, row.node, operation.first, operation.count);
+        }
+        if (is<ValueCall>(operation)) {
+            this.inputs(rows, row.node, operation.first, operation.count);
+        }
     }
 }

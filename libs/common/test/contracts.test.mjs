@@ -5,7 +5,8 @@ function probe(source, expected = null) {
     check(new Map([["probe.ts", source]]), ["probe.ts"], "csharp", [], expected);
 }
 
-test("the public graph supplies the requested declarations", () => probe(`
+test("the public graph supplies the requested declarations", () =>
+    probe(`
     import { comptime } from "lang:comptime";
     import { ast as inspect } from "lang:ast";
     import { TypeAst, TypeReference, FunctionAst, ClassType } from "./ast";
@@ -28,25 +29,37 @@ test("compare exchange admits exactly the independent load orders", () => {
     const variants = [""];
     for (const success of orders) {
         variants.push(", " + success);
-        for (const failure of ["Relaxed", "Acquire", "SeqCst"]) {variants.push(", " + success + ", " + failure);}
+        for (const failure of ["Relaxed", "Acquire", "SeqCst"]) {
+            variants.push(", " + success + ", " + failure);
+        }
     }
-    probe(atomic + `export function run(a: Atomic<uint32>): void {
+    probe(
+        atomic +
+            `export function run(a: Atomic<uint32>): void {
         ${variants.map(args => "a.compareExchange(1, 2" + args + ");").join("\n")}
-    }`);
+    }`,
+    );
 });
 
 test("Rust allocation and pointer contracts", () => check(new Map(), ["allocation.ts", "pointers.ts"], "rust"));
 
 const factory = 'import { literal } from "./pattern";';
-test("literal translates a named capture and Unicode property with all flags", () => probe(factory + String.raw`
+test("literal translates a named capture and Unicode property with all flags", () =>
+    probe(
+        factory +
+            String.raw`
     function verify(): boolean {
         const parsed = literal("(?<π>\\p{Letter}+)\\k<π>", "ims");
         if (parsed.value === null) throw new Error("refused");
         return true;
     }
     export const checked = verify();
-`));
-test("literal locates syntax and flag errors separately", () => probe(factory + `
+`,
+    ));
+test("literal locates syntax and flag errors separately", () =>
+    probe(
+        factory +
+            `
     function verify(): boolean {
         const syntax = literal("😀)", "i").error;
         if (syntax === null || syntax.flags || syntax.offset !== 2) throw new Error("place");
@@ -55,4 +68,5 @@ test("literal locates syntax and flag errors separately", () => probe(factory + 
         return true;
     }
     export const checked = verify();
-`));
+`,
+    ));

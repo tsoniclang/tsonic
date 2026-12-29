@@ -1,8 +1,20 @@
 import { ResolverState, currentResolver, defaultOrder, setOrder } from "common:network/dns/resolver";
 import { lookupTask, lookupAllTask, serviceTask } from "./dns/lookup";
 import {
-    resolve4For, resolve6For, resolveCaaFor, resolveCnameFor, resolveMxFor, resolveNaptrFor, resolveNsFor,
-    resolvePtrFor, resolveSoaFor, resolveSrvFor, resolveTlsaFor, resolveTxtFor, resolveAnyFor, reverseFor
+    resolve4For,
+    resolve6For,
+    resolveCaaFor,
+    resolveCnameFor,
+    resolveMxFor,
+    resolveNaptrFor,
+    resolveNsFor,
+    resolvePtrFor,
+    resolveSoaFor,
+    resolveSrvFor,
+    resolveTlsaFor,
+    resolveTxtFor,
+    resolveAnyFor,
+    reverseFor,
 } from "./dns/answers";
 import {
     CaaRecord,
@@ -14,7 +26,7 @@ import {
     ResolverOptions,
     SoaRecord,
     SrvRecord,
-    TlsaRecord
+    TlsaRecord,
 } from "./dns/records";
 import type { AnyRecord } from "common:network/dns/records";
 
@@ -31,7 +43,7 @@ export {
     AnySrvRecord,
     AnyTlsaRecord,
     AnyTxtRecord,
-    type AnyRecord
+    type AnyRecord,
 } from "common:network/dns/records";
 export {
     CaaRecord,
@@ -43,7 +55,7 @@ export {
     ResolverOptions,
     SoaRecord,
     SrvRecord,
-    TlsaRecord
+    TlsaRecord,
 } from "./dns/records";
 
 export class Resolver {

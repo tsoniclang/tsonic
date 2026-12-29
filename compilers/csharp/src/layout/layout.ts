@@ -11,8 +11,19 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { wide, handleValue, blockKind, foreignType, taskType, workType, aggregateType, nativeBlock, sequenceType, plainType,
-    selectedPlain } from "./shape.js";
+import {
+    wide,
+    handleValue,
+    blockKind,
+    foreignType,
+    taskType,
+    workType,
+    aggregateType,
+    nativeBlock,
+    sequenceType,
+    plainType,
+    selectedPlain,
+} from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -40,8 +51,13 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const row: borrow<ClassLayout | null> = program.classLayout(type);
-            if (nativeBlock(shapes, type) || separate(shapes, type) || (row !== null &&
-                (row.form.reference || wide(shapes, type) || platformOwner(program, type)))) {own.replace(i, 1);}
+            if (
+                nativeBlock(shapes, type) ||
+                separate(shapes, type) ||
+                (row !== null && (row.form.reference || wide(shapes, type) || platformOwner(program, type)))
+            ) {
+                own.replace(i, 1);
+            }
         }
         this.frames = new Frames(program, shapes.selected.bodies);
         this.releasing = new Releasing(program, shapes.selected, own);
@@ -58,50 +74,81 @@ export class Layout {
 
     private container(this: mut<Layout>, program: Program, type: TypeId): boolean {
         const recursive = this.releasing.group(type) !== null;
-        if (recursive && nativeBlock(this.shapes, type) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
+        if (
+            recursive &&
+            nativeBlock(this.shapes, type) &&
+            !program.types.kind(type).same(kindCallable) &&
+            !program.types.kind(type).same(kindInterface)
+        ) {
             const kind = program.types.kind(type);
-            if (!blockKind(kind)) {return false;}
+            if (!blockKind(kind)) {
+                return false;
+            }
             this.containers.add(type.position);
         }
         return true;
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
-        if (this.done.has(type.position)) {return aggregateType(this.shapes, type);}
-        if (!this.container(program, type)) {return null;}
+        if (this.done.has(type.position)) {
+            return aggregateType(this.shapes, type);
+        }
+        if (!this.container(program, type)) {
+            return null;
+        }
         const recursive = this.releasing.group(type) !== null;
         const scalar = selectedPlain(this.shapes, type);
-        if (scalar !== null) {return scalar;}
+        if (scalar !== null) {
+            return scalar;
+        }
         const task = taskType(this.shapes, type);
         if (task !== null) {
             const inside = program.types.argument(type, 0);
-            if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) {return null;}
+            if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) {
+                return null;
+            }
             return task;
         }
         const sequence = sequenceType(this.shapes, type);
         if (sequence !== null) {
             if (!sequence.inlineStorage.isEmpty) {
                 const count = program.types.size(program.types.extent(type));
-                if (count === null) {return null;}
+                if (count === null) {
+                    return null;
+                }
                 this.widths.add(count);
             }
-            if (!this.element(program, sequence, program.types.argument(type, 0))) {return null;}
+            if (!this.element(program, sequence, program.types.argument(type, 0))) {
+                return null;
+            }
             return sequence;
         }
-        if (platformOwner(program, type)) {return foreignType();}
+        if (platformOwner(program, type)) {
+            return foreignType();
+        }
         const localHandle = handleValue(this.shapes, type);
-        if (localHandle !== null) {return this.local(program, type, localHandle);}
+        if (localHandle !== null) {
+            return this.local(program, type, localHandle);
+        }
         const union = tagged(program, type);
-        if (!union && !ownStruct(program, type)) {return null;}
-        if (this.active.has(type.position)) {return recursive ? aggregateType(this.shapes, type) : null;}
+        if (!union && !ownStruct(program, type)) {
+            return null;
+        }
+        if (this.active.has(type.position)) {
+            return recursive ? aggregateType(this.shapes, type) : null;
+        }
         this.active.add(type.position);
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
                 const arm = program.types.member(type, i);
                 const part = this.select(program, arm);
-                if (part === null) {return null;}
+                if (part === null) {
+                    return null;
+                }
             }
-        } else if (!this.fields(program, type)) {return null;}
+        } else if (!this.fields(program, type)) {
+            return null;
+        }
         this.active.remove(type.position);
         this.done.add(type.position);
         this.structs.add(type);
@@ -109,36 +156,56 @@ export class Layout {
     }
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
-        if (handle.keyword === "global::Tsonic.Runtime.Managed") {return handle;}
+        if (handle.keyword === "global::Tsonic.Runtime.Managed") {
+            return handle;
+        }
         if (opaqueValue(program, type)) {
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-                if (this.select(program, program.types.argument(type, i)) === null) {return null;}
+                if (this.select(program, program.types.argument(type, i)) === null) {
+                    return null;
+                }
             }
             return handle;
         }
         const arg = program.types.argument(type, 0);
-        if (this.select(program, arg) === null) {return null;}
+        if (this.select(program, arg) === null) {
+            return null;
+        }
         const row: borrow<ClassLayout | null> = program.classLayout(type);
-        if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") {this.rawAddress = true;}
+        if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") {
+            this.rawAddress = true;
+        }
         const width = inlineCount(program, type);
         if (width !== null) {
-            if (plainType(program.types.kind(arg)) === null) {return null;}
-            if (!wide(this.shapes, type)) {this.widths.add(width);}
+            if (plainType(program.types.kind(arg)) === null) {
+                return null;
+            }
+            if (!wide(this.shapes, type)) {
+                this.widths.add(width);
+            }
         }
         return handle;
     }
 
     worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
         const entry = workType(this.shapes, payload, pooled ? "Entry" : "Dedicated");
-        if (entry === null) {return null;}
-        if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {return null;}
+        if (entry === null) {
+            return null;
+        }
+        if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
+            return null;
+        }
         return entry;
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {
-        if (!this.active.has(type.position) && this.select(program, type) === null) {return false;}
+        if (!this.active.has(type.position) && this.select(program, type) === null) {
+            return false;
+        }
         const policy = container.policy;
-        if (policy === null) {return true;}
+        if (policy === null) {
+            return true;
+        }
         this.policies.add(policy);
         return true;
     }
@@ -149,9 +216,13 @@ export class Layout {
             const field: Field = fieldAt(program, type, i);
             // The address cell has fixed size. Its target may mention
             // this same aggregate through a loan and a list header.
-            if (!field.content.owned() && this.active.has(field.type.position)) {continue;}
+            if (!field.content.owned() && this.active.has(field.type.position)) {
+                continue;
+            }
             const part = this.select(program, field.type);
-            if (part === null) {return false;}
+            if (part === null) {
+                return false;
+            }
         }
         return true;
     }

@@ -50,7 +50,9 @@ export class LoanNodes {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             const kind = program.types.kind(type);
-            if (program.types.open(type)) {continue;}
+            if (program.types.open(type)) {
+                continue;
+            }
             if (kind.same(kindCallable)) {
                 const first = this.reserve(program.types.parameterCount(type) + 1);
                 this.functions.replace(position, first + 1);
@@ -68,7 +70,9 @@ export class LoanNodes {
         for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
             const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
             const seen = delivery.seen.position;
-            if (this.views.at(seen) !== 0) {continue;}
+            if (this.views.at(seen) !== 0) {
+                continue;
+            }
             const view = this.reserve(1);
             this.views.replace(seen, view + 1);
             for (let member: uint32 = 0; member < delivery.functions.count; member += 1) {
@@ -79,27 +83,47 @@ export class LoanNodes {
         }
     }
 
-    count(): uint32 { return this.total; }
-    slot(body: uint32, slot: SlotId): uint32 { return this.slots.at(body, slot); }
-    constant(id: ModuleConstantId): uint32 { return this.constants + id.position; }
-    field(id: Id<Field>): uint32 { return this.fields + id.position; }
+    count(): uint32 {
+        return this.total;
+    }
+    slot(body: uint32, slot: SlotId): uint32 {
+        return this.slots.at(body, slot);
+    }
+    constant(id: ModuleConstantId): uint32 {
+        return this.constants + id.position;
+    }
+    field(id: Id<Field>): uint32 {
+        return this.fields + id.position;
+    }
 
     // An input of a function type. Its result comes after the inputs.
-    functionInput(type: TypeId, position: uint32): uint32 { return this.functions.at(type.position) - 1 + position; }
-    functionResult(program: Program, type: TypeId): uint32 { return this.functionInput(type, program.types.parameterCount(type)); }
+    functionInput(type: TypeId, position: uint32): uint32 {
+        return this.functions.at(type.position) - 1 + position;
+    }
+    functionResult(program: Program, type: TypeId): uint32 {
+        return this.functionInput(type, program.types.parameterCount(type));
+    }
 
     // The receiver is input zero. Without a delivery the caller can only reach an outside implementation.
     member(seen: TypeId, member: uint32, position: uint32): uint32 {
-        if (this.views.at(seen.position) === 0) {return this.outside;}
+        if (this.views.at(seen.position) === 0) {
+            return this.outside;
+        }
         const first = this.members.lookup(seen.position, member);
-        if (first === null) {throw new Error("Missing function of an interface");}
+        if (first === null) {
+            throw new Error("Missing function of an interface");
+        }
         return first + position;
     }
 
     // The object that a value of an interface shows, or the loan of it.
-    view(seen: TypeId): uint32 | null { return known(this.views, seen); }
+    view(seen: TypeId): uint32 | null {
+        return known(this.views, seen);
+    }
     // A value of the type while it is released.
-    released(type: TypeId): uint32 | null { return known(this.releases, type); }
+    released(type: TypeId): uint32 | null {
+        return known(this.releases, type);
+    }
 }
 
 function known(rows: Uint32Vector, type: TypeId): uint32 | null {

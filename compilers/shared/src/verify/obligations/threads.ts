@@ -9,7 +9,13 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../core/operations/build.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { type BodyId, type ExternalId, ExternalKey, InstanceKey, type ModuleConstantId } from "../../core/storage/key.js";
+import {
+    type BodyId,
+    type ExternalId,
+    ExternalKey,
+    InstanceKey,
+    type ModuleConstantId,
+} from "../../core/storage/key.js";
 import { type Operation, OperationRow } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
@@ -60,17 +66,27 @@ class Sites {
     offer(this: mut<Sites>, need: Need, rank: Uint32Vector): void {
         for (let copy: uint32 = 0; true; copy += 1) {
             const known = this.starts.insert(need.site.start(), copy, rowCount(this.rows));
-            if (known === null) {break;}
+            if (known === null) {
+                break;
+            }
             const previous: Need = rowAt(this.rows, known);
-            if (compareSpans(previous.site, need.site) !== 0) {continue;}
-            if (rank.at(need.runner.position) < rank.at(previous.runner.position)) {exchangeRow(this.rows, known, need);}
+            if (compareSpans(previous.site, need.site) !== 0) {
+                continue;
+            }
+            if (rank.at(need.runner.position) < rank.at(previous.runner.position)) {
+                exchangeRow(this.rows, known, need);
+            }
             return;
         }
         appendRow(this.rows, need);
     }
 
-    count(): uint32 { return rowCount(this.rows); }
-    at(position: uint32): Need { return rowAt(this.rows, position); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+    at(position: uint32): Need {
+        return rowAt(this.rows, position);
+    }
 }
 
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
@@ -95,7 +111,9 @@ export class Threads {
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
         const next = rowCount(this.reasons);
         const known = this.rows.insert(owner.number, 0, next);
-        if (known !== null) {return new Id<Runner>(known);}
+        if (known !== null) {
+            return new Id<Runner>(known);
+        }
         appendRow<Span | null>(this.reasons, null);
         return new Id<Runner>(next);
     }
@@ -104,13 +122,17 @@ export class Threads {
     tie(this: mut<Threads>, owner: Owner, reason: Span): void {
         const row = this.runner(owner);
         const known: Span | null = rowAt(this.reasons, row.position);
-        if (known === null || compareSpans(reason, known) < 0) {exchangeRow<Span | null>(this.reasons, row.position, reason);}
+        if (known === null || compareSpans(reason, known) < 0) {
+            exchangeRow<Span | null>(this.reasons, row.position, reason);
+        }
     }
 
     call(this: mut<Threads>, owner: Owner, body: BodyId): void {
         const caller = this.runner(owner);
         const callee = this.runner(ownerOf(body));
-        if (this.calls.insert(caller.position, callee.position, 0) !== null) {return;}
+        if (this.calls.insert(caller.position, callee.position, 0) !== null) {
+            return;
+        }
         this.callers.append(caller);
         this.callees.append(callee);
     }
@@ -122,7 +144,9 @@ export class Threads {
     }
 
     // The calls by their caller. A stage that joins graphs follows them.
-    outgoing(): Callers<Runner> { return new Callers<Runner>(rowCount(this.reasons), this.callers); }
+    outgoing(): Callers<Runner> {
+        return new Callers<Runner>(rowCount(this.reasons), this.callers);
+    }
 
     // What ties the body by itself.
     reason(body: BodyId): Span | null {
@@ -133,18 +157,24 @@ export class Threads {
     called(body: BodyId, outgoing: Callers<Runner>): List<BodyId> {
         let bodies = createList<BodyId>();
         const row = this.rows.lookup(ownerOf(body).number, 0);
-        if (row === null) {return move(bodies);}
+        if (row === null) {
+            return move(bodies);
+        }
         for (let link = outgoing.of(new Id<Runner>(row)); link !== 0; link = outgoing.after(link)) {
             appendRow<BodyId>(bodies, this.body(this.callees.at(link - 1)));
         }
         return move(bodies);
     }
 
-    private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.rows.leftAt(runner.position))); }
+    private body(runner: RunnerId): BodyId {
+        return bodyOf(new Owner(this.rows.leftAt(runner.position)));
+    }
 
     private known(row: uint32): Span {
         const reason: Span | null = rowAt(this.reasons, row);
-        if (reason === null) {throw new Error("Missing source of the thread requirement for this body");}
+        if (reason === null) {
+            throw new Error("Missing source of the thread requirement for this body");
+        }
         return reason;
     }
 
@@ -152,10 +182,13 @@ export class Threads {
     private tied(): IdList<Runner> {
         let rows = new Uint32Vector(0xffff_ffff);
         for (let row: uint32 = 0; row < rowCount(this.reasons); row += 1) {
-            if (rowAt(this.reasons, row) !== null) {rows.append(row);}
+            if (rowAt(this.reasons, row) !== null) {
+                rows.append(row);
+            }
         }
         const order = new OrderedPositions(rows.count(), (left, right) =>
-            compareSpans(this.known(rows.at(left)), this.known(rows.at(right))));
+            compareSpans(this.known(rows.at(left)), this.known(rows.at(right))),
+        );
         let result = new IdList<Runner>();
         for (let position: uint32 = 0; position < rows.count(); position += 1) {
             result.append(new Id<Runner>(rows.at(order.at(position))));
@@ -175,7 +208,9 @@ export class Threads {
             const reason: Span | null = rowAt(this.reasons, callee.position);
             for (let link = uses.of(callee); link !== 0; link = uses.after(link)) {
                 const caller = this.callers.at(link - 1);
-                if (rowAt(this.reasons, caller.position) !== null) {continue;}
+                if (rowAt(this.reasons, caller.position) !== null) {
+                    continue;
+                }
                 exchangeRow<Span | null>(this.reasons, caller.position, reason);
                 pending.append(caller);
             }
@@ -190,12 +225,16 @@ export class Threads {
         const rank = this.spread();
         for (let position: uint32 = 0; position < rowCount(this.needs); position += 1) {
             const need: Need = rowAt(this.needs, position);
-            if (rowAt(this.reasons, need.runner.position) !== null) {sites.offer(need, rank);}
+            if (rowAt(this.reasons, need.runner.position) !== null) {
+                sites.offer(need, rank);
+            }
         }
         for (let position: uint32 = 0; position < sites.count(); position += 1) {
             const need = sites.at(position);
             const reason = this.known(need.runner.position);
-            if (!reports.report(Finding.plain(issueSEND01, need.site, reason))) {return false;}
+            if (!reports.report(Finding.plain(issueSEND01, need.site, reason))) {
+                return false;
+            }
         }
         return reports.findingCount() === before;
     }
@@ -206,10 +245,14 @@ export class Threads {
 class Names implements InputSink {
     values: IdList<Constant>;
 
-    constructor() { this.values = new IdList<Constant>(); }
+    constructor() {
+        this.values = new IdList<Constant>();
+    }
     input(this: mut<Names>, _value: SlotInput): void {}
     path(this: mut<Names>, _id: PlaceId): void {}
-    constant(this: mut<Names>, id: ConstantId, _take: boolean): void { this.values.append(id); }
+    constant(this: mut<Names>, id: ConstantId, _take: boolean): void {
+        this.values.append(id);
+    }
     global(this: mut<Names>, _id: ModuleConstantId): void {}
 }
 
@@ -226,8 +269,9 @@ class Reader {
     }
 
     private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): void {
-        if (!is<Id<ExternalKey>>(target)) {this.threads.call(this.owner, target);}
-        else if (!this.course.evidence.independent(target) || this.course.evidence.supplies(target)) {
+        if (!is<Id<ExternalKey>>(target)) {
+            this.threads.call(this.owner, target);
+        } else if (!this.course.evidence.independent(target) || this.course.evidence.supplies(target)) {
             this.threads.tie(this.owner, site);
         }
     }
@@ -239,7 +283,9 @@ class Reader {
         visitInputs(names, this.course.body.rows, operation);
         for (let i: uint32 = 0; i < names.values.count(); i += 1) {
             const target = this.course.evidence.supplied(names.values.at(i));
-            if (target !== null) {this.runs(target, site);}
+            if (target !== null) {
+                this.runs(target, site);
+            }
         }
         if (is<ClosureBuild>(operation)) {
             this.threads.call(this.owner, operation.body);
@@ -248,24 +294,34 @@ class Reader {
                 const rows: borrow<BodyRows> = this.course.body.rows;
                 const capture = rows.captures.at(rows.pool.at(operation.captures, i));
                 const slot = rows.slots.at(capture.value);
-                if (!slot.content.owned()) {continue;}
+                if (!slot.content.owned()) {
+                    continue;
+                }
                 const type = slot.type;
                 this.type(type);
             }
         } else if (is<InterfaceBuild>(operation)) {
             const methods = this.course.evidence.methods(operation.delivery);
-            for (let i: uint32 = 0; i < methods.count(); i += 1) {this.threads.call(this.owner, methods.at(i));}
+            for (let i: uint32 = 0; i < methods.count(); i += 1) {
+                this.threads.call(this.owner, methods.at(i));
+            }
             const concrete = this.course.body.rows.slots.at(operation.value).type;
             this.clean(concrete);
         } else if (is<Call>(operation)) {
             const target = operation.target;
-            if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) {this.runs(target, site);}
-            else if (is<MachineTarget>(target)) {
+            if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) {
+                this.runs(target, site);
+            } else if (is<MachineTarget>(target)) {
                 const clone = cloneOf(target.operation);
-                if (clone !== null) {this.runs(clone, site);}
+                if (clone !== null) {
+                    this.runs(clone, site);
+                }
                 const access = elementUse(target);
-                const element = access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
-                if (element !== null) {this.clean(element);}
+                const element =
+                    access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
+                if (element !== null) {
+                    this.clean(element);
+                }
             }
         }
     }
@@ -273,7 +329,9 @@ class Reader {
     // The hooks that the release of a value runs.
     private clean(this: mut<Reader>, type: TypeId): void {
         const hooks = this.course.evidence.hooks(type);
-        for (let position: uint32 = 0; position < hooks.count(); position += 1) {this.threads.call(this.owner, hooks.at(position));}
+        for (let position: uint32 = 0; position < hooks.count(); position += 1) {
+            this.threads.call(this.owner, hooks.at(position));
+        }
     }
 
     // The release of something in the slot: all of it, a part, or a value that is replaced.
@@ -288,35 +346,55 @@ class Reader {
 // The declaration of the slot, or where a temporary was filled.
 export function declaration(records: Records, slot: SlotId): Span {
     const name = records.body.rows.slots.at(slot).name;
-    if (name !== null) {return records.evidence.declaration(name.origin);}
+    if (name !== null) {
+        return records.evidence.declaration(name.origin);
+    }
     const filler = records.scopes.filler(slot);
-    if (filler === null) {return records.evidence.routine();}
+    if (filler === null) {
+        return records.evidence.routine();
+    }
     return records.evidence.filled(records.body.rows.operations.at(filler).origin);
 }
 
 // Notes what an accepted body calls and releases.
-export function relate(threads: mut<Threads>, owner: Owner, records: Records, outcomes: List<Outcome>, course: Course): void {
+export function relate(
+    threads: mut<Threads>,
+    owner: Owner,
+    records: Records,
+    outcomes: List<Outcome>,
+    course: Course,
+): void {
     let names = new Names();
     let reader = new Reader(owner, course, threads);
     const rows: borrow<BodyRows> = records.body.rows;
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const id = new Id<OperationRow>(position);
         const operation = rows.operations.at(id).operation;
-        if (rowAt(outcomes, position).reached) {reader.read(operation, names, records.span(id));}
+        if (rowAt(outcomes, position).reached) {
+            reader.read(operation, names, records.span(id));
+        }
     }
     for (let position: uint32 = 0; position < records.lists.steps(); position += 1) {
         const step: ListStep = records.lists.step(new Id<ListStep>(position));
-        if (is<ForkStep>(step)) {continue;}
+        if (is<ForkStep>(step)) {
+            continue;
+        }
         if (is<OwnerStep>(step)) {
             const subject = step.subject;
-            if (!records.subjects.lenient(subject).same(dutyRelease)) {continue;}
+            if (!records.subjects.lenient(subject).same(dutyRelease)) {
+                continue;
+            }
             const root = records.subjects.root(subject);
-            if (records.subjects.slot(root).same(subject) && !rows.slots.at(root).content.owned()) {continue;}
+            if (records.subjects.slot(root).same(subject) && !rows.slots.at(root).content.owned()) {
+                continue;
+            }
             reader.type(records.subjects.type(subject));
         } else if (!step.plain) {
             const place = rows.places.at(step.place);
             const root = place.root;
-            if (!is<Id<Slot>>(root)) {throw new Error("A write to a constant");}
+            if (!is<Id<Slot>>(root)) {
+                throw new Error("A write to a constant");
+            }
             reader.type(place.type);
         }
     }

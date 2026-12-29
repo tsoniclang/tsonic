@@ -8,25 +8,39 @@ export function operation(owner, member, tree) {
     const args = member.parameters.map(p => ({
         id: p.name.text,
         type: p.type.getText(tree),
-        optional: !!p.questionToken
+        optional: !!p.questionToken,
     }));
     const result = ctor ? owner : member.type.getText(tree);
     return { owner, name, factory, ctor, args, result };
 }
 
 export function body(method) {
-    const {owner, name, args, result, ctor, factory} = method;
+    const { owner, name, args, result, ctor, factory } = method;
     const inputs = args.filter(p => p.id !== "this");
     const receiver = args.find(p => p.id === "this")?.type ?? owner;
     const params = inputs.map(p => p.id + ": " + p.type);
-    if (!factory) {params.unshift("view: " + receiver);}
+    if (!factory) {
+        params.unshift("view: " + receiver);
+    }
     const target = receiver.startsWith("owned<") ? "move(view)" : "view";
     const call = ctor ? "new " + owner : (factory ? owner : target) + "." + name;
-    const actuals = inputs.map(p => p.type.startsWith("owned<") ? "move(" + p.id + ")" : p.id);
+    const actuals = inputs.map(p => (p.type.startsWith("owned<") ? "move(" + p.id + ")" : p.id));
     const output = result.replace(", this>", ", view>");
     const statement = output === "void" ? "" : "return ";
-    return "export function " + symbol(method) + "(" + params.join(", ") + "): " + output
-        + " { " + statement + call + "(" + actuals.join(", ") + "); }";
+    return (
+        "export function " +
+        symbol(method) +
+        "(" +
+        params.join(", ") +
+        "): " +
+        output +
+        " { " +
+        statement +
+        call +
+        "(" +
+        actuals.join(", ") +
+        "); }"
+    );
 }
 
 export function symbol(method) {

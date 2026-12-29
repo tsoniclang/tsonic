@@ -17,7 +17,9 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             declarations.add(variant(program, layout, id));
             continue;
         }
-        let payload = identity(program, id) ? new Type(aggregateType(layout.shapes, id).keyword) : aggregateType(layout.shapes, id);
+        let payload = identity(program, id)
+            ? new Type(aggregateType(layout.shapes, id).keyword)
+            : aggregateType(layout.shapes, id);
         if (identity(program, id) && largePayload(layout.shapes, id)) {
             payload.indirect = true;
             payload.separate = true;
@@ -26,9 +28,15 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
         declaration.id = id.position;
         let names = new Set<string>();
         names.add(payload.keyword);
-        if (payload.separate) { names.add("Fields"); names.add("data"); }
+        if (payload.separate) {
+            names.add("Fields");
+            names.add("data");
+        }
         if (payload.storage()) {
-            names.add("Copy"); names.add("Take"); names.add("End"); names.add("Set");
+            names.add("Copy");
+            names.add("Take");
+            names.add("End");
+            names.add("Set");
         }
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
@@ -36,9 +44,16 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             const type = field.type;
             let value = armType(layout.shapes, type);
             const descriptor = field.content.read() && tagged(program, type);
-            if (descriptor) {value = new Type("global::Tsonic.Runtime.UnionLoan");}
+            if (descriptor) {
+                value = new Type("global::Tsonic.Runtime.UnionLoan");
+            }
             value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
-            value.address = !(field.content.read() && value.scalar) && !value.borrowed && !descriptor && !value.view && !field.content.owned();
+            value.address =
+                !(field.content.read() && value.scalar) &&
+                !value.borrowed &&
+                !descriptor &&
+                !value.view &&
+                !field.content.owned();
             declaration.names.add(distinct(field.name.isEmpty ? `f${i}` : className(field.name), names));
             declaration.fields.add(value);
         }

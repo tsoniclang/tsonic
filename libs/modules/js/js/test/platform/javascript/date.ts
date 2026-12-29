@@ -7,7 +7,9 @@ const MIN_TIME: int64 = -8_640_000_000_000_000;
 const MAX_TIME: int64 = 8_640_000_000_000_000;
 
 function showDate(milliseconds: int64 | null): string {
-    if (milliseconds === null) {return "null";}
+    if (milliseconds === null) {
+        return "null";
+    }
     return new Date(milliseconds).toISOString();
 }
 
@@ -34,6 +36,11 @@ export function main(): void {
     console.log(`utc above: ${showDate(above)}`);
     reportMade("made below", MIN_TIME - 1);
     reportMade("made above", MAX_TIME + 1);
-    try { new Date(1000000, 0); }
-    catch (error) { if (error.message.startsWith("ERR_OUT_OF_RANGE:")) {console.log("out of range");} }
+    try {
+        new Date(1000000, 0);
+    } catch (error) {
+        if (error.message.startsWith("ERR_OUT_OF_RANGE:")) {
+            console.log("out of range");
+        }
+    }
 }

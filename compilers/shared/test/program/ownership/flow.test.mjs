@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let client;
-before(async () => { client = await compileClient("test/program/ownership/flow.tsonic.ts"); });
+before(async () => {
+    client = await compileClient("test/program/ownership/flow.tsonic.ts");
+});
 
 test("sparse forks merge a missing write by intersection or union and restore their input", () => {
     assert.ok(client.alternatives());

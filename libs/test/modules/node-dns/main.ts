@@ -1,18 +1,60 @@
 import { isEmpty } from "common:text";
 import {
-    AnyARecord, AnyAaaaRecord, AnyCaaRecord, AnyCnameRecord, AnyMxRecord, AnyNaptrRecord,
-    AnyNsRecord, AnyPtrRecord, AnyRecord, AnySoaRecord, AnySrvRecord, AnyTlsaRecord,
-    AnyTxtRecord, CaaRecord, LookupAddress, LookupOptions, LookupServiceResult, MxRecord,
-    NaptrRecord, Resolver, ResolverOptions, SoaRecord, SrvRecord, TlsaRecord,
-    getDefaultResultOrder, getServers, lookup, lookupAll, lookupService, resolve4, resolve6,
-    resolveAny, resolveCaa, resolveCname, resolveMx, resolveNaptr, resolveNs, resolvePtr,
-    resolveSoa, resolveSrv, resolveTlsa, resolveTxt, reverse, setDefaultResultOrder, setServers
+    AnyARecord,
+    AnyAaaaRecord,
+    AnyCaaRecord,
+    AnyCnameRecord,
+    AnyMxRecord,
+    AnyNaptrRecord,
+    AnyNsRecord,
+    AnyPtrRecord,
+    AnyRecord,
+    AnySoaRecord,
+    AnySrvRecord,
+    AnyTlsaRecord,
+    AnyTxtRecord,
+    CaaRecord,
+    LookupAddress,
+    LookupOptions,
+    LookupServiceResult,
+    MxRecord,
+    NaptrRecord,
+    Resolver,
+    ResolverOptions,
+    SoaRecord,
+    SrvRecord,
+    TlsaRecord,
+    getDefaultResultOrder,
+    getServers,
+    lookup,
+    lookupAll,
+    lookupService,
+    resolve4,
+    resolve6,
+    resolveAny,
+    resolveCaa,
+    resolveCname,
+    resolveMx,
+    resolveNaptr,
+    resolveNs,
+    resolvePtr,
+    resolveSoa,
+    resolveSrv,
+    resolveTlsa,
+    resolveTxt,
+    reverse,
+    setDefaultResultOrder,
+    setServers,
 } from "node:dns";
 
 export async function main(): Task<void> {
-    if (getDefaultResultOrder().isEmpty()) {throw new Error("order");}
+    if (getDefaultResultOrder().isEmpty()) {
+        throw new Error("order");
+    }
     const addr = await lookup("127.0.0.1");
-    if (addr.address !== "127.0.0.1") {throw new Error("address");}
+    if (addr.address !== "127.0.0.1") {
+        throw new Error("address");
+    }
 }
 
 // The checker validates these calls without executing host operations.
@@ -25,7 +67,9 @@ function checkAnyARecordFields(subject: AnyARecord): void {
     observe(subject.ttl);
 }
 
-function checkAnyARecordConstruction(address: string, ttl: uint32): void { new AnyARecord(address, ttl); }
+function checkAnyARecordConstruction(address: string, ttl: uint32): void {
+    new AnyARecord(address, ttl);
+}
 
 function checkAnyAaaaRecordFields(subject: AnyAaaaRecord): void {
     observe(subject.type);
@@ -33,7 +77,9 @@ function checkAnyAaaaRecordFields(subject: AnyAaaaRecord): void {
     observe(subject.ttl);
 }
 
-function checkAnyAaaaRecordConstruction(address: string, ttl: uint32): void { new AnyAaaaRecord(address, ttl); }
+function checkAnyAaaaRecordConstruction(address: string, ttl: uint32): void {
+    new AnyAaaaRecord(address, ttl);
+}
 
 function checkAnyCaaRecordFields(subject: AnyCaaRecord): void {
     observe(subject.type);
@@ -51,7 +97,9 @@ function checkAnyCnameRecordFields(subject: AnyCnameRecord): void {
     observe(subject.value);
 }
 
-function checkAnyCnameRecordConstruction(value: string): void { new AnyCnameRecord(value); }
+function checkAnyCnameRecordConstruction(value: string): void {
+    new AnyCnameRecord(value);
+}
 
 function checkAnyMxRecordFields(subject: AnyMxRecord): void {
     observe(subject.type);
@@ -79,7 +127,7 @@ function checkAnyNaptrRecordConstruction(
     regexp: string,
     replacement: string,
     order: uint32,
-    preference: uint32
+    preference: uint32,
 ): void {
     new AnyNaptrRecord(flags, service, regexp, replacement, order, preference);
 }
@@ -89,15 +137,21 @@ function checkAnyNsRecordFields(subject: AnyNsRecord): void {
     observe(subject.value);
 }
 
-function checkAnyNsRecordConstruction(value: string): void { new AnyNsRecord(value); }
+function checkAnyNsRecordConstruction(value: string): void {
+    new AnyNsRecord(value);
+}
 
 function checkAnyPtrRecordFields(subject: AnyPtrRecord): void {
     observe(subject.type);
     observe(subject.value);
 }
 
-function checkAnyPtrRecordConstruction(value: string): void { new AnyPtrRecord(value); }
-function checkAnyRecord(record: AnyRecord): void { observe(record); }
+function checkAnyPtrRecordConstruction(value: string): void {
+    new AnyPtrRecord(value);
+}
+function checkAnyRecord(record: AnyRecord): void {
+    observe(record);
+}
 
 function checkAnySoaRecordFields(subject: AnySoaRecord): void {
     observe(subject.type);
@@ -117,7 +171,7 @@ function checkAnySoaRecordConstruction(
     refresh: uint32,
     retry: uint32,
     expire: uint32,
-    minttl: uint32
+    minttl: uint32,
 ): void {
     new AnySoaRecord(nsname, hostmaster, serial, refresh, retry, expire, minttl);
 }
@@ -142,7 +196,12 @@ function checkAnyTlsaRecordFields(subject: AnyTlsaRecord): void {
     observe(subject.data);
 }
 
-function checkAnyTlsaRecordConstruction(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>): void {
+function checkAnyTlsaRecordConstruction(
+    certUsage: uint32,
+    selector: uint32,
+    match: uint32,
+    data: owned<uint8[]>,
+): void {
     new AnyTlsaRecord(certUsage, selector, match, move(data));
 }
 
@@ -151,7 +210,9 @@ function checkAnyTxtRecordFields(subject: AnyTxtRecord): void {
     observe(subject.entries);
 }
 
-function checkAnyTxtRecordConstruction(entries: string[]): void { new AnyTxtRecord(entries); }
+function checkAnyTxtRecordConstruction(entries: string[]): void {
+    new AnyTxtRecord(entries);
+}
 
 function checkCaaRecordFields(subject: CaaRecord): void {
     observe(subject.critical);
@@ -168,7 +229,9 @@ function checkLookupAddressFields(subject: LookupAddress): void {
     observe(subject.family);
 }
 
-function checkLookupAddressConstruction(address: string, family: int32): void { new LookupAddress(address, family); }
+function checkLookupAddressConstruction(address: string, family: int32): void {
+    new LookupAddress(address, family);
+}
 
 function checkLookupOptionsFields(subject: LookupOptions): void {
     observe(subject.family);
@@ -177,7 +240,9 @@ function checkLookupOptionsFields(subject: LookupOptions): void {
     observe(subject.verbatim);
 }
 
-function checkLookupOptionsConstruction(): void { new LookupOptions(); }
+function checkLookupOptionsConstruction(): void {
+    new LookupOptions();
+}
 
 function checkLookupServiceResultFields(subject: LookupServiceResult): void {
     observe(subject.hostname);
@@ -193,7 +258,9 @@ function checkMxRecordFields(subject: MxRecord): void {
     observe(subject.exchange);
 }
 
-function checkMxRecordConstruction(priority: int32, exchange: string): void { new MxRecord(priority, exchange); }
+function checkMxRecordConstruction(priority: int32, exchange: string): void {
+    new MxRecord(priority, exchange);
+}
 
 function checkNaptrRecordFields(subject: NaptrRecord): void {
     observe(subject.flags);
@@ -210,30 +277,68 @@ function checkNaptrRecordConstruction(
     regexp: string,
     replacement: string,
     order: uint32,
-    preference: uint32
+    preference: uint32,
 ): void {
     new NaptrRecord(flags, service, regexp, replacement, order, preference);
 }
 
-function checkResolverConstruction(): void { new Resolver(); }
-function checkResolverSetLocalAddress(subject: Resolver, ipv4: string): void { subject.setLocalAddress(ipv4); }
-function checkResolverSetServers(subject: Resolver, servers: string[]): void { subject.setServers(servers); }
-function checkResolverGetServers(subject: Resolver): void { subject.getServers(); }
-function checkResolverCancel(subject: Resolver): void { subject.cancel(); }
-function checkResolverResolveCaa(subject: Resolver, hostname: string): void { subject.resolveCaa(hostname); }
-function checkResolverResolveNaptr(subject: Resolver, hostname: string): void { subject.resolveNaptr(hostname); }
-function checkResolverResolveTlsa(subject: Resolver, hostname: string): void { subject.resolveTlsa(hostname); }
-function checkResolverResolveSoa(subject: Resolver, hostname: string): void { subject.resolveSoa(hostname); }
-function checkResolverResolveAny(subject: Resolver, hostname: string): void { subject.resolveAny(hostname); }
-function checkResolverResolve4(subject: Resolver, hostname: string): void { subject.resolve4(hostname); }
-function checkResolverResolve6(subject: Resolver, hostname: string): void { subject.resolve6(hostname); }
-function checkResolverResolveCname(subject: Resolver, hostname: string): void { subject.resolveCname(hostname); }
-function checkResolverResolveMx(subject: Resolver, hostname: string): void { subject.resolveMx(hostname); }
-function checkResolverResolveNs(subject: Resolver, hostname: string): void { subject.resolveNs(hostname); }
-function checkResolverResolvePtr(subject: Resolver, hostname: string): void { subject.resolvePtr(hostname); }
-function checkResolverResolveSrv(subject: Resolver, hostname: string): void { subject.resolveSrv(hostname); }
-function checkResolverResolveTxt(subject: Resolver, hostname: string): void { subject.resolveTxt(hostname); }
-function checkResolverReverse(subject: Resolver, ip: string): void { subject.reverse(ip); }
+function checkResolverConstruction(): void {
+    new Resolver();
+}
+function checkResolverSetLocalAddress(subject: Resolver, ipv4: string): void {
+    subject.setLocalAddress(ipv4);
+}
+function checkResolverSetServers(subject: Resolver, servers: string[]): void {
+    subject.setServers(servers);
+}
+function checkResolverGetServers(subject: Resolver): void {
+    subject.getServers();
+}
+function checkResolverCancel(subject: Resolver): void {
+    subject.cancel();
+}
+function checkResolverResolveCaa(subject: Resolver, hostname: string): void {
+    subject.resolveCaa(hostname);
+}
+function checkResolverResolveNaptr(subject: Resolver, hostname: string): void {
+    subject.resolveNaptr(hostname);
+}
+function checkResolverResolveTlsa(subject: Resolver, hostname: string): void {
+    subject.resolveTlsa(hostname);
+}
+function checkResolverResolveSoa(subject: Resolver, hostname: string): void {
+    subject.resolveSoa(hostname);
+}
+function checkResolverResolveAny(subject: Resolver, hostname: string): void {
+    subject.resolveAny(hostname);
+}
+function checkResolverResolve4(subject: Resolver, hostname: string): void {
+    subject.resolve4(hostname);
+}
+function checkResolverResolve6(subject: Resolver, hostname: string): void {
+    subject.resolve6(hostname);
+}
+function checkResolverResolveCname(subject: Resolver, hostname: string): void {
+    subject.resolveCname(hostname);
+}
+function checkResolverResolveMx(subject: Resolver, hostname: string): void {
+    subject.resolveMx(hostname);
+}
+function checkResolverResolveNs(subject: Resolver, hostname: string): void {
+    subject.resolveNs(hostname);
+}
+function checkResolverResolvePtr(subject: Resolver, hostname: string): void {
+    subject.resolvePtr(hostname);
+}
+function checkResolverResolveSrv(subject: Resolver, hostname: string): void {
+    subject.resolveSrv(hostname);
+}
+function checkResolverResolveTxt(subject: Resolver, hostname: string): void {
+    subject.resolveTxt(hostname);
+}
+function checkResolverReverse(subject: Resolver, ip: string): void {
+    subject.reverse(ip);
+}
 
 function checkResolverOptionsFields(subject: ResolverOptions): void {
     observe(subject.timeout);
@@ -261,7 +366,7 @@ function checkSoaRecordConstruction(
     refresh: uint32,
     retry: uint32,
     expire: uint32,
-    minttl: uint32
+    minttl: uint32,
 ): void {
     new SoaRecord(nsname, hostmaster, serial, refresh, retry, expire, minttl);
 }
@@ -288,24 +393,66 @@ function checkTlsaRecordConstruction(certUsage: uint32, selector: uint32, match:
     new TlsaRecord(certUsage, selector, match, move(data));
 }
 
-function checkGetDefaultResultOrder(): void { getDefaultResultOrder(); }
-function checkGetServers(): void { getServers(); }
-function checkLookup(hostname: string): void { lookup(hostname); }
-function checkLookupAll(hostname: string): void { lookupAll(hostname); }
-function checkLookupService(address: string, port: uint32): void { lookupService(address, port); }
-function checkResolve4(hostname: string): void { resolve4(hostname); }
-function checkResolve6(hostname: string): void { resolve6(hostname); }
-function checkResolveAny(hostname: string): void { resolveAny(hostname); }
-function checkResolveCaa(hostname: string): void { resolveCaa(hostname); }
-function checkResolveCname(hostname: string): void { resolveCname(hostname); }
-function checkResolveMx(hostname: string): void { resolveMx(hostname); }
-function checkResolveNaptr(hostname: string): void { resolveNaptr(hostname); }
-function checkResolveNs(hostname: string): void { resolveNs(hostname); }
-function checkResolvePtr(hostname: string): void { resolvePtr(hostname); }
-function checkResolveSoa(hostname: string): void { resolveSoa(hostname); }
-function checkResolveSrv(hostname: string): void { resolveSrv(hostname); }
-function checkResolveTlsa(hostname: string): void { resolveTlsa(hostname); }
-function checkResolveTxt(hostname: string): void { resolveTxt(hostname); }
-function checkReverse(ip: string): void { reverse(ip); }
-function checkSetDefaultResultOrder(order: string): void { setDefaultResultOrder(order); }
-function checkSetServers(servers: string[]): void { setServers(servers); }
+function checkGetDefaultResultOrder(): void {
+    getDefaultResultOrder();
+}
+function checkGetServers(): void {
+    getServers();
+}
+function checkLookup(hostname: string): void {
+    lookup(hostname);
+}
+function checkLookupAll(hostname: string): void {
+    lookupAll(hostname);
+}
+function checkLookupService(address: string, port: uint32): void {
+    lookupService(address, port);
+}
+function checkResolve4(hostname: string): void {
+    resolve4(hostname);
+}
+function checkResolve6(hostname: string): void {
+    resolve6(hostname);
+}
+function checkResolveAny(hostname: string): void {
+    resolveAny(hostname);
+}
+function checkResolveCaa(hostname: string): void {
+    resolveCaa(hostname);
+}
+function checkResolveCname(hostname: string): void {
+    resolveCname(hostname);
+}
+function checkResolveMx(hostname: string): void {
+    resolveMx(hostname);
+}
+function checkResolveNaptr(hostname: string): void {
+    resolveNaptr(hostname);
+}
+function checkResolveNs(hostname: string): void {
+    resolveNs(hostname);
+}
+function checkResolvePtr(hostname: string): void {
+    resolvePtr(hostname);
+}
+function checkResolveSoa(hostname: string): void {
+    resolveSoa(hostname);
+}
+function checkResolveSrv(hostname: string): void {
+    resolveSrv(hostname);
+}
+function checkResolveTlsa(hostname: string): void {
+    resolveTlsa(hostname);
+}
+function checkResolveTxt(hostname: string): void {
+    resolveTxt(hostname);
+}
+function checkReverse(ip: string): void {
+    reverse(ip);
+}
+function checkSetDefaultResultOrder(order: string): void {
+    setDefaultResultOrder(order);
+}
+function checkSetServers(servers: string[]): void {
+    setServers(servers);
+}

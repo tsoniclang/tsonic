@@ -24,7 +24,9 @@ import type { Source } from "../frame/source.js";
 
 // Null for a text. It is the only constant that does not name its type.
 function typeOf(source: Source, value: Taken): TypeId | null {
-    if (!is<Id<Constant>>(value)) {return source.slot(value).type;}
+    if (!is<Id<Constant>>(value)) {
+        return source.slot(value).type;
+    }
     const constant = source.program.value(value);
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
@@ -40,11 +42,19 @@ function part(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
         return frame.link.tree.expressions.add(new Choice(given, yes, no));
     }
     const domain = numeric(kind);
-    if (domain === null) {return given;}
+    if (domain === null) {
+        return given;
+    }
     const shown = typed(frame.link, domain, given);
-    if (!floating(domain)) {return shown;}
+    if (!floating(domain)) {
+        return shown;
+    }
     const small = domain.same(domainFloat16) || domain.same(domainBFloat16);
-    return runtimeCall(frame.link, small ? runtimeTextof16 : domain.same(domainFloat32) ? runtimeTextof32 : runtimeTextof64, shown);
+    return runtimeCall(
+        frame.link,
+        small ? runtimeTextof16 : domain.same(domainFloat32) ? runtimeTextof32 : runtimeTextof64,
+        shown,
+    );
 }
 
 function constructorOfString(frame: mut<Frame>): ExpressionId {
@@ -65,7 +75,9 @@ export function join(frame: mut<Frame>, source: Source, operation: Join): Expres
 // A non-text part has the same spelling here as in an ordinary join.
 function suffix(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
     const type = typeOf(source, value);
-    if (type === null || source.program.types.kind(type).same(kindString)) {return seen(frame, source, value);}
+    if (type === null || source.program.types.kind(type).same(kindString)) {
+        return seen(frame, source, value);
+    }
     const shown = part(frame, source, value);
     const callee = constructorOfString(frame);
     return invoke1(frame.link.tree, callee, shown);
@@ -82,8 +94,12 @@ export function append(frame: mut<Frame>, source: Source, place: PlaceId, operat
         const text = suffix(frame, source, value);
         const input = variableOf(frame, text);
         const same = input !== null && base !== null && input.same(base);
-        if (!same && (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text)))) {parts.append(text);}
-        else {
+        if (
+            !same &&
+            (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text)))
+        ) {
+            parts.append(text);
+        } else {
             const type = frame.link.plain(intrinsicString);
             parts.append(frame.keep(text, type));
         }

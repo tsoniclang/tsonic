@@ -9,7 +9,9 @@ import { moduleSource } from "../support/project.mjs";
 // Same roles as common:threads. Keep the writer test independent of package staging.
 function workers() {
     const cwd = processApplication();
-    writeFileSync(join(cwd, "src/worker.ts"), `import { once } from "lang:ownership";
+    writeFileSync(
+        join(cwd, "src/worker.ts"),
+        `import { once } from "lang:ownership";
 import { Send } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
 import { attr, native } from "lang:attributes";
@@ -21,7 +23,8 @@ export declare class Thread<T extends Send> implements Unsafe<Send> {
 }
 attr(native({runtime:"thread.spawn", thread:"any", requires:"nothing", fails:true, reenters:false, types:[{takes:"any"}]}),
     {job: native({keeps:true, calls:["during","later","foreign"], accepts:"native"})});
-export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`);
+export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`,
+    );
     return cwd;
 }
 
@@ -78,12 +81,15 @@ export async function main(): Task<void> {
 test("consuming calls and both worker roles transfer one outcome", () => {
     const cwd = workers();
     writeFileSync(join(cwd, "src/main.ts"), source);
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
     assert.match(code, /Dedicated<int, .*?>\.Start\(/);
     assert.match(code, /\.Queue\);/);
     assert.match(code, /int seed\(\)/);
     assert.doesNotMatch(code, /Job<int, [^\n]+> seed\(/);
-    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"],
-        {cwd, timeout: 60000, stdio: "inherit"});
+    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"], {
+        cwd,
+        timeout: 60000,
+        stdio: "inherit",
+    });
 });

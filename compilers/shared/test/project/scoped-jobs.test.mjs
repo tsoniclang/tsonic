@@ -38,7 +38,10 @@ function see(x:Cell):void { const n=x.n; }
 function write(x:mut<Cell>):void { x.n=1; }`;
 const local = state.replace("class Cell", "class Cell implements ThreadBound");
 
-for (const [name, use, permission] of [["read", "see(x)", "Sync"], ["write", "write(x)", "Send"]]) {
+for (const [name, use, permission] of [
+    ["read", "see(x)", "Sync"],
+    ["write", "write(x)", "Send"],
+]) {
     test(`scoped ${name} requires ${permission} on the referent`, () => {
         const call = `export function run():void {
             let x=new Cell();
@@ -138,7 +141,7 @@ test("jobs keep the split proof through join", () => {
 
 for (const [name, body] of [
     ["a conditional launch", "if(flag){s.spawn(()=>{add(a,1);});}"],
-    ["a catch path after handoff", "try {s.spawn(()=>{add(a,1);});throw new Error('stop');} catch(e){add(b,2);}"]
+    ["a catch path after handoff", "try {s.spawn(()=>{add(a,1);});throw new Error('stop');} catch(e){add(b,2);}"],
 ]) {
     test(`jobs keep loan obligations on ${name}`, () => {
         const source = split.replace("s.spawn(()=>{add(a,1);});", body);
@@ -148,8 +151,10 @@ for (const [name, body] of [
 }
 
 test("a loop cannot reuse a loan before join", () => {
-    const each = split.replace("scope(s=>{s.spawn(()=>{add(a,1);});add(b,2);});",
-        "while(flag){scope(s=>{s.spawn(()=>{add(a,1);});});}");
+    const each = split.replace(
+        "scope(s=>{s.spawn(()=>{add(a,1);});add(b,2);});",
+        "while(flag){scope(s=>{s.spawn(()=>{add(a,1);});});}",
+    );
     check(each);
     check(split.replace("s.spawn(()=>{add(a,1);});", "while(flag){s.spawn(()=>{add(a,1);});}"), "LOAN02");
 });

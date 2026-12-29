@@ -12,7 +12,9 @@ function number(region: Region, start: StartId): uint32 {
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const item = rowAt(region.cases, i);
         for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-            if (item.starts.at(j).same(start)) {return item.number;}
+            if (item.starts.at(j).same(start)) {
+                return item.number;
+            }
         }
     }
     throw new Error("Missing protected start");
@@ -22,10 +24,16 @@ export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>, i
     const exits = plan.code.exits(start);
     for (let i: uint32 = 0; i < exits.count; i += 1) {
         const exit = plan.code.exit(plan.code.at(exits, i));
-        if (inside !== null && inside.same(exit.scope)) {continue;}
-        if (!routine.selectors.has(exit.scope.position)) {continue;}
+        if (inside !== null && inside.same(exit.scope)) {
+            continue;
+        }
+        if (!routine.selectors.has(exit.scope.position)) {
+            continue;
+        }
         const region: borrow<Region | null> = plan.projection.region(exit.scope);
-        if (region === null) {continue;}
+        if (region === null) {
+            continue;
+        }
         const selected = number(region, start);
         routine.selectedCases.add(`${exit.scope.position}/${selected}`);
         routine.add(new SelectCase(exit.scope.position, selected, false));

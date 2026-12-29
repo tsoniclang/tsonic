@@ -7,7 +7,9 @@ function parsed(text: string, nodes = 0xffffffff, diagnostics = 0xffffffff) {
     const unit = unitOf(text);
     const reports = reportsFor(unit, nodes, diagnostics);
     const parsedFile = parseModule(unit, reports);
-    if (parsedFile === null) {assert.fail("expected syntax");}
+    if (parsedFile === null) {
+        assert.fail("expected syntax");
+    }
     const syntax = syntaxFor(parsedFile);
     return { reports, syntax };
 }
@@ -34,7 +36,13 @@ function sameSite(site: { readonly start: number; readonly end: number } | undef
     assert.deepEqual([site?.start, site?.end], [start, end]);
 }
 
-function single(text: string, code: string, start: number, end: number, { nodes = 0xffffffff, diagnostics = 0xffffffff } = {}) {
+function single(
+    text: string,
+    code: string,
+    start: number,
+    end: number,
+    { nodes = 0xffffffff, diagnostics = 0xffffffff } = {},
+) {
     const { reports, syntax } = parsed(text, nodes, diagnostics);
     const diagnostic = only(reports, syntax);
     assert.equal(diagnostic?.code, code);
@@ -45,7 +53,10 @@ function single(text: string, code: string, start: number, end: number, { nodes 
 
 test("reports malformed signature delimiters", () => {
     const { diagnostic: colon } = single("//😃\r\n" + "export function main(: void {}", "SYN03", 27, 28);
-    assert.deepEqual([colon?.expected, colon?.actual, colon?.site.line, colon?.site.column], ["RParen", "Colon", 1, 21]);
+    assert.deepEqual(
+        [colon?.expected, colon?.actual, colon?.site.line, colon?.site.column],
+        ["RParen", "Colon", 1, 21],
+    );
     const { diagnostic: semicolon } = single("export function main(): void;", "SYN04", 28, 29);
     assert.equal(semicolon?.related.length, 1);
     sameSite(semicolon?.related[0], 16, 20);
@@ -186,7 +197,9 @@ test("interface requirements stop at the result, not a fabricated method body", 
     sameSpan(syntax.span(reset), text.indexOf("reset"), text.lastIndexOf("}"));
     const count = syntax.count();
     assert.equal(parsed(text, count).syntax.count(), count);
-    for (let nodes = 0; nodes < count; nodes += 1) {assert.equal(refused(text, nodes).stopped(), true);}
+    for (let nodes = 0; nodes < count; nodes += 1) {
+        assert.equal(refused(text, nodes).stopped(), true);
+    }
 });
 
 test("a malformed requirement cannot swallow the next module declaration", () => {

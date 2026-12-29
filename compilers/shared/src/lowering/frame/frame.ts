@@ -9,7 +9,14 @@ import { Builder } from "../../core/bodies/builder.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
-import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
+import type {
+    ClosureId,
+    ClosureKey,
+    DeliveryId,
+    ExternalId,
+    InstanceId,
+    ModuleConstantId,
+} from "../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Origin, type OriginRole, roleOmitted, roleWritten } from "../../core/storage/origin.js";
@@ -17,7 +24,16 @@ import type { Step } from "../../core/storage/place.js";
 import { Slot, type SlotId, SlotName } from "../../core/storage/slot.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, is, type ImplicitlyCopyable, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    Error,
+    is,
+    type ImplicitlyCopyable,
+    move,
+    type borrow,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { RegionId } from "../../flow/regions.js";
 import type { Span } from "../../source/span.js";
@@ -40,19 +56,27 @@ export class Numbers {
         this.operand = operand;
     }
 
-    add(this: mut<Numbers>, arrow: NodeId, position: uint32): void { this.positions.insert(arrow.position, 0, position); }
+    add(this: mut<Numbers>, arrow: NodeId, position: uint32): void {
+        this.positions.insert(arrow.position, 0, position);
+    }
 
     // A private operand can call a free local whose arrow belongs to the surrounding function.
     known(arrow: NodeId): ClosureId | null {
         const position = this.positions.lookup(arrow.position, 0);
-        if (position !== null) {return new Id<ClosureKey>(position);}
-        if (this.operand) {return null;}
+        if (position !== null) {
+            return new Id<ClosureKey>(position);
+        }
+        if (this.operand) {
+            return null;
+        }
         throw new Error("Arrow outside of the group");
     }
 
     at(arrow: NodeId): ClosureId {
         const value = this.known(arrow);
-        if (value === null) {throw new Error("A built closure must belong to its group");}
+        if (value === null) {
+            throw new Error("A built closure must belong to its group");
+        }
         return value;
     }
 }
@@ -151,7 +175,13 @@ export class Frame {
     private naming: ScopeId | null;
     private blocks: List<PendingBlock>;
 
-    constructor(body: TypedBody | BodyResult, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
+    constructor(
+        body: TypedBody | BodyResult,
+        around: Surroundings,
+        targets: Targets,
+        constants: mut<Arena<Constant>>,
+        reports: mut<Reports>,
+    ) {
         this.around = around;
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
@@ -193,13 +223,18 @@ export class Frame {
     // The same projection may be expanded on different arms. Each builds its own core step.
     remember(this: mut<Frame>, element: ExpressionId, step: Id<Step>): void {
         const prior = this.indices.insert(element.position, 0, this.steps.count());
-        if (prior === null) {this.steps.append(step);}
-        else {this.steps.replace(prior, step);}
+        if (prior === null) {
+            this.steps.append(step);
+        } else {
+            this.steps.replace(prior, step);
+        }
     }
 
     index(element: ExpressionId): Id<Step> {
         const at = this.indices.lookup(element.position, 0);
-        if (at === null) {throw new Error("Missing evaluated array index");}
+        if (at === null) {
+            throw new Error("Missing evaluated array index");
+        }
         return this.steps.at(at);
     }
 
@@ -207,25 +242,39 @@ export class Frame {
         return this.reports.admitWork(chargeBodies, 1, this.targets.span(node));
     }
 
-    stopped(): boolean { return this.reports.stopped(); }
+    stopped(): boolean {
+        return this.reports.stopped();
+    }
 
-    scope(): ScopeId { return rowAt(this.blocks, rowCount(this.blocks) - 1).scope; }
-    openFinalizer(this: mut<Frame>): void { this.results.append(0); }
-    closeFinalizer(this: mut<Frame>): void { this.results.pop(); }
+    scope(): ScopeId {
+        return rowAt(this.blocks, rowCount(this.blocks) - 1).scope;
+    }
+    openFinalizer(this: mut<Frame>): void {
+        this.results.append(0);
+    }
+    closeFinalizer(this: mut<Frame>): void {
+        this.results.pop();
+    }
 
     // The slot for the value of a return that stands here.
     returning(this: mut<Frame>): SlotId | null {
         const result = this.result;
-        if (result === null || this.object !== null) {return this.object;}
+        if (result === null || this.object !== null) {
+            return this.object;
+        }
         const last = this.results.count() - 1;
         const known = this.results.at(last);
-        if (known !== 0) {return new Id<Slot>(known - 1);}
+        if (known !== 0) {
+            return new Id<Slot>(known - 1);
+        }
         const slot = this.builder.result(result.type, result.content);
         this.results.replace(last, slot.position + 1);
         return slot;
     }
 
-    loop(): LoopId | null { return rowAt(this.blocks, rowCount(this.blocks) - 1).loop; }
+    loop(): LoopId | null {
+        return rowAt(this.blocks, rowCount(this.blocks) - 1).loop;
+    }
 
     // The loop around this number of loops.
     loopBehind(passed: uint32): LoopId {
@@ -233,9 +282,15 @@ export class Frame {
         let left = passed;
         for (let i = rowCount(this.blocks); i > 0; i -= 1) {
             const loop = rowAt(this.blocks, i - 1).loop;
-            if (loop === null) {break;}
-            if (inner !== null && inner.same(loop)) {continue;}
-            if (left === 0) {return loop;}
+            if (loop === null) {
+                break;
+            }
+            if (inner !== null && inner.same(loop)) {
+                continue;
+            }
+            if (left === 0) {
+                return loop;
+            }
             inner = loop;
             left -= 1;
         }
@@ -243,23 +298,31 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
-        if (id.position < this.locals.count()) {throw new Error("Unexpected order of local declarations");}
+        if (id.position < this.locals.count()) {
+            throw new Error("Unexpected order of local declarations");
+        }
         const inner = this.scope();
         const scope = this.naming ?? inner;
-        const slot = local.name === null ? this.builder.loan(local.type, local.content, inner)
-            : this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable);
+        const slot =
+            local.name === null
+                ? this.builder.loan(local.type, local.content, inner)
+                : this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable);
         this.locals.extend(id.position);
         this.locals.append(slot.position + 1);
     }
 
     slot(local: LocalId): SlotId {
         const entry = this.locals.at(local.position);
-        if (entry === 0) {throw new Error("Expected a local of this body with a slot");}
+        if (entry === 0) {
+            throw new Error("Expected a local of this body with a slot");
+        }
         return new Id<Slot>(entry - 1);
     }
 
     // From here on the name means this slot, and not the input.
-    replace(this: mut<Frame>, input: LocalId, slot: SlotId): void { this.locals.replace(input.position, slot.position + 1); }
+    replace(this: mut<Frame>, input: LocalId, slot: SlotId): void {
+        this.locals.replace(input.position, slot.position + 1);
+    }
 
     // The names of the pattern belong to the scope that is open now. Everything else ends with the pattern.
     beginPattern(this: mut<Frame>): void {
@@ -273,15 +336,21 @@ export class Frame {
         this.endExpression(origin);
     }
 
-    encloses(): boolean { return this.captures.count() !== 0; }
+    encloses(): boolean {
+        return this.captures.count() !== 0;
+    }
 
     captured(region: RegionId): SlotId | null {
         const slot = this.captures.lookup(region.position, 0);
         return slot === null ? null : new Id<Slot>(slot);
     }
 
-    closure(arrow: NodeId): ClosureId { return this.around.numbers.at(arrow); }
-    knownClosure(arrow: NodeId): ClosureId | null { return this.around.numbers.known(arrow); }
+    closure(arrow: NodeId): ClosureId {
+        return this.around.numbers.at(arrow);
+    }
+    knownClosure(arrow: NodeId): ClosureId | null {
+        return this.around.numbers.known(arrow);
+    }
 
     beginExpression(this: mut<Frame>): void {
         const scope = this.builder.scope();
@@ -321,7 +390,9 @@ export class Frame {
     }
 
     finish(this: owned<Frame>): Body {
-        if (rowCount(this.blocks) !== 1) {throw new Error("Unfinished control blocks");}
+        if (rowCount(this.blocks) !== 1) {
+            throw new Error("Unfinished control blocks");
+        }
         const root = this.end();
         const empty = new Builder();
         const builder = move(this.builder);

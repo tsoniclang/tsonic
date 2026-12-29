@@ -31,8 +31,12 @@ export function plane(groupsX: uint32, groupsY: uint32, threadsX: uint32, thread
 }
 
 export function space(
-    groupsX: uint32, groupsY: uint32, groupsZ: uint32,
-    threadsX: uint32, threadsY: uint32, threadsZ: uint32
+    groupsX: uint32,
+    groupsY: uint32,
+    groupsZ: uint32,
+    threadsX: uint32,
+    threadsY: uint32,
+    threadsZ: uint32,
 ): Grid {
     return new Grid(new Triple(groupsX, groupsY, groupsZ), new Triple(threadsX, threadsY, threadsZ));
 }

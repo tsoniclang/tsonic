@@ -15,15 +15,23 @@ test("the output of every shared case gives the results of its calls", async con
     const cases = await calledCases();
     const warnings = new Map([
         ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:22: warning: Try double"]],
-        ["modules/attributes/places:members-and-constructor", [
-            "app/entry.mojo:14:14: warning: Use Counter",
-            "app/entry.mojo:14:20: warning: Use Counter",
-            "app/entry.mojo:14:23: warning: use create",
-            "app/entry.mojo:15:22: warning: read",
-            "app/entry.mojo:21:15: warning: Use Counter",
-        ]],
+        [
+            "modules/attributes/places:members-and-constructor",
+            [
+                "app/entry.mojo:14:14: warning: Use Counter",
+                "app/entry.mojo:14:20: warning: Use Counter",
+                "app/entry.mojo:14:23: warning: use create",
+                "app/entry.mojo:15:22: warning: read",
+                "app/entry.mojo:21:15: warning: Use Counter",
+            ],
+        ],
     ]);
-    for (const name of warnings.keys()) {assert.ok(cases.some(row => row.name === name), name);}
+    for (const name of warnings.keys()) {
+        assert.ok(
+            cases.some(row => row.name === name),
+            name,
+        );
+    }
     const { ran, wrong } = await runCalls(compiler(), cases, { runAll: rows => runAll(rows, warnings) });
     context.diagnostic(ran + " cases ran");
     assert.equal(wrong.length, 0, wrong.map(text => JSON.stringify(text) + ",").join("\n"));
@@ -41,7 +49,7 @@ test("tasks and sequences end with their owners on Mojo", async context => {
 });
 
 test("a completed task continues in the same turn in each release context", async () => {
-    const cases = immediate([...await calledCases(), ...await localCases()]);
+    const cases = immediate([...(await calledCases()), ...(await localCases())]);
     const { ran, wrong } = await runCalls(compiler(), cases, { runAll });
     assert.deepEqual(wrong, []);
     assert.equal(ran, 9);
@@ -49,19 +57,38 @@ test("a completed task continues in the same turn in each release context", asyn
 
 // Builds the outputs of all rows { name, projects }, and gives for each failure a line of text.
 function refusals(rows) {
-    const outputs = rows.flatMap(({ name, projects }) => projects.map(({ files, manifest }) => ({ name, files, exports: manifest.exports })));
-    return { count: outputs.length, wrong: [...refusedByMojo(outputs)].map(([position, text]) => outputs[position].name + ": " + text) };
+    const outputs = rows.flatMap(({ name, projects }) =>
+        projects.map(({ files, manifest }) => ({ name, files, exports: manifest.exports })),
+    );
+    return {
+        count: outputs.length,
+        wrong: [...refusedByMojo(outputs)].map(([position, text]) => outputs[position].name + ": " + text),
+    };
 }
 
 test("every accepted case with an entry has an output, and Mojo accepts those that nobody calls", async context => {
-    const wrong = [], rows = [], counts = { emitted: 0, "without an entry": 0, "with links that stand in": 0 };
+    const wrong = [],
+        rows = [],
+        counts = { emitted: 0, "without an entry": 0, "with links that stand in": 0 };
     for await (const { name, projects, hold, linked, failed } of emittedCases()) {
-        if (failed !== undefined) { wrong.push(name + ": " + failed); continue; }
+        if (failed !== undefined) {
+            wrong.push(name + ": " + failed);
+            continue;
+        }
         counts[projects.length === 0 ? "without an entry" : linked ? "with links that stand in" : "emitted"] += 1;
-        if (!linked && hold.length > 0) {rows.push({ name, projects: hold });}
+        if (!linked && hold.length > 0) {
+            rows.push({ name, projects: hold });
+        }
     }
     const built = refusals(rows);
-    context.diagnostic(Object.entries(counts).map(([name, count]) => count + " " + name).join(", ") + ", " + built.count + " selections with uncalled entries built");
+    context.diagnostic(
+        Object.entries(counts)
+            .map(([name, count]) => count + " " + name)
+            .join(", ") +
+            ", " +
+            built.count +
+            " selections with uncalled entries built",
+    );
     assert.equal([...wrong, ...built.wrong].length, 0, [...wrong, ...built.wrong].join("\n"));
     assert.ok(built.count > 0);
 });
@@ -70,14 +97,27 @@ test("the native build covers a partly called library and an identical name on a
     const first = { instance: "first", module: "common", logical: "entry.ts", path: "src/entry.ts" };
     const text = "export function main(): int32 { return 1; }";
     const { hold } = projectsOf({
-        modules: [{ ...first, text }, { ...first, instance: "second", text }],
-        roots: [["first", "common"], ["second", "common"]], library: true,
-        accepted: ["main", "main"], calls: [{ call: "main", gives: 1 }],
+        modules: [
+            { ...first, text },
+            { ...first, instance: "second", text },
+        ],
+        roots: [
+            ["first", "common"],
+            ["second", "common"],
+        ],
+        library: true,
+        accepted: ["main", "main"],
+        calls: [{ call: "main", gives: 1 }],
     });
-    assert.deepEqual(hold.map(project => project.manifest.exports[0].module), ["tsonic_program.second.common"]);
+    assert.deepEqual(
+        hold.map(project => project.manifest.exports[0].module),
+        ["tsonic_program.second.common"],
+    );
     const mixed = projectsOf({
-        source: text + "\nexport function other(): int32 { return 2; }", library: true,
-        accepted: ["main", "other"], calls: [{ call: "main", gives: 1 }],
+        source: text + "\nexport function other(): int32 { return 2; }",
+        library: true,
+        accepted: ["main", "other"],
+        calls: [{ call: "main", gives: 1 }],
     });
     assert.deepEqual(mixed.hold, mixed.projects);
 });
@@ -87,13 +127,19 @@ test("shared refuses every excluded signature at the slice that needs an owner",
     for (const { name, source, expected } of refusedSignatures) {
         const { refused } = signatureOutcome(source);
         assert.ok(expected.length > 0, name);
-        assert.deepEqual(refused?.map(({ code, module, start, end }) => ({ code, module, start, end })), expected, name);
+        assert.deepEqual(
+            refused?.map(({ code, module, start, end }) => ({ code, module, start, end })),
+            expected,
+            name,
+        );
     }
     context.diagnostic(refusedSignatures.length + " signatures refused");
 });
 
 test("Mojo accepts each kind of type in each place of a signature", context => {
-    const { count, wrong } = refusals(signatures.map(({ name, source }) => ({ name, ...projectsOf({ source, library: true }) })));
+    const { count, wrong } = refusals(
+        signatures.map(({ name, source }) => ({ name, ...projectsOf({ source, library: true }) })),
+    );
     context.diagnostic(count + " libraries built");
     assert.equal(wrong.length, 0, wrong.join("\n"));
 });
@@ -144,8 +190,11 @@ for (const [kind, fixture] of [["sequence"], ["task", tasks]]) {
 
     test(`long chains and random trees are released in order (${kind})`, async context => {
         const { chains, compareChains, compareTrees } = await load("generated/chains.mjs");
-        const full = process.env.TSONIC_FULL === "1", engine = compiler();
-        const sample = chains.filter(({ name, outside }) => name === "next" || (outside && ["shared", "cell", "view", "call"].includes(name)));
+        const full = process.env.TSONIC_FULL === "1",
+            engine = compiler();
+        const sample = chains.filter(
+            ({ name, outside }) => name === "next" || (outside && ["shared", "cell", "view", "call"].includes(name)),
+        );
         context.diagnostic(JSON.stringify(await compareChains(engine, full ? chains : sample, { runAll }, fixture)));
         context.diagnostic(JSON.stringify(await compareTrees(engine, full ? 24 : 2, { runAll }, fixture)));
     });
@@ -159,19 +208,22 @@ test("choices of constants survive another call and a wait", async context => {
 test("two early returns sharing a producer end execute its visible tail once", async () => {
     const source = [
         'import { record, notes } from "./boundary";',
-        'class Owner { @drop end(this: mut<Owner>): void { record(3); } }',
-        'function* numbers(): Sequence<int32> { try { yield 1; } finally { record(2); } }',
-        'function read(first: boolean): void {',
-        '    const owner = new Owner();',
-        '    for (const n of numbers()) {',
-        '        if (first) { record(n); return; }',
-        '        record(4); return;',
-        '    }',
-        '}',
-        'export function run(): int32[] { read(true); read(false); return notes(); }',
+        "class Owner { @drop end(this: mut<Owner>): void { record(3); } }",
+        "function* numbers(): Sequence<int32> { try { yield 1; } finally { record(2); } }",
+        "function read(first: boolean): void {",
+        "    const owner = new Owner();",
+        "    for (const n of numbers()) {",
+        "        if (first) { record(n); return; }",
+        "        record(4); return;",
+        "    }",
+        "}",
+        "export function run(): int32[] { read(true); read(false); return notes(); }",
     ];
     const calls = [{ call: "run", gives: [1, 2, 3, 4, 2, 3] }];
-    const row = { name: "shared producer end", content: { source, calls, boundary: true, library: true, accepted: true } };
+    const row = {
+        name: "shared producer end",
+        content: { source, calls, boundary: true, library: true, accepted: true },
+    };
     const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
@@ -180,10 +232,10 @@ test("two early returns sharing a producer end execute its visible tail once", a
 test("awaiting a completed task continues in this turn", async () => {
     const source = [
         'import { record, notes } from "./boundary";',
-        'async function step(): Task<int32> { return 9; }',
-        'async function body(): Task<void> { try { record(await step()); } finally { record(7); } }',
-        'export function cancel(): void { const pending = body(); record(8); }',
-        'export function events(): int32[] { return notes(); }',
+        "async function step(): Task<int32> { return 9; }",
+        "async function body(): Task<void> { try { record(await step()); } finally { record(7); } }",
+        "export function cancel(): void { const pending = body(); record(8); }",
+        "export function events(): int32[] { return notes(); }",
     ];
     const calls = [{ call: "cancel" }, { call: "events", gives: [9, 7, 8] }];
     const row = { name: "completed task", content: { source, calls, boundary: true, library: true, accepted: true } };
@@ -249,11 +301,15 @@ test("a branch inside nested loops resumes with both counters and the accumulate
     ];
     const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
     const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
-    for (const field of ["total", "outer", "inner"]) {assert.match(text, new RegExp("var " + field + ": Keep\\[Int32\\]"));}
+    for (const field of ["total", "outer", "inner"]) {
+        assert.match(text, new RegExp("var " + field + ": Keep\\[Int32\\]"));
+    }
     const waits = [...text.matchAll(/if waits\(\w+\.base\.head, (\d+)\):\s+return stepwaits/g)].map(match => match[1]);
     assert.equal(new Set(waits).size, 2);
     assert.equal(waits.length, 2);
-    for (const point of waits) {assert.match(text, new RegExp("resume == " + point + "\\b"));}
+    for (const point of waits) {
+        assert.match(text, new RegExp("resume == " + point + "\\b"));
+    }
     const calls = [{ call: "run", gives: 42 }];
     const row = { name: "nested loops", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
     const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
@@ -287,7 +343,10 @@ test("a spare element keeps the address computed before the next argument", asyn
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
     // The index and the address it selects must both be ready before shift mutates j.
-    assert.match(text, /var (\w+): UInt32 = index\(\w+\)\s+var (\w+): [^\n]*checkedelement\(viewlist\(xs\), \1,[^\n]*\s+ref (\w+) = \2\[\]\s+.*read.*\(\3, shift\(j\)\)/);
+    assert.match(
+        text,
+        /var (\w+): UInt32 = index\(\w+\)\s+var (\w+): [^\n]*checkedelement\(viewlist\(xs\), \1,[^\n]*\s+ref (\w+) = \2\[\]\s+.*read.*\(\3, shift\(j\)\)/,
+    );
     assert.doesNotMatch(text, /var \w+: String =/);
     const calls = [{ call: "run", with: [["a", "long"], 0], gives: 2 }];
     const row = { name: "saved selector", content: { source, calls, library: true, accepted: ["run"] } };
@@ -310,7 +369,10 @@ test("a handler can move its error into a waiting call before suspension", async
     const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
     const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
     assert.match(text, /var \w+: Keep\[Failure\] = Keep\[Failure\]\(\)/);
-    const calls = [{ call: "run", with: [false], gives: "caught" }, { call: "run", with: [true], gives: "other" }];
+    const calls = [
+        { call: "run", with: [false], gives: "caught" },
+        { call: "run", with: [true], gives: "other" },
+    ];
     const row = { name: "error before wait", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
     const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
     assert.deepEqual(wrong, []);
@@ -327,7 +389,10 @@ test("consecutive short-circuit waits share each condition with its following br
         "    return 3;",
         "}",
     ];
-    const calls = [{ call: "run", with: [true], gives: 1 }, { call: "run", with: [false], gives: 3 }];
+    const calls = [
+        { call: "run", with: [true], gives: 1 },
+        { call: "run", with: [false], gives: 3 },
+    ];
     const row = { name: "two conditions", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
     const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
     assert.deepEqual(wrong, []);

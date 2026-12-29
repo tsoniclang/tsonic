@@ -42,13 +42,17 @@ export class ScalarConstant implements ImplicitlyCopyable {
 export class TextConstant implements ImplicitlyCopyable {
     readonly value: string;
 
-    constructor(value: string) { this.value = value; }
+    constructor(value: string) {
+        this.value = value;
+    }
 }
 
 export class AbsentConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 // An object by the positions of its fields, an array by its elements, or the payload of a union.
@@ -94,20 +98,44 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = TypeKeyConstant | StaticConstant | OpenNumber | ScalarConstant | TextConstant | AbsentConstant
-    | AggregateConstant | FilledConstant | CallableConstant;
+export type Constant =
+    | TypeKeyConstant
+    | StaticConstant
+    | OpenNumber
+    | ScalarConstant
+    | TextConstant
+    | AbsentConstant
+    | AggregateConstant
+    | FilledConstant
+    | CallableConstant;
 export type ConstantId = Id<Constant>;
 
 // Only text has an implicit type. Numeric literals carry the type chosen
 // at this use, including after the substitution of an application.
 export function storedType(row: Constant): TypeId | null {
-    if (is<TextConstant>(row)) {return null;}
-    if (is<TypeKeyConstant>(row)) {return row.type;}
-    if (is<StaticConstant>(row)) {return row.type;}
-    if (is<ScalarConstant>(row)) {return row.type;}
-    if (is<AbsentConstant>(row)) {return row.type;}
-    if (is<AggregateConstant>(row)) {return row.type;}
-    if (is<FilledConstant>(row)) {return row.type;}
-    if (is<CallableConstant>(row)) {return row.type;}
+    if (is<TextConstant>(row)) {
+        return null;
+    }
+    if (is<TypeKeyConstant>(row)) {
+        return row.type;
+    }
+    if (is<StaticConstant>(row)) {
+        return row.type;
+    }
+    if (is<ScalarConstant>(row)) {
+        return row.type;
+    }
+    if (is<AbsentConstant>(row)) {
+        return row.type;
+    }
+    if (is<AggregateConstant>(row)) {
+        return row.type;
+    }
+    if (is<FilledConstant>(row)) {
+        return row.type;
+    }
+    if (is<CallableConstant>(row)) {
+        return row.type;
+    }
     return row.type;
 }

@@ -1,5 +1,13 @@
-import { actualSource, actualValue, diagnosticCode, expectedSource, expectedValue, productionName,
-    suppliedReason, writtenName } from "../diagnostics/detail.js";
+import {
+    actualSource,
+    actualValue,
+    diagnosticCode,
+    expectedSource,
+    expectedValue,
+    productionName,
+    suppliedReason,
+    writtenName,
+} from "../diagnostics/detail.js";
 import type { Diagnostic, Diagnostics } from "../diagnostics/diagnostics.js";
 import type { Location, TextPlace } from "../diagnostics/location.js";
 import type { LocatedApplication } from "../diagnostics/made.js";

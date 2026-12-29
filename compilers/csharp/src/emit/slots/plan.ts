@@ -65,7 +65,9 @@ export class Plan {
         let kept = createList<Retained>();
         for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
             const step = code.release(new Id<Release>(i));
-            if (step.plain && layout.releasing.has(step.type)) {appendRow<Retained>(kept, step.type);}
+            if (step.plain && layout.releasing.has(step.type)) {
+                appendRow<Retained>(kept, step.type);
+            }
         }
         this.projection = project(program, layout.shapes.selected, routine.method, kept);
     }
@@ -76,10 +78,14 @@ function failedStarts(code: Verified): Map<uint32, StartId> {
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const at = new Id<Start>(i);
         const site = code.start(at).site;
-        if (!is<FailedEnd>(site)) {continue;}
+        if (!is<FailedEnd>(site)) {
+            continue;
+        }
         const outcome = code.action(site.action).failure;
         const answer = code.answer(at);
-        if (is<Possible>(outcome) && is<Possible>(answer) && outcome.route.same(answer.route)) {result.set(site.action.position, at);}
+        if (is<Possible>(outcome) && is<Possible>(answer) && outcome.route.same(answer.route)) {
+            result.set(site.action.position, at);
+        }
     }
     return move(result);
 }
@@ -88,17 +94,27 @@ function failedStarts(code: Verified): Map<uint32, StartId> {
 // pending exception. Handler stores and explicit Error owners stay local.
 function localStorage(program: Program, code: Verified, routine: mut<Routine>): Set<uint32> {
     const error = code.body.error;
-    if (error !== null) {routine.omitted.add(error.position);}
+    if (error !== null) {
+        routine.omitted.add(error.position);
+    }
     let result = new Set<uint32>();
     let stays: Stays | null = null;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id).operation;
-        if (is<Protect>(row) && row.finalizer !== null) {routine.omitted.add(row.finalizer.pending.position);}
+        if (is<Protect>(row) && row.finalizer !== null) {
+            routine.omitted.add(row.finalizer.pending.position);
+        }
         const capture = is<ClosureBuild>(row) && row.captures.count !== 0;
         const object = is<InterfaceBuild>(row) && row.access.owned();
-        if (!capture && !object) {continue;}
-        if (stays === null) {stays = new Stays(code);}
-        if (stays.inside(program, id)) {result.add(id.position);}
+        if (!capture && !object) {
+            continue;
+        }
+        if (stays === null) {
+            stays = new Stays(code);
+        }
+        if (stays.inside(program, id)) {
+            result.add(id.position);
+        }
     }
     return move(result);
 }
@@ -112,7 +128,9 @@ function firstStore(code: Verified, id: OperationId): boolean {
     const starts = code.starts(id);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = code.at(starts, i);
-        if (is<Replace>(code.start(start).site)) {return is<FirstStore>(code.replaced(start));}
+        if (is<Replace>(code.start(start).site)) {
+            return is<FirstStore>(code.replaced(start));
+        }
     }
     return false;
 }
@@ -136,11 +154,18 @@ class Placement {
         this.stores = new Set<uint32>();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
-            if (is<Call>(op) && is<Id<InstanceKey>>(op.target) && row.outcome === null)
-                {this.grants(code, nesting, id, row);}
-            if (is<Compare | Not>(op)) {this.inputs(code, nesting, id, row);}
-            if (is<Choose>(op)) {this.choose(code, nesting, id, row, outline);}
-            if (is<Write>(op) && row.outcome === null) {this.store(code, nesting, id, row);}
+            if (is<Call>(op) && is<Id<InstanceKey>>(op.target) && row.outcome === null) {
+                this.grants(code, nesting, id, row);
+            }
+            if (is<Compare | Not>(op)) {
+                this.inputs(code, nesting, id, row);
+            }
+            if (is<Choose>(op)) {
+                this.choose(code, nesting, id, row, outline);
+            }
+            if (is<Write>(op) && row.outcome === null) {
+                this.store(code, nesting, id, row);
+            }
         }
     }
 
@@ -151,16 +176,28 @@ class Placement {
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
             const input = use.subject;
-            if (!is<Id<Slot>>(input) || row.slots[input.position].optional.isEmpty) {continue;}
-            if (!isTemporary(code.body.slot(input)) || !code.body.slot(input).content.read()) {continue;}
+            if (!is<Id<Slot>>(input) || row.slots[input.position].optional.isEmpty) {
+                continue;
+            }
+            if (!isTemporary(code.body.slot(input)) || !code.body.slot(input).content.read()) {
+                continue;
+            }
             const at = nesting.at(new Site(id, use.order));
-            if (at === null || !at.here || code.fails(at.producer)) {continue;}
+            if (at === null || !at.here || code.fails(at.producer)) {
+                continue;
+            }
             const source = code.body.row(at.producer).operation;
-            if (!is<Borrow>(source) || !source.result.same(input)) {continue;}
+            if (!is<Borrow>(source) || !source.result.same(input)) {
+                continue;
+            }
             const original = wholeBacking(code, use);
-            if (original === null) {continue;}
+            if (original === null) {
+                continue;
+            }
             const owner = wholeSlot(code.body, original);
-            if (owner === null || row.slots[owner.position].optional.isEmpty) {continue;}
+            if (owner === null || row.slots[owner.position].optional.isEmpty) {
+                continue;
+            }
             this.owners.set(input.position, owner.position);
             this.inside.add(at.producer.position);
             row.omitted.add(input.position);
@@ -168,12 +205,18 @@ class Placement {
     }
 
     supply(item: mut<Assign>): void {
-        if (this.owners.count === 0 || !is<Invoke>(item.value)) {return;}
+        if (this.owners.count === 0 || !is<Invoke>(item.value)) {
+            return;
+        }
         for (let i: uint32 = 0; i < item.value.arguments.count; i += 1) {
             const arg: borrow<Operand> = item.value.arguments[i];
-            if (!is<Reference>(arg) || arg.constant) {continue;}
+            if (!is<Reference>(arg) || arg.constant) {
+                continue;
+            }
             const slot = this.owners.get(arg.slot);
-            if (slot === null) {continue;}
+            if (slot === null) {
+                continue;
+            }
             let owner = new Reference(slot);
             owner.lend = true;
             item.value.arguments[i] = move(owner);
@@ -185,42 +228,76 @@ class Placement {
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
             const at = nesting.at(new Site(id, use.order));
-            if (at === null || !at.here || code.fails(at.producer)) {continue;}
+            if (at === null || !at.here || code.fails(at.producer)) {
+                continue;
+            }
             const source = code.body.row(at.producer).operation;
-            if (!is<Copy>(source)) {continue;}
+            if (!is<Copy>(source)) {
+                continue;
+            }
             const slot = whole(code.body, use.subject);
-            if (slot === null || !slot.same(source.result) || !isTemporary(code.body.slot(slot))) {continue;}
-            if (!row.slots[slot.position].type.scalar || !code.body.slot(slot).content.owned()) {continue;}
+            if (slot === null || !slot.same(source.result) || !isTemporary(code.body.slot(slot))) {
+                continue;
+            }
+            if (!row.slots[slot.position].type.scalar || !code.body.slot(slot).content.owned()) {
+                continue;
+            }
             this.inside.add(at.producer.position);
             this.copies.set(slot.position, source.place);
             row.omitted.add(slot.position);
         }
     }
 
-    private choose(this: mut<Placement>, code: Verified, nesting: Nesting, id: OperationId, row: mut<Routine>, outline: Outline): void {
+    private choose(
+        this: mut<Placement>,
+        code: Verified,
+        nesting: Nesting,
+        id: OperationId,
+        row: mut<Routine>,
+        outline: Outline,
+    ): void {
         const at = producer(nesting, id);
-        if (at === null || code.fails(at)) {return;}
+        if (at === null || code.fails(at)) {
+            return;
+        }
         const op = code.body.row(at).operation;
         if (!is<Write>(op)) {
             this.test(code, at, id, row, outline);
             return;
         }
         const slot = wholeSlot(code.body, op.place);
-        if (slot === null || !isTemporary(code.body.slot(slot)) || !row.slots[slot.position].type.scalar) {return;}
+        if (slot === null || !isTemporary(code.body.slot(slot)) || !row.slots[slot.position].type.scalar) {
+            return;
+        }
         this.inside.add(at.position);
         this.stores.add(at.position);
         row.omitted.add(slot.position);
         this.tests.set(id.position, at);
         const from = producer(nesting, at);
-        if (from !== null) {this.test(code, from, id, row, outline);}
+        if (from !== null) {
+            this.test(code, from, id, row, outline);
+        }
     }
 
-    private test(this: mut<Placement>, code: Verified, at: OperationId, id: OperationId, row: mut<Routine>, outline: Outline): void {
+    private test(
+        this: mut<Placement>,
+        code: Verified,
+        at: OperationId,
+        id: OperationId,
+        row: mut<Routine>,
+        outline: Outline,
+    ): void {
         const op = code.body.row(at).operation;
-        if (!is<Compare | Test | Not | Copy>(op) || code.fails(at)) {return;}
+        if (!is<Compare | Test | Not | Copy>(op) || code.fails(at)) {
+            return;
+        }
         const result = op.result;
-        if (!isTemporary(code.body.slot(result)) || !row.slots[result.position].type.scalar) {return;}
-        if (!this.available(code, at, id, outline)) {return;}
+        if (!isTemporary(code.body.slot(result)) || !row.slots[result.position].type.scalar) {
+            return;
+        }
+        if (!this.available(code, at, id, outline)) {
+            return;
+        }
         this.inside.add(at.position);
         this.tests.set(id.position, at);
         row.omitted.add(result.position);
@@ -229,35 +306,57 @@ class Placement {
     // A folded operand still reads its original storage. A plain
     // release may clear that storage before the choice executes.
     private available(code: Verified, at: OperationId, id: OperationId, outline: Outline): boolean {
-        if (outline.spot(at).block === outline.spot(id).block) {return true;}
+        if (outline.spot(at).block === outline.spot(id).block) {
+            return true;
+        }
         const uses = code.uses(at);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
             const slot = base(code.body, use.subject);
-            if (slot === null) {continue;}
+            if (slot === null) {
+                continue;
+            }
             const source = this.copies.get(slot.position);
             const root = source === null ? slot : base(code.body, source);
-            if (root !== null && !outline.within(outline.scope(code.body.slot(root).scope), id)) {return false;}
+            if (root !== null && !outline.within(outline.scope(code.body.slot(root).scope), id)) {
+                return false;
+            }
         }
         return true;
     }
 
     private store(this: mut<Placement>, code: Verified, nesting: Nesting, id: OperationId, row: mut<Routine>): void {
         const op = code.body.row(id).operation;
-        if (!is<Write>(op)) {return;}
+        if (!is<Write>(op)) {
+            return;
+        }
         const source = op.value;
-        if (!is<Id<Slot>>(source)) {return;}
+        if (!is<Id<Slot>>(source)) {
+            return;
+        }
         const destination = wholeSlot(code.body, op.place);
-        if (destination === null) {return;}
+        if (destination === null) {
+            return;
+        }
         const from = code.body.slot(source);
         const into = code.body.slot(destination);
-        if (!isTemporary(from) || !from.content.owned() || !into.content.owned() || !from.type.same(into.type)) {return;}
-        if (!isResult(into) && (!isLocal(into) || !row.slots[destination.position].storage(into.scope.position))) {return;}
-        if (!row.slots[source.position].type.storage() || !firstStore(code, id)) {return;}
+        if (!isTemporary(from) || !from.content.owned() || !into.content.owned() || !from.type.same(into.type)) {
+            return;
+        }
+        if (!isResult(into) && (!isLocal(into) || !row.slots[destination.position].storage(into.scope.position))) {
+            return;
+        }
+        if (!row.slots[source.position].type.storage() || !firstStore(code, id)) {
+            return;
+        }
         const at = producer(nesting, id);
-        if (at === null) {return;}
+        if (at === null) {
+            return;
+        }
         const value = code.body.row(at).operation;
-        if (!is<Call>(value) || value.result === null || !source.same(value.result)) {return;}
+        if (!is<Call>(value) || value.result === null || !source.same(value.result)) {
+            return;
+        }
         this.homes.set(at.position, destination.position);
         this.stores.add(id.position);
         row.omitted.add(source.position);

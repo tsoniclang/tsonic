@@ -3,7 +3,8 @@
 // A pending save gets permission to complete from the listener. No timer race
 // decides the order. A target may also check its own close and handler trace.
 function entry(handled, main) {
-    const subscribe = handled ? `
+    const subscribe = handled
+        ? `
     const signal = gate.clone();
     onUnhandledRejection(move((message: string): void => {
         appendFileSync("trace", "accepted\\n");
@@ -13,7 +14,8 @@ function entry(handled, main) {
     onUncaughtException(move((message: string, code: string): void => {
         appendFileSync("trace", "accepted\\n");
         second.value.ready.store(true);
-    }));` : "";
+    }));`
+        : "";
     return `import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { clone } from "lang:ownership";
@@ -43,7 +45,19 @@ export ${main ? "async " : ""}function main(): ${main ? "Task<void>" : "void"} {
 
 export const shutdown = [
     { name: "accepted-background", source: entry(true, false), code: 0, trace: "saving\nfailed\naccepted\nsaved\n" },
-    { name: "unaccepted-background", source: entry(false, false), code: 1, trace: "saving\nfailed\n", error: "Error: shutdown" },
+    {
+        name: "unaccepted-background",
+        source: entry(false, false),
+        code: 1,
+        trace: "saving\nfailed\n",
+        error: "Error: shutdown",
+    },
     { name: "accepted-main", source: entry(true, true), code: 0, trace: "saving\nfailed\naccepted\nsaved\n" },
-    { name: "unaccepted-main", source: entry(false, true), code: 1, trace: "saving\nfailed\n", error: "Error: shutdown" },
+    {
+        name: "unaccepted-main",
+        source: entry(false, true),
+        code: 1,
+        trace: "saving\nfailed\n",
+        error: "Error: shutdown",
+    },
 ];

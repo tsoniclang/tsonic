@@ -44,18 +44,24 @@ test("a vector extends with zeros up to its limit and preserves ordinals across 
     const vector = new Uint32Vector(65_537);
     vector.extend(3);
     assert.equal(vector.count(), 3);
-    for (const row of [0, 1, 2]) {assert.equal(vector.at(row), 0);}
+    for (const row of [0, 1, 2]) {
+        assert.equal(vector.at(row), 0);
+    }
     assert.throws(() => vector.at(3), RangeError);
     vector.extend(2);
     assert.equal(vector.count(), 3);
     vector.clear();
-    for (let row = 0; row < 65_537; row += 1) {vector.append(maximum - row);}
+    for (let row = 0; row < 65_537; row += 1) {
+        vector.append(maximum - row);
+    }
     vector.extend(65_537);
     assert.throws(() => vector.extend(65_538), RangeError);
     assert.throws(() => vector.append(0), RangeError);
     assert.throws(() => vector.at(65_537), RangeError);
     assert.equal(vector.count(), 65_537);
-    for (const row of [0, 32_768, 65_536]) {assert.equal(vector.at(row), maximum - row);}
+    for (const row of [0, 32_768, 65_536]) {
+        assert.equal(vector.at(row), maximum - row);
+    }
 });
 
 test("name lookup uses exact keys, with stable ordinal zero and repeat hits even when full", () => {

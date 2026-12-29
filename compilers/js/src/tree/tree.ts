@@ -64,25 +64,39 @@ export class Tree {
     // The number of a mark. The same mark twice in a row has one number.
     mark(this: mut<Tree>, mark: Mark): uint32 {
         const count = this.marks.count();
-        if (count === 0 || !this.marks.at(new Id<Mark>(count - 1)).same(mark)) {this.marks.add(mark);}
+        if (count === 0 || !this.marks.at(new Id<Mark>(count - 1)).same(mark)) {
+            this.marks.add(mark);
+        }
         return this.marks.count();
     }
 
     // What is added from now on has the mark with this number.
     from(this: mut<Tree>, number: uint32): void {
-        if (number === this.current) {return;}
+        if (number === this.current) {
+            return;
+        }
         this.ofExpressions.fill(this.expressions.count(), this.current);
         this.ofStatements.fill(this.statements.count(), this.current);
         this.current = number;
     }
 
-    markAt(number: uint32): Mark | null { return number === 0 ? null : this.marks.at(new Id<Mark>(number - 1)); }
-    ofExpression(id: Id<Expression>): uint32 { return this.ofExpressions.at(id.position, this.current); }
-    ofStatement(id: Id<Statement>): uint32 { return this.ofStatements.at(id.position, this.current); }
+    markAt(number: uint32): Mark | null {
+        return number === 0 ? null : this.marks.at(new Id<Mark>(number - 1));
+    }
+    ofExpression(id: Id<Expression>): uint32 {
+        return this.ofExpressions.at(id.position, this.current);
+    }
+    ofStatement(id: Id<Statement>): uint32 {
+        return this.ofStatements.at(id.position, this.current);
+    }
 
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> { return this.statements.add(statement); }
+    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+        return this.statements.add(statement);
+    }
 
-    statementAt(id: Id<Statement>): Statement { return this.statements.at(id); }
+    statementAt(id: Id<Statement>): Statement {
+        return this.statements.at(id);
+    }
 
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);
@@ -93,5 +107,7 @@ export class Tree {
         return this.statements.item(new Run<Statement>(block.first, block.count), position);
     }
 
-    statement(block: Block, position: uint32): Statement { return this.statements.at(this.identity(block, position)); }
+    statement(block: Block, position: uint32): Statement {
+        return this.statements.at(this.identity(block, position));
+    }
 }

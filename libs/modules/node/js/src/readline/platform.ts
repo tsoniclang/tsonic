@@ -4,12 +4,12 @@ export { reportUncaught } from "./platform-host.js";
 export { observeTask } from "../events/transport";
 
 export type EditorOptions = {
-    prompt: string | null,
-    terminal: boolean | null,
-    historySize: uint32 | null,
-    removeHistoryDuplicates: boolean | null,
-    crlfDelay: uint32 | null,
-    tabSize: uint32 | null
+    prompt: string | null;
+    terminal: boolean | null;
+    historySize: uint32 | null;
+    removeHistoryDuplicates: boolean | null;
+    crlfDelay: uint32 | null;
+    tabSize: uint32 | null;
 };
 
 export class Editor implements Copy {
@@ -20,7 +20,9 @@ export class Editor implements Copy {
     }
 
     read(data: owned<uint8[] | null>): string[] {
-        if (data === null) {return this.handle.read();}
+        if (data === null) {
+            return this.handle.read();
+        }
         return this.handle.read(data);
     }
 
@@ -58,7 +60,9 @@ export function createEditor(options: EditorOptions): Editor {
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }
 
@@ -69,6 +73,6 @@ function sendEditorOptions(item: EditorOptions): HostEditorOptions {
         sendUint32OrNull(item.historySize),
         item.removeHistoryDuplicates,
         sendUint32OrNull(item.crlfDelay),
-        sendUint32OrNull(item.tabSize)
+        sendUint32OrNull(item.tabSize),
     );
 }

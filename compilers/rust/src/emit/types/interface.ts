@@ -20,35 +20,53 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
 
-function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null, key: Id<Requirement>): TraitMethod | null {
+function method(
+    tree: mut<Tree>,
+    forms: Forms,
+    signature: CallSignature,
+    id: InstanceId | null,
+    key: Id<Requirement>,
+): TraitMethod | null {
     // Provided functions take the concrete receiver as their first ordinary input.
-    if (signature.inputs.count === 0) {return null;}
+    if (signature.inputs.count === 0) {
+        return null;
+    }
     const receiver = forms.program.input(forms.program.at(signature.inputs, 0));
     const access = receiver.content.owned() ? "owned" : receiver.content.mutable() ? "mut" : "read";
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
         const type = contentType(tree, forms, input.type, input.content, !lendsInput(forms.program, signature, i));
-        if (type === null) {return null;}
+        if (type === null) {
+            return null;
+        }
         inputs.append(tree.types.add(type));
     }
     const plain = forms.layout.plainMethod(forms.program, key);
     const receives = forms.layout.requirementExecutor(key);
     if (receives) {
         const executor = executorReference(tree, forms.layout);
-        if (executor === null) {return null;}
+        if (executor === null) {
+            return null;
+        }
         inputs.append(tree.types.add(executor));
     }
     const result = contentType(tree, forms, signature.result, signature.content, false);
-    if (result === null) {return null;}
+    if (result === null) {
+        return null;
+    }
     const run = tree.types.run(inputs);
-    if (id === null) {return new TraitMethod(null, run, result, access, plain);}
+    if (id === null) {
+        return new TraitMethod(null, run, result, access, plain);
+    }
     const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
     const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
     const body = forms.layout.selection.bodies.instance(id);
     const forwards = bodyExecutor(forms.layout.selection, body);
-    if (forwards && !receives) {return null;}
+    if (forwards && !receives) {
+        return null;
+    }
     const count = forwards ? signature.inputs.count : signature.inputs.count - 1;
     const call = new TraitCall(path, invocationEffect(forms, instance, body), contract, false, count);
     return new TraitMethod(call, run, result, access, plain);
@@ -57,31 +75,50 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
 // Requirements declare the trait. Deliveries supply only concrete implementations.
 export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>): boolean {
     const layout = forms.program.interfaceLayout(id);
-    if (layout === null) {return false;}
+    if (layout === null) {
+        return false;
+    }
     let trusted = false;
     let declarations = new IdList<TraitMethod>();
     for (let j: uint32 = 0; j < layout.requirements.count; j += 1) {
         const key = forms.program.requirementAt(id, j);
         const signature = forms.program.requirement(key).signature;
-        if (forms.program.types.binding(signature.origins).count() !== 0 || forms.layout.carriesLoan(signature.result)) {trusted = true;}
+        if (
+            forms.program.types.binding(signature.origins).count() !== 0 ||
+            forms.layout.carriesLoan(signature.result)
+        ) {
+            trusted = true;
+        }
         for (let p: uint32 = 1; p < signature.inputs.count; p += 1) {
             const input = forms.program.input(forms.program.at(signature.inputs, p));
-            if (forms.layout.carriesLoan(input.type)) {trusted = true;}
+            if (forms.layout.carriesLoan(input.type)) {
+                trusted = true;
+            }
         }
         const item = method(tree, forms, signature, null, key);
-        if (item === null) {return false;}
+        if (item === null) {
+            return false;
+        }
         declarations.append(tree.methods.add(item));
     }
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = plan.group(id) !== null;
-    let declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id)), trusted);
+    let declaration = new Trait(
+        viewName(id),
+        null,
+        declared,
+        new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id)),
+        trusted,
+    );
     declaration.send = forms.program.threadQualified(id, sendable);
     declaration.sync = forms.program.threadQualified(id, shareable);
     let parents = new IdList<string>();
     const views: borrow<PairIndex> = forms.layout.environments.views;
     for (let i: uint32 = 0; i < views.count(); i += 1) {
-        if (views.rightAt(i) !== id.position || views.valueAt(i) === 0) {continue;}
+        if (views.rightAt(i) !== id.position || views.valueAt(i) === 0) {
+            continue;
+        }
         parents.append(tree.parents.add(viewName(new Id<TypeRow>(views.leftAt(i)))));
     }
     declaration.parents = tree.parents.run(parents);
@@ -94,26 +131,44 @@ function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMeth
     const plain = forms.layout.plainMethod(forms.program, key);
     const arity = forms.program.requirement(key).signature.inputs.count;
     const count = forms.layout.requirementExecutor(key) ? arity : arity - 1;
-    if (count > method.inputs.count) {return null;}
-    if (method.plain && !plain) {return null;}
+    if (count > method.inputs.count) {
+        return null;
+    }
+    if (method.plain && !plain) {
+        return null;
+    }
     const path = concat(viewName(source), concat("::call_", decimal(slot)));
     const call = new TraitCall(path, !plain, false, true, count);
     return new TraitMethod(call, method.inputs, method.result, method.receiver, method.plain);
 }
 
-function deliver(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>, declaration: Trait): boolean {
+function deliver(
+    tree: mut<Tree>,
+    forms: Forms,
+    id: TypeId,
+    deliveries: IdList<DeliveryKey>,
+    declaration: Trait,
+): boolean {
     let implemented = new PairIndex();
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = declaration.end.walk;
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.delivery(deliveries.at(i));
         const direct = row.seen.same(id);
-        if (!direct && forms.layout.environments.views.lookup(id.position, row.seen.position) === null) {continue;}
-        if (implemented.insert(row.concrete.position, 0, 1) !== null) {continue;}
+        if (!direct && forms.layout.environments.views.lookup(id.position, row.seen.position) === null) {
+            continue;
+        }
+        if (implemented.insert(row.concrete.position, 0, 1) !== null) {
+            continue;
+        }
         const type = valueType(tree, forms, row.concrete);
-        if (type === null) {return false;}
+        if (type === null) {
+            return false;
+        }
         const slice = forms.program.types.kind(row.concrete).same(kindSlice);
-        if (slice) {tree.items.add(new SliceView(declaration, type));}
+        if (slice) {
+            tree.items.add(new SliceView(declaration, type));
+        }
         let methods = new IdList<TraitMethod>();
         for (let j: uint32 = 0; j < row.functions.count; j += 1) {
             if (!direct) {
@@ -127,14 +182,23 @@ function deliver(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<D
             const key = forms.program.at(row.functions, j);
             const requirement = forms.program.requirementAt(id, j);
             const entry = method(tree, forms, forms.program.instance(key).signature, key, requirement);
-            if (entry === null) {return false;}
+            if (entry === null) {
+                return false;
+            }
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        let end = new TraitEnd(!slice && plan.has(row.concrete), plan.throws(row.concrete), walk,
-            walk && plan.group(row.concrete) !== null, declaration.end.executor);
+        let end = new TraitEnd(
+            !slice && plan.has(row.concrete),
+            plan.throws(row.concrete),
+            walk,
+            walk && plan.group(row.concrete) !== null,
+            declaration.end.executor,
+        );
         end.forwards = forms.layout.releaseExecutor(row.concrete) !== null;
-        if (end.forwards && end.executor === null) {return false;}
+        if (end.forwards && end.executor === null) {
+            return false;
+        }
         tree.items.add(new Trait(viewName(id), type, run, end, declaration.trusted));
     }
     return true;

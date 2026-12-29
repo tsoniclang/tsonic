@@ -1,11 +1,6 @@
 import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
-import {
-    ReadableSource,
-    StreamCompletion,
-    StreamStage,
-    WritableSink
-} from "./contracts";
+import { ReadableSource, StreamCompletion, StreamStage, WritableSink } from "./contracts";
 import { Transform } from "./transform/stage";
 import { valuesOf } from "./values";
 
@@ -25,7 +20,7 @@ export class PassThrough implements ReadableSource, WritableSink, StreamStage, S
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf((this).clone());
+        return valuesOf(this.clone());
     }
 
     write(data: owned<uint8[]>): Task<void> {

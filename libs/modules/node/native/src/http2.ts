@@ -2,20 +2,11 @@ import { EventSubscription } from "./events";
 import { Headers } from "./http/headers";
 import { AddressInfo } from "./net";
 import { ServerHandle, buildServer, connectTask } from "./http2/server";
-import {
-    ClientSessionOptions,
-    ServerOptions,
-    validateServerOptions
-} from "./http2/options";
+import { ClientSessionOptions, ServerOptions, validateServerOptions } from "./http2/options";
 import { ClientHttp2Session, ServerHttp2Session } from "./http2/sessions";
 import { ServerHttp2Stream } from "./http2/streams";
 
-export {
-    Settings,
-    ServerOptions,
-    ClientSessionOptions,
-    ClientSessionRequestOptions
-} from "./http2/options";
+export { Settings, ServerOptions, ClientSessionOptions, ClientSessionRequestOptions } from "./http2/options";
 export { ClientHttp2Session, ServerHttp2Session } from "./http2/sessions";
 export { ClientHttp2Stream, ServerHttp2Stream } from "./http2/streams";
 
@@ -37,7 +28,9 @@ export class Server {
     address(): AddressInfo | null {
         return this.handle.address();
     }
-    closed(): Task<void> { return this.handle.closed(); }
+    closed(): Task<void> {
+        return this.handle.closed();
+    }
 
     close(): Task<void> {
         return this.handle.close();
@@ -46,14 +39,12 @@ export class Server {
         this.handle.setTimeout(milliseconds);
     }
 
-    onSession(
-        handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>
-    ): origins<EventSubscription, handler> {
+    onSession(handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>): origins<EventSubscription, handler> {
         return this.handle.onSession(move(handler));
     }
 
     onStream(
-        handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>
+        handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>,
     ): origins<EventSubscription, handler> {
         return this.handle.onStream(move(handler));
     }
@@ -86,7 +77,7 @@ function serverOf(options: ServerOptions): Server {
 
 export function createServer(
     options: ServerOptions,
-    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>,
 ): Server {
     const server = serverOf(options);
     server.onSession(move(onSession));
@@ -97,9 +88,7 @@ export function createServer(options: ServerOptions): Server {
     return serverOf(options);
 }
 
-export function createServer(
-    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>
-): Server {
+export function createServer(onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>): Server {
     const server = serverOf(new ServerOptions());
     server.onSession(move(onSession));
     return move(server);

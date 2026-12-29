@@ -1,5 +1,11 @@
-export interface LookupAddress { address: string; family: number }
-export interface MxRecord { priority: number; exchange: string }
+export interface LookupAddress {
+    address: string;
+    family: number;
+}
+export interface MxRecord {
+    priority: number;
+    exchange: string;
+}
 export interface NaptrRecord {
     flags: string;
     service: string;
@@ -17,4 +23,9 @@ export interface SoaRecord {
     expire: number;
     minttl: number;
 }
-export interface SrvRecord { name: string; port: number; priority: number; weight: number }
+export interface SrvRecord {
+    name: string;
+    port: number;
+    priority: number;
+    weight: number;
+}

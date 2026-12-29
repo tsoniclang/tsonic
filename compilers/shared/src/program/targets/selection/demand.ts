@@ -12,14 +12,39 @@ import { bodyOfTarget, Call, externalOfTarget, openTarget } from "../../../core/
 import { Background, Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
-import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
-import type { ClosureId, ClosureKey, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
+import {
+    AggregateConstant,
+    CallableConstant,
+    type Constant,
+    type ConstantId,
+    FilledConstant,
+    storedType,
+} from "../../../core/storage/constant.js";
+import type {
+    ClosureId,
+    ClosureKey,
+    DeliveryKey,
+    ExternalId,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+    ModuleConstantId,
+    ModuleConstantKey,
+} from "../../../core/storage/key.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import type { Origin } from "../../../core/storage/origin.js";
 import type { Place } from "../../../core/storage/place.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { Slot } from "../../../core/storage/slot.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
@@ -78,13 +103,27 @@ const kernelFunction = new Role(15, "DeviceCode", false);
 const kernelArrow = new Role(16, "DeviceCode", false);
 
 function positionOf(id: Subject): uint32 {
-    if (is<Id<TypeRow>>(id)) {return id.position;}
-    if (is<Id<InstanceKey>>(id)) {return id.position;}
-    if (is<Id<ClosureKey>>(id)) {return id.position;}
-    if (is<Id<ExternalKey>>(id)) {return id.position;}
-    if (is<Id<DeliveryKey>>(id)) {return id.position;}
-    if (is<Id<ModuleConstantKey>>(id)) {return id.position;}
-    if (is<Id<Constant>>(id)) {return id.position;}
+    if (is<Id<TypeRow>>(id)) {
+        return id.position;
+    }
+    if (is<Id<InstanceKey>>(id)) {
+        return id.position;
+    }
+    if (is<Id<ClosureKey>>(id)) {
+        return id.position;
+    }
+    if (is<Id<ExternalKey>>(id)) {
+        return id.position;
+    }
+    if (is<Id<DeliveryKey>>(id)) {
+        return id.position;
+    }
+    if (is<Id<ModuleConstantKey>>(id)) {
+        return id.position;
+    }
+    if (is<Id<Constant>>(id)) {
+        return id.position;
+    }
     return id.position;
 }
 
@@ -115,11 +154,21 @@ class Index {
         return this.seen.insert(key, positionOf(id), position) ?? position;
     }
 
-    select(this: mut<Index>, body: uint32): void { this.byBody.insert(body, 0, 0); }
-    selected(body: uint32): boolean { return this.byBody.lookup(body, 0) !== null; }
-    host(this: mut<Index>, index: uint32): boolean { return this.hosts.insert(index, 0, 0) === null; }
-    included(index: uint32): boolean { return this.hosts.lookup(index, 0) !== null; }
-    device(this: mut<Index>, index: uint32): boolean { return this.devices.insert(index, 0, 0) === null; }
+    select(this: mut<Index>, body: uint32): void {
+        this.byBody.insert(body, 0, 0);
+    }
+    selected(body: uint32): boolean {
+        return this.byBody.lookup(body, 0) !== null;
+    }
+    host(this: mut<Index>, index: uint32): boolean {
+        return this.hosts.insert(index, 0, 0) === null;
+    }
+    included(index: uint32): boolean {
+        return this.hosts.lookup(index, 0) !== null;
+    }
+    device(this: mut<Index>, index: uint32): boolean {
+        return this.devices.insert(index, 0, 0) === null;
+    }
 }
 
 export class Discovery {
@@ -142,32 +191,47 @@ export class Discovery {
     }
 
     private subject(this: mut<Discovery>, origin: Origin): void {
-        if (this.subjects !== null) {this.subjects.insert(origin.node.position, 0, 0);}
+        if (this.subjects !== null) {
+            this.subjects.insert(origin.node.position, 0, 0);
+        }
     }
 
     attributes(this: mut<Discovery>, program: Program, result: mut<List<uint32>>): void {
-        if (this.subjects !== null) {program.attributes.selected(this.subjects, result);}
+        if (this.subjects !== null) {
+            program.attributes.selected(this.subjects, result);
+        }
     }
 
     private put(this: mut<Discovery>, id: Subject, role: Role, at: UseSite): void {
         const position = this.index.position(id, role, at);
-        if (position === rowCount(this.rows)) {appendRow(this.rows, new Demand(id, role.name, at));}
+        if (position === rowCount(this.rows)) {
+            appendRow(this.rows, new Demand(id, role.name, at));
+        }
     }
 
     private instance(this: mut<Discovery>, context: Context, id: InstanceId, at: UseSite): void {
-        if (context.program.kernels.deviceOnly(id.position)) {return;}
+        if (context.program.kernels.deviceOnly(id.position)) {
+            return;
+        }
         const module = context.program.instance(id).module;
         this.put(id, code, home(at, module));
-        if (!module.same(at.home)) {this.put(id, link, at);}
+        if (!module.same(at.home)) {
+            this.put(id, link, at);
+        }
     }
 
     private required(this: mut<Discovery>, id: ExternalId | null, slot: string, site: UseSite): void {
-        if (id === null) {this.requests.missing(slot, site);}
-        else {this.put(id, host, site);}
+        if (id === null) {
+            this.requests.missing(slot, site);
+        } else {
+            this.put(id, host, site);
+        }
     }
 
     private closure(this: mut<Discovery>, context: Context, id: ClosureId, at: UseSite): void {
-        if (context.program.kernels.deviceOnly(context.bodies.closure(id))) {return;}
+        if (context.program.kernels.deviceOnly(context.bodies.closure(id))) {
+            return;
+        }
         const owner = context.program.closure(id).owner;
         this.put(id, arrow, home(at, context.program.instance(owner).module));
     }
@@ -182,20 +246,31 @@ export class Discovery {
 
     private application(this: mut<Discovery>, context: Context, app: Application, at: UseSite): void {
         const owner = app.owner;
-        if (owner !== null) {this.put(owner, layout, at);}
-        for (let i: uint32 = 0; i < app.actuals.count; i += 1) {this.put(context.program.at(app.actuals, i), layout, at);}
+        if (owner !== null) {
+            this.put(owner, layout, at);
+        }
+        for (let i: uint32 = 0; i < app.actuals.count; i += 1) {
+            this.put(context.program.at(app.actuals, i), layout, at);
+        }
     }
 
     private constant(this: mut<Discovery>, context: Context, id: ConstantId, at: UseSite): void {
         const row = context.program.value(id);
         const type = storedType(row);
-        if (type !== null) {this.put(type, layout, at);}
+        if (type !== null) {
+            this.put(type, layout, at);
+        }
         if (is<CallableConstant>(row)) {
             const target = row.target;
-            if (is<Id<InstanceKey>>(target)) {this.instance(context, target, at);}
-            else {this.put(target, host, at);}
+            if (is<Id<InstanceKey>>(target)) {
+                this.instance(context, target, at);
+            } else {
+                this.put(target, host, at);
+            }
         } else if (is<AggregateConstant>(row)) {
-            for (let i: uint32 = 0; i < row.components.count; i += 1) {this.put(context.program.at(row.components, i), value, at);}
+            for (let i: uint32 = 0; i < row.components.count; i += 1) {
+                this.put(context.program.at(row.components, i), value, at);
+            }
         } else if (is<FilledConstant>(row)) {
             for (let i: uint32 = 0; i < row.changes.count; i += 1) {
                 this.put(context.program.component(context.program.at(row.changes, i)).value, value, at);
@@ -206,23 +281,32 @@ export class Discovery {
     private global(this: mut<Discovery>, context: Context, id: ModuleConstantId, at: UseSite): void {
         const row = context.program.constant(id);
         this.put(id, global, home(at, row.module));
-        if (!row.module.same(at.home)) {this.put(id, symbol, at);}
+        if (!row.module.same(at.home)) {
+            this.put(id, symbol, at);
+        }
         this.put(row.value, value, at);
     }
 
     private operandTypes(this: mut<Discovery>, type: TypeId, view: TypeId | null, at: UseSite): void {
         this.put(type, layout, at);
-        if (view !== null) {this.put(view, layout, at);}
+        if (view !== null) {
+            this.put(view, layout, at);
+        }
     }
 
     private call(this: mut<Discovery>, context: Context, op: Call, at: UseSite): void {
         const called = bodyOfTarget(op.target);
         if (is<Id<InstanceKey>>(called)) {
-            if (!this.jobs.defer(context, called, at)) {this.instance(context, called, at);}
+            if (!this.jobs.defer(context, called, at)) {
+                this.instance(context, called, at);
+            }
+        } else if (called !== null) {
+            this.closure(context, called, at);
         }
-        else if (called !== null) {this.closure(context, called, at);}
         const external = externalOfTarget(op.target);
-        if (external !== null) {this.put(external, host, at);}
+        if (external !== null) {
+            this.put(external, host, at);
+        }
         const target = op.target;
         if (is<MachineTarget>(target)) {
             this.operandTypes(target.type, target.view, at);
@@ -233,34 +317,56 @@ export class Discovery {
                 this.required(driver.claim, "claim", at);
             }
             const clone = cloneOf(action);
-            if (clone !== null) {this.instance(context, clone, at);}
+            if (clone !== null) {
+                this.instance(context, clone, at);
+            }
         }
         const part = releasedElement(context.program.types, op);
-        if (part !== null) {this.put(part, end, at);}
-        if (openTarget(target) !== null) {throw new Error("Open target in a selected body");}
+        if (part !== null) {
+            this.put(part, end, at);
+        }
+        if (openTarget(target) !== null) {
+            throw new Error("Open target in a selected body");
+        }
     }
 
-    private operation(this: mut<Discovery>, context: Context, body: Body, op: Operation, at: UseSite, asyncItems: boolean): void {
-        if (is<Call>(op)) {this.call(context, op, at);}
-        else if (is<Background>(op)) {this.required(context.program.driverRoots.uncaught, "uncaught", at);}
-        else if (is<Write>(op) && this.subjects !== null) {
+    private operation(
+        this: mut<Discovery>,
+        context: Context,
+        body: Body,
+        op: Operation,
+        at: UseSite,
+        asyncItems: boolean,
+    ): void {
+        if (is<Call>(op)) {
+            this.call(context, op, at);
+        } else if (is<Background>(op)) {
+            this.required(context.program.driverRoots.uncaught, "uncaught", at);
+        } else if (is<Write>(op) && this.subjects !== null) {
             const root = body.place(op.place).root;
             const name = is<Id<Slot>>(root) ? body.slot(root).name : null;
-            if (name !== null) {this.subject(name.origin);}
-        }
-        else if (is<InterfaceBuild>(op)) {
+            if (name !== null) {
+                this.subject(name.origin);
+            }
+        } else if (is<InterfaceBuild>(op)) {
             this.put(op.delivery, delivery, at);
-            if (op.access.owned()) {this.put(op.delivery, ownership, at);}
+            if (op.access.owned()) {
+                this.put(op.delivery, ownership, at);
+            }
         } else if (is<ClosureBuild>(op)) {
             this.closure(context, op.body, at);
             for (let i: uint32 = 0; i < op.captures.count; i += 1) {
                 const capture = body.capture(body.at(op.captures, i));
                 const slot = body.slot(capture.value);
-                if (slot.content.owned()) {this.put(slot.type, end, at);}
+                if (slot.content.owned()) {
+                    this.put(slot.type, end, at);
+                }
             }
         } else if (asyncItems && is<Yield>(op)) {
             const item = op.value;
-            if (is<Id<Slot>>(item)) {this.put(body.slot(item).type, end, at);}
+            if (is<Id<Slot>>(item)) {
+                this.put(body.slot(item).type, end, at);
+            }
         }
         this.operands.read(body, op);
         for (let i: uint32 = 0; i < this.operands.values.count(); i += 1) {
@@ -276,17 +382,25 @@ export class Discovery {
     private body(this: mut<Discovery>, context: Context, number: uint32, at: UseSite, onDevice: boolean): void {
         const verified = context.bodies.code(context.program, number);
         const body: borrow<Body> = verified.body;
-        for (let i: uint32 = 0; i < body.slotCount(); i += 1) {this.put(body.slot(new Id<Slot>(i)).type, layout, at);}
-        for (let i: uint32 = 0; i < body.placeCount(); i += 1) {this.put(body.place(new Id<Place>(i)).type, layout, at);}
+        for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+            this.put(body.slot(new Id<Slot>(i)).type, layout, at);
+        }
+        for (let i: uint32 = 0; i < body.placeCount(); i += 1) {
+            this.put(body.place(new Id<Place>(i)).type, layout, at);
+        }
         // A device body needs its storage types. Only the checked launch plan
         // selects its calls, and it contributes no host execution or cleanup.
-        if (onDevice) {return;}
+        if (onDevice) {
+            return;
+        }
         this.index.select(number);
         const form = context.bodies.form(context.program, number);
         const order = written(body, body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
-            if (!verified.reached(id)) {continue;}
+            if (!verified.reached(id)) {
+                continue;
+            }
             const row = body.row(id);
             const use = new UseSite(row.origin, at.home, new Source(row.origin, i), number, id);
             this.subject(row.origin);
@@ -296,10 +410,14 @@ export class Discovery {
             const action = new Id<Action>(i);
             const work = verified.action(action).work;
             const type = endType(body, verified.facts, work);
-            if (type !== null) {this.put(type, end, at);}
+            if (type !== null) {
+                this.put(type, end, at);
+            }
         }
         const result = body.result;
-        if (form.waits && !form.yields && result !== null && result.content.owned()) {this.put(result.type, end, at);}
+        if (form.waits && !form.yields && result !== null && result.content.owned()) {
+            this.put(result.type, end, at);
+        }
     }
 
     private type(this: mut<Discovery>, context: Context, id: TypeId, at: UseSite, ending: boolean): void {
@@ -308,26 +426,38 @@ export class Discovery {
             const plan = context.program.cleanup(id);
             if (is<Cleanup>(plan)) {
                 const hook = plan.hook;
-                if (hook !== null) {this.instance(context, hook, at);}
+                if (hook !== null) {
+                    this.instance(context, hook, at);
+                }
             }
         } else if (this.subjects !== null) {
             const layout = context.program.classLayout(id);
-            if (layout !== null) {this.subject(layout.origin);}
+            if (layout !== null) {
+                this.subject(layout.origin);
+            }
             const contract = context.program.interfaceLayout(id);
-            if (contract !== null) {this.subject(contract.origin);}
+            if (contract !== null) {
+                this.subject(contract.origin);
+            }
         }
         // Storage can end without a language hook. Hidden edges are selected
         // at the corresponding closure or interface construction instead.
         for (let cursor = context.contents.first(id); cursor !== 0; cursor = context.contents.next(cursor)) {
             const edge = context.contents.edge(cursor);
-            if (is<ImplementationPart>(edge.path) || is<CapturePart>(edge.path)) {continue;}
-            if (!ending || edge.owned) {this.put(edge.type, ending ? end : layout, at);}
+            if (is<ImplementationPart>(edge.path) || is<CapturePart>(edge.path)) {
+                continue;
+            }
+            if (!ending || edge.owned) {
+                this.put(edge.type, ending ? end : layout, at);
+            }
         }
     }
 
     private expand(this: mut<Discovery>, context: Context, row: Demand): void {
         const id = row.subject;
-        if (row.reason === "Link") {return;}
+        if (row.reason === "Link") {
+            return;
+        }
         const use = new UseSite(row.origin, row.home, row.source, row.body, row.operation);
         if (is<Id<InstanceKey>>(id)) {
             const origin = context.program.instance(id).origin;
@@ -349,23 +479,27 @@ export class Discovery {
         } else if (is<Id<TypeRow>>(id)) {
             const ending = row.reason === "End";
             this.type(context, id, use, ending);
-        } else if (is<Id<Constant>>(id)) {this.constant(context, id, use);}
-        else if (is<Id<ModuleConstantKey>>(id)) {
+        } else if (is<Id<Constant>>(id)) {
+            this.constant(context, id, use);
+        } else if (is<Id<ModuleConstantKey>>(id)) {
             const constant = context.program.constant(id);
             this.subject(constant.origin);
             this.put(constant.type, layout, use);
             this.put(constant.value, value, use);
         } else if (is<Id<DeliveryKey>>(id)) {
             const built = context.program.delivery(id);
-            if (row.reason === "Owned") {this.put(built.concrete, end, use);}
-            else {
+            if (row.reason === "Owned") {
+                this.put(built.concrete, end, use);
+            } else {
                 this.put(built.seen, layout, use);
                 this.put(built.concrete, layout, use);
                 for (let i: uint32 = 0; i < built.functions.count; i += 1) {
                     this.instance(context, context.program.at(built.functions, i), use);
                 }
             }
-        } else {this.put(context.program.alias(id.position).type, layout, use);}
+        } else {
+            this.put(context.program.alias(id.position).type, layout, use);
+        }
     }
     selected(context: Context, entries: List<Entry>): DemandIndex {
         let index = new DemandIndex(context.program, context.bodies, entries, this.rows);
@@ -374,7 +508,9 @@ export class Discovery {
     }
     admit(this: mut<Discovery>, context: Context, first: uint32): boolean {
         const count = this.jobs.count();
-        if (first === count) {return false;}
+        if (first === count) {
+            return false;
+        }
         const before = rowCount(this.rows);
         for (let i = first; i < count; i += 1) {
             const choice = this.jobs.choice(i);
@@ -386,7 +522,9 @@ export class Discovery {
     }
 
     driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached): boolean {
-        if (rowCount(entries) === 0) {return false;}
+        if (rowCount(entries) === 0) {
+            return false;
+        }
         const first = rowCount(this.rows);
         const entry = rowAt(entries, 0);
         const site = new UseSite(entry.origin, entry.root, new Source(entry.origin, 0), null, null);
@@ -398,8 +536,11 @@ export class Discovery {
         }
         if (executor.any()) {
             const type = context.program.driverRoots.executor;
-            if (type === null) {this.requests.missing("executor", site);}
-            else {this.put(type, layout, site);}
+            if (type === null) {
+                this.requests.missing("executor", site);
+            } else {
+                this.put(type, layout, site);
+            }
             this.expandFrom(context, first);
         }
         return false;
@@ -420,11 +561,15 @@ export class Discovery {
             const at = new UseSite(origin, entry.root, new Source(origin, i), null, null);
             const signature = context.program.instance(entry.instance).signature;
             this.signature(context, signature, at);
-            if (signature.content.owned()) {this.put(signature.result, end, at);}
+            if (signature.content.owned()) {
+                this.put(signature.result, end, at);
+            }
         }
         for (let i: uint32 = 0; i < context.program.aliases(); i += 1) {
             const row = context.program.alias(i);
-            if (selected.lookup(row.root.position, 0) === null) {continue;}
+            if (selected.lookup(row.root.position, 0) === null) {
+                continue;
+            }
             const at = new UseSite(row.origin, row.root, new Source(row.origin, i), null, null);
             this.subject(row.origin);
             this.put(new Id<ExportedAlias>(i), alias, at);
@@ -440,32 +585,58 @@ export class Discovery {
     }
 
     private host(this: mut<Discovery>, selected: mut<SelectedKernels>, i: uint32): void {
-        if (this.index.host(i)) {selected.hosts.append(new Id<KernelInstance>(i));}
+        if (this.index.host(i)) {
+            selected.hosts.append(new Id<KernelInstance>(i));
+        }
     }
 
-    private deviceBody(this: mut<Discovery>, context: Context, launch: KernelLaunch, index: uint32, site: UseSite): void {
+    private deviceBody(
+        this: mut<Discovery>,
+        context: Context,
+        launch: KernelLaunch,
+        index: uint32,
+        site: UseSite,
+    ): void {
         const number = rowAt(context.program.kernels.devices, index).body;
-        if (number < context.program.instances()) {this.put(new Id<InstanceKey>(number), kernelFunction, site);}
-        else {this.put(new Id<ClosureKey>(number - context.program.instances()), kernelArrow, site);}
+        if (number < context.program.instances()) {
+            this.put(new Id<InstanceKey>(number), kernelFunction, site);
+        } else {
+            this.put(new Id<ClosureKey>(number - context.program.instances()), kernelArrow, site);
+        }
         const checked = context.bodies.code(context.program, number);
         const order = written(checked.body, checked.body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
-            if (!launch.plan.usesCall(index, id)) {continue;}
+            if (!launch.plan.usesCall(index, id)) {
+                continue;
+            }
             const row = checked.body.row(id);
             const op = row.operation;
-            if (!is<Call>(op)) {throw new Error("Expected a checked device call");}
+            if (!is<Call>(op)) {
+                throw new Error("Expected a checked device call");
+            }
             const external = externalOfTarget(op.target);
-            if (external === null) {throw new Error("Expected an external device call");}
+            if (external === null) {
+                throw new Error("Expected an external device call");
+            }
             this.subject(row.origin);
             const rule = context.program.external(external).rules.effects.device;
-            if (rule === null) {throw new Error("Missing device operation");}
+            if (rule === null) {
+                throw new Error("Missing device operation");
+            }
             const at = new UseSite(row.origin, site.home, new Source(row.origin, i), number, id);
-            if (rule.place) {this.put(external, placement, at);}
-            if (context.program.external(external).deviceBody !== null) {continue;}
+            if (rule.place) {
+                this.put(external, placement, at);
+            }
+            if (context.program.external(external).deviceBody !== null) {
+                continue;
+            }
             const role = rule.role;
-            if (role !== null && (role === "has" || role === "fail")) {this.put(external, capability, at);}
-            else {this.put(external, device, at);}
+            if (role !== null && (role === "has" || role === "fail")) {
+                this.put(external, capability, at);
+            } else {
+                this.put(external, device, at);
+            }
         }
     }
 
@@ -473,15 +644,24 @@ export class Discovery {
         const first = rowCount(this.rows);
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.hosts); i += 1) {
             const instance: borrow<KernelInstance> = rowAt(context.program.kernels.hosts, i);
-            if (instance.bindings === 0 && this.index.selected(instance.body)) {this.host(selected, i);}
+            if (instance.bindings === 0 && this.index.selected(instance.body)) {
+                this.host(selected, i);
+            }
         }
         for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
-            const instance: borrow<KernelInstance> = rowAt(context.program.kernels.hosts, selected.hosts.at(i).position);
-            for (let j: uint32 = 0; j < instance.calls.count(); j += 1) {this.host(selected, instance.calls.valueAt(j));}
+            const instance: borrow<KernelInstance> = rowAt(
+                context.program.kernels.hosts,
+                selected.hosts.at(i).position,
+            );
+            for (let j: uint32 = 0; j < instance.calls.count(); j += 1) {
+                this.host(selected, instance.calls.valueAt(j));
+            }
         }
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.launches); i += 1) {
             const launch: borrow<KernelLaunch> = rowAt(context.program.kernels.launches, i);
-            if (!this.index.included(launch.host)) {continue;}
+            if (!this.index.included(launch.host)) {
+                continue;
+            }
             const number = rowAt(context.program.kernels.hosts, launch.host).body;
             const origin = context.bodies.code(context.program, number).body.row(launch.operation).origin;
             const module = context.program.site(origin).module;
@@ -489,7 +669,9 @@ export class Discovery {
             selected.launches.append(new Id<KernelLaunch>(i));
             for (let j: uint32 = 0; j < launch.devices.count(); j += 1) {
                 const index = launch.devices.at(j);
-                if (this.index.device(index)) {selected.devices.append(new Id<KernelInstance>(index));}
+                if (this.index.device(index)) {
+                    selected.devices.append(new Id<KernelInstance>(index));
+                }
                 this.deviceBody(context, launch, index, site);
             }
         }

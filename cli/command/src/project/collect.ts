@@ -1,6 +1,27 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
-import { activeModules, addForm, addModule, addDriver, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
-    beginAutoImports, mapModule, nameModule, nativeEnding, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
+import {
+    activeModules,
+    addForm,
+    addModule,
+    addDriver,
+    addRoot,
+    answerMissing,
+    answerSeveral,
+    answerUnknown,
+    createProject,
+    limitAnalysis,
+    limitEvaluation,
+    limitSource,
+    beginAutoImports,
+    mapModule,
+    nameModule,
+    nativeEnding,
+    restrictModule,
+    shareModule,
+    spelledMembers,
+    useAmbient,
+    wantedModules,
+} from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import type { WantedRow } from "@public/wanted";
@@ -44,7 +65,9 @@ export class Collecting {
 
     // Adds a module of the package of the command as a root. The result is false if there is no such file.
     root<T extends Target>(this: mut<Collecting>, module: string, target: T): boolean {
-        if (!this.found(0, module, target)) {return false;}
+        if (!this.found(0, module, target)) {
+            return false;
+        }
         addRoot(this.project, this.libraries.packages[0].instance, module);
         return true;
     }
@@ -58,11 +81,15 @@ export class Collecting {
             return;
         }
         const folder = realpathSync(path);
-        if (path !== folder) {this.libraries.folders.add(path);}
+        if (path !== folder) {
+            this.libraries.folders.add(path);
+        }
         this.libraries.folders.add(folder);
         const specifier = request.specifier;
         const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
-        if (!this.findings.none()) {return;}
+        if (!this.findings.none()) {
+            return;
+        }
         if (meaning === null || is<NoMeaning>(meaning)) {
             const reason = meaning === null ? "No installed library covers this name." : meaning.reason;
             this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
@@ -70,8 +97,12 @@ export class Collecting {
         }
         const instance = this.libraries.packages[meaning.owner].instance;
         const module = meaning.module;
-        if (!this.added.has(`${instance} ${module}`)) {this.add(meaning.owner, module, meaning.file, target);}
-        if (this.findings.none()) {addDriver(this.project, request.slot, instance, module, request.exported);}
+        if (!this.added.has(`${instance} ${module}`)) {
+            this.add(meaning.owner, module, meaning.file, target);
+        }
+        if (this.findings.none()) {
+            addDriver(this.project, request.slot, instance, module, request.exported);
+        }
     }
 
     // A mistake in the settings of the package of the command.
@@ -82,31 +113,48 @@ export class Collecting {
     // The files that were read: sources and the settings of each package.
     files(): string[] {
         let files: string[] = [];
-        for (const path of this.sources.files) {files.add(path);}
-        for (const row of this.libraries.packages) {files.add(join(row.folder, settingsName));}
+        for (const path of this.sources.files) {
+            files.add(path);
+        }
+        for (const row of this.libraries.packages) {
+            files.add(join(row.folder, settingsName));
+        }
         return move(files);
     }
 
     // The number of modules with a source.
-    modules(): uint32 { return this.added.count; }
+    modules(): uint32 {
+        return this.added.count;
+    }
 
     // Answers until nothing is open.
     run<T extends Target>(this: mut<Collecting>, target: mut<T>, linux: boolean | null): void {
         nativeEnding(this.project, target.sourceEnding());
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
-            if (wanted.state === "stopped") {return;}
+            if (wanted.state === "stopped") {
+                return;
+            }
             let left: uint32[] = [];
             for (let position: uint32 = 0; position < rowCount(wanted.rows); position += 1) {
                 // Every row is answered before the next question.
-                if (!this.answer(rowAt(wanted.rows, position), target)) {left.add(position);}
+                if (!this.answer(rowAt(wanted.rows, position), target)) {
+                    left.add(position);
+                }
             }
-            if (left.count < rowCount(wanted.rows)) {continue;}
-            if (!this.findings.none()) {return;}
-            if (linux === null) {this.describe(wanted.rows, target);}
-            else {
+            if (left.count < rowCount(wanted.rows)) {
+                continue;
+            }
+            if (!this.findings.none()) {
+                return;
+            }
+            if (linux === null) {
+                this.describe(wanted.rows, target);
+            } else {
                 const active = activeModules(this.project, linux);
-                if (active.state !== "stopped") {this.describe(active.rows, target);}
+                if (active.state !== "stopped") {
+                    this.describe(active.rows, target);
+                }
             }
             return;
         }
@@ -117,12 +165,18 @@ export class Collecting {
         const owner = this.libraries.position(row.instance) ?? 0;
         const path = row.path;
         if (path !== null) {
-            if (!this.found(owner, path, target)) {answerMissing(this.project, row.instance, path);}
+            if (!this.found(owner, path, target)) {
+                answerMissing(this.project, row.instance, path);
+            }
             return true;
         }
-        if (row.specifier.startsWith("./")) {return this.sourceAlias(owner, row, target);}
+        if (row.specifier.startsWith("./")) {
+            return this.sourceAlias(owner, row, target);
+        }
         const meaning = this.libraries.find(owner, row.specifier, target, this.findings);
-        if (meaning === null) {return false;}
+        if (meaning === null) {
+            return false;
+        }
         this.mean(row, meaning, target);
         return true;
     }
@@ -131,9 +185,13 @@ export class Collecting {
     // Defer a collision until the fixed system choice has retained the import.
     private sourceAlias<T extends Target>(this: mut<Collecting>, owner: uint32, row: WantedRow, target: T): boolean {
         const stem = between(row.specifier, "./", ".js");
-        if (stem === null || isFile(join(this.libraries.packages[owner].sources(), row.specifier))) {return false;}
+        if (stem === null || isFile(join(this.libraries.packages[owner].sources(), row.specifier))) {
+            return false;
+        }
         const module = `${stem}.ts`;
-        if (!this.found(owner, module, target)) {return false;}
+        if (!this.found(owner, module, target)) {
+            return false;
+        }
         mapModule(this.project, row.instance, row.specifier, row.instance, module);
         return true;
     }
@@ -143,7 +201,12 @@ export class Collecting {
         const root = pkg.sources();
         const path = join(root, row.specifier);
         if (!isFile(path)) {
-            answerUnknown(this.project, row.instance, row.specifier, `There is no native source file at ${shown(path)}.`);
+            answerUnknown(
+                this.project,
+                row.instance,
+                row.specifier,
+                `There is no native source file at ${shown(path)}.`,
+            );
             return null;
         }
         const real = realpathSync(path);
@@ -155,7 +218,12 @@ export class Collecting {
         if (stem !== null) {
             const other = locate(pkg, `${stem}.ts`, target);
             if (other !== null) {
-                answerSeveral(this.project, row.instance, row.specifier, `Both ${shown(path)} and ${shown(other.path)} exist.`);
+                answerSeveral(
+                    this.project,
+                    row.instance,
+                    row.specifier,
+                    `Both ${shown(path)} and ${shown(other.path)} exist.`,
+                );
                 return null;
             }
         }
@@ -166,53 +234,87 @@ export class Collecting {
     private mean<T extends Target>(this: mut<Collecting>, row: WantedRow, meaning: Meaning, target: T): void {
         if (is<NoMeaning>(meaning)) {
             // LINK02 or LINK07.
-            if (meaning.several) {answerSeveral(this.project, row.instance, row.specifier, meaning.reason);}
-            else {answerUnknown(this.project, row.instance, row.specifier, meaning.reason);}
+            if (meaning.several) {
+                answerSeveral(this.project, row.instance, row.specifier, meaning.reason);
+            } else {
+                answerUnknown(this.project, row.instance, row.specifier, meaning.reason);
+            }
             return;
         }
         this.add(meaning.owner, meaning.module, meaning.file, target);
-        mapModule(this.project, row.instance, row.specifier, this.libraries.packages[meaning.owner].instance, meaning.module);
+        mapModule(
+            this.project,
+            row.instance,
+            row.specifier,
+            this.libraries.packages[meaning.owner].instance,
+            meaning.module,
+        );
     }
 
     private found<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): boolean {
         const file = locate(this.libraries.packages[owner], module, target.name());
-        if (file === null) {return false;}
+        if (file === null) {
+            return false;
+        }
         this.add(owner, module, file, target);
         return true;
     }
 
-    private add<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, file: Located, target: T): void {
+    private add<T extends Target>(
+        this: mut<Collecting>,
+        owner: uint32,
+        module: string,
+        file: Located,
+        target: T,
+    ): void {
         const instance = this.libraries.packages[owner].instance;
-        if (!this.added.add(`${instance} ${module}`)) {return;}
+        if (!this.added.add(`${instance} ${module}`)) {
+            return;
+        }
         this.open(owner, instance);
         const content = this.sources.bytes(file.path, this.findings);
-        if (content === null) {return;}
+        if (content === null) {
+            return;
+        }
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
         const source: borrow<Package> = this.libraries.packages[owner];
         const shared = source.library && source.settings.targets.names.count > 1 && !source.settings.uses.keeps(module);
         const form = file.form;
         if (form === null) {
-            if (file.own) {restrictModule(this.project, instance, module);}
-            else if (shared) {shareModule(this.project);}
+            if (file.own) {
+                restrictModule(this.project, instance, module);
+            } else if (shared) {
+                shareModule(this.project);
+            }
             return;
         }
         const common = this.sources.bytes(form, this.findings);
-        if (common === null) {return;}
+        if (common === null) {
+            return;
+        }
         // No module of a package has a path like this key.
         addForm(this.project, instance, `/${module}`, target.input(move(common)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(form), shown(form));
-        if (shared) {shareModule(this.project);}
+        if (shared) {
+            shareModule(this.project);
+        }
     }
 
     // The ambient modules of a package come with its first module.
     private open(this: mut<Collecting>, owner: uint32, instance: string): void {
-        if (!this.opened.add(owner)) {return;}
+        if (!this.opened.add(owner)) {
+            return;
+        }
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
         const span = settings.uses.list;
-        if (span === null) {return;}
+        if (span === null) {
+            return;
+        }
         beginAutoImports(this.project, instance, settings.file.path, span.start, span.end);
-        for (const row of settings.uses.autoImport) {useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);}
+        for (const row of settings.uses.autoImport) {
+            useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
+        }
     }
 
     // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
@@ -223,31 +325,47 @@ export class Collecting {
             const owner = this.libraries.position(row.instance) ?? 0;
             const file = row.specifier.startsWith("./");
             const path = file ? this.source(owner, row, target.name()) : null;
-            if (file && path === null) {continue;}
-            uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, path, listOf(row.names)));
+            if (file && path === null) {
+                continue;
+            }
+            uses.add(
+                new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, path, listOf(row.names)),
+            );
         }
         const members = listOf(spelledMembers(this.project));
         let libraries: Library[] = [];
         for (let i: uint32 = 1; i < this.libraries.packages.count; i += 1) {
-            if (!this.opened.has(i)) {continue;}
+            if (!this.opened.has(i)) {
+                continue;
+            }
             const source: borrow<Package> = this.libraries.packages[i];
             libraries.add(new Library(source.folder, source.instance));
         }
         const root: borrow<Package> = this.libraries.packages[0];
         const question = new Question(root.folder, root.library, move(uses), move(members), move(libraries));
         const replies = asked(this.project, question, target, this.findings);
-        if (!this.findings.none()) {return;}
+        if (!this.findings.none()) {
+            return;
+        }
         for (let position: uint32 = 0; position < question.uses.count; position += 1) {
             const use: borrow<Use> = question.uses[position];
             const reply: borrow<Reply> = replies[replyFor(replies, position)];
             const reason = reply.reason;
-            if (reason === null) {mapModule(this.project, use.instance, use.specifier, reply.instance, reply.module);}
-            else {answerUnknown(this.project, use.instance, use.specifier, reason);}
+            if (reason === null) {
+                mapModule(this.project, use.instance, use.specifier, reply.instance, reply.module);
+            } else {
+                answerUnknown(this.project, use.instance, use.specifier, reason);
+            }
         }
     }
 }
 
-function asked<T extends Target>(project: mut<SourceProject>, question: Question, target: mut<T>, findings: mut<Findings>): Reply[] {
+function asked<T extends Target>(
+    project: mut<SourceProject>,
+    question: Question,
+    target: mut<T>,
+    findings: mut<Findings>,
+): Reply[] {
     let answer = new Answer(project, findings);
     target.describe(question, answer);
     return answer.taken();
@@ -257,16 +375,24 @@ function asked<T extends Target>(project: mut<SourceProject>, question: Question
 function replyFor(replies: Reply[], row: uint32): uint32 {
     let found: uint32 | null = null;
     for (let position: uint32 = 0; position < replies.count; position += 1) {
-        if (replies[position].row !== row) {continue;}
-        if (found !== null) {throw new Error(`The target answered the name ${row} twice`);}
+        if (replies[position].row !== row) {
+            continue;
+        }
+        if (found !== null) {
+            throw new Error(`The target answered the name ${row} twice`);
+        }
         found = position;
     }
-    if (found === null) {throw new Error(`The target did not answer the name ${row}`);}
+    if (found === null) {
+        throw new Error(`The target did not answer the name ${row}`);
+    }
     return found;
 }
 
 function listOf(rows: List<string>): string[] {
     let result: string[] = [];
-    for (let position: uint32 = 0; position < rowCount(rows); position += 1) {result.add(rowAt(rows, position));}
+    for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
+        result.add(rowAt(rows, position));
+    }
     return move(result);
 }

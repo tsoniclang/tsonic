@@ -10,7 +10,9 @@ import { is, type mut } from "../../platform/core.js";
 // The exit of the operation, if it is a return.
 export function returnOf(body: Body, id: OperationId): ReturnExit | null {
     const operation = body.rows.operations.at(id).operation;
-    if (!is<Leave>(operation)) {return null;}
+    if (!is<Leave>(operation)) {
+        return null;
+    }
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit : null;
 }
@@ -32,10 +34,16 @@ export class Returns {
         this.losses = zeros(body.rows.operations.count());
     }
 
-    lose(this: mut<Returns>, operation: OperationId): void { this.losses.replace(operation.position, 1); }
-    loses(operation: OperationId): boolean { return this.losses.at(operation.position) !== 0; }
+    lose(this: mut<Returns>, operation: OperationId): void {
+        this.losses.replace(operation.position, 1);
+    }
+    loses(operation: OperationId): boolean {
+        return this.losses.at(operation.position) !== 0;
+    }
 
-    wait(this: mut<Returns>, slot: SlotId, source: OperationId): void { this.sources.replace(slot.position, source.position + 1); }
+    wait(this: mut<Returns>, slot: SlotId, source: OperationId): void {
+        this.sources.replace(slot.position, source.position + 1);
+    }
 
     of(slot: SlotId): OperationId | null {
         const source = this.sources.at(slot.position);

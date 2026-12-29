@@ -40,11 +40,15 @@ export function ${name}(n: uint32, when: int32): uint32 {
 }
 
 test("granted text and list prefixes grow linearly and end every owner on either side of Replace", () => {
-    const { project, diagnostic } = emit(marker +
-        exercise("text", ' = ""', 's = s + (last || i % 2 === 0 ? part(fail) : ".");', "s.byteCount") +
-        exercise("list", ": int32[] = []", "s = [...s, item(fail)];", "s.count"));
+    const { project, diagnostic } = emit(
+        marker +
+            exercise("text", ' = ""', 's = s + (last || i % 2 === 0 ? part(fail) : ".");', "s.byteCount") +
+            exercise("list", ": int32[] = []", "s = [...s, item(fail)];", "s.count"),
+    );
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 ${heap}
 fn run(grow: fn(u32, i32) -> u32, n: u32, when: i32) -> usize {
     let before = heap::REQUESTED.load(Relaxed);
@@ -63,11 +67,14 @@ fn main() {
             assert!(small > 0 && large <= 3 * small, "{small} -> {large}");
         }
     }
-}`);
+}`,
+    );
 });
 
 test("scalar list growth allocates only the destination buffers and keeps the old prefix on failure", () => {
-    const { project, diagnostic } = emit(marker + `
+    const { project, diagnostic } = emit(
+        marker +
+            `
 export function grow(n: int32, fail: boolean): int32[] {
     let xs: int32[] = [];
     try {
@@ -76,9 +83,12 @@ export function grow(n: int32, fail: boolean): int32[] {
         }
     } catch (e) {}
     return move(xs);
-}`);
+}`,
+    );
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 ${heap}
 fn main() {
     let before = heap::ALLOCATIONS.load(Relaxed);
@@ -88,7 +98,8 @@ fn main() {
     for i in 0..1024 { assert_eq!(&xs[2*i..2*i+2], &[i as i32, 42]); }
     assert!(allocations <= 12, "{allocations} allocations");
     assert_eq!(library::grow(5, true), [0, 42, 1, 42]);
-}`);
+}`,
+    );
 });
 
 test("later operands see the old list and a changing operand preserves the copied prefix", () => {
@@ -105,17 +116,25 @@ export function write(): int32[] {
     return move(xs);
 }`);
     assert.equal(diagnostic, null);
-    runClient(project, `fn main() {
+    runClient(
+        project,
+        `fn main() {
         assert_eq!(library::read(), [2, 4, 1]);
         assert_eq!(library::write(), [2, 4, 2]);
-    }`);
+    }`,
+    );
 });
 
 test("joining a single text suffix allocates only the geometric destination buffers", () => {
-    const growth = readFileSync(new URL("../../../tests/cost/growth.ts", import.meta.resolve("@tsonic/host/build")), "utf8");
+    const growth = readFileSync(
+        new URL("../../../tests/cost/growth.ts", import.meta.resolve("@tsonic/host/build")),
+        "utf8",
+    );
     const { project, diagnostic } = emit(growth);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 ${heap}
 fn main() {
     let piece = tsonic_runtime::Text::from("x");
@@ -126,7 +145,8 @@ fn main() {
         assert!(size > 0 && size < 3 * 4096, "allocated {size} bytes");
         assert_eq!(piece.as_str(), "x");
     }
-}`);
+}`,
+    );
 });
 
 test("a finished read may retain the old text and an overlapping suffix sees its snapshot", () => {

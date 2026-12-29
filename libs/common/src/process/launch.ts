@@ -20,18 +20,34 @@ export type NativePlan = Plan;
 
 export function prepare(file: string, args: Slice<string>, cwd: string | null): NativePlan {
     const issue = invalid(file, args, cwd);
-    if (issue !== null) {throw new Error("ERR_INVALID_ARG_VALUE: " + issue);}
+    if (issue !== null) {
+        throw new Error("ERR_INVALID_ARG_VALUE: " + issue);
+    }
     let values: string[] = [];
     values.reserve(args.len());
-    for (const arg of args) {values.push(arg);}
+    for (const arg of args) {
+        values.push(arg);
+    }
     return {
-        file, args: move(values), cwd, path: "/bin:/usr/bin", environment: null,
-        stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: false, channel: null
+        file,
+        args: move(values),
+        cwd,
+        path: "/bin:/usr/bin",
+        environment: null,
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        detached: false,
+        channel: null,
     };
 }
 
 export function configure(
-    plan: mut<NativePlan>, input: string, output: string, error: string, detached: boolean
+    plan: mut<NativePlan>,
+    input: string,
+    output: string,
+    error: string,
+    detached: boolean,
 ): void {
     plan.stdin = input;
     plan.stdout = output;
@@ -45,17 +61,25 @@ export function useEnvironment(plan: mut<NativePlan>, entries: owned<string[]>):
     values.reserve(entries.len());
     for (const entry of entries) {
         const equal = entry.find("=");
-        if (equal === null) {throw new Error("Invalid environment entry");}
+        if (equal === null) {
+            throw new Error("Invalid environment entry");
+        }
         const name = entry.slice(entry.start(), equal);
-        if (reserved(name)) {continue;}
+        if (reserved(name)) {
+            continue;
+        }
         values.push(entry);
-        if (name === "PATH") {plan.path = entry.slice(equal.next() ?? entry.end());}
+        if (name === "PATH") {
+            plan.path = entry.slice(equal.next() ?? entry.end());
+        }
     }
     plan.environment = move(values);
 }
 
 export function inheritChannel(plan: mut<NativePlan>, endpoint: Endpoint): void {
-    if (plan.channel !== null) {throw new Error("Worker channel already supplied");}
+    if (plan.channel !== null) {
+        throw new Error("Worker channel already supplied");
+    }
     plan.channel = endpoint;
 }
 
@@ -72,20 +96,33 @@ class Running {
     release(this: mut<Running>): void {
         try {
             let guard = this.state.lock();
-            try { guard.value.release(this.io); }
-            finally { if (guard.value.running()) {this.io.close(3);} }
-        } catch (error) { uncaught(move(error)); }
+            try {
+                guard.value.release(this.io);
+            } finally {
+                if (guard.value.running()) {
+                    this.io.close(3);
+                }
+            }
+        } catch (error) {
+            uncaught(move(error));
+        }
     }
 }
 
 function startupProblem(error: Error): string | null {
     const detail = hostFailure(error);
-    if (detail === null) {return null;}
+    if (detail === null) {
+        return null;
+    }
     const code = detail.nativeCode;
-    if (is<string>(code)) {return code;}
+    if (is<string>(code)) {
+        return code;
+    }
     if (code !== null) {
         for (const entry of systemErrors()) {
-            if (entry.value === code) {return entry.key;}
+            if (entry.value === code) {
+                return entry.key;
+            }
         }
     }
     return error.message;
@@ -97,10 +134,13 @@ export class NativeChild implements Clone {
     constructor(plan: owned<NativePlan>, limit: uint32, signal: int32) {
         let result: Launch | null = null;
         let failure: string | null = null;
-        try { result = launch(move(plan)); }
-        catch (error) {
+        try {
+            result = launch(move(plan));
+        } catch (error) {
             failure = startupProblem(error);
-            if (failure === null) {throw move(error);}
+            if (failure === null) {
+                throw move(error);
+            }
         }
         const io = new ChildIO(move(result));
         this.owner = new Rc<Running>(new Running(move(io), failure, limit, signal));
@@ -108,7 +148,9 @@ export class NativeChild implements Clone {
 }
 
 export function startChild(plan: owned<NativePlan>, limit: uint32, signal: int32): NativeChild {
-    if (plan.environment === null) {useEnvironment(plan, snapshot(false));}
+    if (plan.environment === null) {
+        useEnvironment(plan, snapshot(false));
+    }
     return new NativeChild(move(plan), limit, signal);
 }
 
@@ -133,7 +175,9 @@ export function killed(child: NativeChild): boolean {
 
 export function takePipe(child: NativeChild, index: int32): Endpoint | null {
     let guard = child.owner.value.state.lock();
-    if (!guard.value.takePipe(index)) {return null;}
+    if (!guard.value.takePipe(index)) {
+        return null;
+    }
     return child.owner.value.io.endpoint(index);
 }
 
@@ -149,7 +193,9 @@ export function expired(child: NativeChild): void {
 
 export function referenceChild(child: NativeChild, enabled: boolean): void {
     let guard = child.owner.value.state.lock();
-    if (guard.value.running()) {child.owner.value.io.reference(enabled);}
+    if (guard.value.running()) {
+        child.owner.value.io.reference(enabled);
+    }
 }
 
 export function childReady(child: NativeChild): Task<void> {
@@ -177,11 +223,16 @@ function holds(child: NativeChild, index: int32): boolean {
 }
 
 export async function outputReady(child: NativeChild, index: int32): Task<void> {
-    if (!holds(child, index)) {return;}
+    if (!holds(child, index)) {
+        return;
+    }
     const pending = child.clone();
-    try { await pending.owner.value.io.ready(index); }
-    catch (error) {
-        if (holds(pending, index)) {throw move(error);}
+    try {
+        await pending.owner.value.io.ready(index);
+    } catch (error) {
+        if (holds(pending, index)) {
+            throw move(error);
+        }
     }
 }
 

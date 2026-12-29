@@ -23,7 +23,9 @@ export class Limits implements Copy {
 }
 
 export function firstQueue(): NativeQueue | null {
-    if (deviceCount() === 0) {return null;}
+    if (deviceCount() === 0) {
+        return null;
+    }
     return openQueue(0);
 }
 
@@ -31,22 +33,35 @@ export function allQueues(): NativeQueue[] {
     const count = deviceCount();
     let queues: NativeQueue[] = [];
     queues.reserve(count);
-    for (let i: uint32 = 0; i < count; i += 1) {queues.push(openQueue(i));}
+    for (let i: uint32 = 0; i < count; i += 1) {
+        queues.push(openQueue(i));
+    }
     return move(queues);
 }
 
-export function newQueue(queue: NativeQueue): NativeQueue { return openQueue(properties(queue).device); }
+export function newQueue(queue: NativeQueue): NativeQueue {
+    return openQueue(properties(queue).device);
+}
 
 export function deviceLimits(queue: NativeQueue): Limits {
     return new Limits(properties(queue));
 }
 
 function bfloat(adapter: Properties): boolean {
-    if (adapter.api === "cuda") {return adapter.major >= 8;}
-    if (adapter.api !== "hip") {return false;}
+    if (adapter.api === "cuda") {
+        return adapter.major >= 8;
+    }
+    if (adapter.api !== "hip") {
+        return false;
+    }
     const arch = adapter.architecture;
-    return arch === "gfx908" || arch === "gfx90a" || arch.startsWith("gfx94") ||
-        arch.startsWith("gfx95") || arch.startsWith("gfx12");
+    return (
+        arch === "gfx908" ||
+        arch === "gfx90a" ||
+        arch.startsWith("gfx94") ||
+        arch.startsWith("gfx95") ||
+        arch.startsWith("gfx12")
+    );
 }
 
 export function supports(queue: NativeQueue, feature: string): boolean {
@@ -54,7 +69,9 @@ export function supports(queue: NativeQueue, feature: string): boolean {
         const count = deviceCount();
         const own = properties(queue).device;
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (i !== own && canReach(queue, i)) {return true;}
+            if (i !== own && canReach(queue, i)) {
+                return true;
+            }
         }
         return false;
     }
@@ -62,13 +79,30 @@ export function supports(queue: NativeQueue, feature: string): boolean {
     const cuda = adapter.api === "cuda";
     const hip = adapter.api === "hip";
     const metal = adapter.api === "metal";
-    if (feature === "native:nvidia" || feature === "timing") {return cuda;}
-    if (feature === "native:amd") {return hip;}
-    if (feature === "native:apple") {return metal;}
-    if (feature === "bfloat16") {return bfloat(adapter);}
-    if (feature === "int64" || feature === "float16" || feature === "waves") {return cuda || hip || metal;}
-    if (feature === "float64" || feature === "atomic64" || feature === "atomicFloat" ||
-        feature === "print" || feature === "recording") {return cuda || hip;}
+    if (feature === "native:nvidia" || feature === "timing") {
+        return cuda;
+    }
+    if (feature === "native:amd") {
+        return hip;
+    }
+    if (feature === "native:apple") {
+        return metal;
+    }
+    if (feature === "bfloat16") {
+        return bfloat(adapter);
+    }
+    if (feature === "int64" || feature === "float16" || feature === "waves") {
+        return cuda || hip || metal;
+    }
+    if (
+        feature === "float64" ||
+        feature === "atomic64" ||
+        feature === "atomicFloat" ||
+        feature === "print" ||
+        feature === "recording"
+    ) {
+        return cuda || hip;
+    }
     return false;
 }
 

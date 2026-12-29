@@ -12,7 +12,9 @@ import type { SlotId } from "../storage/slot.js";
 export type BlockId = Id<Block>;
 export type ProofId = Id<Proof>;
 
-export class Void implements ImplicitlyCopyable { constructor() {} }
+export class Void implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export class Value implements ImplicitlyCopyable {
     readonly slot: SlotId;
@@ -28,49 +30,71 @@ export class Value implements ImplicitlyCopyable {
 
 export type Result = Void | Value;
 
-export class Normal implements ImplicitlyCopyable { constructor() {} }
+export class Normal implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export class Returning implements ImplicitlyCopyable {
     readonly result: Result;
 
-    constructor(result: Result) { this.result = result; }
+    constructor(result: Result) {
+        this.result = result;
+    }
 }
 
 export class Raising implements ImplicitlyCopyable {
     readonly error: SlotId;
 
-    constructor(error: SlotId) { this.error = error; }
+    constructor(error: SlotId) {
+        this.error = error;
+    }
 }
 
 export class Breaking implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class Continuing implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class ClosingBody implements ImplicitlyCopyable {
     readonly error: SlotId | null;
 
-    constructor(error: SlotId | null) { this.error = error; }
+    constructor(error: SlotId | null) {
+        this.error = error;
+    }
 }
 
 export type Reason = Normal | Returning | Raising | Breaking | Continuing | ClosingBody;
 
-export class Unreachable implements ImplicitlyCopyable { constructor() {} }
+export class Unreachable implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export class ExcludedArm implements ImplicitlyCopyable { constructor() {} }
+export class ExcludedArm implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export class ResolvedEffect implements ImplicitlyCopyable { constructor() {} }
+export class ResolvedEffect implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export class ProvedCheck implements ImplicitlyCopyable { constructor() {} }
+export class ProvedCheck implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export class NoSuchOutcome implements ImplicitlyCopyable { constructor() {} }
+export class NoSuchOutcome implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export type Proof = Unreachable | ExcludedArm | ResolvedEffect | ProvedCheck | NoSuchOutcome;
 
@@ -90,7 +114,9 @@ export class Ways {
         this.exits = new Uint32Vector(0xffff_ffff);
     }
 
-    count(): uint32 { return this.rows.count(); }
+    count(): uint32 {
+        return this.rows.count();
+    }
 
     // The next operation, which no type can reach.
     skip(this: mut<Ways>): void {
@@ -105,8 +131,16 @@ export class Ways {
     }
 
     // An operation without a way can be reached all the same: a call that never ends.
-    reached(id: OperationId): boolean { return (this.rows.at(id.position) & reached) !== 0; }
-    fails(id: OperationId): boolean { return (this.rows.at(id.position) & failing) !== 0; }
-    completes(id: OperationId): boolean { return (this.rows.at(id.position) & completing) !== 0; }
-    exit(id: OperationId): uint32 { return this.exits.at(id.position); }
+    reached(id: OperationId): boolean {
+        return (this.rows.at(id.position) & reached) !== 0;
+    }
+    fails(id: OperationId): boolean {
+        return (this.rows.at(id.position) & failing) !== 0;
+    }
+    completes(id: OperationId): boolean {
+        return (this.rows.at(id.position) & completing) !== 0;
+    }
+    exit(id: OperationId): uint32 {
+        return this.exits.at(id.position);
+    }
 }

@@ -1,9 +1,4 @@
-import {
-    FormatOptions,
-    formatParts,
-    formatWithOptionsParts,
-    inspectTextValue
-} from "../util/format";
+import { FormatOptions, formatParts, formatWithOptionsParts, inspectTextValue } from "../util/format";
 
 export function formatConsoleParts(template: string, parts: Slice<string>, colors: boolean): string {
     if (!colors) {

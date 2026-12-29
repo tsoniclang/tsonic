@@ -4,18 +4,37 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { ById, ByName, type Choice, selectWithProviders, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import {
+    ById,
+    ByName,
+    type Choice,
+    selectWithProviders,
+    type Selection,
+    SelectionIssue,
+} from "@program/targets/selection/selection";
 import type { ModuleKey } from "@source/project";
 
 export class JavaScriptChoices {
     rows: List<Choice>;
     report: Report;
 
-    constructor() { this.rows = createList<Choice>(); this.report = new Report(); }
+    constructor() {
+        this.rows = createList<Choice>();
+        this.report = new Report();
+    }
 
     name(this: mut<JavaScriptChoices>, root: uint32, name: string): void {
         appendRow<Choice>(this.rows, new ByName(new Id<ModuleKey>(root), name));
@@ -52,11 +71,19 @@ export class JavaScriptRequest {
                 this.externals.append(id);
                 this.providerUses.append(i);
             } else if (row.reason === "Code") {
-                if (is<Id<InstanceKey>>(id)) {this.bodies.append(selection.bodies.instance(id));}
-                if (is<Id<ClosureKey>>(id)) {this.bodies.append(selection.bodies.closure(id));}
+                if (is<Id<InstanceKey>>(id)) {
+                    this.bodies.append(selection.bodies.instance(id));
+                }
+                if (is<Id<ClosureKey>>(id)) {
+                    this.bodies.append(selection.bodies.closure(id));
+                }
             } else if (row.reason === "Link") {
-                if (is<Id<InstanceKey>>(id)) {this.linkedInstances.replace(id.position, 1);}
-                if (is<Id<ModuleConstantKey>>(id)) {this.linkedConstants.replace(id.position, 1);}
+                if (is<Id<InstanceKey>>(id)) {
+                    this.linkedInstances.replace(id.position, 1);
+                }
+                if (is<Id<ModuleConstantKey>>(id)) {
+                    this.linkedConstants.replace(id.position, 1);
+                }
             }
         }
         let report = new Report();
@@ -79,10 +106,17 @@ export class PreparationIssue implements ImplicitlyCopyable {
     }
 }
 
-export function prepare(program: Program, choices: JavaScriptChoices): origins<JavaScriptRequest | PreparationIssue, program> {
+export function prepare(
+    program: Program,
+    choices: JavaScriptChoices,
+): origins<JavaScriptRequest | PreparationIssue, program> {
     const providers = reportProviders(program, choices.report.factory);
     const answer = selectWithProviders(program, choices.rows, providers);
-    if (is<ProviderIssue>(answer)) {return new PreparationIssue(null, answer.reason);}
-    if (is<SelectionIssue>(answer)) {return new PreparationIssue(answer.position, answer.reason);}
+    if (is<ProviderIssue>(answer)) {
+        return new PreparationIssue(null, answer.reason);
+    }
+    if (is<SelectionIssue>(answer)) {
+        return new PreparationIssue(answer.position, answer.reason);
+    }
     return new JavaScriptRequest(program, move(answer), choices.report);
 }

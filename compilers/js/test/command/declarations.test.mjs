@@ -4,7 +4,18 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { compile, exercise, run, text, write } from "../support/project.mjs";
 
-const args = [resolve("node_modules/typescript/bin/tsc"), "--ignoreConfig", "--strict", "--noEmit", "--module", "nodenext", "--target", "esnext", "--pretty", "false"];
+const args = [
+    resolve("node_modules/typescript/bin/tsc"),
+    "--ignoreConfig",
+    "--strict",
+    "--noEmit",
+    "--module",
+    "nodenext",
+    "--target",
+    "esnext",
+    "--pretty",
+    "false",
+];
 
 const main = `import { Bag, File } from "./native";
 export { twice as double } from "./other";
@@ -115,23 +126,62 @@ api.box().read();
 `;
 
 test("selected library declarations agree with direct and package imports", () => {
-    const classes = ["Bag", "File"].map(name => `attr(native({ category: "handle", identity: true }),
+    const classes = ["Bag", "File"].map(
+        name => `attr(native({ category: "handle", identity: true }),
     { constructor: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }) });
-export declare class ${name} implements Copy { constructor(); }`);
-    const names = ["double", "grams", "bits", "fixed", "list", "bytes", "maps", "consume", "choose", "update", "later",
-        "values", "lines", "box", "reader", "release", "lower", "maybe", "returned", "shifted", "record", "slice", "bag", "file", "useBag", "force"];
-    const output = compile({
-        "main.ts": main,
-        "other.ts": "export function twice(a: int64): int64 { return a * 2; }",
-        "native.ts": ['import { attr, native } from "lang:attributes";', ...classes].join("\n"),
-        "native.mjs": "export class Bag {} export class File {}",
-    }, { names });
+export declare class ${name} implements Copy { constructor(); }`,
+    );
+    const names = [
+        "double",
+        "grams",
+        "bits",
+        "fixed",
+        "list",
+        "bytes",
+        "maps",
+        "consume",
+        "choose",
+        "update",
+        "later",
+        "values",
+        "lines",
+        "box",
+        "reader",
+        "release",
+        "lower",
+        "maybe",
+        "returned",
+        "shifted",
+        "record",
+        "slice",
+        "bag",
+        "file",
+        "useBag",
+        "force",
+    ];
+    const output = compile(
+        {
+            "main.ts": main,
+            "other.ts": "export function twice(a: int64): int64 { return a * 2; }",
+            "native.ts": ['import { attr, native } from "lang:attributes";', ...classes].join("\n"),
+            "native.mjs": "export class Bag {} export class File {}",
+        },
+        { names },
+    );
     const { cwd, manifest } = output;
-    assert.deepEqual(manifest.exports.map(row => row.name), names);
+    assert.deepEqual(
+        manifest.exports.map(row => row.name),
+        names,
+    );
     const types = text(output, "module0.d.ts");
-    assert.equal(types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"), expected);
+    assert.equal(
+        types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"),
+        expected,
+    );
     assert.equal(readFileSync(join(cwd, "package.json"), "utf8"), '{"type":"module","private":true}');
-    exercise(output, `
+    exercise(
+        output,
+        `
         assert.equal(api.double(4n), 8n);
         const view = api.returned();
         assert.equal(api.reader(view), 1);
@@ -141,56 +191,77 @@ export declare class ${name} implements Copy { constructor(); }`);
         const base = api.lower(a, 0, b, "n", key);
         api.update(base, key[0]);
         assert.equal(b.n, 2);
-    `);
+    `,
+    );
     const entry = manifest.exports[0];
     const root = { types: "./out/" + entry.types, import: "./out/" + entry.module };
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "example", type: "module", exports: { ".": root } }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ name: "example", type: "module", exports: { ".": root } }),
+    );
     write(cwd, "client.mts", client);
     run(cwd, [...args, "client.mts"]);
     write(cwd, "wrong.mts", wrong);
     const errors = run(cwd, [...args, "wrong.mts"], { status: 2 }).stdout;
-    assert.deepEqual([...errors.matchAll(/^wrong.mts\((\d+),/gm)].map(m => Number(m[1])), [2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(
+        [...errors.matchAll(/^wrong.mts\((\d+),/gm)].map(m => Number(m[1])),
+        [2, 3, 4, 5, 6, 7],
+    );
 });
 
 test("each root keeps its own aliases, including records used only in declarations", () => {
     const names = ["show", "raise"];
-    const result = compile({
-        "a.ts": `export type Units = { value: int32 };
+    const result = compile(
+        {
+            "a.ts": `export type Units = { value: int32 };
             export type Unused = { note: string };
             export function show(x: Units): int32 { return x.value; }
             export function raise($key0: mut<int32>): void { $key0 += 1; }`,
-        "b.ts": `export { show as display, type Units as Cost } from "./a";
+            "b.ts": `export { show as display, type Units as Cost } from "./a";
             export function raw(x: Unknown): void {}`,
-    }, { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display", "raw"] } } } } });
+        },
+        { names, settings: { targets: { js: { exports: { "a.ts": names, "b.ts": ["display", "raw"] } } } } },
+    );
     assert.match(text(result, "module0.d.ts"), /export type Unused = \{ note: string; \};/);
     // P24 publishes the first selected alias for the signature. The
     // second root retains its own spelling for imports by the client.
     assert.match(text(result, "module1.d.ts"), /export type Cost = /);
     assert.match(text(result, "module1.d.ts"), /display\(x: import\("\.\/module0\.js"\)\.Units\): number;/);
     assert.match(text(result, "module1.d.ts"), /raw\(x: unknown \/\* opaque JavaScript value \*\//);
-    write(result.cwd, "both.mts", `import { show, raise, type Units, type Unused } from "./out/module0.mjs";
+    write(
+        result.cwd,
+        "both.mts",
+        `import { show, raise, type Units, type Unused } from "./out/module0.mjs";
         import { display, type Cost } from "./out/module1.mjs";
         const amount: Cost = { value: 3 };
         const units: Units = amount;
         const note = (a: Unused): string => a.note;
         raise(units, "value");
         display(units);
-        show(amount);`);
+        show(amount);`,
+    );
     run(result.cwd, [...args, "both.mts"]);
 });
 
 // Includes strict bindings, primitive types, type operators and contextual words.
 // Tsonic rejects the default export in the frontend.
-const words = `arguments eval globalThis undefined constructor break case catch class const continue debugger delete do else
+const words =
+    `arguments eval globalThis undefined constructor break case catch class const continue debugger delete do else
 enum export extends false finally for function if import in instanceof new null return super switch this throw true try
 typeof var void while with implements interface let package private protected public static yield abstract accessor as asserts
 assert any async await boolean declare get infer intrinsic is keyof module namespace never out readonly require number object
 satisfies set string symbol type unique unknown using from global bigint override of defer`.split(/\s+/);
 
 test("a keyword can name both a type and a function, including in references", () => {
-    const other = words.map((word, i) => word === "as" ? words.indexOf("from") : word === "from" ? words.indexOf("as") : i);
-    const library = words.map((_, i) => `export type T${i} = { field${i}: boolean };
-        export function fn${i}(x: T${other[i]}): T${other[i]} { return x; }`).join("\n");
+    const other = words.map((word, i) =>
+        word === "as" ? words.indexOf("from") : word === "from" ? words.indexOf("as") : i,
+    );
+    const library = words
+        .map(
+            (_, i) => `export type T${i} = { field${i}: boolean };
+        export function fn${i}(x: T${other[i]}): T${other[i]} { return x; }`,
+        )
+        .join("\n");
     const root = words.map((word, i) => `export { type T${i} as ${word}, fn${i} as ${word} } from "./lib";`).join("\n");
     const output = compile({ "main.ts": root, "lib.ts": library }, { names: words });
     const entry = output.manifest.exports[0];
@@ -204,14 +275,23 @@ test("a keyword can name both a type and a function, including in references", (
 });
 
 test("re-exported as and from aliases without a function of the same name", () => {
-    const output = compile({
-        "main.ts": 'export { type type as as } from "./words.js"; export { type as from } from "./words.js"; export function main(): void {}',
-        "words.ts": "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }",
-    }, { names: ["main"] });
+    const output = compile(
+        {
+            "main.ts":
+                'export { type type as as } from "./words.js"; export { type as from } from "./words.js"; export function main(): void {}',
+            "words.ts":
+                "export type type = boolean; export type as = boolean; export function from(): type { return true; } export function type(): type { return true; } export function as(): as { return true; }",
+        },
+        { names: ["main"] },
+    );
     const entry = output.manifest.exports[0];
-    write(output.cwd, "use.mts", `import type * as api from "./out/${entry.module}";
+    write(
+        output.cwd,
+        "use.mts",
+        `import type * as api from "./out/${entry.module}";
         const a: api.as = true;
-        const b: api.from = a;`);
+        const b: api.from = a;`,
+    );
     run(output.cwd, [...args, "use.mts"]);
 });
 
@@ -227,7 +307,10 @@ test("an earlier export preserves a class brand and the same strict client", () 
     `;
     let client, name;
     for (const add of [false, true]) {
-        const output = compile({ "main.ts": (add ? earlier : "") + source }, { names: add ? ["first", "box", "use"] : ["box", "use"] });
+        const output = compile(
+            { "main.ts": (add ? earlier : "") + source },
+            { names: add ? ["first", "box", "use"] : ["box", "use"] },
+        );
         const entry = output.manifest.exports.find(row => row.name === "box");
         const definitions = text(output, entry.types);
         const brand = /\bBox\$[a-f0-9]{8}\b/.exec(definitions)?.[0];
@@ -269,13 +352,17 @@ test("recursive and shared public fields retain the leaf type beyond depth 128",
     const declarations = text(output, entry.types);
     assert.doesNotMatch(declarations, /\bunknown\b|\bany\b/);
     assert.ok(declarations.length < depth * 240, "each shared node needs one declaration");
-    write(output.cwd, "deep.mts", `import { root, use } from "./out/${entry.module}";
+    write(
+        output.cwd,
+        "deep.mts",
+        `import { root, use } from "./out/${entry.module}";
         const f: ReturnType<typeof root> = root().children[0].children[0];
         declare const n: Parameters<typeof use>[0];
         const a: number = n${".left".repeat(depth)}.value;
         const b: number = n${".right".repeat(depth)}.value;
         // @ts-expect-error The leaf is a number.
-        const c: string = n${".right".repeat(depth)}.value;`);
+        const c: string = n${".right".repeat(depth)}.value;`,
+    );
     run(output.cwd, [...args, "deep.mts"]);
 });
 
@@ -295,7 +382,10 @@ test("a visible result needs a selected owner input for the whole value or its e
         const files = { "main.ts": ticket + "export " + signature + "\n" + finish };
         compile(files, { names: ["open"], reject });
         const result = compile(files, { names: ["open", "finish"] });
-        assert.deepEqual(result.manifest.exports.map(row => row.name), ["open", "finish"]);
+        assert.deepEqual(
+            result.manifest.exports.map(row => row.name),
+            ["open", "finish"],
+        );
         assert.deepEqual(result.manifest.exports[0].takeBack, [{ entry: 1, parameter: 0, path: paths[index] }]);
         assert.deepEqual(result.manifest.exports[1].takeBack, []);
     }
@@ -303,24 +393,35 @@ test("a visible result needs a selected owner input for the whole value or its e
         "main.ts": 'export { open as acquire, finish as consume } from "./other.js";',
         "other.ts": ticket + "export function open(): Ticket { return new Ticket(); }\n" + finish,
     };
-    compile(aliases, { names: ["acquire"], reject: /main\.ts:1:\d+ JS_EXPORT No selected export takes back an owned Ticket/ });
+    compile(aliases, {
+        names: ["acquire"],
+        reject: /main\.ts:1:\d+ JS_EXPORT No selected export takes back an owned Ticket/,
+    });
     exercise(compile(aliases, { names: ["acquire", "consume"] }), "api.consume(api.acquire());");
     for (const loan of ["Ticket", "mut<Ticket>"]) {
-        const source = ticket + "export function open(): Ticket { return new Ticket(); }\n" + finish.replace("owned<Ticket>", loan);
+        const source =
+            ticket +
+            "export function open(): Ticket { return new Ticket(); }\n" +
+            finish.replace("owned<Ticket>", loan);
         compile({ "main.ts": source }, { names: ["open", "finish"], reject });
     }
-    const list = ticket + "export function open(): Ticket[] { return [new Ticket()]; }\n" + finish.replace("owned<Ticket>", "owned<Ticket[]>");
+    const list =
+        ticket +
+        "export function open(): Ticket[] { return [new Ticket()]; }\n" +
+        finish.replace("owned<Ticket>", "owned<Ticket[]>");
     const group = compile({ "main.ts": list }, { names: ["open", "finish"] });
     assert.deepEqual(group.manifest.exports[0].takeBack, [{ entry: 1, parameter: 0, path: [] }]);
     exercise(group, "api.finish(api.open());");
 });
 
 test("a caller returns a delivered owner through a selected entry with the exact owned input", () => {
-    const files = { "main.ts": `
+    const files = {
+        "main.ts": `
         class Closable { @finish close(this: owned<Closable>): void {} }
         export async function open(): Task<Closable> { return new Closable(); }
         export function close(code: int32, c: owned<Closable>): void { move(c).close(); }
-    ` };
+    `,
+    };
     compile(files, { names: ["open"], reject: /JS_EXPORT No selected export takes back an owned Closable/ });
     const output = compile(files, { names: ["close", "open"] });
     const entry = output.manifest.exports[1];
@@ -331,13 +432,15 @@ test("a caller returns a delivered owner through a selected entry with the exact
 });
 
 test("an owned result names all its receivers in selection order at the path of the duty", () => {
-    const files = { "main.ts": `
+    const files = {
+        "main.ts": `
         class Ticket { @drop drop(this: mut<Ticket>): void {} }
         export function group(): { tickets: Ticket[] } { return { tickets: [new Ticket()] }; }
         export function hand(a: owned<Ticket>, b: owned<Ticket>): void {}
         export function give(code: int32, b: owned<Ticket>): void {}
         export function all(items: owned<Ticket[]>): void {}
-    ` };
+    `,
+    };
     const rows = names => compile(files, { names }).manifest.exports[0].takeBack;
     const path = ["field:tickets", "element"];
     assert.deepEqual(rows(["group", "give", "hand"]), [
@@ -349,26 +452,30 @@ test("an owned result names all its receivers in selection order at the path of 
 });
 
 test("an owner in a nullable result uses its member name unless the entire result is taken back", () => {
-    const files = { "main.ts": `
+    const files = {
+        "main.ts": `
         class Ticket { @drop drop(this: mut<Ticket>): void {} }
         export function get(on: boolean): Ticket | null { if (on) return new Ticket(); return null; }
         export function one(t: owned<Ticket>): void {}
         export function maybe(t: owned<Ticket | null>): void {}
-    ` };
+    `,
+    };
     const rows = names => compile(files, { names }).manifest.exports[0].takeBack;
     assert.deepEqual(rows(["get", "one"]), [{ entry: 1, parameter: 0, path: ["Ticket"] }]);
     assert.deepEqual(rows(["get", "one", "maybe"]), [{ entry: 2, parameter: 0, path: [] }]);
 });
 
 test("a callable result has a duty only for a selected closure with a visible end", () => {
-    const files = { "main.ts": `
+    const files = {
+        "main.ts": `
         class Ticket { @drop drop(this: mut<Ticket>): void {} number(): int32 { return 2; } }
         type Read = () => int32;
         export function plain(): Read { return (): int32 => 1; }
         function read(t: Ticket): int32 { return t.number(); }
         export function held(): Read { const t = new Ticket(); return move((): int32 => read(t)); }
         export function end(f: owned<Read>): void {}
-    ` };
+    `,
+    };
     exercise(compile(files, { names: ["plain"] }), "assert.equal(api.plain()(), 1);");
     compile(files, { names: ["held"], reject: /JS_EXPORT No selected export takes back/ });
     const result = compile(files, { names: ["held", "end"] });

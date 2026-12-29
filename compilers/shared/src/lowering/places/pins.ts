@@ -13,7 +13,14 @@ import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { readPassing } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Building, type ExpressionId, Projection, Read, type TypedExpression, View } from "../../typing/rows/expressions.js";
+import {
+    Building,
+    type ExpressionId,
+    Projection,
+    Read,
+    type TypedExpression,
+    View,
+} from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { Segment } from "./places.js";
 
@@ -22,9 +29,13 @@ export function needsPin(rows: TypedRows, input: ExpressionId): boolean {
     let current = input;
     while (true) {
         const form = rows.expressions.at(current).meaning;
-        if (is<Projection>(form)) {current = form.base;}
-        else if (is<View>(form)) {current = form.base;}
-        else {return !is<Scalar | OpenNumber | string | Building | Read>(form);}
+        if (is<Projection>(form)) {
+            current = form.base;
+        } else if (is<View>(form)) {
+            current = form.base;
+        } else {
+            return !is<Scalar | OpenNumber | string | Building | Read>(form);
+        }
     }
 }
 
@@ -37,19 +48,33 @@ export function hold(frame: mut<Frame>, node: NodeId, place: PlaceId): SlotId {
 }
 
 export function unpin(frame: mut<Frame>, node: NodeId, slot: SlotId | null): void {
-    if (slot !== null) {frame.emit(new Origin(node, roleWritten), new Unpin(slot));}
+    if (slot !== null) {
+        frame.emit(new Origin(node, roleWritten), new Unpin(slot));
+    }
 }
 
 // Use the prepared path, including the snapshots of any earlier indices.
-export function pinParent(frame: mut<Frame>, rows: TypedRows, node: NodeId, destination: PlaceId, value: ExpressionId): SlotId | null {
+export function pinParent(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    destination: PlaceId,
+    value: ExpressionId,
+): SlotId | null {
     const data: borrow<BodyRows> = frame.builder.rows;
     const place = data.places.at(destination);
     const path = place.steps;
-    if (path.count === 0 || !needsPin(rows, value)) {return null;}
+    if (path.count === 0 || !needsPin(rows, value)) {
+        return null;
+    }
     const root = place.root;
-    if (!is<Id<Slot>>(root)) {throw new Error("A constant cannot be written");}
+    if (!is<Id<Slot>>(root)) {
+        throw new Error("A constant cannot be written");
+    }
     const count = path.count - 1;
-    if (is<TargetStep>(data.steps.at(data.pool.at(path, count)))) {return null;}
+    if (is<TargetStep>(data.steps.at(data.pool.at(path, count)))) {
+        return null;
+    }
     const type = count === 0 ? data.slots.at(root).type : stepType(data.steps.at(data.pool.at(path, count - 1)));
     const parent = new Place(root, new Run<Step>(path.first, count), type);
     const id = frame.builder.rows.places.add(parent);
@@ -57,8 +82,7 @@ export function pinParent(frame: mut<Frame>, rows: TypedRows, node: NodeId, dest
 }
 
 // Keep the selected parts before the index. Later indices do not yet have snapshots.
-export function arrayPath(segments: mut<Arena<Segment>>, prefix: IdList<TypedExpression>,
-    base: ExpressionId): Segment {
+export function arrayPath(segments: mut<Arena<Segment>>, prefix: IdList<TypedExpression>, base: ExpressionId): Segment {
     let path = new Segment(base, null);
     for (let i = prefix.count(); i > 0; i -= 1) {
         const next = segments.add(path);
@@ -78,10 +102,16 @@ export class ArrayPin implements ImplicitlyCopyable {
     }
 
     place(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, root: Taken | null): PlaceId | null {
-        if (root === null) {return null;}
-        if (!is<Id<Slot>>(root)) {throw new Error("Expected storage for an array");}
+        if (root === null) {
+            return null;
+        }
+        if (!is<Id<Slot>>(root)) {
+            throw new Error("Expected storage for an array");
+        }
         return this.path.place(frame, rows, root, segments);
     }
 
-    hold(frame: mut<Frame>, place: PlaceId): SlotId { return hold(frame, this.site, place); }
+    hold(frame: mut<Frame>, place: PlaceId): SlotId {
+        return hold(frame, this.site, place);
+    }
 }

@@ -8,7 +8,17 @@ import type { OperationInputs } from "../../core/bodies/inputs.js";
 import type { Course } from "../effects/course.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
+import {
+    ArmStep,
+    ElementStep,
+    FieldStep,
+    type Place,
+    type PlaceId,
+    SharedStep,
+    type Step,
+    stepType,
+    TargetStep,
+} from "../../core/storage/place.js";
 import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
@@ -115,13 +125,20 @@ export class Ledger {
             const bare = this.storage.bare(new Id<Slot>(position));
             const source = !slot.content.owned() && isLoop(slot);
             this.loopSources.append(source ? 1 : 0);
-            if (source) {this.lenders.append(new Id<Slot>(position));}
-            else if (!bare) {others.append(new Id<Slot>(position));}
+            if (source) {
+                this.lenders.append(new Id<Slot>(position));
+            } else if (!bare) {
+                others.append(new Id<Slot>(position));
+            }
         }
-        for (let position: uint32 = 0; position < others.count(); position += 1) {this.lenders.append(others.at(position));}
+        for (let position: uint32 = 0; position < others.count(); position += 1) {
+            this.lenders.append(others.at(position));
+        }
     }
 
-    rootOf(region: RegionId): SlotId { return new Id<Slot>(this.storage.regions.at(region).root); }
+    rootOf(region: RegionId): SlotId {
+        return new Id<Slot>(this.storage.regions.at(region).root);
+    }
 
     begin(this: mut<Ledger>, operation: OperationId): void {
         this.now = operation.position;
@@ -129,11 +146,17 @@ export class Ledger {
         this.unlocked.clear();
     }
 
-    operation(): OperationId { return new Id<OperationRow>(this.now); }
+    operation(): OperationId {
+        return new Id<OperationRow>(this.now);
+    }
 
-    waits(slot: SlotId): boolean { return this.suppliers.fillers.waits(slot); }
+    waits(slot: SlotId): boolean {
+        return this.suppliers.fillers.waits(slot);
+    }
 
-    supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId { return supportIn(this.storage, this.supports, held, cell); }
+    supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId {
+        return supportIn(this.storage, this.supports, held, cell);
+    }
 
     // What everything has cost since the last question.
     spent(this: mut<Ledger>): uint32 {
@@ -145,7 +168,9 @@ export class Ledger {
 
     // The cells hold no loan any more.
     clear(this: mut<Ledger>, held: mut<Lending>, cells: IdList<Region>): void {
-        for (let position: uint32 = 0; position < cells.count(); position += 1) {this.store(held, cells.at(position), noSupport());}
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            this.store(held, cells.at(position), noSupport());
+        }
     }
 
     store(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, support: SupportId): void {
@@ -174,7 +199,9 @@ export class Ledger {
     }
 
     // Whether nothing can break or be broken when the slot as a whole is read or replaced.
-    idle(slot: SlotId): boolean { return this.storage.bare(slot) && this.firsts.at(slot.position) === 0; }
+    idle(slot: SlotId): boolean {
+        return this.storage.bare(slot) && this.firsts.at(slot.position) === 0;
+    }
 
     private depend(this: mut<Ledger>, root: uint32, cell: RegionId): void {
         const next = this.present.count();
@@ -185,29 +212,41 @@ export class Ledger {
             this.outlive(root, cell, next);
         }
         const pair = known ?? next;
-        if (this.present.at(pair) !== 0) {return;}
+        if (this.present.at(pair) !== 0) {
+            return;
+        }
         this.present.replace(pair, 1);
         this.nexts.replace(pair, 0);
         const last = this.lasts.at(root);
-        if (last === 0) {this.firsts.replace(root, pair + 1);}
-        else {this.nexts.replace(last - 1, pair + 1);}
+        if (last === 0) {
+            this.firsts.replace(root, pair + 1);
+        } else {
+            this.nexts.replace(last - 1, pair + 1);
+        }
         this.lasts.replace(root, pair + 1);
     }
 
     // The cell can still hold its loan when the scope of the root has ended.
     private outlive(this: mut<Ledger>, root: uint32, cell: RegionId, pair: uint32): void {
         const slot: Slot = this.body.rows.slots.at(new Id<Slot>(root));
-        if (relays(slot)) {return;}
+        if (relays(slot)) {
+            return;
+        }
         const scope = slot.scope;
         const first = this.scopes.end(scope);
         const later = this.scopes.end(this.body.rows.slots.at(this.rootOf(cell)).scope);
-        if (first === null || (later !== null && later.position <= first.position)) {return;}
+        if (first === null || (later !== null && later.position <= first.position)) {
+            return;
+        }
         this.outerFirst.extend(scope.position + 1);
         this.outerLast.extend(scope.position + 1);
         this.outerNext.extend(pair + 1);
         const last = this.outerLast.at(scope.position);
-        if (last === 0) {this.outerFirst.replace(scope.position, pair + 1);}
-        else {this.outerNext.replace(last - 1, pair + 1);}
+        if (last === 0) {
+            this.outerFirst.replace(scope.position, pair + 1);
+        } else {
+            this.outerNext.replace(last - 1, pair + 1);
+        }
         this.outerLast.replace(scope.position, pair + 1);
     }
 
@@ -221,14 +260,19 @@ export class Ledger {
     reach(this: mut<Ledger>, held: Lending, id: PlaceId): Reach | null {
         const place: Place = this.body.rows.places.at(id);
         const root = place.root;
-        if (!is<Id<Slot>>(root)) {return null;}
+        if (!is<Id<Slot>>(root)) {
+            return null;
+        }
         const slot: Slot = this.body.rows.slots.at(root);
         const start = this.storage.slot(root);
         let reach = new Reach(start, slot.type, slot.content);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(place.steps, position));
-            if (is<TargetStep>(step)) {this.follow(held, reach, step.type);}
-            else {this.descend(reach, step);}
+            if (is<TargetStep>(step)) {
+                this.follow(held, reach, step.type);
+            } else {
+                this.descend(reach, step);
+            }
         }
         return move(reach);
     }
@@ -238,7 +282,9 @@ export class Ledger {
         const slot: Slot = this.body.rows.slots.at(id);
         const start = this.storage.slot(id);
         let reach = new Reach(start, slot.type, slot.content);
-        if (!slot.content.owned()) {this.follow(held, reach, slot.type);}
+        if (!slot.content.owned()) {
+            this.follow(held, reach, slot.type);
+        }
         return move(reach);
     }
 
@@ -257,15 +303,21 @@ export class Ledger {
     // Whether one of the places can be there after every loan.
     lasting(reach: Reach): boolean {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            if (this.storage.stays(rowAt(reach.ends, position).region)) {return true;}
+            if (this.storage.stays(rowAt(reach.ends, position).region)) {
+                return true;
+            }
         }
         return false;
     }
 
     private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
         let content = ownedPassing;
-        if (is<ArmStep>(step)) {this.keep(reach, step.type);}
-        if (is<FieldStep>(step)) {content = this.evidence.field(reach.type, step.position).content;}
+        if (is<ArmStep>(step)) {
+            this.keep(reach, step.type);
+        }
+        if (is<FieldStep>(step)) {
+            content = this.evidence.field(reach.type, step.position).content;
+        }
         const direct = reach.direct();
         // An index in a part that this body has made does not count from the start of the source.
         const shifted = is<ElementStep>(step) && !reach.unchanged && this.evidence.partial(reach.type);
@@ -274,8 +326,12 @@ export class Ledger {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const whole = !direct && this.storage.closed(end.region);
-            if (whole && (!content.owned() || arm !== null)) {continue;}
-            const region = whole ? this.storage.inner(end.region, stepType(step)) : this.below(end.region, reach.type, step, content.owned(), shifted);
+            if (whole && (!content.owned() || arm !== null)) {
+                continue;
+            }
+            const region = whole
+                ? this.storage.inner(end.region, stepType(step))
+                : this.below(end.region, reach.type, step, content.owned(), shifted);
             const next = new Reached(region, end.way.seen(arm));
             exchangeRow(reach.ends, position, next);
         }
@@ -289,11 +345,15 @@ export class Ledger {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const known = end.way.view;
-            if (known === null || meet(this.evidence, known, view)) {appendRow(ends, end);}
+            if (known === null || meet(this.evidence, known, view)) {
+                appendRow(ends, end);
+            }
         }
         const all = rowCount(ends) === rowCount(reach.ends);
         reach.ends = move(ends);
-        if (all) {return;}
+        if (all) {
+            return;
+        }
         // What is left has nothing to do with the changes of a place that was taken out.
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
@@ -303,9 +363,20 @@ export class Ledger {
     }
 
     // `owner` is the type that has the step.
-    private below(this: mut<Ledger>, region: RegionId, owner: TypeId, step: Step, owned: boolean, shifted: boolean): RegionId {
-        if (is<FieldStep>(step)) {return this.storage.part(region, owner, step, owned);}
-        if (is<SharedStep>(step)) {return this.storage.shared(region, step);}
+    private below(
+        this: mut<Ledger>,
+        region: RegionId,
+        owner: TypeId,
+        step: Step,
+        owned: boolean,
+        shifted: boolean,
+    ): RegionId {
+        if (is<FieldStep>(step)) {
+            return this.storage.part(region, owner, step, owned);
+        }
+        if (is<SharedStep>(step)) {
+            return this.storage.shared(region, step);
+        }
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
@@ -333,7 +404,14 @@ export class Ledger {
     }
 
     // Goes through the loan in this cell, which is in the place. The type of `reach` is the one behind it.
-    private cross(this: mut<Ledger>, held: Lending, reach: mut<Reach>, place: Reached, cell: RegionId, ends: mut<List<Reached>>): void {
+    private cross(
+        this: mut<Ledger>,
+        held: Lending,
+        reach: mut<Reach>,
+        place: Reached,
+        cell: RegionId,
+        ends: mut<List<Reached>>,
+    ): void {
         const type = reach.type;
         const support = this.supportOf(held, cell);
         const used = this.supports.cells.add(place.way.through, cell);
@@ -344,7 +422,9 @@ export class Ledger {
         const given = this.evidence.partial(type) ? this.storage.target(cell) : null;
         for (let next: uint32 = 0; next < count; next += 1) {
             const entry = this.supports.entryAt(support, next);
-            if (given !== null && !entry.region.same(given)) {reach.unchanged = false;}
+            if (given !== null && !entry.region.same(given)) {
+                reach.unchanged = false;
+            }
             const places = landings(this.storage, this.supports, held, entry, type);
             for (let at: uint32 = 0; at < rowCount(places); at += 1) {
                 const row: Reached = rowAt(places, at);
@@ -362,19 +442,27 @@ export class Ledger {
         let result = new IdList<Region>();
         for (let position: uint32 = 0; position < this.evidence.loanCount(type); position += 1) {
             const loan = this.evidence.loan(type, position);
-            if (!loan.cleanup && !loan.access.owned()) {continue;}
+            if (!loan.cleanup && !loan.access.owned()) {
+                continue;
+            }
             const cells = positionCells(this.storage, region, type, position);
             for (let next: uint32 = 0; next < cells.count(); next += 1) {
                 const support = this.supportOf(held, cells.at(next));
-                if (loan.cleanup || this.supports.cleans(support)) {result.append(cells.at(next));}
+                if (loan.cleanup || this.supports.cleans(support)) {
+                    result.append(cells.at(next));
+                }
             }
         }
         return move(result);
     }
 
     list(this: mut<Ledger>, cell: RegionId): void {
-        while (this.listed.count() <= cell.position) {this.listed.append(0);}
-        if (this.listed.at(cell.position) !== 0) {return;}
+        while (this.listed.count() <= cell.position) {
+            this.listed.append(0);
+        }
+        if (this.listed.at(cell.position) !== 0) {
+            return;
+        }
         this.listed.replace(cell.position, 1);
         this.struck.append(cell);
     }
@@ -394,9 +482,13 @@ export class Ledger {
             this.struck.replace(kept, cell);
             kept += 1;
             const support = held.get(cell);
-            if (support !== null && this.supports.at(support).broken()) {found = true;}
+            if (support !== null && this.supports.at(support).broken()) {
+                found = true;
+            }
         }
-        while (this.struck.count() > kept) {this.struck.pop();}
+        while (this.struck.count() > kept) {
+            this.struck.pop();
+        }
         return found;
     }
 }

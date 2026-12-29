@@ -41,25 +41,23 @@ import {
     resolveSrvNative,
     resolveTlsaNative as jsResolveTlsaNative,
     resolveTxtNative,
-    reverseNative
+    reverseNative,
 } from "./platform-host.js";
 export {
     getServersNative,
     resolverSetLocalAddressNative,
     resolverSetServersNative,
-    setServersNative
+    setServersNative,
 } from "./platform-host.js";
 import type {
     LookupAddress_Object as NodeLookupAddress,
     MxRecord_Object as NodeMxRecord,
     NaptrRecord_Object as NodeNaptrRecord,
     SoaRecord_Object as NodeSoaRecord,
-    SrvRecord_Object as NodeSrvRecord
+    SrvRecord_Object as NodeSrvRecord,
 } from "dns";
 import type { Resolver as NodeResolver } from "dns/promises";
-import {
-    getDefaultResultOrder as nodeGetDefaultResultOrder
-} from "dns/promises";
+import { getDefaultResultOrder as nodeGetDefaultResultOrder } from "dns/promises";
 import {
     AnyAaaaRecord,
     AnyARecord,
@@ -80,29 +78,58 @@ import {
     NaptrRecord,
     SoaRecord,
     SrvRecord,
-    TlsaRecord
+    TlsaRecord,
 } from "./records";
 import type { AnyRecord } from "./records";
 
 export type ResolverRef = NodeResolver;
 
-export function defaultOrder(): string { return nodeGetDefaultResultOrder(); }
+export function defaultOrder(): string {
+    return nodeGetDefaultResultOrder();
+}
 
-type LookupServiceFields = { hostname: string, service: string };
-type CaaFields = { critical: float64, tag: string, value: string };
-type AnyAddressFields = { address: string, ttl: float64 };
+type LookupServiceFields = { hostname: string; service: string };
+type CaaFields = { critical: float64; tag: string; value: string };
+type AnyAddressFields = { address: string; ttl: float64 };
 type AnyValueFields = { value: string };
-type AnyMxFields = { exchange: string, priority: float64 };
-type AnyNaptrFields = { flags: string, service: string, regexp: string, replacement: string, order: float64, preference: float64 };
-type AnySoaFields = { nsname: string, hostmaster: string, serial: float64, refresh: float64, retry: float64, expire: float64, minttl: float64 };
-type AnySrvFields = { name: string, port: float64, priority: float64, weight: float64 };
+type AnyMxFields = { exchange: string; priority: float64 };
+type AnyNaptrFields = {
+    flags: string;
+    service: string;
+    regexp: string;
+    replacement: string;
+    order: float64;
+    preference: float64;
+};
+type AnySoaFields = {
+    nsname: string;
+    hostmaster: string;
+    serial: float64;
+    refresh: float64;
+    retry: float64;
+    expire: float64;
+    minttl: float64;
+};
+type AnySrvFields = { name: string; port: float64; priority: float64; weight: float64 };
 type AnyTxtFields = { entries: string[] };
-type TlsaFields = { certUsage: float64, selector: float64, match: float64, data: uint8[] };
+type TlsaFields = { certUsage: float64; selector: float64; match: float64; data: uint8[] };
 
-function lookupOneNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress> {
+function lookupOneNative(
+    hostname: string,
+    family: int32,
+    hints: uint32 | null,
+    verbatim: boolean | null,
+    order: string | null,
+): Task<NodeLookupAddress> {
     return jsLookupOneNative(hostname, float64(family), sendUint32OrNull(hints), verbatim, order);
 }
-function lookupAllNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress[]> {
+function lookupAllNative(
+    hostname: string,
+    family: int32,
+    hints: uint32 | null,
+    verbatim: boolean | null,
+    order: string | null,
+): Task<NodeLookupAddress[]> {
     return jsLookupAllNative(hostname, float64(family), sendUint32OrNull(hints), verbatim, order);
 }
 async function lookupServiceNative(address: string, port: uint32): Task<LookupServiceFields> {
@@ -166,7 +193,7 @@ export async function lookupTask(
     family: int32 | null,
     hints: uint32 | null,
     verbatim: boolean | null,
-    order: string | null
+    order: string | null,
 ): Task<LookupAddress> {
     const found = await lookupOneNative(hostname, family ?? 0, hints, verbatim, order);
     return toLookupAddress(found);
@@ -177,16 +204,13 @@ export async function lookupAllTask(
     family: int32 | null,
     hints: uint32 | null,
     verbatim: boolean | null,
-    order: string | null
+    order: string | null,
 ): Task<LookupAddress[]> {
     const found = await lookupAllNative(hostname, family ?? 0, hints, verbatim, order);
     return toLookupAddresses(found);
 }
 
-export async function serviceTask(
-    address: string,
-    port: uint32
-): Task<LookupServiceResult> {
+export async function serviceTask(address: string, port: uint32): Task<LookupServiceResult> {
     const found = await lookupServiceNative(address, port);
     return new LookupServiceResult(found.hostname, found.service);
 }
@@ -264,36 +288,31 @@ export async function reverseFor(resolver: NodeResolver | null, ip: string): Tas
 function toAnyNaptrRecord(item: NodeAnyRecord): AnyNaptrRecord {
     const fields = readAnyNaptrRecord(item);
     return new AnyNaptrRecord(
-            fields.flags,
-            fields.service,
-            fields.regexp,
-            fields.replacement,
-            uint32(fields.order),
-            uint32(fields.preference)
-        );
+        fields.flags,
+        fields.service,
+        fields.regexp,
+        fields.replacement,
+        uint32(fields.order),
+        uint32(fields.preference),
+    );
 }
 
 function toAnySoaRecord(item: NodeAnyRecord): AnySoaRecord {
     const fields = readAnySoaRecord(item);
     return new AnySoaRecord(
-            fields.nsname,
-            fields.hostmaster,
-            uint32(fields.serial),
-            uint32(fields.refresh),
-            uint32(fields.retry),
-            uint32(fields.expire),
-            uint32(fields.minttl)
-        );
+        fields.nsname,
+        fields.hostmaster,
+        uint32(fields.serial),
+        uint32(fields.refresh),
+        uint32(fields.retry),
+        uint32(fields.expire),
+        uint32(fields.minttl),
+    );
 }
 
 function toAnyTlsaRecord(item: NodeAnyRecord): AnyTlsaRecord {
     const { certUsage, selector, match, data } = readAnyTlsaRecord(item);
-    return new AnyTlsaRecord(
-            uint32(certUsage),
-            uint32(selector),
-            uint32(match),
-            move(data)
-        );
+    return new AnyTlsaRecord(uint32(certUsage), uint32(selector), uint32(match), move(data));
 }
 
 function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
@@ -308,9 +327,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
             result.push(new AnyAaaaRecord(fields.address, uint32(fields.ttl)));
         } else if (kind === "CAA") {
             const fields = readAnyCaaRecord(item);
-            result.push(
-                new AnyCaaRecord(uint32(fields.critical), fields.tag, fields.value)
-            );
+            result.push(new AnyCaaRecord(uint32(fields.critical), fields.tag, fields.value));
         } else if (kind === "CNAME") {
             const fields = readAnyCnameRecord(item);
             result.push(new AnyCnameRecord(fields.value));
@@ -330,12 +347,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
         } else if (kind === "SRV") {
             const fields = readAnySrvRecord(item);
             result.push(
-                new AnySrvRecord(
-                    fields.name,
-                    uint32(fields.port),
-                    int32(fields.priority),
-                    int32(fields.weight)
-                )
+                new AnySrvRecord(fields.name, uint32(fields.port), int32(fields.priority), int32(fields.weight)),
             );
         } else if (kind === "TLSA") {
             result.push(toAnyTlsaRecord(item));
@@ -385,8 +397,8 @@ function toNaptrRecords(found: NodeNaptrRecord[]): NaptrRecord[] {
                 item.regexp(),
                 item.replacement(),
                 uint32(item.order()),
-                uint32(item.preference())
-            )
+                uint32(item.preference()),
+            ),
         );
     }
     return move(result);
@@ -400,16 +412,14 @@ function toSoaRecord(item: NodeSoaRecord): SoaRecord {
         uint32(item.refresh()),
         uint32(item.retry()),
         uint32(item.expire()),
-        uint32(item.minttl())
+        uint32(item.minttl()),
     );
 }
 
 function toSrvRecords(found: NodeSrvRecord[]): SrvRecord[] {
     let result: SrvRecord[] = [];
     for (const item of found) {
-        result.push(
-            new SrvRecord(item.name(), uint32(item.port()), int32(item.priority()), int32(item.weight()))
-        );
+        result.push(new SrvRecord(item.name(), uint32(item.port()), int32(item.priority()), int32(item.weight())));
     }
     return move(result);
 }
@@ -422,9 +432,7 @@ function toTlsaRecords(found: owned<TlsaFields[]>): TlsaRecord[] {
             break;
         }
         const { certUsage, selector, match, data } = move(item);
-        result.push(
-            new TlsaRecord(uint32(certUsage), uint32(selector), uint32(match), move(data))
-        );
+        result.push(new TlsaRecord(uint32(certUsage), uint32(selector), uint32(match), move(data)));
     }
     let first: uint32 = 0;
     if (result.len() > 1) {
@@ -439,14 +447,16 @@ function toTlsaRecords(found: owned<TlsaFields[]>): TlsaRecord[] {
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }
 
 function readLookupServiceFields(item: HostLookupServiceFields_Object): LookupServiceFields {
     return {
         hostname: item.hostname(),
-        service: item.service()
+        service: item.service(),
     };
 }
 
@@ -454,14 +464,16 @@ function readCaaFields(item: HostCaaFields_Object): CaaFields {
     return {
         critical: item.critical(),
         tag: item.tag(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readCaaFieldsList(items: HostCaaFields_Object[]): CaaFields[] {
     let result: CaaFields[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readCaaFields(item));}
+    for (const item of items) {
+        result.push(readCaaFields(item));
+    }
     return move(result);
 }
 
@@ -470,39 +482,43 @@ function readTlsaFields(item: HostTlsaFields_Object): TlsaFields {
         certUsage: item.certUsage(),
         selector: item.selector(),
         match: item.match(),
-        data: item.data()
+        data: item.data(),
     };
 }
 
 function readTlsaFieldsList(items: HostTlsaFields_Object[]): TlsaFields[] {
     let result: TlsaFields[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readTlsaFields(item));}
+    for (const item of items) {
+        result.push(readTlsaFields(item));
+    }
     return move(result);
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }
 
 function readAnyAddressFields(item: HostAnyAddressFields_Object): AnyAddressFields {
     return {
         address: item.address(),
-        ttl: item.ttl()
+        ttl: item.ttl(),
     };
 }
 
 function readAnyValueFields(item: HostAnyValueFields_Object): AnyValueFields {
     return {
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readAnyMxFields(item: HostAnyMxFields_Object): AnyMxFields {
     return {
         exchange: item.exchange(),
-        priority: item.priority()
+        priority: item.priority(),
     };
 }
 
@@ -513,7 +529,7 @@ function readAnyNaptrFields(item: HostAnyNaptrFields_Object): AnyNaptrFields {
         regexp: item.regexp(),
         replacement: item.replacement(),
         order: item.order(),
-        preference: item.preference()
+        preference: item.preference(),
     };
 }
 
@@ -525,7 +541,7 @@ function readAnySoaFields(item: HostAnySoaFields_Object): AnySoaFields {
         refresh: item.refresh(),
         retry: item.retry(),
         expire: item.expire(),
-        minttl: item.minttl()
+        minttl: item.minttl(),
     };
 }
 
@@ -534,12 +550,12 @@ function readAnySrvFields(item: HostAnySrvFields_Object): AnySrvFields {
         name: item.name(),
         port: item.port(),
         priority: item.priority(),
-        weight: item.weight()
+        weight: item.weight(),
     };
 }
 
 function readAnyTxtFields(item: HostAnyTxtFields_Object): AnyTxtFields {
     return {
-        entries: item.entries()
+        entries: item.entries(),
     };
 }

@@ -3,15 +3,42 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
 import { Quotations, type Quotes } from "../../types/formation/quotations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
-import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, Faulty, type Meaning, Required, Joining,
-    type Lesson, ListValue, type RecordPart, type RecordSource, RecordValue, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+import {
+    type Arrival,
+    ArrayValue,
+    ArrowValue,
+    type CapturedPlace,
+    DirectCall,
+    type ExpressionId,
+    Faulty,
+    type Meaning,
+    Required,
+    Joining,
+    type Lesson,
+    ListValue,
+    type RecordPart,
+    type RecordSource,
+    RecordValue,
+    ResourceCall,
+    TypedExpression,
+    ValueCall,
+    View,
+} from "./expressions.js";
 import { type SharedMember, SharedName, type SourceField } from "./field-rows.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
@@ -152,17 +179,31 @@ export class TypedRows {
         this.abandoned = new PairIndex();
     }
 
-    boundary(): Boundary { return new Boundary(this, this.arguments.count(), this.actions.count(), rowCount(this.captures)); }
+    boundary(): Boundary {
+        return new Boundary(this, this.arguments.count(), this.actions.count(), rowCount(this.captures));
+    }
 
     rewind(this: mut<TypedRows>, mark: Boundary): void {
-        while (this.statements.count() > mark.statements) {this.statements.pop();}
+        while (this.statements.count() > mark.statements) {
+            this.statements.pop();
+        }
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
-        while (rowCount(this.parts) > mark.parts) {popRow(this.parts);}
-        while (rowCount(this.fields) > mark.fields) {popRow(this.fields);}
-        while (rowCount(this.members) > mark.members) {popRow(this.members);}
-        while (rowCount(this.lessons) > mark.lessons) {popRow(this.lessons);}
-        while (rowCount(this.ways) > mark.ways) {popRow(this.ways);}
+        while (rowCount(this.parts) > mark.parts) {
+            popRow(this.parts);
+        }
+        while (rowCount(this.fields) > mark.fields) {
+            popRow(this.fields);
+        }
+        while (rowCount(this.members) > mark.members) {
+            popRow(this.members);
+        }
+        while (rowCount(this.lessons) > mark.lessons) {
+            popRow(this.lessons);
+        }
+        while (rowCount(this.ways) > mark.ways) {
+            popRow(this.ways);
+        }
         this.positions.truncate(mark.positions);
         this.quotations.truncate(mark.quotations);
         discard(this.abandoned, mark.statements);
@@ -175,22 +216,38 @@ export class TypedRows {
         discard(this.changing, mark.expressions);
         discard(this.copied, mark.expressions);
         discard(this.accesses, mark.expressions);
-        while (rowCount(this.arrows) > mark.arrows) {popRow(this.arrows);}
-        while (rowCount(this.captures) > mark.captures) {popRow(this.captures);}
-        while (rowCount(this.requirements) > mark.requirements) {popRow(this.requirements);}
+        while (rowCount(this.arrows) > mark.arrows) {
+            popRow(this.arrows);
+        }
+        while (rowCount(this.captures) > mark.captures) {
+            popRow(this.captures);
+        }
+        while (rowCount(this.requirements) > mark.requirements) {
+            popRow(this.requirements);
+        }
         this.known.rewind(mark.expressions, mark.known);
-        if (this.firstFault !== null && this.firstFault.position >= mark.expressions) {this.firstFault = null;}
-        while (this.expressions.count() > mark.expressions) {this.expressions.pop();}
+        if (this.firstFault !== null && this.firstFault.position >= mark.expressions) {
+            this.firstFault = null;
+        }
+        while (this.expressions.count() > mark.expressions) {
+            this.expressions.pop();
+        }
         this.locals.discardFrom(mark.locals, mark.declarations);
     }
 
-    faulty(): boolean { return this.firstFault !== null; }
+    faulty(): boolean {
+        return this.firstFault !== null;
+    }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
-        if (is<Required>(meaning)) {this.hasRequests = true;}
+        if (is<Required>(meaning)) {
+            this.hasRequests = true;
+        }
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
-        if (is<Faulty>(meaning) && this.firstFault === null) {this.firstFault = id;}
+        if (is<Faulty>(meaning) && this.firstFault === null) {
+            this.firstFault = id;
+        }
         this.places.record(id, meaning);
         return id;
     }
@@ -198,7 +255,9 @@ export class TypedRows {
     share(this: mut<TypedRows>, text: string, members: List<SharedMember>): SharedName {
         const first = rowCount(this.members);
         const count = rowCount(members);
-        for (let position: uint32 = 0; position < count; position += 1) {appendRow(this.members, rowAt(members, position));}
+        for (let position: uint32 = 0; position < count; position += 1) {
+            appendRow(this.members, rowAt(members, position));
+        }
         return new SharedName(text, first, count);
     }
 
@@ -214,43 +273,77 @@ export class TypedRows {
     // A statement can use the place under the last view.
     fail(this: mut<TypedRows>, id: ExpressionId): void {
         const meaning = this.expressions.at(id).meaning;
-        if (is<View>(meaning)) {this.failing.insert(meaning.base.position, 0, 0);}
+        if (is<View>(meaning)) {
+            this.failing.insert(meaning.base.position, 0, 0);
+        }
         this.failing.insert(id.position, 0, 0);
     }
 
-    replace(this: mut<TypedRows>, id: ExpressionId): void { this.replacing.insert(id.position, 0, 0); }
-    replaces(id: ExpressionId): boolean { return this.replacing.lookup(id.position, 0) !== null; }
+    replace(this: mut<TypedRows>, id: ExpressionId): void {
+        this.replacing.insert(id.position, 0, 0);
+    }
+    replaces(id: ExpressionId): boolean {
+        return this.replacing.lookup(id.position, 0) !== null;
+    }
     // Whether the statement ends an old value in this way.
     renews(id: StatementId): boolean {
         const action = this.statements.at(id).action;
-        if (is<Store>(action)) {return this.replaces(action.target);}
-        if (is<Settling>(action)) {return this.replaces(action.store.target);}
+        if (is<Store>(action)) {
+            return this.replaces(action.target);
+        }
+        if (is<Settling>(action)) {
+            return this.replaces(action.store.target);
+        }
         return is<Combine>(action) && this.replaces(action.target);
     }
 
-    leak(this: mut<TypedRows>, id: StatementId): void { this.leaking.insert(id.position, 0, 0); }
-    leaks(id: StatementId): boolean { return this.leaking.lookup(id.position, 0) !== null; }
-    hold(this: mut<TypedRows>, id: StatementId): void { this.holding.insert(id.position, 0, 0); }
-    holds(id: StatementId): boolean { return this.holding.lookup(id.position, 0) !== null; }
+    leak(this: mut<TypedRows>, id: StatementId): void {
+        this.leaking.insert(id.position, 0, 0);
+    }
+    leaks(id: StatementId): boolean {
+        return this.leaking.lookup(id.position, 0) !== null;
+    }
+    hold(this: mut<TypedRows>, id: StatementId): void {
+        this.holding.insert(id.position, 0, 0);
+    }
+    holds(id: StatementId): boolean {
+        return this.holding.lookup(id.position, 0) !== null;
+    }
 
     // Takes out the ways from `first` to `end`, because a finalizer never lets them through.
     replaceWays(this: mut<TypedRows>, first: uint32, end: uint32): void {
         let later = createList<Way>();
-        while (rowCount(this.ways) > end) {appendRow(later, popRow(this.ways));}
+        while (rowCount(this.ways) > end) {
+            appendRow(later, popRow(this.ways));
+        }
         while (rowCount(this.ways) > first) {
             const way = popRow(this.ways);
             this.abandon(way.statement);
         }
-        while (rowCount(later) !== 0) {appendRow(this.ways, popRow(later));}
+        while (rowCount(later) !== 0) {
+            appendRow(this.ways, popRow(later));
+        }
     }
 
-    abandon(this: mut<TypedRows>, id: StatementId): void { this.abandoned.insert(id.position, 0, 0); }
-    abandons(id: StatementId): boolean { return this.abandoned.lookup(id.position, 0) !== null; }
+    abandon(this: mut<TypedRows>, id: StatementId): void {
+        this.abandoned.insert(id.position, 0, 0);
+    }
+    abandons(id: StatementId): boolean {
+        return this.abandoned.lookup(id.position, 0) !== null;
+    }
 
-    write(this: mut<TypedRows>, id: ExpressionId): void { this.written.insert(id.position, 0, 0); }
-    writes(id: ExpressionId): boolean { return this.written.lookup(id.position, 0) !== null; }
-    change(this: mut<TypedRows>, id: ExpressionId): void { this.changing.insert(id.position, 0, 0); }
-    changes(id: ExpressionId): boolean { return this.changing.lookup(id.position, 0) !== null; }
+    write(this: mut<TypedRows>, id: ExpressionId): void {
+        this.written.insert(id.position, 0, 0);
+    }
+    writes(id: ExpressionId): boolean {
+        return this.written.lookup(id.position, 0) !== null;
+    }
+    change(this: mut<TypedRows>, id: ExpressionId): void {
+        this.changing.insert(id.position, 0, 0);
+    }
+    changes(id: ExpressionId): boolean {
+        return this.changing.lookup(id.position, 0) !== null;
+    }
 
     acknowledge(this: mut<TypedRows>, id: ExpressionId): void {
         const meaning = this.expressions.at(id).meaning;
@@ -258,17 +351,33 @@ export class TypedRows {
         this.accesses.insert(element.position, 0, 0);
     }
 
-    acknowledged(id: ExpressionId): boolean { return this.accesses.lookup(id.position, 0) !== null; }
+    acknowledged(id: ExpressionId): boolean {
+        return this.accesses.lookup(id.position, 0) !== null;
+    }
 
-    copy(this: mut<TypedRows>, id: ExpressionId): void { this.copied.insert(id.position, 0, 0); }
-    copies(id: ExpressionId): boolean { return this.copied.lookup(id.position, 0) !== null; }
+    copy(this: mut<TypedRows>, id: ExpressionId): void {
+        this.copied.insert(id.position, 0, 0);
+    }
+    copies(id: ExpressionId): boolean {
+        return this.copied.lookup(id.position, 0) !== null;
+    }
 
-    expressionAt(position: uint32): ExpressionId { return new Id<TypedExpression>(position); }
+    expressionAt(position: uint32): ExpressionId {
+        return new Id<TypedExpression>(position);
+    }
 
-    arrow(this: mut<TypedRows>, body: owned<TypedBody>, places: List<CapturedPlace>, node: NodeId, moving: boolean): ArrowValue {
+    arrow(
+        this: mut<TypedRows>,
+        body: owned<TypedBody>,
+        places: List<CapturedPlace>,
+        node: NodeId,
+        moving: boolean,
+    ): ArrowValue {
         const position = rowCount(this.arrows);
         const first = rowCount(this.captures);
-        if (body.rows.awaiting) {this.awaiting = true;}
+        if (body.rows.awaiting) {
+            this.awaiting = true;
+        }
         appendRow(this.arrows, move(body));
         for (let i: uint32 = 0; i < rowCount(places); i += 1) {
             const place = rowAt(places, i);
@@ -277,35 +386,60 @@ export class TypedRows {
         return new ArrowValue(node, position, first, rowCount(places), moving);
     }
 
-    captured(arrow: ArrowValue, position: uint32): borrow<CapturedPlace, this> { return rowAt(this.captures, arrow.first + position); }
+    captured(arrow: ArrowValue, position: uint32): borrow<CapturedPlace, this> {
+        return rowAt(this.captures, arrow.first + position);
+    }
 
     valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
         const first = this.arguments.count();
         this.append(inputs);
-        return new ValueCall(callee, first, inputs.count(), this.changes(callee), this.known.body(this.expressions, callee));
+        return new ValueCall(
+            callee,
+            first,
+            inputs.count(),
+            this.changes(callee),
+            this.known.body(this.expressions, callee),
+        );
     }
 
-    fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }
+    fails(id: ExpressionId): boolean {
+        return this.failing.lookup(id.position, 0) !== null;
+    }
 
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
         return this.statements.add(new TypedStatement(node, action));
     }
 
-    call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
-        inputs: IdList<TypedExpression>, quotes: Quotes | null, acknowledged: boolean): DirectCall {
+    call(
+        this: mut<TypedRows>,
+        target: Selected,
+        receiver: ExpressionId | null,
+        inputs: IdList<TypedExpression>,
+        quotes: Quotes | null,
+        acknowledged: boolean,
+    ): DirectCall {
         const first = this.arguments.count();
-        if (receiver !== null) {this.arguments.append(receiver);}
+        if (receiver !== null) {
+            this.arguments.append(receiver);
+        }
         this.append(inputs);
         return new DirectCall(target, first, this.arguments.count() - first, quotes, acknowledged);
     }
 
     private append(this: mut<TypedRows>, inputs: IdList<TypedExpression>): void {
-        for (let i: uint32 = 0; i < inputs.count(); i += 1) {this.arguments.append(inputs.at(i));}
+        for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+            this.arguments.append(inputs.at(i));
+        }
     }
 
     // `given` is about the last input, if that is a value that the operation takes.
-    resource(this: mut<TypedRows>, operation: BuiltIn, type: TypeId, inputs: IdList<TypedExpression>,
-        given: Arrival | null): ResourceCall {
+    resource(
+        this: mut<TypedRows>,
+        operation: BuiltIn,
+        type: TypeId,
+        inputs: IdList<TypedExpression>,
+        given: Arrival | null,
+    ): ResourceCall {
         const first = this.arguments.count();
         this.append(inputs);
         return new ResourceCall(operation, type, first, inputs.count(), given);
@@ -313,20 +447,28 @@ export class TypedRows {
 
     record(this: mut<TypedRows>, given: List<RecordPart>): RecordValue {
         const first = rowCount(this.parts);
-        for (let position: uint32 = 0; position < rowCount(given); position += 1) {appendRow(this.parts, rowAt(given, position));}
+        for (let position: uint32 = 0; position < rowCount(given); position += 1) {
+            appendRow(this.parts, rowAt(given, position));
+        }
         return new RecordValue(first, rowCount(given));
     }
 
     // The position of the first row.
     sourceFields(this: mut<TypedRows>, given: List<SourceField>): uint32 {
         const first = rowCount(this.fields);
-        for (let position: uint32 = 0; position < rowCount(given); position += 1) {appendRow(this.fields, rowAt(given, position));}
+        for (let position: uint32 = 0; position < rowCount(given); position += 1) {
+            appendRow(this.fields, rowAt(given, position));
+        }
         return first;
     }
 
-    sourceField(source: RecordSource, position: uint32): borrow<SourceField, this> { return rowAt(this.fields, source.first + position); }
+    sourceField(source: RecordSource, position: uint32): borrow<SourceField, this> {
+        return rowAt(this.fields, source.first + position);
+    }
 
-    part(record: RecordValue, position: uint32): borrow<RecordPart, this> { return rowAt(this.parts, record.first + position); }
+    part(record: RecordValue, position: uint32): borrow<RecordPart, this> {
+        return rowAt(this.parts, record.first + position);
+    }
 
     joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
         const first = this.arguments.count();
@@ -352,7 +494,9 @@ export class TypedRows {
 
     sequence(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
         const first = this.actions.count();
-        for (let i: uint32 = 0; i < children.count(); i += 1) {this.actions.append(children.at(i));}
+        for (let i: uint32 = 0; i < children.count(); i += 1) {
+            this.actions.append(children.at(i));
+        }
         return new Sequence(first, children.count(), false);
     }
 
@@ -404,7 +548,13 @@ export class TypedBody {
     // The declaration of a generator, whose body waits before its first statement.
     readonly generator: NodeId | null;
 
-    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, returned: owned<Returned | null>, end: BodyEnd) {
+    constructor(
+        rows: owned<TypedRows>,
+        root: StatementId,
+        result: BodyResult,
+        returned: owned<Returned | null>,
+        end: BodyEnd,
+    ) {
         this.returned = move(returned);
         this.suspension = end.suspension;
         this.generator = end.generator;

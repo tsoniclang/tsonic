@@ -12,10 +12,14 @@ export class Callers<Row> {
     constructor(rows: uint32, callees: IdList<Row>) {
         let first = new Uint32Vector(rows);
         let next = new Uint32Vector(callees.count());
-        for (let position: uint32 = 0; position < rows; position += 1) {first.append(0);}
+        for (let position: uint32 = 0; position < rows; position += 1) {
+            first.append(0);
+        }
         for (let call: uint32 = 0; call < callees.count(); call += 1) {
             const callee = callees.at(call).position;
-            if (callee >= rows) {throw new Error("Effect dependency on an undeclared body");}
+            if (callee >= rows) {
+                throw new Error("Effect dependency on an undeclared body");
+            }
             next.append(first.at(callee));
             first.replace(callee, call + 1);
         }
@@ -23,6 +27,10 @@ export class Callers<Row> {
         this.next = move(next);
     }
 
-    of(row: Id<Row>): uint32 { return this.first.at(row.position); }
-    after(link: uint32): uint32 { return this.next.at(link - 1); }
+    of(row: Id<Row>): uint32 {
+        return this.first.at(row.position);
+    }
+    after(link: uint32): uint32 {
+        return this.next.at(link - 1);
+    }
 }

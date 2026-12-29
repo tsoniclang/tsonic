@@ -13,30 +13,50 @@ export class Attributes {
             let name = "";
             if ((ctor & 7) === 2) {
                 const owner = members.parents.get(ctor >> 3);
-                if (owner !== null) { name = qualified(doc, 2, owner); }
+                if (owner !== null) {
+                    name = qualified(doc, 2, owner);
+                }
             } else if ((ctor & 7) === 3) {
                 const owner = doc.get(10, ctor >> 3, 0);
-                if ((owner & 7) === 1) { name = qualified(doc, 1, owner >> 3); }
-                if ((owner & 7) === 0) { name = qualified(doc, 2, owner >> 3); }
+                if ((owner & 7) === 1) {
+                    name = qualified(doc, 1, owner >> 3);
+                }
+                if ((owner & 7) === 0) {
+                    name = qualified(doc, 2, owner >> 3);
+                }
             }
-            if (!name.isEmpty) { this.records.set(`${parent}:${name}`, doc.get(12, i, 2)); }
+            if (!name.isEmpty) {
+                this.records.set(`${parent}:${name}`, doc.get(12, i, 2));
+            }
         }
     }
 
-    index(parent: uint32, name: string): uint32 { return this.records.get(`${parent}:${name}`) ?? 0; }
-    has(parent: uint32, name: string): boolean { return this.records.has(`${parent}:${name}`); }
+    index(parent: uint32, name: string): uint32 {
+        return this.records.get(`${parent}:${name}`) ?? 0;
+    }
+    has(parent: uint32, name: string): boolean {
+        return this.records.has(`${parent}:${name}`);
+    }
     memorySafetyV2(doc: Document): boolean {
         // HasCustomAttribute encodes Module row 1 as (1 << 5) | 7.
         const index = this.index(39, "System.Runtime.CompilerServices.MemorySafetyRulesAttribute");
-        if (index === 0) {return false;}
+        if (index === 0) {
+            return false;
+        }
         const blob = doc.blob(index);
-        return blob.end - blob.at === 8 && blob.bytes.word(blob.at) === 1
-            && blob.bytes.long(blob.at + 2) === 2 && blob.bytes.word(blob.at + 6) === 0;
+        return (
+            blob.end - blob.at === 8 &&
+            blob.bytes.word(blob.at) === 1 &&
+            blob.bytes.long(blob.at + 2) === 2 &&
+            blob.bytes.word(blob.at + 6) === 0
+        );
     }
 
     context(doc: Document, parent: uint32): uint32 {
         const index = this.records.get(`${parent}:System.Runtime.CompilerServices.NullableContextAttribute`);
-        if (index === null) { return 3; }
+        if (index === null) {
+            return 3;
+        }
         let flags = new Nulls(3);
         flags.read(doc, index);
         return flags.next();
@@ -49,23 +69,38 @@ export class Usage {
     constructor(doc: Document, index: uint32) {
         this.sites = 32767;
         this.repeatable = false;
-        if (index === 0) { return; }
+        if (index === 0) {
+            return;
+        }
         let cursor = doc.blob(index);
-        if (cursor.take() !== 1 || cursor.take() !== 0) { throw new Error("Invalid attribute usage"); }
+        if (cursor.take() !== 1 || cursor.take() !== 0) {
+            throw new Error("Invalid attribute usage");
+        }
         this.sites = cursor.bytes.long(cursor.at);
         cursor.at += 4;
         const count = cursor.take() + 256 * cursor.take();
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (cursor.take() !== 84 || cursor.take() !== 2) { throw new Error("Invalid attribute usage option"); }
+            if (cursor.take() !== 84 || cursor.take() !== 2) {
+                throw new Error("Invalid attribute usage option");
+            }
             const length = cursor.number();
             let name = "";
-            for (let j: uint32 = 0; j < length; j += 1) { name += string.fromCode(cursor.take()) ?? ""; }
+            for (let j: uint32 = 0; j < length; j += 1) {
+                name += string.fromCode(cursor.take()) ?? "";
+            }
             const value = cursor.take();
-            if (value > 1) { throw new Error("Invalid attribute usage flag"); }
-            if (name === "AllowMultiple") { this.repeatable = value === 1; }
-            else if (name !== "Inherited") { throw new Error("Unknown attribute usage option"); }
+            if (value > 1) {
+                throw new Error("Invalid attribute usage flag");
+            }
+            if (name === "AllowMultiple") {
+                this.repeatable = value === 1;
+            } else if (name !== "Inherited") {
+                throw new Error("Unknown attribute usage option");
+            }
         }
-        if (cursor.at !== cursor.end) { throw new Error("Trailing attribute usage"); }
+        if (cursor.at !== cursor.end) {
+            throw new Error("Trailing attribute usage");
+        }
     }
 }
 
@@ -83,29 +118,47 @@ export class Nulls {
     }
 
     read(this: mut<Nulls>, doc: Document, index: uint32): void {
-        if (index === 0) { return; }
+        if (index === 0) {
+            return;
+        }
         let blob = doc.blob(index);
-        if (blob.take() !== 1 || blob.take() !== 0) { throw new Error("Invalid nullable attribute"); }
+        if (blob.take() !== 1 || blob.take() !== 0) {
+            throw new Error("Invalid nullable attribute");
+        }
         if (blob.end - blob.at === 3) {
             this.fallback = blob.take();
-            if (this.fallback > 2) { throw new Error("Invalid nullability"); }
+            if (this.fallback > 2) {
+                throw new Error("Invalid nullability");
+            }
         } else {
-            if (blob.end - blob.at < 6) { throw new Error("Short nullable attribute"); }
+            if (blob.end - blob.at < 6) {
+                throw new Error("Short nullable attribute");
+            }
             const count = blob.bytes.long(blob.at);
             blob.at += 4;
-            if (blob.end - blob.at !== count + 2) { throw new Error("Invalid nullable vector"); }
+            if (blob.end - blob.at !== count + 2) {
+                throw new Error("Invalid nullable vector");
+            }
             for (let i: uint32 = 0; i < count; i += 1) {
                 const value = blob.take();
-                if (value > 2) { throw new Error("Invalid nullability"); }
+                if (value > 2) {
+                    throw new Error("Invalid nullability");
+                }
                 this.values.add(value);
             }
         }
-        if (blob.take() !== 0 || blob.take() !== 0) { throw new Error("Unexpected nullable options"); }
+        if (blob.take() !== 0 || blob.take() !== 0) {
+            throw new Error("Unexpected nullable options");
+        }
     }
 
     next(this: mut<Nulls>): uint32 {
-        if (this.values.count === 0) { return this.fallback; }
-        if (this.at >= this.values.count) { throw new Error("Missing nested nullability"); }
+        if (this.values.count === 0) {
+            return this.fallback;
+        }
+        if (this.at >= this.values.count) {
+            throw new Error("Missing nested nullability");
+        }
         const tag = this.values[this.at];
         this.at += 1;
         return tag;

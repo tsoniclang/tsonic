@@ -33,7 +33,7 @@ import {
     setServerRequestTimeout as jsSetServerRequestTimeout,
     setServerTimeout as jsSetServerTimeout,
     statusCodesNative as jsStatusCodesNative,
-    writeHead as jsWriteHead
+    writeHead as jsWriteHead,
 } from "./handles-host.js";
 export {
     NativeAgent,
@@ -93,7 +93,7 @@ export {
     sendBytes,
     sendText,
     setOutgoingHeader,
-    writeEarlyHints
+    writeEarlyHints,
 } from "./handles-host.js";
 import type { ListenerGroup } from "../events/transport";
 import type {
@@ -101,31 +101,31 @@ import type {
     IncomingMessage as NodeIncomingMessage,
     ServerResponse as NodeServerResponse,
     ClientRequest as NodeClientRequest,
-    OutgoingMessage as NodeOutgoingMessage
+    OutgoingMessage as NodeOutgoingMessage,
 } from "http";
 import type { Duplex as NodeDuplex } from "stream";
 import { StringDecoder } from "../string_decoder";
 import { NativeStream, StreamReader, adoptNative } from "../stream/platform";
 import type { AddressFields } from "../net/addresses";
 
-export type HttpStatusCodeEntry = { code: uint32, message: string };
+export type HttpStatusCodeEntry = { code: uint32; message: string };
 export type HttpIncomingFields = {
-    method: string | null,
-    url: string | null,
-    statusCode: uint32 | null,
-    statusMessage: string | null,
-    httpVersion: string,
-    complete: boolean,
-    aborted: boolean
+    method: string | null;
+    url: string | null;
+    statusCode: uint32 | null;
+    statusMessage: string | null;
+    httpVersion: string;
+    complete: boolean;
+    aborted: boolean;
 };
-export type HttpOutgoingFields = { headersSent: boolean, writableEnded: boolean };
+export type HttpOutgoingFields = { headersSent: boolean; writableEnded: boolean };
 export type HttpServerFields = {
-    keepAliveTimeout: uint32,
-    headersTimeout: uint32,
-    requestTimeout: uint32,
-    timeout: uint32,
-    maxHeadersCount: uint32,
-    maxRequestsPerSocket: uint32
+    keepAliveTimeout: uint32;
+    headersTimeout: uint32;
+    requestTimeout: uint32;
+    timeout: uint32;
+    maxHeadersCount: uint32;
+    maxRequestsPerSocket: uint32;
 };
 
 export class IncomingMessageHandle implements Clone {
@@ -139,7 +139,9 @@ export class IncomingMessageHandle implements Clone {
         this.decoder = new Rc<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
     }
 
-    native(): NodeIncomingMessage { return this.message; }
+    native(): NodeIncomingMessage {
+        return this.message;
+    }
 
     decodeWrite(data: Slice<uint8>): string {
         let guard = this.decoder.value.lock();
@@ -154,37 +156,55 @@ export class IncomingMessageHandle implements Clone {
 
 export class ServerResponseHandle implements Copy {
     private readonly response: NodeServerResponse;
-    constructor(response: NodeServerResponse) { this.response = response; }
-    native(): NodeServerResponse { return this.response; }
+    constructor(response: NodeServerResponse) {
+        this.response = response;
+    }
+    native(): NodeServerResponse {
+        return this.response;
+    }
 }
 
 export class ClientRequestHandle implements Copy {
     private readonly request: NodeClientRequest;
-    constructor(request: NodeClientRequest) { this.request = request; }
-    native(): NodeClientRequest { return this.request; }
+    constructor(request: NodeClientRequest) {
+        this.request = request;
+    }
+    native(): NodeClientRequest {
+        return this.request;
+    }
 }
 
 type RequestFields = {
-    hostname: string,
-    port: uint32,
-    protocol: string | null,
-    path: string | null,
-    method: string | null,
-    timeout: uint32 | null,
-    setHost: boolean | null
+    hostname: string;
+    port: uint32;
+    protocol: string | null;
+    path: string | null;
+    method: string | null;
+    timeout: uint32 | null;
+    setHost: boolean | null;
 };
 
 export class AgentSlot {
     value: NativeAgent;
-    constructor(value: NativeAgent) { this.value = value; }
+    constructor(value: NativeAgent) {
+        this.value = value;
+    }
 }
 
 export function statusCodesNative(): HttpStatusCodeEntry[] {
     return readHttpStatusCodeEntryList(jsStatusCodesNative());
 }
 
-export function createServerNative(keepAliveTimeout: uint32 | null, headersTimeout: uint32 | null, requestTimeout: uint32 | null): NodeServer {
-    return jsCreateServerNative(sendUint32OrNull(keepAliveTimeout), sendUint32OrNull(headersTimeout), sendUint32OrNull(requestTimeout));
+export function createServerNative(
+    keepAliveTimeout: uint32 | null,
+    headersTimeout: uint32 | null,
+    requestTimeout: uint32 | null,
+): NodeServer {
+    return jsCreateServerNative(
+        sendUint32OrNull(keepAliveTimeout),
+        sendUint32OrNull(headersTimeout),
+        sendUint32OrNull(requestTimeout),
+    );
 }
 export function readServerFields(server: NodeServer): HttpServerFields {
     return readHttpServerFields(jsReadServerFields(server));
@@ -232,31 +252,46 @@ export function setResponseStatusCode(response: NodeServerResponse, value: uint3
     jsSetResponseStatusCode(response, float64(value));
 }
 
-export function createRequestNative(fields: RequestFields, headerNames: string[], headerValues: string[][], agent: NativeAgent): NodeClientRequest {
+export function createRequestNative(
+    fields: RequestFields,
+    headerNames: string[],
+    headerValues: string[][],
+    agent: NativeAgent,
+): NodeClientRequest {
     return jsCreateRequestNative(sendRequestFields(fields), headerNames, headerValues, agent);
 }
 
-export function onRequestInformation(request: NodeClientRequest, sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>): origins<() => void, sink> {
+export function onRequestInformation(
+    request: NodeClientRequest,
+    sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>,
+): origins<() => void, sink> {
     const stored = move(sink);
-    return jsOnRequestInformation(request, move((statusCode, names, values) => stored(uint32From(statusCode), names, values)));
+    return jsOnRequestInformation(
+        request,
+        move((statusCode, names, values) => stored(uint32From(statusCode), names, values)),
+    );
 }
 
 function readHttpStatusCodeEntry(item: HostHttpStatusCodeEntry_Object): HttpStatusCodeEntry {
     return {
         code: uint32From(item.code()),
-        message: item.message()
+        message: item.message(),
     };
 }
 
 function readHttpStatusCodeEntryList(items: HostHttpStatusCodeEntry_Object[]): HttpStatusCodeEntry[] {
     let result: HttpStatusCodeEntry[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readHttpStatusCodeEntry(item));}
+    for (const item of items) {
+        result.push(readHttpStatusCodeEntry(item));
+    }
     return move(result);
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }
 
@@ -267,7 +302,7 @@ function readHttpServerFields(item: HostHttpServerFields_Object): HttpServerFiel
         requestTimeout: uint32From(item.requestTimeout()),
         timeout: uint32From(item.timeout()),
         maxHeadersCount: uint32From(item.maxHeadersCount()),
-        maxRequestsPerSocket: uint32From(item.maxRequestsPerSocket())
+        maxRequestsPerSocket: uint32From(item.maxRequestsPerSocket()),
     };
 }
 
@@ -275,17 +310,21 @@ function readAddressFields(item: HostAddressFields_Object): AddressFields {
     return {
         address: item.address(),
         family: item.family(),
-        port: uint32From(item.port())
+        port: uint32From(item.port()),
     };
 }
 
 function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return readAddressFields(item);
 }
 
 function readUint32OrNull(item: float64 | null): uint32 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return uint32From(item);
 }
 
@@ -297,14 +336,14 @@ function readHttpIncomingFields(item: HostHttpIncomingFields_Object): HttpIncomi
         statusMessage: item.statusMessage(),
         httpVersion: item.httpVersion(),
         complete: item.complete(),
-        aborted: item.aborted()
+        aborted: item.aborted(),
     };
 }
 
 function readHttpOutgoingFields(item: HostHttpOutgoingFields_Object): HttpOutgoingFields {
     return {
         headersSent: item.headersSent(),
-        writableEnded: item.writableEnded()
+        writableEnded: item.writableEnded(),
     };
 }
 
@@ -316,6 +355,6 @@ function sendRequestFields(item: RequestFields): HostRequestFields {
         item.path,
         item.method,
         sendUint32OrNull(item.timeout),
-        item.setHost
+        item.setHost,
     );
 }

@@ -59,7 +59,9 @@ function silent(types: Types, ways: List<Way>): NodeId | null {
     for (let position: uint32 = 0; position < rowCount(ways); position += 1) {
         const way: Way = rowAt(ways, position);
         const value = way.value;
-        if (value === null || types.kind(value.type).same(kindVoid)) {return way.node;}
+        if (value === null || types.kind(value.type).same(kindVoid)) {
+            return way.node;
+        }
     }
     return null;
 }
@@ -69,7 +71,9 @@ function given(types: Types, ways: List<Way>): List<ReturnSource> {
     let result = createList<ReturnSource>();
     for (let position: uint32 = 0; position < rowCount(ways); position += 1) {
         const value = rowAt(ways, position).value;
-        if (value === null || types.kind(value.type).same(kindVoid) || types.kind(value.type).same(kindNever)) {continue;}
+        if (value === null || types.kind(value.type).same(kindVoid) || types.kind(value.type).same(kindNever)) {
+            continue;
+        }
         appendRow(result, value);
     }
     return move(result);
@@ -80,13 +84,21 @@ function united(types: mut<Types>, sources: List<ReturnSource>, site: Span, repo
     let seen = new PairIndex();
     for (let position: uint32 = 0; position < rowCount(sources); position += 1) {
         const type = rowAt(sources, position).type;
-        if (seen.insert(type.position, 0, 0) === null) {members.append(type);}
+        if (seen.insert(type.position, 0, 0) === null) {
+            members.append(type);
+        }
     }
     return members.count() === 1 ? members.at(0) : types.union(members, reports, site);
 }
 
 // The result of a body from its `return` statements. `end` is the closing brace if control gets there.
-export function conclude(types: mut<Types>, syntax: Syntax, ways: List<Way>, end: Span | null, reports: mut<Reports>): Returned | null {
+export function conclude(
+    types: mut<Types>,
+    syntax: Syntax,
+    ways: List<Way>,
+    end: Span | null,
+    reports: mut<Reports>,
+): Returned | null {
     const empty = silent(types, ways);
     let sources = given(types, ways);
     const ends = empty !== null || end !== null;
@@ -97,7 +109,9 @@ export function conclude(types: mut<Types>, syntax: Syntax, ways: List<Way>, end
     const first = syntax.span(rowAt(sources, 0).node);
     if (ends) {
         const site = empty === null ? end : syntax.span(empty);
-        if (site !== null) {reports.report(Finding.plain(issueRESULT02, site, first));}
+        if (site !== null) {
+            reports.report(Finding.plain(issueRESULT02, site, first));
+        }
         return null;
     }
     const type = united(types, sources, first, reports);

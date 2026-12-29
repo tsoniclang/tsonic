@@ -20,12 +20,18 @@ export class Places implements SourceIndex {
 
     location(span: Span): Location {
         const file = this.syntax.find(span.key());
-        if (file !== null) {return this.syntax.file(file).parsed.location(span, rowAt(this.units, file));}
+        if (file !== null) {
+            return this.syntax.file(file).parsed.location(span, rowAt(this.units, file));
+        }
         for (let position: uint32 = 0; position < rowCount(this.input.ambients); position += 1) {
-            if (rowAt(this.input.ambients, position).settings.compare(span.key()) === 0) {return Location.settings(span);}
+            if (rowAt(this.input.ambients, position).settings.compare(span.key()) === 0) {
+                return Location.settings(span);
+            }
         }
         for (let position: uint32 = 0; position < rowCount(this.input.slashes); position += 1) {
-            if (rowAt(this.input.slashes, position).settings.compare(span.key()) === 0) {return Location.settings(span);}
+            if (rowAt(this.input.slashes, position).settings.compare(span.key()) === 0) {
+                return Location.settings(span);
+            }
         }
         throw new Error("Unreached source");
     }

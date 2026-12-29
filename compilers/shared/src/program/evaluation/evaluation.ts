@@ -35,21 +35,39 @@ export class Evaluation implements Source {
         this.root = root;
     }
 
-    request(): borrow<Verified> { return this.rows.instances.at(this.root).code; }
-    operand(): boolean { return this.inside; }
-    ready(id: InstanceId): boolean { return id.position < this.rows.instances.count(); }
-    instance(id: InstanceId): borrow<Instance, this> { return this.rows.instances.at(id); }
-    closure(id: ClosureId): borrow<Closure, this> { return this.rows.closures.at(id); }
+    request(): borrow<Verified> {
+        return this.rows.instances.at(this.root).code;
+    }
+    operand(): boolean {
+        return this.inside;
+    }
+    ready(id: InstanceId): boolean {
+        return id.position < this.rows.instances.count();
+    }
+    instance(id: InstanceId): borrow<Instance, this> {
+        return this.rows.instances.at(id);
+    }
+    closure(id: ClosureId): borrow<Closure, this> {
+        return this.rows.closures.at(id);
+    }
 
     constant(id: ModuleConstantId): ConstantId | null {
         const position = this.answers.lookup(id.position, 0);
         return position === null ? null : new Id<Constant>(position);
     }
 
-    value(id: ConstantId): Constant { return this.rows.constants.at(id); }
-    fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
-    cleanup(type: TypeId): Cleanup | null { return this.rows.cleanup(type); }
-    delivery(id: DeliveryId): Delivery { return this.rows.deliveries.at(id); }
+    value(id: ConstantId): Constant {
+        return this.rows.constants.at(id);
+    }
+    fieldsOf(type: TypeId): Run<Field> | null {
+        return this.rows.fieldsOf(type);
+    }
+    cleanup(type: TypeId): Cleanup | null {
+        return this.rows.cleanup(type);
+    }
+    delivery(id: DeliveryId): Delivery {
+        return this.rows.deliveries.at(id);
+    }
 
     field(run: Run<Field>, position: uint32): Field {
         return this.rows.fields.at(this.rows.pool.at(run, position));
@@ -59,17 +77,29 @@ export class Evaluation implements Source {
         return this.rows.parts.at(this.rows.pool.at(run, position));
     }
 
-    component(run: Run<Constant>, position: uint32): ConstantId { return this.rows.pool.at(run, position); }
+    component(run: Run<Constant>, position: uint32): ConstantId {
+        return this.rows.pool.at(run, position);
+    }
 
     change(run: Run<ChangedElement>, position: uint32): ChangedElement {
         return this.rows.changes.at(this.rows.pool.at(run, position));
     }
 
-    target(delivery: Delivery, position: uint32): InstanceId { return this.rows.pool.at(delivery.functions, position); }
-    className(type: TypeId): string { return this.rows.className(type); }
-    descriptions(): borrow<Descriptions> { return this.rows.descriptions; }
-    quotations(): borrow<Quotations> { return this.table.quoted.rows; }
-    types(): borrow<Types> { return this.table; }
+    target(delivery: Delivery, position: uint32): InstanceId {
+        return this.rows.pool.at(delivery.functions, position);
+    }
+    className(type: TypeId): string {
+        return this.rows.className(type);
+    }
+    descriptions(): borrow<Descriptions> {
+        return this.rows.descriptions;
+    }
+    quotations(): borrow<Quotations> {
+        return this.table.quoted.rows;
+    }
+    types(): borrow<Types> {
+        return this.table;
+    }
 }
 
 export class Running {
@@ -84,7 +114,9 @@ export class Running {
 
 export function current(machine: Machine, source: Evaluation): NodeId {
     const id = machine.current;
-    if (id === null) {throw new Error("Expected a suspended read");}
+    if (id === null) {
+        throw new Error("Expected a suspended read");
+    }
     const code = codeOf(source, machine.frame().code);
     return code.body.rows.operations.at(id).origin.node;
 }

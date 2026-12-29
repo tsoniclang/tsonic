@@ -11,10 +11,14 @@ export class NativeTimer {
         this.clear = clear;
     }
 
-    isClosed() { return this.timer === null; }
+    isClosed() {
+        return this.timer === null;
+    }
 
     cancel() {
-        if (this.timer !== null) {this.clear(this.timer);}
+        if (this.timer !== null) {
+            this.clear(this.timer);
+        }
         this.timer = null;
         this.cancelled = true;
         this.call.end();

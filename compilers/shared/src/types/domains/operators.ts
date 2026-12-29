@@ -1,5 +1,20 @@
-import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
-    opMultiply, opNegate, opPower, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, type NumericOperator } from "../../syntax/tokens/operators.js";
+import {
+    opAdd,
+    opDivide,
+    opGreater,
+    opGreaterEqual,
+    opLess,
+    opLessEqual,
+    opMultiply,
+    opNegate,
+    opPower,
+    opRemainder,
+    opShiftLeft,
+    opShiftRight,
+    opShiftRightUnsigned,
+    opSubtract,
+    type NumericOperator,
+} from "../../syntax/tokens/operators.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
 import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
@@ -32,8 +47,12 @@ export const faultThrow = new Fault("Throw", "");
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
 
-    constructor(label: ArithmeticName) { this.label = label; }
-    same(other: ArithmeticPolicy): boolean { return this.label === other.label; }
+    constructor(label: ArithmeticName) {
+        this.label = label;
+    }
+    same(other: ArithmeticPolicy): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { ArithmeticPolicy };
@@ -43,9 +62,19 @@ export const modeWrapping = new ArithmeticPolicy("Wrapping");
 export const modeIEEE = new ArithmeticPolicy("IEEE");
 
 export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy {
-    if (floating(domain)) {return modeIEEE;}
-    if (operator.same(opNegate) || operator.same(opAdd) || operator.same(opSubtract) || operator.same(opMultiply)
-        || operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft) || operator.same(opPower)) {
+    if (floating(domain)) {
+        return modeIEEE;
+    }
+    if (
+        operator.same(opNegate) ||
+        operator.same(opAdd) ||
+        operator.same(opSubtract) ||
+        operator.same(opMultiply) ||
+        operator.same(opDivide) ||
+        operator.same(opRemainder) ||
+        operator.same(opShiftLeft) ||
+        operator.same(opPower)
+    ) {
         return modeWrapping;
     }
     return modeExact;
@@ -89,23 +118,30 @@ export class NumericConversion implements ImplicitlyCopyable {
 // The conversion that `D(x)` selects.
 export function convertingTo(from: NumericDomain, to: NumericDomain): NumericConversion {
     const rule = conversionRule(from, to);
-    const policy = rule.same(convertIntegerModulo) ? modeWrapping
-        : rule.same(convertPreserve) ? modeExact : modeIEEE;
+    const policy = rule.same(convertIntegerModulo) ? modeWrapping : rule.same(convertPreserve) ? modeExact : modeIEEE;
     return new NumericConversion(from, to, policy);
 }
 
 class Relation implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Relation): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Relation): boolean {
+        return this.label === other.label;
+    }
 }
 
 class PlainSubject implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: PlainSubject): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: PlainSubject): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { PlainSubject, Relation };
@@ -128,9 +164,17 @@ export type CompareSubject = NumericDomain | PlainSubject;
 
 // The operator of an order. Equality has none.
 export function orderOf(relation: Relation): NumericOperator {
-    if (relation.same(relationLess)) {return opLess;}
-    if (relation.same(relationLessEqual)) {return opLessEqual;}
-    if (relation.same(relationGreater)) {return opGreater;}
-    if (relation.same(relationGreaterEqual)) {return opGreaterEqual;}
+    if (relation.same(relationLess)) {
+        return opLess;
+    }
+    if (relation.same(relationLessEqual)) {
+        return opLessEqual;
+    }
+    if (relation.same(relationGreater)) {
+        return opGreater;
+    }
+    if (relation.same(relationGreaterEqual)) {
+        return opGreaterEqual;
+    }
     throw new Error("Expected an order");
 }

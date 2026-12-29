@@ -3,13 +3,17 @@ import { scope } from "common:threads";
 function first(completed: Atomic<uint32>, ready: Atomic<boolean>, fail: boolean): void {
     while (!ready.load()) {}
     completed.fetchAdd(1);
-    if (fail) {throw new Error("first worker");}
+    if (fail) {
+        throw new Error("first worker");
+    }
 }
 
 function second(completed: Atomic<uint32>, ready: Atomic<boolean>, fail: boolean): void {
     completed.fetchAdd(1);
     ready.store(true);
-    if (fail) {throw new Error("second worker");}
+    if (fail) {
+        throw new Error("second worker");
+    }
 }
 
 function run(workerFails: boolean, bodyFails: boolean, expected: string): void {
@@ -19,11 +23,17 @@ function run(workerFails: boolean, bodyFails: boolean, expected: string): void {
         scope(group => {
             group.spawn(() => first(completed, ready, workerFails));
             group.spawn(() => second(completed, ready, workerFails));
-            if (bodyFails) {throw new Error("body");}
+            if (bodyFails) {
+                throw new Error("body");
+            }
         });
     } catch (error) {
-        if (error.message !== expected) {throw move(error);}
-        if (completed.load() !== 2) {throw new Error("caught before joining");}
+        if (error.message !== expected) {
+            throw move(error);
+        }
+        if (completed.load() !== 2) {
+            throw new Error("caught before joining");
+        }
         return;
     }
     throw new Error("scope lost a failure");

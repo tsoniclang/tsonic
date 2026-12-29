@@ -40,7 +40,9 @@ export class ScalarCall implements ImplicitlyCopyable {
     // A fractional operand of an integer conversion is a float before it is truncated.
     input(context: Context, node: NodeId): TypeId | null {
         const written = writtenNumber(context.bindings.syntax(), node);
-        if (written === null) {return null;}
+        if (written === null) {
+            return null;
+        }
         const source = written.floating && !floating(this.target) ? domainFloat64 : this.target;
         return context.headers.types().existingPrimitive(new Kind(source));
     }
@@ -58,8 +60,15 @@ export class ScalarCall implements ImplicitlyCopyable {
         const from = numeric(kind);
         if (from === null) {
             const syntax = context.bindings.syntax();
-            reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee),
-                "Numeric", term(context, value.type)));
+            reports.report(
+                Finding.difference(
+                    issueCALL03,
+                    syntax.span(value.node),
+                    syntax.span(this.callee),
+                    "Numeric",
+                    term(context, value.type),
+                ),
+            );
             return null;
         }
         const selected = conversion(rows, convertingTo(from, this.target), operand);
@@ -75,13 +84,22 @@ function oneCharacter(value: string): Scalar | null {
 export class CharacterCall implements ImplicitlyCopyable {
     readonly site: NodeId;
 
-    constructor(site: NodeId) { this.site = site; }
-
-    codeInput(context: Context, node: NodeId): TypeId | null {
-        return writtenNumber(context.bindings.syntax(), node) === null ? null : context.headers.types().existingPrimitive(kindUInt32);
+    constructor(site: NodeId) {
+        this.site = site;
     }
 
-    character(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    codeInput(context: Context, node: NodeId): TypeId | null {
+        return writtenNumber(context.bindings.syntax(), node) === null
+            ? null
+            : context.headers.types().existingPrimitive(kindUInt32);
+    }
+
+    character(
+        context: Context,
+        rows: mut<TypedRows>,
+        operand: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const syntax = context.bindings.syntax();
         const types = context.headers.types();
         const result = types.existingPrimitive(kindChar);
@@ -90,7 +108,9 @@ export class CharacterCall implements ImplicitlyCopyable {
         const written = syntax.production(node);
         if (is<TextLiteral>(written)) {
             const literal = oneCharacter(written.text);
-            if (literal !== null) {return rows.expression(this.site, result, literal);}
+            if (literal !== null) {
+                return rows.expression(this.site, result, literal);
+            }
         } else if (types.kind(value.type).same(kindUInt32)) {
             const known = rows.known.constant(rows.expressions, operand);
             if (!is<Scalar>(known)) {
@@ -100,7 +120,9 @@ export class CharacterCall implements ImplicitlyCopyable {
                 return rows.expression(this.site, result, call);
             }
             const code = known.bits.word3;
-            if (scalarValue(code)) {return rows.expression(this.site, result, Scalar.character(code));}
+            if (scalarValue(code)) {
+                return rows.expression(this.site, result, Scalar.character(code));
+            }
         }
         reports.report(Finding.plain(issueTEXT01, syntax.span(node), null));
         return null;

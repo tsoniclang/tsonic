@@ -1,6 +1,24 @@
 // The answer of a target about its libraries. Every row goes to the frontend at once.
-import { declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, passOn, referSource, referTo, stateCalls,
-    stateFact, stateNumber, stateRequires, stateText, stateThread, stateTruth, stateWrites } from "@index";
+import {
+    declareItem,
+    declareMember,
+    declareType,
+    describeModule,
+    omitItem,
+    omittedInput,
+    omittedKind,
+    passOn,
+    referSource,
+    referTo,
+    stateCalls,
+    stateFact,
+    stateNumber,
+    stateRequires,
+    stateText,
+    stateThread,
+    stateTruth,
+    stateWrites,
+} from "@index";
 import type { SourceProject } from "@project/project";
 import { Findings } from "../output/finding";
 import { settingsName } from "../settings/package";
@@ -38,7 +56,9 @@ export class OmittedType {
 
 export class OmittedInput {
     readonly types: OmittedType[];
-    constructor(types: owned<OmittedType[]>) { this.types = move(types); }
+    constructor(types: owned<OmittedType[]>) {
+        this.types = move(types);
+    }
 }
 
 // The most omissions for one of the target.
@@ -61,15 +81,21 @@ export class Answer {
         this.findings.add(settingsName, code, sentence);
     }
 
-    found(this: mut<Answer>, row: uint32, instance: string, module: string): void { this.replies.add(new Reply(row, instance, module, null)); }
-    missing(this: mut<Answer>, row: uint32, reason: string): void { this.replies.add(new Reply(row, "", "", reason)); }
+    found(this: mut<Answer>, row: uint32, instance: string, module: string): void {
+        this.replies.add(new Reply(row, instance, module, null));
+    }
+    missing(this: mut<Answer>, row: uint32, reason: string): void {
+        this.replies.add(new Reply(row, "", "", reason));
+    }
 
     // The replies so far. They are not in it any more.
     taken(this: mut<Answer>): Reply[] {
         let replies: Reply[] = [];
         while (true) {
             const last = this.replies.pop();
-            if (last === null) {return move(replies);}
+            if (last === null) {
+                return move(replies);
+            }
             replies.add(move(last));
         }
     }
@@ -78,14 +104,24 @@ export class Answer {
         describeModule(this.project, instance, module, native, content);
     }
 
-    item(this: mut<Answer>, id: string, name: string, native: string, text: string): void { declareItem(this.project, id, name, native, text); }
-    type(this: mut<Answer>, id: string, name: string, native: string, head: string): void { declareType(this.project, id, name, native, head); }
-    member(this: mut<Answer>, id: string, native: string, text: string): void { declareMember(this.project, id, native, text); }
-    refer(this: mut<Answer>, name: string, id: string): void { referTo(this.project, name, id); }
+    item(this: mut<Answer>, id: string, name: string, native: string, text: string): void {
+        declareItem(this.project, id, name, native, text);
+    }
+    type(this: mut<Answer>, id: string, name: string, native: string, head: string): void {
+        declareType(this.project, id, name, native, head);
+    }
+    member(this: mut<Answer>, id: string, native: string, text: string): void {
+        declareMember(this.project, id, native, text);
+    }
+    refer(this: mut<Answer>, name: string, id: string): void {
+        referTo(this.project, name, id);
+    }
     referSource(this: mut<Answer>, name: string, instance: string, module: string, exported: string): void {
         referSource(this.project, name, instance, module, exported);
     }
-    pass(this: mut<Answer>, name: string, id: string): void { passOn(this.project, name, id); }
+    pass(this: mut<Answer>, name: string, id: string): void {
+        passOn(this.project, name, id);
+    }
 
     fact(this: mut<Answer>, id: string, subject: string, position: uint32, fact: string, value: string): void {
         stateFact(this.project, id, subject, position, fact, value);
@@ -99,13 +135,24 @@ export class Answer {
         stateCalls(this.project, id, subject, position, how);
     }
 
-    requires(this: mut<Answer>, id: string, subject: string, position: uint32, condition: string, text: string | null): void {
+    requires(
+        this: mut<Answer>,
+        id: string,
+        subject: string,
+        position: uint32,
+        condition: string,
+        text: string | null,
+    ): void {
         stateRequires(this.project, id, subject, position, condition, text);
     }
 
-    thread(this: mut<Answer>, id: string, place: string, position: uint32): void { stateThread(this.project, id, place, position); }
+    thread(this: mut<Answer>, id: string, place: string, position: uint32): void {
+        stateThread(this.project, id, place, position);
+    }
 
-    allows(this: mut<Answer>, id: string, position: uint32, value: Constant): void { allow(this.project, id, position, value); }
+    allows(this: mut<Answer>, id: string, position: uint32, value: Constant): void {
+        allow(this.project, id, position, value);
+    }
 
     // Something whose inputs are not known, or that has none.
     omit(this: mut<Answer>, id: string, owner: string | null, name: string, reason: string): void {
@@ -113,7 +160,14 @@ export class Answer {
     }
 
     // A function or a method. It becomes one omission for each choice of the types of its inputs.
-    omitCall(this: mut<Answer>, id: string, owner: string | null, name: string, inputs: OmittedInput[], reason: string): void {
+    omitCall(
+        this: mut<Answer>,
+        id: string,
+        owner: string | null,
+        name: string,
+        inputs: OmittedInput[],
+        reason: string,
+    ): void {
         const choices = new Choices(inputs);
         for (let number: uint32 = 0; number < choices.count; number += 1) {
             const own = number === 0 ? id : `${id}.${number}`;
@@ -126,27 +180,41 @@ export class Answer {
 }
 
 export function allow(project: mut<SourceProject>, id: string, position: uint32, value: Constant): void {
-    if (is<string>(value)) {stateText(project, id, position, value);}
-    else if (is<boolean>(value)) {stateTruth(project, id, position, value);}
-    else {stateNumber(project, id, position, `${value}`);}
+    if (is<string>(value)) {
+        stateText(project, id, position, value);
+    } else if (is<boolean>(value)) {
+        stateTruth(project, id, position, value);
+    } else {
+        stateNumber(project, id, position, `${value}`);
+    }
 }
 
 // What is known of one input in one omission.
 function know(project: mut<SourceProject>, id: string, position: uint32, known: OmittedType): void {
     const text = known.text;
     if (text === null) {
-        if (everything(known.kinds)) {return;}
-        for (const kind of known.kinds) {omittedKind(project, id, position, kind);}
+        if (everything(known.kinds)) {
+            return;
+        }
+        for (const kind of known.kinds) {
+            omittedKind(project, id, position, kind);
+        }
         return;
     }
     omittedInput(project, id, position, text);
-    for (const value of known.values) {allow(project, id, position, value);}
+    for (const value of known.values) {
+        allow(project, id, position, value);
+    }
 }
 
 // An input that can be anything is not known. `null` is a kind that an unknown one can have too.
 function everything(kinds: string[]): boolean {
     let count: uint32 = 0;
-    for (const kind of kinds) {if (kind !== "null") {count += 1;}}
+    for (const kind of kinds) {
+        if (kind !== "null") {
+            count += 1;
+        }
+    }
     return count >= kindCount;
 }
 
@@ -165,24 +233,34 @@ class Choices {
         }
         // With too many of them, the kinds of all types stand for an input. This can rule out more, but never less.
         const wide = count > mostChoices;
-        for (let position: uint32 = 0; wide && position < lists.count; position += 1) {lists[position] = 1;}
+        for (let position: uint32 = 0; wide && position < lists.count; position += 1) {
+            lists[position] = 1;
+        }
         this.lists = move(lists);
         this.count = wide ? 1 : count;
     }
 
     at(inputs: OmittedInput[], number: uint32, position: uint32): OmittedType {
         let left = number;
-        for (let before: uint32 = 0; before < position; before += 1) {left = left / this.lists[before];}
+        for (let before: uint32 = 0; before < position; before += 1) {
+            left = left / this.lists[before];
+        }
         const chosen = left % this.lists[position];
         const input: borrow<OmittedInput> = inputs[position];
         if (this.lists[position] === alternatives(input)) {
             let index: uint32 = 0;
             for (const row of input.types) {
-                if (row.text === null) {continue;}
-                if (index === chosen) {return copied(row);}
+                if (row.text === null) {
+                    continue;
+                }
+                if (index === chosen) {
+                    return copied(row);
+                }
                 index += 1;
             }
-            if (input.types.count === 0) {return new OmittedType("never", [], []);}
+            if (input.types.count === 0) {
+                return new OmittedType("never", [], []);
+            }
             return new OmittedType(null, [], kindsOf(input, true));
         }
         return new OmittedType(null, [], kindsOf(input, false));
@@ -191,13 +269,19 @@ class Choices {
 
 function alternatives(input: OmittedInput): uint32 {
     let texts: uint32 = 0;
-    for (const row of input.types) {if (row.text !== null) {texts += 1;}}
+    for (const row of input.types) {
+        if (row.text !== null) {
+            texts += 1;
+        }
+    }
     return texts === input.types.count && texts > 0 ? texts : texts + 1;
 }
 
 function copied(row: OmittedType): OmittedType {
     let values: Constant[] = [];
-    for (const value of row.values) {values.add(value);}
+    for (const value of row.values) {
+        values.add(value);
+    }
     return new OmittedType(row.text, move(values), []);
 }
 
@@ -206,8 +290,14 @@ function kindsOf(input: OmittedInput, unwritten: boolean): string[] {
     let known = new Set<string>();
     let kinds: string[] = [];
     for (const row of input.types) {
-        if (unwritten && row.text !== null) {continue;}
-        for (const kind of row.kinds) {if (known.add(kind)) {kinds.add(kind);}}
+        if (unwritten && row.text !== null) {
+            continue;
+        }
+        for (const kind of row.kinds) {
+            if (known.add(kind)) {
+                kinds.add(kind);
+            }
+        }
     }
     return move(kinds);
 }

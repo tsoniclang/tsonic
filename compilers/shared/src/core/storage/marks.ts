@@ -14,4 +14,6 @@ export type ScopeId = Id<ScopeMark>;
 export type LoopId = Id<LoopMark>;
 
 // The scope of the root block. It has no `Scope` operation.
-export function rootScope(): ScopeId { return new Id<ScopeMark>(0); }
+export function rootScope(): ScopeId {
+    return new Id<ScopeMark>(0);
+}

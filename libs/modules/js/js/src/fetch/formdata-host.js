@@ -9,5 +9,5 @@ export {
     nativeFormDataDelete,
     nativeFormDataEntries,
     nativeFormDataBytesAt,
-    nativeParseFormData
+    nativeParseFormData,
 } from "./host.js";

@@ -5,17 +5,27 @@ import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/entry/attributes.tsonic.ts", { roots: ["src/index.ts"] }); });
+before(async () => {
+    api = await compileClient("test/program/entry/attributes.tsonic.ts", { roots: ["src/index.ts"] });
+});
 
 function compile(text) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 100000, 10000, 100);
     api.limitAnalysis(project, 128, 1000000, 1000);
     api.limitEvaluation(project, 10000, 64, 500000);
-    api.addModule(project, "app", "entry.ts", Buffer.from(text + '\nimport { attr, deprecated } from "lang:attributes";'));
+    api.addModule(
+        project,
+        "app",
+        "entry.ts",
+        Buffer.from(text + '\nimport { attr, deprecated } from "lang:attributes";'),
+    );
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
-    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.start]), []);
+    assert.deepEqual(
+        [...result.diagnostics].map(row => [row.code, row.site.start]),
+        [],
+    );
     assert.ok(result.program, result.limit?.dimension ?? result.issue);
     return result.program;
 }
@@ -27,7 +37,10 @@ attr(deprecated(note), { y: deprecated("second"), x: deprecated("first") });
 export function run(x: int32, y: int32, z: int32): int32 { return x + y + z; }`;
     const program = compile(text);
     assert.deepEqual(api.subjects(program), ["run", "run.y", "run.x"]);
-    assert.deepEqual([null, 0, 1, 2].map(i => api.deprecation(program, 0, i)), ["replace", "first", "second", null]);
+    assert.deepEqual(
+        [null, 0, 1, 2].map(i => api.deprecation(program, 0, i)),
+        ["replace", "first", "second", null],
+    );
     for (const [i, argument] of ["note", '"second"', '"first"'].entries()) {
         const start = text.indexOf(`deprecated(${argument})`);
         assert.equal(api.markerStart(program, i), start);
@@ -121,31 +134,45 @@ attr(${markers});
 class Person { constructor() {} }
 export function run(): int32 { return 0; }`;
     const items = constructors.map(([kind, markerRepeatable]) => ({
-        id: "labels.Tag." + kind, name: "Tag", text: `export declare function Tag(value: ${kind}): void;`,
+        id: "labels.Tag." + kind,
+        name: "Tag",
+        text: `export declare function Tag(value: ${kind}): void;`,
         facts: { markerSite: ["class"], markerRepeatable },
     }));
-    const project = projectOf({ source, library: true, maps: [["app", "labels", ["reader", "labels"]]],
-        libraries: [{ instance: "reader", module: "labels", native: "Labels", content: "1", items }] });
+    const project = projectOf({
+        source,
+        library: true,
+        maps: [["app", "labels", ["reader", "labels"]]],
+        libraries: [{ instance: "reader", module: "labels", native: "Labels", content: "1", items }],
+    });
     return { source, ...api.checkSource(build(api, project)) };
 }
 
 test("the imported marker controls repetition through an alias and defaults to a single use", () => {
-    const first = 'Mark("people")', second = 'Mark("teams")', markers = first + ", " + second;
+    const first = 'Mark("people")',
+        second = 'Mark("teams")',
+        markers = first + ", " + second;
     const repeated = described(markers, [["string", true]]);
     assert.deepEqual(repeated.diagnostics, []);
     assert.deepEqual(api.subjects(repeated.program), ["Person", "Person"]);
     for (const repeat of [undefined, false]) {
         const { source, program, diagnostics } = described(markers, [["string", repeat]]);
         assert.equal(program, null);
-        assert.deepEqual(diagnostics.map(d => [d.code, d.site.start, d.related.map(site => site.start)]),
-            [["ATTR02", source.indexOf(second), [source.indexOf(first)]]]);
+        assert.deepEqual(
+            diagnostics.map(d => [d.code, d.site.start, d.related.map(site => site.start)]),
+            [["ATTR02", source.indexOf(second), [source.indexOf(first)]]],
+        );
     }
 });
 
 test("marker overloads prefer the default numeric domain independently of declaration order", () => {
     // Only the int32 constructor is repeatable. Picking the other one would refuse the second use.
-    const small = ["int16", false], preferred = ["int32", true];
-    for (const items of [[small, preferred], [preferred, small]]) {
+    const small = ["int16", false],
+        preferred = ["int32", true];
+    for (const items of [
+        [small, preferred],
+        [preferred, small],
+    ]) {
         const { program, diagnostics } = described("Mark(1), Mark(2)", items);
         assert.deepEqual(diagnostics, []);
         assert.deepEqual(api.subjects(program), ["Person", "Person"]);
@@ -153,7 +180,10 @@ test("marker overloads prefer the default numeric domain independently of declar
     // Neither candidate is the default. Both can represent 1.
     const { source, program, diagnostics } = described("Mark(1)", [small, ["uint16", false]]);
     assert.equal(program, null);
-    assert.deepEqual(diagnostics.map(d => [d.code, d.site.start]), [["ATTR03", source.indexOf("Mark(1)")]]);
+    assert.deepEqual(
+        diagnostics.map(d => [d.code, d.site.start]),
+        [["ATTR03", source.indexOf("Mark(1)")]],
+    );
     assert.match(diagnostics[0].reason, /Tag\(int16\)/);
     assert.match(diagnostics[0].reason, /Tag\(uint16\)/);
 });

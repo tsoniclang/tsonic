@@ -36,22 +36,30 @@ class Chain implements Transfers {
     }
 
     read(link: uint32): Task<uint8[] | null> {
-        if (link === 0) {return this.source.read();}
+        if (link === 0) {
+            return this.source.read();
+        }
         return this.stages[link - 1].read();
     }
 
     write(link: uint32, data: owned<uint8[]>): Task<void> {
-        if (link === this.stages.len()) {return this.destination.write(move(data));}
+        if (link === this.stages.len()) {
+            return this.destination.write(move(data));
+        }
         return this.stages[link].write(move(data));
     }
 
     end(link: uint32): Task<void> {
-        if (link === this.stages.len()) {return this.destination.end();}
+        if (link === this.stages.len()) {
+            return this.destination.end();
+        }
         return this.stages[link].end();
     }
 
     close(): void {
-        if (this.closed.load()) {return;}
+        if (this.closed.load()) {
+            return;
+        }
         this.closed.store(true);
         let failure: string | null = null;
         try {
@@ -69,7 +77,9 @@ class Chain implements Transfers {
             }
         }
         this.source.close();
-        if (failure !== null) {throw new Error(move(failure));}
+        if (failure !== null) {
+            throw new Error(move(failure));
+        }
     }
 }
 
@@ -107,7 +117,9 @@ export async function transfer<T extends Transfers>(chain: owned<Rc<T>>): Task<v
                 failure = chooseError(failure, error.message);
             }
         }
-        if (failure !== null) {throw new Error(move(failure));}
+        if (failure !== null) {
+            throw new Error(move(failure));
+        }
     } finally {
         tasks.clear();
     }
@@ -129,7 +141,7 @@ export function pipeline(source: owned<ReadableSource>, destination: owned<Writa
 export function pipeline(
     source: owned<ReadableSource>,
     stage: owned<StreamStage>,
-    destination: owned<WritableSink>
+    destination: owned<WritableSink>,
 ): Task<void> {
     const stages: StreamStage[] = [move(stage)];
     return pipeline(move(source), move(stages), move(destination));
@@ -138,7 +150,7 @@ export function pipeline(
 export function pipeline(
     source: owned<ReadableSource>,
     stages: owned<StreamStage[]>,
-    destination: owned<WritableSink>
+    destination: owned<WritableSink>,
 ): Task<void> {
     return runPipeline(new Rc<Chain>(new Chain(move(source), move(stages), move(destination))));
 }

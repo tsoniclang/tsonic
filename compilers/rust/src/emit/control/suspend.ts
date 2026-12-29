@@ -1,4 +1,11 @@
-import { frameError, frameValue, frameRequest, frameExhausted, Possible, type Start as Departure } from "@core/bodies/release";
+import {
+    frameError,
+    frameValue,
+    frameRequest,
+    frameExhausted,
+    Possible,
+    type Start as Departure,
+} from "@core/bodies/release";
 import { wayCompleted, wayEnded, wayFailed } from "@core/bodies/edge";
 import type { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
@@ -14,24 +21,52 @@ import type { Program } from "@program/rows/program";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
-import { walkRound, immediateTask, Assign, PinnedFrame, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
+import {
+    walkRound,
+    immediateTask,
+    Assign,
+    PinnedFrame,
+    Group,
+    Delivery,
+    Evaluate,
+    Offer,
+    Request,
+    RequestExits,
+    type Statement,
+} from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { starts } from "./control.js";
 
-export function launch(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId, statement: Statement): Statement {
+export function launch(
+    tree: mut<Tree>,
+    ending: Ending,
+    program: Program,
+    id: OperationId,
+    statement: Statement,
+): Statement {
     const row = ending.code.body.row(id);
     const op = row.operation;
-    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {return statement;}
+    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) {
+        return statement;
+    }
     const instance = program.instance(op.target);
-    if (!instance.form.waits && !instance.form.yields) {return statement;}
+    if (!instance.form.waits && !instance.form.yields) {
+        return statement;
+    }
     const result = op.result;
     const local: uint32 = result === null ? 0 : ending.frame.uses.localFrame(result.position);
-    if (instance.form.yields && local === 0) {return statement;}
-    if (!is<Assign>(statement)) {throw new Error("Missing frame destination");}
+    if (instance.form.yields && local === 0) {
+        return statement;
+    }
+    if (!is<Assign>(statement)) {
+        throw new Error("Missing frame destination");
+    }
     const type = program.types.argument(instance.signature.result, 0);
     const release = ending.frame.layout.releasePolicy(type);
-    if (local > 1) {return new PinnedFrame(statement.target, statement.value, release, local);}
+    if (local > 1) {
+        return new PinnedFrame(statement.target, statement.value, release, local);
+    }
     const task = new Launch(statement.value, placeText(program, row.origin), release, false, null);
     return new Assign(statement.target, tree.expressions.add(task));
 }
@@ -60,18 +95,33 @@ export class Outcomes {
         for (let i: uint32 = 0; i < this.pauses.count(); i += 1) {
             const frame = code.frame(this.pauses.at(i));
             const owner = frame.outstanding;
-            if (is<Await>(op) && (owner === null || !is<Id<Slot>>(op.task) || !owner.same(op.task))) {throw new Error("Wrong await owner");}
-            if (is<Advance>(op) && (owner === null || !owner.same(op.source))) {throw new Error("Wrong request owner");}
-            if (is<Yield>(op)) {ready = frame.ready;}
-            if (is<Possible>(code.answer(frame.close))) {closed.append(frame.close);}
+            if (is<Await>(op) && (owner === null || !is<Id<Slot>>(op.task) || !owner.same(op.task))) {
+                throw new Error("Wrong await owner");
+            }
+            if (is<Advance>(op) && (owner === null || !owner.same(op.source))) {
+                throw new Error("Wrong request owner");
+            }
+            if (is<Yield>(op)) {
+                ready = frame.ready;
+            }
+            if (is<Possible>(code.answer(frame.close))) {
+                closed.append(frame.close);
+            }
             const deliveries = frame.deliveries;
             for (let j: uint32 = 0; j < deliveries.count; j += 1) {
                 const edge = code.delivery(code.at(deliveries, j));
-                if (!is<Possible>(code.answer(edge.start))) {continue;}
-                if (edge.kind.same(frameError)) {failed.append(edge.start);}
-                else if (edge.kind.same(frameExhausted)) {ended.append(edge.start);}
-                else if (edge.kind.same(frameValue) || edge.kind.same(frameRequest)) {completed.append(edge.start);}
-                else {throw new Error("Wrong delivery");}
+                if (!is<Possible>(code.answer(edge.start))) {
+                    continue;
+                }
+                if (edge.kind.same(frameError)) {
+                    failed.append(edge.start);
+                } else if (edge.kind.same(frameExhausted)) {
+                    ended.append(edge.start);
+                } else if (edge.kind.same(frameValue) || edge.kind.same(frameRequest)) {
+                    completed.append(edge.start);
+                } else {
+                    throw new Error("Wrong delivery");
+                }
             }
         }
         this.closed = move(closed);
@@ -91,33 +141,49 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     const closed = ending.block(tree, paths.closed, !is<Start>(op));
     if (is<Await>(op)) {
         const value = taken(tree, ending.frame, program, op.task);
-        if (value === null) {throw new Error("Missing task value");}
+        if (value === null) {
+            throw new Error("Missing task value");
+        }
         const target = op.result;
         const failed = ending.block(tree, paths.failed, false);
         const task = op.task;
         const direct = is<Id<Slot>>(task) && ending.frame.uses.localFrame(task.position) === immediateTask;
-        if (!direct) {tree.usage.wait = true;}
+        if (!direct) {
+            tree.usage.wait = true;
+        }
         const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed, direct);
         out.append(tree.addStatement(row));
     } else if (is<Yield>(op)) {
         const value = taken(tree, ending.frame, program, op.value);
         const ready = paths.ready;
-        if (value === null || ready === null) {throw new Error("Missing ready item");}
+        if (value === null || ready === null) {
+            throw new Error("Missing ready item");
+        }
         // A synchronous request always claims its item before another close.
         const policy: uint32 = ending.frame.waits ? ending.frame.layout.releasePolicy(code.body.slot(ready).type) : 0;
         const offer = new Offer(value, policy, closed);
-        if (ending.frame.layout.rounds.forwarding(ending.frame.uses.body, id)) {tree.forward(offer);}
+        if (ending.frame.layout.rounds.forwarding(ending.frame.uses.body, id)) {
+            tree.forward(offer);
+        }
         out.append(tree.addStatement(offer));
-    } else if (is<Start>(op)) {out.append(tree.addStatement(new Offer(null, 0, closed)));}
-    else {throw new Error("Expected a suspension");}
-    if (is<Await>(op) && paths.completed.count() === 0) {ending.stop(tree, out);}
-    else {ending.paths(tree, paths.completed, false, out);}
+    } else if (is<Start>(op)) {
+        out.append(tree.addStatement(new Offer(null, 0, closed)));
+    } else {
+        throw new Error("Expected a suspension");
+    }
+    if (is<Await>(op) && paths.completed.count() === 0) {
+        ending.stop(tree, out);
+    } else {
+        ending.paths(tree, paths.completed, false, out);
+    }
     return new Group(tree.block(out));
 }
 
 export function request(tree: mut<Tree>, ending: Ending, op: Advance, paths: Outcomes, exhausted: Block): Statement {
     const item = op.item;
-    if (!is<Produce>(item)) {throw new Error("Expected a producer request");}
+    if (!is<Produce>(item)) {
+        throw new Error("Expected a producer request");
+    }
     let out = new IdList<Statement>();
     ending.paths(tree, paths.pauses, false, out);
     const failed = ending.block(tree, paths.failed, false);
@@ -125,8 +191,12 @@ export function request(tree: mut<Tree>, ending: Ending, op: Advance, paths: Out
     const exits = new RequestExits(exhausted, failed, closed);
     const mode = ending.frame.layout.rounds.mode(ending.frame.uses.body, paths.operation);
     const row = new Request(ending.frame.name(op.source), ending.frame.name(item.value), item.waits, exits, mode);
-    if (mode !== 0) {tree.begin(row);}
-    if (mode !== walkRound) {out.append(tree.addStatement(row));}
+    if (mode !== 0) {
+        tree.begin(row);
+    }
+    if (mode !== walkRound) {
+        out.append(tree.addStatement(row));
+    }
     ending.paths(tree, paths.completed, false, out);
     return new Group(tree.block(out));
 }
@@ -134,9 +204,13 @@ export function request(tree: mut<Tree>, ending: Ending, op: Advance, paths: Out
 export function detach(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId): Statement | null {
     const row = ending.code.body.row(id);
     const op = row.operation;
-    if (!is<Background>(op)) {return null;}
+    if (!is<Background>(op)) {
+        return null;
+    }
     const value = taken(tree, ending.frame, program, op.value);
-    if (value === null) {return null;}
+    if (value === null) {
+        return null;
+    }
     tree.usage.launch = true;
     return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, true, null)));
 }

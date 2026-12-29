@@ -61,21 +61,30 @@ test("explicit callable arguments can contain nested and separated field origin 
 });
 
 test("origin fields, declarations and uses share decoded key identity even for keywords", () => {
-    const { syntax } = parsed("class View{readonly default:int32;}" +
-        "function locate(source:View):origins<View,{def\\u0061ult:source;default:source}>{return source.default;}", 0);
+    const { syntax } = parsed(
+        "class View{readonly default:int32;}" +
+            "function locate(source:View):origins<View,{def\\u0061ult:source;default:source}>{return source.default;}",
+        0,
+    );
     const field = syntax.definitionName(syntax.definition(1));
     const definition = syntax.definition(2);
     const map = syntax.child(syntax.result(definition), 2);
     const selection = syntax.child(syntax.child(syntax.body(definition), 0), 0);
     assert.equal(syntax.childCount(map), 2);
-    for (const key of [syntax.child(syntax.child(map, 0), 0), syntax.child(syntax.child(map, 1), 0), syntax.child(selection, 1)]) {
+    for (const key of [
+        syntax.child(syntax.child(map, 0), 0),
+        syntax.child(syntax.child(map, 1), 0),
+        syntax.child(selection, 1),
+    ]) {
         assert.equal(syntax.nameId(key).position, syntax.nameId(field).position);
         assert.equal(syntax.spelling(key), "default");
     }
 });
 
 test("single inputs associate right; groups, contextual heads and conditional colons remain distinct", () => {
-    const { syntax, root } = expression("choose(flag ? (value) : alternate, left=>right=>left<right ? left : right, (item):T=>item)");
+    const { syntax, root } = expression(
+        "choose(flag ? (value) : alternate, left=>right=>left<right ? left : right, (item):T=>item)",
+    );
     const condition = syntax.argument(root, 0);
     assert.equal(syntax.operator(syntax.child(condition, 1)), "GroupedExpression");
     const first = syntax.argument(root, 1);
@@ -97,8 +106,11 @@ test("single inputs associate right; groups, contextual heads and conditional co
     ] as const) {
         const result = expression(input);
         const value = result.syntax.child(result.root, 1);
-        if (expected === "Arrow") {assert.ok(result.syntax.isArrow(value), input);}
-        else {assert.equal(result.syntax.operator(value), expected, input);}
+        if (expected === "Arrow") {
+            assert.ok(result.syntax.isArrow(value), input);
+        } else {
+            assert.equal(result.syntax.operator(value), expected, input);
+        }
     }
 });
 
@@ -128,8 +140,18 @@ test("a block returns to the exact enclosing call, grouping and statement", () =
 });
 
 test("restricted breaks, missing bodies and chained operations fail without consuming the next declaration", () => {
-    for (const item of ["item\n=>item", "(item)/*\r*/=>item", "(item:T):T\n=>item", "()=>{}()", "()=>{}+1",
-        "()=>", "(item:T)=>{return +;}", "(item):(T)=>item", "sum+item=>item", "sum+(item)=>item"]) {
+    for (const item of [
+        "item\n=>item",
+        "(item)/*\r*/=>item",
+        "(item:T):T\n=>item",
+        "()=>{}()",
+        "()=>{}+1",
+        "()=>",
+        "(item:T)=>{return +;}",
+        "(item):(T)=>item",
+        "sum+item=>item",
+        "sum+(item)=>item",
+    ]) {
         const { reports, syntax } = parsed("const bad=" + item + ";" + good);
         assert.equal(reports.hasErrors(), true, item);
         assert.equal(syntax.definitionCount(), 1, item);
@@ -148,7 +170,10 @@ test("contextual declaration heads respect line boundaries without capturing the
             for (const prefix of ["", "export "]) {
                 const { reports, syntax } = parsed(prefix + keyword + newline + tail + good);
                 assert.equal(reports.hasErrors(), true, keyword);
-                assert.equal(syntax.spelling(syntax.definitionName(syntax.definition(syntax.definitionCount() - 1))), "main");
+                assert.equal(
+                    syntax.spelling(syntax.definitionName(syntax.definition(syntax.definitionCount() - 1))),
+                    "main",
+                );
             }
         }
         parsed("class" + newline + "Shape{}function" + newline + "run():void{}", 0);
@@ -199,16 +224,31 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
 test("leading separators do not create empty types or unnamed parameters", () => {
     parsed("type X=A & B;", 0);
     for (const invalid of [
-        "type X=|;", "type X=| |A;", "type X=|A|;", "type X=| (x:A)=>A;", "type X=(| x:A)=>A;",
-        "type X=& A;", "type X=A & ;", "type X=A & 4;", "type X=A & null;", "type X<T extends &> = T;", "type X<T extends & & A>=T;",
-        "type X<T extends |A | |B>=T;", "type X<T extends A |>=T;", "type X<T extends A & |B>=T;", "class X implements & A{}", "type X=Container<&A>;",
+        "type X=|;",
+        "type X=| |A;",
+        "type X=|A|;",
+        "type X=| (x:A)=>A;",
+        "type X=(| x:A)=>A;",
+        "type X=& A;",
+        "type X=A & ;",
+        "type X=A & 4;",
+        "type X=A & null;",
+        "type X<T extends &> = T;",
+        "type X<T extends & & A>=T;",
+        "type X<T extends |A | |B>=T;",
+        "type X<T extends A |>=T;",
+        "type X<T extends A & |B>=T;",
+        "class X implements & A{}",
+        "type X=Container<&A>;",
     ]) {
         assert.equal(parsed(invalid).reports.hasErrors(), true, invalid);
     }
 });
 
 test("a bound can be a union, with a separator in front as in a type", () => {
-    for (const valid of ["type X<T extends A | B>=T;", "type X<T extends |A | B>=T;"]) {assert.equal(parsed(valid).reports.hasErrors(), false, valid);}
+    for (const valid of ["type X<T extends A | B>=T;", "type X<T extends |A | B>=T;"]) {
+        assert.equal(parsed(valid).reports.hasErrors(), false, valid);
+    }
 });
 
 test("expression and block arrows keep outer depth active to the last level", () => {
@@ -221,8 +261,10 @@ test("expression and block arrows keep outer depth active to the last level", ()
         const depth = levels * (block ? 2 : 1);
         const nodes = 7 + levels * (block ? 5 : 3);
         const parse = (limit: number, size: number) => {
-            const reports = new Reports(limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes: size, diagnostics: 0, depth: limit }),
-                new Counter(budgetWork, 0xffff_ffff));
+            const reports = new Reports(
+                limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes: size, diagnostics: 0, depth: limit }),
+                new Counter(budgetWork, 0xffff_ffff),
+            );
             const file = parseModule(unit, reports);
             assert.equal(file === null, reports.stopped());
             return reports;

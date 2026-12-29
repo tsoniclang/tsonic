@@ -27,7 +27,11 @@ class Lifetime implements StreamLifetime {
         this.connection = connection.clone();
         const close = connection.clone();
         let active = signal.clone();
-        this.subscription = active.onAbort(move((): void => { close.abort(); }));
+        this.subscription = active.onAbort(
+            move((): void => {
+                close.abort();
+            }),
+        );
     }
 
     finish(): void {
@@ -38,12 +42,19 @@ class Lifetime implements StreamLifetime {
 
     @drop
     release(this: mut<Lifetime>): void {
-        try { this.finish(); } catch (error) { reportError(move(error)); }
+        try {
+            this.finish();
+        } catch (error) {
+            reportError(move(error));
+        }
     }
 }
 
 async function* chunks(
-    body: owned<Body>, signal: owned<AbortSignal>, connection: owned<Connection>, key: owned<string>
+    body: owned<Body>,
+    signal: owned<AbortSignal>,
+    connection: owned<Connection>,
+    key: owned<string>,
 ): AsyncSequence<uint8[]> {
     try {
         while (true) {
@@ -51,7 +62,9 @@ async function* chunks(
             const part = await body.read();
             signal.throwIfAborted();
             if (part === null) {
-                if (body.reusable()) {store(key, connection);}
+                if (body.reusable()) {
+                    store(key, connection);
+                }
                 return;
             }
             yield move(part);
@@ -64,11 +77,21 @@ async function* chunks(
 
 function outgoing(url: URL, headers: Headers, size: uint32 | null): Header[] {
     let out: Header[] = [];
-    for (const field of headers.entries()) {out.push(new Header(field.name, field.value));}
-    if (!headers.has("host")) {out.push(new Header("host", url.host()));}
-    if (!headers.has("accept")) {out.push(new Header("accept", "*/*"));}
-    if (!headers.has("accept-encoding")) {out.push(new Header("accept-encoding", "gzip, deflate"));}
-    if (size !== null && !headers.has("content-length")) {out.push(new Header("content-length", `${size}`));}
+    for (const field of headers.entries()) {
+        out.push(new Header(field.name, field.value));
+    }
+    if (!headers.has("host")) {
+        out.push(new Header("host", url.host()));
+    }
+    if (!headers.has("accept")) {
+        out.push(new Header("accept", "*/*"));
+    }
+    if (!headers.has("accept-encoding")) {
+        out.push(new Header("accept-encoding", "gzip, deflate"));
+    }
+    if (size !== null && !headers.has("content-length")) {
+        out.push(new Header("content-length", `${size}`));
+    }
     return move(out);
 }
 
@@ -121,25 +144,41 @@ class Route {
 
     message(target: string, source: owned<AsyncSequence<uint8[]> | null>): Message {
         const saved = this.saved.clone();
-        if (saved === null) {return new Message(this.method, target, outgoing(this.url, this.headers, null), move(source));}
+        if (saved === null) {
+            return new Message(this.method, target, outgoing(this.url, this.headers, null), move(source));
+        }
         const headers = outgoing(this.url, this.headers, saved.value.len());
         return new Message(this.method, target, move(headers), payload(move(saved)));
     }
 
     follow(this: mut<Route>, input: RequestHead, replayable: boolean, status: uint32, fields: Headers): boolean {
-        if (!redirect(status) || input.redirect === "manual") {return false;}
-        if (input.redirect === "error") {throw new Error("fetch failed");}
+        if (!redirect(status) || input.redirect === "manual") {
+            return false;
+        }
+        if (input.redirect === "error") {
+            throw new Error("fetch failed");
+        }
         const location = fields.get("location");
-        if (location === null) {return false;}
-        if (this.redirects === 20) {throw new Error("fetch failed");}
+        if (location === null) {
+            return false;
+        }
+        if (this.redirects === 20) {
+            throw new Error("fetch failed");
+        }
         this.redirects += 1;
         let next = new URL(location, this.url.href());
         next.setHash("");
-        if (next.username() !== "" || next.password() !== "") {throw new Error("fetch failed");}
+        if (next.username() !== "" || next.password() !== "") {
+            throw new Error("fetch failed");
+        }
         requirePlain(next.protocol());
-        if (next.origin() !== this.url.origin()) {changeOrigin(this.headers);}
-        if (((status === 301 || status === 302) && this.method === "POST") ||
-            (status === 303 && this.method !== "GET" && this.method !== "HEAD")) {
+        if (next.origin() !== this.url.origin()) {
+            changeOrigin(this.headers);
+        }
+        if (
+            ((status === 301 || status === 302) && this.method === "POST") ||
+            (status === 303 && this.method !== "GET" && this.method !== "HEAD")
+        ) {
             this.method = "GET";
             clearBody(this.headers);
             this.saved = null;
@@ -155,15 +194,20 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
     let saved: uint8[] | null = null;
     let stream: AsyncSequence<uint8[]> | null = null;
     if (input.handle.body.present) {
-        if (input.handle.replayable) {saved = await input.handle.body.bytes();}
-        else {stream = input.handle.body.values();}
+        if (input.handle.replayable) {
+            saved = await input.handle.body.bytes();
+        } else {
+            stream = input.handle.body.values();
+        }
     }
     let route = new Route(input, move(address), move(saved));
     let retry = false;
     while (true) {
         input.signal.throwIfAborted();
         const scheme = route.url.protocol();
-        if (scheme !== "http:") {throw new Error("fetch failed");}
+        if (scheme !== "http:") {
+            throw new Error("fetch failed");
+        }
         const endpoint = new Endpoint(route.url);
         const key = route.url.origin();
         const available = retry ? null : checkout(key);
@@ -179,18 +223,26 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
             const result = await request(connection, move(message));
             const { status, reason, headers, body } = move(result);
             input.signal.throwIfAborted();
-            if (status === 101) {throw new Error("fetch failed");}
+            if (status === 101) {
+                throw new Error("fetch failed");
+            }
             let fields = new Headers();
-            for (const line of headers) {fields.append(line.name, line.value);}
+            for (const line of headers) {
+                fields.append(line.name, line.value);
+            }
             if (route.follow(input, input.handle.replayable, status, fields)) {
                 retry = false;
                 continue;
             }
             const head = new NativeResponse(int32(status), reason, move(fields), {
-                type: "basic", url: route.url.href(), redirected: route.redirects > 0
+                type: "basic",
+                url: route.url.href(),
+                redirected: route.redirects > 0,
             });
             if (route.method === "HEAD" || status === 204 || status === 205 || status === 304) {
-                if (body.reusable()) {store(key, connection);}
+                if (body.reusable()) {
+                    store(key, connection);
+                }
                 return new Response(head, new BodyHold());
             }
             const source = chunks(move(body), input.signal.clone(), connection.clone(), key);
@@ -199,14 +251,18 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
             return new Response(head, new BodyHold(move(reader), ""));
         } catch (error) {
             input.signal.throwIfAborted();
-            if (!canRetry || connection.bytesRead() !== 0) {throw move(error);}
+            if (!canRetry || connection.bytesRead() !== 0) {
+                throw move(error);
+            }
             retry = true;
         }
     }
 }
 
 export async function send(input: owned<RequestHead>): Task<Response> {
-    if (input.handle.body.used()) {throw new Error("ERR_BODY_USED: The body is already in use");}
+    if (input.handle.body.used()) {
+        throw new Error("ERR_BODY_USED: The body is already in use");
+    }
     input.signal.throwIfAborted();
     let url = new URL(input.url);
     url.setHash("");

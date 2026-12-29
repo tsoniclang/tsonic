@@ -13,7 +13,9 @@ function wallClock(): int64 {
 }
 
 export function now(real: boolean): int64 {
-    if (real) {return wallClock();}
+    if (real) {
+        return wallClock();
+    }
     const ticks = Stopwatch.GetTimestamp();
     const frequency = Stopwatch.Frequency();
     const seconds = ticks / frequency;
@@ -21,7 +23,7 @@ export function now(real: boolean): int64 {
     if (seconds < 0 || seconds > 9_223_372_036 || residual < 0 || residual > 9_223_372_036) {
         throw new Error("EOVERFLOW: Monotonic time exceeds the nanosecond range");
     }
-    const fraction = residual * nanos / frequency;
+    const fraction = (residual * nanos) / frequency;
     if (seconds === 9_223_372_036 && fraction > 854_775_807) {
         throw new Error("EOVERFLOW: Monotonic time exceeds the nanosecond range");
     }

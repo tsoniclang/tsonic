@@ -6,7 +6,8 @@ export function storageTests(client, compile) {
     const item = "class A { n: int32; constructor() { this.n = 0; } }";
 
     test("a borrowed union has whole storage only when that storage exists", () => {
-        const read = type => proofs(`${item}
+        const read = type =>
+            proofs(`${item}
             function value(x: A | int32): void {}
             export function run(x: owned<${type}>): void { value(x); }`);
         assert.deepEqual(read("A | int32"), ["whole"]);
@@ -14,7 +15,8 @@ export function storageTests(client, compile) {
     });
 
     test("a field write keeps the arm but whole replacement ends that proof", () => {
-        const writes = middle => proofs(`${item}
+        const writes = middle =>
+            proofs(`${item}
             export function run(x: owned<A | int32>): void {
                 if (is<A>(x)) { x.n = 1; ${middle} x.n = 2; }
             }`);
@@ -23,7 +25,8 @@ export function storageTests(client, compile) {
     });
 
     test("a joint activation cannot move a saved loan to the call", () => {
-        const grants = body => proofs(`
+        const grants = body =>
+            proofs(`
             function two(a: mut<int32>, b: mut<int32>): void { a = 7; b = 8; }
             export function run(): void { let x: int32 = 1; let y: int32 = 2; ${body} }`);
         assert.ok(grants("two(x, y);").includes("joint"));

@@ -24,12 +24,19 @@ export const once = "once(direct)";
 
 // Only this selected call consumes the temporary. The function type
 // itself may also have other inhabitants that need a stored handle.
-export function callbacks(program: Program, layout: mut<Layout>, providers: Providers,
-    rows: List<Link | string>, links: Links): Refusal | null {
+export function callbacks(
+    program: Program,
+    layout: mut<Layout>,
+    providers: Providers,
+    rows: List<Link | string>,
+    links: Links,
+): Refusal | null {
     let inputs = new PairIndex();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const link = rowAt(rows, i);
-        if (is<string>(link)) {continue;}
+        if (is<string>(link)) {
+            continue;
+        }
         const key = providers.externals.at(i);
         const row = program.external(key);
         for (let j: uint32 = 0; j + 1 < link.count; j += 1) {
@@ -38,15 +45,29 @@ export function callbacks(program: Program, layout: mut<Layout>, providers: Prov
             const input = program.input(program.at(row.signature.inputs, j));
             const fresh = bound !== null && bound.same(boundFresh);
             if (fresh !== (conversion === "fresh")) {
-                return new Refusal("RUST_LINK", "A fresh region needs a matching native callback", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "A fresh region needs a matching native callback",
+                    siteOf(program, row.origin),
+                );
             }
-            if (fresh) {layout.environments.token(program.types.parameterType(input.type, 0));}
+            if (fresh) {
+                layout.environments.token(program.types.parameterType(input.type, 0));
+            }
             if (bound !== null && bound.same(boundExclusiveGuard) && conversion !== "&mut") {
-                return new Refusal("RUST_LINK", "An exclusive guard needs a mutable native reference", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "An exclusive guard needs a mutable native reference",
+                    siteOf(program, row.origin),
+                );
             }
             const job = bound !== null && bound.same(boundReceiver);
             if (job !== (conversion === "job")) {
-                return new Refusal("RUST_LINK", "A bounded job needs the matching native input and receiver region", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "A bounded job needs the matching native input and receiver region",
+                    siteOf(program, row.origin),
+                );
             }
             if (job) {
                 const token = program.input(program.at(row.signature.inputs, 0));
@@ -54,44 +75,75 @@ export function callbacks(program: Program, layout: mut<Layout>, providers: Prov
                 inputs.insert(key.position, j, 2);
                 continue;
             }
-            if (conversion !== once) {continue;}
+            if (conversion !== once) {
+                continue;
+            }
             const calls = row.rules.input(j).calls;
-            if (!input.content.owned() || !program.types.kind(input.type).same(kindCallable) ||
-                !calls.foreign || calls.overlapping || program.types.parameterCount(input.type) !== 0) {
+            if (
+                !input.content.owned() ||
+                !program.types.kind(input.type).same(kindCallable) ||
+                !calls.foreign ||
+                calls.overlapping ||
+                program.types.parameterCount(input.type) !== 0
+            ) {
                 return new Refusal("RUST_LINK", "Expected one owned foreign call", siteOf(program, row.origin));
             }
             inputs.insert(key.position, j, 1);
         }
     }
-    if (inputs.count() === 0) {return null;}
+    if (inputs.count() === 0) {
+        return null;
+    }
     const suppliers = new Suppliers(program, layout.selection);
     for (let body: uint32 = 0; body < layout.selection.bodies.count; body += 1) {
-        if (!layout.selection.index.body(body)) {continue;}
+        if (!layout.selection.index.body(body)) {
+            continue;
+        }
         const issue = inspect(program, layout, body, inputs, suppliers);
-        if (issue !== null) {return issue;}
+        if (issue !== null) {
+            return issue;
+        }
     }
     return null;
 }
 
-function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: PairIndex, suppliers: Suppliers): Refusal | null {
+function inspect(
+    program: Program,
+    layout: mut<Layout>,
+    body: uint32,
+    inputs: PairIndex,
+    suppliers: Suppliers,
+): Refusal | null {
     const code: borrow<Verified> = layout.selection.bodies.code(program, body);
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
-        if (!suppliers.carriesJob(body, slot)) {continue;}
+        if (!suppliers.carriesJob(body, slot)) {
+            continue;
+        }
         layout.environments.jobSlot(body, i);
         const role = code.body.slot(slot).role;
-        if (is<CaptureSlot>(role)) {layout.environments.scope(body, true);}
-        if (is<InputSlot>(role)) {layout.environments.scope(body, false);}
+        if (is<CaptureSlot>(role)) {
+            layout.environments.scope(body, true);
+        }
+        if (is<InputSlot>(role)) {
+            layout.environments.scope(body, false);
+        }
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id);
         const op = row.operation;
-        if (!is<Call>(op)) {continue;}
+        if (!is<Call>(op)) {
+            continue;
+        }
         const target = op.target;
-        if (!is<Id<ExternalKey>>(target)) {continue;}
+        if (!is<Id<ExternalKey>>(target)) {
+            continue;
+        }
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const mode = inputs.lookup(target.position, i);
-            if (mode === null) {continue;}
+            if (mode === null) {
+                continue;
+            }
             const value = argument(code.body.rows, op, i);
             if (mode === 2) {
                 const found = suppliers.resolve(program, layout.selection, body, value);
@@ -101,7 +153,11 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
                     }
                     continue;
                 }
-                return new Refusal("RUST_LINK", "A forwarded bounded job needs its checked supplier at the invocation", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "A forwarded bounded job needs its checked supplier at the invocation",
+                    siteOf(program, row.origin),
+                );
             }
             if (is<Id<Slot>>(value) && isTemporary(code.body.slot(value))) {
                 const fillers = new Fillers(code.body);
@@ -111,22 +167,37 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
                     continue;
                 }
             }
-            return new Refusal("RUST_LINK", "A native one-shot callback needs a direct nonfailing closure with independent scalar captures",
-                siteOf(program, row.origin));
+            return new Refusal(
+                "RUST_LINK",
+                "A native one-shot callback needs a direct nonfailing closure with independent scalar captures",
+                siteOf(program, row.origin),
+            );
         }
     }
     return null;
 }
 
 // A named constant can supply a job and an ordinary parameter in one call.
-function register(program: Program, layout: mut<Layout>, supplier: Supplier, use: Id<OperationRow>, input: uint32): void {
+function register(
+    program: Program,
+    layout: mut<Layout>,
+    supplier: Supplier,
+    use: Id<OperationRow>,
+    input: uint32,
+): void {
     const source = supplier.source;
     const value = supplier.value;
     if (!is<Id<OperationRow>>(source)) {
-        if (is<Id<Slot>>(value)) {return;}
+        if (is<Id<Slot>>(value)) {
+            return;
+        }
         const occurrence = supplier.operation;
-        layout.environments.named(supplier.body, (occurrence ?? use).position,
-            occurrence === null ? input : supplier.position, value.position);
+        layout.environments.named(
+            supplier.body,
+            (occurrence ?? use).position,
+            occurrence === null ? input : supplier.position,
+            value.position,
+        );
         return;
     }
     const code: borrow<Verified> = layout.selection.bodies.code(program, supplier.body);
@@ -136,9 +207,13 @@ function register(program: Program, layout: mut<Layout>, supplier: Supplier, use
     let exclusive = false;
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
         const slot = body.slot(body.at(body.captures, i));
-        if (!pointer(program, slot.type, slot.content, layout)) {continue;}
+        if (!pointer(program, slot.type, slot.content, layout)) {
+            continue;
+        }
         layout.environments.scope(closure, true);
-        if (slot.content.mutable()) {exclusive = true;}
+        if (slot.content.mutable()) {
+            exclusive = true;
+        }
     }
     layout.environments.worker(closure, exclusive);
 }
@@ -146,15 +221,27 @@ function register(program: Program, layout: mut<Layout>, supplier: Supplier, use
 function direct(program: Program, layout: Layout, build: ClosureBuild): boolean {
     const closure = program.closure(build.body);
     const body = layout.selection.bodies.closure(build.body);
-    if (!layout.selection.index.body(body) || layout.selection.failures.body(body)) {return false;}
-    if (closure.form.waits || closure.form.yields || !closure.signature.content.owned()) {return false;}
+    if (!layout.selection.index.body(body) || layout.selection.failures.body(body)) {
+        return false;
+    }
+    if (closure.form.waits || closure.form.yields || !closure.signature.content.owned()) {
+        return false;
+    }
     const result = program.types.kind(closure.signature.result);
-    if (!result.numeric() && !result.same(kindChar) && !result.same(kindBoolean) && !result.same(kindVoid)) {return false;}
+    if (!result.numeric() && !result.same(kindChar) && !result.same(kindBoolean) && !result.same(kindVoid)) {
+        return false;
+    }
     const code: borrow<Body> = closure.code.body;
     for (let i: uint32 = 0; i < code.captures.count; i += 1) {
         const slot = code.slot(code.at(code.captures, i));
         const kind = program.types.kind(slot.type);
-        if (!slot.content.owned() || (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) || layout.releasing.has(slot.type)) {return false;}
+        if (
+            !slot.content.owned() ||
+            (!kind.numeric() && !kind.same(kindChar) && !kind.same(kindBoolean)) ||
+            layout.releasing.has(slot.type)
+        ) {
+            return false;
+        }
     }
     return true;
 }

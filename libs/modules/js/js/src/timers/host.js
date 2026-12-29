@@ -22,11 +22,22 @@ export function nativeSetImmediate(callback) {
 export function nativeQueueMicrotask(callback) {
     const call = keep(callback);
     queueMicrotask(() => {
-        try { call(); }
-        finally { call.end(); }
+        try {
+            call();
+        } finally {
+            call.end();
+        }
     });
 }
-export function nativeRefresh(handle) { handle.timer?.refresh?.(); }
-export function nativeHasRef(handle) { return handle.timer?.hasRef() ?? false; }
-export function nativeRef(handle) { handle.timer?.ref(); }
-export function nativeUnref(handle) { handle.timer?.unref(); }
+export function nativeRefresh(handle) {
+    handle.timer?.refresh?.();
+}
+export function nativeHasRef(handle) {
+    return handle.timer?.hasRef() ?? false;
+}
+export function nativeRef(handle) {
+    handle.timer?.ref();
+}
+export function nativeUnref(handle) {
+    handle.timer?.unref();
+}

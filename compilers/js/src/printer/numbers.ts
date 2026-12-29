@@ -18,17 +18,27 @@ export function wideStrength(value: WideLiteral): uint32 {
 export function floatStrength(value: FloatLiteral): uint32 {
     const top = value.single ? value.low : value.high;
     const exponent = value.single ? exponentSingle : exponentDouble;
-    if ((top & exponent) === exponent) {return productStrength;}
+    if ((top & exponent) === exponent) {
+        return productStrength;
+    }
     return top >= signBit ? unaryStrength : primaryStrength;
 }
 
-export function wideText(value: WideLiteral): string { return integerDigits(value.high, value.low, value.signed); }
+export function wideText(value: WideLiteral): string {
+    return integerDigits(value.high, value.low, value.signed);
+}
 
 // Division gives NaN and the infinities without a global that a program could shadow.
 export function floatText(value: FloatLiteral): string {
     const digits = binaryDigits(value.high, value.low, value.single);
-    if (digits === "NaN") {return "0 / 0";}
-    if (digits === "Infinity") {return "1 / 0";}
-    if (digits === "-Infinity") {return "-1 / 0";}
+    if (digits === "NaN") {
+        return "0 / 0";
+    }
+    if (digits === "Infinity") {
+        return "1 / 0";
+    }
+    if (digits === "-Infinity") {
+        return "-1 / 0";
+    }
     return digits;
 }

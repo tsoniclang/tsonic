@@ -25,13 +25,18 @@ class Output {
     }
 
     endIfIdle(): void {
-        if (this.pipe !== null && this.stream !== null && !this.stream.isDisturbed()) {endUnread(this.pipe);}
+        if (this.pipe !== null && this.stream !== null && !this.stream.isDisturbed()) {
+            endUnread(this.pipe);
+        }
     }
 
     async drained(): Task<void> {
-        if (this.stream === null || !this.stream.isDisturbed() || this.stream.isClosed()) {return;}
-        try { await this.stream.finished(); }
-        catch { }
+        if (this.stream === null || !this.stream.isDisturbed() || this.stream.isClosed()) {
+            return;
+        }
+        try {
+            await this.stream.finished();
+        } catch {}
     }
 }
 
@@ -74,32 +79,44 @@ class Completion {
     check(): void {
         let guard = this.failure.lock();
         const message = guard.value;
-        if (message !== null) {throw new Error(message);}
+        if (message !== null) {
+            throw new Error(message);
+        }
     }
 
     notify(list: Listeners<StatusHandler>): void {
         const code = exitCodeOf(this.child);
         const signal = exitSignalOf(this.child);
         for (const entry of list.snapshot()) {
-            if (entry.value.id.load() === 0) {continue;}
-            try { entry.value.handler(code, signal); }
-            catch (failure) { uncaught(move(failure)); }
+            if (entry.value.id.load() === 0) {
+                continue;
+            }
+            try {
+                entry.value.handler(code, signal);
+            } catch (failure) {
+                uncaught(move(failure));
+            }
         }
     }
 }
 
-async function monitor(
-    owner: owned<Rc<Completion>>, pipes: owned<Weak<Pipes>>, timeout: uint32
-): Task<void> {
+async function monitor(owner: owned<Rc<Completion>>, pipes: owned<Weak<Pipes>>, timeout: uint32): Task<void> {
     const child = owner.value.child.clone();
     try {
         await setImmediate();
         const error = problem(child);
-        if (error !== null) {throw new Error(error + ": Child process failed");}
+        if (error !== null) {
+            throw new Error(error + ": Child process failed");
+        }
         for (const entry of owner.value.spawn.snapshot()) {
-            if (entry.value.id.load() === 0) {continue;}
-            try { entry.value.handler(); }
-            catch (failure) { uncaught(move(failure)); }
+            if (entry.value.id.load() === 0) {
+                continue;
+            }
+            try {
+                entry.value.handler();
+            } catch (failure) {
+                uncaught(move(failure));
+            }
         }
         await reap(move(child), timeout);
         owner.value.notify(owner.value.exit);
@@ -142,33 +159,45 @@ export class ChildProcess {
         this.state = move(state);
     }
 
-    killed(): boolean { return killed(this.state.value.child); }
+    killed(): boolean {
+        return killed(this.state.value.child);
+    }
 
-    exitCode(): int32 | null { return exitCodeOf(this.state.value.child); }
+    exitCode(): int32 | null {
+        return exitCodeOf(this.state.value.child);
+    }
 
-    signalCode(): string | null { return exitSignalOf(this.state.value.child); }
+    signalCode(): string | null {
+        return exitSignalOf(this.state.value.child);
+    }
 
-    kill(signal: string): boolean { return sendSignal(this.state.value.child, signalNumber(signal)); }
+    kill(signal: string): boolean {
+        return sendSignal(this.state.value.child, signalNumber(signal));
+    }
 
-    ref(): void { referenceChild(this.state.value.child, true); }
+    ref(): void {
+        referenceChild(this.state.value.child, true);
+    }
 
-    unref(): void { referenceChild(this.state.value.child, false); }
+    unref(): void {
+        referenceChild(this.state.value.child, false);
+    }
 
     async wait(): Task<ChildExit> {
         const state = this.state.clone();
-        if (!state.value.done.load()) {await state.value.wait.next();}
+        if (!state.value.done.load()) {
+            await state.value.wait.next();
+        }
         state.value.check();
         return new ChildExit(exitCodeOf(state.value.child), exitSignalOf(state.value.child));
     }
 
-    onExit(
-        listener: owned<(code: int32 | null, signal: string | null) => void>
-    ): origins<EventSubscription, listener> {
+    onExit(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener> {
         return this.state.value.exit.add(move(listener));
     }
 
     onClose(
-        listener: owned<(code: int32 | null, signal: string | null) => void>
+        listener: owned<(code: int32 | null, signal: string | null) => void>,
     ): origins<EventSubscription, listener> {
         return this.state.value.close.add(move(listener));
     }

@@ -10,32 +10,56 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { ClosureId, InstanceId, ExternalId } from "@core/storage/key";
 import { concat, decimal } from "../platform/format.js";
 
-export function functionName(id: InstanceId): string { return concat("f", decimal(id.position)); }
+export function functionName(id: InstanceId): string {
+    return concat("f", decimal(id.position));
+}
 
-export function externalName(id: ExternalId): string { return concat("external_", decimal(id.position)); }
+export function externalName(id: ExternalId): string {
+    return concat("external_", decimal(id.position));
+}
 
-export function externalWalk(id: ExternalId): string { return concat(externalName(id), "_walk"); }
+export function externalWalk(id: ExternalId): string {
+    return concat(externalName(id), "_walk");
+}
 
-export function supplierTag(id: TypeId): string { return concat("From", decimal(id.position)); }
-export function arrowName(id: TypeId): string { return concat("Function_", decimal(id.position)); }
-export function arrowPath(id: TypeId): string { return concat("crate::tsonic_types::", arrowName(id)); }
-export function closureName(id: ClosureId): string { return concat("closure_", decimal(id.position)); }
+export function supplierTag(id: TypeId): string {
+    return concat("From", decimal(id.position));
+}
+export function arrowName(id: TypeId): string {
+    return concat("Function_", decimal(id.position));
+}
+export function arrowPath(id: TypeId): string {
+    return concat("crate::tsonic_types::", arrowName(id));
+}
+export function closureName(id: ClosureId): string {
+    return concat("closure_", decimal(id.position));
+}
 
 function combining(c: uint32): uint32 {
     const row = rowOf(combiningOrder, 6, c);
-    if (row === null || numberAt(combiningOrder, row, 4) !== c) {return 0;}
+    if (row === null || numberAt(combiningOrder, row, 4) !== c) {
+        return 0;
+    }
     return numberAt(combiningOrder, row + 4, 2);
 }
 
 function changes(first: uint32, next: uint32): boolean {
-    if (first >= 0x1100 && first <= 0x1112 && next >= 0x1161 && next <= 0x1175) {return true;}
-    if (first >= 0xac00 && first <= 0xd7a3 && (first - 0xac00) % 28 === 0 && next >= 0x11a8 && next <= 0x11c2) {return true;}
+    if (first >= 0x1100 && first <= 0x1112 && next >= 0x1161 && next <= 0x1175) {
+        return true;
+    }
+    if (first >= 0xac00 && first <= 0xd7a3 && (first - 0xac00) % 28 === 0 && next >= 0x11a8 && next <= 0x11c2) {
+        return true;
+    }
     const row = rowOf(pairOffsets, 10, first);
-    if (row === null || numberAt(pairOffsets, row, 4) !== first) {return false;}
+    if (row === null || numberAt(pairOffsets, row, 4) !== first) {
+        return false;
+    }
     const start = numberAt(pairOffsets, row + 4, 4);
     const count = numberAt(pairOffsets, row + 8, 2);
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (numberAt(pairTails, start + i * 4, 4) === next) {return true;}
+        if (numberAt(pairTails, start + i * 4, 4) === next) {
+            return true;
+        }
     }
     return false;
 }
@@ -48,11 +72,19 @@ function stable(text: string): boolean {
     let last: uint32 = 0;
     while (offset < unitLength(text)) {
         const c = scalarAt(text, offset);
-        if (c === null || (c >= 128 && has(rustUnstable, c))) {return false;}
+        if (c === null || (c >= 128 && has(rustUnstable, c))) {
+            return false;
+        }
         const rank: uint32 = c < 128 ? 0 : combining(c);
-        if (rank !== 0 && last > rank) {return false;}
-        if (c >= 128 && (last === 0 || last < rank) && changes(starter, c)) {return false;}
-        if (rank === 0) {starter = c;}
+        if (rank !== 0 && last > rank) {
+            return false;
+        }
+        if (c >= 128 && (last === 0 || last < rank) && changes(starter, c)) {
+            return false;
+        }
+        if (rank === 0) {
+            starter = c;
+        }
         last = rank;
         offset += unitWidth(c);
     }
@@ -60,13 +92,26 @@ function stable(text: string): boolean {
 }
 
 export function publicWord(text: string): string {
-    if (text !== "_" && text !== "self" && text !== "Self" && text !== "super" && text !== "crate" &&
-        findUnits(text, ":", 0) === null && !startsAt(text, 0, "ts0_") && validPath(text) && stable(text)) {return text;}
+    if (
+        text !== "_" &&
+        text !== "self" &&
+        text !== "Self" &&
+        text !== "super" &&
+        text !== "crate" &&
+        findUnits(text, ":", 0) === null &&
+        !startsAt(text, 0, "ts0_") &&
+        validPath(text) &&
+        stable(text)
+    ) {
+        return text;
+    }
     let result = "ts0_";
     let offset: uint32 = 0;
     while (offset < unitLength(text)) {
         const c = scalarAt(text, offset);
-        if (c === null) {break;}
+        if (c === null) {
+            break;
+        }
         result = concat(result, concat(decimal(c), "_"));
         offset += unitWidth(c);
     }
@@ -74,7 +119,10 @@ export function publicWord(text: string): string {
 }
 
 export function validModulePrefix(text: string): boolean {
-    return text === "" || (startsAt(text, 0, "ts0_") && findUnits(text, ":", 0) === null && validPath(text) && stable(text));
+    return (
+        text === "" ||
+        (startsAt(text, 0, "ts0_") && findUnits(text, ":", 0) === null && validPath(text) && stable(text))
+    );
 }
 
 export function publicIdentifier(text: string): string {
@@ -82,7 +130,8 @@ export function publicIdentifier(text: string): string {
 }
 
 function identifier(word: string): string {
-    const keywords = " as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield ";
+    const keywords =
+        " as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield ";
     return findUnits(keywords, concat(" ", concat(word, " ")), 0) === null ? word : concat("r#", word);
 }
 
@@ -94,8 +143,12 @@ export function qualified(path: string, identifier: string): string {
         const limit = end === null ? unitLength(path) : end;
         const suffix = end === null && limit >= start + 3 && startsAt(path, limit - 3, ".ts");
         const part = sliceUnits(path, start, suffix ? limit - 3 : limit);
-        if (part !== null) {result = concat(result, concat(publicIdentifier(part), "::"));}
-        if (end === null) {return concat(result, identifier);}
+        if (part !== null) {
+            result = concat(result, concat(publicIdentifier(part), "::"));
+        }
+        if (end === null) {
+            return concat(result, identifier);
+        }
         start = end + 1;
     }
 }
@@ -115,12 +168,16 @@ export class RustNames {
 
     reserve(this: mut<RustNames>, scope: string, source: string): void {
         const index = this.reserved.intern(concat(scope, concat("::", publicWord(source))));
-        if (index === null) {throw new Error("Rust name limit");}
+        if (index === null) {
+            throw new Error("Rust name limit");
+        }
         this.next.extend(index + 1);
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {
-        if (this.used.intern(concat(scope, concat("::", name))) === null) {throw new Error("Rust name limit");}
+        if (this.used.intern(concat(scope, concat("::", name))) === null) {
+            throw new Error("Rust name limit");
+        }
     }
 
     claim(this: mut<RustNames>, scope: string, source: string): string {
@@ -131,14 +188,18 @@ export class RustNames {
         const word = publicWord(source);
         const prefix = concat(scope, "::");
         const index = this.reserved.lookup(concat(prefix, word));
-        if (index === null) {throw new Error("Missing Rust source name");}
+        if (index === null) {
+            throw new Error("Missing Rust source name");
+        }
         let suffix = this.next.at(index);
         for (;;) {
             const name = suffix === 0 ? word : concat(word, concat("_", decimal(suffix)));
             const key = concat(prefix, name);
             const available = suffix === 0 || this.reserved.lookup(key) === null;
             suffix = suffix === 0 ? 2 : suffix + 1;
-            if (!available || this.used.lookup(key) !== null) {continue;}
+            if (!available || this.used.lookup(key) !== null) {
+                continue;
+            }
             this.occupy(scope, name);
             this.next.replace(index, suffix);
             return stem === "" ? identifier(name) : concat(stem, name);

@@ -38,14 +38,22 @@ export function intervals(named: boolean, tail: boolean, skipped: boolean): stri
         const part = parts.at(i);
         const where = part.destination;
         const end = part.after;
-        if (i !== 0) {appendText(result, ",");}
+        if (i !== 0) {
+            appendText(result, ",");
+        }
         appendNumber(result, part.first);
         appendText(result, ":");
-        if (end === null) {appendText(result, "*");}
-        else {appendNumber(result, end);}
+        if (end === null) {
+            appendText(result, "*");
+        } else {
+            appendNumber(result, end);
+        }
         appendText(result, ":");
-        if (where === null) {appendText(result, "-");}
-        else {appendNumber(result, where.position);}
+        if (where === null) {
+            appendText(result, "-");
+        } else {
+            appendNumber(result, where.position);
+        }
     }
     return finishText(result);
 }

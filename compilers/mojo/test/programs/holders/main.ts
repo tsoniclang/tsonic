@@ -1,6 +1,8 @@
 import { sleep } from "./later.js";
 
-interface Read { read(): int32; }
+interface Read {
+    read(): int32;
+}
 
 class Token implements Read {
     value: int32;
@@ -11,7 +13,9 @@ class Token implements Read {
         this.ends = copy(ends);
     }
 
-    read(): int32 { return this.value; }
+    read(): int32 {
+        return this.value;
+    }
     @drop end(this: mut<Token>): void {
         this.ends.value.store(this.ends.value.load() + 1);
     }

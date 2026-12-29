@@ -15,22 +15,34 @@ import type { Tree } from "../../tree/tree.js";
 
 // Language parts come first. The remaining fields have only storage
 // work, which can still include a recursive allocation below a wrapper.
-export function schedule(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId, out: mut<IdList<Statement>>): boolean {
+export function schedule(
+    tree: mut<Tree>,
+    program: Program,
+    layout: Layout,
+    type: TypeId,
+    out: mut<IdList<Statement>>,
+): boolean {
     const fields = program.fieldsOf(type);
-    if (fields === null) {return false;}
+    if (fields === null) {
+        return false;
+    }
     const cleanup = program.cleanup(type);
     let used = zeros(fields.count);
     let order = new Uint32Vector(0xffff_ffff);
     if (is<Cleanup>(cleanup)) {
         for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
             const part = program.part(program.at(cleanup.parts, i));
-            if (!is<FieldPart>(part)) {return false;}
+            if (!is<FieldPart>(part)) {
+                return false;
+            }
             used.replace(part.position, 1);
             order.append(part.position);
         }
     }
     for (let i: uint32 = 0; i < fields.count; i += 1) {
-        if (used.at(i) === 0) {order.append(i);}
+        if (used.at(i) === 0) {
+            order.append(i);
+        }
     }
 
     // Direct calls consume in order. Step queues addresses in reverse.
@@ -46,10 +58,16 @@ export function schedule(tree: mut<Tree>, program: Program, layout: Layout, type
             const child = layout.releasing.group(field.type);
             const visit = child !== null && child === group;
             const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
-            out.append(tree.addStatement(new Defer(at, executor && !visit ? (fails ? "attempt_with" : "release_with") : method)));
+            out.append(
+                tree.addStatement(
+                    new Defer(at, executor && !visit ? (fails ? "attempt_with" : "release_with") : method),
+                ),
+            );
         } else if (end) {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
-            out.append(tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor)));
+            out.append(
+                tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor)),
+            );
         }
     }
     return true;
@@ -62,7 +80,9 @@ function erasedOwner(program: Program, layout: Layout, type: TypeId): boolean {
     for (let at = parents.first(type.position); at !== 0; at = parents.next(at)) {
         const owner = new Id<TypeRow>(parents.target(at));
         const kind = program.types.kind(owner);
-        if (kind.same(kindCallable) || kind.same(kindInterface)) {return true;}
+        if (kind.same(kindCallable) || kind.same(kindInterface)) {
+            return true;
+        }
     }
     return false;
 }
@@ -70,20 +90,34 @@ function erasedOwner(program: Program, layout: Layout, type: TypeId): boolean {
 export function descendingField(program: Program, layout: Layout, type: TypeId): uint32 | null {
     const fields = program.fieldsOf(type);
     const group = layout.releasing.group(type);
-    if (fields === null || group === null || erasedOwner(program, layout, type)) {return null;}
+    if (fields === null || group === null || erasedOwner(program, layout, type)) {
+        return null;
+    }
     let selected: uint32 | null = null;
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = program.field(program.at(fields, i));
-        if (!field.content.owned()) {return null;}
-        if (layout.bitwise(field.type) && !layout.ends(field.type)) {continue;}
+        if (!field.content.owned()) {
+            return null;
+        }
+        if (layout.bitwise(field.type) && !layout.ends(field.type)) {
+            continue;
+        }
         const child = layout.releasing.group(field.type);
-        if (child === null || child !== group || selected !== null) {return null;}
-        if (erasedOwner(program, layout, field.type)) {return null;}
+        if (child === null || child !== group || selected !== null) {
+            return null;
+        }
+        if (erasedOwner(program, layout, field.type)) {
+            return null;
+        }
         if (program.types.kind(field.type).same(kindList)) {
-            if (!program.types.argument(field.type, 0).same(type)) {return null;}
+            if (!program.types.argument(field.type, 0).same(type)) {
+                return null;
+            }
         } else {
             const payload = optionalPayload(program, field.type);
-            if (payload === null || !payload.same(type) || !layout.boxes.has(type)) {return null;}
+            if (payload === null || !payload.same(type) || !layout.boxes.has(type)) {
+                return null;
+            }
         }
         selected = i;
     }

@@ -3,7 +3,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { portable } from "../bootstrap/project.mjs";
 
-if (process.argv.length !== 3) {throw new Error("Usage: node scripts/frontend-project.mjs NEW_DIRECTORY");}
+if (process.argv.length !== 3) {
+    throw new Error("Usage: node scripts/frontend-project.mjs NEW_DIRECTORY");
+}
 const output = resolve(process.argv[2]);
 const { files, spec } = await portable();
 await mkdir(output);

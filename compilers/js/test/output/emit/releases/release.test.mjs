@@ -34,11 +34,22 @@ async function host(source) {
     const { trace } = await import(locate("../provided.mjs"));
     function seen(action) {
         trace.length = 0;
-        try { action(); } catch (error) { return [...trace, error.message]; }
+        try {
+            action();
+        } catch (error) {
+            return [...trace, error.message];
+        }
         return [...trace];
     }
     function job(n, broken = false) {
-        return { return() { trace.push(n); if (broken) {throw new Error("closing " + n);} } };
+        return {
+            return() {
+                trace.push(n);
+                if (broken) {
+                    throw new Error("closing " + n);
+                }
+            },
+        };
     }
     return { api, text, trace, seen, job };
 }
@@ -56,13 +67,22 @@ test("a class releases with its hook first and then its fields, also if one of t
         }
         export function consume(it: owned<Both>): void {}`);
     const value = broken => ({ number: 1, file: file(2), first: job(3, broken), second: job(4, broken) });
-    assert.deepEqual(seen(() => api.consume(value(false))), [1, 4, 3, 2]);
-    assert.deepEqual(seen(() => api.consume(value(true))), [1, 4, 3, 2, "closing 3"]);
+    assert.deepEqual(
+        seen(() => api.consume(value(false))),
+        [1, 4, 3, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.consume(value(true))),
+        [1, 4, 3, 2, "closing 3"],
+    );
 });
 
 test("a class that has only a hook is released by the hook", async () => {
     const { api, text, seen } = await host("");
-    assert.deepEqual(seen(() => api.discard(file(5))), [5]);
+    assert.deepEqual(
+        seen(() => api.discard(file(5))),
+        [5],
+    );
     // The common end takes an owner. The hook takes a writable receiver.
     assert.equal(text.match(/^ +close\(\w+, 0\);/gm)?.length, 1);
 });
@@ -72,28 +92,65 @@ test("an array releases the last element first, also if some fail", async () => 
         export function files(a: owned<File[3]>): void {}
         export function nested(a: owned<File[3][2]>): void {}
         export function tasks(a: owned<Job[3]>): void {}`);
-    assert.deepEqual(seen(() => api.files([1, 2, 3].map(file))), [3, 2, 1]);
-    assert.deepEqual(seen(() => api.nested([[1, 2, 3].map(file), [4, 5, 6].map(file)])), [6, 5, 4, 3, 2, 1]);
-    assert.deepEqual(seen(() => api.tasks([job(1, true), job(2), job(3, true)])), [3, 2, 1, "closing 1"]);
+    assert.deepEqual(
+        seen(() => api.files([1, 2, 3].map(file))),
+        [3, 2, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.nested([[1, 2, 3].map(file), [4, 5, 6].map(file)])),
+        [6, 5, 4, 3, 2, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.tasks([job(1, true), job(2), job(3, true)])),
+        [3, 2, 1, "closing 1"],
+    );
 });
 
 test("a union releases the active arm, with and without a tag", async () => {
-    const { api, seen, job } = await host(union + `
+    const { api, seen, job } = await host(
+        union +
+            `
         export function maybe(f: owned<File | null>): void {}
         export function last(f: owned<Job | null>): void {}
         export function one(f: owned<File>): void { many(move(f)); }
         export function two(f: owned<Other>): void { many(move(f)); }
-        export function three(n: int32): void { many(n); }`);
-    assert.deepEqual(seen(() => { api.maybe(file(7)); api.maybe(null); }), [7]);
-    assert.deepEqual(seen(() => { api.one(file(7)); api.two({ number: 8, more: 0 }); api.three(3); }), [7, 8]);
-    assert.deepEqual(seen(() => { api.last(null); api.last(job(4, true)); }), [4, "closing 4"]);
+        export function three(n: int32): void { many(n); }`,
+    );
+    assert.deepEqual(
+        seen(() => {
+            api.maybe(file(7));
+            api.maybe(null);
+        }),
+        [7],
+    );
+    assert.deepEqual(
+        seen(() => {
+            api.one(file(7));
+            api.two({ number: 8, more: 0 });
+            api.three(3);
+        }),
+        [7, 8],
+    );
+    assert.deepEqual(
+        seen(() => {
+            api.last(null);
+            api.last(job(4, true));
+        }),
+        [4, "closing 4"],
+    );
 });
 
 test("the last owner of a shared value releases what is inside", async () => {
     const { api, seen } = await host("export function consume(it: owned<Shared<File>>): void {}");
     const value = { value: file(6), owners: 2 };
-    assert.deepEqual(seen(() => api.consume(value)), []);
-    assert.deepEqual(seen(() => api.consume(value)), [6]);
+    assert.deepEqual(
+        seen(() => api.consume(value)),
+        [],
+    );
+    assert.deepEqual(
+        seen(() => api.consume(value)),
+        [6],
+    );
     assert.equal(value.owners, 0);
 });
 
@@ -107,7 +164,13 @@ test("an interface value is released if its class has something to release", asy
         function view(it: owned<View>): void {}
         export function fileView(it: owned<File>): void { view(move(it)); }
         export function pixelView(it: owned<Pixel>): void { view(move(it)); }`);
-    assert.deepEqual(seen(() => { api.fileView(file(3)); api.pixelView({ red: 1 }); }), [3]);
+    assert.deepEqual(
+        seen(() => {
+            api.fileView(file(3));
+            api.pixelView({ red: 1 });
+        }),
+        [3],
+    );
 });
 
 test("a hook cannot replace the whole object but leaves a new field to be released", async () => {
@@ -123,7 +186,10 @@ test("a hook cannot replace the whole object but leaves a new field to be releas
             ${several ? "export function other(rows: mut<Pair[2]>, at: uint32): void { reset(rows[at]); }" : ""}`;
         await assert.rejects(host(source.replace("it.file = new File(2)", "it = new Pair(2)")), /DROP03/);
         const { api, seen } = await host(source);
-        assert.deepEqual(seen(() => api.consume({ file: file(1) })), [1, 2]);
+        assert.deepEqual(
+            seen(() => api.consume({ file: file(1) })),
+            [1, 2],
+        );
     }
 });
 
@@ -140,7 +206,9 @@ test("a guard writes its value back and lets the next one in", async () => {
 });
 
 test("an owner that is taken out of one union and put into another one keeps its release", async () => {
-    const { api, seen } = await host(union + `
+    const { api, seen } = await host(
+        union +
+            `
         type Few = File | Other;
         type Maybe = File | null;
         function asFew(it: owned<File>): Few { return move(it); }
@@ -152,8 +220,14 @@ test("an owner that is taken out of one union and put into another one keeps its
         export function a(f: owned<File>): void { many(fewMany(asFew(move(f)))); }
         export function b(f: owned<File>): void { many(maybeMany(asMaybe(move(f)))); }
         export function c(f: owned<File>): void { many(maybeMany(fewMaybe(asFew(move(f))))); }
-        export function d(f: owned<File>): void { many(fewMany(maybeFew(asMaybe(move(f))))); }`);
-    for (const [index, fn] of [api.a, api.b, api.c, api.d].entries()) {assert.deepEqual(seen(() => fn(file(index + 1))), [index + 1]);}
+        export function d(f: owned<File>): void { many(fewMany(maybeFew(asMaybe(move(f))))); }`,
+    );
+    for (const [index, fn] of [api.a, api.b, api.c, api.d].entries()) {
+        assert.deepEqual(
+            seen(() => fn(file(index + 1))),
+            [index + 1],
+        );
+    }
 });
 
 test("two ways that acquire in a different order release in their own order", async () => {
@@ -170,9 +244,18 @@ test("two ways that acquire in a different order release in their own order", as
         export function run(which: int32, a: owned<File>, b: owned<File>): void {
             const it = new Incomplete(which, move(a), move(b));
         }`);
-    assert.deepEqual(seen(() => api.run(1, file(1), file(2))), [2, 1, "stop"]);
-    assert.deepEqual(seen(() => api.run(0, file(1), file(2))), [1, 2, "stop"]);
-    assert.deepEqual(seen(() => api.run(-1, file(1), file(2))), [2, 1]);
+    assert.deepEqual(
+        seen(() => api.run(1, file(1), file(2))),
+        [2, 1, "stop"],
+    );
+    assert.deepEqual(
+        seen(() => api.run(0, file(1), file(2))),
+        [1, 2, "stop"],
+    );
+    assert.deepEqual(
+        seen(() => api.run(-1, file(1), file(2))),
+        [2, 1],
+    );
 });
 
 test("the root scope releases like any other scope", async () => {
@@ -182,12 +265,26 @@ test("the root scope releases like any other scope", async () => {
             checked(stop + 1);
             return move(a);
         }`);
-    assert.deepEqual(seen(() => api.discard(file(1))), [1]);
+    assert.deepEqual(
+        seen(() => api.discard(file(1))),
+        [1],
+    );
     assert.doesNotMatch(text, /function discard\([^}]*return;/);
     let result;
-    assert.deepEqual(seen(() => { result = api.keep(file(1), job(2), 5); }), [2]);
-    assert.deepEqual(seen(() => api.discard(result)), [1]);
-    assert.deepEqual(seen(() => api.keep(file(1), job(2), 1)), [2, 1, "stopped"]);
+    assert.deepEqual(
+        seen(() => {
+            result = api.keep(file(1), job(2), 5);
+        }),
+        [2],
+    );
+    assert.deepEqual(
+        seen(() => api.discard(result)),
+        [1],
+    );
+    assert.deepEqual(
+        seen(() => api.keep(file(1), job(2), 1)),
+        [2, 1, "stopped"],
+    );
     const failed = seen(() => api.keep(file(1), job(2), 0x7fffffff));
     assert.deepEqual(failed.slice(0, 2), [2, 1]);
     assert.equal(failed.length, 3);
@@ -201,8 +298,14 @@ test("a flag is clear again in each round of a loop", async () => {
                 if (n === 1) r = new File(n);
             }
         }`);
-    assert.deepEqual(seen(() => api.run(0)), [1]);
-    assert.deepEqual(seen(() => api.run(2)), []);
+    assert.deepEqual(
+        seen(() => api.run(0)),
+        [1],
+    );
+    assert.deepEqual(
+        seen(() => api.run(2)),
+        [],
+    );
 });
 
 test("an owned input that is moved away on one path has a flag that starts as set", async () => {
@@ -212,10 +315,23 @@ test("an owned input that is moved away on one path has a flag that starts as se
             return null;
         }`);
     let result;
-    assert.deepEqual(seen(() => { result = api.run(0, file(1)); }), [1]);
+    assert.deepEqual(
+        seen(() => {
+            result = api.run(0, file(1));
+        }),
+        [1],
+    );
     assert.equal(result, null);
-    assert.deepEqual(seen(() => { result = api.run(1, file(1)); }), []);
-    assert.deepEqual(seen(() => api.discard(result)), [1]);
+    assert.deepEqual(
+        seen(() => {
+            result = api.run(1, file(1));
+        }),
+        [],
+    );
+    assert.deepEqual(
+        seen(() => api.discard(result)),
+        [1],
+    );
 });
 
 test("a change of a flag can depend on another flag", async () => {
@@ -232,8 +348,20 @@ test("a change of a flag can depend on another flag", async () => {
         }
         export function run(which: int32, replace: boolean): void { const it = new Incomplete(which, replace); }`);
     const go = (which, replace) => seen(() => api.run(which, replace));
-    assert.deepEqual([go(1, true), go(0, true)], [[1, 2, 3, "stop"], [3, 2, "stop"]]);
-    assert.deepEqual([go(1, false), go(0, false)], [[2, 3, "stop"], [3, 2, "stop"]]);
+    assert.deepEqual(
+        [go(1, true), go(0, true)],
+        [
+            [1, 2, 3, "stop"],
+            [3, 2, "stop"],
+        ],
+    );
+    assert.deepEqual(
+        [go(1, false), go(0, false)],
+        [
+            [2, 3, "stop"],
+            [3, 2, "stop"],
+        ],
+    );
 });
 
 test("a task delivers an owned result and a synchronous sequence uses a plain generator", async () => {
@@ -247,7 +375,10 @@ test("a task delivers an owned result and a synchronous sequence uses a plain ge
     assert.match(text, /function\* count\(/);
     const it = await api.give(file(9));
     assert.equal(it.number, 9);
-    assert.deepEqual(seen(() => api.discard(it)), [9]);
+    assert.deepEqual(
+        seen(() => api.discard(it)),
+        [9],
+    );
     const child = Promise.withResolvers();
     const running = api.wait(child.promise);
     child.resolve(1);
@@ -262,11 +393,22 @@ test("a value that waits to be returned is released if the finalizer leaves by i
                 finally { if (which === 1) ${throws ? 'throw new Error("left");' : "return move(b);"} }
             }`);
         let result;
-        const go = value => seen(() => { result = api.run(value, file(1), file(2)); });
+        const go = value =>
+            seen(() => {
+                result = api.run(value, file(1), file(2));
+            });
         assert.deepEqual(go(0), [2]);
-        assert.deepEqual(seen(() => api.discard(result)), [1]);
+        assert.deepEqual(
+            seen(() => api.discard(result)),
+            [1],
+        );
         assert.deepEqual(go(1), throws ? [1, 2, "left"] : [1]);
-        if (!throws) {assert.deepEqual(seen(() => api.discard(result)), [2]);}
+        if (!throws) {
+            assert.deepEqual(
+                seen(() => api.discard(result)),
+                [2],
+            );
+        }
     }
 });
 
@@ -284,23 +426,34 @@ const failures = {
         try { yield 3; } finally { throw new Error("body"); }
     }`,
 };
-for (const [way, source] of Object.entries(failures)) {test("the last of several errors arrives: " + way, async () => {
-    const { api, seen, job } = await host(source);
-    for (const [a, b, last] of [[false, false, "body"], [true, false, "closing 1"], [true, true, "closing 2"]]) {
-        const first = job(2, b), second = job(1, a);
-        let result;
-        if (way === "closing") {
-            const rows = api.run(first, second);
-            assert.equal(rows.next().value, 3);
-            result = seen(() => rows.return());
-        } else if (way === "one object") {result = seen(() => api.run({ first, second }));}
-        else {result = seen(() => api.run(first, second));}
-        assert.deepEqual(result, [1, 2, last]);
-    }
-});}
+for (const [way, source] of Object.entries(failures)) {
+    test("the last of several errors arrives: " + way, async () => {
+        const { api, seen, job } = await host(source);
+        for (const [a, b, last] of [
+            [false, false, "body"],
+            [true, false, "closing 1"],
+            [true, true, "closing 2"],
+        ]) {
+            const first = job(2, b),
+                second = job(1, a);
+            let result;
+            if (way === "closing") {
+                const rows = api.run(first, second);
+                assert.equal(rows.next().value, 3);
+                result = seen(() => rows.return());
+            } else if (way === "one object") {
+                result = seen(() => api.run({ first, second }));
+            } else {
+                result = seen(() => api.run(first, second));
+            }
+            assert.deepEqual(result, [1, 2, last]);
+        }
+    });
+}
 
-for (const way of ["break", "continue"]) {test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
-    const { api, seen, job, text } = await host(`
+for (const way of ["break", "continue"]) {
+    test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
+        const { api, seen, job, text } = await host(`
         function* empty(): Job { if (false) yield 0; }
         export function* run(a: owned<Job>, b: owned<Job>, most: owned<int32>): Job {
             let first = move(a); let second = move(b);
@@ -312,16 +465,17 @@ for (const way of ["break", "continue"]) {test(`a finalizer that leaves with ${w
                 checked(most + 1);
             } catch (error) { record(9); }
         }`);
-    const close = (a, b) => {
-        const rows = api.run(job(2, a), job(3, b), 0x7fffffff);
-        assert.equal(rows.next().value, 1);
-        return seen(() => rows.return());
-    };
-    assert.deepEqual(close(false, false), [2, 3, 9]);
-    assert.deepEqual(close(true, false), [2, 3, 9]);
-    assert.deepEqual(close(false, true), [2, 3, "closing 3"]);
-    assert.match(text, /if \(closing\)/);
-});}
+        const close = (a, b) => {
+            const rows = api.run(job(2, a), job(3, b), 0x7fffffff);
+            assert.equal(rows.next().value, 1);
+            return seen(() => rows.return());
+        };
+        assert.deepEqual(close(false, false), [2, 3, 9]);
+        assert.deepEqual(close(true, false), [2, 3, 9]);
+        assert.deepEqual(close(false, true), [2, 3, "closing 3"]);
+        assert.match(text, /if \(closing\)/);
+    });
+}
 
 test("leaving a loop inside a finalizer does not end the closing", async () => {
     const { api, seen, job } = await host(`
@@ -350,29 +504,48 @@ test("a result that a finalizer abandons is released once", async () => {
             return move(b);
         }`);
     let result;
-    assert.deepEqual(seen(() => { result = api.run(file(1), file(2)); }), [1]);
+    assert.deepEqual(
+        seen(() => {
+            result = api.run(file(1), file(2));
+        }),
+        [1],
+    );
     assert.equal(result.number, 2);
-    assert.deepEqual(seen(() => api.discard(result)), [2]);
+    assert.deepEqual(
+        seen(() => api.discard(result)),
+        [2],
+    );
 });
 
 test("a result is released once, after the root scope, if a release fails while it is on its way", async () => {
-    for (const inside of [false, true]) {for (const finalizer of [false, true]) {
-        const leave = finalizer ? "try { return move(a); } finally { record(9); }" : "return move(a);";
-        const { api, text, seen, job } = await host(`
+    for (const inside of [false, true]) {
+        for (const finalizer of [false, true]) {
+            const leave = finalizer ? "try { return move(a); } finally { record(9); }" : "return move(a);";
+            const { api, text, seen, job } = await host(`
             export function run(a: owned<File>, b: owned<File>, pending: owned<Job>): File {
                 ${inside ? "{ const child = move(pending); " + leave + " }" : leave}
             }`);
-        const before = finalizer ? [9] : [], label = `${inside} ${finalizer}\n${text}`;
-        let result;
-        const go = fails => seen(() => { result = api.run(file(1), file(2), job(3, fails)); });
-        assert.deepEqual(go(false), [...before, 3, 2], label);
-        assert.deepEqual(seen(() => api.discard(result)), [1]);
-        assert.deepEqual(go(true), [...before, 3, 2, 1, "closing 3"], label);
-    }}
+            const before = finalizer ? [9] : [],
+                label = `${inside} ${finalizer}\n${text}`;
+            let result;
+            const go = fails =>
+                seen(() => {
+                    result = api.run(file(1), file(2), job(3, fails));
+                });
+            assert.deepEqual(go(false), [...before, 3, 2], label);
+            assert.deepEqual(
+                seen(() => api.discard(result)),
+                [1],
+            );
+            assert.deepEqual(go(true), [...before, 3, 2, 1, "closing 3"], label);
+        }
+    }
 });
 
 test("small fixed arrays release their elements once in reverse order at every exit", () => {
-    const output = compile({ "main.ts": `
+    const output = compile(
+        {
+            "main.ts": `
         class Item {
             log: Shared<Atomic<int32>>;
             id: int32;
@@ -404,15 +577,21 @@ test("small fixed arrays release their elements once in reverse order at every e
             const pair = [new Shared<int32>(2), new Shared<int32>(5)];
             return pair[index].value;
         }
-    ` }, { names: ["run", "read"] });
+    `,
+        },
+        { names: ["run", "read"] },
+    );
     const code = text(output, output.manifest.exports[0].module);
     assert.match(code, /release\w*\(pair\[1\]\);\s+release\w*\(pair\[0\]\);/);
-    exercise(output, `
+    exercise(
+        output,
+        `
         assert.equal(api.read(0), 2);
         assert.equal(api.read(1), 5);
         assert.throws(() => api.read(2), error => error.category === "Bounds");
         assert.deepEqual([0, 1, 2, 3, 4].map(api.run), [121121, 21, 21, 21, 2121]);
-    `);
+    `,
+    );
 });
 
 test("failed replacement in a finalizer loses only the pending return and installs once", async () => {
@@ -423,13 +602,28 @@ test("failed replacement in a finalizer loses only the pending return and instal
             finally { x = move(fresh); }
         }`);
     for (const which of [true, false]) {
-        const pending = which ? 1 : 2, other = which ? 2 : 1;
+        const pending = which ? 1 : 2,
+            other = which ? 2 : 1;
         const call = (fails, later) => api.pick(which, job(1), job(2), job(3, fails), job(4, later));
-        assert.deepEqual(seen(() => call(true, false)), [3, pending, 4, other, "closing 3"]);
-        assert.deepEqual(seen(() => call(true, true)), [3, pending, 4, other, "closing 4"]);
+        assert.deepEqual(
+            seen(() => call(true, false)),
+            [3, pending, 4, other, "closing 3"],
+        );
+        assert.deepEqual(
+            seen(() => call(true, true)),
+            [3, pending, 4, other, "closing 4"],
+        );
         let kept;
-        assert.deepEqual(seen(() => { kept = call(false, false); }), [3, 4, other]);
-        assert.deepEqual(seen(() => kept.return()), [pending]);
+        assert.deepEqual(
+            seen(() => {
+                kept = call(false, false);
+            }),
+            [3, 4, other],
+        );
+        assert.deepEqual(
+            seen(() => kept.return()),
+            [pending],
+        );
     }
 });
 
@@ -446,7 +640,7 @@ test("replacement in a finalizer follows a suspended close or normal completion"
         const finish = broken => {
             const rows = api.rows(job(3, broken), job(4));
             assert.equal(rows.next().value, 1);
-            return seen(() => close ? rows.return() : rows.next());
+            return seen(() => (close ? rows.return() : rows.next()));
         };
         assert.deepEqual(finish(false), [3, 4]);
         assert.deepEqual(finish(true), close ? [3, 4, "closing 3"] : [3, 9, 4]);
@@ -484,6 +678,9 @@ test("a failed end at yield passes the enclosing catch only on close", async () 
     for (const mode of ["return", "next"]) {
         const rows = api.run(job(3, true));
         assert.equal(rows.next().value, 1);
-        assert.deepEqual(seen(() => rows[mode]()), mode === "return" ? [3, "closing 3"] : [3, 9]);
+        assert.deepEqual(
+            seen(() => rows[mode]()),
+            mode === "return" ? [3, "closing 3"] : [3, 9],
+        );
     }
 });

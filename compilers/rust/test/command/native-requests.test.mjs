@@ -22,20 +22,28 @@ test("two packages select one native module with a locally used forwarded result
     write("package.json", JSON.stringify(pkg));
     write("node_modules/peer/package.json", JSON.stringify({ name: "peer", version: "1.0.0" }));
     write("node_modules/peer/tsonic.json", JSON.stringify({ name: "peer:", targets: ["rust"] }));
-    write("node_modules/peer/src/ip.ts", `import { Ipv6Addr, TcpListener } from "std::net";
+    write(
+        "node_modules/peer/src/ip.ts",
+        `import { Ipv6Addr, TcpListener } from "std::net";
 export function receive(listener: TcpListener): void { listener.accept(); }
 export function local(): string { return Ipv6Addr.from_str("::1").to_string(); }
-`);
+`,
+    );
     write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-    write("src/main.ts", `import { Ipv4Addr, SocketAddr } from "std::net";
+    write(
+        "src/main.ts",
+        `import { Ipv4Addr, SocketAddr } from "std::net";
 import { local } from "peer:ip";
 export function keep(address: SocketAddr): void {}
 export function main(): void {
     const ip = Ipv4Addr.from_str("127.0.0.1");
     if (ip.to_string() !== "127.0.0.1" || local() !== "::1") throw new Error("address");
 }
-`);
-    write("Cargo.toml", `[package]
+`,
+    );
+    write(
+        "Cargo.toml",
+        `[package]
 name="address"
 version="0.1.0"
 edition="2024"
@@ -46,7 +54,8 @@ path="out/rust/main.rs"
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 platform_rust={path="node_modules/@tsonic/platform-rust"}
 libc="0.2"
-`);
+`,
+    );
     run("cargo", "generate-lockfile", "--offline");
     run(process.execPath, await executable(), "build");
     const rust = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");

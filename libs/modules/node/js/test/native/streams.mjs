@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { errorMonitor, once } from "node:events";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { NativePort, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause } from "../../src/stream/native-host.js";
+import {
+    NativePort,
+    hostClose,
+    hostEnd,
+    hostWrite,
+    hostTake,
+    hostWait,
+    hostPause,
+} from "../../src/stream/native-host.js";
 import { closeSync, openSync } from "node:fs";
 import { FileHandleHandle } from "../../src/fs/handles-host.js";
 import { watchIterableNative, startWatchNative, watchChanges, watchErrors } from "../../src/fs/watch-host.js";
@@ -14,14 +22,21 @@ for (const end of [false, true]) {
     for (const event of ["error", "close", "cancel"]) {
         let done;
         const target = new Writable({
-            write(chunk, encoding, callback) { done = callback; },
-            final(callback) { done = callback; },
+            write(chunk, encoding, callback) {
+                done = callback;
+            },
+            final(callback) {
+                done = callback;
+            },
         });
         const port = new NativePort(target, false);
         const pending = end ? hostEnd(port) : hostWrite(port, Uint8Array.of(7));
         assert.equal(typeof done, "function");
-        if (event === "cancel") {hostClose(port);}
-        else {target.emit(event, Object.assign(new Error("write failed"), { code: "EPIPE" }));}
+        if (event === "cancel") {
+            hostClose(port);
+        } else {
+            target.emit(event, Object.assign(new Error("write failed"), { code: "EPIPE" }));
+        }
         await assert.rejects(pending, event === "error" ? /^Error: EPIPE:/ : /^Error: ERR_STREAM_PREMATURE_CLOSE:/);
         assert.equal(target.listenerCount("close"), 0);
         hostClose(port);
@@ -35,8 +50,12 @@ for (const owns of [false, true]) {
     const failure = Object.assign(new Error("pipe closed"), { code: "EPIPE" });
     const output = new Writable({
         emitClose: false,
-        write(chunk, encoding, callback) { callback(failure); },
-        destroy(error, callback) { setImmediate(callback, error); }
+        write(chunk, encoding, callback) {
+            callback(failure);
+        },
+        destroy(error, callback) {
+            setImmediate(callback, error);
+        },
     });
     const reported = [];
     output.on(errorMonitor, error => reported.push(error));
@@ -67,7 +86,9 @@ await file.closeAsync();
 
 const handle = startWatchNative(path, false, false);
 let message;
-watchErrors(handle, error => { message = error.message; });
+watchErrors(handle, error => {
+    message = error.message;
+});
 handle.watcher.emit("error", Object.assign(new Error("watch failed"), { code: "EIO" }));
 assert.equal(message, "EIO: watch failed");
 await Promise.resolve();
@@ -90,7 +111,9 @@ observeTask(Promise.reject("original"), error => {
 await new Promise(resolve => setImmediate(resolve));
 assert.deepEqual(delivery, ["original"]);
 const rejected = new Writable({
-    write(chunk, encoding, callback) { callback(new Error("underlying write")); }
+    write(chunk, encoding, callback) {
+        callback(new Error("underlying write"));
+    },
 });
 const failedWrite = once(rejected, "error");
 rejected.write("data");
@@ -102,8 +125,10 @@ const fileEvents = [];
 const stopWatching = watchChanges(unattended, (type, file) => fileEvents.push([type, file]));
 unattended.watcher.emit("change", "rename");
 assert.deepEqual(fileEvents, [["rename", null]]);
-assert.throws(() => unattended.watcher.emit("error", Object.assign(new Error("lost"), { code: "EIO" })),
-    /^Error: EIO: lost$/);
+assert.throws(
+    () => unattended.watcher.emit("error", Object.assign(new Error("lost"), { code: "EIO" })),
+    /^Error: EIO: lost$/,
+);
 await Promise.resolve();
 assert(unattended.closed);
 unattended.watcher.emit("change", "change", "late");
@@ -147,7 +172,9 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
     const pending = hostWait(port);
     hostClose(port);
     await pending;
-    for (const event of ["end", "close", "readable"]) {assert.equal(input.listenerCount(event), 0);}
+    for (const event of ["end", "close", "readable"]) {
+        assert.equal(input.listenerCount(event), 0);
+    }
     assert.deepEqual(input.listeners("error"), [port.onError]);
 }
 
@@ -167,7 +194,11 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 }
 
 {
-    const writer = new Writable({ write(chunk, enc, cb) { cb(); } });
+    const writer = new Writable({
+        write(chunk, enc, cb) {
+            cb();
+        },
+    });
     const port = new NativePort(writer, false);
     await hostEnd(port);
     await hostEnd(port);
@@ -176,7 +207,12 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 }
 
 {
-    const writer = new Writable({ autoDestroy: false, write(chunk, enc, cb) { cb(); } });
+    const writer = new Writable({
+        autoDestroy: false,
+        write(chunk, enc, cb) {
+            cb();
+        },
+    });
     const port = new NativePort(writer, false);
     await hostEnd(port);
     await assert.rejects(hostWrite(port, Uint8Array.of(13)), /ERR_STREAM_WRITE_AFTER_END/);
@@ -187,7 +223,11 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 }
 
 {
-    const writer = new Writable({ write(chunk, enc, cb) { throw new Error("write failed"); } });
+    const writer = new Writable({
+        write(chunk, enc, cb) {
+            throw new Error("write failed");
+        },
+    });
     const port = new NativePort(writer, true);
     await assert.rejects(hostWrite(port, Uint8Array.of(9)), /write failed/);
     writer.destroy();
@@ -209,7 +249,10 @@ for (const quiet of [true, false]) {
     const fd = openSync(path, "r");
     const handle = new FileHandleHandle(fd);
     closeSync(fd);
-    if (quiet) {handle.closeQuietly();}
-    else {await assert.rejects(handle.closeAsync(), /^Error: EBADF:/);}
+    if (quiet) {
+        handle.closeQuietly();
+    } else {
+        await assert.rejects(handle.closeAsync(), /^Error: EBADF:/);
+    }
     assert(handle.isClosed());
 }

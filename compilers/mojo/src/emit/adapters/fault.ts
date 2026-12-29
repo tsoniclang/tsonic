@@ -4,29 +4,78 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import { type mut } from "@platform/core";
-import { faultBounds, faultConversionRange, faultOrder, faultOverflow, faultShiftRange, faultZeroDivisor } from "@types/domains/operators";
+import {
+    faultBounds,
+    faultConversionRange,
+    faultOrder,
+    faultOverflow,
+    faultShiftRange,
+    faultZeroDivisor,
+} from "@types/domains/operators";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver, Specialize } from "../../tree/expression.js";
-import { intrinsicAnyType, intrinsicPrint, intrinsicMovable, intrinsicDeinitable, intrinsicConforms, intrinsicWritable, intrinsicNever, intrinsicStaticString, intrinsicString } from "../../tree/intrinsic.js";
+import {
+    intrinsicAnyType,
+    intrinsicPrint,
+    intrinsicMovable,
+    intrinsicDeinitable,
+    intrinsicConforms,
+    intrinsicWritable,
+    intrinsicNever,
+    intrinsicStaticString,
+    intrinsicString,
+} from "../../tree/intrinsic.js";
 import { AliasItem, FunctionItem, Method } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import { conventionMake, conventionOwn, conventionRead, Outcome, Parameter, TraitPair, type Type } from "../../tree/type.js";
-import { type ExpressionId, invoke1, invoke2, invoke3, member, method0, named, reference, take, text, typeValue, integer } from "../frame/expression.js";
+import {
+    conventionMake,
+    conventionOwn,
+    conventionRead,
+    Outcome,
+    Parameter,
+    TraitPair,
+    type Type,
+} from "../../tree/type.js";
+import {
+    type ExpressionId,
+    invoke1,
+    invoke2,
+    invoke3,
+    member,
+    method0,
+    named,
+    reference,
+    take,
+    text,
+    typeValue,
+    integer,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { writeHost } from "./host.js";
 import { damaged } from "./runtime.js";
 
-function input(link: mut<Link>, list: mut<IdList<Parameter>>, name: string, type: Id<Type>, owned: boolean): ExpressionId {
+function input(
+    link: mut<Link>,
+    list: mut<IdList<Parameter>>,
+    name: string,
+    type: Id<Type>,
+    owned: boolean,
+): ExpressionId {
     const binding = link.tree.bindings.add(new Binding(name));
     const mode = owned ? conventionOwn : conventionRead;
     list.append(link.tree.parameters.add(new Parameter(mode, binding, type)));
     return reference(link.tree, binding);
 }
 
-function routine(link: mut<Link>, inputs: IdList<Parameter>, statements: IdList<Statement>, result: Id<Type> | null): Routine {
+function routine(
+    link: mut<Link>,
+    inputs: IdList<Parameter>,
+    statements: IdList<Statement>,
+    result: Id<Type> | null,
+): Routine {
     const parameters = link.tree.parameters.run(inputs);
     const body = link.tree.block(statements);
     return new Routine(parameters, new Outcome(result, null), body, false, null);
@@ -149,7 +198,9 @@ function impossible(link: mut<Link>, failure: Id<Type>, produces: boolean): void
         const message = text(link.tree, "A defect of the compiler: a value of an interface without a class");
         const stop = damaged(link, message);
         body.append(link.tree.addStatement(new Evaluate(stop, true)));
-    } else {input(link, inputs, "value", type, false);}
+    } else {
+        input(link, inputs, "value", type, false);
+    }
     const parameters = link.tree.parameters.run(inputs);
     const statements = link.tree.block(body);
     const outcome = new Outcome(produces ? type : null, produces ? failure : null);
@@ -158,7 +209,15 @@ function impossible(link: mut<Link>, failure: Id<Type>, produces: boolean): void
     write(link, produces ? "noclass" : "handed", code);
 }
 
-function line(link: mut<Link>, body: mut<IdList<Statement>>, print: ExpressionId, file: ExpressionId, error: ExpressionId, prefix: string, field: string): void {
+function line(
+    link: mut<Link>,
+    body: mut<IdList<Statement>>,
+    print: ExpressionId,
+    file: ExpressionId,
+    error: ExpressionId,
+    prefix: string,
+    field: string,
+): void {
     const label = text(link.tree, prefix);
     const value = member(link.tree, error, field);
     const call = invoke3(link.tree, print, label, value, file);
@@ -207,5 +266,7 @@ export function writeFault(link: mut<Link>, plan: FailurePlan): void {
     impossible(link, failure, true);
     uncaught(link, failure);
     const host = link.names.functions.host;
-    if (host !== null) {writeHost(link, host, plan, failure);}
+    if (host !== null) {
+        writeHost(link, host, plan, failure);
+    }
 }

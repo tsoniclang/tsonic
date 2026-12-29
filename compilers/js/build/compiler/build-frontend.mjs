@@ -10,5 +10,4 @@ if (process.argv.length !== (combined ? 6 : 5)) {
 }
 const directory = resolve(process.argv[3]);
 const evidence = JSON.parse(await readFile(resolve(directory, "evidence.json"), "utf8"));
-await compile(api, resolve(process.argv[2]), combined,
-    { directory, evidence }, resolve(process.argv[4]));
+await compile(api, resolve(process.argv[2]), combined, { directory, evidence }, resolve(process.argv[4]));

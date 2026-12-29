@@ -1,6 +1,14 @@
 import { compareScalars } from "../base/text/text-order.js";
 import { Units } from "../base/text/units.js";
-import { type borrow, Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import {
+    type borrow,
+    Error,
+    move,
+    type ImplicitlyCopyable,
+    type mut,
+    type owned,
+    type uint32,
+} from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { sliceUnits } from "../platform/strings.js";
 import type { Span } from "../source/span.js";
@@ -48,10 +56,14 @@ export class MadeText {
 export class MadeTexts {
     private rows: List<MadeText>;
 
-    constructor() { this.rows = createList<MadeText>(); }
+    constructor() {
+        this.rows = createList<MadeText>();
+    }
 
     add(this: mut<MadeTexts>, number: uint32, text: owned<MadeText>): void {
-        if (number !== rowCount(this.rows) + 1) {throw new Error("Text of `code` out of order");}
+        if (number !== rowCount(this.rows) + 1) {
+            throw new Error("Text of `code` out of order");
+        }
         appendRow(this.rows, move(text));
     }
 
@@ -87,8 +99,12 @@ export class MadeTexts {
         return number === null ? null : sliceUnits(rowAt(this.rows, number - 1).text, span.start(), span.end());
     }
 
-    count(): uint32 { return rowCount(this.rows); }
-    row(position: uint32): borrow<MadeText, this> { return rowAt(this.rows, position); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+    row(position: uint32): borrow<MadeText, this> {
+        return rowAt(this.rows, position);
+    }
 }
 
 // Places in these texts as the caller sees them. Each text is read once, however many places are asked for.
@@ -99,15 +115,21 @@ export class MadePlaces {
     constructor(made: MadeTexts) {
         this.made = made;
         this.units = createList<Units>();
-        for (let position: uint32 = 0; position < made.count(); position += 1) {appendRow(this.units, new Units(made.row(position).text));}
+        for (let position: uint32 = 0; position < made.count(); position += 1) {
+            appendRow(this.units, new Units(made.row(position).text));
+        }
     }
 
-    site(span: Span): Span { return this.made.site(span); }
+    site(span: Span): Span {
+        return this.made.site(span);
+    }
 
     // The place in its text, or null for one in a source.
     inside(span: Span): TextPlace | null {
         const number = span.key().text();
-        if (number === null) {return null;}
+        if (number === null) {
+            return null;
+        }
         const extent = rowAt(this.units, number - 1).extent(span.start(), span.end());
         return new TextPlace(this.made.row(number - 1).text, extent);
     }
@@ -120,7 +142,9 @@ export class MadePlaces {
     // The applications that lead to the text with this place, from the innermost one to the one that a source asks for.
     applications(span: Span, lines: SourceIndex): List<LocatedApplication> {
         let result = createList<LocatedApplication>();
-        if (span.key().text() === null) {return move(result);}
+        if (span.key().text() === null) {
+            return move(result);
+        }
         let calls = createList<Application>();
         this.made.follow(span, calls);
         for (let i: uint32 = 0; i < rowCount(calls); i += 1) {

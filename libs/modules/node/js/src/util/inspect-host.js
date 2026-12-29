@@ -3,7 +3,9 @@ import { inspect } from "util";
 function selected(options) {
     const result = {};
     for (const [key, value] of Object.entries(options)) {
-        if (value !== null) {result[key] = value;}
+        if (value !== null) {
+            result[key] = value;
+        }
     }
     return result;
 }
@@ -28,7 +30,11 @@ export function inspectNumber(value, numericSeparator) {
 }
 
 export function numericField(text, spec) {
-    if (spec === 105) {return Number.parseInt(text);}
-    if (spec === 102) {return Number.parseFloat(text);}
+    if (spec === 105) {
+        return Number.parseInt(text);
+    }
+    if (spec === 102) {
+        return Number.parseFloat(text);
+    }
     return Number(text);
 }

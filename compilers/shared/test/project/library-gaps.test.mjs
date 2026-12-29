@@ -12,11 +12,17 @@ function check(text, expected = null) {
     const { issue, limit, diagnostics, program } = api.checkSource(p);
     const details = JSON.stringify([issue, limit, diagnostics.slice(0, 5)]);
     assert.equal(program !== null, expected === null, details);
-    if (expected !== null) {assert.ok(diagnostics.some(d => d.code === expected), details);}
+    if (expected !== null) {
+        assert.ok(
+            diagnostics.some(d => d.code === expected),
+            details,
+        );
+    }
     return diagnostics;
 }
 
-test("replace preserves the declared union of the old value after a test", () => check(`
+test("replace preserves the declared union of the old value after a test", () =>
+    check(`
     import { comptime } from "lang:comptime";
     import { replace } from "lang:storage";
     function run(): int32 {
@@ -53,49 +59,103 @@ const wait = `import { MustNotSuspend } from "lang:capabilities";
     async function tick(): Task<void> {}`;
 
 for (const [name, body, diagnostic] of [
-    ["NonNull is forwarded and accepts a nullable field", bounds + `
-        export function use<T extends NonNull>(a: T): boolean { return keep(a) && keep<{n:string|null}>({n:null}); }`],
-    ["NonNull excludes an absent alternative", bounds + `
-        export function use(a: string | null): boolean { return keep<string | null>(a); }`, "BOUND01"],
-    ["NonNull needs evidence on an open variable", bounds + `
-        export function use<T>(a: T): boolean { return keep<T>(a); }`, "BOUND01"],
-    ["pending end survives a wait", wait + `
-        export async function run(): Task<void> { const c = new C(); await tick(); }`, "SUSPEND03"],
-    ["finished owner may precede a wait", wait + `
-        export async function run(): Task<void> { { const c = new C(); } await tick(); }`],
-    ["ThreadBound rules out Send", `import { ThreadBound, Send } from "lang:capabilities";
+    [
+        "NonNull is forwarded and accepts a nullable field",
+        bounds +
+            `
+        export function use<T extends NonNull>(a: T): boolean { return keep(a) && keep<{n:string|null}>({n:null}); }`,
+    ],
+    [
+        "NonNull excludes an absent alternative",
+        bounds +
+            `
+        export function use(a: string | null): boolean { return keep<string | null>(a); }`,
+        "BOUND01",
+    ],
+    [
+        "NonNull needs evidence on an open variable",
+        bounds +
+            `
+        export function use<T>(a: T): boolean { return keep<T>(a); }`,
+        "BOUND01",
+    ],
+    [
+        "pending end survives a wait",
+        wait +
+            `
+        export async function run(): Task<void> { const c = new C(); await tick(); }`,
+        "SUSPEND03",
+    ],
+    [
+        "finished owner may precede a wait",
+        wait +
+            `
+        export async function run(): Task<void> { { const c = new C(); } await tick(); }`,
+    ],
+    [
+        "ThreadBound rules out Send",
+        `import { ThreadBound, Send } from "lang:capabilities";
         class Local implements ThreadBound {}
         function send<T extends Send>(x: T): void {}
-        export function run(): void { send<Local>(new Local()); }`, "SEND01"],
-    ["typeid closes without a graph", keys + `type Alias = uint32;
+        export function run(): void { send<Local>(new Local()); }`,
+        "SEND01",
+    ],
+    [
+        "typeid closes without a graph",
+        keys +
+            `type Alias = uint32;
         function key<T>(): uint32 { return typeid<T>(); }
         function verify(): boolean {
             if (key<Alias>() !== typeid<uint32>() || key<uint32>() === typeid<int32>()) throw new Error("type");
             return true;
         }
-        export const checked = verify();`],
-    ["typeid needs one type", keys + 'export function key(): uint32 { return typeid(); }', "SIG03"],
-    ["structural clone and its alias", `import { clone as duplicate } from "lang:ownership";
-        export function run(x: string): string { return x.clone().duplicate(); }`],
-    ["clone constructs a new owner with a drop", clone + `import { drop } from "lang:classes";
+        export const checked = verify();`,
+    ],
+    ["typeid needs one type", keys + "export function key(): uint32 { return typeid(); }", "SIG03"],
+    [
+        "structural clone and its alias",
+        `import { clone as duplicate } from "lang:ownership";
+        export function run(x: string): string { return x.clone().duplicate(); }`,
+    ],
+    [
+        "clone constructs a new owner with a drop",
+        clone +
+            `import { drop } from "lang:classes";
         class A implements Clone { [operators.clone](this: A): A { return new A(); } @drop end(this: mut<A>): void {} }
-        export function run(x: A): A { return x.clone(); }`],
-    ["clone hook can replace a noncloneable field", clone + `class B {}
+        export function run(x: A): A { return x.clone(); }`,
+    ],
+    [
+        "clone hook can replace a noncloneable field",
+        clone +
+            `class B {}
         export class A implements Clone { b: B; constructor() { this.b = new B(); }
-            [operators.clone](this: A): A { return new A(); } }`],
-    ["structural proof still checks each field", clone + `class B {}
-        export class A implements Clone { b: B; constructor() { this.b = new B(); } }`, "CAP03"],
-    ["scalar spelling includes supplementary characters",
+            [operators.clone](this: A): A { return new A(); } }`,
+    ],
+    [
+        "structural proof still checks each field",
+        clone +
+            `class B {}
+        export class A implements Clone { b: B; constructor() { this.b = new B(); } }`,
+        "CAP03",
+    ],
+    [
+        "scalar spelling includes supplementary characters",
         'function spell(c: char): string { return c + "-" + `${c}` + c; }' +
-        'function verify(): boolean { if (spell(char("😀")) !== "😀-😀😀") throw new Error("scalar"); return true; } export const ok = verify();'],
-    ["scalar equality closes on each domain", `
+            'function verify(): boolean { if (spell(char("😀")) !== "😀-😀😀") throw new Error("scalar"); return true; } export const ok = verify();',
+    ],
+    [
+        "scalar equality closes on each domain",
+        `
         function same<K extends string | boolean | int32>(a: K, b: K): boolean { return a === b && !(a !== b); }
         function verify(): boolean {
             if (!same("a", "a") || same(false, true) || !same<int32>(7, 7)) throw new Error("key");
             return true;
         }
-        export const checked = verify();`]
-]) {test(name, () => check(body, diagnostic));}
+        export const checked = verify();`,
+    ],
+]) {
+    test(name, () => check(body, diagnostic));
+}
 
 const projections = `import { operators } from "lang:arithmetic";
 class G {
@@ -108,7 +168,10 @@ class G {
     [operators.indexMut](this: mut<G>, k: string): mut<uint32, this> { this.calls += 1; return this.n; }
 }`;
 
-test("a projection calls one method for a compound update and one for a read", () => check(projections + `
+test("a projection calls one method for a compound update and one for a read", () =>
+    check(
+        projections +
+            `
     export function next(g: mut<G>): uint32 { g.value += 1; return g.value; }
     function run(): uint32 {
         let g = new G();
@@ -120,22 +183,45 @@ test("a projection calls one method for a compound update and one for a read", (
         if (g.value !== 11 || g.calls !== 4) throw new Error("write");
         return g.value;
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("a written projection uses its receiver as its only loan source", () => check(projections + `
+test("a written projection uses its receiver as its only loan source", () =>
+    check(
+        projections +
+            `
     export function view(g: G): borrow<uint32, g> { return g.value; }
-    export function element(g: mut<G>): uint32 { return g["x"]; }`));
+    export function element(g: mut<G>): uint32 { return g["x"]; }`,
+    ));
 
-test("a projection cannot supply a writable receiver from a read loan", () => check(projections + `
-    export function run(g: G): void { g.value = 1; }`, "ACCESS01"));
+test("a projection cannot supply a writable receiver from a read loan", () =>
+    check(
+        projections +
+            `
+    export function run(g: G): void { g.value = 1; }`,
+        "ACCESS01",
+    ));
 
-test("a temporary cannot back a projected place", () => check(projections + `
-    export function run(): uint32 { return new G().value; }`, "LOAN01"));
+test("a temporary cannot back a projected place", () =>
+    check(
+        projections +
+            `
+    export function run(): uint32 { return new G().value; }`,
+        "LOAN01",
+    ));
 
-test("a missing ordinary field is not sought through the referent", () => check(projections + `
-    export function run(g: G): uint32 { return g.missing; }`, "FIELD04"));
+test("a missing ordinary field is not sought through the referent", () =>
+    check(
+        projections +
+            `
+    export function run(g: G): uint32 { return g.missing; }`,
+        "FIELD04",
+    ));
 
-test("mutable arguments project once, including generic and callable parameters", () => check(projections + `
+test("mutable arguments project once, including generic and callable parameters", () =>
+    check(
+        projections +
+            `
     function bump(n: mut<uint32>): void { n += 1; }
     function update<T>(n: mut<T>, x: owned<T>): void { n = move(x); }
     function use(f: (n: mut<uint32>) => void, g: mut<G>): void { f(g.value); }
@@ -147,13 +233,24 @@ test("mutable arguments project once, including generic and callable parameters"
         if (g.calls !== 3 || g.n !== 9) throw new Error("mut");
         return g.n;
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("a read receiver cannot be a mutable subscript", () => check(projections + `
-    export function run(g: G): void { g["x"] = 1; }`, "ACCESS01"));
+test("a read receiver cannot be a mutable subscript", () =>
+    check(
+        projections +
+            `
+    export function run(g: G): void { g["x"] = 1; }`,
+        "ACCESS01",
+    ));
 
-test("a failing keyed projection skips the right side and the key runs once", () => check(projections.replace(
-    "k: string): mut<uint32, this> {", 'k: string): mut<uint32, this> { if (k === "bad") throw new Error("key");') + `
+test("a failing keyed projection skips the right side and the key runs once", () =>
+    check(
+        projections.replace(
+            "k: string): mut<uint32, this> {",
+            'k: string): mut<uint32, this> { if (k === "bad") throw new Error("key");',
+        ) +
+            `
     function key(count: mut<uint32>): string { count += 1; return "bad"; }
     function rhs(count: mut<uint32>): uint32 { count += 1; return 4; }
     function run(): uint32 {
@@ -163,9 +260,12 @@ test("a failing keyed projection skips the right side and the key runs once", ()
         if (count !== 1 || g.calls !== 0 || g.n !== 3) throw new Error("order");
         return count;
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-const copies = clone + `
+const copies =
+    clone +
+    `
     class C implements Clone {
         n: int32;
         constructor(n: int32) { this.n = n; }
@@ -179,9 +279,15 @@ const copies = clone + `
     function grow<T extends Clone>(a: mut<T[]>, x: T): void { a.resize(2, x); }
 `;
 
-for (const [name, value, field] of [["hook", "C", "n"], ["aggregate", "D", "v.n"]]) {
+for (const [name, value, field] of [
+    ["hook", "C", "n"],
+    ["aggregate", "D", "v.n"],
+]) {
     for (const generic of [false, true]) {
-        test(`${name} copy and resize through ${generic ? "a type parameter" : "a concrete type"}`, () => check(copies + `
+        test(`${name} copy and resize through ${generic ? "a type parameter" : "a concrete type"}`, () =>
+            check(
+                copies +
+                    `
             function run(): boolean {
                 const x = new ${value}(1);
                 const y = ${generic ? `duplicate<${value}>(x)` : "x.clone()"};
@@ -190,11 +296,15 @@ for (const [name, value, field] of [["hook", "C", "n"], ["aggregate", "D", "v.n"
                 if (x.${field} !== 1 || y.${field} !== 2 || a[0].${field} !== 3 || a[1].${field} !== 3) throw new Error("copy");
                 return true;
             }
-            export const result = run();`));
+            export const result = run();`,
+            ));
     }
 }
 
-test("resize skips the hook at equal length and propagates its failure on growth", () => check(copies + `
+test("resize skips the hook at equal length and propagates its failure on growth", () =>
+    check(
+        copies +
+            `
     function run(): boolean {
         let a: D[] = [];
         const bad = new D(0);
@@ -202,16 +312,24 @@ test("resize skips the hook at equal length and propagates its failure on growth
         try { grow<D>(a, bad); } catch (e) { if (e.message === "zero") return true; }
         throw new Error("missing failure");
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("a generic representation copy returns its operand", () => check(copies + `
+test("a generic representation copy returns its operand", () =>
+    check(
+        copies +
+            `
     function run(): boolean {
         if (duplicate<int32>(3) !== 3) throw new Error("copy");
         return true;
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("a record and a nullable union copy only the stored components", () => check(copies + `
+test("a record and a nullable union copy only the stored components", () =>
+    check(
+        copies +
+            `
     type Row = { a: C; b: int32 };
     function run(): boolean {
         const row: Row = { a: new C(8), b: 4 };
@@ -221,35 +339,50 @@ test("a record and a nullable union copy only the stored components", () => chec
         if (none !== null || some === null || some.n !== 7 || other.a.n !== 9 || other.b !== 4) throw new Error("copy");
         return true;
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("an error copying a component reaches the caller of a generic copy", () => check(copies + `
+test("an error copying a component reaches the caller of a generic copy", () =>
+    check(
+        copies +
+            `
     function run(): boolean {
         const bad = new D(0);
         try { const copy = duplicate<D>(bad); } catch (e) { if (e.message === "zero") return true; }
         throw new Error("missing failure");
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("published growth uses the same structural copy as a written call", () => check(copies + `
+test("published growth uses the same structural copy as a written call", () =>
+    check(
+        copies +
+            `
     export function run(a: mut<D[]>, x: D): D {
         const y = duplicate<D>(x);
         a.resize(3, y);
         grow<D>(a, x);
         return y.clone();
-    }`));
+    }`,
+    ));
 
-test("a public generic resize retains representation copies of integers", () => check(copies + `
-    export function run(a: mut<int32[]>): void { grow<int32>(a, 3); }`));
+test("a public generic resize retains representation copies of integers", () =>
+    check(
+        copies +
+            `
+    export function run(a: mut<int32[]>): void { grow<int32>(a, 3); }`,
+    ));
 
-test("a module initializer clones the joined value of a choice", () => check(`
+test("a module initializer clones the joined value of a choice", () =>
+    check(`
     const s = "a";
     const r = (s ?? null).clone();
     function run(): string { return r ?? "b"; }
     function verify(): boolean { if (run() !== "a") throw new Error("choice"); return true; }
     export const result = verify();`));
 
-test("a narrowed clone excludes the arm that owns a list", () => check(`
+test("a narrowed clone excludes the arm that owns a list", () =>
+    check(`
     class Many { ids: int32[]; constructor() { this.ids = []; } }
     type Member = string | int32 | Many;
     function plain(m: Member): string | int32 { if (is<Many>(m)) return 0; return m.clone(); }
@@ -261,16 +394,21 @@ test("a narrowed clone excludes the arm that owns a list", () => check(`
     }
     export const result = run();`));
 
-test("a clone hook runs on the selected arm of a choice", () => check(copies + `
+test("a clone hook runs on the selected arm of a choice", () =>
+    check(
+        copies +
+            `
     function select(flag: boolean): C | null { return (flag ? new C(3) : null).clone(); }
     function run(): boolean {
         const value = select(true);
         if (value === null || value.n !== 4 || select(false) !== null) throw new Error("arm");
         return true;
     }
-    export const result = run();`));
+    export const result = run();`,
+    ));
 
-test("a generic destructor relocates the function value in the retained branch", () => check(`
+test("a generic destructor relocates the function value in the retained branch", () =>
+    check(`
     import { drop } from "lang:classes";
     import { comptime } from "lang:comptime";
     class Log { n: int32; constructor() { this.n = 0; } }
@@ -291,20 +429,28 @@ test("a generic destructor relocates the function value in the retained branch",
     function verify(): boolean { if (run() !== 11) throw new Error("call"); return true; }
     export const result = verify();`));
 
-const carried = clone + `
+const carried =
+    clone +
+    `
     import { reference } from "lang:classes";
     class V implements Clone { x: borrow<int32, n>; constructor(n: int32) { this.x = n; } }
     @reference class Box { item: V; constructor(item: owned<V>) { this.item = move(item); } }
     function store(v: owned<V>): V { new Box(v.clone()); return move(v); }
 `;
 
-test("a structural clone returns the carried loan and can retain a module constant", () => check(carried + `
+test("a structural clone returns the carried loan and can retain a module constant", () =>
+    check(
+        carried +
+            `
     const n: int32 = 2;
     export function again(v: V): V { return v.clone(); }
-    export function run(): int32 { const result = store(new V(n)); return result.x; }`));
+    export function run(): int32 { const result = store(new V(n)); return result.x; }`,
+    ));
 
 test("a persistent clone puts the storage obligation on the caller", () => {
-    const source = carried + `function via(v: owned<V>): V { return store(move(v)); }
+    const source =
+        carried +
+        `function via(v: owned<V>): V { return store(move(v)); }
         export function f(n: int32): void { via(new V(n)); }`;
     const [d] = check(source, "ORIGIN02");
     assert.equal(source.slice(d.site.start, d.site.end), "new V(n)");
@@ -317,7 +463,9 @@ test("conversion to a function value cannot hide the storage obligation", () => 
 });
 
 test("overwriting the source leaves the clone tied to the first loan", () => {
-    const source = clone + `
+    const source =
+        clone +
+        `
         class S implements Clone { x: borrow<string, n>; constructor(n: string) { this.x = n; } }
         function take(s: owned<string>): void {}
         export function run(): string {
@@ -333,7 +481,8 @@ test("overwriting the source leaves the clone tied to the first loan", () => {
     assert.equal(source.slice(d.site.start, d.site.end), "t.x");
 });
 
-test("a projected method evaluates one key and only its selected receiver form", () => check(`
+test("a projected method evaluates one key and only its selected receiver form", () =>
+    check(`
     import { operators } from "lang:arithmetic";
     class Cell {
         n: int32;

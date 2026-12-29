@@ -7,8 +7,20 @@ import type { Library, ThreadCapability } from "../../names/declarations/standar
 import type { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, type List } from "../../platform/list.js";
-import { Kind, kindApplication, kindCallable, kindInterface, kindNominal, kindSelf, kindStaticValue,
-    kindRecord, kindTypeConstructor, kindUnion, kindVariable, kindWildcard } from "../domains/domains.js";
+import {
+    Kind,
+    kindApplication,
+    kindCallable,
+    kindInterface,
+    kindNominal,
+    kindSelf,
+    kindStaticValue,
+    kindRecord,
+    kindTypeConstructor,
+    kindUnion,
+    kindVariable,
+    kindWildcard,
+} from "../domains/domains.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
 import type { RecordNames } from "../domains/steps.js";
 
@@ -22,12 +34,24 @@ export function sameTypeId(left: TypeId | null, right: TypeId | null): boolean {
 export class PassingMode implements ImplicitlyCopyable {
     private readonly access: ResultMode;
 
-    constructor(access: ResultMode) { this.access = access; }
-    read(): boolean { return this.access.read(); }
-    mutable(): boolean { return this.access.mutable(); }
-    owned(): boolean { return this.access.value(); }
-    same(other: PassingMode): boolean { return this.access.same(other.access); }
-    local(): ResultMode { return this.access; }
+    constructor(access: ResultMode) {
+        this.access = access;
+    }
+    read(): boolean {
+        return this.access.read();
+    }
+    mutable(): boolean {
+        return this.access.mutable();
+    }
+    owned(): boolean {
+        return this.access.value();
+    }
+    same(other: PassingMode): boolean {
+        return this.access.same(other.access);
+    }
+    local(): ResultMode {
+        return this.access;
+    }
 }
 
 export const readPassing = new PassingMode(readMode);
@@ -53,8 +77,12 @@ export class ParameterList {
         appendRow(this.modes, access);
     }
 
-    types(): borrow<TypeList> { return this.inputs; }
-    access(position: uint32): PassingMode { return rowAt(this.modes, position); }
+    types(): borrow<TypeList> {
+        return this.inputs;
+    }
+    access(position: uint32): PassingMode {
+        return rowAt(this.modes, position);
+    }
 }
 
 export class Partition implements ImplicitlyCopyable {
@@ -125,7 +153,9 @@ export class Signature implements ImplicitlyCopyable {
 export class Primitive implements ImplicitlyCopyable {
     readonly domain: Kind;
 
-    constructor(domain: Kind) { this.domain = domain; }
+    constructor(domain: Kind) {
+        this.domain = domain;
+    }
 }
 
 export class Wildcard implements ImplicitlyCopyable {}
@@ -133,7 +163,9 @@ export class Wildcard implements ImplicitlyCopyable {}
 export class SelfType implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(owner: DeclarationId) {
+        this.owner = owner;
+    }
 }
 
 export class Variable implements ImplicitlyCopyable {
@@ -233,7 +265,9 @@ export class LibraryType implements ImplicitlyCopyable {
 export class UnionType implements ImplicitlyCopyable {
     readonly alternatives: TypeRange;
 
-    constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
+    constructor(alternatives: TypeRange) {
+        this.alternatives = alternatives;
+    }
 }
 
 // The types of the fields stand in the order of the names.
@@ -247,8 +281,21 @@ export class RecordType implements ImplicitlyCopyable {
     }
 }
 
-export type Type = Primitive | Wildcard | SelfType | Variable | ConstructorType | StaticValue | StaticCalculation
-    | ClassType | InterfaceType | LibraryType | Application | Signature | UnionType | RecordType;
+export type Type =
+    | Primitive
+    | Wildcard
+    | SelfType
+    | Variable
+    | ConstructorType
+    | StaticValue
+    | StaticCalculation
+    | ClassType
+    | InterfaceType
+    | LibraryType
+    | Application
+    | Signature
+    | UnionType
+    | RecordType;
 
 // The same callable or interface with an explicit set of guarantees.
 export class ValueContract implements ImplicitlyCopyable {
@@ -275,18 +322,37 @@ export class ValueContract implements ImplicitlyCopyable {
 export class Contracts {
     private entries: PairIndex;
 
-    constructor() { this.entries = new PairIndex(); }
+    constructor() {
+        this.entries = new PairIndex();
+    }
 
-    any(): boolean { return this.entries.count() !== 0; }
+    any(): boolean {
+        return this.entries.count() !== 0;
+    }
 
-    qualify(this: mut<Contracts>, rows: mut<Arena<TypeRow>>, type: TypeId, sends: boolean, shares: boolean, once: boolean): TypeId {
+    qualify(
+        this: mut<Contracts>,
+        rows: mut<Arena<TypeRow>>,
+        type: TypeId,
+        sends: boolean,
+        shares: boolean,
+        once: boolean,
+    ): TypeId {
         const previous = rows.at(type).contract;
         const base = previous === null ? type : previous.base;
-        const contract = new ValueContract(base, sends || (previous !== null && previous.sends),
-            shares || (previous !== null && previous.shares), once || (previous !== null && previous.once));
-        if (contract.key() === 0) {return base;}
+        const contract = new ValueContract(
+            base,
+            sends || (previous !== null && previous.sends),
+            shares || (previous !== null && previous.shares),
+            once || (previous !== null && previous.once),
+        );
+        if (contract.key() === 0) {
+            return base;
+        }
         const known = this.entries.insert(base.position, contract.key(), rows.count());
-        if (known !== null) {return new Id<TypeRow>(known);}
+        if (known !== null) {
+            return new Id<TypeRow>(known);
+        }
         const row: TypeRow = rows.at(base);
         return rows.add(new TypeRow(row.shape, row.open, row.patterned, contract));
     }
@@ -307,7 +373,9 @@ export class TypeRow implements ImplicitlyCopyable {
         this.patterned = patterned;
     }
 
-    once(): boolean { return this.contract !== null && this.contract.once; }
+    once(): boolean {
+        return this.contract !== null && this.contract.once;
+    }
 
     qualified(capability: ThreadCapability): boolean {
         const contract = this.contract;
@@ -316,18 +384,42 @@ export class TypeRow implements ImplicitlyCopyable {
 
     kind(): Kind {
         const shape: borrow<Type> = this.shape;
-        if (is<Primitive>(shape)) {return shape.domain;}
-        if (is<Wildcard>(shape)) {return kindWildcard;}
-        if (is<SelfType>(shape)) {return kindSelf;}
-        if (is<Variable>(shape)) {return kindVariable;}
-        if (is<ConstructorType>(shape)) {return kindTypeConstructor;}
-        if (is<StaticValue | StaticCalculation>(shape)) {return kindStaticValue;}
-        if (is<ClassType>(shape)) {return kindNominal;}
-        if (is<InterfaceType>(shape)) {return kindInterface;}
-        if (is<LibraryType>(shape)) {return new Kind(shape.family);}
-        if (is<Application>(shape)) {return kindApplication;}
-        if (is<Signature>(shape)) {return kindCallable;}
-        if (is<RecordType>(shape)) {return kindRecord;}
+        if (is<Primitive>(shape)) {
+            return shape.domain;
+        }
+        if (is<Wildcard>(shape)) {
+            return kindWildcard;
+        }
+        if (is<SelfType>(shape)) {
+            return kindSelf;
+        }
+        if (is<Variable>(shape)) {
+            return kindVariable;
+        }
+        if (is<ConstructorType>(shape)) {
+            return kindTypeConstructor;
+        }
+        if (is<StaticValue | StaticCalculation>(shape)) {
+            return kindStaticValue;
+        }
+        if (is<ClassType>(shape)) {
+            return kindNominal;
+        }
+        if (is<InterfaceType>(shape)) {
+            return kindInterface;
+        }
+        if (is<LibraryType>(shape)) {
+            return new Kind(shape.family);
+        }
+        if (is<Application>(shape)) {
+            return kindApplication;
+        }
+        if (is<Signature>(shape)) {
+            return kindCallable;
+        }
+        if (is<RecordType>(shape)) {
+            return kindRecord;
+        }
         return kindUnion;
     }
 }

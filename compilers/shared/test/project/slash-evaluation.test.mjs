@@ -6,7 +6,9 @@ import * as api from "@tsonic/host";
 const grammar = readFileSync(new URL("./grammar.tsonic.ts", import.meta.url), "utf8");
 const withOffset = value => grammar.replace("offset: count,", `offset: ${value},`);
 const problem = "type Problem = { flags: boolean, offset: uint32, reason: string };";
-const record = problem + `
+const record =
+    problem +
+    `
 type Pair = { pattern: string, flags: string };
 type Result = { value: Pair, error: null } | { value: null, error: Problem };
 export function literal(pattern: string, flags: string): Result {
@@ -24,11 +26,23 @@ function check(source, factory = grammar, error = null) {
         api.addModule(project, "foreign", "grammar.ts", Buffer.from(factory));
         api.addModule(project, "foreign", "public.ts", Buffer.from('export { literal as parse } from "./grammar";'));
         api.mapModule(project, "app", "unusual", "foreign", "public.ts");
-        api.useSlash(project, "app", "unusual", "parse", "config.json", api.settingsSpan(1, 8), api.settingsSpan(10, 15));
+        api.useSlash(
+            project,
+            "app",
+            "unusual",
+            "parse",
+            "config.json",
+            api.settingsSpan(1, 8),
+            api.settingsSpan(10, 15),
+        );
     }
     const result = api.checkSource(project);
     const details = JSON.stringify([result.issue, result.limit, result.diagnostics]);
-    assert.deepEqual(result.diagnostics.map(d => d.code), error ? [error] : [], details);
+    assert.deepEqual(
+        result.diagnostics.map(d => d.code),
+        error ? [error] : [],
+        details,
+    );
     assert.equal(result.program !== null, !error, details);
     return result.diagnostics[0];
 }
@@ -44,14 +58,17 @@ test("a re-exported function supplies the type and meaning of an unfamiliar gram
 });
 
 test("raw text and flags survive nested requests and repeated record results", () => {
-    check(String.raw`function verify(): boolean {
+    check(
+        String.raw`function verify(): boolean {
         const a = /a\/b/xyz;
         const b = /a\/b/xyz;
         if (a.pattern !== "a\\/b" || b.flags !== "xyz") throw new Error("spelling");
         return true;
     }
     const result = verify();
-    export function run(): boolean { return result; }`, record);
+    export function run(): boolean { return result; }`,
+        record,
+    );
 });
 
 test("even an unused function reports the original character and the factory reason", () => {

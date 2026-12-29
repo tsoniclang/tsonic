@@ -1,9 +1,11 @@
 async function chain(depth: int32, n: int32): Task<int32> {
     const a = n * 3;
     const b = n ^ depth;
-    if (depth === 0) {return n;}
+    if (depth === 0) {
+        return n;
+    }
     const v = await chain(depth - 1, n + 1);
-    return (v + a % 1000 + b + n) % 100000;
+    return (v + (a % 1000) + b + n) % 100000;
 }
 async function run(depth: int32, count: int32): Task<float64> {
     let sum = 0.0;
@@ -14,5 +16,9 @@ async function run(depth: int32, count: int32): Task<float64> {
     return sum;
 }
 
-export function depth2(count: int32): Task<float64> { return run(1, count); }
-export function depth12(count: int32): Task<float64> { return run(11, count); }
+export function depth2(count: int32): Task<float64> {
+    return run(1, count);
+}
+export function depth12(count: int32): Task<float64> {
+    return run(11, count);
+}

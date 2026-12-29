@@ -21,7 +21,9 @@ export class Places {
     }
 
     discardFrom(this: mut<Places>, count: uint32): void {
-        while (this.names.count() !== 0 && this.names.leftAt(this.names.count() - 1) >= count) {this.names.pop();}
+        while (this.names.count() !== 0 && this.names.leftAt(this.names.count() - 1) >= count) {
+            this.names.pop();
+        }
     }
 
     at(id: ExpressionId): RegionId | null {
@@ -30,7 +32,9 @@ export class Places {
     }
 
     // The place of a local, if somebody has used it.
-    local(id: LocalId): RegionId | null { return this.regions.rootAt(id.position + 1); }
+    local(id: LocalId): RegionId | null {
+        return this.regions.rootAt(id.position + 1);
+    }
 
     stable(id: ExpressionId): RegionId | null {
         const path = this.at(id);
@@ -39,33 +43,48 @@ export class Places {
 
     field(this: mut<Places>, name: string): uint32 {
         const number = this.fields.intern(name);
-        if (number === null) {throw new Error("Too many names of fields");}
+        if (number === null) {
+            throw new Error("Too many names of fields");
+        }
         return number;
     }
 
-    nameOf(field: uint32): string { return this.fields.key(field); }
+    nameOf(field: uint32): string {
+        return this.fields.key(field);
+    }
 
     // Where the fact stands that an open type has this field. No field has the empty name.
     lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
         const parent = this.stable(base);
         const own = this.field("");
-        if (parent === null) {return null;}
+        if (parent === null) {
+            return null;
+        }
         const field = this.regions.field(parent, name);
         return this.regions.field(field, own);
     }
 
     record(this: mut<Places>, id: ExpressionId, meaning: Meaning): void {
         let region: RegionId | null = null;
-        if (is<Building>(meaning)) {region = this.regions.root(0);}
-        else if (is<Read>(meaning)) {region = this.regions.root(meaning.local.position + 1);}
-        else if (is<View>(meaning)) {region = this.at(meaning.base);}
-        else if (is<Element>(meaning)) {
+        if (is<Building>(meaning)) {
+            region = this.regions.root(0);
+        } else if (is<Read>(meaning)) {
+            region = this.regions.root(meaning.local.position + 1);
+        } else if (is<View>(meaning)) {
+            region = this.at(meaning.base);
+        } else if (is<Element>(meaning)) {
             const parent = this.at(meaning.base);
-            if (parent !== null) {region = this.regions.element(parent, meaning.known);}
+            if (parent !== null) {
+                region = this.regions.element(parent, meaning.known);
+            }
         } else if (is<Projection>(meaning)) {
             const parent = this.at(meaning.base);
-            if (parent !== null) {region = this.regions.field(parent, meaning.name);}
+            if (parent !== null) {
+                region = this.regions.field(parent, meaning.name);
+            }
         }
-        if (region !== null) {this.names.insert(id.position, 0, region.position);}
+        if (region !== null) {
+            this.names.insert(id.position, 0, region.position);
+        }
     }
 }

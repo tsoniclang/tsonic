@@ -327,25 +327,47 @@ export function crc32(data: Slice<uint8>, value: uint32): uint32 {
 }
 
 function copyDictionary(source: uint8[] | null): uint8[] {
-    if (source === null) {return [];}
+    if (source === null) {
+        return [];
+    }
     return [...source];
 }
 
 function strategyCode(value: string | null): int32 | null {
-    if (value === null) {return null;}
-    if (value === "default") {return 0;}
-    if (value === "filtered") {return 1;}
-    if (value === "huffmanOnly") {return 2;}
-    if (value === "rle") {return 3;}
-    if (value === "fixed") {return 4;}
+    if (value === null) {
+        return null;
+    }
+    if (value === "default") {
+        return 0;
+    }
+    if (value === "filtered") {
+        return 1;
+    }
+    if (value === "huffmanOnly") {
+        return 2;
+    }
+    if (value === "rle") {
+        return 3;
+    }
+    if (value === "fixed") {
+        return 4;
+    }
     throw new Error("ERR_INVALID_ARG_VALUE: The strategy must be default, filtered, huffmanOnly, rle or fixed");
 }
 
 function brotliModeCode(value: string | null): int32 | null {
-    if (value === null) {return null;}
-    if (value === "generic") {return 0;}
-    if (value === "text") {return 1;}
-    if (value === "font") {return 2;}
+    if (value === null) {
+        return null;
+    }
+    if (value === "generic") {
+        return 0;
+    }
+    if (value === "text") {
+        return 1;
+    }
+    if (value === "font") {
+        return 2;
+    }
     throw new Error("ERR_INVALID_ARG_VALUE: The mode must be generic, text or font");
 }
 
@@ -356,7 +378,9 @@ function checkChunkSize(value: uint32 | null): void {
 }
 
 function checkMaxOutputLength(value: int64 | null): void {
-    if (value === null) {return;}
+    if (value === null) {
+        return;
+    }
     if (value < 0) {
         throw new Error("ERR_OUT_OF_RANGE: The max output length cannot be negative");
     }
@@ -379,7 +403,7 @@ function nativeZlibOptions(options: ZlibOptions): NativeOptions {
         chunkSize: options.chunkSize,
         finishFlush: options.finishFlush,
         flush: options.flush,
-        maxOutputLength: options.maxOutputLength
+        maxOutputLength: options.maxOutputLength,
     };
 }
 
@@ -400,7 +424,7 @@ function nativeBrotliOptions(options: BrotliOptions): NativeOptions {
         chunkSize: options.chunkSize,
         finishFlush: null,
         flush: null,
-        maxOutputLength: options.maxOutputLength
+        maxOutputLength: options.maxOutputLength,
     };
 }
 
@@ -420,7 +444,7 @@ function nativeZstdOptions(options: ZstdOptions): NativeOptions {
         chunkSize: options.chunkSize,
         finishFlush: null,
         flush: null,
-        maxOutputLength: options.maxOutputLength
+        maxOutputLength: options.maxOutputLength,
     };
 }
 

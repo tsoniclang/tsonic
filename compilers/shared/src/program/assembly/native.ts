@@ -33,46 +33,85 @@ function allowed(bindings: Bindings, id: DeclarationId, item: Item, reference: N
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const data = syntax.production(site);
-    if (syntax.fileOf(site).parsed.unit().described()) {return false;}
-    if (is<Constructor | Routine>(data) && !externalOperation(data)) {
-        if (reference !== null || item.obligation() === null) {return false;}
-        return is<Constructor>(data) || (data.modifiers.decorator === null && is<Identifier>(syntax.production(data.name.of(site))));
+    if (syntax.fileOf(site).parsed.unit().described()) {
+        return false;
     }
-    if (!externalClass(data) && !is<Routine | Constructor | Field>(data)) {return false;}
+    if (is<Constructor | Routine>(data) && !externalOperation(data)) {
+        if (reference !== null || item.obligation() === null) {
+            return false;
+        }
+        return (
+            is<Constructor>(data) ||
+            (data.modifiers.decorator === null && is<Identifier>(syntax.production(data.name.of(site))))
+        );
+    }
+    if (!externalClass(data) && !is<Routine | Constructor | Field>(data)) {
+        return false;
+    }
     const parent = bindings.parent(id);
-    if (parent !== null && !externalClass(syntax.production(bindings.definition(parent)))) {return false;}
-    if (reference === null) {return true;}
-    if (parent !== null) {return false;}
+    if (parent !== null && !externalClass(syntax.production(bindings.definition(parent)))) {
+        return false;
+    }
+    if (reference === null) {
+        return true;
+    }
+    if (parent !== null) {
+        return false;
+    }
     for (let i: uint32 = 0; i < item.count(); i += 1) {
-        if (is<RuntimeRole | ForeignFact | DeviceFact>(item.at(i).fact)) {return false;}
+        if (is<RuntimeRole | ForeignFact | DeviceFact>(item.at(i).fact)) {
+            return false;
+        }
     }
     return true;
 }
 
-function install(bindings: mut<Bindings>, list: List<Request>, first: uint32, end: uint32, reports: mut<Reports>): boolean {
+function install(
+    bindings: mut<Bindings>,
+    list: List<Request>,
+    first: uint32,
+    end: uint32,
+    reports: mut<Reports>,
+): boolean {
     const request = rowAt(list, first);
     const id = request.subject.declaration;
     const site = bindings.definition(id);
     const name = spelling(bindings.syntax(), bindings.nameNode(id));
-    const form = bindings.parent(id) !== null ? itemMember : externalClass(bindings.syntax().production(site)) ? itemType : itemWhole;
+    const form =
+        bindings.parent(id) !== null
+            ? itemMember
+            : externalClass(bindings.syntax().production(site))
+              ? itemType
+              : itemWhole;
     const key = bindings.syntax().span(site).key();
     let item = new Item(identifier(bindings, site), key, name, name, new ItemPlace(null, form));
     const file = bindings.syntax().fileOf(site);
     let reference: NodeId | null = null;
-    if (first + 1 !== end || !file.parsed.readSystem(site.position - file.start, request.node.position - file.start, item)) {
+    if (
+        first + 1 !== end ||
+        !file.parsed.readSystem(site.position - file.start, request.node.position - file.start, item)
+    ) {
         let evidence = new Evidence(file.parsed, reports, item);
         for (let i = first; i < end; i += 1) {
             const entry = rowAt(list, i);
-            if (!evidence.read(entry.node.position - file.start, entry.subject.parameter)) {return false;}
+            if (!evidence.read(entry.node.position - file.start, entry.subject.parameter)) {
+                return false;
+            }
         }
         const local = evidence.binding;
-        if (local !== null) {reference = new Id<Node>(file.start + local);}
+        if (local !== null) {
+            reference = new Id<Node>(file.start + local);
+        }
     }
     if (!allowed(bindings, id, item, reference)) {
-        reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(request.node), bindings.syntax().span(site)));
+        reports.report(
+            Finding.plain(issueEXTERNAL02, bindings.syntax().span(request.node), bindings.syntax().span(site)),
+        );
         return false;
     }
-    if (bindings.attach(id, move(item), reference)) {return true;}
+    if (bindings.attach(id, move(item), reference)) {
+        return true;
+    }
     reports.report(Finding.plain(issueATTR02, bindings.syntax().span(request.node), bindings.syntax().span(site)));
     return false;
 }
@@ -83,8 +122,12 @@ export function admitNative(bindings: mut<Bindings>, list: List<Request>, report
     while (first < count) {
         const owner = rowAt(list, first).subject.declaration;
         let end = first + 1;
-        while (end < count && rowAt(list, end).subject.declaration.same(owner)) {end += 1;}
-        if (!install(bindings, list, first, end, reports)) {return false;}
+        while (end < count && rowAt(list, end).subject.declaration.same(owner)) {
+            end += 1;
+        }
+        if (!install(bindings, list, first, end, reports)) {
+            return false;
+        }
         first = end;
     }
     return true;

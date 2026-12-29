@@ -26,22 +26,36 @@ import { runningValue } from "../../typing/context/requests.js";
 
 function usage(limits: EvaluationLimits, shortage: Shortage): Usage {
     const resource = shortage.resource;
-    if (resource.same(resourceSteps)) {return new Usage(budgetEvaluationSteps, shortage.used, limits.steps);}
-    if (resource.same(resourceFrames)) {return new Usage(budgetEvaluationFrames, shortage.used, limits.frames);}
+    if (resource.same(resourceSteps)) {
+        return new Usage(budgetEvaluationSteps, shortage.used, limits.steps);
+    }
+    if (resource.same(resourceFrames)) {
+        return new Usage(budgetEvaluationFrames, shortage.used, limits.frames);
+    }
     return new Usage(budgetEvaluationBytes, shortage.used, limits.bytes);
 }
 
 // Interpreter trails start with the failing operation. Source requests start with the outermost declaration.
 function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null): Charge {
     let requests = createList<Span>();
-    if (id === null || machine.trail(id).count() === 0) {return Charge.evaluation(site, requests, 0);}
+    if (id === null || machine.trail(id).count() === 0) {
+        return Charge.evaluation(site, requests, 0);
+    }
     const trail = machine.trail(id);
     appendRow(requests, site);
-    for (let i = trail.count(); i > 1; i -= 1) {appendRow(requests, syntax.span(trail.at(i - 1).node));}
+    for (let i = trail.count(); i > 1; i -= 1) {
+        appendRow(requests, syntax.span(trail.at(i - 1).node));
+    }
     return Charge.evaluation(syntax.span(trail.at(0).node), requests, trail.count());
 }
 
-export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null, requests: List<Span> | null): Finding {
+export function failure(
+    syntax: Syntax,
+    site: Span,
+    trail: Trail,
+    result: Prohibited | Escaped | null,
+    requests: List<Span> | null,
+): Finding {
     const depth: uint32 = requests === null ? 0 : rowCount(requests);
     const count = depth === 0 ? trail.count() - 1 : trail.count();
     let first = depth === 0 ? syntax.span(trail.at(count).node) : site;
@@ -51,41 +65,75 @@ export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohib
         primary = rowAt(requests, depth - 1);
         if (depth > 1) {
             first = rowAt(requests, depth - 2);
-            for (let i = depth - 2; i > 0; i -= 1) {appendRow(rest, rowAt(requests, i - 1));}
+            for (let i = depth - 2; i > 0; i -= 1) {
+                appendRow(rest, rowAt(requests, i - 1));
+            }
             appendRow(rest, site);
         }
     }
     for (let i = count; i > 0; i -= 1) {
         const span = syntax.span(trail.at(i - 1).node);
-        if (!span.key().language()) {appendRow(rest, span);}
+        if (!span.key().language()) {
+            appendRow(rest, span);
+        }
     }
-    if (is<Escaped>(result)) {return Finding.fault(primary, first, move(rest), result.fault.label, result.text);}
+    if (is<Escaped>(result)) {
+        return Finding.fault(primary, first, move(rest), result.fault.label, result.text);
+    }
     const refused = result !== null && result.made ? issueCODE03 : issueCONST03;
     return Finding.traced(result === null ? issueCONST02 : refused, site, first, move(rest));
 }
 
 // The value of a constant is not the member that a test around the request leaves.
-export function memberFailure(bindings: Bindings, headers: Headers, site: Span, machine: Machine, result: Prohibited): Finding | null {
-    if (result.trail === null || result.member === null) {return null;}
+export function memberFailure(
+    bindings: Bindings,
+    headers: Headers,
+    site: Span,
+    machine: Machine,
+    result: Prohibited,
+): Finding | null {
+    if (result.trail === null || result.member === null) {
+        return null;
+    }
     let text = createText();
-    if (headers.types().kind(result.member).same(kindAbsence)) {appendText(text, "The tested value is null here.");}
-    else {
+    if (headers.types().kind(result.member).same(kindAbsence)) {
+        appendText(text, "The tested value is null here.");
+    } else {
         appendText(text, "The tested value is of the type ");
         appendText(text, declaredText(bindings, headers, result.member));
         appendText(text, " here.");
     }
-    return Finding.hinted(issueCONST03, bindings.syntax().span(machine.trail(result.trail).at(0).node), site, finishText(text));
+    return Finding.hinted(
+        issueCONST03,
+        bindings.syntax().span(machine.trail(result.trail).at(0).node),
+        site,
+        finishText(text),
+    );
 }
 
 // The missing runtime place is the cause. Its call has no frame yet.
-export function argumentFailure(inputs: PrivateGroup, syntax: Syntax, site: Span, machine: Machine, result: Prohibited): Finding | null {
-    if (result.trail === null) {return null;}
+export function argumentFailure(
+    inputs: PrivateGroup,
+    syntax: Syntax,
+    site: Span,
+    machine: Machine,
+    result: Prohibited,
+): Finding | null {
+    if (result.trail === null) {
+        return null;
+    }
     const trail = machine.trail(result.trail);
-    if (trail.count() !== 1) {return null;}
+    if (trail.count() !== 1) {
+        return null;
+    }
     const place = trail.at(0);
-    if (!place.role.same(roleArgument) && !place.role.same(roleImplicitCopy)) {return null;}
+    if (!place.role.same(roleArgument) && !place.role.same(roleImplicitCopy)) {
+        return null;
+    }
     const caller = inputs.caller(place.node);
-    if (caller === null) {return null;}
+    if (caller === null) {
+        return null;
+    }
     let rest = createList<Span>();
     appendRow(rest, syntax.span(place.node));
     return Finding.compared(new Advice(issueCONST03, null, null, runningValue), site, syntax.span(caller), move(rest));
@@ -108,7 +156,10 @@ export class Evaluations {
             return;
         }
         const id = result.trail;
-        if (id === null || machine.trail(id).count() === 0) {reports.report(Finding.plain(issueCONST03, site, null));}
-        else {reports.report(failure(syntax, site, machine.trail(id), result, null));}
+        if (id === null || machine.trail(id).count() === 0) {
+            reports.report(Finding.plain(issueCONST03, site, null));
+        } else {
+            reports.report(failure(syntax, site, machine.trail(id), result, null));
+        }
     }
 }

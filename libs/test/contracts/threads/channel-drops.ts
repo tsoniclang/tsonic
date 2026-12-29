@@ -13,7 +13,9 @@ class Job {
     }
 
     @drop
-    release(this: mut<Job>): void { this.drops.value.fetchAdd(1); }
+    release(this: mut<Job>): void {
+        this.drops.value.fetchAdd(1);
+    }
 }
 
 function cancel<T>(task: owned<Task<T>>): void {}
@@ -25,18 +27,30 @@ async function queued(): Task<void> {
     const accepted = sendAsync<Job>(jobs.sender, new Job(11, kept.clone()));
     cancel<void>(move(accepted));
     const waiting = sendAsync<Job>(jobs.sender, new Job(12, refused.clone()));
-    if (kept.value.load() !== 0 || refused.value.load() !== 0) {throw new Error("early drop");}
+    if (kept.value.load() !== 0 || refused.value.load() !== 0) {
+        throw new Error("early drop");
+    }
     cancel<void>(move(waiting));
-    if (refused.value.load() !== 1 || kept.value.load() !== 0) {throw new Error("cancelled wrong job");}
+    if (refused.value.load() !== 1 || kept.value.load() !== 0) {
+        throw new Error("cancelled wrong job");
+    }
     jobs.sender.close();
     {
         const only = await receiveAsync<Job>(jobs.receiver);
-        if (only === null || only.value.id !== 11) {throw new Error("admitted job lost");}
-        if (kept.value.load() !== 0) {throw new Error("release before delivery ended");}
+        if (only === null || only.value.id !== 11) {
+            throw new Error("admitted job lost");
+        }
+        if (kept.value.load() !== 0) {
+            throw new Error("release before delivery ended");
+        }
     }
-    if (await receiveAsync<Job>(jobs.receiver) !== null) {throw new Error("cancelled job delivered");}
+    if ((await receiveAsync<Job>(jobs.receiver)) !== null) {
+        throw new Error("cancelled job delivered");
+    }
     jobs.receiver.close();
-    if (kept.value.load() !== 1 || refused.value.load() !== 1) {throw new Error("wrong delivery count");}
+    if (kept.value.load() !== 1 || refused.value.load() !== 1) {
+        throw new Error("wrong delivery count");
+    }
 }
 
 async function cancelledRead(): Task<void> {
@@ -44,13 +58,19 @@ async function cancelledRead(): Task<void> {
     const jobs = channel<Job>(1);
     cancel<Received<Job> | null>(receiveAsync<Job>(jobs.receiver));
     await sendAsync<Job>(jobs.sender, new Job(21, finished.clone()));
-    if (finished.value.load() !== 0) {throw new Error("cancelled reader took the job");}
+    if (finished.value.load() !== 0) {
+        throw new Error("cancelled reader took the job");
+    }
     const delivered = receiveAsync<Job>(jobs.receiver);
     cancel<Received<Job> | null>(move(delivered));
-    if (finished.value.load() !== 1) {throw new Error("discarded result still live");}
+    if (finished.value.load() !== 1) {
+        throw new Error("discarded result still live");
+    }
     jobs.receiver.close();
     jobs.sender.close();
-    if (finished.value.load() !== 1) {throw new Error("duplicate release after close");}
+    if (finished.value.load() !== 1) {
+        throw new Error("duplicate release after close");
+    }
 }
 
 async function refusedSend(): Task<void> {
@@ -59,12 +79,18 @@ async function refusedSend(): Task<void> {
     const jobs = channel<Job>(1);
     await sendAsync<Job>(jobs.sender, new Job(31, pending.clone()));
     jobs.receiver.close();
-    if (pending.value.load() !== 1) {throw new Error("buffered job retained");}
+    if (pending.value.load() !== 1) {
+        throw new Error("buffered job retained");
+    }
     try {
         await sendAsync<Job>(jobs.sender, new Job(32, refused.clone()));
     } catch (error) {
-        if (error.message !== "Channel closed") {throw move(error);}
-        if (pending.value.load() !== 1 || refused.value.load() !== 1) {throw new Error("refused job owner");}
+        if (error.message !== "Channel closed") {
+            throw move(error);
+        }
+        if (pending.value.load() !== 1 || refused.value.load() !== 1) {
+            throw new Error("refused job owner");
+        }
         return;
     }
     throw new Error("closed receiver admitted a job");

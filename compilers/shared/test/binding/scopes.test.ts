@@ -91,7 +91,8 @@ test("zero diagnostic capacity stops with BIND01 and retains none", () => {
 });
 
 test("parameter bindings shadow module names in one scope and keep the earliest duplicate", () => {
-    const text = "function f(h: string, x: string, \\u0068: boolean, h: string): void {}" +
+    const text =
+        "function f(h: string, x: string, \\u0068: boolean, h: string): void {}" +
         "function h(x: string, h: boolean): void {}";
     const { bindings, syntax, reports } = bound(text);
     const name = syntax.nameId(bindings.nameNode(bindings.declarationAt(1)));

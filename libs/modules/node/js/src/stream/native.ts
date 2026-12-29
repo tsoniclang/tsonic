@@ -8,5 +8,5 @@ export {
     hostPause,
     hostTake,
     hostWait,
-    hostWrite
+    hostWrite,
 } from "./native-host.js";

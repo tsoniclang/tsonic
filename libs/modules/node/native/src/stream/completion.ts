@@ -24,7 +24,7 @@ export class Completion implements Clone {
 
     constructor(readRequired: boolean, writeRequired: boolean) {
         this.state = new Rc<Mutex<CompletionState>>(
-            new Mutex<CompletionState>(new CompletionState(readRequired, writeRequired))
+            new Mutex<CompletionState>(new CompletionState(readRequired, writeRequired)),
         );
     }
 
@@ -40,9 +40,14 @@ export class Completion implements Clone {
         let wakes: Wake[] = [];
         {
             let guard = this.state.value.lock();
-            if (reading) {guard.value.readDone = true;}
-            else {guard.value.writeDone = true;}
-            if (guard.value.readDone && guard.value.writeDone) {wakes = guard.value.waiters.drain();}
+            if (reading) {
+                guard.value.readDone = true;
+            } else {
+                guard.value.writeDone = true;
+            }
+            if (guard.value.readDone && guard.value.writeDone) {
+                wakes = guard.value.waiters.drain();
+            }
         }
         wakeAll(move(wakes));
     }
@@ -66,10 +71,16 @@ export class Completion implements Clone {
             let ticket: WaitTicket | null = null;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-                if (!guard.value.readDone || !guard.value.writeDone) {ticket = guard.value.waiters.add();}
+                if (guard.value.errorText !== null) {
+                    throw new Error(guard.value.errorText.clone());
+                }
+                if (!guard.value.readDone || !guard.value.writeDone) {
+                    ticket = guard.value.waiters.add();
+                }
             }
-            if (ticket === null) {return;}
+            if (ticket === null) {
+                return;
+            }
             const pending = ticket.clone();
             try {
                 await pending.wake.wait();

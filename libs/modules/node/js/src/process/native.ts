@@ -8,11 +8,17 @@ import {
     threadCpuUsage,
     memoryUsage,
     resourceUsage,
-    release as nodeRelease
+    release as nodeRelease,
 } from "process";
-export { availableMemory as availableMemoryBytes, constrainedMemory as constrainedMemoryBytes, umask as readUmask } from "process";
+export {
+    availableMemory as availableMemoryBytes,
+    constrainedMemory as constrainedMemoryBytes,
+    umask as readUmask,
+} from "process";
 
-export function processReleaseName(): string { return nodeRelease().name(); }
+export function processReleaseName(): string {
+    return nodeRelease().name();
+}
 
 import { hostFailure } from "common:host-failure";
 import { int64From, uint32From } from "common:numbers/exact";
@@ -31,7 +37,7 @@ import {
     setUserId as jsSetUserId,
     versionsSnapshot as jsVersionsSnapshot,
     writeExitCode as jsWriteExitCode,
-    writeUmask as jsWriteUmask
+    writeUmask as jsWriteUmask,
 } from "./native-host.js";
 export {
     ProcessEnvHandle,
@@ -59,45 +65,45 @@ export {
     stdoutStream,
     writeError,
     writeOut,
-    writeTitle
+    writeTitle,
 } from "./native-host.js";
 import type { NativeStream } from "../stream/platform";
 
 export type MemoryUsageSnapshot = {
-    rss: float64,
-    heapTotal: float64,
-    heapUsed: float64,
-    external: float64,
-    arrayBuffers: float64
+    rss: float64;
+    heapTotal: float64;
+    heapUsed: float64;
+    external: float64;
+    arrayBuffers: float64;
 };
 
 export type CpuSnapshot = {
-    user: float64,
-    system: float64
+    user: float64;
+    system: float64;
 };
 
 export type ResourceUsageSnapshot = {
-    userCPUTime: float64,
-    systemCPUTime: float64,
-    maxRSS: float64,
-    sharedMemorySize: float64,
-    unsharedDataSize: float64,
-    unsharedStackSize: float64,
-    minorPageFault: float64,
-    majorPageFault: float64,
-    swappedOut: float64,
-    fsRead: float64,
-    fsWrite: float64,
-    ipcSent: float64,
-    ipcReceived: float64,
-    signalsCount: float64,
-    voluntaryContextSwitches: float64,
-    involuntaryContextSwitches: float64
+    userCPUTime: float64;
+    systemCPUTime: float64;
+    maxRSS: float64;
+    sharedMemorySize: float64;
+    unsharedDataSize: float64;
+    unsharedStackSize: float64;
+    minorPageFault: float64;
+    majorPageFault: float64;
+    swappedOut: float64;
+    fsRead: float64;
+    fsWrite: float64;
+    ipcSent: float64;
+    ipcReceived: float64;
+    signalsCount: float64;
+    voluntaryContextSwitches: float64;
+    involuntaryContextSwitches: float64;
 };
 
 export type VersionPair = {
-    name: string,
-    value: string
+    name: string;
+    value: string;
 };
 
 export function hrtimeNanoseconds(): int64 {
@@ -174,14 +180,18 @@ export function setUserId(kind: int32, isName: boolean, id: uint32, name: string
 
 export function setGroupIds(ids: uint32[]): void {
     let numbers: float64[] = [];
-    for (const id of ids) {numbers.push(float64(id));}
+    for (const id of ids) {
+        numbers.push(float64(id));
+    }
     jsSetGroupIds(numbers);
 }
 
 export function initGroups(user: string | uint32, group: string | uint32): void {
     jsInitGroups(
-        is<string>(user) ? user : null, is<string>(user) ? null : float64(user),
-        is<string>(group) ? group : null, is<string>(group) ? null : float64(group)
+        is<string>(user) ? user : null,
+        is<string>(user) ? null : float64(user),
+        is<string>(group) ? group : null,
+        is<string>(group) ? null : float64(group),
     );
 }
 
@@ -252,14 +262,14 @@ function readMemoryUsageSnapshot(item: HostMemoryUsageSnapshot_Object): MemoryUs
         heapTotal: item.heapTotal(),
         heapUsed: item.heapUsed(),
         external: item.external(),
-        arrayBuffers: item.arrayBuffers()
+        arrayBuffers: item.arrayBuffers(),
     };
 }
 
 function readCpuSnapshot(item: HostCpuSnapshot_Object): CpuSnapshot {
     return {
         user: item.user(),
-        system: item.system()
+        system: item.system(),
     };
 }
 
@@ -280,30 +290,36 @@ function readResourceUsageSnapshot(item: HostResourceUsageSnapshot_Object): Reso
         ipcReceived: item.ipcReceived(),
         signalsCount: item.signalsCount(),
         voluntaryContextSwitches: item.voluntaryContextSwitches(),
-        involuntaryContextSwitches: item.involuntaryContextSwitches()
+        involuntaryContextSwitches: item.involuntaryContextSwitches(),
     };
 }
 
 function readVersionPair(item: HostVersionPair_Object): VersionPair {
     return {
         name: item.name(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readVersionPairList(items: HostVersionPair_Object[]): VersionPair[] {
     let result: VersionPair[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readVersionPair(item));}
+    for (const item of items) {
+        result.push(readVersionPair(item));
+    }
     return move(result);
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }

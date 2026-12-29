@@ -14,7 +14,7 @@ import {
     onStreamTimeout,
     onStreamTrailers as jsOnStreamTrailers,
     onStreamWantTrailers,
-    streamId as jsStreamId
+    streamId as jsStreamId,
 } from "./channel-host.js";
 export { additionalHeaders, respond, sendTrailers } from "./channel-host.js";
 import { EventSubscription } from "../events";
@@ -25,14 +25,16 @@ import {
     adoptNative,
     closeNative,
     endNative,
-    writeNative
+    writeNative,
 } from "../stream/platform";
 import { StreamPlatform } from "./handles";
 import { StringDecoder } from "../string_decoder";
 import { HeaderSnapshot } from "../http/headers";
 
 function closeStreamWithCode(stream: StreamPlatform, code: uint32): void {
-    if (!stream.closed() && !stream.destroyed()) {stream.close(float64(code));}
+    if (!stream.closed() && !stream.destroyed()) {
+        stream.close(float64(code));
+    }
 }
 function setStreamTimeout(stream: StreamPlatform, milliseconds: uint32): void {
     stream.setTimeout(float64(milliseconds));
@@ -41,19 +43,28 @@ function streamId(stream: StreamPlatform): uint32 {
     return uint32From(jsStreamId(stream));
 }
 
-function onStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
+function onStreamResponse(
+    stream: StreamPlatform,
+    sink: owned<(headers: owned<HeaderSnapshot>) => void>,
+): origins<() => void, sink> {
     const stored = move(sink);
-    return jsOnStreamResponse(stream, move((headers) => stored(readHeaderSnapshot(headers))));
+    return jsOnStreamResponse(
+        stream,
+        move(headers => stored(readHeaderSnapshot(headers))),
+    );
 }
-function onStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
+function onStreamTrailers(
+    stream: StreamPlatform,
+    sink: owned<(headers: owned<HeaderSnapshot>) => void>,
+): origins<() => void, sink> {
     const stored = move(sink);
-    return jsOnStreamTrailers(stream, move((headers) => stored(readHeaderSnapshot(headers))));
+    return jsOnStreamTrailers(
+        stream,
+        move(headers => stored(readHeaderSnapshot(headers))),
+    );
 }
 
-async function* streamValues(
-    port: owned<NativePort>,
-    reader: owned<StreamReader>
-): AsyncSequence<uint8[]> {
+async function* streamValues(port: owned<NativePort>, reader: owned<StreamReader>): AsyncSequence<uint8[]> {
     let complete = false;
     try {
         while (true) {
@@ -85,7 +96,9 @@ export class Http2StreamCore {
         this.decoder = new Rc<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
     }
 
-    read(): Task<uint8[] | null> { return this.reader.read(); }
+    read(): Task<uint8[] | null> {
+        return this.reader.read();
+    }
 
     async readText(): Task<string | null> {
         const reader = this.reader.clone();
@@ -110,14 +123,18 @@ export class Http2StreamCore {
         return text;
     }
 
-    write(data: owned<uint8[]>): Task<void> { return writeNative(this.port, move(data)); }
+    write(data: owned<uint8[]>): Task<void> {
+        return writeNative(this.port, move(data));
+    }
 
     writeText(data: string): Task<void> {
         const bytes = data.toBytes();
         return writeNative(this.port, move(bytes));
     }
 
-    end(): Task<void> { return endNative(this.port); }
+    end(): Task<void> {
+        return endNative(this.port);
+    }
 
     async endText(data: string): Task<void> {
         const port = this.port.clone();
@@ -132,7 +149,9 @@ export class Http2StreamCore {
         await endNative(port);
     }
 
-    close(): void { closeNative(this.port); }
+    close(): void {
+        closeNative(this.port);
+    }
 
     closeWithCode(code: uint32): void {
         try {
@@ -142,45 +161,73 @@ export class Http2StreamCore {
         }
     }
 
-    id(): uint32 { return streamId(this.native); }
-    closed(): boolean { return this.native.closed(); }
-    destroyed(): boolean { return this.native.destroyed(); }
-    setTimeout(milliseconds: uint32): void { setStreamTimeout(this.native, milliseconds); }
+    id(): uint32 {
+        return streamId(this.native);
+    }
+    closed(): boolean {
+        return this.native.closed();
+    }
+    destroyed(): boolean {
+        return this.native.destroyed();
+    }
+    setTimeout(milliseconds: uint32): void {
+        setStreamTimeout(this.native, milliseconds);
+    }
 
     values(): AsyncSequence<uint8[]> {
         return streamValues(this.port.clone(), this.reader.clone());
     }
 
-    finished(): Task<void> { return finishedStream(this.native); }
+    finished(): Task<void> {
+        return finishedStream(this.native);
+    }
 }
 
-export function subscribeStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<EventSubscription, sink> {
+export function subscribeStreamResponse(
+    stream: StreamPlatform,
+    sink: owned<(headers: owned<HeaderSnapshot>) => void>,
+): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamResponse(stream, move(sink)));
 }
 
-export function subscribeStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<EventSubscription, sink> {
+export function subscribeStreamTrailers(
+    stream: StreamPlatform,
+    sink: owned<(headers: owned<HeaderSnapshot>) => void>,
+): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamTrailers(stream, move(sink)));
 }
 
-export function subscribeStreamWantTrailers(stream: StreamPlatform, sink: owned<() => void>): origins<EventSubscription, sink> {
+export function subscribeStreamWantTrailers(
+    stream: StreamPlatform,
+    sink: owned<() => void>,
+): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamWantTrailers(stream, move(sink)));
 }
 
-export function subscribeStreamTimeout(stream: StreamPlatform, sink: owned<() => void>): origins<EventSubscription, sink> {
+export function subscribeStreamTimeout(
+    stream: StreamPlatform,
+    sink: owned<() => void>,
+): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamTimeout(stream, move(sink)));
 }
 
-export function subscribeStreamError(stream: StreamPlatform, sink: owned<(error: Error) => void>): origins<EventSubscription, sink> {
+export function subscribeStreamError(
+    stream: StreamPlatform,
+    sink: owned<(error: Error) => void>,
+): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamError(stream, move(sink)));
 }
 
-export function subscribeStreamClose(stream: StreamPlatform, sink: owned<() => void>): origins<EventSubscription, sink> {
+export function subscribeStreamClose(
+    stream: StreamPlatform,
+    sink: owned<() => void>,
+): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamClose(stream, move(sink)));
 }
 
 function readHeaderSnapshot(item: HostHeaderSnapshot_Object): HeaderSnapshot {
     return {
         names: item.names(),
-        values: item.values()
+        values: item.values(),
     };
 }

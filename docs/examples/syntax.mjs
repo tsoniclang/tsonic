@@ -4,7 +4,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const directory = process.argv[2];
-if (!directory) {throw new Error("Pass the output directory of the syntax library");}
+if (!directory) {
+    throw new Error("Pass the output directory of the syntax library");
+}
 const url = pathToFileURL(resolve(directory, "manifest.json"));
 const { exports } = JSON.parse(await readFile(url, "utf8"));
 
@@ -18,5 +20,8 @@ const heading = await load("heading");
 const within = await load("within");
 const label = heading();
 assert.equal(label, "C:\\notes\\today.txt\n😀");
-assert.deepEqual([-1, 0, 9, 10].map(x => within(x)), [false, true, true, false]);
+assert.deepEqual(
+    [-1, 0, 9, 10].map(x => within(x)),
+    [false, true, true, false],
+);
 console.log(label);

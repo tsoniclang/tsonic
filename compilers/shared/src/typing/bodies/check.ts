@@ -16,9 +16,29 @@ import { settles } from "../../syntax/tokens/assignment.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import { LoopExit } from "../../syntax/tokens/leaves.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../../syntax/tokens/operation-roles.js";
-import { Assignment, Block, Branch as If, Clause, DoLoop, Evaluation as Evaluate, ForEach, ForLoop,
-    Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../../syntax/nodes/statement.js";
+import {
+    evaluateForUpdate,
+    evaluateRelay,
+    evaluateStatement,
+    evaluateThrow,
+    evaluateYield,
+} from "../../syntax/tokens/operation-roles.js";
+import {
+    Assignment,
+    Block,
+    Branch as If,
+    Clause,
+    DoLoop,
+    Evaluation as Evaluate,
+    ForEach,
+    ForLoop,
+    Local as Binding,
+    Protected,
+    Return as Returning,
+    Switch,
+    Uninitialized,
+    WhileLoop,
+} from "../../syntax/nodes/statement.js";
 import { kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import { appendRow } from "../../platform/list.js";
@@ -50,8 +70,29 @@ import { Cases } from "../statements/switches.js";
 import { ended, release } from "../branches/releases.js";
 import { refuseLocal } from "../inputs/static.js";
 import { elementType, ownInputs, refuse, suspension, YieldSite } from "../resources/suspension.js";
-import { type Action, asks, assigned, type Combine, Branch, Evaluation, Handler, Iteration, Loop, Protect, type Relaying, Return,
-    Sequence, type Settling, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "../rows/statements.js";
+import {
+    type Action,
+    asks,
+    assigned,
+    type Combine,
+    Branch,
+    Evaluation,
+    Handler,
+    Iteration,
+    Loop,
+    Protect,
+    type Relaying,
+    Return,
+    Sequence,
+    type Settling,
+    type StatementId,
+    type Store,
+    type Throw,
+    type TypedStatement,
+    type Extend,
+    type Update,
+    type Yielding,
+} from "../rows/statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -69,45 +110,69 @@ class Checker {
         this.inCase = false;
     }
 
-    private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
-        reports: mut<Reports>): ExpressionId | null {
+    private test(this: mut<Checker>, context: mut<Context>, node: NodeId, reports: mut<Reports>): ExpressionId | null {
         const first = this.rows.expressions.count();
         const id = checkExpression(context, this.rows, new Request(node, null, false), reports);
-        if (id === null) {return null;}
+        if (id === null) {
+            return null;
+        }
         ended(context, this.rows, id, first, reports);
         condition(context, this.rows.expressions.at(id), reports);
         return id;
     }
 
-    private branch(this: mut<Checker>, context: mut<Context>, node: NodeId, data: If,
-        reports: mut<Reports>): Branch | null {
+    private branch(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: If,
+        reports: mut<Reports>,
+    ): Branch | null {
         const test = this.test(context, data.test.of(node), reports);
-        if (test === null) {return null;}
+        if (test === null) {
+            return null;
+        }
         const site = context.bindings.syntax().span(node);
         const fork = context.flow.split(this.rows, test, context.headers.editTypes(), site, reports);
         let end = exits(fork.yes.mark);
         const active = context.exits.active;
         context.exits.active = fork.enter(context.flow.facts, true) && active;
         const yes = this.statement(context, data.consequent.of(node), reports);
-        if (context.exits.active) {context.flow.collect(end, context.headers.editTypes(), site, reports);}
+        if (context.exits.active) {
+            context.flow.collect(end, context.headers.editTypes(), site, reports);
+        }
         context.exits.active = fork.enter(context.flow.facts, false) && active;
         const other = data.alternative;
         const no = other === null ? null : this.statement(context, other.of(node), reports);
-        if (context.exits.active) {context.flow.collect(end, context.headers.editTypes(), site, reports);}
+        if (context.exits.active) {
+            context.flow.collect(end, context.headers.editTypes(), site, reports);
+        }
         context.exits.active = end.resume(context.flow.facts);
-        if (yes === null || (other !== null && no === null)) {return null;}
+        if (yes === null || (other !== null && no === null)) {
+            return null;
+        }
         return new Branch(test, yes, no);
     }
 
-    private choose(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Switch, reports: mut<Reports>): Branch | Sequence | null {
+    private choose(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Switch,
+        reports: mut<Reports>,
+    ): Branch | Sequence | null {
         const opened = Cases.open(context, this.rows, node, data, reports);
-        if (opened === null) {return null;}
+        if (opened === null) {
+            return null;
+        }
         let cases = move(opened);
         const outer = this.inCase;
         for (let position: uint32 = 0; position < data.clauses.count && !reports.stopped(); position += 1) {
             const clause = context.bindings.syntax().child(node, data.clauses.first + position);
             const form = context.bindings.syntax().production(clause);
-            if (!is<Clause>(form)) {throw new Error("Expected the cases of a body");}
+            if (!is<Clause>(form)) {
+                throw new Error("Expected the cases of a body");
+            }
             const test = cases.enter(context, this.rows, clause, form, reports);
             this.inCase = true;
             const body = this.statement(context, form.body.of(clause), reports);
@@ -117,25 +182,47 @@ class Checker {
         return cases.close(context, this.rows, reports);
     }
 
-    private loop(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
-        reports: mut<Reports>): Loop | Iteration | null {
+    private loop(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: ForLoop,
+        reports: mut<Reports>,
+    ): Loop | Iteration | null {
         const initial = data.initializer;
         const initializer = initial === null ? null : this.statement(context, initial.of(node), reports);
-        if (reports.stopped() || (initial !== null && initializer === null)) {return null;}
+        if (reports.stopped() || (initial !== null && initializer === null)) {
+            return null;
+        }
         return this.repeated(context, node, data, initializer, reports);
     }
 
-    private visit(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForEach,
-        reports: mut<Reports>): Loop | Iteration | null {
+    private visit(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: ForEach,
+        reports: mut<Reports>,
+    ): Loop | Iteration | null {
         const visited = Visited.check(context, this.rows, node, data, reports);
-        if (visited === null) {return null;}
-        if (visited.holds) {context.exits.hold();}
+        if (visited === null) {
+            return null;
+        }
+        if (visited.holds) {
+            context.exits.hold();
+        }
         return this.repeated(context, node, new ForLoop(null, null, null, data.body), visited, reports);
     }
 
     // `before` is what comes before the rounds.
-    private repeated(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, before: StatementId | Visited | null,
-        reports: mut<Reports>): Loop | Iteration | null {
+    private repeated(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: ForLoop,
+        before: StatementId | Visited | null,
+        reports: mut<Reports>,
+    ): Loop | Iteration | null {
         const outermost = context.choices.enter(node);
         const outer = this.inCase;
         this.inCase = false;
@@ -144,10 +231,14 @@ class Checker {
         while (true) {
             const findings = reports.beginFlow();
             const result = this.rounds(context, node, data, before, reports);
-            if (reports.stopped()) {return null;}
+            if (reports.stopped()) {
+                return null;
+            }
             const clean = context.choices.bounded() || reports.findingCount() === findings;
             if (!outermost || !clean || !context.choices.advance(context.bindings.syntax(), this.rows, node, reports)) {
-                if (outermost) {context.choices.reset();}
+                if (outermost) {
+                    context.choices.reset();
+                }
                 context.choices.leave();
                 this.inCase = outer;
                 return reports.commitFlow(findings) ? result : null;
@@ -155,24 +246,43 @@ class Checker {
             reports.discardFlow(findings);
             start.rewind(context, this.rows);
             context.exits.active = entered;
-            if (context.choices.bounded()) {context.exits.isolate();}
-            else {context.exits.connect();}
+            if (context.choices.bounded()) {
+                context.exits.isolate();
+            } else {
+                context.exits.connect();
+            }
         }
     }
 
     // The test of a loop. The answer no leaves it.
-    private ends(this: mut<Checker>, context: mut<Context>, node: NodeId, guard: NodeId, reports: mut<Reports>): ExpressionId | null {
+    private ends(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        guard: NodeId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const site = context.bindings.syntax().span(node);
         const test = this.test(context, guard, reports);
-        if (test === null) {return null;}
+        if (test === null) {
+            return null;
+        }
         const choice = context.flow.split(this.rows, test, context.headers.editTypes(), site, reports);
-        if (choice.enter(context.flow.facts, false) && context.exits.active) {go(context, routeBreak, site, reports);}
+        if (choice.enter(context.flow.facts, false) && context.exits.active) {
+            go(context, routeBreak, site, reports);
+        }
         context.exits.active = choice.enter(context.flow.facts, true) && context.exits.active;
         return test;
     }
 
-    private rounds(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
-        before: StatementId | Visited | null, reports: mut<Reports>): Loop | Iteration | null {
+    private rounds(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: ForLoop,
+        before: StatementId | Visited | null,
+        reports: mut<Reports>,
+    ): Loop | Iteration | null {
         const site = context.bindings.syntax().span(node);
         const mark = context.flow.facts.mark();
         let header = exits(mark);
@@ -188,9 +298,14 @@ class Checker {
             const first = guard === null || late ? null : this.ends(context, node, guard.of(node), reports);
             const item = is<Visited>(before) ? this.next(context, before, site, reports) : null;
             const pattern = is<Visited>(before) ? before.pattern(context) : null;
-            const whole = item === null || !is<Visited>(before) ? null : new Whole(item, this.rows.expressions.at(before.source).node);
-            const body = pattern === null || whole === null ? this.statement(context, data.body.of(node), reports)
-                : this.inside(context, pattern, whole, data.body.of(node), reports);
+            const whole =
+                item === null || !is<Visited>(before)
+                    ? null
+                    : new Whole(item, this.rows.expressions.at(before.source).node);
+            const body =
+                pattern === null || whole === null
+                    ? this.statement(context, data.body.of(node), reports)
+                    : this.inside(context, pattern, whole, data.body.of(node), reports);
             step(context, site, reports);
             const test = guard === null || !late ? first : this.ends(context, node, guard.of(node), reports);
             const update = data.update;
@@ -202,23 +317,38 @@ class Checker {
                 context.flow.forgetAnswer();
                 continue;
             }
-            if (!reports.commitFlow(findings)) {return null;}
+            if (!reports.commitFlow(findings)) {
+                return null;
+            }
             context.exits.closeLoop(context.flow.facts, false);
-            if (body === null || (guard !== null && test === null) || (update !== null && last === null)) {return null;}
-            if (!is<Visited>(before)) {return new Loop(before, test, body, last, late);}
+            if (body === null || (guard !== null && test === null) || (update !== null && last === null)) {
+                return null;
+            }
+            if (!is<Visited>(before)) {
+                return new Loop(before, test, body, last, late);
+            }
             return item === null ? null : new Iteration(before.source, item, before.bound, body, before.holds);
         }
         return null;
     }
 
     // The names of the pattern live around the body.
-    private inside(this: mut<Checker>, context: mut<Context>, pattern: NodeId, whole: Whole, body: NodeId, reports: mut<Reports>): StatementId | null {
+    private inside(
+        this: mut<Checker>,
+        context: mut<Context>,
+        pattern: NodeId,
+        whole: Whole,
+        body: NodeId,
+        reports: mut<Reports>,
+    ): StatementId | null {
         context.exits.openScope();
         const names = this.divided(context, pattern, whole, reports);
         const rest = this.statement(context, body, reports);
         const site = context.bindings.syntax().span(body);
         closeScope(context, site, reports);
-        if (names === null || rest === null) {return null;}
+        if (names === null || rest === null) {
+            return null;
+        }
         let children = new IdList<TypedStatement>();
         children.append(names);
         children.append(rest);
@@ -226,63 +356,115 @@ class Checker {
         return this.rows.statement(body, group);
     }
 
-    private divided(this: mut<Checker>, context: mut<Context>, pattern: NodeId, whole: Whole, reports: mut<Reports>): StatementId | null {
-        if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(pattern))) {return null;}
+    private divided(
+        this: mut<Checker>,
+        context: mut<Context>,
+        pattern: NodeId,
+        whole: Whole,
+        reports: mut<Reports>,
+    ): StatementId | null {
+        if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(pattern))) {
+            return null;
+        }
         const first = this.rows.expressions.count();
         const group = parted(context, this.rows, pattern, whole, reports);
-        if (group === null) {return null;}
+        if (group === null) {
+            return null;
+        }
         const id = this.rows.statement(pattern, group);
         release(context, this.rows, id, first, reports);
         return id;
     }
 
-    private start(this: mut<Checker>, context: mut<Context>, owner: NodeId, body: NodeId, reports: mut<Reports>): StatementId | null {
-        if (is<Block>(context.bindings.syntax().production(body))) {return this.statement(context, body, reports);}
+    private start(
+        this: mut<Checker>,
+        context: mut<Context>,
+        owner: NodeId,
+        body: NodeId,
+        reports: mut<Reports>,
+    ): StatementId | null {
+        if (is<Block>(context.bindings.syntax().production(body))) {
+            return this.statement(context, body, reports);
+        }
         return this.expression(context, owner, body, reports);
     }
 
     // The body of a function or of an arrow. The parts of its inputs are taken first.
-    whole(this: mut<Checker>, context: mut<Context>, owner: NodeId, inputs: Siblings, body: NodeId, reports: mut<Reports>): StatementId | null {
+    whole(
+        this: mut<Checker>,
+        context: mut<Context>,
+        owner: NodeId,
+        inputs: Siblings,
+        body: NodeId,
+        reports: mut<Reports>,
+    ): StatementId | null {
         const syntax = context.bindings.syntax();
         let divided = false;
         for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
-            if (hasParts(syntax, syntax.child(syntax.child(owner, inputs.first + slot), 0))) {divided = true;}
+            if (hasParts(syntax, syntax.child(syntax.child(owner, inputs.first + slot), 0))) {
+                divided = true;
+            }
         }
-        if (!divided) {return this.start(context, owner, body, reports);}
+        if (!divided) {
+            return this.start(context, owner, body, reports);
+        }
         let children = new IdList<TypedStatement>();
         context.exits.openScope();
         let position: uint32 = 0;
         for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
             const site = context.bindings.syntax().child(owner, inputs.first + slot);
-            if (context.bindings.quoted(site)) {continue;}
+            if (context.bindings.quoted(site)) {
+                continue;
+            }
             position += 1;
             const pattern = context.bindings.syntax().child(site, 0);
-            if (!hasParts(context.bindings.syntax(), pattern)) {continue;}
+            if (!hasParts(context.bindings.syntax(), pattern)) {
+                continue;
+            }
             const whole = new Whole(this.rows.locals.written(position - 1), site);
             const id = this.divided(context, pattern, whole, reports);
-            if (id !== null) {children.append(id);}
+            if (id !== null) {
+                children.append(id);
+            }
         }
         const root = this.start(context, owner, body, reports);
         const site = context.bindings.syntax().span(body);
         closeScope(context, site, reports);
-        if (root === null) {return null;}
+        if (root === null) {
+            return null;
+        }
         children.append(root);
         const group = this.rows.sequence(children);
         return this.rows.statement(body, group);
     }
 
     // The head of a round ends the loop or gives an item.
-    private next(this: mut<Checker>, context: mut<Context>, visited: Visited, site: Span, reports: mut<Reports>): LocalId {
+    private next(
+        this: mut<Checker>,
+        context: mut<Context>,
+        visited: Visited,
+        site: Span,
+        reports: mut<Reports>,
+    ): LocalId {
         if (context.exits.active) {
             go(context, routeBreak, site, reports);
-            if (asks(visited.bound)) {fail(context, site, reports);}
-            if (visited.waits(context, this.rows)) {go(context, routeClosed, site, reports);}
+            if (asks(visited.bound)) {
+                fail(context, site, reports);
+            }
+            if (visited.waits(context, this.rows)) {
+                go(context, routeClosed, site, reports);
+            }
         }
         return visited.declare(context, this.rows);
     }
 
-    private guarded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Protected,
-        reports: mut<Reports>): Protect | null {
+    private guarded(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Protected,
+        reports: mut<Reports>,
+    ): Protect | null {
         let guard = new Guard(context, this.rows, node, data);
         const body = this.statement(context, data.body.of(node), reports);
         const handler = data.handler;
@@ -292,27 +474,43 @@ class Checker {
         if (handler !== null) {
             const block = guard.handler(context, this.rows, handler.of(node), reports);
             const action = this.statement(context, block, reports);
-            if (action !== null) {caught = new Handler(guard.error, action);}
+            if (action !== null) {
+                caught = new Handler(guard.error, action);
+            }
         }
         if (finalizer !== null) {
             const block = guard.finalizer(context, this.rows, finalizer.of(node), reports);
             last = this.statement(context, block, reports);
         }
         guard.close(context, this.rows, reports);
-        if (body === null || (handler !== null && caught === null) || (finalizer !== null && last === null)) {return null;}
+        if (body === null || (handler !== null && caught === null) || (finalizer !== null && last === null)) {
+            return null;
+        }
         return new Protect(body, caught, last, guard.type);
     }
 
-    private returned(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Returning,
-        reports: mut<Reports>): Return | null {
+    private returned(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Returning,
+        reports: mut<Reports>,
+    ): Return | null {
         const child = data.value;
         if (child === null) {
             const result = context.result;
             const kind = result === null ? kindVoid : context.headers.types().kind(result);
             if (!kind.same(kindVoid)) {
                 const syntax = context.bindings.syntax();
-                reports.report(Finding.difference(issueBODY02, syntax.span(node), syntax.span(this.annotation),
-                    result === null ? "Void" : term(context, result), "Void"));
+                reports.report(
+                    Finding.difference(
+                        issueBODY02,
+                        syntax.span(node),
+                        syntax.span(this.annotation),
+                        result === null ? "Void" : term(context, result),
+                        "Void",
+                    ),
+                );
             }
             return new Return(null);
         }
@@ -328,19 +526,29 @@ class Checker {
     private given(this: mut<Checker>, context: mut<Context>, source: NodeId, reports: mut<Reports>): Return | null {
         const request = new Request(source, context.result, false);
         const id = checkExpression(context, this.rows, request, reports);
-        if (id === null) {return null;}
+        if (id === null) {
+            return null;
+        }
         const known = this.output;
         const output = is<BodyResult>(known) ? known : new BodyResult(this.rows.expressions.at(id).type, known, false);
         return new Result(output, this.annotation).take(context, this.rows, source, id, reports);
     }
 
     // The expression behind `=>` is the result. The return has the arrow as its place.
-    expression(this: mut<Checker>, context: mut<Context>, arrow: NodeId, source: NodeId, reports: mut<Reports>): StatementId | null {
+    expression(
+        this: mut<Checker>,
+        context: mut<Context>,
+        arrow: NodeId,
+        source: NodeId,
+        reports: mut<Reports>,
+    ): StatementId | null {
         const reached = context.exits.active;
         const result = this.given(context, source, reports);
         const site = context.bindings.syntax().span(arrow);
         leave(context, routeReturn, site, reports);
-        if (result === null) {return null;}
+        if (result === null) {
+            return null;
+        }
         const exit = this.rows.statement(arrow, result);
         this.note(exit, reached);
         return expressionBody(this.rows, source, exit);
@@ -350,7 +558,9 @@ class Checker {
     private note(this: mut<Checker>, id: StatementId, reached: boolean): void {
         const row = this.rows.statements.at(id);
         const action = row.action;
-        if (is<BodyResult>(this.output) || !is<Return>(action)) {return;}
+        if (is<BodyResult>(this.output) || !is<Return>(action)) {
+            return;
+        }
         if (!reached) {
             this.rows.abandon(id);
             return;
@@ -361,18 +571,29 @@ class Checker {
     }
 
     // A body that waits here can also be closed instead of going on.
-    private yielded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Yielding | null {
+    private yielded(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Evaluate,
+        reports: mut<Reports>,
+    ): Yielding | null {
         const element = elementType(context);
         const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false), reports);
-        const result = id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
+        const result =
+            id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
         const site = context.bindings.syntax().span(node);
         go(context, routeClosed, site, reports);
         return result;
     }
 
-    private relay(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Relaying | null {
+    private relay(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Evaluate,
+        reports: mut<Reports>,
+    ): Relaying | null {
         if (elementType(context) === null) {
             refuse(context, node, reports);
             return null;
@@ -384,26 +605,42 @@ class Checker {
         return result;
     }
 
-    private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Settling | Update | Extend | Combine | Sequence | Throw | Yielding | Relaying | null {
+    private evaluate(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Evaluate,
+        reports: mut<Reports>,
+    ): Evaluation | Store | Settling | Update | Extend | Combine | Sequence | Throw | Yielding | Relaying | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
             leave(context, routeError, site, reports);
             return result;
         }
-        if (data.role.same(evaluateYield)) {return this.yielded(context, node, data, reports);}
-        if (data.role.same(evaluateRelay)) {return this.relay(context, node, data, reports);}
-        if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) {throw new Error("Expected a statement");}
+        if (data.role.same(evaluateYield)) {
+            return this.yielded(context, node, data, reports);
+        }
+        if (data.role.same(evaluateRelay)) {
+            return this.relay(context, node, data, reports);
+        }
+        if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) {
+            throw new Error("Expected a statement");
+        }
         const source = data.expression.of(node);
         const access = acknowledgedWrite(context, source);
         const write = access ?? source;
         const value = context.bindings.syntax().production(write);
         if (is<Assignment>(value)) {
-            if (hasParts(context.bindings.syntax(), value.target.of(write))) {return distribute(context, this.rows, write, value, reports);}
+            if (hasParts(context.bindings.syntax(), value.target.of(write))) {
+                return distribute(context, this.rows, write, value, reports);
+            }
             let action: Store | Settling | Update | Extend | Combine | null;
-            if (settles(value.operator)) {action = settle(context, this.rows, write, value, reports);}
-            else {action = assign(context, this.rows, write, value, reports);}
+            if (settles(value.operator)) {
+                action = settle(context, this.rows, write, value, reports);
+            } else {
+                action = assign(context, this.rows, write, value, reports);
+            }
             if (access !== null && action !== null) {
                 const target = assigned(action);
                 this.rows.acknowledge(target);
@@ -414,35 +651,52 @@ class Checker {
         return id === null ? null : new Evaluation(id);
     }
 
-    private block(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Block, reports: mut<Reports>): Sequence | null {
+    private block(
+        this: mut<Checker>,
+        context: mut<Context>,
+        node: NodeId,
+        data: Block,
+        reports: mut<Reports>,
+    ): Sequence | null {
         let children = new IdList<TypedStatement>();
         const range = data.statements;
         context.exits.openScope();
         for (let i: uint32 = 0; i < range.count && !reports.stopped(); i += 1) {
             const child = context.bindings.syntax().child(node, range.first + i);
             const id = this.statement(context, child, reports);
-            if (id !== null) {children.append(id);}
+            if (id !== null) {
+                children.append(id);
+            }
         }
         const site = context.bindings.syntax().span(node);
         closeScope(context, site, reports);
         return reports.stopped() ? null : this.rows.sequence(children);
     }
 
-    private action(this: mut<Checker>, context: mut<Context>, node: NodeId,
-        reports: mut<Reports>): Action | null {
+    private action(this: mut<Checker>, context: mut<Context>, node: NodeId, reports: mut<Reports>): Action | null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(node);
-        if (is<Block>(data)) {return this.block(context, node, data, reports);}
-        if (is<If>(data)) {return this.branch(context, node, data, reports);}
-        if (is<Switch>(data)) {return this.choose(context, node, data, reports);}
+        if (is<Block>(data)) {
+            return this.block(context, node, data, reports);
+        }
+        if (is<If>(data)) {
+            return this.branch(context, node, data, reports);
+        }
+        if (is<Switch>(data)) {
+            return this.choose(context, node, data, reports);
+        }
         if (is<WhileLoop>(data)) {
             const phases = new ForLoop(null, data.test, null, data.body);
             return this.loop(context, node, phases, reports);
         }
-        if (is<DoLoop>(data)) {return this.loop(context, node, new ForLoop(null, data.test, null, data.body), reports);}
+        if (is<DoLoop>(data)) {
+            return this.loop(context, node, new ForLoop(null, data.test, null, data.body), reports);
+        }
         if (is<ForLoop | ForEach>(data)) {
             context.exits.openScope();
-            const loop = is<ForLoop>(data) ? this.loop(context, node, data, reports) : this.visit(context, node, data, reports);
+            const loop = is<ForLoop>(data)
+                ? this.loop(context, node, data, reports)
+                : this.visit(context, node, data, reports);
             const site = context.bindings.syntax().span(node);
             closeScope(context, site, reports);
             return loop;
@@ -462,27 +716,38 @@ class Checker {
             const first = this.rows.expressions.count();
             const result = this.returned(context, node, data, reports);
             const value = result === null ? null : result.value;
-            if (value !== null) {ended(context, this.rows, value, first, reports);}
+            if (value !== null) {
+                ended(context, this.rows, value, first, reports);
+            }
             leave(context, routeReturn, site, reports);
             return result;
         }
-        if (is<Protected>(data)) {return this.guarded(context, node, data, reports);}
+        if (is<Protected>(data)) {
+            return this.guarded(context, node, data, reports);
+        }
         if (is<Binding | Uninitialized>(data)) {
             const binding = declare(context, this.rows, node, data, reports);
-            if (binding === null) {refuseLocal(context, this.rows, node);}
+            if (binding === null) {
+                refuseLocal(context, this.rows, node);
+            }
             return binding;
         }
-        if (is<Evaluate>(data)) {return this.evaluate(context, node, data, reports);}
+        if (is<Evaluate>(data)) {
+            return this.evaluate(context, node, data, reports);
+        }
         throw new Error("Expected a statement");
     }
 
-    statement(this: mut<Checker>, context: mut<Context>, node: NodeId,
-        reports: mut<Reports>): StatementId | null {
-        if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) {return null;}
+    statement(this: mut<Checker>, context: mut<Context>, node: NodeId, reports: mut<Reports>): StatementId | null {
+        if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) {
+            return null;
+        }
         const first = this.rows.expressions.count();
         const reached = context.exits.active;
         const action = this.action(context, node, reports);
-        if (action === null) {return null;}
+        if (action === null) {
+            return null;
+        }
         const id = this.rows.statement(node, action);
         this.note(id, reached);
         release(context, this.rows, id, first, reports);
@@ -491,41 +756,80 @@ class Checker {
 }
 
 // The end of a body that gives a value is not reached. Null after a finding.
-function resulting(context: mut<Context>, checker: Checker, body: NodeId, open: boolean, reports: mut<Reports>): Returned | BodyResult | null {
+function resulting(
+    context: mut<Context>,
+    checker: Checker,
+    body: NodeId,
+    open: boolean,
+    reports: mut<Reports>,
+): Returned | BodyResult | null {
     const syntax = context.bindings.syntax();
     const span = syntax.span(body);
     const closing = new Span(span.key(), span.end() - 1, span.end());
     const output = checker.output;
-    if (!is<BodyResult>(output)) {return conclude(context.headers.editTypes(), context.bindings.syntax(), checker.rows.ways, open ? closing : null, reports);}
+    if (!is<BodyResult>(output)) {
+        return conclude(
+            context.headers.editTypes(),
+            context.bindings.syntax(),
+            checker.rows.ways,
+            open ? closing : null,
+            reports,
+        );
+    }
     const result = context.result;
-    if (result === null) {throw new Error("Missing result of a body");}
+    if (result === null) {
+        throw new Error("Missing result of a body");
+    }
     const kind = context.headers.types().kind(result);
-    if (!open || kind.same(kindVoid)) {return output;}
-    reports.report(Finding.difference(issueBODY01, closing, syntax.span(checker.annotation), term(context, result), "Fallthrough"));
+    if (!open || kind.same(kindVoid)) {
+        return output;
+    }
+    reports.report(
+        Finding.difference(issueBODY01, closing, syntax.span(checker.annotation), term(context, result), "Fallthrough"),
+    );
     return null;
 }
 
 // What holds at the end of every body.
-function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null,
-    reports: mut<Reports>): TypedBody | null {
-    if (root === null || reports.stopped()) {return null;}
+function completed(
+    context: mut<Context>,
+    checker: owned<Checker>,
+    body: NodeId,
+    root: StatementId | null,
+    reports: mut<Reports>,
+): TypedBody | null {
+    if (root === null || reports.stopped()) {
+        return null;
+    }
     const clean = !checker.rows.faulty() && reports.findingCount() === checker.before;
-    if (!clean && !is<BodyResult>(checker.output)) {return null;}
+    if (!clean && !is<BodyResult>(checker.output)) {
+        return null;
+    }
     const open = context.exits.active && !(context.tried && avoidable(context, checker.rows, root));
     const doubted = context.flow.doubted(checker.rows);
     let given = resulting(context, checker, body, open && !doubted, reports);
-    if (given === null || reports.stopped() || !clean) {return null;}
+    if (given === null || reports.stopped() || !clean) {
+        return null;
+    }
     // A refused readonly store leaves other paths to check for uninitialized fields.
-    if (is<BodyResult>(given) && given.constructing && !installations(context, checker.rows, root, reports)) {return null;}
-    if (reports.stopped()) {return null;}
+    if (is<BodyResult>(given) && given.constructing && !installations(context, checker.rows, root, reports)) {
+        return null;
+    }
+    if (reports.stopped()) {
+        return null;
+    }
     const empty = new TypedRows();
     let rows = move(checker.rows);
     checker.rows = move(empty);
     const modifier = suspension(context);
     const generator = modifier === null || !modifier.yields() ? null : context.bindings.definition(context.declaration);
-    if (modifier !== null && generator === null) {ownInputs(context, rows.locals, context.bindings.syntax().span(body), reports);}
+    if (modifier !== null && generator === null) {
+        ownInputs(context, rows.locals, context.bindings.syntax().span(body), reports);
+    }
     const end = new BodyEnd(context.exits.active, modifier, generator);
-    if (is<BodyResult>(given)) {return new TypedBody(move(rows), root, given, null, end);}
+    if (is<BodyResult>(given)) {
+        return new TypedBody(move(rows), root, given, null, end);
+    }
     const result = new BodyResult(given.type, is<PassingMode>(checker.output) ? checker.output : ownedPassing, false);
     return new TypedBody(move(rows), root, result, move(given), end);
 }
@@ -537,7 +841,9 @@ export class ArrowBodies implements Bodies {
         const syntax = context.bindings.syntax();
         const node = context.arrow;
         const data = node === null ? null : syntax.production(node);
-        if (node === null || !is<Arrow>(data)) {throw new Error("Expected an arrow");}
+        if (node === null || !is<Arrow>(data)) {
+            throw new Error("Expected an arrow");
+        }
         const body = data.body.of(node);
         const annotation = data.annotation === null ? node : data.annotation.of(node);
         let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
@@ -550,8 +856,12 @@ export class ArrowBodies implements Bodies {
 export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | Unresolved | null {
     const body = declared(context, reports);
     const open = context.trials.unresolved(reports);
-    if (open !== null) {return open;}
-    if (body !== null) {compilerPlaces(context, body, reports);}
+    if (open !== null) {
+        return open;
+    }
+    if (body !== null) {
+        compilerPlaces(context, body, reports);
+    }
     return move(body);
 }
 
@@ -559,16 +869,22 @@ function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | nul
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
-    if (!is<Routine>(data) && !is<Constructor>(data) && !is<ComputedFunction>(data)) {throw new Error("Expected a function with a body");}
+    if (!is<Routine>(data) && !is<Constructor>(data) && !is<ComputedFunction>(data)) {
+        throw new Error("Expected a function with a body");
+    }
     const body = bodyOf(syntax, definition);
-    if (body === null) {throw new Error("Expected a function with a body");}
+    if (body === null) {
+        throw new Error("Expected a function with a body");
+    }
     const result = is<Routine>(data) ? data.result : is<ComputedFunction>(data) ? data.annotation : null;
     const annotation = result !== null ? result.of(definition) : context.bindings.nameNode(context.declaration);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
     let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
     const written = parameters(syntax, definition);
-    if (written === null) {throw new Error("Missing inputs");}
+    if (written === null) {
+        throw new Error("Missing inputs");
+    }
     const root = checker.whole(context, definition, written, body, reports);
     return completed(context, move(checker), body, root, reports);
 }

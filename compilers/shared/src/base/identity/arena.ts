@@ -6,9 +6,13 @@ import { Id } from "./id.js";
 export class Arena<Row> {
     private rows: List<Row>;
 
-    constructor() { this.rows = createList<Row>(); }
+    constructor() {
+        this.rows = createList<Row>();
+    }
 
-    count(): uint32 { return rowCount(this.rows); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
 
     add(this: mut<Arena<Row>>, row: owned<Row>): Id<Row> {
         const position = rowCount(this.rows);

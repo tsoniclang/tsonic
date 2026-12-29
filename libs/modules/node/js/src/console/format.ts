@@ -1,10 +1,5 @@
 import { join, split } from "common:text";
-import {
-    FormatOptions,
-    formatParts,
-    formatWithOptionsParts,
-    inspectTextValue
-} from "../util/format";
+import { FormatOptions, formatParts, formatWithOptionsParts, inspectTextValue } from "../util/format";
 
 export function formatConsoleParts(template: string, parts: Slice<string>, colors: boolean): string {
     if (!colors) {
@@ -38,7 +33,7 @@ export function formatConsoleMilliseconds(value: float64): string {
     const whole = total / int64(1000);
     const fractionValue = total % int64(1000);
     const hundreds = fractionValue / int64(100);
-    const tens = fractionValue / int64(10) % int64(10);
+    const tens = (fractionValue / int64(10)) % int64(10);
     const units = fractionValue % int64(10);
     const fraction = `${hundreds}${tens}${units}`;
     return `${whole}.${fraction}ms`;

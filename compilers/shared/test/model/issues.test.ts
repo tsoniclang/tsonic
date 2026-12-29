@@ -1,6 +1,12 @@
 import {
     Catalog,
-    Finding, type Reports, SourceCursor, type UnitSource, chargeModule, kindBoolean, newSpan,
+    Finding,
+    type Reports,
+    SourceCursor,
+    type UnitSource,
+    chargeModule,
+    kindBoolean,
+    newSpan,
     unitRejection,
 } from "../owners/client.mjs";
 import { test } from "node:test";

@@ -37,13 +37,20 @@ class Parameters {
         let fields = new Graph(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
-            const object = program.types.kind(type).same(kindCallable) && environments.functionObject(type, selection.outside);
-            if (contents.reads(type) || object || contents.interfaces(type)) {reads.replace(position, 1);}
-            if (contents.changes(type)) {changes.replace(position, 1);}
+            const object =
+                program.types.kind(type).same(kindCallable) && environments.functionObject(type, selection.outside);
+            if (contents.reads(type) || object || contents.interfaces(type)) {
+                reads.replace(position, 1);
+            }
+            if (contents.changes(type)) {
+                changes.replace(position, 1);
+            }
             for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
                 const edge = contents.edge(cursor);
                 const delivered = is<DeliveryPart>(edge.path) && !program.types.kind(type).same(kindSequence);
-                if (edge.owned || edge.support || delivered) {fields.connect(edge.type.position, position);}
+                if (edge.owned || edge.support || delivered) {
+                    fields.connect(edge.type.position, position);
+                }
             }
         }
         fields.spread(reads);
@@ -54,7 +61,9 @@ class Parameters {
 }
 
 function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
-    if (body < bodies.instances) {return program.instance(new Id<InstanceKey>(body)).signature.result;}
+    if (body < bodies.instances) {
+        return program.instance(new Id<InstanceKey>(body)).signature.result;
+    }
     return program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
 }
 
@@ -108,28 +117,45 @@ export class Layout {
         this.bodies = selection.bodies;
     }
 
-    functionObject(type: TypeId): boolean { return this.environments.functionObject(type, this.outside); }
-    reads(type: TypeId): boolean { return this.parameters.reads.at(type.position) !== 0; }
-    changes(type: TypeId): boolean { return this.parameters.changes.at(type.position) !== 0; }
+    functionObject(type: TypeId): boolean {
+        return this.environments.functionObject(type, this.outside);
+    }
+    reads(type: TypeId): boolean {
+        return this.parameters.reads.at(type.position) !== 0;
+    }
+    changes(type: TypeId): boolean {
+        return this.parameters.changes.at(type.position) !== 0;
+    }
 
     // Neither copying the words nor ending the union calls an operation for these values.
-    bitsOnly(type: TypeId): boolean { return this.bits.whole(type) && !this.releasing.has(type); }
+    bitsOnly(type: TypeId): boolean {
+        return this.bits.whole(type) && !this.releasing.has(type);
+    }
 
     // What a call of the body gives.
     result(program: Program, body: uint32): TypeId {
         return returned(program, this.bodies, body);
     }
 
-    looped(body: uint32): boolean { return this.executor.body(body); }
-    valueLooped(type: TypeId): boolean { return this.executor.value(type); }
+    looped(body: uint32): boolean {
+        return this.executor.body(body);
+    }
+    valueLooped(type: TypeId): boolean {
+        return this.executor.value(type);
+    }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
         return this.executor.requirement(program, type, position);
     }
 
     standaloneEnd(program: Program, type: TypeId): boolean {
-        return !this.releaseLooped(type) && this.steps.at(type) === null
-            && releaseMethod(program, this.releasing, this.demand, type);
+        return (
+            !this.releaseLooped(type) &&
+            this.steps.at(type) === null &&
+            releaseMethod(program, this.releasing, this.demand, type)
+        );
     }
 
-    releaseLooped(type: TypeId): boolean { return this.executor.release(type); }
+    releaseLooped(type: TypeId): boolean {
+        return this.executor.release(type);
+    }
 }

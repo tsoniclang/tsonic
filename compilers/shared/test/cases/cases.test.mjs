@@ -17,7 +17,9 @@ function missingRuns(groups, references) {
     const accepted = new Map();
     for (const group of groups) {
         for (const { name, content } of group.cases) {
-            if (content.accepted === undefined) {continue;}
+            if (content.accepted === undefined) {
+                continue;
+            }
             assert.ok(!accepted.has(name), "ambiguous case " + name);
             accepted.set(name, group);
         }
@@ -37,7 +39,9 @@ function missingRuns(groups, references) {
         const runs = linked.has(group) || group.cases.some(({ content }) => content.calls?.length > 0);
         if (group.noRuntime !== undefined) {
             assert.ok(positive && !runs && typeof group.noRuntime === "string" && group.noRuntime.trim(), identity);
-        } else if (positive && !runs) {missing.push(identity);}
+        } else if (positive && !runs) {
+            missing.push(identity);
+        }
     }
     return missing;
 }
@@ -73,8 +77,15 @@ test("a rule loses its observation when its last call or application goes away",
 });
 
 test("a compiler failure cannot take the place of a refusal or an acceptance", async () => {
-    const broken = { check() { throw new Error("Expired activation"); } };
-    for (const name of ["constants/applications/deferred:in-an-arrow-that-another-function-calls", "syntax/source-surfaces:unknown-escapes-have-exact-source-1"]) {
+    const broken = {
+        check() {
+            throw new Error("Expired activation");
+        },
+    };
+    for (const name of [
+        "constants/applications/deferred:in-an-arrow-that-another-function-calls",
+        "syntax/source-surfaces:unknown-escapes-have-exact-source-1",
+    ]) {
         const content = cases.get(name);
         assert.ok(content, name);
         const result = await judge(broken, content);
@@ -84,22 +95,36 @@ test("a compiler failure cannot take the place of a refusal or an acceptance", a
 });
 
 test("the cases that wait for a target are exactly those of its list", async () => {
-    const rows = (await calledCases()).slice(0, 3), names = rows.map(row => row.name);
-    const texts = ["MOJO_UNSUPPORTED This target does not have it yet: x", "MOJO_LINK no link", "MOJO_UNSUPPORTED This target does not have it yet: y"];
+    const rows = (await calledCases()).slice(0, 3),
+        names = rows.map(row => row.name);
+    const texts = [
+        "MOJO_UNSUPPORTED This target does not have it yet: x",
+        "MOJO_LINK no link",
+        "MOJO_UNSUPPORTED This target does not have it yet: y",
+    ];
     const run = pending => {
         let next = 0;
         return runCalls({ ...current, emit: () => ({ failed: texts[next++] }) }, rows, { pending, runAll: () => [] });
     };
     const failed = names[1] + " not emitted: MOJO_LINK no link";
     assert.deepEqual(await run([names[0], names[2]]), { ran: 0, wrong: [failed] });
-    assert.deepEqual((await run([names[0], names[0], names[1]])).wrong, [failed, "a name is twice in the list of the cases that wait",
-        names[1] + " is in the list and does not wait", names[2] + " waits and is not in the list"]);
+    assert.deepEqual((await run([names[0], names[0], names[1]])).wrong, [
+        failed,
+        "a name is twice in the list of the cases that wait",
+        names[1] + " is in the list and does not wait",
+        names[2] + " waits and is not in the list",
+    ]);
 });
 
 test("a checked program reaches emission once and every call has one answer", async () => {
-    const row = { name: "one", content: { library: true, source: "export function f(): void {}", accepted: ["f"], calls: [{ call: "f" }] } };
+    const row = {
+        name: "one",
+        content: { library: true, source: "export function f(): void {}", accepted: ["f"], calls: [{ call: "f" }] },
+    };
     for (const count of [0, 1, 2]) {
-        let checked = 0, emitted = 0, seen;
+        let checked = 0,
+            emitted = 0,
+            seen;
         const compiler = {
             ...current,
             prepare(project) {
@@ -120,23 +145,37 @@ test("a checked program reaches emission once and every call has one answer", as
 });
 
 test("a smaller budget cannot replace the ordinary program or silently change its result", async () => {
-    const content = { library: true, source: "export function f(): void {}", accepted: ["f"], cuts: ["bytes"], calls: [{ call: "f" }] };
-    const ordinary = { accepted: ["f"] }, program = {}, tried = new Set();
+    const content = {
+        library: true,
+        source: "export function f(): void {}",
+        accepted: ["f"],
+        cuts: ["bytes"],
+        calls: [{ call: "f" }],
+    };
+    const ordinary = { accepted: ["f"] },
+        program = {},
+        tried = new Set();
     let calls = 0;
-    const run = smallest => judge({
-        prepare: () => ({ program, outcome: ordinary }),
-        check({ limits }) {
-            tried.add(limits.bytes);
-            if (limits.bytes < 7) {return { limited: { dimension: "bytes" } };}
-            return limits.bytes === 7 ? smallest : ordinary;
-        },
-        call(project, inputs, checked) {
-            assert.equal(checked, program);
-            assert.equal(project.limits.bytes, limits.bytes);
-            calls++;
-            return { calls: [{}] };
-        },
-    }, content);
+    const run = smallest =>
+        judge(
+            {
+                prepare: () => ({ program, outcome: ordinary }),
+                check({ limits }) {
+                    tried.add(limits.bytes);
+                    if (limits.bytes < 7) {
+                        return { limited: { dimension: "bytes" } };
+                    }
+                    return limits.bytes === 7 ? smallest : ordinary;
+                },
+                call(project, inputs, checked) {
+                    assert.equal(checked, program);
+                    assert.equal(project.limits.bytes, limits.bytes);
+                    calls++;
+                    return { calls: [{}] };
+                },
+            },
+            content,
+        );
     assert.equal((await run(ordinary)).result, "agrees");
     assert.ok(tried.has(6) && tried.has(7));
     assert.match((await run({ accepted: [] })).differences[0], /smallest bytes of 7/);
@@ -147,8 +186,12 @@ test("the parse check waits for emission, selection and inspection of each calla
     const content = { source: "function a(): void {} function b(): void {}", accepted: true };
     const inspected = [];
     const result = await everyOutput(host, [{ name: "both", content }], {
-        async emit(program, positions) { return positions; },
-        async single(positions) { return positions.length > 1; },
+        async emit(program, positions) {
+            return positions;
+        },
+        async single(positions) {
+            return positions.length > 1;
+        },
         async check([position]) {
             inspected.push(position);
             return position === 1 ? "bad output" : null;
@@ -160,9 +203,15 @@ test("the parse check waits for emission, selection and inspection of each calla
 
 test("emission takes three arguments and a native caller receives only call inputs", async () => {
     const source = "export function f(n: int32): int32 { return n; }";
-    const calls = [{ call: "f", with: [4], gives: 4 }, { call: "f", with: [5], gives: 5 }];
+    const calls = [
+        { call: "f", with: [4], gives: 4 },
+        { call: "f", with: [5], gives: 5 },
+    ];
     const content = { library: true, source, accepted: ["f"], calls };
-    const requests = [{ call: "f", with: [4] }, { call: "f", with: [5] }];
+    const requests = [
+        { call: "f", with: [4] },
+        { call: "f", with: [5] },
+    ];
     const engine = using(host, (...args) => {
         assert.equal(args.length, 3);
         assert.deepEqual(args.slice(1), [0, ["f"]]);
@@ -187,21 +236,31 @@ test("every case has the outcome that it says", async () => {
     const wrong = [];
     for (const [name, content] of cases) {
         const { result, differences } = await judge(current, content);
-        if (result !== "agrees") {wrong.push(name + " " + result + " " + differences.join("; "));}
+        if (result !== "agrees") {
+            wrong.push(name + " " + result + " " + differences.join("; "));
+        }
     }
     assert.deepEqual(wrong, []);
 });
 
 test("every call gives its answer in the interpreter or its exact refusal at the requesting constant", t => {
     const wrong = [];
-    let evaluated = 0, refused = 0;
+    let evaluated = 0,
+        refused = 0;
     for (const [name, content] of cases) {
-        if (!content.calls) {continue;}
-        for (const call of content.calls) {
-            if (call.evaluation === undefined) {evaluated++;}
-            else {refused++;}
+        if (!content.calls) {
+            continue;
         }
-        for (const problem of evaluationProblems(content)) {wrong.push(name + " " + problem);}
+        for (const call of content.calls) {
+            if (call.evaluation === undefined) {
+                evaluated++;
+            } else {
+                refused++;
+            }
+        }
+        for (const problem of evaluationProblems(content)) {
+            wrong.push(name + " " + problem);
+        }
     }
     assert.deepEqual(wrong, []);
     assert.ok(evaluated > 1400, evaluated + " calls");
@@ -221,9 +280,16 @@ test("the shared checker publishes closed union views and reports each wait with
     for (const { name, source, turn, boundary, refused } of guards) {
         const { outcome } = prepare(current, source, turn, boundary);
         const errors = outcome.refused;
-        assert.deepEqual(errors?.map(row => row.code), refused, name);
-        assert.deepEqual(errors.map(row => source.slice(row.start, row.end)),
-            [turn ? "await later()" : "yield 8;"], name);
+        assert.deepEqual(
+            errors?.map(row => row.code),
+            refused,
+            name,
+        );
+        assert.deepEqual(
+            errors.map(row => source.slice(row.start, row.end)),
+            [turn ? "await later()" : "yield 8;"],
+            name,
+        );
         for (const error of errors) {
             const [declaration] = error.related;
             assert.equal(source.slice(declaration.start, declaration.end), "let held = new Guard<int32>(gate);", name);
@@ -234,14 +300,17 @@ test("the shared checker publishes closed union views and reports each wait with
 test("generated programs use the pending list and have exactly one answer per call", async () => {
     const { runSet } = await import("./generated/run.mjs");
     const source = "export function run(): int32 { return 1; }";
-    const cases = [{ name: "one", source }, { name: "two", source }];
+    const cases = [
+        { name: "one", source },
+        { name: "two", source },
+    ];
     const compiler = { ...current, emit: () => ({}) };
     const output = { runAll: rows => rows.map(() => [{ gives: 1 }]) };
     const listed = { ...output, pending: ["two"] };
     await assert.rejects(runSet(compiler, [...cases, cases[0]], output), /duplicate program one/);
     await assert.rejects(runSet(compiler, cases, listed), /two is in the list and does not wait/);
     let next = 0;
-    const waiting = { ...current, emit: () => ++next === 2 ? { failed: "TEST_UNSUPPORTED missing" } : {} };
+    const waiting = { ...current, emit: () => (++next === 2 ? { failed: "TEST_UNSUPPORTED missing" } : {}) };
     const { answers, counts } = await runSet(waiting, cases, listed);
     assert.deepEqual([...answers.keys()], ["one"]);
     assert.deepEqual(counts, { programs: 2, calls: 1, refused: 0 });

@@ -30,30 +30,42 @@ export class Guard {
         context.exits.openGuard(context.flow.facts.mark(), data.handler !== null, data.finalizer !== null);
     }
 
-    handler(this: mut<Guard>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId,
-        reports: mut<Reports>): NodeId {
+    handler(
+        this: mut<Guard>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        node: NodeId,
+        reports: mut<Reports>,
+    ): NodeId {
         const site = context.bindings.syntax().span(node);
         openHandler(context, site, reports);
         const data = context.bindings.syntax().production(node);
-        if (!is<Handler>(data)) {throw new Error("Expected a handler");}
+        if (!is<Handler>(data)) {
+            throw new Error("Expected a handler");
+        }
         const parameter = data.parameter;
-        if (parameter !== null) {this.error = errorName(context, rows, parameter.of(node), this.type);}
+        if (parameter !== null) {
+            this.error = errorName(context, rows, parameter.of(node), this.type);
+        }
         return data.body.of(node);
     }
 
-    finalizer(this: mut<Guard>, context: mut<Context>, rows: TypedRows, node: NodeId,
-        reports: mut<Reports>): NodeId {
+    finalizer(this: mut<Guard>, context: mut<Context>, rows: TypedRows, node: NodeId, reports: mut<Reports>): NodeId {
         this.waiting = rowCount(rows.ways);
         const site = context.bindings.syntax().span(node);
         openFinalizer(context, site, reports);
         const data = context.bindings.syntax().production(node);
-        if (!is<Finalizer>(data)) {throw new Error("Expected a finalizer");}
+        if (!is<Finalizer>(data)) {
+            throw new Error("Expected a finalizer");
+        }
         return data.body.of(node);
     }
 
     close(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
         const waiting = this.waiting;
-        if (waiting !== null && !context.exits.active) {rows.replaceWays(this.first, waiting);}
+        if (waiting !== null && !context.exits.active) {
+            rows.replaceWays(this.first, waiting);
+        }
         closeGuard(context, waiting !== null, this.site, reports);
     }
 }

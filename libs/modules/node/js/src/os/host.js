@@ -12,7 +12,7 @@ export function constantsSnapshot() {
     return {
         signals: constantEntries(constants.signals),
         errno: constantEntries(constants.errno),
-        priority: constantEntries(constants.priority)
+        priority: constantEntries(constants.priority),
     };
 }
 
@@ -28,7 +28,7 @@ export function networkInterfacesSnapshot() {
                 family: address.family,
                 mac: address.mac,
                 internal: address.internal,
-                scopeId: address.scopeid ?? null
+                scopeId: address.scopeid ?? null,
             });
         }
         entries.push({ name: name, addresses: addresses });

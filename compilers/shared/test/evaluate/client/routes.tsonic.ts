@@ -3,10 +3,40 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
-import { Action, always, type FlagChange, Install, type LivePlace, Occupied, Release, RemainingParts, reverseDeclaration, RunEnd,
-    Whole, CallerError, Completed, type Destination, EnterBody, FailedEnd, First, Impossible, Possible, Replace, Route, type Site,
-    Start, type Waiting } from "../../../src/core/bodies/release.js";
-import { Facts, OperationFacts, Outcome, type Use, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
+import {
+    Action,
+    always,
+    type FlagChange,
+    Install,
+    type LivePlace,
+    Occupied,
+    Release,
+    RemainingParts,
+    reverseDeclaration,
+    RunEnd,
+    Whole,
+    CallerError,
+    Completed,
+    type Destination,
+    EnterBody,
+    FailedEnd,
+    First,
+    Impossible,
+    Possible,
+    Replace,
+    Route,
+    type Site,
+    Start,
+    type Waiting,
+} from "../../../src/core/bodies/release.js";
+import {
+    Facts,
+    OperationFacts,
+    Outcome,
+    type Use,
+    Verified,
+    writtenFailurePossible,
+} from "../../../src/core/bodies/verified.js";
 import { Normal, NoSuchOutcome, Raising, type Reason } from "../../../src/core/bodies/ways.js";
 import { loopBody } from "../../../src/core/bodies/walk.js";
 import { below, Bound, through } from "../../../src/core/operations/compute.js";
@@ -43,8 +73,12 @@ import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js";
 import { addRun, ticketProgram, ticketRows, TicketTypes } from "../../program/ownership/ticket.tsonic.js";
 
-function slot(n: uint32): Id<Slot> { return new Id<Slot>(n); }
-function number(n: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, n)); }
+function slot(n: uint32): Id<Slot> {
+    return new Id<Slot>(n);
+}
+function number(n: uint32): Scalar {
+    return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, n));
+}
 
 // Ticket enters the loop and its guard, then stops at the external call to more.
 export function ticketGuard(): boolean {
@@ -107,13 +141,21 @@ function checked(t: TicketTypes, hook: boolean): Verified {
     let boundary = new IdList<Start>();
     boundary.append(route(f, new EnterBody(), new Normal(), null, new First(first)));
     f.replaced.append(null);
-    const start = hook ? route(f, new Edge(op, wayFailed), new Raising(slot(2)), null, new CallerError(slot(2)))
+    const start = hook
+        ? route(f, new Edge(op, wayFailed), new Raising(slot(2)), null, new CallerError(slot(2)))
         : replace(f, t, boundary);
     const starts = f.pool.single(start);
     const edges = f.pool.run(boundary);
     f.boundaries.append(edges);
-    f.operations.append(new OperationFacts(new Outcome(true, hook, !hook), starts,
-        new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), new Run<Use>(0, 0)));
+    f.operations.append(
+        new OperationFacts(
+            new Outcome(true, hook, !hook),
+            starts,
+            new Run<LivePlace>(0, 0),
+            new Run<Waiting>(0, 0),
+            new Run<Use>(0, 0),
+        ),
+    );
     return new Verified(move(body), move(f));
 }
 
@@ -138,8 +180,12 @@ export function failedReplacement(): boolean {
     const code = source.request();
     const now = slotCell(machine, code, slot(0)).value;
     const used = slotCell(machine, code, slot(1)).value;
-    if (!is<Escaped>(result) || result.fault.label !== faultBounds.label || used !== null) {return false;}
-    if (!is<Id<ObjectMark>>(now)) {return false;}
+    if (!is<Escaped>(result) || result.fault.label !== faultBounds.label || used !== null) {
+        return false;
+    }
+    if (!is<Id<ObjectMark>>(now)) {
+        return false;
+    }
     return now.position === next.position;
 }
 
@@ -162,10 +208,14 @@ export function scalarPositions(): boolean {
     const step = new Advance(slot(1), new Character(slot(2)), new Block(0, 0));
     const code = source.request();
     for (let i: uint32 = 0; i < 3; i += 1) {
-        if (!advance(machine, source, account, code, step)) {return false;}
+        if (!advance(machine, source, account, code, step)) {
+            return false;
+        }
         const value = slotCell(machine, code, slot(2)).value;
         const expected: uint32 = i === 0 ? 65 : i === 1 ? 128512 : 233;
-        if (!is<Scalar>(value) || value.bits.word3 !== expected) {return false;}
+        if (!is<Scalar>(value) || value.bits.word3 !== expected) {
+            return false;
+        }
     }
     return !advance(machine, source, account, code, step);
 }

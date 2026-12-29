@@ -7,19 +7,30 @@ import { fileURLToPath } from "node:url";
 const { unicode, version } = await import(new URL("../scripts/unicode.mjs", import.meta.resolve("@tsonic/host/build")));
 export const file = fileURLToPath(new URL("../runtime/text/unicode.mojo", import.meta.url));
 
-const three = code => String.fromCharCode(code >> 14, code >> 7 & 127, code & 127);
+const three = code => String.fromCharCode(code >> 14, (code >> 7) & 127, code & 127);
 const ranges = rows => rows.map(([first, last]) => three(first) + three(last)).join("");
 // A character and the one to three characters that it becomes. Nothing becomes the character 0.
 const changes = rows => rows.map(([code, to]) => [code, ...to, 0, 0].slice(0, 4).map(three).join("")).join("");
-const literal = text => '"' + text.replace(/["\\\x00-\x1f\x7f]/g, found => found === '"' ? '\\"' : found === "\\" ? "\\\\" : "\\x" + found.charCodeAt(0).toString(16).padStart(2, "0")) + '"';
+const literal = text =>
+    '"' +
+    text.replace(/["\\\x00-\x1f\x7f]/g, found =>
+        found === '"' ? '\\"' : found === "\\" ? "\\\\" : "\\x" + found.charCodeAt(0).toString(16).padStart(2, "0"),
+    ) +
+    '"';
 
 // `|0Lu=12,34`: the kind, the name, where its ranges begin and how many they are.
 function names(tables) {
-    const starts = [], rows = [];
+    const starts = [],
+        rows = [];
     let count = 0;
-    for (const set of tables.sets) { starts.push(count); count += set.length; }
+    for (const set of tables.sets) {
+        starts.push(count);
+        count += set.length;
+    }
     for (const [kind, table] of [tables.categories, tables.properties, tables.scripts, tables.extensions].entries()) {
-        for (const [name, set] of table) {rows.push(`|${kind}${name}=${starts[set]},${tables.sets[set].length}`);}
+        for (const [name, set] of table) {
+            rows.push(`|${kind}${name}=${starts[set]},${tables.sets[set].length}`);
+        }
     }
     return rows.join("") + "|";
 }
@@ -148,4 +159,6 @@ def propertyset(kind: Int, name: String) -> Optional[PropertySet]:
     return PropertySet(start, number)
 `;
 
-if (import.meta.main) {writeFileSync(file, source());}
+if (import.meta.main) {
+    writeFileSync(file, source());
+}

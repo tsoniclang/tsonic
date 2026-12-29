@@ -14,11 +14,15 @@ export class Watch {
         this.registration = move(registration);
     }
 
-    next(): WatchRecord | null { return poll(this.registration.state); }
+    next(): WatchRecord | null {
+        return poll(this.registration.state);
+    }
 }
 
 export function watchOpen(path: string, name: string, recursive: boolean): Watch {
     return new Watch(register(path, name, recursive));
 }
 
-export function watchNext(source: Watch): WatchRecord | null { return source.next(); }
+export function watchNext(source: Watch): WatchRecord | null {
+    return source.next();
+}

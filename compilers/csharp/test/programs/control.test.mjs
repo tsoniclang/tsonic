@@ -11,7 +11,9 @@ test("CLR completion follows the catch, last miss and replacing finalizer", () =
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 function score(n: int32): int32 {
     switch (n) {
         case 1: return 9;
@@ -34,10 +36,11 @@ function handle(n: int32): int32 {
 }
 export function main(): void {
     if (handle(1) !== 9 || handle(7) !== 6) throw new Error("lost join");
-}`);
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout:60000});
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
     assert.match(code, /switch \(n\)/);
     assert.doesNotMatch(code, /default:|if \(pending\d+ != null\)|UnreachableException/);
-    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"], {cwd, timeout:60000});
+    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"], { cwd, timeout: 60000 });
 });

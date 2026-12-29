@@ -20,47 +20,69 @@ import {
     nativeResponseReadAll,
     nativeResponseReadChunk as jsNativeResponseReadChunk,
     nativeResponseRedirect as jsNativeResponseRedirect,
-    nativeResponseUsed
+    nativeResponseUsed,
 } from "./response-host.js";
 // Owns Response, its platform handle and its body consumption methods.
 import { ReadableStream } from "../streams";
-import type {
-    NativeFormData,
-    NativeResponse
-} from "./handles";
+import type { NativeFormData, NativeResponse } from "./handles";
 import { ResponseInit } from "./model";
 import { Blob, Headers, recordsOf, headersFromRecords } from "./entities";
 import type { HeaderRecord } from "./entities";
-import {
-    BodyHold,
-    ReadCancel,
-    createResponseGuard,
-    guardedSequence
-} from "./body";
+import { BodyHold, ReadCancel, createResponseGuard, guardedSequence } from "./body";
 import { decodeUtf8 } from "./validation";
 import { FormData, nativeFormFromPublic, parseFormData } from "./formdata";
 
 type ResponseDetails = {
-    status: int32, statusText: string, ok: boolean, url: string,
-    redirected: boolean, type: string
+    status: int32;
+    statusText: string;
+    ok: boolean;
+    url: string;
+    redirected: boolean;
+    type: string;
 };
-type ChunkResult = { done: boolean, value: uint8[] | null };
+type ChunkResult = { done: boolean; value: uint8[] | null };
 
-function nativeResponseCreate(bodyText: string | null, bodyForm: NativeFormData | null, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
-    if (headerPairs === null) {return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText);}
+function nativeResponseCreate(
+    bodyText: string | null,
+    bodyForm: NativeFormData | null,
+    status: int32,
+    statusText: string,
+    headerPairs: HeaderRecord[] | null,
+): NativeResponse {
+    if (headerPairs === null) {
+        return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText);
+    }
     return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
-function nativeResponseCreateBytes(body: Slice<uint8>, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
-    if (headerPairs === null) {return jsNativeResponseCreateBytes(body, float64(status), statusText);}
+function nativeResponseCreateBytes(
+    body: Slice<uint8>,
+    status: int32,
+    statusText: string,
+    headerPairs: HeaderRecord[] | null,
+): NativeResponse {
+    if (headerPairs === null) {
+        return jsNativeResponseCreateBytes(body, float64(status), statusText);
+    }
     return jsNativeResponseCreateBytes(body, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
 function nativeResponseCreateStream(
-    sequence: owned<AsyncSequence<uint8[]>>, blobType: string,
-    status: int32, statusText: string, headerPairs: HeaderRecord[] | null
+    sequence: owned<AsyncSequence<uint8[]>>,
+    blobType: string,
+    status: int32,
+    statusText: string,
+    headerPairs: HeaderRecord[] | null,
 ): NativeResponse {
     const stream = sourceStream(move(sequence));
-    if (headerPairs === null) {return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText);}
-    return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText, sendHeaderRecordList(headerPairs));
+    if (headerPairs === null) {
+        return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText);
+    }
+    return jsNativeResponseCreateStream(
+        stream,
+        blobType,
+        float64(status),
+        statusText,
+        sendHeaderRecordList(headerPairs),
+    );
 }
 function nativeResponseRedirect(url: string, status: int32): NativeResponse {
     return jsNativeResponseRedirect(url, float64(status));
@@ -82,7 +104,9 @@ function nativeResponseTakeSequence(response: NativeResponse): AsyncSequence<uin
 }
 
 function resolveStatus(status: int32 | null): int32 {
-    if (status === null) {return 200;}
+    if (status === null) {
+        return 200;
+    }
     if (status < 200 || status > 599) {
         throw new Error("ERR_INVALID_ARG_VALUE: Invalid response status");
     }
@@ -95,7 +119,7 @@ function checkNullBodyStatus(status: int32, hasBody: boolean): void {
     }
 }
 
-type ResponseOptions = { status: int32, statusText: string, headerPairs: HeaderRecord[] | null };
+type ResponseOptions = { status: int32; statusText: string; headerPairs: HeaderRecord[] | null };
 
 function responseOptions(init: ResponseInit | null, hasBody: boolean): ResponseOptions {
     let status: int32 = 200;
@@ -104,15 +128,17 @@ function responseOptions(init: ResponseInit | null, hasBody: boolean): ResponseO
     if (init !== null) {
         status = resolveStatus(init.status);
         checkNullBodyStatus(status, hasBody);
-        if (init.statusText !== null) {statusText = init.statusText;}
-        if (init.headers !== null) {headerPairs = recordsOf(init.headers);}
+        if (init.statusText !== null) {
+            statusText = init.statusText;
+        }
+        if (init.headers !== null) {
+            headerPairs = recordsOf(init.headers);
+        }
     }
     return { status, statusText, headerPairs: move(headerPairs) };
 }
 
-function responseHandleText(
-    body: string | null, hasBody: boolean, init: ResponseInit | null
-): NativeResponse {
+function responseHandleText(body: string | null, hasBody: boolean, init: ResponseInit | null): NativeResponse {
     const { status, statusText, headerPairs } = responseOptions(init, hasBody);
     return nativeResponseCreate(body, null, status, statusText, headerPairs);
 }
@@ -123,7 +149,9 @@ function responseHandleBytes(body: Slice<uint8>, init: ResponseInit | null): Nat
 }
 
 function responseHandleStream(
-    sequence: owned<AsyncSequence<uint8[]>>, blobType: string, init: ResponseInit | null
+    sequence: owned<AsyncSequence<uint8[]>>,
+    blobType: string,
+    init: ResponseInit | null,
 ): NativeResponse {
     const { status, statusText, headerPairs } = responseOptions(init, true);
     return nativeResponseCreateStream(move(sequence), blobType, status, statusText, headerPairs);
@@ -150,50 +178,75 @@ export class Response {
         const handle = responseHandleText(null, false, null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: Slice<uint8>) {
         const handle = responseHandleBytes(body, null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: Slice<uint8>, init: ResponseInit) {
         const handle = responseHandleBytes(body, init);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: string) {
         const handle = responseHandleText(body, true, null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: string, init: ResponseInit) {
         const handle = responseHandleText(body, true, init);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: owned<ReadableStream>) {
@@ -201,10 +254,15 @@ export class Response {
         const handle = responseHandleStream(move(sequence), "", null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: owned<ReadableStream>, init: ResponseInit) {
@@ -212,30 +270,45 @@ export class Response {
         const handle = responseHandleStream(move(sequence), "", init);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: FormData) {
         const handle = responseHandleForm(body, null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: FormData, init: ResponseInit) {
         const handle = responseHandleForm(body, init);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: Blob) {
@@ -244,10 +317,15 @@ export class Response {
         const handle = responseHandleStream(move(sequence), body.type, null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: Blob, init: ResponseInit) {
@@ -256,38 +334,58 @@ export class Response {
         const handle = responseHandleStream(move(sequence), body.type, init);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: null) {
         const handle = responseHandleText(null, false, null);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(body: null, init: ResponseInit) {
         const handle = responseHandleText(null, false, init);
         const guard = createResponseGuard(handle);
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = new BodyHold(guard, null);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = new BodyHold(guard, null);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     constructor(handle: NativeResponse, hold: owned<BodyHold>) {
         const info = nativeResponseDetails(handle);
-        this.handle = handle; this.guard = move(hold);
-        this.status = info.status; this.statusText = info.statusText; this.ok = info.ok;
+        this.handle = handle;
+        this.guard = move(hold);
+        this.status = info.status;
+        this.statusText = info.statusText;
+        this.ok = info.ok;
         this.headers = headersFromRecords(nativeResponseHeaderPairs(handle));
-        this.url = info.url; this.redirected = info.redirected; this.type = info.type;
+        this.url = info.url;
+        this.redirected = info.redirected;
+        this.type = info.type;
     }
 
     static redirect(url: string, status: int32): Response {
@@ -306,9 +404,11 @@ export class Response {
         return nativeResponseUsed(this.handle);
     }
 
-    private transfer(this: mut<Response>): { sequence: AsyncSequence<uint8[]>, hold: BodyHold } {
+    private transfer(this: mut<Response>): { sequence: AsyncSequence<uint8[]>; hold: BodyHold } {
         const hold = replace(this.guard, null);
-        if (hold === null) {throw new Error("ERR_BODY_USED: The body has already been used");}
+        if (hold === null) {
+            throw new Error("ERR_BODY_USED: The body has already been used");
+        }
         let sequence: AsyncSequence<uint8[]>;
         try {
             sequence = nativeResponseTakeSequence(this.handle);
@@ -320,18 +420,24 @@ export class Response {
     }
 
     private reading(): ReadCancel {
-        if (this.guard === null) {throw new Error("ERR_BODY_USED: The body has already been used");}
+        if (this.guard === null) {
+            throw new Error("ERR_BODY_USED: The body has already been used");
+        }
         return this.guard.reading();
     }
 
     body(this: mut<Response>): ReadableStream | null {
-        if (!nativeResponseHasBody(this.handle)) {return null;}
+        if (!nativeResponseHasBody(this.handle)) {
+            return null;
+        }
         const { sequence, hold } = this.transfer();
         return new ReadableStream(move(sequence), move(hold));
     }
 
     values(this: mut<Response>): AsyncSequence<uint8[]> | null {
-        if (!nativeResponseHasBody(this.handle)) {return null;}
+        if (!nativeResponseHasBody(this.handle)) {
+            return null;
+        }
         const { sequence, hold } = this.transfer();
         let wrapped = guardedSequence(move(sequence), move(hold));
         return move(wrapped);
@@ -385,9 +491,14 @@ export class Response {
         try {
             const result = await nativeResponseReadChunk(handle);
             const { done, value } = move(result);
-            if (done) {active.finish();}
-            else {active.complete();}
-            if (done) {return null;}
+            if (done) {
+                active.finish();
+            } else {
+                active.complete();
+            }
+            if (done) {
+                return null;
+            }
             return move(value);
         } catch (error) {
             active.complete();
@@ -402,16 +513,15 @@ export class Response {
 }
 
 function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
-    return new HostHeaderRecord(
-        item.name,
-        item.value
-    );
+    return new HostHeaderRecord(item.name, item.value);
 }
 
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(sendHeaderRecord(item));}
+    for (const item of items) {
+        result.push(sendHeaderRecord(item));
+    }
     return move(result);
 }
 
@@ -422,27 +532,29 @@ function readResponseDetails(item: HostResponseDetails_Object): ResponseDetails 
         ok: item.ok(),
         url: item.url(),
         redirected: item.redirected(),
-        type: item.type()
+        type: item.type(),
     };
 }
 
 function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
     return {
         name: item.name(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readHeaderRecord(item));}
+    for (const item of items) {
+        result.push(readHeaderRecord(item));
+    }
     return move(result);
 }
 
 function readChunkResult(item: HostChunkResult_Object): ChunkResult {
     return {
         done: item.done(),
-        value: item.value()
+        value: item.value(),
     };
 }

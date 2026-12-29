@@ -7,15 +7,23 @@ import { linux } from "platform:system/host";
 import { type Info, observe, directory as scanDirectory } from "platform:fs/watch";
 import { type Subscription, notifications, subscribe, unsubscribe, nextEvent } from "platform:fs/events";
 
-export type WatchRecord = { kind: string, name: string };
+export type WatchRecord = { kind: string; name: string };
 
 type Entry = {
-    device: uint64, inode: uint64, directory: boolean, subscription: Subscription, children: string[]
+    device: uint64;
+    inode: uint64;
+    directory: boolean;
+    subscription: Subscription;
+    children: string[];
 };
 
 function child(parent: string, name: string): string {
-    if (name === "") {return parent;}
-    if (parent === "") {return name;}
+    if (name === "") {
+        return parent;
+    }
+    if (parent === "") {
+        return name;
+    }
     return parent.endsWith("/") ? parent + name : parent + "/" + name;
 }
 
@@ -44,8 +52,11 @@ class Tree {
         }
         this.paths.set(key, path);
         this.entries.set(path, {
-            device: info.device, inode: info.inode, directory: info.directory,
-            subscription: move(subscription), children: []
+            device: info.device,
+            inode: info.inode,
+            directory: info.directory,
+            subscription: move(subscription),
+            children: [],
         });
     }
 
@@ -53,13 +64,21 @@ class Tree {
         let work: string[] = [path];
         while (work.len() !== 0) {
             const current = work.pop();
-            if (current === null) {break;}
+            if (current === null) {
+                break;
+            }
             const entry = this.entries.remove(current);
-            if (entry === null) {continue;}
-            for (const nested of entry.children) {work.push(nested);}
+            if (entry === null) {
+                continue;
+            }
+            for (const nested of entry.children) {
+                work.push(nested);
+            }
             const key = entry.subscription.key;
             this.paths.remove(key);
-            if (linux()) {this.retired.insert(key);}
+            if (linux()) {
+                this.retired.insert(key);
+            }
             unsubscribe(fd, key);
             // On Darwin dropping the entry closes its registered file.
         }
@@ -71,7 +90,9 @@ class Tree {
     }
 
     private children(this: mut<Tree>, path: string, names: owned<string[]>): string[] {
-        if (!this.entries.containsKey(path)) {throw new Error("ESTALE: Directory watch is gone");}
+        if (!this.entries.containsKey(path)) {
+            throw new Error("ESTALE: Directory watch is gone");
+        }
         return replace(this.entries[path].children, move(names));
     }
 
@@ -80,25 +101,41 @@ class Tree {
         let changed: string | null = null;
         while (work.len() !== 0) {
             const folder = work.pop();
-            if (folder === null) {break;}
+            if (folder === null) {
+                break;
+            }
             let names: string[] = [];
             let present = new Set<string>();
             for (const { name, info } of scanDirectory(child(this.root, folder))) {
-                if (info.symlink || (linux() && !info.directory)) {continue;}
+                if (info.symlink || (linux() && !info.directory)) {
+                    continue;
+                }
                 const relative = child(folder, name);
                 names.push(relative);
                 present.insert(relative);
-                if (this.unchanged(relative, info)) {continue;}
-                if (this.entries.containsKey(relative)) {this.detach(fd, relative);}
+                if (this.unchanged(relative, info)) {
+                    continue;
+                }
+                if (this.entries.containsKey(relative)) {
+                    this.detach(fd, relative);
+                }
                 this.attach(fd, relative, info);
-                if (folder === path) {changed = changed === null ? relative : "";}
-                if (this.recursive && info.directory) {work.push(relative);}
+                if (folder === path) {
+                    changed = changed === null ? relative : "";
+                }
+                if (this.recursive && info.directory) {
+                    work.push(relative);
+                }
             }
             const old = this.children(folder, move(names));
             for (const relative of old) {
-                if (present.contains(relative)) {continue;}
+                if (present.contains(relative)) {
+                    continue;
+                }
                 this.detach(fd, relative);
-                if (folder === path) {changed = changed === null ? relative : "";}
+                if (folder === path) {
+                    changed = changed === null ? relative : "";
+                }
             }
         }
         return changed;
@@ -107,12 +144,16 @@ class Tree {
     start(this: mut<Tree>, fd: int32): void {
         const info = observe(this.root);
         this.attach(fd, "", info);
-        if (info.directory && (this.recursive || !linux())) {this.scan(fd, "");}
+        if (info.directory && (this.recursive || !linux())) {
+            this.scan(fd, "");
+        }
     }
 
     private relative(key: int32): string {
         const path = this.paths.get(key);
-        if (path === null) {throw new Error("ESTALE: Unknown watch identifier");}
+        if (path === null) {
+            throw new Error("ESTALE: Unknown watch identifier");
+        }
         return path;
     }
 
@@ -124,9 +165,13 @@ class Tree {
     next(this: mut<Tree>, fd: int32): WatchRecord | null {
         while (true) {
             const event = nextEvent(fd);
-            if (event === null) {return null;}
+            if (event === null) {
+                return null;
+            }
             if (this.retired.contains(event.key)) {
-                if (event.detached) {this.retired.remove(event.key);}
+                if (event.detached) {
+                    this.retired.remove(event.key);
+                }
                 continue;
             }
             const path = this.relative(event.key);
@@ -135,12 +180,15 @@ class Tree {
             }
             let name = event.name === "" ? path : child(path, event.name);
             let rename = event.rename;
-            if (event.lost) {this.detach(fd, path);}
-            else if (event.subtree && this.directory(path) && (this.recursive || (!linux() && path === ""))) {
+            if (event.lost) {
+                this.detach(fd, path);
+            } else if (event.subtree && this.directory(path) && (this.recursive || (!linux() && path === ""))) {
                 const changed = this.scan(fd, path);
                 if (!linux()) {
                     rename = true;
-                    if (changed !== null && changed !== "") {name = changed;}
+                    if (changed !== null && changed !== "") {
+                        name = changed;
+                    }
                 }
             }
             return { kind: rename ? "rename" : "change", name: name === "" ? this.basename : name };
@@ -171,4 +219,6 @@ export function watchOpen(path: string, name: string, recursive: boolean): Watch
     return new Watch(adopt(move(file)), move(tree));
 }
 
-export function watchNext(source: Watch): WatchRecord | null { return source.poll(); }
+export function watchNext(source: Watch): WatchRecord | null {
+    return source.poll();
+}

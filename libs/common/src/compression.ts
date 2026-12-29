@@ -13,10 +13,18 @@ export class Zstd {}
 export type Format = Gzip | Deflate | Raw | Brotli | Zstd;
 
 function method(format: Format, decompress: boolean): string {
-    if (is<Gzip>(format)) {return decompress ? "gunzip" : "gzip";}
-    if (is<Deflate>(format)) {return decompress ? "inflate" : "deflate";}
-    if (is<Raw>(format)) {return decompress ? "inflateRaw" : "deflateRaw";}
-    if (is<Brotli>(format)) {return decompress ? "brotliDecompress" : "brotliCompress";}
+    if (is<Gzip>(format)) {
+        return decompress ? "gunzip" : "gzip";
+    }
+    if (is<Deflate>(format)) {
+        return decompress ? "inflate" : "deflate";
+    }
+    if (is<Raw>(format)) {
+        return decompress ? "inflateRaw" : "deflateRaw";
+    }
+    if (is<Brotli>(format)) {
+        return decompress ? "brotliDecompress" : "brotliCompress";
+    }
     return decompress ? "zstdDecompress" : "zstdCompress";
 }
 

@@ -13,10 +13,35 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import { Inputs, partSlots, resultOf } from "../../../src/core/bodies/inputs.js";
-import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../../../src/core/operations/build.js";
+import {
+    ArrayBuild,
+    ArrayFill,
+    Begin,
+    Capture,
+    ClosureBuild,
+    Complete,
+    InterfaceBuild,
+    Join,
+    Widen,
+} from "../../../src/core/operations/build.js";
 import { Call, ValueTarget } from "../../../src/core/operations/call.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
-import { Advance, Await, Background, BreakExit, Choose, Element, Finalizer, Leave, Loop, Protect, ReturnExit, Scope, Start, Yield } from "../../../src/core/operations/control.js";
+import {
+    Advance,
+    Await,
+    Background,
+    BreakExit,
+    Choose,
+    Element,
+    Finalizer,
+    Leave,
+    Loop,
+    Protect,
+    ReturnExit,
+    Scope,
+    Start,
+    Yield,
+} from "../../../src/core/operations/control.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../../src/core/operations/parts.js";
 import { Split } from "../../../src/core/operations/split.js";
@@ -34,11 +59,37 @@ import { type borrow, is, move, type mut, type uint32 } from "../../../src/platf
 import { Operands } from "../../../src/program/rows/operands.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
-import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtWordInit, builtErrorText, builtLoad, builtStore, builtCompareExchange,
-    builtCount, builtAdd, builtInsert, builtPop, builtRemove, builtExchange, builtClear, builtReserve, builtResize, builtPart,
-    builtPartToChange, builtReplaceValue } from "../../../src/types/builtins/operations.js";
+import {
+    type BuiltIn,
+    builtCharCode,
+    builtCode8,
+    builtCode16,
+    builtWordInit,
+    builtErrorText,
+    builtLoad,
+    builtStore,
+    builtCompareExchange,
+    builtCount,
+    builtAdd,
+    builtInsert,
+    builtPop,
+    builtRemove,
+    builtExchange,
+    builtClear,
+    builtReserve,
+    builtResize,
+    builtPart,
+    builtPartToChange,
+    builtReplaceValue,
+} from "../../../src/types/builtins/operations.js";
 import { convertingTo, modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
-import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import {
+    mutablePassing,
+    ownedPassing,
+    type PassingMode,
+    readPassing,
+    type TypeRow,
+} from "../../../src/types/rows/type-rows.js";
 
 // Each operation is independent. Its local slot and place numbers name the same four test operands.
 const left = new Id<Slot>(0);
@@ -60,20 +111,28 @@ function operands(): BodyRows {
 function matches(rows: BodyRows, form: Operation, count: uint32, gives: boolean): boolean {
     let inputs = new Inputs();
     inputs.read(rows, form);
-    if (inputs.count() !== count) {return false;}
-    if (count > 0 && !inputs.at(0).slot.same(left)) {return false;}
-    if (count > 1 && !inputs.at(1).slot.same(right)) {return false;}
+    if (inputs.count() !== count) {
+        return false;
+    }
+    if (count > 0 && !inputs.at(0).slot.same(left)) {
+        return false;
+    }
+    if (count > 1 && !inputs.at(1).slot.same(right)) {
+        return false;
+    }
     const output = resultOf(form);
     return output === null ? !gives : gives && output.same(result);
 }
 
 function transfers(rows: BodyRows): boolean {
-    return matches(rows, new Move(result, a), 1, true)
-        && matches(rows, new Copy(result, a), 1, true)
-        && matches(rows, new Borrow(result, a, readPassing, type), 1, true)
-        && matches(rows, new Write(b, left, null), 1, false)
-        && matches(rows, new Pin(result, a), 1, true)
-        && matches(rows, new Unpin(left), 1, false);
+    return (
+        matches(rows, new Move(result, a), 1, true) &&
+        matches(rows, new Copy(result, a), 1, true) &&
+        matches(rows, new Borrow(result, a, readPassing, type), 1, true) &&
+        matches(rows, new Write(b, left, null), 1, false) &&
+        matches(rows, new Pin(result, a), 1, true) &&
+        matches(rows, new Unpin(left), 1, false)
+    );
 }
 
 function computations(rows: mut<BodyRows>): boolean {
@@ -81,13 +140,15 @@ function computations(rows: mut<BodyRows>): boolean {
     const negate = new NumericOperation(opNegate, domainInt32, modeWrapping);
     const convert = convertingTo(domainInt32, domainInt64);
     const arms = rows.pool.single(type);
-    return matches(rows, new Arithmetic(result, add, a, b, false), 2, true)
-        && matches(rows, new Unary(result, negate, a), 1, true)
-        && matches(rows, new Compare(result, relationLess, domainInt32, a, b), 2, true)
-        && matches(rows, new Not(result, a), 1, true)
-        && matches(rows, new Convert(result, convert, a, false), 1, true)
-        && matches(rows, new Bound(a, b, below, true, false), 2, false)
-        && matches(rows, new Test(result, a, arms, null, other), 1, true);
+    return (
+        matches(rows, new Arithmetic(result, add, a, b, false), 2, true) &&
+        matches(rows, new Unary(result, negate, a), 1, true) &&
+        matches(rows, new Compare(result, relationLess, domainInt32, a, b), 2, true) &&
+        matches(rows, new Not(result, a), 1, true) &&
+        matches(rows, new Convert(result, convert, a, false), 1, true) &&
+        matches(rows, new Bound(a, b, below, true, false), 2, false) &&
+        matches(rows, new Test(result, a, arms, null, other), 1, true)
+    );
 }
 
 function builds(rows: mut<BodyRows>): boolean {
@@ -98,27 +159,42 @@ function builds(rows: mut<BodyRows>): boolean {
     const captures = rows.pool.single(capture);
     const closure = new ClosureBuild(result, new Id<ClosureKey>(0), captures, false);
     const delivery = new InterfaceBuild(result, new Id<DeliveryKey>(0), left, ownedPassing);
-    return matches(rows, new Begin(result, type), 0, true)
-        && matches(rows, new Complete(left), 1, false)
-        && matches(rows, new ArrayBuild(result, type, values), 1, true)
-        && matches(rows, new ArrayFill(result, type), 0, true)
-        && matches(rows, closure, 1, true) && matches(rows, delivery, 1, true)
-        && matches(rows, new Widen(result, type, other, left), 1, true)
-        && matches(rows, new Join(result, values), 1, true);
+    return (
+        matches(rows, new Begin(result, type), 0, true) &&
+        matches(rows, new Complete(left), 1, false) &&
+        matches(rows, new ArrayBuild(result, type, values), 1, true) &&
+        matches(rows, new ArrayFill(result, type), 0, true) &&
+        matches(rows, closure, 1, true) &&
+        matches(rows, delivery, 1, true) &&
+        matches(rows, new Widen(result, type, other, left), 1, true) &&
+        matches(rows, new Join(result, values), 1, true)
+    );
 }
 
 function parts(rows: mut<BodyRows>): boolean {
     const split = new Split(result, second, left, b, true);
     const pair = partSlots(rows, split);
-    if (pair.count() !== 2 || !pair.at(0).same(result) || !pair.at(1).same(second)) {return false;}
+    if (pair.count() !== 2 || !pair.at(0).same(result) || !pair.at(1).same(second)) {
+        return false;
+    }
     const fields = rows.pool.single(result);
     const item = rows.elements.add(new NamedElement(1, result));
     const named = rows.pool.single(item);
     const list = new UnpackList(left, right, 2, named, new OtherElements(second, null));
     const outputs = partSlots(rows, list);
-    if (outputs.count() !== 3 || !outputs.at(0).same(right) || !outputs.at(1).same(result) || !outputs.at(2).same(second)) {return false;}
-    return matches(rows, new Unpack(left, fields), 1, false) && matches(rows, list, 1, false)
-        && matches(rows, split, 2, false);
+    if (
+        outputs.count() !== 3 ||
+        !outputs.at(0).same(right) ||
+        !outputs.at(1).same(result) ||
+        !outputs.at(2).same(second)
+    ) {
+        return false;
+    }
+    return (
+        matches(rows, new Unpack(left, fields), 1, false) &&
+        matches(rows, list, 1, false) &&
+        matches(rows, split, 2, false)
+    );
 }
 
 function control(rows: mut<BodyRows>): boolean {
@@ -128,17 +204,20 @@ function control(rows: mut<BodyRows>): boolean {
     const args = rows.pool.single(input);
     const chosen = new ValueTarget(left, null, true);
     const call = new Call(result, chosen, args);
-    return chosen.exclusive && matches(rows, call, 2, true)
-        && matches(rows, new Scope(new Id<ScopeMark>(1), body), 0, false)
-        && matches(rows, new Choose(a, body, body), 1, false)
-        && matches(rows, new Loop(loop, body, body), 0, false)
-        && matches(rows, new Protect(body, null, new Finalizer(second, body)), 0, false)
-        && matches(rows, new Leave(new BreakExit(loop)), 0, false)
-        && matches(rows, new Start(), 0, false)
-        && matches(rows, new Background(left), 1, false)
-        && matches(rows, new Await(result, left), 1, true)
-        && matches(rows, new Yield(left), 1, false)
-        && matches(rows, new Advance(left, new Element(result), body), 1, true);
+    return (
+        chosen.exclusive &&
+        matches(rows, call, 2, true) &&
+        matches(rows, new Scope(new Id<ScopeMark>(1), body), 0, false) &&
+        matches(rows, new Choose(a, body, body), 1, false) &&
+        matches(rows, new Loop(loop, body, body), 0, false) &&
+        matches(rows, new Protect(body, null, new Finalizer(second, body)), 0, false) &&
+        matches(rows, new Leave(new BreakExit(loop)), 0, false) &&
+        matches(rows, new Start(), 0, false) &&
+        matches(rows, new Background(left), 1, false) &&
+        matches(rows, new Await(result, left), 1, true) &&
+        matches(rows, new Yield(left), 1, false) &&
+        matches(rows, new Advance(left, new Element(result), body), 1, true)
+    );
 }
 
 export function operationForms(): boolean {
@@ -157,65 +236,93 @@ export function pathInputs(): boolean {
     const nested = rows.places.add(new Place(left, steps, type));
     const global = rows.places.add(new Place(new Id<ModuleConstantKey>(2), steps, type));
     const hold = new Pin(result, nested);
-    if (!matches(rows, hold, 2, true)) {return false;}
+    if (!matches(rows, hold, 2, true)) {
+        return false;
+    }
     let inputs = new Inputs();
     inputs.read(rows, new Write(nested, second, null));
-    if (inputs.count() !== 3 || !inputs.at(0).slot.same(left) || !inputs.at(1).slot.same(right)) {return false;}
-    if (!inputs.at(2).taken || !inputs.at(2).slot.same(second)) {return false;}
+    if (inputs.count() !== 3 || !inputs.at(0).slot.same(left) || !inputs.at(1).slot.same(right)) {
+        return false;
+    }
+    if (!inputs.at(2).taken || !inputs.at(2).slot.same(second)) {
+        return false;
+    }
     let values = new Operands();
     values.read(rows, new Pin(result, global));
-    if (values.globals.count() !== 1 || values.globals.at(0).position !== 2) {return false;}
+    if (values.globals.count() !== 1 || values.globals.at(0).position !== 2) {
+        return false;
+    }
     return values.values.count() === 1 && values.values.at(0).same(at);
 }
 
 function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | null, z: PassingMode | null): boolean {
     let rows = new BodyRows();
     let ids = new IdList<Taken>();
-    if (x !== null) {ids.append(rows.taken.add(left));}
-    if (y !== null) {ids.append(rows.taken.add(right));}
-    if (z !== null) {ids.append(rows.taken.add(second));}
+    if (x !== null) {
+        ids.append(rows.taken.add(left));
+    }
+    if (y !== null) {
+        ids.append(rows.taken.add(right));
+    }
+    if (z !== null) {
+        ids.append(rows.taken.add(second));
+    }
     const args = rows.pool.run(ids);
     let typed = new ResourceCall(operation, type, 0, args.count, null);
-    if (operation.same(builtLoad) || operation.same(builtStore)) {typed.orders = new OrderChoice(relaxed, null);}
-    if (operation.same(builtCompareExchange)) {typed.orders = new OrderChoice(relaxed, relaxed);}
+    if (operation.same(builtLoad) || operation.same(builtStore)) {
+        typed.orders = new OrderChoice(relaxed, null);
+    }
+    if (operation.same(builtCompareExchange)) {
+        typed.orders = new OrderChoice(relaxed, relaxed);
+    }
     const target = resourceTarget(typed, null);
     const call = new Call(null, target, args);
     let inputs = new Inputs();
     inputs.read(rows, call);
-    if (inputs.count() !== args.count) {return false;}
+    if (inputs.count() !== args.count) {
+        return false;
+    }
     const modes = operation.inputs;
-    return (x === null || modes.at(0).same(x)) && (y === null || modes.at(1).same(y)) && (z === null || modes.at(2).same(z));
+    return (
+        (x === null || modes.at(0).same(x)) &&
+        (y === null || modes.at(1).same(y)) &&
+        (z === null || modes.at(2).same(z))
+    );
 }
 
 // The input modes are from the written call table, including every optional arity.
 function group1(): boolean {
-    return builtin(builtWordInit, ownedPassing, null, null)
-        && builtin(builtErrorText, readPassing, null, null)
-        && builtin(builtLoad, readPassing, null, null)
-        && builtin(builtStore, readPassing, ownedPassing, null)
-        && builtin(builtCompareExchange, readPassing, ownedPassing, ownedPassing)
-        && builtin(builtCount, readPassing, null, null)
-        && builtin(builtAdd, mutablePassing, ownedPassing, null)
-        && builtin(builtInsert, mutablePassing, ownedPassing, ownedPassing)
-        && builtin(builtPop, mutablePassing, null, null)
-        && builtin(builtRemove, mutablePassing, ownedPassing, null)
-        && builtin(builtExchange, mutablePassing, ownedPassing, ownedPassing)
-        && builtin(builtClear, mutablePassing, null, null)
-        && builtin(builtReserve, mutablePassing, ownedPassing, null)
-        && builtin(builtResize, mutablePassing, ownedPassing, readPassing)
-        && builtin(builtPart, readPassing, null, null)
-        && builtin(builtPart, readPassing, ownedPassing, null)
-        && builtin(builtPart, readPassing, ownedPassing, ownedPassing);
+    return (
+        builtin(builtWordInit, ownedPassing, null, null) &&
+        builtin(builtErrorText, readPassing, null, null) &&
+        builtin(builtLoad, readPassing, null, null) &&
+        builtin(builtStore, readPassing, ownedPassing, null) &&
+        builtin(builtCompareExchange, readPassing, ownedPassing, ownedPassing) &&
+        builtin(builtCount, readPassing, null, null) &&
+        builtin(builtAdd, mutablePassing, ownedPassing, null) &&
+        builtin(builtInsert, mutablePassing, ownedPassing, ownedPassing) &&
+        builtin(builtPop, mutablePassing, null, null) &&
+        builtin(builtRemove, mutablePassing, ownedPassing, null) &&
+        builtin(builtExchange, mutablePassing, ownedPassing, ownedPassing) &&
+        builtin(builtClear, mutablePassing, null, null) &&
+        builtin(builtReserve, mutablePassing, ownedPassing, null) &&
+        builtin(builtResize, mutablePassing, ownedPassing, readPassing) &&
+        builtin(builtPart, readPassing, null, null) &&
+        builtin(builtPart, readPassing, ownedPassing, null) &&
+        builtin(builtPart, readPassing, ownedPassing, ownedPassing)
+    );
 }
 
 function group2(): boolean {
-    return builtin(builtPartToChange, mutablePassing, null, null)
-        && builtin(builtPartToChange, mutablePassing, ownedPassing, null)
-        && builtin(builtPartToChange, mutablePassing, ownedPassing, ownedPassing)
-        && builtin(builtReplaceValue, mutablePassing, ownedPassing, null)
-        && builtin(builtCharCode, readPassing, null, null)
-        && builtin(builtCode8, readPassing, null, null)
-        && builtin(builtCode16, readPassing, null, null);
+    return (
+        builtin(builtPartToChange, mutablePassing, null, null) &&
+        builtin(builtPartToChange, mutablePassing, ownedPassing, null) &&
+        builtin(builtPartToChange, mutablePassing, ownedPassing, ownedPassing) &&
+        builtin(builtReplaceValue, mutablePassing, ownedPassing, null) &&
+        builtin(builtCharCode, readPassing, null, null) &&
+        builtin(builtCode8, readPassing, null, null) &&
+        builtin(builtCode16, readPassing, null, null)
+    );
 }
 
 export function builtInForms(): boolean {
@@ -228,13 +335,19 @@ export function bodyReaders(): boolean {
     const blocks = new Outline(body);
     const order = written(body, body.root);
     const makers = new Fillers(body);
-    if (order.count() !== 14 || !makers.original(new Id<Slot>(0))) {return false;}
+    if (order.count() !== 14 || !makers.original(new Id<Slot>(0))) {
+        return false;
+    }
     let operands = new Operands();
     for (let i: uint32 = 0; i < order.count(); i += 1) {
         const id = order.at(i);
-        if (id.position !== i || !blocks.operation(body, blocks.spot(id)).same(id)) {return false;}
+        if (id.position !== i || !blocks.operation(body, blocks.spot(id)).same(id)) {
+            return false;
+        }
         operands.read(body, body.row(id).operation);
-        if (operands.values.count() !== 0 || operands.globals.count() !== 0) {return false;}
+        if (operands.values.count() !== 0 || operands.globals.count() !== 0) {
+            return false;
+        }
     }
     const ticket = wholeSlot(body, new Id<Place>(0));
     const maker = makers.source(new Id<Slot>(4));
@@ -248,15 +361,23 @@ export function exactUses(): boolean {
         const id = new Id<OperationRow>(i);
         const uses = orderedUses(code.body, id);
         const expected = code.uses(id);
-        if (rowCount(uses) !== expected.count) {return false;}
+        if (rowCount(uses) !== expected.count) {
+            return false;
+        }
         for (let j: uint32 = 0; j < expected.count; j += 1) {
             const actual = rowAt(uses, j);
             const known = code.use(code.at(expected, j));
-            if (!actual.action.same(known.action) || !actual.access.same(known.access)) {return false;}
+            if (!actual.action.same(known.action) || !actual.access.same(known.access)) {
+                return false;
+            }
         }
     }
-    if (code.actionCount() !== 2 || code.blockCount() !== 12 || code.useCount() !== 6) {return false;}
-    if (code.startCount() !== code.facts.starts.count() || code.frameRowCount() !== 1) {return false;}
+    if (code.actionCount() !== 2 || code.blockCount() !== 12 || code.useCount() !== 6) {
+        return false;
+    }
+    if (code.startCount() !== code.facts.starts.count() || code.frameRowCount() !== 1) {
+        return false;
+    }
     const end = orderedActionUses(code.body, code.facts, new Id<Action>(0));
     return rowCount(end) === 1 && rowAt(end, 0).action.same(useEnd);
 }
@@ -265,7 +386,9 @@ export function indexedUses(): boolean {
     let rows = operands();
     const at = new Id<Constant>(3);
     const mark = new Id<ScopeMark>(0);
-    for (let i: uint32 = 0; i < 4; i += 1) {rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, mark));}
+    for (let i: uint32 = 0; i < 4; i += 1) {
+        rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, mark));
+    }
     let path = new IdList<Step>();
     path.append(rows.steps.add(new ElementStep(right, type, null)));
     path.append(rows.steps.add(new ElementStep(at, type, null)));
@@ -275,20 +398,35 @@ export function indexedUses(): boolean {
     const write = rows.operations.add(new OperationRow(origin, new Write(nested, second, null)));
     const arg = rows.taken.add(second);
     const args = rows.pool.single(arg);
-    const call = rows.operations.add(new OperationRow(origin, new Call(result, new ValueTarget(left, null, false), args)));
+    const call = rows.operations.add(
+        new OperationRow(origin, new Call(result, new ValueTarget(left, null, false), args)),
+    );
     const empty = new Run<Slot>(0, 0);
     const body = new Body(move(rows), empty, empty, null, new Block(0, 0));
     const store = orderedUses(body, write);
-    if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) {return false;}
+    if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) {
+        return false;
+    }
     const key = rowAt(store, 0).subject;
     const index = rowAt(store, 1).subject;
-    if (!is<Id<Slot>>(key) || !key.same(right) || !is<Id<Constant>>(index) || !index.same(at)) {return false;}
+    if (!is<Id<Slot>>(key) || !key.same(right) || !is<Id<Constant>>(index) || !index.same(at)) {
+        return false;
+    }
     const put = rowAt(store, 3).subject;
-    if (!rowAt(store, 2).action.same(useTake) || !rowAt(store, 3).action.same(usePut)) {return false;}
-    if (!is<Id<Place>>(put) || !put.same(nested)) {return false;}
+    if (!rowAt(store, 2).action.same(useTake) || !rowAt(store, 3).action.same(usePut)) {
+        return false;
+    }
+    if (!is<Id<Place>>(put) || !put.same(nested)) {
+        return false;
+    }
     const invoke = orderedUses(body, call);
-    return rowCount(invoke) === 3 && rowAt(invoke, 0).action.same(useRead) && rowAt(invoke, 1).action.same(useTake)
-        && is<Callee>(rowAt(invoke, 1).recipient) && rowAt(invoke, 2).action.same(usePut);
+    return (
+        rowCount(invoke) === 3 &&
+        rowAt(invoke, 0).action.same(useRead) &&
+        rowAt(invoke, 1).action.same(useTake) &&
+        is<Callee>(rowAt(invoke, 1).recipient) &&
+        rowAt(invoke, 2).action.same(usePut)
+    );
 }
 
 export function returnUses(): boolean {
@@ -301,9 +439,16 @@ export function returnUses(): boolean {
     const empty = new Run<Slot>(0, 0);
     const body = new Body(move(rows), empty, empty, new Result(type, ownedPassing), new Block(0, 0));
     const returned = orderedUses(body, value);
-    if (rowCount(returned) !== 1 || rowCount(orderedUses(body, nothing)) !== 0) {return false;}
+    if (rowCount(returned) !== 1 || rowCount(orderedUses(body, nothing)) !== 0) {
+        return false;
+    }
     const use = rowAt(returned, 0);
     const subject = use.subject;
-    return is<Id<Slot>>(subject) && subject.same(slot) && use.action.same(useTake)
-        && is<None>(use.recipient) && use.access.owned();
+    return (
+        is<Id<Slot>>(subject) &&
+        subject.same(slot) &&
+        use.action.same(useTake) &&
+        is<None>(use.recipient) &&
+        use.access.owned()
+    );
 }

@@ -45,8 +45,16 @@ export class OutputNames {
     private hosts: List<string>;
     private constants: List<string | null>;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>,
-        report: InstanceId | null, executor: ExecutorPlan | null, idle: InstanceId | null) {
+    constructor(
+        program: Program,
+        order: OutputOrder,
+        layout: Layout,
+        functions: owned<FunctionLinks>,
+        entries: List<Entry>,
+        report: InstanceId | null,
+        executor: ExecutorPlan | null,
+        idle: InstanceId | null,
+    ) {
         this.report = report;
         this.idle = idle;
         this.executor = executor;
@@ -54,7 +62,9 @@ export class OutputNames {
         this.constants = createList<string | null>();
         let names = new TakenNames();
         // In every module of Mojo `main` is the start of a program, and it cannot raise an error of our type.
-        for (let position: uint32 = 0; position < program.modules(); position += 1) {names.take(position, "main");}
+        for (let position: uint32 = 0; position < program.modules(); position += 1) {
+            names.take(position, "main");
+        }
         if (program.main === null) {
             for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
                 const id = rowAt(entries, i).instance;
@@ -67,14 +77,21 @@ export class OutputNames {
         this.modules = new OutputModules(program, order, structs);
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             const row: borrow<Instance> = program.instance(new Id<InstanceKey>(position));
-            const own = order.selection.index.body(position) && constructors.type(new Id<InstanceKey>(position)) === null;
-            if (program.main === null && order.selection.index.entry(new Id<InstanceKey>(position))) {appendRow<string | null>(this.instances, publicName(program, row));}
-            else {appendRow<string | null>(this.instances, own ? names.free(row.module.position, row.name) : null);}
+            const own =
+                order.selection.index.body(position) && constructors.type(new Id<InstanceKey>(position)) === null;
+            if (program.main === null && order.selection.index.entry(new Id<InstanceKey>(position))) {
+                appendRow<string | null>(this.instances, publicName(program, row));
+            } else {
+                appendRow<string | null>(this.instances, own ? names.free(row.module.position, row.name) : null);
+            }
         }
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const row = program.constant(new Id<ModuleConstantKey>(position));
             const wanted = constantName(program, row);
-            appendRow<string | null>(this.constants, order.constants.at(position) === 0 ? null : names.free(row.module.position, wanted));
+            appendRow<string | null>(
+                this.constants,
+                order.constants.at(position) === 0 ? null : names.free(row.module.position, wanted),
+            );
         }
         this.closures = new ClosureNames(program, order, layout.bodies, names);
         this.callables = new Callables(program, order, layout.bodies);
@@ -92,7 +109,9 @@ export class OutputNames {
         }
         const driving = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run));
         const driver = driving && layout.executor.previous() ? entryDriver(program, names, functions.mixed) : null;
-        if (driver !== null && driver.waiting) {functions.reserveEntry();}
+        if (driver !== null && driver.waiting) {
+            functions.reserveEntry();
+        }
         this.driver = driver;
         this.functions = move(functions);
         this.structs = move(structs);
@@ -107,10 +126,18 @@ export class OutputNames {
     }
 
     // Whether the program can call it. The hook of a type whose values are never made is none of these.
-    reached(id: InstanceId): boolean { return rowAt(this.instances, id.position) !== null; }
-    instance(id: InstanceId): string { return known(rowAt(this.instances, id.position)); }
-    host(index: uint32): string { return rowAt(this.hosts, index); }
-    constant(id: ModuleConstantId): string { return known(rowAt(this.constants, id.position)); }
+    reached(id: InstanceId): boolean {
+        return rowAt(this.instances, id.position) !== null;
+    }
+    instance(id: InstanceId): string {
+        return known(rowAt(this.instances, id.position));
+    }
+    host(index: uint32): string {
+        return rowAt(this.hosts, index);
+    }
+    constant(id: ModuleConstantId): string {
+        return known(rowAt(this.constants, id.position));
+    }
 }
 
 function publicName(program: Program, row: Instance): string {
@@ -120,11 +147,15 @@ function publicName(program: Program, row: Instance): string {
 // `Math.PI` is `Math_PI`.
 function constantName(program: Program, row: ModuleConstant): string {
     const owner = row.owner;
-    if (owner === null) {return row.name;}
+    if (owner === null) {
+        return row.name;
+    }
     return concat(concat(program.name(owner), "_"), row.name);
 }
 
 function known(name: string | null): string {
-    if (name === null) {throw new Error("A reference to something that was not found before");}
+    if (name === null) {
+        throw new Error("A reference to something that was not found before");
+    }
     return name;
 }

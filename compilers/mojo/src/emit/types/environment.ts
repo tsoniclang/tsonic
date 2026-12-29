@@ -24,24 +24,29 @@ import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
 import { changesLoans, contentType, loopParameter, origin, pointerTo, readsLoans, storeType } from "./typing.js";
 
-
 export const objectName = "object";
 const provedName = "release_known";
 
 // The same capture position names a field at construction, on access and at release.
-export function captureName(position: uint32): string { return concat("capture_", decimal(position)); }
+export function captureName(position: uint32): string {
+    return concat("capture_", decimal(position));
+}
 
 export function captureSlot(program: Program, id: ClosureId, position: uint32): Slot {
     const body: borrow<Body> = program.closure(id).code.body;
     return body.slot(body.at<Slot>(body.captures, position));
 }
 
-export function captureCount(program: Program, id: ClosureId): uint32 { return program.closure(id).code.body.captures.count; }
+export function captureCount(program: Program, id: ClosureId): uint32 {
+    return program.closure(id).code.body.captures.count;
+}
 
 // The loan just names a place and the direct call needs no environment from it.
 export function nameOnly(source: Source, target: ValueTarget): boolean {
     const value = target.callee;
-    if (!is<Id<Slot>>(value) || source.named(value) === null) {return false;}
+    if (!is<Id<Slot>>(value) || source.named(value) === null) {
+        return false;
+    }
     const body = target.known;
     return is<Id<InstanceKey>>(body) || (is<Id<ClosureKey>>(body) && captureCount(source.program, body) === 0);
 }
@@ -50,8 +55,12 @@ export function nameOnly(source: Source, target: ValueTarget): boolean {
 export function lends(link: Link, id: ClosureId, change: boolean): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (!slot.content.owned() && slot.content.mutable() === change) {return true;}
-        if (change ? changesLoans(link, slot.type) : readsLoans(link, slot.type)) {return true;}
+        if (!slot.content.owned() && slot.content.mutable() === change) {
+            return true;
+        }
+        if (change ? changesLoans(link, slot.type) : readsLoans(link, slot.type)) {
+            return true;
+        }
     }
     return false;
 }
@@ -76,7 +85,9 @@ export function environmentType(link: mut<Link>, id: ClosureId): Id<Type> {
 export function endsPlanned(link: Link, id: ClosureId): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (slot.content.owned() && link.layout.releasing.has(slot.type)) {return true;}
+        if (slot.content.owned() && link.layout.releasing.has(slot.type)) {
+            return true;
+        }
     }
     return false;
 }
@@ -84,7 +95,9 @@ export function endsPlanned(link: Link, id: ClosureId): boolean {
 export function endsLooped(link: Link, id: ClosureId): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (slot.content.owned() && link.layout.releasing.has(slot.type) && link.layout.releaseLooped(slot.type)) {return true;}
+        if (slot.content.owned() && link.layout.releasing.has(slot.type) && link.layout.releaseLooped(slot.type)) {
+            return true;
+        }
     }
     return false;
 }
@@ -92,24 +105,38 @@ export function endsLooped(link: Link, id: ClosureId): boolean {
 export function endsThrowing(link: Link, id: ClosureId): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (slot.content.owned() && link.layout.releasing.throws(slot.type)) {return true;}
+        if (slot.content.owned() && link.layout.releasing.throws(slot.type)) {
+            return true;
+        }
     }
     return false;
 }
 
 // The same end of a block in a dispatch branch and at a known release.
-export function endObject(link: mut<Link>, id: ClosureId, object: ExpressionId, loop: ExpressionId | null, proved: boolean): Statement {
+export function endObject(
+    link: mut<Link>,
+    id: ClosureId,
+    object: ExpressionId,
+    loop: ExpressionId | null,
+    proved: boolean,
+): Statement {
     const form = environmentType(link, id);
     const value = applied(link, runtimeTakeobject, form, object);
-    if (!endsPlanned(link, id)) {return new Evaluate(value, false);}
+    if (!endsPlanned(link, id)) {
+        return new Evaluate(value, false);
+    }
     const method = proved && endsThrowing(link, id) ? provedName : releaseName;
-    if (loop === null || !endsLooped(link, id)) {return new Evaluate(method0(link.tree, value, method), true);}
+    if (loop === null || !endsLooped(link, id)) {
+        return new Evaluate(method0(link.tree, value, method), true);
+    }
     return new Evaluate(method1(link.tree, value, method, loop), true);
 }
 
 export function endKnown(link: mut<Link>, end: FunctionEnd, value: ExpressionId, loop: ExpressionId | null): Statement {
     const id = end.closure;
-    if (id === null || !link.layout.environments.block(id)) {return new Evaluate(value, false);}
+    if (id === null || !link.layout.environments.block(id)) {
+        return new Evaluate(value, false);
+    }
     const object = member(link.tree, value, objectName);
     return endObject(link, id, object, loop, true);
 }
@@ -121,10 +148,14 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
     const loop = endsLooped(link, id) ? loopParameter(link, inputs) : null;
     for (let position = captureCount(link.program, id); position > 0; position -= 1) {
         const slot: Slot = captureSlot(link.program, id, position - 1);
-        if (!slot.content.owned() || !link.layout.releasing.has(slot.type)) {continue;}
+        if (!slot.content.owned() || !link.layout.releasing.has(slot.type)) {
+            continue;
+        }
         const name = captureName(position - 1);
-        const known = proved && link.layout.releasing.throws(slot.type)
-            ? link.layout.environments.captured(link.program, link.layout.bodies, id, position - 1) : null;
+        const known =
+            proved && link.layout.releasing.throws(slot.type)
+                ? link.layout.environments.captured(link.program, link.layout.bodies, id, position - 1)
+                : null;
         if (link.layout.environments.once(id)) {
             const self = link.tree.expressions.add(receiver);
             const field = member(link.tree, self, name);
@@ -136,8 +167,9 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
             const guard = new If(present, link.tree.block(inside), null);
             const fails = known === null && link.layout.releasing.throws(slot.type);
             endings.add(link, guard, fails);
-        } else if (known === null) {endField(link, endings, name, slot.type, loop);}
-        else {
+        } else if (known === null) {
+            endField(link, endings, name, slot.type, loop);
+        } else {
             const self = link.tree.expressions.add(receiver);
             const place = member(link.tree, self, name);
             const statement = endKnown(link, known, place, loop);
@@ -148,7 +180,12 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
     const body = link.tree.block(statements);
     const error = !proved && endsThrowing(link, id) ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
-    return new Method(proved ? provedName : releaseName, conventionEnd, null, new Routine(parameters, new Outcome(null, error), body, false, null));
+    return new Method(
+        proved ? provedName : releaseName,
+        conventionEnd,
+        null,
+        new Routine(parameters, new Outcome(null, error), body, false, null),
+    );
 }
 
 // The struct with a field for each capture.
@@ -174,7 +211,13 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
             methods.append(link.tree.methods.add(known));
         }
     }
-    const form = new StructForm(lends(link, id, false), lends(link, id, true), copyNever, planned ? new StructEnd(null, null) : null, null);
+    const form = new StructForm(
+        lends(link, id, false),
+        lends(link, id, true),
+        copyNever,
+        planned ? new StructEnd(null, null) : null,
+        null,
+    );
     const fields = link.tree.fields.run(rows);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, fields, functions, null));

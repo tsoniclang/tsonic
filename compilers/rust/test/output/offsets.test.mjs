@@ -13,7 +13,9 @@ export function size(s: string, t: string): uint32 {
     return 0;
 }`);
         assert.equal(diagnostic, null);
-        runClient(project, `
+        runClient(
+            project,
+            `
 use tsonic_runtime::Text;
 fn main() {
     let size = |a: &str, b: &str| library::size(&Text::from(a), &Text::from(b));
@@ -21,7 +23,8 @@ fn main() {
     assert_eq!(size("empty", "}").unwrap(), 0);
     assert!(size("}π{", "}π{").is_err());
     ${other === "s" ? 'assert_eq!(size("{π}", "}").unwrap(), 3);' : 'assert!(size("{π}", "}").is_err());'}
-}`);
+}`,
+        );
     }
 });
 
@@ -36,7 +39,17 @@ test("the constant needle alone becomes a character, including an astral scalar"
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    for (const operation of ["contains", "starts_with", "ends_with", "find", "find_last", "find_from", "after", "split", "replace_all"]) {
+    for (const operation of [
+        "contains",
+        "starts_with",
+        "ends_with",
+        "find",
+        "find_last",
+        "find_from",
+        "after",
+        "split",
+        "replace_all",
+    ]) {
         const method = ["contains", "starts_with", "ends_with"].includes(operation);
         const call = code.split("\n").find(line => line.includes((method ? "." : "::") + operation + "("));
         assert.ok(call?.includes("'\\u{1f600}'"), operation + " " + call);
@@ -66,7 +79,9 @@ test("a named loan stays a text and character literals use Unicode escapes", () 
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.doesNotMatch(code, /'\\u\{3bb\}'/);
-    for (const escape of ["27", "1f600"]) {assert.ok(code.includes("'\\u{" + escape + "}'"), escape);}
+    for (const escape of ["27", "1f600"]) {
+        assert.ok(code.includes("'\\u{" + escape + "}'"), escape);
+    }
 });
 
 test("a presence-only search keeps one contains at the original operation", () => {
@@ -142,7 +157,8 @@ test("an immediate empty test uses the checked byte extent and an escaping slice
 });
 
 test("UTF-8 offsets keep scalar boundaries and reject positions from unequal text", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(
+        `
 function boundaries(s: string): boolean {
     const b = s.at8(5);
     const end = s.at8(6);
@@ -156,7 +172,9 @@ export function main(): void {
     if (!boundaries(s)) throw new Error("boundary");
     try { s.offset8("other".end); } catch (error) { return; }
     throw new Error("foreign position");
-}`, true);
+}`,
+        true,
+    );
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /position::at8\(/);

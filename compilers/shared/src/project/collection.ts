@@ -27,8 +27,16 @@ export class Collection {
         this.selected = false;
     }
 
-    advance(this: mut<Collection>, input: mut<ProjectInput>, problems: mut<Problems>, last: boolean, reports: mut<Reports>): void {
-        if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) {return;}
+    advance(
+        this: mut<Collection>,
+        input: mut<ProjectInput>,
+        problems: mut<Problems>,
+        last: boolean,
+        reports: mut<Reports>,
+    ): void {
+        if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) {
+            return;
+        }
         if (input.settle()) {
             for (let position: uint32 = 0; position < rowCount(input.slashes); position += 1) {
                 const row = rowAt(input.slashes, position);
@@ -53,7 +61,9 @@ export class Collection {
         }
         this.ambients = rowCount(input.ambients);
         this.discovery.advance(this.admitted.catalog, this.admitted.paths, reports);
-        if (input.firstDescription === null || reports.stopped()) {return;}
+        if (input.firstDescription === null || reports.stopped()) {
+            return;
+        }
         for (let i: uint32 = 0; i < this.discovery.waitingCount(); i += 1) {
             if (!this.admitted.paths.row(this.discovery.waitingAt(i)).library) {
                 problems.invalid(InputIssue.late("path", null));
@@ -72,7 +82,9 @@ export class Collection {
         this.requests = new Requests();
     }
 
-    complete(): boolean { return this.discovery.waitingCount() === 0; }
+    complete(): boolean {
+        return this.discovery.waitingCount() === 0;
+    }
 
     open(this: mut<Collection>): List<WantedModule> {
         this.requests.collect(this.discovery);

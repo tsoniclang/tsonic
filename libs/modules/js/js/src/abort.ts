@@ -2,19 +2,11 @@ import { Atomic } from "common:atomic";
 import { Rc } from "common:rc";
 import { Clone } from "lang:capabilities";
 
-import {
-    nativeAbortListenerRemove,
-    nativeAbortSignalOnAbort,
-    nativeAbortSignalReason
-} from "./abort/host.js";
+import { nativeAbortListenerRemove, nativeAbortSignalOnAbort, nativeAbortSignalReason } from "./abort/host.js";
 // Owns AbortController, AbortSignal and their native platform bridge declarations.
 import { reportError } from "./subscriptions/report";
 import { EventSubscription, closedSubscriptionHandle, SubscriptionHandle } from "./subscriptions/handle";
-import {
-    NativeAbortController,
-    NativeAbortListener,
-    NativeAbortSignal
-} from "./abort/handles";
+import { NativeAbortController, NativeAbortListener, NativeAbortSignal } from "./abort/handles";
 
 function nativeAbortSignalTimeout(milliseconds: uint32): NativeAbortSignal {
     return NativeAbortSignal.timeout(float64(milliseconds));
@@ -76,7 +68,9 @@ export class AbortSignal implements Clone {
     }
 
     throwIfAborted(): void {
-        if (!this.aborted()) {return;}
+        if (!this.aborted()) {
+            return;
+        }
         const text = this.reason();
         if (text === null || text === "") {
             throw new Error("AbortError");
@@ -84,10 +78,7 @@ export class AbortSignal implements Clone {
         throw new Error("AbortError: " + text);
     }
 
-    onAbort(
-        this: mut<AbortSignal>,
-        listener: owned<() => void>
-    ): EventSubscription {
+    onAbort(this: mut<AbortSignal>, listener: owned<() => void>): EventSubscription {
         if (this.aborted()) {
             const closed = closedSubscriptionHandle();
             return new EventSubscription(closed);
@@ -95,14 +86,17 @@ export class AbortSignal implements Clone {
         const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         const fired = closed.clone();
         const callback = move(listener);
-        const token = nativeAbortSignalOnAbort(this.handle, move((): void => {
-            fired.value.store(true);
-            try {
-                callback();
-            } catch (error) {
-                reportError(move(error));
-            }
-        }));
+        const token = nativeAbortSignalOnAbort(
+            this.handle,
+            move((): void => {
+                fired.value.store(true);
+                try {
+                    callback();
+                } catch (error) {
+                    reportError(move(error));
+                }
+            }),
+        );
         const cleanup = move((): void => {
             nativeAbortListenerRemove(token);
         });

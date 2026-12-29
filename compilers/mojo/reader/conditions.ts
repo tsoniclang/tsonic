@@ -7,7 +7,9 @@ export class Stated implements Copy {
     // Null here means the explicit above-minimum predicate.
     readonly text: string | null;
     constructor(text: string | null) {
-        if (text !== null && text.trim().isEmpty) {throw new Error("Empty Mojo safety condition");}
+        if (text !== null && text.trim().isEmpty) {
+            throw new Error("Empty Mojo safety condition");
+        }
         this.text = text;
     }
 }
@@ -16,16 +18,24 @@ export type ConditionEvidence = Unknown | None | Required | Stated;
 // A Safety section is explicit evidence. Never publish generated text for a
 // missing statement. An unsafe operation still has an obligation without prose.
 export function evidence(proved: boolean, name: string, documentation: string): ConditionEvidence {
-    if (proved) {return new None();}
+    if (proved) {
+        return new None();
+    }
     let safety = false;
     for (const line of documentation.split("\n")) {
         const text = line.trim();
-        if (safety && !text.isEmpty) {return new Stated(documentation);}
+        if (safety && !text.isEmpty) {
+            return new Stated(documentation);
+        }
         if (text.startsWith("Safety:") || text.startsWith("Safety requirements:")) {
-            if (text !== "Safety:" && text !== "Safety requirements:") {return new Stated(documentation);}
+            if (text !== "Safety:" && text !== "Safety requirements:") {
+                return new Stated(documentation);
+            }
             safety = true;
         }
     }
-    if (safety || name.startsWith("unsafe_")) {return new Required();}
+    if (safety || name.startsWith("unsafe_")) {
+        return new Required();
+    }
     return new Unknown();
 }

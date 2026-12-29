@@ -4,13 +4,17 @@ import { cleaned, joined, staysInside } from "../settings/paths";
 
 export class CopiedFile {
     readonly from: string;
-    constructor(from: string) { this.from = from; }
+    constructor(from: string) {
+        this.from = from;
+    }
 }
 
 // A link to the folder with the native files of a package.
 export class LinkedFolder {
     readonly instance: string;
-    constructor(instance: string) { this.instance = instance; }
+    constructor(instance: string) {
+        this.instance = instance;
+    }
 }
 
 export type Contents = string | uint8[] | CopiedFile | LinkedFolder;
@@ -66,19 +70,31 @@ export class Output {
         }
     }
 
-    text(this: mut<Output>, path: string, content: string): void { this.add(path, content); }
-    bytes(this: mut<Output>, path: string, content: owned<uint8[]>): void { this.add(path, move(content)); }
+    text(this: mut<Output>, path: string, content: string): void {
+        this.add(path, content);
+    }
+    bytes(this: mut<Output>, path: string, content: owned<uint8[]>): void {
+        this.add(path, move(content));
+    }
     // A file that belongs to the backend.
     copy(this: mut<Output>, path: string, from: string): void {
         this.add(path, new CopiedFile(from));
         this.uses(from);
     }
     // The native files of a package stay where they are, and the output refers to their folder. Nothing can be written below the link.
-    link(this: mut<Output>, path: string, instance: string): void { this.add(path, new LinkedFolder(instance)); }
+    link(this: mut<Output>, path: string, instance: string): void {
+        this.add(path, new LinkedFolder(instance));
+    }
     // An input of the build, so that replacing the output does not remove it.
-    uses(this: mut<Output>, path: string): void { this.used.add(path); }
-    fail(this: mut<Output>, message: string): void { this.failure = message; }
-    refuse(this: mut<Output>, code: string, sentence: string): void { this.refusals.add(new Refusal("", null, 0, code, sentence)); }
+    uses(this: mut<Output>, path: string): void {
+        this.used.add(path);
+    }
+    fail(this: mut<Output>, message: string): void {
+        this.failure = message;
+    }
+    refuse(this: mut<Output>, code: string, sentence: string): void {
+        this.refusals.add(new Refusal("", null, 0, code, sentence));
+    }
 
     // `start` is an offset in the source of the module.
     refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
@@ -89,23 +105,31 @@ export class Output {
         this.refusals[this.refusals.count - 1].related = start;
     }
 
-    next(this: mut<Output>, line: string): void { this.lines.add(line); }
+    next(this: mut<Output>, line: string): void {
+        this.lines.add(line);
+    }
 
     private add(this: mut<Output>, path: string, content: owned<Contents>): void {
         const right = staysInside(path) && cleaned(path) === path && !path.isEmpty && path !== marker;
-        if (!right || !this.enter(path)) {throw new Error(`The target gave a wrong or double path for a file: ${path}`);}
+        if (!right || !this.enter(path)) {
+            throw new Error(`The target gave a wrong or double path for a file: ${path}`);
+        }
         this.files.set(path, move(content));
     }
 
     // Whether nothing else has this path, and no folder of it is a file or a link.
     private enter(this: mut<Output>, path: string): boolean {
-        if (this.files.has(path) || this.folders.has(path)) {return false;}
+        if (this.files.has(path) || this.folders.has(path)) {
+            return false;
+        }
         let parts = path.split("/");
         parts.pop();
         let folder = "";
         for (const part of parts) {
             folder = joined(folder, part);
-            if (this.files.has(folder)) {return false;}
+            if (this.files.has(folder)) {
+                return false;
+            }
             this.folders.add(folder);
         }
         return true;

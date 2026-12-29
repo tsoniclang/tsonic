@@ -27,8 +27,16 @@ export class Mentions {
         this.sides.append(behind ? 1 : 0);
     }
 
-    count(): uint32 { return this.slots.count(); }
-    slot(position: uint32): Id<Slot> { return this.slots.at(position); }
-    spot(position: uint32): Location { return new Location(this.blocks.at(position), this.positions.at(position)); }
-    behind(position: uint32): boolean { return this.sides.at(position) !== 0; }
+    count(): uint32 {
+        return this.slots.count();
+    }
+    slot(position: uint32): Id<Slot> {
+        return this.slots.at(position);
+    }
+    spot(position: uint32): Location {
+        return new Location(this.blocks.at(position), this.positions.at(position));
+    }
+    behind(position: uint32): boolean {
+        return this.sides.at(position) !== 0;
+    }
 }

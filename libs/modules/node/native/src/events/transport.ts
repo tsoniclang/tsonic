@@ -11,7 +11,9 @@ export { uncaught } from "common:tasks";
 
 function detach<F>(list: Weak<Mutex<List<F>>>, id: uint64): void {
     const live = list.upgrade();
-    if (live === null) {return;}
+    if (live === null) {
+        return;
+    }
     let removed: Rc<Entry<F>> | null = null;
     {
         let guard = live.value.lock();
@@ -29,7 +31,11 @@ export class Listeners<F> implements Clone {
     add(handler: owned<F>): origins<EventSubscription, handler> {
         const id = List.appendLocked<F>(this.list, move(handler));
         const weak = this.list.downgrade();
-        return new EventSubscription(move((): void => { detach<F>(weak, id); }));
+        return new EventSubscription(
+            move((): void => {
+                detach<F>(weak, id);
+            }),
+        );
     }
 
     clear(): void {
@@ -49,25 +55,32 @@ export class Listeners<F> implements Clone {
 export function emitError(list: Listeners<(error: Error) => void>, error: Error): boolean {
     let delivered = false;
     for (const entry of list.snapshot()) {
-        if (entry.value.id.load() === 0) {continue;}
+        if (entry.value.id.load() === 0) {
+            continue;
+        }
         delivered = true;
-        try { entry.value.handler(error); }
-        catch (failure) { uncaught(move(failure)); }
+        try {
+            entry.value.handler(error);
+        } catch (failure) {
+            uncaught(move(failure));
+        }
     }
     return delivered;
 }
 
 export function emitUncaught(list: Listeners<(error: Error) => void>, error: owned<Error>): void {
-    if (!emitError(list, error)) {uncaught(move(error));}
+    if (!emitError(list, error)) {
+        uncaught(move(error));
+    }
 }
 
-export async function dispatch(
-    task: owned<Task<void>>, failure: owned<((error: Error) => void) | null>
-): Task<void> {
+export async function dispatch(task: owned<Task<void>>, failure: owned<((error: Error) => void) | null>): Task<void> {
     try {
         await move(task);
     } catch (error) {
-        if (failure === null) {throw move(error);}
+        if (failure === null) {
+            throw move(error);
+        }
         failure(error);
     }
 }

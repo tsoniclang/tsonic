@@ -31,7 +31,9 @@ export class Names {
         this.numbers = new Uint32Vector(0xffff_ffff);
     }
 
-    enter(): uint32 { return this.open.count(); }
+    enter(): uint32 {
+        return this.open.count();
+    }
 
     leave(this: mut<Names>, mark: uint32): void {
         while (this.open.count() > mark) {
@@ -44,7 +46,9 @@ export class Names {
 
     private word(this: mut<Names>, text: string): uint32 {
         const word = this.words.intern(text);
-        if (word === null) {throw new Error("Too many names in one module");}
+        if (word === null) {
+            throw new Error("Too many names in one module");
+        }
         if (word === this.taken.count()) {
             this.taken.append(0);
             this.next.append(1);
@@ -77,7 +81,9 @@ export class Names {
 
     of(id: Id<Binding>): string {
         const word = this.given.at(id.position);
-        if (word === 0) {throw new Error("Binding used outside its scope");}
+        if (word === 0) {
+            throw new Error("Binding used outside its scope");
+        }
         return this.words.key(word - 1);
     }
 }

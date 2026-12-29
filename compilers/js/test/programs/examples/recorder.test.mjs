@@ -9,7 +9,10 @@ const trace = [observed, ["closed"]];
 const failure = { FAIL_OBSERVATION: "1" };
 
 function events(output) {
-    return output.trim().split("\n").map(row => JSON.parse(row));
+    return output
+        .trim()
+        .split("\n")
+        .map(row => JSON.parse(row));
 }
 
 // `readSamples` has two calls with the same width, so it is one function that runs twice. The counts do not depend on
@@ -19,7 +22,9 @@ function launch({ cwd }, fail) {
         const env = { ...counting, ...(fail ? failure : {}) };
         const result = run(cwd, [program], { status: fail ? 1 : 0, env });
         assert.deepEqual(events(result.stdout), trace);
-        if (fail) {assert.match(result.stderr, /Error: observation failed/);}
+        if (fail) {
+            assert.match(result.stderr, /Error: observation failed/);
+        }
     };
     const count = counted(cwd, counting => start("out/start.mjs", counting));
     assert.deepEqual([count("main"), count("readSamples"), count("read")], [[1], [2], [8]]);
@@ -36,12 +41,17 @@ for (const worker of [false, true]) {
 
     test("F03 " + profile + " cleans up before propagating the captured failure", () => {
         const output = application(sources(), { worker });
-        const result = execute(output.cwd, `
+        const result = execute(
+            output.cwd,
+            `
             import assert from "node:assert/strict";
             import { failure, events } from "./events.mjs";
             await assert.rejects(import("./out/start.mjs"), error => error.cause === failure && error.message === failure.message);
             assert.deepEqual(events, ${JSON.stringify(trace)});
-        `, worker, { env: failure });
+        `,
+            worker,
+            { env: failure },
+        );
         assert.deepEqual(events(result.stdout), trace);
         launch(output, true);
     });
@@ -57,7 +67,13 @@ for (const worker of [false, true]) {
 
 // Only a program that the frontend has accepted is linked.
 test("the source is accepted without the native file", () => {
-    for (const worker of [false, true]) {application(sources(), { worker, missing: true, reject: /^events\.ts:7:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/ });}
+    for (const worker of [false, true]) {
+        application(sources(), {
+            worker,
+            missing: true,
+            reject: /^events\.ts:7:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/,
+        });
+    }
 });
 
 test("a local conversion shadows the intrinsic", () => {
@@ -76,7 +92,8 @@ test("removing @drop removes exactly the close event", () => {
 
 test("conflicting generic actuals fail before emission", () => {
     const files = sources();
-    files["main.ts"] = files["main.ts"].replace("advance(pixel.red);", "same(pixel.red, source.count);") +
+    files["main.ts"] =
+        files["main.ts"].replace("advance(pixel.red);", "same(pixel.red, source.count);") +
         "\nfunction same<T>(left: T, right: T): void {}\n";
     application(files, { reject: /main\.ts:\d+:\d+ CALL06/ });
 });
@@ -85,7 +102,9 @@ function matrix(width) {
     const files = sources();
     files["matrix.ts"] = fixture("matrix.ts");
     files["product.ts"] = fixture("product.ts");
-    files["main.ts"] = 'import { Matrix } from "./matrix.js";\n' + files["main.ts"] +
+    files["main.ts"] =
+        'import { Matrix } from "./matrix.js";\n' +
+        files["main.ts"] +
         `\nfunction multiply(left: Matrix<2, 3>, right: Matrix<${width}, 4>): Matrix<2, 4> { return left * right; }\n`;
     return files;
 }
@@ -107,7 +126,9 @@ test("C03 executes the operator through the two-module cycle and leaves both ope
             }`,
     };
     const output = compile(files, { names: ["multiply"] });
-    exercise(output, `
+    exercise(
+        output,
+        `
         const matrix = rows => ({cells: rows.map(row => [...row])});
         const rows = m => m.cells.map(row => Array.from(row));
         const a = [[1, 2, 3], [4, 5, 6]];
@@ -116,7 +137,8 @@ test("C03 executes the operator through the two-module cycle and leaves both ope
         assert.deepEqual(rows(api.multiply(left, right)), [[38, 44, 50, 56], [83, 98, 113, 128]]);
         assert.deepEqual(rows(left), a);
         assert.deepEqual(rows(right), b);
-    `);
+    `,
+    );
 });
 
 test("reached effects of a native file cannot be evaluated or replaced with runtime fallback", () => {

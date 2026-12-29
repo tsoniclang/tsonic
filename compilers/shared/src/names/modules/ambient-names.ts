@@ -39,11 +39,19 @@ export function ambientValue(syntax: Syntax, links: Links, heads: Heads, site: N
 }
 
 // For a name without a meaning at this place. Null if another place has the finding.
-export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: NodeId, typeOnly: boolean): Finding | null {
+export function unknownName(
+    syntax: Syntax,
+    links: Links,
+    heads: Heads,
+    site: NodeId,
+    typeOnly: boolean,
+): Finding | null {
     const match = matched(syntax, links, heads, site, typeOnly);
     const span = syntax.span(site);
     const name = spelling(syntax, site);
-    if (match !== null && !is<Targets>(match)) {return ambientFinding(match, span, name);}
+    if (match !== null && !is<Targets>(match)) {
+        return ambientFinding(match, span, name);
+    }
     const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
     const code = later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04;
     return Finding.named(code, span, name, null);
@@ -51,10 +59,16 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
 
 export function missingValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId, reports: mut<Reports>): null {
     const key = nameId(syntax, site);
-    if (links.broken(key, false)) {return null;}
+    if (links.broken(key, false)) {
+        return null;
+    }
     const imported = links.importedType(key);
-    const finding = imported === null ? unknownName(syntax, links, heads, site, false)
-        : Finding.named(issueLINK06, syntax.span(site), spelling(syntax, site), syntax.span(imported));
-    if (finding !== null) {reports.report(move(finding));}
+    const finding =
+        imported === null
+            ? unknownName(syntax, links, heads, site, false)
+            : Finding.named(issueLINK06, syntax.span(site), spelling(syntax, site), syntax.span(imported));
+    if (finding !== null) {
+        reports.report(move(finding));
+    }
     return null;
 }

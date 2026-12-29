@@ -8,7 +8,15 @@ import { modeWrapping, NumericOperation, relationLess } from "../../../src/types
 import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { Scalar, truth } from "../../../src/types/domains/value.js";
 import { TypedRows } from "../../../src/typing/rows/body.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Negation, Read, ShortCircuit } from "../../../src/typing/rows/expressions.js";
+import {
+    Calculation,
+    Choice,
+    Comparison,
+    type ExpressionId,
+    Negation,
+    Read,
+    ShortCircuit,
+} from "../../../src/typing/rows/expressions.js";
 import { Local } from "../../../src/typing/rows/locals.js";
 
 function number(rows: mut<TypedRows>, value: uint32): ExpressionId {
@@ -44,7 +52,11 @@ export function canDivideBy(divisor: uint32): boolean {
     const left = number(rows, 12);
     const right = number(rows, divisor);
     const division = new NumericOperation(opDivide, domainInt32, modeWrapping);
-    const result = rows.expression(new Id<Node>(1), new Id<TypeRow>(0), new Calculation(division, left, right, divisor === 0));
+    const result = rows.expression(
+        new Id<Node>(1),
+        new Id<TypeRow>(0),
+        new Calculation(division, left, right, divisor === 0),
+    );
     return rows.known.value(rows.expressions, result) !== null;
 }
 
@@ -57,7 +69,8 @@ export function staticChoice(runtime: boolean, loan: boolean): boolean {
     const first = number(rows, 12);
     const zero = number(rows, 0);
     const division = new NumericOperation(opDivide, domainInt32, modeWrapping);
-    const other = runtime ? rows.expression(node, type, new Read(param))
+    const other = runtime
+        ? rows.expression(node, type, new Read(param))
         : rows.expression(node, type, new Calculation(division, first, zero, true));
     const choice = rows.expression(node, type, new Choice(test, first, other));
     const local = rows.locals.declare(node, new Local(node, "count", type, loan ? readPassing : ownedPassing, false));

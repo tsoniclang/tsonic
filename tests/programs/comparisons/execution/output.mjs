@@ -8,11 +8,20 @@ const limit = 60_000;
 function node(folder, words, environment = {}) {
     return new Promise((resolve, reject) => {
         const child = spawn(process.execPath, words, {
-            cwd: folder, timeout: limit, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...environment },
+            cwd: folder,
+            timeout: limit,
+            killSignal: "SIGKILL",
+            stdio: ["ignore", "pipe", "pipe"],
+            env: { ...process.env, ...environment },
         });
         const texts = { output: "", error: "" };
-        for (const [stream, name] of [[child.stdout, "output"], [child.stderr, "error"]]) {
-            stream.setEncoding("utf8").on("data", text => { texts[name] += text; });
+        for (const [stream, name] of [
+            [child.stdout, "output"],
+            [child.stderr, "error"],
+        ]) {
+            stream.setEncoding("utf8").on("data", text => {
+                texts[name] += text;
+            });
         }
         child.once("error", reject);
         child.once("close", status => resolve({ status, ...texts }));
@@ -32,10 +41,13 @@ async function store(folder, files) {
 
 // The size of an output, without its list of entries.
 export async function measured(folder) {
-    let files = 0, bytes = 0;
+    let files = 0,
+        bytes = 0;
     for (const name of await readdir(folder, { recursive: true })) {
         const info = await stat(join(folder, name));
-        if (!info.isFile() || name === "manifest.json") {continue;}
+        if (!info.isFile() || name === "manifest.json") {
+            continue;
+        }
         files += 1;
         bytes += info.size;
     }
@@ -44,12 +56,20 @@ export async function measured(folder) {
 
 // Runs the output in `folder/out` with the files of the project beside it.
 export async function runAll(folder, { files, runs }) {
-    if (runs.length === 0) {return [];}
+    if (runs.length === 0) {
+        return [];
+    }
     const manifest = JSON.parse(await readFile(join(folder, "out/manifest.json"), "utf8"));
     const entries = manifest.exports;
-    if (!Array.isArray(entries)) {throw new Error("Missing exports in output");}
-    const resolved = Object.entries(files).map(([name, content]) =>
-        [name, typeof content === "string" && entries.length > 0 ? content.replaceAll("./out/@entry", "./out/" + entries[0].module) : content]);
+    if (!Array.isArray(entries)) {
+        throw new Error("Missing exports in output");
+    }
+    const resolved = Object.entries(files).map(([name, content]) => [
+        name,
+        typeof content === "string" && entries.length > 0
+            ? content.replaceAll("./out/@entry", "./out/" + entries[0].module)
+            : content,
+    ]);
     // Without a package.json here Node reads the one of a folder around it.
     await store(folder, [["package.json", '{"type":"module","private":true}'], ...resolved]);
     const rows = [];

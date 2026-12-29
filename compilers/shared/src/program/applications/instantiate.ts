@@ -11,7 +11,15 @@ import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../..
 import type { Body } from "../../core/bodies/body.js";
 import { CallableConstant, type Constant, ScalarConstant } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { type ClosureKey, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, type InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
+import {
+    type ClosureKey,
+    DeliveryKey,
+    type ExternalId,
+    ExternalKey,
+    type InstanceId,
+    type InstanceKey,
+    ModuleConstantKey,
+} from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { Place } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
@@ -58,7 +66,9 @@ class ClosedShapes implements Shapes {
         return field === null || !field.type.same(content) ? null : field.position;
     }
 
-    fits(type: TypeId, shape: TypeId): boolean { return hasShape(this.bindings, this.headers, type, shape); }
+    fits(type: TypeId, shape: TypeId): boolean {
+        return hasShape(this.bindings, this.headers, type, shape);
+    }
 }
 
 // A declared function among those with a body and those without one.
@@ -98,63 +108,105 @@ class Filling {
     }
 
     // The call in the template.
-    private place(demand: Demand, origin: Origin | null): Span { return origin === null ? this.site : demand.span(origin.node); }
+    private place(demand: Demand, origin: Origin | null): Span {
+        return origin === null ? this.site : demand.span(origin.node);
+    }
 
-    private calls(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
-        reports: mut<Reports>): boolean {
+    private calls(
+        headers: mut<Headers>,
+        context: Specialization,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        reports: mut<Reports>,
+    ): boolean {
         const calls: borrow<List<BodyUse>> = this.part.references.calls;
         for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
             const use: BodyUse = rowAt(calls, i);
             const id = use.target;
-            if (map.targets.lookup(id.position, 0) !== null) {continue;}
+            if (map.targets.lookup(id.position, 0) !== null) {
+                continue;
+            }
             const key = project(headers, context, this.shared.applications.at(id), this.site, reports);
-            if (key === null) {return false;}
+            if (key === null) {
+                return false;
+            }
             if (key.actuals.open || (key.owner !== null && headers.types().open(key.owner))) {
                 throw new Error("Open application in a closed body");
             }
             const place = this.place(demand, use.origin);
             const target = demand.requestAt(key, this.site, place, reports);
-            if (target === null) {return false;}
+            if (target === null) {
+                return false;
+            }
             map.targets.insert(id.position, 0, target.position);
         }
         const externals: borrow<List<ExternalUse>> = this.part.references.externals;
         for (let i: uint32 = 0; i < rowCount(externals); i += 1) {
             const use: ExternalUse = rowAt(externals, i);
             const id = use.target;
-            if (map.externals.lookup(id.position, 0) !== null) {continue;}
+            if (map.externals.lookup(id.position, 0) !== null) {
+                continue;
+            }
             const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
-            if (key === null) {return false;}
+            if (key === null) {
+                return false;
+            }
             const target = this.external(headers, demand, key, use.origin, reports);
-            if (target === null) {return false;}
+            if (target === null) {
+                return false;
+            }
             map.externals.insert(id.position, 0, target.position);
         }
         return true;
     }
 
-    private external(headers: mut<Headers>, demand: mut<Demand>, key: InstanceKey, origin: Origin | null,
-        reports: mut<Reports>): ExternalId | null {
+    private external(
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        key: InstanceKey,
+        origin: Origin | null,
+        reports: mut<Reports>,
+    ): ExternalId | null {
         const header = signature(demand.bindings, headers, key, this.site, reports);
-        if (header === null) {return null;}
-        const written = origin === null || !demand.bindings.ofLanguage(key.declaration()) ? null : demand.span(origin.node);
+        if (header === null) {
+            return null;
+        }
+        const written =
+            origin === null || !demand.bindings.ofLanguage(key.declaration()) ? null : demand.span(origin.node);
         const selected = new Selected(key.declaration(), key.owner, key.actuals, header, null);
         return demand.external(headers, selected, new Asked(this.site, written), reports);
     }
 
     // False if the work is refused.
-    private types(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
-        reports: mut<Reports>): boolean {
+    private types(
+        headers: mut<Headers>,
+        context: Specialization,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        reports: mut<Reports>,
+    ): boolean {
         const references: borrow<References> = this.part.references;
         const count = references.types.count() + references.asked.count();
-        if (!reports.admitWork(chargeSpecialization, count, this.site)) {return false;}
+        if (!reports.admitWork(chargeSpecialization, count, this.site)) {
+            return false;
+        }
         for (let i: uint32 = 0; i < count; i += 1) {
             const used = i < references.types.count();
             const type = used ? references.types.at(i) : references.asked.at(i - references.types.count());
-            if (map.types.lookup(type.position, 0) !== null) {continue;}
+            if (map.types.lookup(type.position, 0) !== null) {
+                continue;
+            }
             const result = context.project(headers, type, this.site, reports);
-            if (result === null) {return false;}
-            if (headers.types().open(result)) {throw new Error("Open type in a closed body");}
+            if (result === null) {
+                return false;
+            }
+            if (headers.types().open(result)) {
+                throw new Error("Open type in a closed body");
+            }
             map.types.insert(type.position, 0, result.position);
-            if (used) {demand.layouts.include(headers, result);}
+            if (used) {
+                demand.layouts.include(headers, result);
+            }
         }
         return true;
     }
@@ -166,7 +218,9 @@ class Filling {
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
             const id = constants.at(i);
             const row = this.shared.constants.at(id);
-            if (is<CallableConstant>(row)) {functions.insert(functionOf(row.target), row.type.position, 0);}
+            if (is<CallableConstant>(row)) {
+                functions.insert(functionOf(row.target), row.type.position, 0);
+            }
             const value = map.value(types, row);
             map.constants.insert(id.position, 0, output.add(value).position);
         }
@@ -184,60 +238,102 @@ class Filling {
     private convert(demand: mut<Demand>, map: Relocation, run: Run<Conversion>, functions: PairIndex): void {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const row = rowAt(this.shared.conversions, run.first + i);
-            if (functions.lookup(functionOf(row.target), row.type.position) === null) {continue;}
+            if (functions.lookup(functionOf(row.target), row.type.position) === null) {
+                continue;
+            }
             appendRow(demand.conversions, new Conversion(map.declared(row.target), map.type(row.type), row.site));
         }
     }
 
     // What a requirement calls in this application.
-    private supplier(demand: Demand, headers: mut<Headers>, context: Specialization, target: RequirementTarget,
-        reports: mut<Reports>): InstanceKey | SlotTarget | null {
+    private supplier(
+        demand: Demand,
+        headers: mut<Headers>,
+        context: Specialization,
+        target: RequirementTarget,
+        reports: mut<Reports>,
+    ): InstanceKey | SlotTarget | null {
         let methods = new Methods(demand.bindings, headers, context, this.site);
         return witness(methods, target, reports);
     }
 
-    private implementation(headers: mut<Headers>, demand: mut<Demand>, key: InstanceKey | SlotTarget, origin: Origin | null,
-        reports: mut<Reports>): InstanceId | ExternalId | SlotTarget | null {
-        if (is<SlotTarget>(key)) {return key;}
+    private implementation(
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        key: InstanceKey | SlotTarget,
+        origin: Origin | null,
+        reports: mut<Reports>,
+    ): InstanceId | ExternalId | SlotTarget | null {
+        if (is<SlotTarget>(key)) {
+            return key;
+        }
         const header = headers.at(key.declaration());
         if (is<CallableHeader>(header) && header.external !== null) {
-            if (!demand.supplies(headers, key.declaration(), header, this.site, reports)) {return null;}
+            if (!demand.supplies(headers, key.declaration(), header, this.site, reports)) {
+                return null;
+            }
             return this.external(headers, demand, key, origin, reports);
         }
         const place = this.place(demand, origin);
         return demand.requestAt(key, this.site, place, reports);
     }
 
-    private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
-        map: mut<Relocation>, reports: mut<Reports>): boolean {
+    private requirements(
+        headers: mut<Headers>,
+        context: Specialization,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        reports: mut<Reports>,
+    ): boolean {
         const selected: borrow<List<RequirementUse>> = this.part.references.requirements;
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
             const use: RequirementUse = rowAt(selected, i);
             const target = use.target;
-            if (map.witnesses.lookup(target) !== null) {continue;}
+            if (map.witnesses.lookup(target) !== null) {
+                continue;
+            }
             const key = this.supplier(demand, headers, context, target, reports);
-            if (key === null) {return false;}
+            if (key === null) {
+                return false;
+            }
             const answer = this.implementation(headers, demand, key, use.origin, reports);
-            if (answer === null) {return false;}
+            if (answer === null) {
+                return false;
+            }
             map.witnesses.remember(target, answer);
         }
         return true;
     }
 
     // The slots of the bodies have all these types.
-    private deliveries(headers: mut<Headers>, demand: mut<Demand>, map: mut<Relocation>, reports: mut<Reports>): boolean {
+    private deliveries(
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        reports: mut<Reports>,
+    ): boolean {
         const used: borrow<IdList<DeliveryKey>> = this.part.references.deliveries;
         for (let i: uint32 = 0; i < used.count(); i += 1) {
             const id = used.at(i);
-            if (map.deliveries.lookup(id.position, 0) !== null) {continue;}
+            if (map.deliveries.lookup(id.position, 0) !== null) {
+                continue;
+            }
             const open = this.shared.deliveries.at(id);
             const key = new DeliveryKey(map.type(open.concrete), map.type(open.seen));
-            if (key.concrete.same(key.seen)) {continue;}
+            if (key.concrete.same(key.seen)) {
+                continue;
+            }
             const claim = headers.shows(key.concrete, key.seen, this.site, reports);
-            if (reports.stopped()) {return false;}
-            if (claim === null) {throw new Error("Missing claim for an applied interface");}
+            if (reports.stopped()) {
+                return false;
+            }
+            if (claim === null) {
+                throw new Error("Missing claim for an applied interface");
+            }
             const closed = demand.deliver(headers, key, claim, this.site, reports);
-            if (closed === null) {return false;}
+            if (closed === null) {
+                return false;
+            }
             map.deliveries.insert(id.position, 0, closed.position);
         }
         return true;
@@ -249,14 +345,24 @@ class Filling {
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
             const target = rowAt(sites, i);
             const found = target.made ? demand.answers.made.find(target.fragment, key) : null;
-            if (found !== null && demand.request(found.key, this.site, reports) === null) {return false;}
+            if (found !== null && demand.request(found.key, this.site, reports) === null) {
+                return false;
+            }
         }
         return true;
     }
 
-    private supplyMade(key: InstanceKey, demand: mut<Demand>, map: mut<Relocation>, target: EvaluationTarget, output: mut<Arena<Constant>>): void {
+    private supplyMade(
+        key: InstanceKey,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        target: EvaluationTarget,
+        output: mut<Arena<Constant>>,
+    ): void {
         const found = demand.answers.made.find(target.fragment, key);
-        if (found === null || map.supplied(target)) {return;}
+        if (found === null || map.supplied(target)) {
+            return;
+        }
         const body = demand.required(found.key);
         map.supplyMade(target, body, output.add(new CallableConstant(found.form, body)));
         appendRow(demand.conversions, new Conversion(body, found.form, this.site));
@@ -274,11 +380,15 @@ class Filling {
             if (is<Id<ModuleConstantKey>>(answer)) {
                 map.supply(target, answer);
                 const bits = demand.answers.number(answer.position);
-                if (bits !== null) {map.answered(target, bits);}
+                if (bits !== null) {
+                    map.answered(target, bits);
+                }
                 continue;
             }
             map.supply(target, is<Id<Constant>>(answer) ? answer : output.add(answer));
-            if (is<ScalarConstant>(answer)) {map.answered(target, answer.value.bits);}
+            if (is<ScalarConstant>(answer)) {
+                map.answered(target, answer.value.bits);
+            }
         }
     }
 
@@ -286,9 +396,13 @@ class Filling {
     private read(headers: Headers, rows: BodyRows, map: mut<Relocation>): void {
         for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
             const root = rows.places.at(new Id<Place>(i)).root;
-            if (!is<Id<ModuleConstantKey>>(root)) {continue;}
+            if (!is<Id<ModuleConstantKey>>(root)) {
+                continue;
+            }
             const bits = headers.scalar(root.position);
-            if (bits !== null) {map.evaluated(root, bits);}
+            if (bits !== null) {
+                map.evaluated(root, bits);
+            }
         }
     }
 
@@ -298,7 +412,9 @@ class Filling {
             const use = rowAt(copies, i);
             const closed = map.type(use.type);
             const type = use.list ? headers.types().argument(closed, 0) : closed;
-            if (!demand.copy(headers, type, use.origin.node, reports)) {return false;}
+            if (!demand.copy(headers, type, use.origin.node, reports)) {
+                return false;
+            }
             const target = demand.followed.clones.at(type);
             map.copies.insert(type.position, 0, target === null ? 0 : target.position + 1);
         }
@@ -306,18 +422,39 @@ class Filling {
     }
 
     // The ids of all that the bodies name. Null if the work is refused.
-    relocate(headers: mut<Headers>, key: InstanceKey, context: Specialization, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
+    relocate(
+        headers: mut<Headers>,
+        key: InstanceKey,
+        context: Specialization,
+        demand: mut<Demand>,
+        reports: mut<Reports>,
+    ): Relocation | null {
         let map = new Relocation();
-        if (!this.functions(key, demand, reports)) {return null;}
-        if (!this.types(headers, context, demand, map, reports)) {return null;}
-        if (!this.copies(headers, demand, map, reports)) {return null;}
-        if (!this.calls(headers, context, demand, map, reports)) {return null;}
-        if (!this.requirements(headers, context, demand, map, reports)) {return null;}
+        if (!this.functions(key, demand, reports)) {
+            return null;
+        }
+        if (!this.types(headers, context, demand, map, reports)) {
+            return null;
+        }
+        if (!this.copies(headers, demand, map, reports)) {
+            return null;
+        }
+        if (!this.calls(headers, context, demand, map, reports)) {
+            return null;
+        }
+        if (!this.requirements(headers, context, demand, map, reports)) {
+            return null;
+        }
         return this.deliveries(headers, demand, map, reports) ? move(map) : null;
     }
 
-    supply(headers: Headers, application: Application, demand: mut<Demand>, map: mut<Relocation>,
-        output: mut<Arena<Constant>>): void {
+    supply(
+        headers: Headers,
+        application: Application,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        output: mut<Arena<Constant>>,
+    ): void {
         const functions = this.share(headers.types(), demand, map, output);
         this.convert(demand, map, application.conversions, functions);
         this.answers(application.key, demand, map, output);
@@ -332,7 +469,9 @@ class Filling {
         let valid = true;
         for (let i: uint32 = 0; i < this.part.count(); i += 1) {
             const body = this.part.body(i);
-            if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) {return null;}
+            if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) {
+                return null;
+            }
             map.begin(i === 0 ? null : this.part.closures.at(i - 1));
             this.read(headers, body.rows, map);
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
@@ -341,8 +480,12 @@ class Filling {
                 const fields = new SharedFields(headers.types(), shapes);
                 appendRow(bodies, substitute(fields, body, map, this.part.ways(i), selected));
                 appendRow(ways, move(selected));
-            } else {valid = false;}
-            if (reports.stopped()) {return null;}
+            } else {
+                valid = false;
+            }
+            if (reports.stopped()) {
+                return null;
+            }
         }
         return valid ? new Projected(move(bodies), move(ways)) : null;
     }
@@ -378,16 +521,28 @@ export class Expansion {
     }
 
     // The requests of the application.
-    requests(): borrow<List<EvaluationTarget>, this> { return this.part().references.evaluations; }
+    requests(): borrow<List<EvaluationTarget>, this> {
+        return this.part().references.evaluations;
+    }
 
     // Reserves what the application needs. The tests are decided before that. Null after a finding or if the work is refused.
-    reach(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
+    reach(
+        this: mut<Expansion>,
+        headers: mut<Headers>,
+        key: InstanceKey,
+        demand: mut<Demand>,
+        reports: mut<Reports>,
+    ): Relocation | null {
         const context = bind(headers, key, this.site, reports);
-        if (context === null) {return null;}
+        if (context === null) {
+            return null;
+        }
         const before = reports.findingCount();
         let decisions = new Decisions(demand.bindings, headers, context, this.site);
         this.own = this.template.part(decisions, this.shared.constants, reports);
-        if (reports.stopped() || reports.findingCount() !== before) {return null;}
+        if (reports.stopped() || reports.findingCount() !== before) {
+            return null;
+        }
         const start = demand.layouts.count();
         demand.layouts.application(headers, key);
         const filling = new Filling(this.part(), this.shared, this.site);
@@ -395,17 +550,27 @@ export class Expansion {
         return map !== null && demand.expand(headers, key.declaration(), start, reports) ? move(map) : null;
     }
 
-    build(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): Projected | null {
+    build(
+        this: mut<Expansion>,
+        headers: mut<Headers>,
+        key: InstanceKey,
+        demand: mut<Demand>,
+        output: mut<Arena<Constant>>,
+        reports: mut<Reports>,
+    ): Projected | null {
         let map = this.reach(headers, key, demand, reports);
-        if (map === null) {return null;}
+        if (map === null) {
+            return null;
+        }
         const filling = new Filling(this.part(), this.shared, this.site);
         const quotes = key.quotes;
         if (quotes !== null) {
             demand.quoted(headers, key, this.site, reports);
             map.quotes = headers.types().quoted.at(quotes, key.owner, key.actuals).first;
         }
-        if (reports.stopped()) {return null;}
+        if (reports.stopped()) {
+            return null;
+        }
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
         return filling.bodies(headers, demand, map, reports);
     }

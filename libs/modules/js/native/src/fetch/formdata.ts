@@ -20,18 +20,25 @@ export class Field implements Clone {
 
 class List {
     items: Field[];
-    constructor() { this.items = []; }
+    constructor() {
+        this.items = [];
+    }
     find(name: string): uint32 {
         let i: uint32 = 0;
-        while (i < this.items.len() && this.items[i].name !== name) {i += 1;}
+        while (i < this.items.len() && this.items[i].name !== name) {
+            i += 1;
+        }
         return i;
     }
     remove(this: mut<List>, name: string): uint32 {
         const start = this.find(name);
         let i = start;
         while (i < this.items.len()) {
-            if (this.items[i].name === name) {this.items.remove(i);}
-            else {i += 1;}
+            if (this.items[i].name === name) {
+                this.items.remove(i);
+            } else {
+                i += 1;
+            }
         }
         return start;
     }
@@ -39,7 +46,9 @@ class List {
 
 export class NativeFormData implements Clone {
     readonly list: Rc<Mutex<List>>;
-    constructor() { this.list = new Rc<Mutex<List>>(new Mutex<List>(new List())); }
+    constructor() {
+        this.list = new Rc<Mutex<List>>(new Mutex<List>(new List()));
+    }
 }
 
 export function fieldsOf(form: FormData): Field[] {
@@ -49,17 +58,31 @@ export function fieldsOf(form: FormData): Field[] {
     let guard = handle.list.value.lock();
     let snapshot: Field[] = [];
     snapshot.reserve(guard.value.items.len());
-    for (const field of guard.value.items) {snapshot.push(field.clone());}
+    for (const field of guard.value.items) {
+        snapshot.push(field.clone());
+    }
     return move(snapshot);
 }
 
 export class FormData implements Clone {
     private readonly handle: NativeFormData;
-    constructor() { this.handle = new NativeFormData(); }
-    constructor(handle: NativeFormData) { this.handle = handle.clone(); }
-    prepare(target: mut<FetchInput<NativeFormData>>): void { target.value = this.handle.clone(); }
+    constructor() {
+        this.handle = new NativeFormData();
+    }
+    constructor(handle: NativeFormData) {
+        this.handle = handle.clone();
+    }
+    prepare(target: mut<FetchInput<NativeFormData>>): void {
+        target.value = this.handle.clone();
+    }
 
-    private put(this: mut<FormData>, name: string, value: string | Blob, fileName: string | null, replacing: boolean): void {
+    private put(
+        this: mut<FormData>,
+        name: string,
+        value: string | Blob,
+        fileName: string | null,
+        replacing: boolean,
+    ): void {
         let guard = this.handle.list.value.lock();
         const at = replacing ? guard.value.remove(name) : guard.value.items.len();
         guard.value.items.insert(at, new Field(name, value, fileName));
@@ -116,7 +139,9 @@ export class FormData implements Clone {
     get(name: string): string | null {
         let guard = this.handle.list.value.lock();
         const i = guard.value.find(name);
-        if (i === guard.value.items.len()) {return null;}
+        if (i === guard.value.items.len()) {
+            return null;
+        }
         const value: borrow<string | Blob> = guard.value.items[i].value;
         return is<string>(value) ? value : null;
     }
@@ -124,7 +149,9 @@ export class FormData implements Clone {
     getBytes(name: string): uint8[] | null {
         let guard = this.handle.list.value.lock();
         const i = guard.value.find(name);
-        if (i === guard.value.items.len()) {return null;}
+        if (i === guard.value.items.len()) {
+            return null;
+        }
         const value: borrow<string | Blob> = guard.value.items[i].value;
         return is<Blob>(value) ? bytesOf(value) : null;
     }
@@ -133,9 +160,14 @@ export class FormData implements Clone {
         let result: (string | uint8[])[] = [];
         let guard = this.handle.list.value.lock();
         for (const item of guard.value.items) {
-            if (item.name !== name) {continue;}
-            if (is<string>(item.value)) {result.push(item.value);}
-            else {result.push(bytesOf(item.value));}
+            if (item.name !== name) {
+                continue;
+            }
+            if (is<string>(item.value)) {
+                result.push(item.value);
+            } else {
+                result.push(bytesOf(item.value));
+            }
         }
         return move(result);
     }
@@ -154,8 +186,11 @@ export class FormData implements Clone {
         let result: FormDataEntry[] = [];
         let guard = this.handle.list.value.lock();
         for (const item of guard.value.items) {
-            if (is<string>(item.value)) {result.push(new FormDataEntry(item.name, item.value, null, null));}
-            else {result.push(new FormDataEntry(item.name, null, bytesOf(item.value), item.fileName));}
+            if (is<string>(item.value)) {
+                result.push(new FormDataEntry(item.name, item.value, null, null));
+            } else {
+                result.push(new FormDataEntry(item.name, null, bytesOf(item.value), item.fileName));
+            }
         }
         return move(result);
     }
@@ -166,6 +201,8 @@ export class FormData implements Clone {
     }
 
     forEach(callback: (entry: FormDataEntry) => void): void {
-        for (const entry of this.entries()) {callback(entry);}
+        for (const entry of this.entries()) {
+            callback(entry);
+        }
     }
 }

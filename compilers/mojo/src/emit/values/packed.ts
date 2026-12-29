@@ -7,7 +7,13 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, needsUnits } from "../../layout/class.js";
-import { runtimePacked, runtimePackedat, runtimePackedelement, runtimePackedfield, runtimePackedload } from "../../runtime/catalog.js";
+import {
+    runtimePacked,
+    runtimePackedat,
+    runtimePackedelement,
+    runtimePackedfield,
+    runtimePackedload,
+} from "../../runtime/catalog.js";
 import { Member, Specialize } from "../../tree/expression.js";
 import { CountName, Type } from "../../tree/type.js";
 import { applied2 } from "../adapters/apply.js";
@@ -19,9 +25,13 @@ import { valueType } from "../types/typing.js";
 // aligned even under the cap. Its alignment must not raise the parent.
 export function storage(link: mut<Link>, owner: TypeId, logical: uint32): Id<Type> | null {
     const plan = link.program.packed(owner);
-    if (plan === null) {return null;}
+    if (plan === null) {
+        return null;
+    }
     const field = plan.field(logical);
-    if (!needsUnits(field, plan.alignment())) {return null;}
+    if (!needsUnits(field, plan.alignment())) {
+        return null;
+    }
     const type = fieldAt(link.program, owner, logical).type;
     let inputs = new IdList<Type>();
     inputs.append(valueType(link, type));
@@ -35,7 +45,9 @@ export function storage(link: mut<Link>, owner: TypeId, logical: uint32): Id<Typ
 
 export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, value: ExpressionId): ExpressionId {
     const type = storage(link, owner, logical);
-    if (type === null) {return value;}
+    if (type === null) {
+        return value;
+    }
     const make = typeValue(link.tree, type);
     return invoke1(link.tree, make, value);
 }
@@ -58,14 +70,26 @@ export class PackedValue implements ImplicitlyCopyable {
 
 function physical(program: Program, type: TypeId, logical: uint32): uint32 {
     const plan = program.packed(type);
-    if (plan === null) {return logical;}
-    for (let i: uint32 = 0; i < plan.count(); i += 1) {if (plan.at(i).logical === logical) {return i;}}
+    if (plan === null) {
+        return logical;
+    }
+    for (let i: uint32 = 0; i < plan.count(); i += 1) {
+        if (plan.at(i).logical === logical) {
+            return i;
+        }
+    }
     throw new Error("A packed projection needs a placed field");
 }
 
 // Nested fields keep their native interior padding. The native offset
 // is by physical number, independent of the source spelling of a field.
-export function insideField(link: mut<Link>, owner: TypeId, path: PackedValue, logical: uint32, type: TypeId): PackedValue {
+export function insideField(
+    link: mut<Link>,
+    owner: TypeId,
+    path: PackedValue,
+    logical: uint32,
+    type: TypeId,
+): PackedValue {
     const index = physical(link.program, owner, logical);
     let inputs = new IdList<Type>();
     inputs.append(valueType(link, owner));
@@ -83,9 +107,17 @@ export function insideArray(link: mut<Link>, path: PackedValue, index: Expressio
     return new PackedValue(link, path.root, offset, type, null);
 }
 
-export function storedField(link: mut<Link>, owner: TypeId, logical: uint32, field: ExpressionId, type: TypeId): ExpressionId | PackedValue {
+export function storedField(
+    link: mut<Link>,
+    owner: TypeId,
+    logical: uint32,
+    field: ExpressionId,
+    type: TypeId,
+): ExpressionId | PackedValue {
     const form = storage(link, owner, logical);
-    if (form === null) {return field;}
+    if (form === null) {
+        return field;
+    }
     const start = integer(link.tree, 0);
     return new PackedValue(link, field, start, type, form);
 }
@@ -98,10 +130,19 @@ export function updatePart(link: mut<Link>, path: PackedValue, type: Id<Type>, v
     return invoke2(link.tree, put, path.offset, value);
 }
 
-export function packedLoan(link: mut<Link>, path: PackedValue, type: TypeId, body: uint32, id: OperationId, place: PlaceId): ExpressionId {
+export function packedLoan(
+    link: mut<Link>,
+    path: PackedValue,
+    type: TypeId,
+    body: uint32,
+    id: OperationId,
+    place: PlaceId,
+): ExpressionId {
     for (let i: uint32 = 0; i < link.program.addressCount(body); i += 1) {
         const proof = link.program.address(body, i);
-        if (!proof.operation.same(id) || !proof.place.same(place)) {continue;}
+        if (!proof.operation.same(id) || !proof.place.same(place)) {
+            continue;
+        }
         const logical = valueType(link, type);
         return applied2(link, runtimePackedat, logical, path.root, path.offset);
     }

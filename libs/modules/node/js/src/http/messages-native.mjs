@@ -3,7 +3,7 @@ import {
     METHODS as NodeMETHODS,
     STATUS_CODES as NodeSTATUS_CODES,
     createServer as nodeCreateServer,
-    request as nodeRequest
+    request as nodeRequest,
 } from "http";
 import { coded, headerObject, headerRecord } from "./base-native.mjs";
 
@@ -18,9 +18,15 @@ export function statusCodesNative() {
 export function createServerNative(keepAliveTimeout, headersTimeout, requestTimeout) {
     try {
         const options = {};
-        if (keepAliveTimeout !== null) {options.keepAliveTimeout = keepAliveTimeout;}
-        if (headersTimeout !== null) {options.headersTimeout = headersTimeout;}
-        if (requestTimeout !== null) {options.requestTimeout = requestTimeout;}
+        if (keepAliveTimeout !== null) {
+            options.keepAliveTimeout = keepAliveTimeout;
+        }
+        if (headersTimeout !== null) {
+            options.headersTimeout = headersTimeout;
+        }
+        if (requestTimeout !== null) {
+            options.requestTimeout = requestTimeout;
+        }
         return nodeCreateServer(options);
     } catch (error) {
         throw coded(error);
@@ -131,14 +137,14 @@ export function readIncomingFields(message) {
         statusMessage: typeof message.statusMessage === "string" ? message.statusMessage : null,
         httpVersion: message.httpVersion,
         complete: message.complete === true,
-        aborted: message.aborted === true
+        aborted: message.aborted === true,
     };
 }
 
 export function readOutgoingFields(message) {
     return {
         headersSent: message.headersSent === true,
-        writableEnded: message.writableEnded === true
+        writableEnded: message.writableEnded === true,
     };
 }
 
@@ -157,7 +163,7 @@ export function readServerFields(server) {
         requestTimeout: server.requestTimeout,
         timeout: server.timeout,
         maxHeadersCount: typeof server.maxHeadersCount === "number" ? server.maxHeadersCount : 0,
-        maxRequestsPerSocket: typeof server.maxRequestsPerSocket === "number" ? server.maxRequestsPerSocket : 0
+        maxRequestsPerSocket: typeof server.maxRequestsPerSocket === "number" ? server.maxRequestsPerSocket : 0,
     };
 }
 
@@ -199,14 +205,17 @@ export function guardResponse(response) {
 }
 
 function emitError(target, error) {
-    try { target.emit("error", coded(error)); }
-    catch {}
+    try {
+        target.emit("error", coded(error));
+    } catch {}
 }
 
 export { emitError as emitServerError, emitError as emitRequestError };
 
 function destroyStream(stream) {
-    if (!stream.destroyed) {stream.destroy();}
+    if (!stream.destroyed) {
+        stream.destroy();
+    }
 }
 
 export function destroyIncoming(message) {
@@ -214,10 +223,14 @@ export function destroyIncoming(message) {
 }
 
 export function finishFailedRequest(response) {
-    if (response.destroyed || response.writableEnded) {return;}
+    if (response.destroyed || response.writableEnded) {
+        return;
+    }
     if (!response.headersSent) {
         try {
-            for (const name of response.getHeaderNames()) {response.removeHeader(name);}
+            for (const name of response.getHeaderNames()) {
+                response.removeHeader(name);
+            }
             response.writeHead(500, { Connection: "close", "Content-Length": "0" });
             response.end();
             return;
@@ -241,7 +254,9 @@ export function destroyDuplex(socket) {
 }
 
 export function abortRequest(request) {
-    if (request.destroyed || request.aborted) {return false;}
+    if (request.destroyed || request.aborted) {
+        return false;
+    }
     request.abort();
     return true;
 }

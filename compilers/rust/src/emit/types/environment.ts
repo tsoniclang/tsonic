@@ -25,12 +25,16 @@ function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32
     const slot = body.slot(key);
     if (forms.layout.environments.job(position, key.position)) {
         const job = new Type("tsonic_runtime::scope::Job<'a>", null, null, null);
-        if (slot.content.owned()) {return job;}
+        if (slot.content.owned()) {
+            return job;
+        }
         return new Type(slot.content.mutable() ? "&'a mut" : "&'a", tree.types.add(job), null, null);
     }
     const scoped = forms.layout.environments.bounded(position);
     const type = contentType(tree, forms, slot.type, slot.content, scoped);
-    if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) {return type;}
+    if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) {
+        return type;
+    }
     return new Type(type.name === "&" ? "&'a" : "&'a mut", type.inner, null, null);
 }
 
@@ -39,7 +43,9 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     let fields = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const type = captureType(tree, forms, id, i);
-        if (type === null) {return false;}
+        if (type === null) {
+            return false;
+        }
         fields.append(tree.types.add(type));
     }
     let actions = new IdList<Statement>();
@@ -49,24 +55,54 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         // A step stack reverses its actions, so enqueue in capture order.
         const index = recursive ? count - i : i - 1;
         const slot = capture(forms, id, index);
-        if (!slot.content.owned()) {continue;}
+        if (!slot.content.owned()) {
+            continue;
+        }
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (recursive) {
             const plan: borrow<Releasing> = forms.layout.releasing;
-            const action = plan.group(slot.type) !== null ? "visit" : plan.throws(slot.type) ? "attempt" : plan.has(slot.type) ? "release" : "native";
-            actions.append(tree.addStatement(new Defer(index, executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action)));
+            const action =
+                plan.group(slot.type) !== null
+                    ? "visit"
+                    : plan.throws(slot.type)
+                      ? "attempt"
+                      : plan.has(slot.type)
+                        ? "release"
+                        : "native";
+            actions.append(
+                tree.addStatement(
+                    new Defer(
+                        index,
+                        executor && action !== "visit"
+                            ? plan.throws(slot.type)
+                                ? "attempt_with"
+                                : "release_with"
+                            : action,
+                    ),
+                ),
+            );
             continue;
         }
-        if (!forms.layout.releasing.has(slot.type)) {continue;}
+        if (!forms.layout.releasing.has(slot.type)) {
+            continue;
+        }
         const field = tree.expressions.add(new Field(receiver, localField(index)));
-        actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false, executor) : new Destroy(field, false, executor)));
+        actions.append(
+            tree.addStatement(
+                forms.layout.releasing.throws(slot.type)
+                    ? new Attempt(field, false, executor)
+                    : new Destroy(field, false, executor),
+            ),
+        );
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
     const body = forms.layout.selection.bodies.closure(id);
     let form = new StructForm(new CopyForm(false, false), false, null, false, null);
     form.lifetime = forms.layout.environments.lifetime(body, true);
-    const end = forms.layout.environments.nativeEnd(body) ? null : new Cleanup(block, true, recursive, false, forms.layout.releaseExecutor(forms.program.closure(id).type));
+    const end = forms.layout.environments.nativeEnd(body)
+        ? null
+        : new Cleanup(block, true, recursive, false, forms.layout.releaseExecutor(forms.program.closure(id).type));
     tree.items.add(new Struct(environmentName(id), run, form, end, null));
     return true;
 }

@@ -1,11 +1,6 @@
 export { getDefaultHighWaterMark, setDefaultHighWaterMark } from "common:stream/marks";
 
-export type {
-    ReadableSource,
-    WritableSink,
-    StreamCompletion,
-    StreamStage
-} from "./stream/contracts";
+export type { ReadableSource, WritableSink, StreamCompletion, StreamStage } from "./stream/contracts";
 export { Readable } from "./stream/readable";
 export { Writable } from "./stream/writable";
 export { Duplex } from "./stream/duplex";

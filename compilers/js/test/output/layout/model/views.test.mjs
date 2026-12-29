@@ -9,18 +9,24 @@ const counter = {
 const next = "declare function next(): int32;";
 
 test("a test of a place without arms is answered by its type", async () => {
-    const { api, locate } = await run(next + `
+    const { api, locate } = await run(
+        next +
+            `
         export function same(n: int32): boolean { return is<int32>(n); }
         export function other(n: int32): boolean { return is<string>(n); }
         export function sameCall(): boolean { return is<int32>(next()); }
-        export function otherCall(): boolean { return is<string>(next()); }`, counter);
+        export function otherCall(): boolean { return is<string>(next()); }`,
+        counter,
+    );
     assert.deepEqual([api.same(1), api.other(1), api.sameCall(), api.otherCall()], [true, false, true, false]);
     const { calls } = await import(locate("../provided.mjs"));
     assert.equal(calls.length, 2);
 });
 
 test("a test that names no arm is false, and its value is still computed", async () => {
-    const { api, locate } = await run(next + `
+    const { api, locate } = await run(
+        next +
+            `
         type Plain = int32 | string;
         type Tagged = int32 | float64 | string;
         function plainNext(): Plain { return next(); }
@@ -29,7 +35,9 @@ test("a test that names no arm is false, and its value is still computed", async
         function absent(x: Tagged): boolean { return is<boolean>(x); }
         export function tagged(n: int32): boolean { return absent(n); }
         export function plainCall(): boolean { return is<boolean>(plainNext()); }
-        export function taggedCall(): boolean { return is<boolean>(taggedNext()); }`, counter);
+        export function taggedCall(): boolean { return is<boolean>(taggedNext()); }`,
+        counter,
+    );
     assert.deepEqual([api.plain(1), api.tagged(1), api.plainCall(), api.taggedCall()], [false, false, false, false]);
     const { calls } = await import(locate("../provided.mjs"));
     assert.equal(calls.length, 2);
@@ -47,7 +55,10 @@ test("a value gets the tag of its arm, also from a union without tags", async ()
     const { tag } = api.whole(4).value;
     assert.ok(Number.isInteger(tag));
     assert.deepEqual(api.whole(4).value, { tag, value: 4 });
-    assert.deepEqual([api.each(4).value, api.each("a").value, api.each(null).value], [{ tag, value: 4 }, api.word("a").value, null]);
+    assert.deepEqual(
+        [api.each(4).value, api.each("a").value, api.each(null).value],
+        [{ tag, value: 4 }, api.word("a").value, null],
+    );
     assert.equal(api.word("a").value.value, "a");
     assert.notEqual(api.word("a").value.tag, tag);
     const one = { red: 1, blue: 2 };
@@ -55,19 +66,25 @@ test("a value gets the tag of its arm, also from a union without tags", async ()
 });
 
 test("a union with tags is computed once if its value comes from a call", async () => {
-    const { api, locate } = await run(next + `
+    const { api, locate } = await run(
+        next +
+            `
         function word(): int32 | string { return next() === 2 ? "a" : "b"; }
         function take(first: int32, value: int32 | float64 | string): int32 {
             if (is<string>(value) && value === "a") return first;
             return 0;
         }
-        export function make(): int32 { return take(next(), word()); }`, counter);
+        export function make(): int32 { return take(next(), word()); }`,
+        counter,
+    );
     assert.equal(api.make(), 1);
     assert.equal((await import(locate("../provided.mjs"))).calls.length, 2);
 });
 
 const draw = "interface Shape { draw(by: int32): int32; }";
-const shapes = draw + `
+const shapes =
+    draw +
+    `
     class Circle implements Shape {
         size: int32;
         constructor(size: int32) { this.size = size; }
@@ -81,9 +98,13 @@ const shapes = draw + `
 const call = "export function call(it: Shape, by: int32): int32 { return it.draw(by); }";
 
 test("a call through an interface finds the function in the table of the class", async () => {
-    const { api, text } = await run(shapes + call + `
+    const { api, text } = await run(
+        shapes +
+            call +
+            `
         export function show0(it: Circle, by: int32): int32 { return call(it, by); }
-        export function show1(it: Square, by: int32): int32 { return call(it, by); }`);
+        export function show1(it: Square, by: int32): int32 { return call(it, by); }`,
+    );
     assert.deepEqual([api.show0({ size: 3 }, 4), api.show1({ size: 3 }, 4)], [7, 103]);
     assert.match(text, /function Circle_view\(value\) \{\n    this\.value = value;\n\}/);
     assert.match(text, /Circle_view\.prototype = \{ \$m0: draw\w*, release: null \};/);
@@ -97,9 +118,14 @@ test("R465: a call through an interface that no class has is emitted and never r
 });
 
 test("an interface value that a function returns is computed once", async () => {
-    const { api } = await run(next + shapes + `
+    const { api } = await run(
+        next +
+            shapes +
+            `
         function make(): Shape { return new Circle(next()); }
-        export function all(): int32[2] { return [next(), make().draw(100)]; }`, counter);
+        export function all(): int32[2] { return [next(), make().draw(100)]; }`,
+        counter,
+    );
     assert.deepEqual([...api.all()], [1, 102]);
     assert.deepEqual([...api.all()], [3, 104]);
 });
@@ -140,7 +166,11 @@ test("an interface with a loan in a field replaces the right element or local", 
         }`);
     const added = { red: 9, blue: 9 };
     for (const index of [0, 1]) {
-        const list = [{ red: 1, blue: 1 }, { red: 2, blue: 2 }], expected = structuredClone(list);
+        const list = [
+                { red: 1, blue: 1 },
+                { red: 2, blue: 2 },
+            ],
+            expected = structuredClone(list);
         expected[index] = added;
         assert.deepEqual(api.change([list], 0, index, added), added);
         assert.deepEqual(list, expected);
@@ -150,9 +180,15 @@ test("an interface with a loan in a field replaces the right element or local", 
 });
 
 test("a new mutable interface from a class loan is invalid even without a replacing method", async () => {
-    await assert.rejects(checked(shapes + `
+    await assert.rejects(
+        checked(
+            shapes +
+                `
         function change(s: mut<Shape>): void {}
-        export function invalid(x: mut<Circle>): void { change(x); }`), /main\.ts:\d+:\d+ ACCESS02/);
+        export function invalid(x: mut<Circle>): void { change(x); }`,
+        ),
+        /main\.ts:\d+:\d+ ACCESS02/,
+    );
 });
 
 test("an interface that owns its value sees the value that replaces it", async () => {

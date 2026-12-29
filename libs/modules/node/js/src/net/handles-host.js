@@ -8,8 +8,12 @@ export class ServerHandle {
 
     constructor(server) {
         this.#server = server;
-        server.on("listening", () => { this.#state = "open"; });
-        server.on("close", () => { this.#state = "closed"; });
+        server.on("listening", () => {
+            this.#state = "open";
+        });
+        server.on("close", () => {
+            this.#state = "closed";
+        });
     }
 
     holdListeners() {
@@ -57,17 +61,26 @@ export class SocketHandle {
 
 export class BlockListHandle extends BlockList {
     addAddress(address, type) {
-        try { super.addAddress(address, type); }
-        catch (error) { throw coded(error); }
+        try {
+            super.addAddress(address, type);
+        } catch (error) {
+            throw coded(error);
+        }
     }
 
     addSubnet(network, prefixLength, type) {
-        try { super.addSubnet(network, prefixLength, type); }
-        catch (error) { throw coded(error); }
+        try {
+            super.addSubnet(network, prefixLength, type);
+        } catch (error) {
+            throw coded(error);
+        }
     }
 
     addRange(start, end, type) {
-        try { super.addRange(start, end, type); }
-        catch (error) { throw coded(error); }
+        try {
+            super.addRange(start, end, type);
+        } catch (error) {
+            throw coded(error);
+        }
     }
 }

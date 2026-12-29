@@ -49,14 +49,18 @@ export class Endpoint {
     }
 
     current(): Port | null {
-        if (this.closed.load()) {throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");}
+        if (this.closed.load()) {
+            throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
+        }
         let guard = this.socket.lock();
         return guard.value;
     }
 
     bound(): Port {
         const socket = this.current();
-        if (socket === null) {throw new Error("EBADF: Bad file descriptor");}
+        if (socket === null) {
+            throw new Error("EBADF: Bad file descriptor");
+        }
         return socket;
     }
 
@@ -68,12 +72,16 @@ export class Endpoint {
     stop(): void {
         this.closed.store(true);
         const socket = this.remove();
-        if (socket !== null) {closeSocket(socket);}
+        if (socket !== null) {
+            closeSocket(socket);
+        }
     }
 
     @drop
     release(this: mut<Endpoint>): void {
-        try { this.stop(); } catch { }
+        try {
+            this.stop();
+        } catch {}
     }
 }
 

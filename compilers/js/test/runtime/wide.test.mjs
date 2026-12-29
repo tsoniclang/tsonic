@@ -11,9 +11,15 @@ test("declared 128-bit host arguments require an in-range bigint", () => {
     for (const signed of [true, false]) {
         const low = signed ? first : 0n;
         const high = signed ? -first - 1n : maximum;
-        for (const value of [low, 0n, 1n << 96n, high]) {assert.equal(require128(value, signed), value);}
-        for (const value of [low - 1n, high + 1n]) {assert.throws(() => require128(value, signed), RangeError);}
-        for (const value of [1, 2 ** 96, "1", null]) {assert.throws(() => require128(value, signed), TypeError);}
+        for (const value of [low, 0n, 1n << 96n, high]) {
+            assert.equal(require128(value, signed), value);
+        }
+        for (const value of [low - 1n, high + 1n]) {
+            assert.throws(() => require128(value, signed), RangeError);
+        }
+        for (const value of [1, 2 ** 96, "1", null]) {
+            assert.throws(() => require128(value, signed), TypeError);
+        }
     }
 });
 
@@ -24,8 +30,11 @@ test("integer powers keep the domain width and the last exponent bit", () => {
                 const exact = base ** BigInt(exponent);
                 assert.equal(powerWide(base, exponent, width), BigInt.asUintN(width, exact));
                 const bounded = exactPowerWide(base, exponent, width);
-                if (BigInt.asIntN(width, exact) === exact) {assert.equal(bounded, exact);}
-                else {assert.notEqual(BigInt.asIntN(width, bounded), bounded);}
+                if (BigInt.asIntN(width, exact) === exact) {
+                    assert.equal(bounded, exact);
+                } else {
+                    assert.notEqual(BigInt.asIntN(width, bounded), bounded);
+                }
             }
         }
         assert.equal(powerWide(-1n, 0xffff_ffff, width), -1n & ((1n << BigInt(width)) - 1n));

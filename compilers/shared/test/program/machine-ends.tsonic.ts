@@ -6,7 +6,16 @@ import { Application, Instance, ordinaryForm } from "../../src/core/bodies/funct
 import type { LivePlace, Start, Waiting } from "../../src/core/bodies/release.js";
 import { Facts, neverFails, OperationFacts, Outcome, type Use, Verified } from "../../src/core/bodies/verified.js";
 import { Call, type Target } from "../../src/core/operations/call.js";
-import { Clear, End, ListAction, MachineTarget, Resize, Storage, Take, Transfer } from "../../src/core/operations/machine.js";
+import {
+    Clear,
+    End,
+    ListAction,
+    MachineTarget,
+    Resize,
+    Storage,
+    Take,
+    Transfer,
+} from "../../src/core/operations/machine.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { ExternalKey, InstanceKey } from "../../src/core/storage/key.js";
 import { Cleanup, type CleanupPart, PayloadPart } from "../../src/core/storage/layout.js";
@@ -28,8 +37,16 @@ import { Dispatch } from "../../src/program/targets/selection/dispatch.js";
 import { CallScope, Invocations } from "../../src/program/targets/selection/invocations.js";
 import { Outside } from "../../src/program/types/outside.js";
 import { TypeContents } from "../../src/program/types/type-contents.js";
-import { ExternalRules, Failures, InputRules, OperationRule, OperationPlatform, OperationSupport,
-    type ParameterRule, type PlaceRule } from "../../src/source/external.js";
+import {
+    ExternalRules,
+    Failures,
+    InputRules,
+    OperationRule,
+    OperationPlatform,
+    OperationSupport,
+    type ParameterRule,
+    type PlaceRule,
+} from "../../src/source/external.js";
 import type { Lines } from "../../src/source/position.js";
 import type { ModuleKey } from "../../src/source/project.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
@@ -50,16 +67,30 @@ function operation(rows: mut<ProgramRows>, signature: CallSignature, target: Tar
     const block = builder.rows.block(ops);
     const body = move(builder).finish(block, null);
     let facts = new Facts(neverFails);
-    facts.operations.append(new OperationFacts(new Outcome(true, false, true), new Run<Start>(0, 0),
-        new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), new Run<Use>(0, 0)));
+    facts.operations.append(
+        new OperationFacts(
+            new Outcome(true, false, true),
+            new Run<Start>(0, 0),
+            new Run<LivePlace>(0, 0),
+            new Run<Waiting>(0, 0),
+            new Run<Use>(0, 0),
+        ),
+    );
     const definition = new Definition(here, home, name);
-    rows.instances.append(new Instance(definition, application, ordinaryForm, signature, new Verified(move(body), move(facts))));
+    rows.instances.append(
+        new Instance(definition, application, ordinaryForm, signature, new Verified(move(body), move(facts))),
+    );
 }
 
 function hook(rows: mut<ProgramRows>, signature: CallSignature, item: TypeId): void {
     const source = new Definition(here, home, "tick");
-    const effects = new OperationRule(new Failures(false, false, false), true, false,
-        new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, true));
+    const effects = new OperationRule(
+        new Failures(false, false, false),
+        true,
+        false,
+        new OperationSupport(null, null, null, false),
+        new OperationPlatform(null, null, false, true),
+    );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("tick", true, effects, null, move(inputs));
     rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
@@ -72,9 +103,15 @@ function call(types: mut<Types>, rows: mut<ProgramRows>, item: TypeId, action: s
     let args = new IdList<TypeRow>();
     args.append(item);
     const block = types.library(kindBlock, args);
-    if (action === "End") {return new MachineTarget(new Storage(new End()), block, null);}
-    if (action === "Take") {return new MachineTarget(new Storage(new Take()), block, null);}
-    if (action === "Transfer") {return new MachineTarget(new Storage(new Transfer()), block, null);}
+    if (action === "End") {
+        return new MachineTarget(new Storage(new End()), block, null);
+    }
+    if (action === "Take") {
+        return new MachineTarget(new Storage(new Take()), block, null);
+    }
+    if (action === "Transfer") {
+        return new MachineTarget(new Storage(new Transfer()), block, null);
+    }
     if (action === "Cell") {
         const cell = types.library(kindUnsafeCell, args);
         const part = rows.parts.add(new PayloadPart(item));
@@ -123,8 +160,14 @@ export function endDemand(action: string): uint32 {
     const calls = new Invocations(program, scope, index, null);
     const reached = calls.executorDemand();
     let bits: uint32 = 0;
-    if (index.body(1)) {bits += 1;}
-    if (index.external(new Id<ExternalKey>(0))) {bits += 2;}
-    if (reached.body(0)) {bits += 4;}
+    if (index.body(1)) {
+        bits += 1;
+    }
+    if (index.external(new Id<ExternalKey>(0))) {
+        bits += 2;
+    }
+    if (reached.body(0)) {
+        bits += 4;
+    }
     return bits;
 }

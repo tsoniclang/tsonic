@@ -11,28 +11,43 @@ function state(answer: mut<Answer>, id: string, fact: Fact): void {
     const index = fact.position;
     if (fact.name === "requires") {
         answer.requires(id, subject, index, fact.value, fact.value === "text" ? fact.other : null);
-    } else if (fact.name === "thread") {answer.thread(id, fact.value, index);}
-    else if (fact.name === "writes") {answer.writes(id, subject, index, fact.value, fact.other);}
-    else if (fact.name === "calls") {answer.calls(id, subject, index, fact.value);}
-    else {answer.fact(id, subject, index, fact.name, fact.value);}
+    } else if (fact.name === "thread") {
+        answer.thread(id, fact.value, index);
+    } else if (fact.name === "writes") {
+        answer.writes(id, subject, index, fact.value, fact.other);
+    } else if (fact.name === "calls") {
+        answer.calls(id, subject, index, fact.value);
+    } else {
+        answer.fact(id, subject, index, fact.name, fact.value);
+    }
 }
 
 function declare(answer: mut<Answer>, item: Item): void {
-    if (item.type) {answer.type(item.id, item.name, item.path, item.text);}
-    else if (!item.owner.isEmpty) {answer.member(item.id, item.path, item.text);}
-    else {answer.item(item.id, item.name, item.path, item.text);}
-    for (const fact of item.facts) {state(answer, item.id, fact);}
+    if (item.type) {
+        answer.type(item.id, item.name, item.path, item.text);
+    } else if (!item.owner.isEmpty) {
+        answer.member(item.id, item.path, item.text);
+    } else {
+        answer.item(item.id, item.name, item.path, item.text);
+    }
+    for (const fact of item.facts) {
+        state(answer, item.id, fact);
+    }
 }
 
 function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
     const owner = row.owner.isEmpty ? null : row.owner;
     const signature: borrow<InputShape[] | null> = row.signature;
-    if (signature === null) {return answer.omit(row.id, owner, row.name, reason);}
+    if (signature === null) {
+        return answer.omit(row.id, owner, row.name, reason);
+    }
     let inputs: OmittedInput[] = [];
     for (const input of signature) {
         let kinds: string[] = [];
         const kind = input.kind;
-        if (kind !== null) {kinds.add(kind);}
+        if (kind !== null) {
+            kinds.add(kind);
+        }
         const types: OmittedType[] = [new OmittedType(input.text, [], move(kinds))];
         inputs.add(new OmittedInput(move(types)));
     }
@@ -40,8 +55,11 @@ function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
 }
 
 function reference(answer: mut<Answer>, name: string, id: string, exported: boolean): void {
-    if (exported) {answer.pass(name, id);}
-    else {answer.refer(name, id);}
+    if (exported) {
+        answer.pass(name, id);
+    } else {
+        answer.refer(name, id);
+    }
 }
 
 class Request {
@@ -98,10 +116,17 @@ class Sources {
     }
 
     private include(this: mut<Sources>, index: uint32, name: string): void {
-        if (this.queue[index].all) {return;}
-        if (name.isEmpty) {this.queue[index].all = true;}
-        else {
-            for (const previous of this.queue[index].names) {if (previous === name) {return;}}
+        if (this.queue[index].all) {
+            return;
+        }
+        if (name.isEmpty) {
+            this.queue[index].all = true;
+        } else {
+            for (const previous of this.queue[index].names) {
+                if (previous === name) {
+                    return;
+                }
+            }
             this.queue[index].names.add(name);
         }
         if (!this.queue[index].queued) {
@@ -110,7 +135,13 @@ class Sources {
         }
     }
 
-    private file(this: mut<Sources>, reader: mut<Reader>, folder: string, lib: owned<Library>, answer: mut<Answer>): boolean {
+    private file(
+        this: mut<Sources>,
+        reader: mut<Reader>,
+        folder: string,
+        lib: owned<Library>,
+        answer: mut<Answer>,
+    ): boolean {
         if (lib.error.isEmpty) {
             reader.remember(lib);
             reader.register(folder, lib);
@@ -128,17 +159,25 @@ class Sources {
     }
 
     private references(this: mut<Sources>, folder: string, first: uint32): void {
-        let dependencies: { module: string, name: string }[] = [];
+        let dependencies: { module: string; name: string }[] = [];
         for (let i = first; i < this.queue.count; i += 1) {
             const lib: borrow<Library | null> = this.queue[i].library;
-            if (lib === null) {continue;}
+            if (lib === null) {
+                continue;
+            }
             for (const row of lib.references) {
                 const path = row.module;
-                if (path !== null) {dependencies.add({ module: path, name: row.name });}
+                if (path !== null) {
+                    dependencies.add({ module: path, name: row.name });
+                }
             }
-            for (const row of lib.forwards) {dependencies.add({ module: row.module, name: row.target });}
+            for (const row of lib.forwards) {
+                dependencies.add({ module: row.module, name: row.target });
+            }
         }
-        for (const row of dependencies) {this.ask(folder, row.module, row.name);}
+        for (const row of dependencies) {
+            this.ask(folder, row.module, row.name);
+        }
     }
 
     files(this: mut<Sources>, reader: mut<Reader>, question: Question, answer: mut<Answer>): boolean {
@@ -147,7 +186,9 @@ class Sources {
         let selected = new Map<string, string>();
         for (const use of question.uses) {
             const file = use.source;
-            if (file === null || selected.has(file)) {continue;}
+            if (file === null || selected.has(file)) {
+                continue;
+            }
             const reason = reader.tools.missing(question.folder, true);
             if (reason !== null) {
                 answer.refuse("RUST_VERSION", reason);
@@ -167,18 +208,26 @@ class Sources {
                 }
                 let lib = installedSource(question.folder, result[1], file, reader);
                 selected.set(file, lib.module);
-                if (!this.file(reader, question.folder, move(lib), answer)) {return false;}
+                if (!this.file(reader, question.folder, move(lib), answer)) {
+                    return false;
+                }
             }
         }
         if (modules.count !== 0) {
             let libs = applicationModules(question.folder, modules, reader);
-            while (libs.count !== 0) {if (!this.file(reader, question.folder, libs.remove(libs.count - 1), answer)) {return false;}}
+            while (libs.count !== 0) {
+                if (!this.file(reader, question.folder, libs.remove(libs.count - 1), answer)) {
+                    return false;
+                }
+            }
             reader.sources = move(modules);
         }
         this.references(question.folder, first);
         for (const use of question.uses) {
             const file = use.source;
-            if (file === null) {continue;}
+            if (file === null) {
+                continue;
+            }
             const key = question.folder + "\u0000" + selected[file];
             const at = this.lookup[key];
             this.lookup.set(use.folder + "\u0000" + use.specifier, at);
@@ -192,7 +241,9 @@ class Sources {
             this.queue[i].queued = false;
             const folder = this.queue[i].folder;
             const module = this.queue[i].module;
-            let lib = this.queue[i].all ? reader.read(folder, module) : reader.select(folder, module, this.queue[i].names);
+            let lib = this.queue[i].all
+                ? reader.read(folder, module)
+                : reader.select(folder, module, this.queue[i].names);
             if (!lib.error.isEmpty) {
                 answer.refuse(lib.code, lib.error);
                 return false;
@@ -202,19 +253,28 @@ class Sources {
             if (known !== null && known !== i) {
                 // Every later dependency from this spelling widens the same selection.
                 this.lookup.set(folder + "\u0000" + module, known);
-                if (this.queue[i].all) {this.include(known, "");}
-                else {for (let j: uint32 = 0; j < this.queue[i].names.count; j += 1) {
-                    const name = this.queue[i].names[j];
-                    this.include(known, name);
-                }}
+                if (this.queue[i].all) {
+                    this.include(known, "");
+                } else {
+                    for (let j: uint32 = 0; j < this.queue[i].names.count; j += 1) {
+                        const name = this.queue[i].names[j];
+                        this.include(known, name);
+                    }
+                }
                 continue;
             }
-            if (known === null) {this.known.set(key, i);}
+            if (known === null) {
+                this.known.set(key, i);
+            }
             for (const row of lib.references) {
                 const path = row.module;
-                if (path !== null) {this.ask(folder, path, row.name);}
+                if (path !== null) {
+                    this.ask(folder, path, row.name);
+                }
             }
-            for (const row of lib.forwards) {this.ask(folder, row.module, row.target);}
+            for (const row of lib.forwards) {
+                this.ask(folder, row.module, row.target);
+            }
             this.queue[i].library = move(lib);
         }
         this.pending = [];
@@ -227,16 +287,24 @@ class Sources {
         for (let i: uint32 = 0; i < this.queue.count && at !== null; i += 1) {
             const request: borrow<Request> = this.queue[at];
             const lib: borrow<Library | null> = request.library;
-            if (lib === null) {return null;}
+            if (lib === null) {
+                return null;
+            }
             for (const item of lib.items) {
-                if (item.owner.isEmpty && item.name === wanted) {return item.id;}
+                if (item.owner.isEmpty && item.name === wanted) {
+                    return item.id;
+                }
             }
             for (const row of lib.references) {
-                if (row.exported && row.name === wanted) {return row.id;}
+                if (row.exported && row.name === wanted) {
+                    return row.id;
+                }
             }
             at = null;
             for (const row of lib.forwards) {
-                if (!row.exported || row.name !== wanted) {continue;}
+                if (!row.exported || row.name !== wanted) {
+                    continue;
+                }
                 at = this.index(request.folder, row.module);
                 wanted = row.target;
                 break;
@@ -253,24 +321,32 @@ class Sources {
         let work: string[] = [];
         for (const request of this.queue) {
             const lib: borrow<Library | null> = request.library;
-            if (lib === null) {continue;}
+            if (lib === null) {
+                continue;
+            }
             for (const gap of lib.omissions) {
                 unavailable.set(gap.id, gap.reason);
                 work.add(gap.id);
             }
             for (const item of lib.items) {
                 for (const path of item.dependencies) {
-                    const id = lib.standards.get(path) ?? (lib.instance + "::" + path);
-                    if (!users.has(id)) {users.set(id, []);}
+                    const id = lib.standards.get(path) ?? lib.instance + "::" + path;
+                    if (!users.has(id)) {
+                        users.set(id, []);
+                    }
                     users[id].add(item.id);
                 }
             }
         }
         for (let i: uint32 = 0; i < work.count; i += 1) {
             const key = work[i];
-            if (!users.has(key)) {continue;}
+            if (!users.has(key)) {
+                continue;
+            }
             for (const id of users[key]) {
-                if (unavailable.has(id)) {continue;}
+                if (unavailable.has(id)) {
+                    continue;
+                }
                 unavailable.set(id, unavailable[key]);
                 work.add(id);
             }
@@ -282,32 +358,53 @@ class Sources {
         const omissions = this.omitted();
         for (const request of this.queue) {
             const lib: borrow<Library | null> = request.library;
-            if (lib === null) {continue;}
+            if (lib === null) {
+                continue;
+            }
             answer.module(lib.instance, lib.module, lib.module, lib.content);
             for (const item of lib.items) {
-                if (!item.pointer || omissions.has(item.id) || omissions.has(item.owner)) {continue;}
+                if (!item.pointer || omissions.has(item.id) || omissions.has(item.owner)) {
+                    continue;
+                }
                 answer.referRole("Pointer", "pointer.Pointer");
                 break;
             }
             for (const item of lib.items) {
-                if (!item.owner.isEmpty && omissions.has(item.owner)) {continue;}
+                if (!item.owner.isEmpty && omissions.has(item.owner)) {
+                    continue;
+                }
                 const issue = omissions.get(item.id);
-                if (issue === null) {declare(answer, item);}
-                else {omit(answer, item, issue);}
+                if (issue === null) {
+                    declare(answer, item);
+                } else {
+                    omit(answer, item, issue);
+                }
             }
             for (const omitted of lib.omissions) {
-                if (!omitted.owner.isEmpty && omissions.has(omitted.owner)) {continue;}
+                if (!omitted.owner.isEmpty && omissions.has(omitted.owner)) {
+                    continue;
+                }
                 omit(answer, omitted, omitted.reason);
             }
             for (const row of lib.references) {
-                if (!omissions.has(row.id)) {reference(answer, row.name, row.id, row.exported);}
+                if (!omissions.has(row.id)) {
+                    reference(answer, row.name, row.id, row.exported);
+                }
             }
             for (const row of lib.forwards) {
                 const id = this.forwarded(request.folder, row.module, row.target);
-                if (id === null) {return answer.refuse("RUST_LINK", "Unresolved crate export " + row.module + "::" + row.target);}
-                if (omissions.has(id)) {continue;}
-                if (row.exported) {answer.pass(row.name, id);}
-                if (row.local) {answer.refer(row.name, id);}
+                if (id === null) {
+                    return answer.refuse("RUST_LINK", "Unresolved crate export " + row.module + "::" + row.target);
+                }
+                if (omissions.has(id)) {
+                    continue;
+                }
+                if (row.exported) {
+                    answer.pass(row.name, id);
+                }
+                if (row.local) {
+                    answer.refer(row.name, id);
+                }
             }
         }
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
@@ -327,26 +424,46 @@ class Sources {
 
 function ask(sources: mut<Sources>, question: Question, standards: boolean): void {
     for (const use of question.uses) {
-        if (use.source !== null || standard(use.specifier.split("::")[0]) !== standards) {continue;}
+        if (use.source !== null || standard(use.specifier.split("::")[0]) !== standards) {
+            continue;
+        }
         // A package prefix can reach us when shared did not find the module.
-        if (use.specifier.replaceAll("::", "").contains(":")) {continue;}
-        if (use.names.count === 0) {sources.ask(use.folder, use.specifier, "");}
-        for (const name of use.names) {sources.ask(use.folder, use.specifier, name);}
+        if (use.specifier.replaceAll("::", "").contains(":")) {
+            continue;
+        }
+        if (use.names.count === 0) {
+            sources.ask(use.folder, use.specifier, "");
+        }
+        for (const name of use.names) {
+            sources.ask(use.folder, use.specifier, name);
+        }
     }
 }
 
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
-    if (question.library && question.uses.count === 0) {return;}
+    if (question.library && question.uses.count === 0) {
+        return;
+    }
     const reason = mismatch(question.folder, reader.files);
-    if (reason !== null) {return answer.refuse("RUST_VERSION", reason + "\n" + handbook);}
+    if (reason !== null) {
+        return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
+    }
     reader.partial = true;
-    for (const name of question.members) {reader.members.add(name);}
+    for (const name of question.members) {
+        reader.members.add(name);
+    }
     let sources = new Sources(question.folder);
     // Signatures in other crates can use private imports of the selected
     // standard declarations. Resolve those identities before reading the users.
     ask(sources, question, true);
-    if (!sources.read(reader, answer)) {return;}
+    if (!sources.read(reader, answer)) {
+        return;
+    }
     ask(sources, question, false);
-    if (!sources.read(reader, answer) || !sources.files(reader, question, answer)) {return;}
-    if (sources.read(reader, answer)) {sources.write(question, answer);}
+    if (!sources.read(reader, answer) || !sources.files(reader, question, answer)) {
+        return;
+    }
+    if (sources.read(reader, answer)) {
+        sources.write(question, answer);
+    }
 }

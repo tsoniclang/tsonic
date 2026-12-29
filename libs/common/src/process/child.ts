@@ -2,9 +2,15 @@ import { replace } from "../ownership";
 import type { ChildIO } from "./operations";
 
 function pipe(index: int32): uint8 {
-    if (index === 0) {return 1;}
-    if (index === 1) {return 2;}
-    if (index === 2) {return 4;}
+    if (index === 0) {
+        return 1;
+    }
+    if (index === 1) {
+        return 2;
+    }
+    if (index === 2) {
+        return 4;
+    }
     throw new Error("Invalid child pipe");
 }
 
@@ -25,12 +31,16 @@ class Output {
     append(this: mut<Output>, bytes: Slice<uint8>, limit: uint32): boolean {
         const remaining = limit - this.bytes.len();
         const end = bytes.len() > remaining ? remaining : bytes.len();
-        for (const byte of bytes.slice(0, end)) {this.bytes.push(byte);}
+        for (const byte of bytes.slice(0, end)) {
+            this.bytes.push(byte);
+        }
         return end === bytes.len();
     }
 
     collect(this: mut<Output>): uint8[] {
-        if (this.taken) {throw new Error("Child output already collected");}
+        if (this.taken) {
+            throw new Error("Child output already collected");
+        }
         this.taken = true;
         return replace(this.bytes, []);
     }
@@ -50,7 +60,9 @@ export class Child {
     private stopped: boolean;
 
     constructor(limit: uint32, signal: int32, channels: uint8, problem: string | null) {
-        if (channels > 7 || (problem !== null && channels !== 0)) {throw new Error("Invalid child pipes");}
+        if (channels > 7 || (problem !== null && channels !== 0)) {
+            throw new Error("Invalid child pipes");
+        }
         this.limit = limit;
         this.started = problem === null;
         this.signal = signal;
@@ -64,21 +76,37 @@ export class Child {
         this.stopped = problem !== null;
     }
 
-    status(): int32 | null { return this.exit; }
-    problem(): string | null { return this.failure; }
-    killed(): boolean { return this.sent; }
-    running(): boolean { return this.started && this.exit === null; }
-    interests(): uint8 { return this.running() ? this.channels | 8 : this.channels; }
-    owns(index: int32): boolean { return (this.channels & pipe(index)) !== 0; }
+    status(): int32 | null {
+        return this.exit;
+    }
+    problem(): string | null {
+        return this.failure;
+    }
+    killed(): boolean {
+        return this.sent;
+    }
+    running(): boolean {
+        return this.started && this.exit === null;
+    }
+    interests(): uint8 {
+        return this.running() ? this.channels | 8 : this.channels;
+    }
+    owns(index: int32): boolean {
+        return (this.channels & pipe(index)) !== 0;
+    }
 
     takePipe(this: mut<Child>, index: int32): boolean {
-        if (!this.owns(index)) {return false;}
+        if (!this.owns(index)) {
+            return false;
+        }
         this.channels ^= pipe(index);
         return true;
     }
 
     private close(this: mut<Child>, io: ChildIO, index: int32): void {
-        if (this.takePipe(index)) {io.close(index);}
+        if (this.takePipe(index)) {
+            io.close(index);
+        }
     }
 
     closeInput(this: mut<Child>, io: ChildIO): void {
@@ -86,56 +114,88 @@ export class Child {
     }
 
     release(this: mut<Child>, io: ChildIO): void {
-        try { this.close(io, 0); }
-        finally {
-            try { this.close(io, 1); }
-            finally { this.close(io, 2); }
+        try {
+            this.close(io, 0);
+        } finally {
+            try {
+                this.close(io, 1);
+            } finally {
+                this.close(io, 2);
+            }
         }
     }
 
     waitStatus(this: mut<Child>, io: ChildIO): void {
-        if (!this.running()) {return;}
+        if (!this.running()) {
+            return;
+        }
         this.exit = io.reap();
-        try { this.closeInput(io); }
-        finally { io.close(3); }
+        try {
+            this.closeInput(io);
+        } finally {
+            io.close(3);
+        }
     }
 
     sendSignal(this: mut<Child>, io: ChildIO, number: int32): boolean {
-        if (!this.running() || !io.signal(number)) {return false;}
+        if (!this.running() || !io.signal(number)) {
+            return false;
+        }
         this.sent = true;
         return true;
     }
 
     expired(this: mut<Child>, io: ChildIO): void {
-        if (this.stopped) {return;}
+        if (this.stopped) {
+            return;
+        }
         this.stopped = true;
-        try { this.sendSignal(io, this.signal); }
-        finally { this.release(io); }
+        try {
+            this.sendSignal(io, this.signal);
+        } finally {
+            this.release(io);
+        }
     }
 
     readOutput(this: mut<Child>, io: ChildIO, index: int32): boolean {
-        if (index !== 1 && index !== 2) {throw new Error("Invalid child output");}
-        if (!this.owns(index)) {return true;}
+        if (index !== 1 && index !== 2) {
+            throw new Error("Invalid child output");
+        }
+        if (!this.owns(index)) {
+            return true;
+        }
         const room = index === 1 ? this.output.room(this.limit) : this.errors.room(this.limit);
-        if (this.scratch.len() < room) {this.scratch.resize(room, 0);}
+        if (this.scratch.len() < room) {
+            this.scratch.resize(room, 0);
+        }
         const count = io.read(index, this.scratch.slice(0, room));
-        if (count === null) {return false;}
+        if (count === null) {
+            return false;
+        }
         if (count === 0) {
             this.close(io, index);
             return true;
         }
         const bytes = this.scratch.slice(0, count);
         const fits = index === 1 ? this.output.append(bytes, this.limit) : this.errors.append(bytes, this.limit);
-        if (fits) {return false;}
+        if (fits) {
+            return false;
+        }
         this.failure = "ENOBUFS";
         this.expired(io);
         return true;
     }
 
     collect(this: mut<Child>, index: int32): uint8[] {
-        if (this.owns(index)) {throw new Error("Child output is still open");}
-        if (index === 1) {return this.output.collect();}
-        if (index === 2) {return this.errors.collect();}
+        if (this.owns(index)) {
+            throw new Error("Child output is still open");
+        }
+        if (index === 1) {
+            return this.output.collect();
+        }
+        if (index === 2) {
+            return this.errors.collect();
+        }
         throw new Error("Invalid child output");
     }
 }

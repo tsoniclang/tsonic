@@ -7,10 +7,18 @@ export { waitCompletion as finishedSocket } from "../events/transport.mjs";
 
 export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay) {
     const options = {};
-    if (allowHalfOpen !== null) {options.allowHalfOpen = allowHalfOpen;}
-    if (pauseOnConnect !== null) {options.pauseOnConnect = pauseOnConnect;}
-    if (keepAlive !== null) {options.keepAlive = keepAlive;}
-    if (keepAliveInitialDelay !== null) {options.keepAliveInitialDelay = keepAliveInitialDelay;}
+    if (allowHalfOpen !== null) {
+        options.allowHalfOpen = allowHalfOpen;
+    }
+    if (pauseOnConnect !== null) {
+        options.pauseOnConnect = pauseOnConnect;
+    }
+    if (keepAlive !== null) {
+        options.keepAlive = keepAlive;
+    }
+    if (keepAliveInitialDelay !== null) {
+        options.keepAliveInitialDelay = keepAliveInitialDelay;
+    }
     return nodeCreateServer(options);
 }
 
@@ -121,8 +129,11 @@ export function waitListening(server) {
 
 export function listenServer(server, port, host) {
     try {
-        if (host === null) {server.listen(port);}
-        else {server.listen(port, host);}
+        if (host === null) {
+            server.listen(port);
+        } else {
+            server.listen(port, host);
+        }
     } catch (error) {
         return Promise.reject(coded(error));
     }
@@ -136,8 +147,11 @@ export function closeServer(server) {
 export function getConnectionsNative(server) {
     return new Promise((resolve, reject) => {
         server.getConnections((error, count) => {
-            if (error) {reject(coded(error));}
-            else {resolve(count);}
+            if (error) {
+                reject(coded(error));
+            } else {
+                resolve(count);
+            }
         });
     });
 }
@@ -149,13 +163,17 @@ export function serverAddressFields(server) {
 
 export function socketRemoteFields(socket) {
     const address = socket.remoteAddress;
-    if (address === undefined) {return null;}
+    if (address === undefined) {
+        return null;
+    }
     return { address, family: socket.remoteFamily, port: socket.remotePort };
 }
 
 export function socketLocalFields(socket) {
     const address = socket.localAddress;
-    if (address === undefined) {return null;}
+    if (address === undefined) {
+        return null;
+    }
     return { address, family: socket.localFamily, port: socket.localPort };
 }
 
@@ -197,14 +215,21 @@ function writeChunk(socket, chunk) {
         socket.on("close", onClose);
         socket.write(chunk, error => {
             void chunk;
-            if (error) {finish(writeFailure(socket, error));}
-            else {finish();}
+            if (error) {
+                finish(writeFailure(socket, error));
+            } else {
+                finish();
+            }
         });
     });
 }
 
-export function writeSocketBytes(socket, data) { return writeChunk(socket, data); }
-export function writeSocketString(socket, data) { return writeChunk(socket, data); }
+export function writeSocketBytes(socket, data) {
+    return writeChunk(socket, data);
+}
+export function writeSocketString(socket, data) {
+    return writeChunk(socket, data);
+}
 
 export function endSocket(socket) {
     return new Promise((resolve, reject) => {
@@ -244,7 +269,9 @@ export function endSocket(socket) {
         socket.on("finish", onFinish);
         socket.on("error", onError);
         socket.on("close", onClose);
-        if (!socket.writableEnded) {socket.end();}
+        if (!socket.writableEnded) {
+            socket.end();
+        }
     });
 }
 
@@ -284,18 +311,31 @@ export function onSocketDrain(socket, sink) {
     return subscribe(socket, "drain", sink);
 }
 
-export function guardServer(server) { server.on("error", () => {}); }
+export function guardServer(server) {
+    server.on("error", () => {});
+}
 export function guardConnections(server) {
-    server.on("connection", (socket) => {
-        if (server.listenerCount("connection") === 1) {socket.destroy();}
+    server.on("connection", socket => {
+        if (server.listenerCount("connection") === 1) {
+            socket.destroy();
+        }
     });
 }
 
-export function emitServerError(server, error) { server.emit("error", coded(error)); }
-export function emitSocketError(socket, error) { socket.emit("error", coded(error)); }
+export function emitServerError(server, error) {
+    server.emit("error", coded(error));
+}
+export function emitSocketError(socket, error) {
+    socket.emit("error", coded(error));
+}
 export function resetSocket(socket) {
-    try { socket.resetAndDestroy(); }
-    catch (error) { throw coded(error); }
+    try {
+        socket.resetAndDestroy();
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
-export function listenPath(server, path) { server.listen(path); }
+export function listenPath(server, path) {
+    server.listen(path);
+}

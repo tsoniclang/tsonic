@@ -9,21 +9,27 @@ import type { Run } from "./run.js";
 export class CountName implements ImplicitlyCopyable {
     readonly value: uint32;
 
-    constructor(value: uint32) { this.value = value; }
+    constructor(value: uint32) {
+        this.value = value;
+    }
 }
 
 // A truth value as an input of a type, such as whether counts are atomic.
 export class TruthName implements ImplicitlyCopyable {
     readonly value: boolean;
 
-    constructor(value: boolean) { this.value = value; }
+    constructor(value: boolean) {
+        this.value = value;
+    }
 }
 
 // A text as an input of a function that is computed when the program is built.
 export class TextName implements ImplicitlyCopyable {
     readonly value: string;
 
-    constructor(value: string) { this.value = value; }
+    constructor(value: string) {
+        this.value = value;
+    }
 }
 
 // A parameter of the struct in which the type stands, written `Self.r`.
@@ -38,13 +44,14 @@ class OriginName implements ImplicitlyCopyable {
     }
 }
 
-
 export type { OriginName };
 
 export const originRead = new OriginName("origin_r", "ImmOrigin");
 
 export function readOrigin(position: uint32): OriginName {
-    if (position === 0) {return originRead;}
+    if (position === 0) {
+        return originRead;
+    }
     return new OriginName(concat(originRead.name, decimal(position)), originRead.bound);
 }
 
@@ -54,7 +61,9 @@ export const originChange = new OriginName("origin_m", "MutOrigin");
 export class ComputedName implements ImplicitlyCopyable {
     readonly callee: Id<Binding>;
 
-    constructor(callee: Id<Binding>) { this.callee = callee; }
+    constructor(callee: Id<Binding>) {
+        this.callee = callee;
+    }
 }
 
 // An input of a function type.
@@ -146,7 +155,19 @@ export class InteriorOrigin implements ImplicitlyCopyable {
     }
 }
 
-export type TypeName = InteriorOrigin | TraitPair | Associated | MethodType | Intrinsic | NumberName | CountName | TruthName | TextName | OriginName | ComputedName | Id<Binding>;
+export type TypeName =
+    | InteriorOrigin
+    | TraitPair
+    | Associated
+    | MethodType
+    | Intrinsic
+    | NumberName
+    | CountName
+    | TruthName
+    | TextName
+    | OriginName
+    | ComputedName
+    | Id<Binding>;
 
 // A type of Mojo, such as `Int32` or `List[Int32]`. The inputs stand in brackets.
 export class Type implements ImplicitlyCopyable {
@@ -162,8 +183,12 @@ export class Type implements ImplicitlyCopyable {
 class Convention implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) { this.text = text; }
-    same(other: Convention): boolean { return this.text === other.text; }
+    constructor(text: string) {
+        this.text = text;
+    }
+    same(other: Convention): boolean {
+        return this.text === other.text;
+    }
 }
 
 export type { Convention };

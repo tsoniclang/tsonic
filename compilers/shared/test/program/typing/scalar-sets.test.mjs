@@ -30,7 +30,9 @@ function accepted(text, count, native) {
     assert.equal(result.limit, null);
     assert.deepEqual(result.diagnostics, []);
     assert.ok(result.program);
-    if (count !== null) {assert.equal(api.instanceCount(result.program), count);}
+    if (count !== null) {
+        assert.equal(api.instanceCount(result.program), count);
+    }
     return result.program;
 }
 
@@ -41,22 +43,33 @@ test("the checked body publishes closed scalar and error actions with their own 
         ["(c:char):uint16{return c.code16;}", "Code16!"],
         ["(message:string):Error{return new Error(message);}", "Error"],
         ["():uint32{return char(1114111).code;}", ""],
-    ]) {assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps);}
+    ]) {
+        assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps);
+    }
 });
 
 test("checked list calls, slice rights and whole replacement reach the writer", () => {
     for (const [source, steps] of [
-        ["(x:mut<int32[]>):uint32{x.push(1); x.reserve(2); x.resize(3, 2); x.swap(0,1); x.clear(); return x.len();}", "PushReserveResizeSwap!ClearLen"],
+        [
+            "(x:mut<int32[]>):uint32{x.push(1); x.reserve(2); x.resize(3, 2); x.swap(0,1); x.clear(); return x.len();}",
+            "PushReserveResizeSwap!ClearLen",
+        ],
         ["(x:mut<int32[]>):int32{x.insert(0, 7); return x.remove(0);}", "LenInsertRemove!"],
         ["(x:mut<int32[]>):int32|null{return x.pop();}", "Pop"],
         ["(x:int32[]):uint32{return x.slice(1,2).len();}", "Part!Len"],
         ["(x:mut<int32[]>):void{let y:mut<Slice<int32>>=x.slice(1); y.swap(0,1);}", "PartToChange!Swap!"],
-        ["(x:mut<int32[]>):void{let [left,right]:mut<Slice<int32>>=x.split(x.len()/2);left[0]=right[0];}", "LenSplitLenLen"],
+        [
+            "(x:mut<int32[]>):void{let [left,right]:mut<Slice<int32>>=x.split(x.len()/2);left[0]=right[0];}",
+            "LenSplitLenLen",
+        ],
         ["(x:int32[]):int32[]{return [...x, 3];}", "PartAppendPush"],
         ["():int32[]{let x:int32[]=[1];return [...move(x), 3];}", "AppendOwnedPush"],
         ["(x:int32[3]):uint32{return x.len();}", "Len"],
-    ]) {assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps, source);}
-    const text = 'import { replace } from "lang:storage"; export function run(x:mut<int32>):int32{return replace(x, 7);}';
+    ]) {
+        assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps, source);
+    }
+    const text =
+        'import { replace } from "lang:storage"; export function run(x:mut<int32>):int32{return replace(x, 7);}';
     assert.equal(api.machineSteps(accepted(text, null)), "ReplaceValue");
 });
 
@@ -64,14 +77,19 @@ test("removing never checks bounds without delivering a result, including after 
     for (const source of [
         "(to:mut<int32[]>, from:mut<never[]>):void{to.push(from.remove(0));}",
         "(from:mut<never[]>):never{from.remove(0);}",
-    ]) {assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");}
-    accepted(`
+    ]) {
+        assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");
+    }
+    accepted(
+        `
         function take<T>(items:mut<T[]>):T{return items.remove(0);}
         export function run():string{
             let items:never[]=[];
             try { take<never>(items); }
             catch(e){ return e.message; }
-        }`, null);
+        }`,
+        null,
+    );
     assert.equal(api.machineSteps(accepted("export function run(a:mut<never[]>):null{return a.pop();}", null)), "Pop");
 });
 
@@ -83,14 +101,31 @@ const carriers = `
 
 test("storage and cell declarations lower to closed actions in operand order", () => {
     for (const [source, steps] of [
-        ["():uint32{const b=reserve<int32>(0);const n=capacity(b);unsafe(()=>free(move(b)));return n;}", "AllocateCapacityFree"],
+        [
+            "():uint32{const b=reserve<int32>(0);const n=capacity(b);unsafe(()=>free(move(b)));return n;}",
+            "AllocateCapacityFree",
+        ],
         ["(b:mut<Block<int32>>):int32{unsafe(()=>put(b,0,4)); return unsafe(()=>take(b,0));}", "PutTake"],
         ["(b:mut<Block<int32>>):void{unsafe(()=>end(b,0));}", "End"],
-        ["(a:mut<Block<int32>>,b:mut<Block<int32>>):void{unsafe(()=>transfer(a,0,b,1,2)); unsafe(()=>slide(a,1,0,2));}", "TransferSlide"],
-        ["(b:mut<Block<int32>>):int32{const n=replace(unsafe(()=>edit(b,0)),7);return n+unsafe(()=>read(b,0));}", "EditReplaceValueRead"],
-        ["(c:UnsafeCell<int32>):int32{const n=replace(unsafe(()=>access(c)),3);return n+unsafe(()=>inspect(c));}", "AccessReplaceValueInspect"],
-        ["():int32{let c=enclose<int32>(3); replace(exclusive(c),8);return open(move(c));}", "EncloseExclusiveReplaceValueOpen"],
-    ]) {assert.equal(api.machineSteps(accepted(carriers + "export function run" + source, null)), steps, source);}
+        [
+            "(a:mut<Block<int32>>,b:mut<Block<int32>>):void{unsafe(()=>transfer(a,0,b,1,2)); unsafe(()=>slide(a,1,0,2));}",
+            "TransferSlide",
+        ],
+        [
+            "(b:mut<Block<int32>>):int32{const n=replace(unsafe(()=>edit(b,0)),7);return n+unsafe(()=>read(b,0));}",
+            "EditReplaceValueRead",
+        ],
+        [
+            "(c:UnsafeCell<int32>):int32{const n=replace(unsafe(()=>access(c)),3);return n+unsafe(()=>inspect(c));}",
+            "AccessReplaceValueInspect",
+        ],
+        [
+            "():int32{let c=enclose<int32>(3); replace(exclusive(c),8);return open(move(c));}",
+            "EncloseExclusiveReplaceValueOpen",
+        ],
+    ]) {
+        assert.equal(api.machineSteps(accepted(carriers + "export function run" + source, null)), steps, source);
+    }
 });
 
 test("storage checks the raw gate, both block grants, element type, and loan duration", () => {
@@ -101,19 +136,27 @@ test("storage checks the raw gate, both block grants, element type, and loan dur
         ["(b:Block<int32>):int32{return unsafe(()=>take(b,0));}", "ACCESS01"],
         ["(a:mut<Block<int32>>,b:Block<int32>):void{unsafe(()=>transfer(a,0,b,0,1));}", "ACCESS01"],
         ["(b:mut<Block<int32>>):void{unsafe(()=>put(b,0,true));}", "CALL03"],
-        ["(b:mut<Block<int32>>):int32{const x:borrow<int32>=unsafe(()=>read(b,0));unsafe(()=>end(b,0));return x;}", "LOAN"],
+        [
+            "(b:mut<Block<int32>>):int32{const x:borrow<int32>=unsafe(()=>read(b,0));unsafe(()=>end(b,0));return x;}",
+            "LOAN",
+        ],
         ["(c:UnsafeCell<int32>):int32{return exclusive(c);}", "ACCESS01"],
     ]) {
         const result = check(carriers + "export function run" + source);
         assert.equal(result.issue, null);
         assert.equal(result.limit, null);
         assert.equal(result.program, null, source);
-        assert.ok(result.diagnostics.some(d => d.code.startsWith(code)), source + JSON.stringify(result.diagnostics));
+        assert.ok(
+            result.diagnostics.some(d => d.code.startsWith(code)),
+            source + JSON.stringify(result.diagnostics),
+        );
     }
 });
 
 test("evaluate overlap, transfer, end and cell replacement before opening", () => {
-    accepted(carriers + `
+    accepted(
+        carriers +
+            `
         function run():int32 {
             let b:Block<int32>=reserve(3);
             let a=reserve<int32>(2);
@@ -132,21 +175,29 @@ test("evaluate overlap, transfer, end and cell replacement before opening", () =
         function check():boolean {if(run()!==2)throw new Error("value");return true;}
         const ok=check();
         export function answer():boolean{return ok;}
-    `, null);
+    `,
+        null,
+    );
 });
 
 test("a cell retains completion duties while raw insertion refuses them, also after substitution", () => {
-    const prefix = carriers + `
+    const prefix =
+        carriers +
+        `
         import {finish} from "lang:classes";
         class Job { @finish done(this:owned<Job>):void{} }
     `;
-    accepted(prefix + `
+    accepted(
+        prefix +
+            `
         export function run():void{
             const cell=enclose(new Job());
             const job=open(move(cell));
             move(job).done();
         }
-    `, null);
+    `,
+        null,
+    );
     for (const source of [
         "export function run():void{const cell=enclose(new Job());}",
         "export function run(b:mut<Block<Job>>):void{unsafe(()=>put(b,0,new Job()));}",
@@ -157,7 +208,10 @@ test("a cell retains completion duties while raw insertion refuses them, also af
         assert.equal(result.issue, null);
         assert.equal(result.limit, null);
         assert.equal(result.program, null, source);
-        assert.ok(result.diagnostics.some(d => d.code === "FINISH02"), source + JSON.stringify(result.diagnostics));
+        assert.ok(
+            result.diagnostics.some(d => d.code === "FINISH02"),
+            source + JSON.stringify(result.diagnostics),
+        );
     }
 });
 
@@ -171,7 +225,8 @@ test("superseded member spellings are absent on lists", () => {
 });
 
 test("list changes evaluate once and preserve the list on a failed swap", () => {
-    accepted(`
+    accepted(
+        `
         function run():int32 {
             let xs:int32[]=[10,20];
             xs.push(30);
@@ -183,7 +238,9 @@ test("list changes evaluate once and preserve the list on a failed swap", () => 
         function check():boolean { if(run()!==5) throw new Error("contents"); return true; }
         const ok=check();
         export function answer():boolean { return ok; }
-    `, null);
+    `,
+        null,
+    );
 });
 
 function refused(text, code, marked, member) {
@@ -192,7 +249,10 @@ function refused(text, code, marked, member) {
     assert.equal(result.limit, null);
     const start = text.lastIndexOf(marked);
     assert.ok(start >= 0);
-    assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.site.end]), [[code, start, start + marked.length]]);
+    assert.deepEqual(
+        result.diagnostics.map(d => [d.code, d.site.start, d.site.end]),
+        [[code, start, start + marked.length]],
+    );
     assert.equal(result.program, null);
     if (member) {
         const row = result.diagnostics[0];
@@ -202,7 +262,8 @@ function refused(text, code, marked, member) {
 }
 
 test("evaluation checks both sides of the surrogate interval and the Unicode ceiling", () => {
-    accepted(`
+    accepted(
+        `
     function code(n:uint32):uint32 { return char(n).code; }
     function rejected(n:uint32):boolean {
         try { const c=char(n); } catch(e) { return true; }
@@ -215,11 +276,15 @@ test("evaluation checks both sides of the surrogate interval and the Unicode cei
     }
     const ok=check();
     export function a():boolean{return ok;}
-  `, null);
+  `,
+        null,
+    );
 });
 
 test("a known invalid scalar is refused at its operand", () => {
-    for (const n of ["55296", "57343", "1114112"]) {refused(`export function a():char{return char(${n});}`, "TEXT01", n);}
+    for (const n of ["55296", "57343", "1114112"]) {
+        refused(`export function a():char{return char(${n});}`, "TEXT01", n);
+    }
     refused("export function a(n:int32):char{return char(n);}", "TEXT01", "n");
 });
 
@@ -236,61 +301,86 @@ test("each instance calls just its own overload and preserves the member result"
 });
 
 test("an ordinary open choice wins even when specialization would tie", () => {
-    accepted(`
+    accepted(
+        `
         function pick(x: int32): boolean { return true; }
         function pick<N extends int32 | float64>(x: N): string { return "open"; }
         function forward<K extends int32 | float64>(x: K): string { return pick(x); }
         export function run(): string { return forward<int32>(7); }
-    `, 3);
+    `,
+        3,
+    );
 });
 
 test("nested aliases, repeated members and a smaller forwarded set", () => {
-    accepted(family + `
+    accepted(
+        family +
+            `
         type Pair = boolean | string;
         type Keys = Pair | uint32 | string;
         function pick(x: uint32): uint32 { return x; }
         function wide<K extends Keys>(x: K): K { return pick(x); }
         function narrow<S extends Pair>(x: S): S { return wide<S>(x); }
         export function run(): string { return narrow("x"); }
-    `, 4);
+    `,
+        4,
+    );
 });
 
 test("repeated occurrences use one member and independent parameters require the whole product", () => {
-    const pairs = ["boolean", "string"].flatMap(a => ["boolean", "string"].map(b =>
-        `function pair(x: ${a}, y: ${b}): ${a} { return x; }`));
+    const pairs = ["boolean", "string"].flatMap(a =>
+        ["boolean", "string"].map(b => `function pair(x: ${a}, y: ${b}): ${a} { return x; }`),
+    );
     const run = 'export function run(): string { return forward("x", true); }';
-    const product = "function forward<A extends boolean|string, B extends string|boolean>(x:A,y:B):A{return pair(x,y);}";
+    const product =
+        "function forward<A extends boolean|string, B extends string|boolean>(x:A,y:B):A{return pair(x,y);}";
     accepted(pairs.join("") + product + run, 3);
     const equal = pairs[0] + pairs[3];
-    accepted(equal + "function forward<K extends boolean|string>(x:K):K{return pair(x,x);}" +
-        'export function run(): string { return forward("x"); }', 3);
+    accepted(
+        equal +
+            "function forward<K extends boolean|string>(x:K):K{return pair(x,x);}" +
+            'export function run(): string { return forward("x"); }',
+        3,
+    );
     refused(equal + product + run, "CALL03", "pair(x,y)", "A = boolean, B = string");
 });
 
 test("a single fixed declaration cannot silently omit a member even in an unused body", () => {
-    refused("function pick(x:boolean):boolean{return x;}" + generic + "export function run():void{}",
-        "CALL03", "pick(x)", "K = string");
+    refused(
+        "function pick(x:boolean):boolean{return x;}" + generic + "export function run():void{}",
+        "CALL03",
+        "pick(x)",
+        "K = string",
+    );
 });
 
 test("a tie on the second member names its substitution", () => {
-    refused(`
+    refused(
+        `
         function pick(x:boolean,y:boolean):boolean{return x;}
         function pick(x:string,y:boolean):string{return x;}
         function pick<T>(x:string,y:T):string{return x;}
         function forward<K extends boolean|string>(x:K):K{return pick(x,true);}
         export function run():void{}
-    `, "CALL04", "pick(x,true)", "K = string");
+    `,
+        "CALL04",
+        "pick(x,true)",
+        "K = string",
+    );
 });
 
 test("inferred and written arguments in a member trial agree", () => {
     for (const call of ["pick(x,x)", "pick<K>(x,x)"]) {
-        accepted(`
+        accepted(
+            `
             import type { Copy } from "lang:capabilities";
             function pick<T extends Copy>(x:string, y:T):T{return y;}
             function pick<T extends Copy>(x:boolean, y:T):T{return y;}
             function forward<K extends string|boolean>(x:K):K{return ${call};}
             export function run():boolean{return forward(true);}
-        `, 3);
+        `,
+            3,
+        );
     }
 });
 
@@ -306,86 +396,128 @@ test("a literal must fit every member and is stored with the selected width", ()
 });
 
 test("a scalar bound excludes a union value and a singleton declaration", () => {
-    refused(family + generic + "export function run(x:boolean|string):void{forward<boolean|string>(x);}",
-        "BOUND01", "boolean|string");
+    refused(
+        family + generic + "export function run(x:boolean|string):void{forward<boolean|string>(x);}",
+        "BOUND01",
+        "boolean|string",
+    );
     refused("function f<K extends boolean>(x:K):void{} export function run():void{}", "KIND01", "boolean");
-    refused("type One = int32 | int32; function f<K extends One>(x:K):void{} export function run():void{}",
-        "KIND01", "One");
+    refused(
+        "type One = int32 | int32; function f<K extends One>(x:K):void{} export function run():void{}",
+        "KIND01",
+        "One",
+    );
 });
 
 test("the same rule for an overloaded method keeps its receiver", () => {
-    accepted(`
+    accepted(
+        `
         class Writer {
             pick(x:string):string{return x;}
             pick(x:boolean):boolean{return x;}
         }
         function forward<K extends string|boolean>(w:Writer,x:K):K{return w.pick(x);}
         export function run(w:Writer):boolean{return forward(w,true);}
-    `, 3);
+    `,
+        3,
+    );
 });
 
 test("a common suspension contract is preserved", () => {
-    accepted(`
+    accepted(
+        `
         async function write(x:string):Task<void>{}
         async function write(x:boolean):Task<void>{}
         function forward<K extends string|boolean>(x:K):Task<void>{return write(x);}
         export function run():Task<void>{return forward(true);}
-    `, 3);
+    `,
+        3,
+    );
 });
 
 test("a nullable scalar column preserves the chosen parameter at both instances", () => {
-    accepted(`function f(x: int32): int32 | null { return x; }
+    accepted(
+        `function f(x: int32): int32 | null { return x; }
         function f(x: uint32): uint32 | null { return x; }
         function g<N extends int32 | uint32>(x: N): N | null { return f(x); }
         export function one(x: int32): int32 | null { return g(x); }
-        export function two(x: uint32): uint32 | null { return g(x); }`, 6);
+        export function two(x: uint32): uint32 | null { return g(x); }`,
+        6,
+    );
 });
 
 test("open result columns follow corresponding fields and type arguments", () => {
-    accepted(`class Box<V> { value: V; constructor(x: owned<V>) { this.value = move(x); } }
+    accepted(
+        `class Box<V> { value: V; constructor(x: owned<V>) { this.value = move(x); } }
         function pick(x: string): { found: Box<string>, other: string | null } { return { found: new Box<string>(x), other: null }; }
         function pick(x: boolean): { found: Box<boolean>, other: boolean | null } { return { found: new Box<boolean>(x), other: x }; }
         function get<N extends string | boolean>(x: N): { found: Box<N>, other: N | null } { return pick(x); }
-        export function run(x: boolean): { found: Box<boolean>, other: boolean | null } { return get(x); }`, 4);
+        export function run(x: boolean): { found: Box<boolean>, other: boolean | null } { return get(x); }`,
+        4,
+    );
 });
 
 test("normalization can collapse a fixed arm and the selected parameter", () => {
-    accepted(`function f(x: string): string | boolean { return x; }
+    accepted(
+        `function f(x: string): string | boolean { return x; }
         function f(x: boolean): boolean { return x; }
         function g<N extends string | boolean>(x: N): N | boolean { return f(x); }
-        export function run(x: boolean): boolean { return g(x); }`, 3);
+        export function run(x: boolean): boolean { return g(x); }`,
+        3,
+    );
 });
 
 test("nested results cannot exchange the varying scalar or change the field name", () => {
     for (const result of ["{ value: string }", "{ other: boolean }"]) {
         const value = result.includes("other") ? "other: x" : 'value: "x"';
-        refused(`function f(x: string): { value: boolean } { return { value: true }; }
+        refused(
+            `function f(x: string): { value: boolean } { return { value: true }; }
             function f(x: boolean): ${result} { return { ${value} }; }
             function g<N extends string | boolean>(x: N): void { f(x); }
-            export function run(): void {}`, "CALL03", "f(x)");
+            export function run(): void {}`,
+            "CALL03",
+            "f(x)",
+        );
     }
 });
 
 test("different result columns without an open result are refused at the call", () => {
-    refused(`
+    refused(
+        `
         function pick(x:string):boolean{return true;}
         function pick(x:boolean):string{return "x";}
         function forward<K extends string|boolean>(x:K):void{pick(x);}
         export function run():void{}
-    `, "CALL03", "pick(x)");
+    `,
+        "CALL03",
+        "pick(x)",
+    );
 });
 
 test("the external identity of the selected declaration survives projection", () => {
     const types = ["string", "boolean"];
     const text = types.map(t => `export declare function write(x: ${t}): void;`).join("\n");
-    const named = types.map(t => ({ name: `write(${t})`, id: "write-" + t,
-        facts: { fails: t === "boolean", thread: "any", requires: "nothing", reenters: false, inputs: [{ escapes: "no" }] } }));
+    const named = types.map(t => ({
+        name: `write(${t})`,
+        id: "write-" + t,
+        facts: {
+            fails: t === "boolean",
+            thread: "any",
+            requires: "nothing",
+            reenters: false,
+            inputs: [{ escapes: "no" }],
+        },
+    }));
     for (const type of types) {
-        const program = accepted(`
+        const program = accepted(
+            `
             import { write } from "./native.js";
             function forward<K extends string|boolean>(x:K):void{write(x);}
             export function run(x:${type}):void{forward(x);}
-        `, 2, { text, named });
+        `,
+            2,
+            { text, named },
+        );
         assert.equal(api.externalCount(program), 1);
         const start = inlineDeclarations(text, named).indexOf(`export declare function write(x: ${type})`);
         assert.equal(api.externalLink(program, 0), "source:app/native.ts#" + start);

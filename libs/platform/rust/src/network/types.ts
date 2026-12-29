@@ -26,7 +26,9 @@ export class Packet implements Copy {
 
 export class Reuse implements Copy {
     readonly port: boolean;
-    constructor(port: boolean) { this.port = port; }
+    constructor(port: boolean) {
+        this.port = port;
+    }
 }
 
 export class IPv6Only implements Copy {}
@@ -34,7 +36,9 @@ export class ResetOnClose implements Copy {}
 
 export class NoDelay implements Copy {
     readonly enabled: boolean;
-    constructor(enabled: boolean) { this.enabled = enabled; }
+    constructor(enabled: boolean) {
+        this.enabled = enabled;
+    }
 }
 
 export class KeepAlive implements Copy {
@@ -69,12 +73,16 @@ export class TimeToLive implements Copy {
 
 export class Broadcast implements Copy {
     readonly enabled: boolean;
-    constructor(enabled: boolean) { this.enabled = enabled; }
+    constructor(enabled: boolean) {
+        this.enabled = enabled;
+    }
 }
 
 export class MulticastLoopback implements Copy {
     readonly enabled: boolean;
-    constructor(enabled: boolean) { this.enabled = enabled; }
+    constructor(enabled: boolean) {
+        this.enabled = enabled;
+    }
 }
 
 export class Membership implements Copy {
@@ -89,5 +97,14 @@ export class Membership implements Copy {
     }
 }
 
-export type Option = Reuse | IPv6Only | NoDelay | KeepAlive | ResetOnClose | BufferSize |
-    TimeToLive | Broadcast | MulticastLoopback | Membership;
+export type Option =
+    | Reuse
+    | IPv6Only
+    | NoDelay
+    | KeepAlive
+    | ResetOnClose
+    | BufferSize
+    | TimeToLive
+    | Broadcast
+    | MulticastLoopback
+    | Membership;

@@ -3,15 +3,32 @@ import { coded, subscribe } from "../events/transport.mjs";
 
 function optionsFor(options) {
     const result = {};
-    for (const key of ["cwd", "shell", "timeout", "maxBuffer", "killSignal", "windowsHide", "windowsVerbatimArguments", "detached"]) {
-        if (options[key] !== null) {result[key] = options[key];}
+    for (const key of [
+        "cwd",
+        "shell",
+        "timeout",
+        "maxBuffer",
+        "killSignal",
+        "windowsHide",
+        "windowsVerbatimArguments",
+        "detached",
+    ]) {
+        if (options[key] !== null) {
+            result[key] = options[key];
+        }
     }
-    if (options.shellPath !== null) {result.shell = options.shellPath;}
+    if (options.shellPath !== null) {
+        result.shell = options.shellPath;
+    }
     if (options.env !== null) {
         result.env = Object.create(null);
-        for (const { name, value } of options.env.entries) {result.env[name] = value;}
+        for (const { name, value } of options.env.entries) {
+            result.env[name] = value;
+        }
     }
-    if (options.stdin !== null) {result.stdio = [options.stdin, options.stdout, options.stderr];}
+    if (options.stdin !== null) {
+        result.stdio = [options.stdin, options.stdout, options.stderr];
+    }
     return result;
 }
 
@@ -23,7 +40,9 @@ export function spawnProcess(file, args, options) {
             const exit = (exitCode, signal) => resolve({ exitCode, signal });
             child.once("exit", exit);
             child.on("error", error => {
-                if (child.pid !== undefined) {return;}
+                if (child.pid !== undefined) {
+                    return;
+                }
                 child.removeListener("exit", exit);
                 reject(coded(error));
             });
@@ -62,7 +81,9 @@ export function execFileNative(file, args, options) {
 
 export function spawnSyncProcess(file, args, options, input = null) {
     const native = optionsFor(options);
-    if (input !== null) {native.input = input;}
+    if (input !== null) {
+        native.input = input;
+    }
     let result;
     try {
         result = spawnSync(file, args, native);
@@ -72,14 +93,19 @@ export function spawnSyncProcess(file, args, options, input = null) {
     const { pid, status, signal, stdout, stderr, error } = result;
     const timedOut = error?.code === "ETIMEDOUT" && signal != null;
     return {
-        pid: pid > 0 ? pid : null, status: status ?? null, signal: signal ?? null,
-        stdout: stdout ?? new Uint8Array(), stderr: stderr ?? new Uint8Array(),
-        errorCode: error && !timedOut ? error.code : null
+        pid: pid > 0 ? pid : null,
+        status: status ?? null,
+        signal: signal ?? null,
+        stdout: stdout ?? new Uint8Array(),
+        stderr: stderr ?? new Uint8Array(),
+        errorCode: error && !timedOut ? error.code : null,
     };
 }
 
 export function killChild(child, signal) {
-    if (child.exitCode !== null || child.signalCode !== null) {return false;}
+    if (child.exitCode !== null || child.signalCode !== null) {
+        return false;
+    }
     return child.kill(signal);
 }
 
@@ -100,5 +126,7 @@ export function onChildSpawn(child, listener) {
 }
 
 export class HostEnvironment {
-    constructor(entries) { this.entries = entries; }
+    constructor(entries) {
+        this.entries = entries;
+    }
 }

@@ -11,7 +11,7 @@ export class Editor {
         write: (chunk, encoding, done) => {
             this.#display += chunk.toString();
             done();
-        }
+        },
     });
     #lines = [];
     #editor;
@@ -26,7 +26,7 @@ export class Editor {
             historySize: historySize ?? undefined,
             removeHistoryDuplicates: removeHistoryDuplicates ?? undefined,
             crlfDelay: crlfDelay ?? undefined,
-            tabSize: tabSize ?? undefined
+            tabSize: tabSize ?? undefined,
         });
         this.#editor.on("line", line => this.#lines.push(line));
     }
@@ -38,8 +38,11 @@ export class Editor {
     }
 
     read(data = null) {
-        if (data === null) {this.#input.emit("end");}
-        else {this.#input.emit("data", data);}
+        if (data === null) {
+            this.#input.emit("end");
+        } else {
+            this.#input.emit("data", data);
+        }
         return this.#takeLines();
     }
 
@@ -54,10 +57,18 @@ export class Editor {
         return text;
     }
 
-    closed() { return this.#editor.closed === true; }
-    prompt(preserveCursor) { this.#editor.prompt(preserveCursor); }
-    getPrompt() { return this.#editor.getPrompt(); }
-    setPrompt(text) { this.#editor.setPrompt(text); }
+    closed() {
+        return this.#editor.closed === true;
+    }
+    prompt(preserveCursor) {
+        this.#editor.prompt(preserveCursor);
+    }
+    getPrompt() {
+        return this.#editor.getPrompt();
+    }
+    setPrompt(text) {
+        this.#editor.setPrompt(text);
+    }
 
     close() {
         this.#editor.close();

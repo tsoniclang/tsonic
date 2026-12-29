@@ -77,25 +77,33 @@ export class ReturnExit implements ImplicitlyCopyable {
     // The result slot with the value. Null if the body gives nothing.
     readonly value: SlotId | null;
 
-    constructor(value: SlotId | null) { this.value = value; }
+    constructor(value: SlotId | null) {
+        this.value = value;
+    }
 }
 
 export class BreakExit implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class ContinueExit implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class ThrowExit implements ImplicitlyCopyable {
     readonly error: Taken;
 
-    constructor(error: Taken) { this.error = error; }
+    constructor(error: Taken) {
+        this.error = error;
+    }
 }
 
 export type Exit = ReturnExit | BreakExit | ContinueExit | ThrowExit;
@@ -103,7 +111,9 @@ export type Exit = ReturnExit | BreakExit | ContinueExit | ThrowExit;
 export class Leave implements ImplicitlyCopyable {
     readonly exit: Exit;
 
-    constructor(exit: Exit) { this.exit = exit; }
+    constructor(exit: Exit) {
+        this.exit = exit;
+    }
 }
 
 // The caller owns a sequence before it asks for the first value.
@@ -116,7 +126,9 @@ export class Start implements ImplicitlyCopyable {
 export class Background implements ImplicitlyCopyable {
     readonly value: SlotId;
 
-    constructor(value: SlotId) { this.value = value; }
+    constructor(value: SlotId) {
+        this.value = value;
+    }
 }
 
 export class Await implements ImplicitlyCopyable {
@@ -132,18 +144,24 @@ export class Await implements ImplicitlyCopyable {
 export class Yield implements ImplicitlyCopyable {
     readonly value: Taken;
 
-    constructor(value: Taken) { this.value = value; }
+    constructor(value: Taken) {
+        this.value = value;
+    }
 }
 
 // A successful request supplies an element index, or an owned value.
 export class Element implements ImplicitlyCopyable {
     readonly at: SlotId;
-    constructor(at: SlotId) { this.at = at; }
+    constructor(at: SlotId) {
+        this.at = at;
+    }
 }
 
 export class Scalar implements ImplicitlyCopyable {
     readonly value: SlotId;
-    constructor(value: SlotId) { this.value = value; }
+    constructor(value: SlotId) {
+        this.value = value;
+    }
 }
 
 export class Produce implements ImplicitlyCopyable {

@@ -11,19 +11,35 @@ import { checkTestImports } from "./rules.ts";
 
 test("all relative test imports resolve to actual inputs of the test runners", () => {
     const supplied = new Set(host.map(file => "src/" + file));
-    for (const [file] of graphFiles) {supplied.add("test/project/reader/" + file);}
+    for (const [file] of graphFiles) {
+        supplied.add("test/project/reader/" + file);
+    }
     for (const name of applications) {
-        for (const file of Object.keys(applicationFiles(name))) {supplied.add("../../tests/programs/applications/" + name + "/" + file);}
+        for (const file of Object.keys(applicationFiles(name))) {
+            supplied.add("../../tests/programs/applications/" + name + "/" + file);
+        }
     }
     const paths = ["test", "../../cli/command/test", "../../cli/launcher/test", "../../tests"].flatMap(folder =>
-        readdirSync(folder, { recursive: true }).map(path => folder + "/" + path.replaceAll("\\", "/")));
+        readdirSync(folder, { recursive: true }).map(path => folder + "/" + path.replaceAll("\\", "/")),
+    );
     // The imports of a case belong to its project.
-    checkTestImports(paths.filter(path => !path.startsWith("test/cases/corpus/")), supplied);
+    checkTestImports(
+        paths.filter(path => !path.startsWith("test/cases/corpus/")),
+        supplied,
+    );
 });
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const pages = ["compilers/shared/design", "cli/command/design", "docs", "cli/launcher/readmes"].flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
-    .concat("README.md", "compilers/shared/LICENSE.md", "tests/TESTING.md", "cli/launcher/README.md", "tests/programs/comparisons/libraries/README.md").filter(file => file.endsWith(".md"));
+const pages = ["compilers/shared/design", "cli/command/design", "docs", "cli/launcher/readmes"]
+    .flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
+    .concat(
+        "README.md",
+        "compilers/shared/LICENSE.md",
+        "tests/TESTING.md",
+        "cli/launcher/README.md",
+        "tests/programs/comparisons/libraries/README.md",
+    )
+    .filter(file => file.endsWith(".md"));
 const textOf = page => readFileSync(join(root, page), "utf8").replace(/^```[\s\S]*?^```/gm, "");
 
 test("the compiler guide quotes the source files it links to", () => {
@@ -34,19 +50,36 @@ test("the compiler guide quotes the source files it links to", () => {
     const sources = files.map(([, file]) => compact(readFileSync(join(root, dirname(page), file), "utf8")));
     const examples = [...guide.matchAll(/^```ts\n([\s\S]*?)^```/gm)];
     assert.ok(examples.length > 0);
-    for (const [, example] of examples) {assert.ok(sources.some(source => source.includes(compact(example))), example);}
+    for (const [, example] of examples) {
+        assert.ok(
+            sources.some(source => source.includes(compact(example))),
+            example,
+        );
+    }
 });
 
 // The name that GitHub gives to a heading.
-const anchor = heading => heading.toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[^\p{L}\p{N}\- _]/gu, "").trim().replace(/ /g, "-");
+const anchor = heading =>
+    heading
+        .toLowerCase()
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/[^\p{L}\p{N}\- _]/gu, "")
+        .trim()
+        .replace(/ /g, "-");
 
 function anchorsOf(page) {
     const counts = new Map();
-    return new Set(textOf(page).split("\n").filter(line => /^#+ /.test(line)).map(line => {
-        const name = anchor(line.replace(/^#+ /, "")), count = counts.get(name) ?? 0;
-        counts.set(name, count + 1);
-        return count === 0 ? name : `${name}-${count}`;
-    }));
+    return new Set(
+        textOf(page)
+            .split("\n")
+            .filter(line => /^#+ /.test(line))
+            .map(line => {
+                const name = anchor(line.replace(/^#+ /, "")),
+                    count = counts.get(name) ?? 0;
+                counts.set(name, count + 1);
+                return count === 0 ? name : `${name}-${count}`;
+            }),
+    );
 }
 
 // A statement stands on one page and the others refer to it, so each reference has to lead somewhere.
@@ -54,9 +87,15 @@ test("every link between the pages leads to a page and a section that exist", ()
     const wrong = [];
     for (const page of pages) {
         for (const [, link] of textOf(page).matchAll(/\]\(([^)\s]+)\)/g)) {
-            if (/^[a-z]+:/.test(link)) {continue;}
-            const [path, section] = link.split("#"), target = path === "" ? page : join(dirname(page), path);
-            if (!existsSync(join(root, target)) || section !== undefined && target.endsWith(".md") && !anchorsOf(target).has(section)) {
+            if (/^[a-z]+:/.test(link)) {
+                continue;
+            }
+            const [path, section] = link.split("#"),
+                target = path === "" ? page : join(dirname(page), path);
+            if (
+                !existsSync(join(root, target)) ||
+                (section !== undefined && target.endsWith(".md") && !anchorsOf(target).has(section))
+            ) {
                 wrong.push(`${page}: ${link}`);
             }
         }
@@ -72,9 +111,15 @@ test("retired names occur on no page", () => {
         assert.ok(retired(name), name);
     }
     assert.equal(retired("`common:prelude`"), false);
-    for (const line of ["common:prelude prelude", "other:prelude", "common:prelude/old", "xcommon:prelude"]) {assert.ok(retired(line));}
-    const found = pages.flatMap(page => readFileSync(join(root, page), "utf8").split("\n")
-        .filter(line => retired(line)).map(line => `${page}: ${line.slice(0, 120)}`));
+    for (const line of ["common:prelude prelude", "other:prelude", "common:prelude/old", "xcommon:prelude"]) {
+        assert.ok(retired(line));
+    }
+    const found = pages.flatMap(page =>
+        readFileSync(join(root, page), "utf8")
+            .split("\n")
+            .filter(line => retired(line))
+            .map(line => `${page}: ${line.slice(0, 120)}`),
+    );
     assert.deepEqual(found, []);
 });
 
@@ -93,24 +138,53 @@ const vectorPages = new Set([
 // Mask only hardware terminology. A note about a work lane on the same line must still fail.
 function prose(page, line) {
     const text = line.replace(/`[^`]*`/g, "");
-    if (vectorPages.has(page)) {return text
-        .replace(/\blane (?:type|width|order|zero|number|of [ab]|counts)\b|eight-lane\b/g, "")
-        .replace(/\b(?:true|other|active|remaining|corresponding|integer|Rearrange|Select|all|add|its) lanes\b/g, "")
-        .replace(/\b(?:each|every|a true|corresponding|reads one|last|in) lane\b|\blanes of\b/g, "")
-        .replace(/\b(?:lane by$|^lane\. The numeric|the lane$|a lane from|number of lanes|lanes scalar|lane gives 255)\b/g, "")
-        .replace(/\b(?:three lanes|two lanes write|any lanes are|takes a lane|lanes keep|Lane i reads)\b/g, "");}
-    if (!lanePages.has(page)) {return text;}
-    return text.replace(/\b(?:wave[. ]lane|thread position, lane|lane(?= per \[wave\])|a thread's place in it is its lane)\b/gi, "")
-        .replace(/\b(?:lane operations|lanes in index order|tail lanes|active lanes and subgroup size|narrow lanes)\b/gi, "")
-        .replace(/\b(?:participating lanes receive|values in preceding lanes|lanes satisfy the condition|bit per lane|value from one lane)\b/gi, "")
-        .replace(/for the current lane\b/g, match => line.includes("`at.wave.lane`") ? "" : match);
+    if (vectorPages.has(page)) {
+        return text
+            .replace(/\blane (?:type|width|order|zero|number|of [ab]|counts)\b|eight-lane\b/g, "")
+            .replace(
+                /\b(?:true|other|active|remaining|corresponding|integer|Rearrange|Select|all|add|its) lanes\b/g,
+                "",
+            )
+            .replace(/\b(?:each|every|a true|corresponding|reads one|last|in) lane\b|\blanes of\b/g, "")
+            .replace(
+                /\b(?:lane by$|^lane\. The numeric|the lane$|a lane from|number of lanes|lanes scalar|lane gives 255)\b/g,
+                "",
+            )
+            .replace(/\b(?:three lanes|two lanes write|any lanes are|takes a lane|lanes keep|Lane i reads)\b/g, "");
+    }
+    if (!lanePages.has(page)) {
+        return text;
+    }
+    return text
+        .replace(
+            /\b(?:wave[. ]lane|thread position, lane|lane(?= per \[wave\])|a thread's place in it is its lane)\b/gi,
+            "",
+        )
+        .replace(
+            /\b(?:lane operations|lanes in index order|tail lanes|active lanes and subgroup size|narrow lanes)\b/gi,
+            "",
+        )
+        .replace(
+            /\b(?:participating lanes receive|values in preceding lanes|lanes satisfy the condition|bit per lane|value from one lane)\b/gi,
+            "",
+        )
+        .replace(/for the current lane\b/g, match => (line.includes("`at.wave.lane`") ? "" : match));
 }
 
 // The pages say what holds and what is built. Who decided it, when, and in which piece of work is in the history of the repository.
 // The policy of the workspace is about work.
 test("no page tells how the work on it was done", () => {
-    const work = /\b(Codex|Jeswin|[AB]-\d{2,4}|[Ll]anes?|[Dd]rafts?|[Ee]stimates? of|estimated by|([Tt]his|next) PR|([Pp]roposed|[Aa]pproved|[Aa]greed|[Dd]ecided) (by [A-Z]|with [A-Z]|on \d)|before the clean-up)\b/;
-    for (const note of ["agreed with X on 2026-12-23", "(A-478)", "Estimate of X", "not part of this PR", "the draft"]) {assert.match(note, work);}
+    const work =
+        /\b(Codex|Jeswin|[AB]-\d{2,4}|[Ll]anes?|[Dd]rafts?|[Ee]stimates? of|estimated by|([Tt]his|next) PR|([Pp]roposed|[Aa]pproved|[Aa]greed|[Dd]ecided) (by [A-Z]|with [A-Z]|on \d)|before the clean-up)\b/;
+    for (const note of [
+        "agreed with X on 2026-12-23",
+        "(A-478)",
+        "Estimate of X",
+        "not part of this PR",
+        "the draft",
+    ]) {
+        assert.match(note, work);
+    }
     for (const page of lanePages) {
         assert.doesNotMatch(prose(page, "A wave lane may differ."), work);
         assert.match(prose(page, "A wave lane may differ. Assign this to another lane."), work);
@@ -121,9 +195,14 @@ test("no page tells how the work on it was done", () => {
         assert.match(prose(page, "Reduce in lane order. Use two lanes for review."), work);
     }
     assert.match(prose("README.md", "A wave lane may differ."), work);
-    const found = pages.filter(page => page !== join("docs", "architecture", "workspace-agent-policy.md"))
-        .flatMap(page => readFileSync(join(root, page), "utf8").split("\n").filter(line => work.test(prose(page, line)))
-            .map(line => `${page}: ${line.slice(0, 120)}`));
+    const found = pages
+        .filter(page => page !== join("docs", "architecture", "workspace-agent-policy.md"))
+        .flatMap(page =>
+            readFileSync(join(root, page), "utf8")
+                .split("\n")
+                .filter(line => work.test(prose(page, line)))
+                .map(line => `${page}: ${line.slice(0, 120)}`),
+        );
     assert.deepEqual(found, []);
 });
 
@@ -131,10 +210,13 @@ test("the shared case inventory names every corpus file once", () => {
     const folder = join(root, "compilers/shared/test", "cases", "corpus");
     const design = readFileSync(join(root, "compilers", "shared", "design", "lld", "12-cases.md"), "utf8");
     const table = design.split("| Group and subject | Files |")[1].split("\n\n")[0];
-    const named = table.split("\n").filter(line => line.startsWith("| `")).flatMap(line => {
-        const [group, ...files] = [...line.matchAll(/`([^`]+)`/g)].map(match => match[1]);
-        return files.map(file => join(group, file));
-    });
+    const named = table
+        .split("\n")
+        .filter(line => line.startsWith("| `"))
+        .flatMap(line => {
+            const [group, ...files] = [...line.matchAll(/`([^`]+)`/g)].map(match => match[1]);
+            return files.map(file => join(group, file));
+        });
     const actual = readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".json"));
     assert.deepEqual(named.toSorted(), actual.toSorted());
 });
@@ -142,35 +224,76 @@ test("the shared case inventory names every corpus file once", () => {
 // The tables of files in parts 10, 12 and 13, and in part 12 the one of `tests/programs/comparisons`. The files of `src` and `command` have tests of their own,
 // and what is in the corpus stands in the part whose rules it shows.
 test("the design names every file of the build, the launcher and the comparisons, and no other", () => {
-    const lld = join("compilers", "shared", "design", "lld"), part = file => readFileSync(join(root, lld, file), "utf8");
-    const named = (text, folder) => text.split("\n").filter(line => /^\| `[^`|]+\.\w+`/.test(line)).filter(line => !line.includes("` in `tsonic-js` |"))
-        .flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => folder + name[1])).filter(name => !/[*<]/.test(name));
-    const local = name => /^(bootstrap|scripts|test)\//.test(name) ? "compilers/shared/" + name : name;
-    const build = named(part("10-self-build.md"), "").filter(name =>
-        /^(bootstrap|scripts|tools\/release|tests\/handbook)\//.test(name)).map(local);
+    const lld = join("compilers", "shared", "design", "lld"),
+        part = file => readFileSync(join(root, lld, file), "utf8");
+    const named = (text, folder) =>
+        text
+            .split("\n")
+            .filter(line => /^\| `[^`|]+\.\w+`/.test(line))
+            .filter(line => !line.includes("` in `tsonic-js` |"))
+            .flatMap(line => [...line.split(" | ")[0].matchAll(/`([^`]+)`/g)].map(name => folder + name[1]))
+            .filter(name => !/[*<]/.test(name));
+    const local = name => (/^(bootstrap|scripts|test)\//.test(name) ? "compilers/shared/" + name : name);
+    const build = named(part("10-self-build.md"), "")
+        .filter(name => /^(bootstrap|scripts|tools\/release|tests\/handbook)\//.test(name))
+        .map(local);
     const [cases, projects] = part("12-cases.md").split("### Files");
-    const launch = named(part("13-modules.md"), "").filter(name => /^(cli\/launcher|tools\/release|tests\/release)\//.test(name));
-    const list = [...build, ...launch, ...named(cases, "").filter(name => /^(tools\/build|\.githooks)\//.test(name)), ...named(cases, "").filter(name =>
-        /^(test\/cases|tests\/cost|cli\/command\/test)\//.test(name)).map(local), ...named(projects.split("###")[0], "tests/programs/comparisons/")];
-    const files = ["compilers/shared/bootstrap", "compilers/shared/scripts", "compilers/shared/test/cases",
-        "cli/command/test", "tests/programs/comparisons", "tests/cost", "tools/release/src", "tools/build/src", "tests/release"].flatMap(folder =>
-        readdirSync(join(root, folder), { recursive: true }).map(file => folder + "/" + file.replaceAll("\\", "/")))
-        .filter(file => /\.(mjs|mts|ts|md)$|^(?:compilers\/shared\/bootstrap\/.*|tests\/cost\/.*|tests\/programs\/comparisons\/closure-results)\.json$/.test(file)
-            && !file.startsWith("compilers/shared/test/cases/corpus/"));
-    for (const name of readdirSync(join(root, ".githooks"))) {files.push(".githooks/" + name);}
+    const launch = named(part("13-modules.md"), "").filter(name =>
+        /^(cli\/launcher|tools\/release|tests\/release)\//.test(name),
+    );
+    const list = [
+        ...build,
+        ...launch,
+        ...named(cases, "").filter(name => /^(tools\/build|\.githooks)\//.test(name)),
+        ...named(cases, "")
+            .filter(name => /^(test\/cases|tests\/cost|cli\/command\/test)\//.test(name))
+            .map(local),
+        ...named(projects.split("###")[0], "tests/programs/comparisons/"),
+    ];
+    const files = [
+        "compilers/shared/bootstrap",
+        "compilers/shared/scripts",
+        "compilers/shared/test/cases",
+        "cli/command/test",
+        "tests/programs/comparisons",
+        "tests/cost",
+        "tools/release/src",
+        "tools/build/src",
+        "tests/release",
+    ]
+        .flatMap(folder =>
+            readdirSync(join(root, folder), { recursive: true }).map(file => folder + "/" + file.replaceAll("\\", "/")),
+        )
+        .filter(
+            file =>
+                /\.(mjs|mts|ts|md)$|^(?:compilers\/shared\/bootstrap\/.*|tests\/cost\/.*|tests\/programs\/comparisons\/closure-results)\.json$/.test(
+                    file,
+                ) && !file.startsWith("compilers/shared/test/cases/corpus/"),
+        );
+    for (const name of readdirSync(join(root, ".githooks"))) {
+        files.push(".githooks/" + name);
+    }
     for (const entry of readdirSync(join(root, "cli/launcher"), { recursive: true, withFileTypes: true })) {
-        if (entry.isFile()) {files.push(relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));}
+        if (entry.isFile()) {
+            files.push(relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+        }
     }
     for (const name of readdirSync(join(root, "tests/handbook"))) {
-        if (name.endsWith(".mjs") && !name.endsWith(".test.mjs")) {files.push("tests/handbook/" + name);}
+        if (name.endsWith(".mjs") && !name.endsWith(".test.mjs")) {
+            files.push("tests/handbook/" + name);
+        }
     }
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 
 function declaredCodes(source) {
-    const names = new Set(), numbers = new Set();
+    const names = new Set(),
+        numbers = new Set();
     for (const line of source.split("\n").filter(line => /^export const\b/.test(line))) {
-        const row = /^export const issue([A-Z]+\d{2}) = new (?:Code<\w+>|DiagnosticCode)\("([A-Z]+\d{2})", (\d+)\);$/.exec(line);
+        const row =
+            /^export const issue([A-Z]+\d{2}) = new (?:Code<\w+>|DiagnosticCode)\("([A-Z]+\d{2})", (\d+)\);$/.exec(
+                line,
+            );
         assert.ok(row, line);
         const [, name, code, number] = row;
         assert.equal(name, code, "mismatched code " + name);
@@ -189,8 +312,11 @@ function specifiedCodes(documents) {
     const found = new Set();
     for (const page of documents) {
         // Exclude shell removal searches, link destinations, Unicode escapes and processor names.
-        const rules = page.replace(/^```(?:sh|bash)\b[^]*?^```/gm, "").replace(/\]\([^)]+\)/g, "]")
-            .replace(/\\u\{[\da-f]+\}/gi, "").replace(/\b(?:ARM|AMD)(?:32|64)\b/g, "");
+        const rules = page
+            .replace(/^```(?:sh|bash)\b[^]*?^```/gm, "")
+            .replace(/\]\([^)]+\)/g, "]")
+            .replace(/\\u\{[\da-f]+\}/gi, "")
+            .replace(/\b(?:ARM|AMD)(?:32|64)\b/g, "");
         for (const [, family, low, high = low] of rules.matchAll(/\b([A-Z]{2,})(\d{2})\b(?:–(\d{2})\b)?/g)) {
             assert.ok(Number(high) >= Number(low), "backwards range " + family + low + "–" + high);
             for (let value = Number(low); value <= Number(high); value += 1) {
@@ -215,13 +341,22 @@ function compilerCodes() {
 }
 
 test("every compiler and command diagnostic agrees with the current specification in both directions", () => {
-    const current = pages.filter(page => /^(compilers\/shared\/design|cli\/command\/design|docs\/language)\//.test(page) || page === "tests/TESTING.md" || page === "docs/architecture/portability-study.md");
+    const current = pages.filter(
+        page =>
+            /^(compilers\/shared\/design|cli\/command\/design|docs\/language)\//.test(page) ||
+            page === "tests/TESTING.md" ||
+            page === "docs/architecture/portability-study.md",
+    );
     const specified = specifiedCodes(current.map(page => readFileSync(join(root, page), "utf8")));
     const command = new Set();
     for (const file of readdirSync(join(root, "cli/command/src"), { recursive: true })) {
-        if (!file.endsWith(".ts")) {continue;}
+        if (!file.endsWith(".ts")) {
+            continue;
+        }
         const source = readFileSync(join(root, "cli/command/src", file), "utf8");
-        for (const [, code] of source.matchAll(/"((?:SET|FILE)\d{2})"/g)) {command.add(code);}
+        for (const [, code] of source.matchAll(/"((?:SET|FILE)\d{2})"/g)) {
+            command.add(code);
+        }
     }
     assert.ok(command.size, "missing command diagnostics");
     assert.deepEqual([...compilerCodes(), ...command].sort(), [...specified].sort());
@@ -245,6 +380,8 @@ test("diagnostic coverage rejects missing and extra codes, a shortened range and
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const sentences = [...readFileSync("../../cli/command/src/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
+    const sentences = [
+        ...readFileSync("../../cli/command/src/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm),
+    ].map(row => row[1]);
     assert.deepEqual(sentences.toSorted(), handbookCodes.toSorted());
 });

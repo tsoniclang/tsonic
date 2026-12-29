@@ -2,7 +2,9 @@ import { run, tasks } from "./probe.mjs";
 import test from "node:test";
 
 test("dedicated and queued jobs settle one outcome on every ownership path", () => {
-    run([...tasks, "sharing/Entry.cs", "async/Imports.cs"], `using System;
+    run(
+        [...tasks, "sharing/Entry.cs", "async/Imports.cs"],
+        `using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -116,11 +118,14 @@ static class Probe {
                 throw new Exception("result release");
         } finally { Console.SetError(original); }
     }
-}`);
+}`,
+    );
 });
 
 test("bounded arguments share a single claim", () => {
-    run(["collections/Items.cs", "sharing/Bounded.cs", "Fault.cs"], `#nullable enable
+    run(
+        ["collections/Items.cs", "sharing/Bounded.cs", "Fault.cs"],
+        `#nullable enable
 using System;
 using System.Threading;
 namespace Tsonic.Runtime;
@@ -144,5 +149,6 @@ static class Probe {
         catch (InvalidOperationException) { }
         if (calls != 2) throw new Exception("claim");
     }
-}`);
+}`,
+    );
 });

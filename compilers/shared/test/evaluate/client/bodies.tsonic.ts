@@ -7,8 +7,27 @@ import type { ModuleConstantKey } from "../../../src/core/storage/key.js";
 import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import type { NamedElement } from "../../../src/core/operations/parts.js";
-import { ArmStep, ElementStep, FieldStep, MemberField, type Operand, Place, SharedStep, type Step, type Taken, TargetStep } from "../../../src/core/storage/place.js";
-import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotRole, temporarySlot } from "../../../src/core/storage/slot.js";
+import {
+    ArmStep,
+    ElementStep,
+    FieldStep,
+    MemberField,
+    type Operand,
+    Place,
+    SharedStep,
+    type Step,
+    type Taken,
+    TargetStep,
+} from "../../../src/core/storage/place.js";
+import {
+    CaptureSlot,
+    InputSlot,
+    localSlot,
+    resultSlot,
+    Slot,
+    type SlotRole,
+    temporarySlot,
+} from "../../../src/core/storage/slot.js";
 import type { Release } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
@@ -22,7 +41,11 @@ export class Branch implements ImplicitlyCopyable {
     readonly flag: uint32;
     readonly yes: uint32;
     readonly no: uint32;
-    constructor(flag: uint32, yes: uint32, no: uint32) { this.flag = flag; this.yes = yes; this.no = no; }
+    constructor(flag: uint32, yes: uint32, no: uint32) {
+        this.flag = flag;
+        this.yes = yes;
+        this.no = no;
+    }
 }
 export type Piece = Release | Branch;
 
@@ -128,7 +151,9 @@ export class Draft {
     }
 }
 
-export function createDraft(first: uint32): Draft { return new Draft(first); }
+export function createDraft(first: uint32): Draft {
+    return new Draft(first);
+}
 
 // Slots and places.
 export function addSlot(draft: mut<Draft>, role: SlotRole, type: uint32, mode: uint32): Id<Slot> {
@@ -150,11 +175,15 @@ export function captureSlot(draft: mut<Draft>, type: uint32, mode: uint32): uint
     return slot.position;
 }
 
-export function local(draft: mut<Draft>, type: uint32, mode: uint32): uint32 { return addSlot(draft, localSlot, type, mode).position; }
+export function local(draft: mut<Draft>, type: uint32, mode: uint32): uint32 {
+    return addSlot(draft, localSlot, type, mode).position;
+}
 export function temporary(draft: mut<Draft>, type: uint32, mode: uint32): uint32 {
     return addSlot(draft, temporarySlot, type, mode).position;
 }
-export function output(draft: mut<Draft>, type: uint32, mode: uint32): uint32 { return addSlot(draft, resultSlot, type, mode).position; }
+export function output(draft: mut<Draft>, type: uint32, mode: uint32): uint32 {
+    return addSlot(draft, resultSlot, type, mode).position;
+}
 
 export function fieldStep(draft: mut<Draft>, position: uint32, type: uint32): void {
     draft.steps.append(draft.code.steps.add(new FieldStep(position, typeAt(type))));
@@ -165,7 +194,9 @@ export function elementStep(draft: mut<Draft>, index: uint32, type: uint32): voi
 export function constantStep(draft: mut<Draft>, index: uint32, type: uint32): void {
     draft.steps.append(draft.code.steps.add(new ElementStep(new Id<Constant>(index), typeAt(type), null)));
 }
-export function armStep(draft: mut<Draft>, type: uint32): void { draft.steps.append(draft.code.steps.add(new ArmStep(typeAt(type)))); }
+export function armStep(draft: mut<Draft>, type: uint32): void {
+    draft.steps.append(draft.code.steps.add(new ArmStep(typeAt(type))));
+}
 // The members come first. `position` is one more than the position of the field, or zero if it is not known.
 export function memberField(draft: mut<Draft>, type: uint32, position: uint32): void {
     draft.members.append(draft.code.members.add(new MemberField(typeAt(type), position === 0 ? null : position - 1)));

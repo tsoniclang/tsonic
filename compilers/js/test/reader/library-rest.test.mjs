@@ -6,7 +6,9 @@ import { built } from "../support/packages.mjs";
 // Functions of a library with an input for the remaining arguments. The real compiler checks and writes the programs.
 
 test("parts of a path as values and as a list", () => {
-    const output = built({}, `
+    const output = built(
+        {},
+        `
         import { join, resolve } from "path";
         import { join as posix } from "path/posix";
         import { join as win32 } from "path/win32";
@@ -20,12 +22,17 @@ test("parts of a path as values and as a list", () => {
         export function back(text: string): string { const parts = text.split("|"); return resolve(...parts.slice(1, parts.count)); }
         export function empty(text: string): string { const parts = text.split("|"); return join(...parts.slice(1, 1)); }
         export function other(text: string): string { const parts = text.split("|"); return win32(...parts); }
-    `, ["none", "several", "nine", "ten", "split", "front", "back", "empty", "other"]);
-    exercise(output, `
+    `,
+        ["none", "several", "nine", "ten", "split", "front", "back", "empty", "other"],
+    );
+    exercise(
+        output,
+        `
         const nine = "1|2|3|4|5|6|7|8|9";
         assert.deepEqual([api.none(), api.several(), api.nine(), api.ten()], [".", "b", "1/2/3/4/5/6/7/8/9", "/1/2/3/4/5/6/7/8/9"]);
         assert.deepEqual([api.split(nine), api.front(nine), api.back("x|/2|3"), api.empty("a|b"), api.other("a|b")], ["1/2/3/4/5/6/7/8/9", "1/2/3/4/5/6/7/8", "/2/3", ".", "a\\\\b"]);
-    `);
+    `,
+    );
     assert.match(text(output, output.manifest.exports[0].module) + "", /\(\.\.\.elementsOf\(/);
 });
 
@@ -34,9 +41,13 @@ test("a package gives a rest callback one fresh list on each call", () => {
         types: "export declare function apply(f: (...values: number[]) => number): number;",
         code: "export const apply = f => f(1, 2, 5) + f(4, 10, 20);",
     };
-    const output = built({ packet }, `
+    const output = built(
+        { packet },
+        `
         import { apply } from "packet";
         export function rest(): float64 { return apply(list => list[1] + list[2]); }
-    `, ["rest"]);
+    `,
+        ["rest"],
+    );
     exercise(output, "assert.equal(api.rest(), 37);");
 });

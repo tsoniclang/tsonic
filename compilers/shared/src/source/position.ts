@@ -21,14 +21,22 @@ export class Lines {
         this.starts.append(0);
     }
 
-    count(): uint32 { return this.starts.count(); }
-    begin(this: mut<Lines>, offset: uint32): void { this.starts.append(offset); }
-    truncate(this: mut<Lines>, count: uint32): void { this.starts.truncate(count); }
+    count(): uint32 {
+        return this.starts.count();
+    }
+    begin(this: mut<Lines>, offset: uint32): void {
+        this.starts.append(offset);
+    }
+    truncate(this: mut<Lines>, count: uint32): void {
+        this.starts.truncate(count);
+    }
 
     // For offsets outside of the compiler.
     outside(units: Units): Lines {
         let result = new Lines();
-        for (let line: uint32 = 1; line < this.count(); line += 1) {result.begin(units.outside(this.starts.at(line)));}
+        for (let line: uint32 = 1; line < this.count(); line += 1) {
+            result.begin(units.outside(this.starts.at(line)));
+        }
         return move(result);
     }
 
@@ -41,7 +49,9 @@ export class Lines {
 export class BeyondScan implements ImplicitlyCopyable {
     readonly limit: uint32;
 
-    constructor(limit: uint32) { this.limit = limit; }
+    constructor(limit: uint32) {
+        this.limit = limit;
+    }
 }
 
 export type LineLookup = Position | BeyondScan;

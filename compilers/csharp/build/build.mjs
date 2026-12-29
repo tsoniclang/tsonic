@@ -5,11 +5,15 @@ import { assemble, runtimeSources } from "./target.mjs";
 import { commandPackage, dependency, host } from "./command-package.mjs";
 
 const action = process.argv[2];
-if (!["check", "build"].includes(action)) {throw new Error("Expected check or build");}
+if (!["check", "build"].includes(action)) {
+    throw new Error("Expected check or build");
+}
 const platformCheck = action === "check" && process.argv[3] === "--platform";
 if (platformCheck) {
     const bootstrap = process.env.TSONIC_CSHARP_COMMAND;
-    if (!bootstrap) {throw Error("Set TSONIC_CSHARP_COMMAND to the built bootstrap");}
+    if (!bootstrap) {
+        throw Error("Set TSONIC_CSHARP_COMMAND to the built bootstrap");
+    }
     await mkdir(".temp", { recursive: true });
     const stage = await mkdtemp(resolve(".temp/catalog-"));
     const cwd = join(stage, "command");
@@ -18,12 +22,16 @@ if (platformCheck) {
     await runtimeSources(runtime);
     const env = { ...process.env, TSONIC_CSHARP_RUNTIME: runtime };
     for (const [command, ...args] of [
-        ["dotnet","restore","Command.csproj","--disable-build-servers"],
-        [process.execPath,resolve(bootstrap),"check"]
+        ["dotnet", "restore", "Command.csproj", "--disable-build-servers"],
+        [process.execPath, resolve(bootstrap), "check"],
     ]) {
-        const result = spawnSync(command, args, {cwd, env, stdio:"inherit"});
-        if (result.error) {throw result.error;}
-        if (result.status !== 0) {process.exit(result.status ?? 1);}
+        const result = spawnSync(command, args, { cwd, env, stdio: "inherit" });
+        if (result.error) {
+            throw result.error;
+        }
+        if (result.status !== 0) {
+            process.exit(result.status ?? 1);
+        }
     }
     process.exit(0);
 }
@@ -31,17 +39,28 @@ const { sources, links } = await commandPackage(false);
 const cases = process.argv[3] === "--cases";
 const fixtures = new Map();
 if (cases) {
-    for (const [unit, name] of [["ticket-uses", null], ["ticket", "ticketProgram"], ["ending", "failingTicketProgram"]]) {
+    for (const [unit, name] of [
+        ["ticket-uses", null],
+        ["ticket", "ticketProgram"],
+        ["ending", "failingTicketProgram"],
+    ]) {
         const path = "test/program/ownership/" + unit + ".tsonic.ts";
         const text = await readFile(join(host, path), "utf8");
         sources.set(path, text.replaceAll('from "../../../src/', 'from "../../../frontend/'));
-        if (name !== null) {fixtures.set("src/" + path, [name]);}
+        if (name !== null) {
+            fixtures.set("src/" + path, [name]);
+        }
     }
 }
 await mkdir(".temp", { recursive: true });
 const cwd = await mkdtemp(resolve(".temp/csharp-"));
 function entry(path) {
-    const names = [...sources.get(path).toString().matchAll(/^export function (\w+)\(/gm)].map(match => match[1]);
+    const names = [
+        ...sources
+            .get(path)
+            .toString()
+            .matchAll(/^export function (\w+)\(/gm),
+    ].map(match => match[1]);
     return ["src/" + path, names];
 }
 const exports = Object.fromEntries([entry("backend/src/index.ts"), ...fixtures]);
@@ -50,6 +69,8 @@ if (cases && process.argv[4] !== "--ticket") {
     exports[path] = names;
 }
 const { bootstrap } = await import("./bootstrap.mjs");
-const output = join(cwd,"out/js");
-await bootstrap(action, sources, links, cases ? exports : {"src/backend/command/main.ts":["main"]}, output);
-if (action === "build") {console.log(join(output, cases ? "manifest.json" : "start.mjs"));}
+const output = join(cwd, "out/js");
+await bootstrap(action, sources, links, cases ? exports : { "src/backend/command/main.ts": ["main"] }, output);
+if (action === "build") {
+    console.log(join(output, cases ? "manifest.json" : "start.mjs"));
+}

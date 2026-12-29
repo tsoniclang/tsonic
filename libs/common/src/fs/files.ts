@@ -1,7 +1,13 @@
 import {
-    accessPath as access, changeMode as permissions, changeOwner as owner, changeTimes as times,
-    fileSystemNumbers as capacity, readLink as target, removeFile as unlink, removeFolder as rmdir,
-    statNumbers as observe
+    accessPath as access,
+    changeMode as permissions,
+    changeOwner as owner,
+    changeTimes as times,
+    fileSystemNumbers as capacity,
+    readLink as target,
+    removeFile as unlink,
+    removeFolder as rmdir,
+    statNumbers as observe,
 } from "platform:fs";
 export { copyContents, readBytes, truncateFile, writeBytes } from "./handle";
 import { checkPath } from "./validate";
@@ -29,7 +35,9 @@ export function removeFolder(path: string): void {
 
 export function accessPath(path: string, mode: uint32): void {
     checkPath(path);
-    if (mode > 7) {throw new Error("ERR_OUT_OF_RANGE: Invalid access mode");}
+    if (mode > 7) {
+        throw new Error("ERR_OUT_OF_RANGE: Invalid access mode");
+    }
     access(path, mode);
 }
 

@@ -15,15 +15,23 @@ const full = process.env.TSONIC_FULL === "1";
 // runner sees only arguments and entry points.
 function runAll(rows, thread = false) {
     const errors = [];
-    const indexed = rows.map((row,id) => ({...row,id,thread}));
-    const results = joined(indexed, (row,result) => {
-        if (result.error) {errors.push(row.name + " " + result.error + " in " + result.cwd);}
-    }, true);
-    if (errors.length) {throw Error(errors.join("\n"));}
+    const indexed = rows.map((row, id) => ({ ...row, id, thread }));
+    const results = joined(
+        indexed,
+        (row, result) => {
+            if (result.error) {
+                errors.push(row.name + " " + result.error + " in " + result.cwd);
+            }
+        },
+        true,
+    );
+    if (errors.length) {
+        throw Error(errors.join("\n"));
+    }
     return indexed.map(row => results.get(row.id).answers);
 }
 
-const options = {runAll};
+const options = { runAll };
 const closing = {
     start: 'async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }',
     close: "const t = start();",
@@ -42,7 +50,7 @@ class Wait { task: Task<void>; constructor(log: owned<Shared<Log>>, id: int32, b
 function check(name, action) {
     test(name, async context => context.diagnostic(JSON.stringify(await action())));
 }
-for (const kind of ["sequence","task"]) {
+for (const kind of ["sequence", "task"]) {
     const fixture = kind === "task" ? tasks : undefined;
     check("forms " + kind, async () => {
         const { compareForms } = await load("generated/forms/programs");
@@ -54,8 +62,9 @@ for (const kind of ["sequence","task"]) {
     });
     check("chains " + kind, async () => {
         const { chains, compareChains } = await load("generated/chains");
-        const sample = chains.filter(({name,outside}) => name === "next" ||
-            (outside && ["shared","cell","view","call"].includes(name)));
+        const sample = chains.filter(
+            ({ name, outside }) => name === "next" || (outside && ["shared", "cell", "view", "call"].includes(name)),
+        );
         return compareChains(tool, full ? chains : sample, options, fixture);
     });
     check("trees " + kind, async () => {
@@ -66,18 +75,23 @@ for (const kind of ["sequence","task"]) {
 check("constants", async () => (await load("generated/constants")).compareConstants(tool, options));
 check("unions", async () => (await load("generated/unions")).compareUnions(tool, options));
 check("immediate clear ends every pending task before the handler", async () =>
-    (await load("generated/combinations")).compareImmediateClear(tool, options));
+    (await load("generated/combinations")).compareImmediateClear(tool, options),
+);
 check("closing stored tasks distinguishes execution errors from closing failures", async () =>
-    (await load("generated/combinations")).compareStoredTasks(tool, options));
-for (const thread of [false,true]) {
+    (await load("generated/combinations")).compareStoredTasks(tool, options),
+);
+for (const thread of [false, true]) {
     check(thread ? "thread combinations" : "local combinations", async () =>
-        (await load("generated/combinations")).compareCombinations(tool, thread, { runAll: rows => runAll(rows, thread) }));
+        (await load("generated/combinations")).compareCombinations(tool, thread, {
+            runAll: rows => runAll(rows, thread),
+        }),
+    );
 }
 check("exits through finally", async () => (await runSet(tool, exitCases(), options)).counts);
 
 test("straight runs emit each owner once and deliver the last failing end", async context => {
     for (const count of [10, 20, 40]) {
-        const owners = Array.from({length:count}, (_,i) => `const x${i} = new Item(${i});`);
+        const owners = Array.from({ length: count }, (_, i) => `const x${i} = new Item(${i});`);
         const source = `import { record as note, notes, started } from "./boundary";
 function* start(n: owned<int32>): Sequence<int32> {
     try { yield 1; } finally {
@@ -98,14 +112,18 @@ export function run(): int32[] {
     catch (error) { if (error.message === "last") note(99); }
     return notes();
 }`;
-        const gives = Array.from({length:count}, (_,i) => count - 1 - i).concat(99);
-        const example = {name:"owners " + count, source, boundary:true, calls:[{call:"run", gives}]};
-        await runSet(tool, [example], {runAll(rows) {
-            const text = rows[0].output.files.map(file => file.text).join("\n");
-            const calls = (text.match(/try \{ F\d+\(ref v\d+\); \} catch \(Fault failure\)/g) ?? []).length;
-            context.diagnostic(count + " owners, " + calls + " hook calls");
-            if (calls !== count) {throw Error("Expected " + count + " calls, saw " + calls);}
-            return runAll(rows);
-        }});
+        const gives = Array.from({ length: count }, (_, i) => count - 1 - i).concat(99);
+        const example = { name: "owners " + count, source, boundary: true, calls: [{ call: "run", gives }] };
+        await runSet(tool, [example], {
+            runAll(rows) {
+                const text = rows[0].output.files.map(file => file.text).join("\n");
+                const calls = (text.match(/try \{ F\d+\(ref v\d+\); \} catch \(Fault failure\)/g) ?? []).length;
+                context.diagnostic(count + " owners, " + calls + " hook calls");
+                if (calls !== count) {
+                    throw Error("Expected " + count + " calls, saw " + calls);
+                }
+                return runAll(rows);
+            },
+        });
     }
 });

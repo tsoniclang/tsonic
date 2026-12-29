@@ -1,6 +1,20 @@
 import {
-    Catalog, Charge, Counter, Extents, MadePlaces, MadeTexts, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
-    budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan,
+    Catalog,
+    Charge,
+    Counter,
+    Extents,
+    MadePlaces,
+    MadeTexts,
+    ModuleKey,
+    Problems,
+    budgetBytes,
+    budgetDiagnostics,
+    budgetModules,
+    budgetNodes,
+    chargeFunction,
+    chargeModule,
+    issueSYN03,
+    newSpan,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -25,10 +39,42 @@ function admission(bytes: number): Problems {
 
 test("all four dimensions reach their exact ceiling", () => {
     for (const { dimension, name, ceiling, site, operation, span, source } of [
-        { dimension: budgetModules, name: "modules", ceiling: 2, site: inventory, operation: "inventory", span: null, source: null },
-        { dimension: budgetBytes, name: "bytes", ceiling: 5, site: decode, operation: "decode", span: null, source: key },
-        { dimension: budgetNodes, name: "nodes", ceiling: 8, site: moduleSite, operation: "module", span: zero, source: key },
-        { dimension: budgetDiagnostics, name: "diagnostics", ceiling: 3, site: diagnostic, operation: "SYN03", span: declaration, source: key },
+        {
+            dimension: budgetModules,
+            name: "modules",
+            ceiling: 2,
+            site: inventory,
+            operation: "inventory",
+            span: null,
+            source: null,
+        },
+        {
+            dimension: budgetBytes,
+            name: "bytes",
+            ceiling: 5,
+            site: decode,
+            operation: "decode",
+            span: null,
+            source: key,
+        },
+        {
+            dimension: budgetNodes,
+            name: "nodes",
+            ceiling: 8,
+            site: moduleSite,
+            operation: "module",
+            span: zero,
+            source: key,
+        },
+        {
+            dimension: budgetDiagnostics,
+            name: "diagnostics",
+            ceiling: 3,
+            site: diagnostic,
+            operation: "SYN03",
+            span: declaration,
+            source: key,
+        },
     ]) {
         const counter = new Counter(dimension, ceiling);
         assert.equal(counter.used(), 0);
@@ -46,7 +92,10 @@ test("all four dimensions reach their exact ceiling", () => {
         assert.equal(issue.requested, 1n);
         assert.equal(issue.usage.ceiling, ceiling);
         assert.equal(issue.charge.operation(), operation);
-        assert.deepEqual(issue.charge.shown(null, new MadePlaces(new MadeTexts()), new Extents(new Catalog())).extent(0)?.start, span?.start());
+        assert.deepEqual(
+            issue.charge.shown(null, new MadePlaces(new MadeTexts()), new Extents(new Catalog())).extent(0)?.start,
+            span?.start(),
+        );
         assert.equal(issue.charge.key(0), source);
     }
 });
@@ -111,7 +160,10 @@ test("physical capacity failure stops before budget is exhausted", () => {
     assert.equal(issue.requested, 25n);
     assert.equal(issue.usage.ceiling, 100);
     assert.equal(issue.charge.key(0), key);
-    assert.deepEqual(issue.charge.shown(null, new MadePlaces(new MadeTexts()), new Extents(new Catalog())).extent(0)?.start, declaration?.start());
+    assert.deepEqual(
+        issue.charge.shown(null, new MadePlaces(new MadeTexts()), new Extents(new Catalog())).extent(0)?.start,
+        declaration?.start(),
+    );
     assert.equal(issue.charge.operation(), "function");
 });
 
@@ -124,7 +176,9 @@ test("capacity refusal remains sticky across later requests", () => {
     assert.equal(problems.capacity(key, 1), null);
     assert.equal(problems.remainingBytes(), 35);
     const issue = problems.issue().limit;
-    if (issue === null) {assert.fail("no limit was reached");}
+    if (issue === null) {
+        assert.fail("no limit was reached");
+    }
     assert.equal(issue.reason, "capacity");
     assert.equal(issue.usage.used, 5);
     assert.equal(issue.requested, 20n);
@@ -148,7 +202,9 @@ test("stopped admission ignores invalid unsigned retries", () => {
     assert.equal(problems.capacity(key, 0x1_0000_0000), null);
     assert.equal(problems.remainingBytes(), 0);
     const issue = problems.issue().limit;
-    if (issue === null) {assert.fail("no limit was reached");}
+    if (issue === null) {
+        assert.fail("no limit was reached");
+    }
     assert.equal(issue.reason, "budget");
     assert.equal(issue.usage.used, 5);
     assert.equal(issue.requested, 1n);
@@ -162,7 +218,9 @@ test("a whole function is admitted atomically before the next token", () => {
         assert.equal(reports.admitNodes(chargeModule, 1, site), true);
         assert.equal(reports.admitNodes(chargeFunction, 4, site), ceiling === 5);
         assert.equal(reports.nodeCount(), ceiling === 5 ? 5 : 1);
-        if (ceiling === 5) {continue;}
+        if (ceiling === 5) {
+            continue;
+        }
         assert.equal(reports.admitNodes(chargeModule, 0, site), false);
         const first = reports.limit(new Catalog());
         assert.equal(first.charge.extent(0)?.end, 31);

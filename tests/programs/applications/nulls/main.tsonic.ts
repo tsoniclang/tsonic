@@ -2,7 +2,9 @@ import { print } from "./console.js";
 
 class Count {
     n: uint32;
-    constructor() { this.n = 0; }
+    constructor() {
+        this.n = 0;
+    }
 }
 
 // A function that gives only `null` runs also where its result becomes a union.
@@ -12,13 +14,19 @@ function note(count: mut<Count>, by: uint32): null {
 }
 
 function text(count: mut<Count>, absent: boolean): string | null {
-    if (absent) {return note(count, 3);}
+    if (absent) {
+        return note(count, 3);
+    }
     return "text";
 }
 
-function several(count: mut<Count>): uint32 | boolean | null { return note(count, 40); }
+function several(count: mut<Count>): uint32 | boolean | null {
+    return note(count, 40);
+}
 
-function chosen(count: mut<Count>, absent: boolean): uint32 | string | null { return absent ? note(count, 500) : "chosen"; }
+function chosen(count: mut<Count>, absent: boolean): uint32 | string | null {
+    return absent ? note(count, 500) : "chosen";
+}
 
 export function main(): void {
     let count = new Count();

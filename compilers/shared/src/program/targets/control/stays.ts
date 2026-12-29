@@ -34,32 +34,52 @@ export class Stays {
         this.sources = new Graph(count);
         this.leaving = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (isResult(code.body.slot(new Id<Slot>(i)))) {this.leaving.replace(i, 1);}
+            if (isResult(code.body.slot(new Id<Slot>(i)))) {
+                this.leaving.replace(i, 1);
+            }
         }
-        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {this.read(id);}
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            this.read(id);
+        }
         this.sources.spread(this.leaving);
     }
 
-    body(): borrow<Body, this> { return this.verified.body; }
+    body(): borrow<Body, this> {
+        return this.verified.body;
+    }
 
     inside(program: Program, operation: OperationId): boolean {
-        if (!this.verified.reached(operation)) {return false;}
+        if (!this.verified.reached(operation)) {
+            return false;
+        }
         const body: borrow<Body> = this.verified.body;
         const op = body.row(operation).operation;
         let made: SlotId | null = null;
-        if (is<ClosureBuild>(op)) {made = op.result;}
-        if (is<InterfaceBuild>(op) && op.access.owned()) {made = op.result;}
+        if (is<ClosureBuild>(op)) {
+            made = op.result;
+        }
+        if (is<InterfaceBuild>(op) && op.access.owned()) {
+            made = op.result;
+        }
         if (is<Call>(op)) {
             const result = op.result;
-            if (result !== null && produces(program.types.kind(body.slot(result).type))) {made = result;}
+            if (result !== null && produces(program.types.kind(body.slot(result).type))) {
+                made = result;
+            }
         }
-        if (made === null || this.leaving.at(made.position) !== 0) {return false;}
+        if (made === null || this.leaving.at(made.position) !== 0) {
+            return false;
+        }
         const loop = this.loop(this.outline.spot(operation).block);
-        if (loop === null) {return true;}
+        if (loop === null) {
+            return true;
+        }
         const holders = this.holders(made);
         for (let i: uint32 = 0; i < holders.count(); i += 1) {
             const block = this.outline.scope(body.slot(holders.at(i)).scope);
-            if (!this.within(block, loop)) {return false;}
+            if (!this.within(block, loop)) {
+                return false;
+            }
         }
         return true;
     }
@@ -73,7 +93,9 @@ export class Stays {
             const from = found.at(i).position;
             for (let edge = this.moves.first(from); edge !== 0; edge = this.moves.next(edge)) {
                 const to = this.moves.target(edge);
-                if (known.at(to) !== 0) {continue;}
+                if (known.at(to) !== 0) {
+                    continue;
+                }
                 known.replace(to, 1);
                 found.append(new Id<Slot>(to));
             }
@@ -85,7 +107,9 @@ export class Stays {
         let block = start;
         while (block !== 0) {
             const around = new Id<OperationRow>(this.outline.owner(block) - 1);
-            if (is<Loop>(this.verified.body.row(around).operation)) {return around;}
+            if (is<Loop>(this.verified.body.row(around).operation)) {
+                return around;
+            }
             block = this.outline.spot(around).block;
         }
         return null;
@@ -95,16 +119,21 @@ export class Stays {
         let block = start;
         while (block !== 0) {
             const around = new Id<OperationRow>(this.outline.owner(block) - 1);
-            if (around.same(loop)) {return true;}
+            if (around.same(loop)) {
+                return true;
+            }
             block = this.outline.spot(around).block;
         }
         return false;
     }
 
     private transfer(this: mut<Stays>, from: Taken, to: SlotId | null): void {
-        if (!is<Id<Slot>>(from)) {return;}
-        if (to === null) {this.leaving.replace(from.position, 1);}
-        else {
+        if (!is<Id<Slot>>(from)) {
+            return;
+        }
+        if (to === null) {
+            this.leaving.replace(from.position, 1);
+        } else {
             this.moves.connect(from.position, to.position);
             this.sources.connect(to.position, from.position);
         }
@@ -112,7 +141,9 @@ export class Stays {
 
     private lose(this: mut<Stays>, place: PlaceId): void {
         const root = this.verified.body.place(place).root;
-        if (is<Id<Slot>>(root)) {this.leaving.replace(root.position, 1);}
+        if (is<Id<Slot>>(root)) {
+            this.leaving.replace(root.position, 1);
+        }
     }
 
     private read(this: mut<Stays>, id: OperationId): void {
@@ -120,16 +151,25 @@ export class Stays {
         if (is<Write>(op)) {
             const to = wholeSlot(this.verified.body, op.place);
             this.transfer(op.value, to);
-        } else if (is<Widen>(op)) {this.transfer(op.value, op.result);}
-        else if (is<Copy>(op)) {this.lose(op.place);}
-        else if (is<Move>(op)) {
+        } else if (is<Widen>(op)) {
+            this.transfer(op.value, op.result);
+        } else if (is<Copy>(op)) {
+            this.lose(op.place);
+        } else if (is<Move>(op)) {
             const from = wholeSlot(this.verified.body, op.place);
-            if (from === null) {this.lose(op.place);}
-            else {this.transfer(from, op.result);}
+            if (from === null) {
+                this.lose(op.place);
+            } else {
+                this.transfer(from, op.result);
+            }
         } else if (is<Borrow>(op)) {
             const root = this.verified.body.place(op.place).root;
-            if (op.access.mutable() && is<Id<Slot>>(root)) {this.sources.connect(op.result.position, root.position);}
-        } else if (!is<Await | Advance>(op)) {this.escapes(id);}
+            if (op.access.mutable() && is<Id<Slot>>(root)) {
+                this.sources.connect(op.result.position, root.position);
+            }
+        } else if (!is<Await | Advance>(op)) {
+            this.escapes(id);
+        }
     }
 
     private escapes(this: mut<Stays>, id: OperationId): void {
@@ -137,16 +177,22 @@ export class Stays {
         let called: Taken | null = null;
         if (is<Call>(op)) {
             const target = op.target;
-            if (is<ValueTarget>(target)) {called = target.callee;}
-            else if (is<SlotTarget>(target)) {called = this.verified.body.taken(this.verified.body.at(op.inputs, 0));}
+            if (is<ValueTarget>(target)) {
+                called = target.callee;
+            } else if (is<SlotTarget>(target)) {
+                called = this.verified.body.taken(this.verified.body.at(op.inputs, 0));
+            }
         }
         const uses = this.verified.uses(id);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = this.verified.use(this.verified.at(uses, i));
-            if (!use.action.same(useTake) && !use.action.same(useChange)) {continue;}
+            if (!use.action.same(useTake) && !use.action.same(useChange)) {
+                continue;
+            }
             const subject = use.subject;
-            if (is<Id<Place>>(subject)) {this.lose(subject);}
-            else if (is<Id<Slot>>(subject) && (!is<Id<Slot>>(called) || !called.same(subject))) {
+            if (is<Id<Place>>(subject)) {
+                this.lose(subject);
+            } else if (is<Id<Slot>>(subject) && (!is<Id<Slot>>(called) || !called.same(subject))) {
                 this.leaving.replace(subject.position, 1);
             }
         }

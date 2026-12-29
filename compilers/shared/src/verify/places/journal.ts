@@ -35,7 +35,13 @@ export class Misuse implements ImplicitlyCopyable {
     // Different saved returns can lose the one result on the same way out.
     readonly displaced: Edge | null;
 
-    private constructor(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null, displaced: Edge | null) {
+    private constructor(
+        code: DiagnosticCode,
+        site: Span,
+        related: Span | null,
+        advice: string | null,
+        displaced: Edge | null,
+    ) {
         this.displaced = displaced;
         this.code = code;
         this.site = site;
@@ -43,7 +49,9 @@ export class Misuse implements ImplicitlyCopyable {
         this.advice = advice;
     }
 
-    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse { return new Misuse(code, site, related, null, null); }
+    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse {
+        return new Misuse(code, site, related, null, null);
+    }
 
     static advised(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null): Misuse {
         return new Misuse(code, site, related, advice, null);
@@ -144,23 +152,39 @@ class Noted implements ImplicitlyCopyable {
 export class Journal {
     private entries: List<Noted>;
 
-    constructor() { this.entries = createList<Noted>(); }
+    constructor() {
+        this.entries = createList<Noted>();
+    }
 
-    count(): uint32 { return rowCount(this.entries); }
-    at(position: uint32): Entry { return rowAt(this.entries, position).entry; }
+    count(): uint32 {
+        return rowCount(this.entries);
+    }
+    at(position: uint32): Entry {
+        return rowAt(this.entries, position).entry;
+    }
 
     pointAt(position: uint32): uint32 {
         const point = rowAt(this.entries, position).point;
-        if (point === null) {throw new Error("A finding has no flow point");}
+        if (point === null) {
+            throw new Error("A finding has no flow point");
+        }
         return point;
     }
 
-    add(this: mut<Journal>, finding: Misuse): void { appendRow(this.entries, new Noted(finding, null)); }
+    add(this: mut<Journal>, finding: Misuse): void {
+        appendRow(this.entries, new Noted(finding, null));
+    }
 
-    note(this: mut<Journal>, point: uint32, entry: Entry): void { appendRow(this.entries, new Noted(entry, point)); }
+    note(this: mut<Journal>, point: uint32, entry: Entry): void {
+        appendRow(this.entries, new Noted(entry, point));
+    }
 
     rewind(this: mut<Journal>, count: uint32): void {
-        if (count > this.count()) {throw new Error("Invalid journal mark");}
-        while (this.count() > count) {popRow(this.entries);}
+        if (count > this.count()) {
+            throw new Error("Invalid journal mark");
+        }
+        while (this.count() > count) {
+            popRow(this.entries);
+        }
     }
 }

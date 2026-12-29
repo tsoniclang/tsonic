@@ -32,13 +32,21 @@ export class GroupCode {
         this.known = move(known);
     }
 
-    count(): uint32 { return rowCount(this.codes); }
-    at(position: uint32): borrow<Verified, this> { return rowAt(this.codes, this.count() - 1 - position); }
+    count(): uint32 {
+        return rowCount(this.codes);
+    }
+    at(position: uint32): borrow<Verified, this> {
+        return rowAt(this.codes, this.count() - 1 - position);
+    }
 
-    ways(position: uint32): borrow<Ways, this> { return rowAt(this.known, this.count() - 1 - position); }
+    ways(position: uint32): borrow<Ways, this> {
+        return rowAt(this.known, this.count() - 1 - position);
+    }
 
     // The function first, then each arrow.
-    take(this: mut<GroupCode>): Verified { return popRow(this.codes); }
+    take(this: mut<GroupCode>): Verified {
+        return popRow(this.codes);
+    }
 }
 
 // A declared function as a value of a function type.
@@ -70,47 +78,91 @@ export class Range implements ImplicitlyCopyable {
 // Without closed types only the constants answer.
 class Unasked implements Question {
     constructor() {}
-    closed(): boolean { return false; }
-    test(this: mut<Unasked>, _rows: BodyRows, _row: Test, _left: TypeId | null, _reports: mut<Reports>): Division | null {
+    closed(): boolean {
+        return false;
+    }
+    test(
+        this: mut<Unasked>,
+        _rows: BodyRows,
+        _row: Test,
+        _left: TypeId | null,
+        _reports: mut<Reports>,
+    ): Division | null {
         return new Division(undecided, null, null);
     }
 
-    term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | null { return null; }
-    field(_type: TypeId, _position: uint32): string { return ""; }
-    single(this: mut<Unasked>, _type: TypeId, _reports: mut<Reports>): boolean { return false; }
-    close(this: mut<Unasked>, _type: TypeId, _reports: mut<Reports>): TypeId | null { return null; }
-    union(this: mut<Unasked>, _left: TypeId, _right: TypeId, _reports: mut<Reports>): TypeId | null { return null; }
-    common(this: mut<Unasked>, _path: TypeId, end: TypeId, _reports: mut<Reports>): TypeId { return end; }
-    admit(_work: uint32, _reports: mut<Reports>): boolean { return true; }
+    term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | null {
+        return null;
+    }
+    field(_type: TypeId, _position: uint32): string {
+        return "";
+    }
+    single(this: mut<Unasked>, _type: TypeId, _reports: mut<Reports>): boolean {
+        return false;
+    }
+    close(this: mut<Unasked>, _type: TypeId, _reports: mut<Reports>): TypeId | null {
+        return null;
+    }
+    union(this: mut<Unasked>, _left: TypeId, _right: TypeId, _reports: mut<Reports>): TypeId | null {
+        return null;
+    }
+    common(this: mut<Unasked>, _path: TypeId, end: TypeId, _reports: mut<Reports>): TypeId {
+        return end;
+    }
+    admit(_work: uint32, _reports: mut<Reports>): boolean {
+        return true;
+    }
 }
 
 // What the source of a template gave.
 class Proved implements Codes {
     private readonly code: GroupCode;
 
-    constructor(code: owned<GroupCode>) { this.code = move(code); }
+    constructor(code: owned<GroupCode>) {
+        this.code = move(code);
+    }
 
-    count(): uint32 { return this.code.count(); }
-    body(position: uint32): borrow<Body, this> { return this.code.at(position).body; }
-    ways(position: uint32): borrow<Ways, this> { return this.code.ways(position); }
+    count(): uint32 {
+        return this.code.count();
+    }
+    body(position: uint32): borrow<Body, this> {
+        return this.code.at(position).body;
+    }
+    ways(position: uint32): borrow<Ways, this> {
+        return this.code.ways(position);
+    }
 }
 
 // Whether closed types can answer this test.
 function asks(types: Types, rows: BodyRows, row: Test): boolean {
-    if (row.shape !== null || types.open(rows.places.at(row.place).type)) {return true;}
-    for (let i: uint32 = 0; i < row.arms.count; i += 1) {if (types.open(rows.pool.at(row.arms, i))) {return true;}}
+    if (row.shape !== null || types.open(rows.places.at(row.place).type)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < row.arms.count; i += 1) {
+        if (types.open(rows.pool.at(row.arms, i))) {
+            return true;
+        }
+    }
     return false;
 }
 
 // Whether closed types can answer a test in these bodies, give a number or prove a calculation. The constants from `first` on belong to them.
 export function varies(types: Types, bodies: List<Body>, constants: Arena<Constant>, first: uint32): boolean {
-    for (let i = first; i < constants.count(); i += 1) {if (is<StaticConstant | TypeKeyConstant>(constants.at(new Id<Constant>(i)))) {return true;}}
+    for (let i = first; i < constants.count(); i += 1) {
+        if (is<StaticConstant | TypeKeyConstant>(constants.at(new Id<Constant>(i)))) {
+            return true;
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
         const rows: borrow<BodyRows> = rowAt(bodies, i).rows;
         for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
             const op = rows.operations.at(new Id<OperationRow>(j)).operation;
-            if (is<OpenCompute>(op) && op.fails) {return true;}
-            if (is<Test>(op) ? asks(types, rows, op) : is<Call>(op) && is<EvaluationTarget>(op.target)) {return true;}
+            if (is<OpenCompute>(op) && op.fails) {
+                return true;
+            }
+            if (is<Test>(op) ? asks(types, rows, op) : is<Call>(op) && is<EvaluationTarget>(op.target)) {
+                return true;
+            }
         }
     }
     return false;
@@ -127,13 +179,17 @@ export class Template {
         let open = false;
         for (let i: uint32 = 0; i < whole.references.constants.count(); i += 1) {
             const row = constants.at(whole.references.constants.at(i));
-            if (is<StaticConstant>(row) && types.kind(row.type).same(kindBoolean)) {open = true;}
+            if (is<StaticConstant>(row) && types.kind(row.type).same(kindBoolean)) {
+                open = true;
+            }
         }
         for (let i: uint32 = 0; !open && i < whole.count(); i += 1) {
             const rows: borrow<BodyRows> = whole.body(i).rows;
             for (let j: uint32 = 0; !open && j < rows.operations.count(); j += 1) {
                 const op = rows.operations.at(new Id<OperationRow>(j)).operation;
-                if (is<Test>(op) && asks(types, rows, op)) {open = true;}
+                if (is<Test>(op) && asks(types, rows, op)) {
+                    open = true;
+                }
             }
         }
         this.undecided = open;
@@ -142,22 +198,36 @@ export class Template {
     }
 
     // Uses the verified bodies up. What verification found out about them does not hold for an instance.
-    static of(types: Types, input: owned<GroupCode>, constants: Arena<Constant>, range: Range, reports: mut<Reports>): Template | null {
+    static of(
+        types: Types,
+        input: owned<GroupCode>,
+        constants: Arena<Constant>,
+        range: Range,
+        reports: mut<Reports>,
+    ): Template | null {
         let closures = new IdList<ClosureKey>();
-        for (let i: uint32 = 1; i < input.count(); i += 1) {closures.append(new Id<ClosureKey>(range.closures + i - 1));}
+        for (let i: uint32 = 1; i < input.count(); i += 1) {
+            closures.append(new Id<ClosureKey>(range.closures + i - 1));
+        }
         const codes = new Proved(move(input));
         let question = new Unasked();
         const selection = select(question, codes, closures, constants, reports);
-        if (selection === null) {return null;}
+        if (selection === null) {
+            return null;
+        }
         return new Template(types, selection.part(codes, closures, constants, range.constants), constants, range);
     }
 
     // What an instance contains. Null if it is the whole template, or if the work is refused.
     part<Q extends Question>(question: mut<Q>, constants: Arena<Constant>, reports: mut<Reports>): Part | null {
-        if (!this.undecided) {return null;}
+        if (!this.undecided) {
+            return null;
+        }
         const whole: borrow<Part> = this.whole;
         const selection = select(question, whole, whole.closures, constants, reports);
-        if (selection === null || !selection.changed) {return null;}
+        if (selection === null || !selection.changed) {
+            return null;
+        }
         return selection.part(whole, whole.closures, constants, this.range.constants);
     }
 }

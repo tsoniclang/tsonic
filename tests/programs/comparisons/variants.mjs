@@ -26,23 +26,35 @@ function prepend(content, source) {
 export async function variants(groups) {
     const projects = new Map();
     for (const { name, content } of await readCases()) {
-        if (content.cuts || content.limits || content.limited || content.invalid) {continue;}
+        if (content.cuts || content.limits || content.limited || content.invalid) {
+            continue;
+        }
         if (content.source === undefined) {
             // A contract can contain source positions. Only change the order of the modules.
             if (groups.includes("variants") && content.modules.length > 1) {
-                projects.set("variants/" + name, () => observed({ ...content, modules: [...content.modules].reverse() }));
+                projects.set("variants/" + name, () =>
+                    observed({ ...content, modules: [...content.modules].reverse() }),
+                );
             }
             continue;
         }
         const text = textOf(content.source);
-        if (text.startsWith("\uFEFF") || text.startsWith("#!")) {continue;}
+        if (text.startsWith("\uFEFF") || text.startsWith("#!")) {
+            continue;
+        }
         const source = prefix + text;
-        if (groups.includes("variants")) {projects.set("variants/" + name, () => observed(prepend(content, source)));}
+        if (groups.includes("variants")) {
+            projects.set("variants/" + name, () => observed(prepend(content, source)));
+        }
         if (groups.includes("budgets")) {
             const bytes = Buffer.byteLength(source);
-            projects.set("budgets/" + name, () => observed({
-                source, limits: { bytes: bytes - 1 }, limited: { dimension: "bytes", used: 0, requested: String(bytes) },
-            }));
+            projects.set("budgets/" + name, () =>
+                observed({
+                    source,
+                    limits: { bytes: bytes - 1 },
+                    limited: { dimension: "bytes", used: 0, requested: String(bytes) },
+                }),
+            );
         }
     }
     return projects;

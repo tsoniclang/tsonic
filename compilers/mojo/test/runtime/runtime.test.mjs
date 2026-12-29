@@ -4,18 +4,22 @@ import { cpSync, readdirSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, supervised, memoryCheck, threadCheck } from "../support/build.mjs";
 
-const folder = scratch("runtime"), options = ["-I", folder];
+const folder = scratch("runtime"),
+    options = ["-I", folder];
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
 cpSync("test/runtime", folder, { recursive: true });
 
 test("an ordinary scalar cannot acquire interior write access", () => {
     const path = join(folder, "plain.mojo");
-    writeFileSync(path, [
-        "from tsonic_runtime.place import _lendstate",
-        "def main():",
-        "    var n: UInt32 = 42",
-        "    _ = _lendstate(n)",
-    ].join("\n") + "\n");
+    writeFileSync(
+        path,
+        [
+            "from tsonic_runtime.place import _lendstate",
+            "def main():",
+            "    var n: UInt32 = 42",
+            "    _ = _lendstate(n)",
+        ].join("\n") + "\n",
+    );
     assert.throws(() => buildMojo(path, options), /invalid call to '_lendstate'.*'UInt32'.*'Atomic\[T\]'/);
 });
 
@@ -29,50 +33,65 @@ test("a real exit 124 and expiry with identical output are distinct", () => {
         assert.ifError(child.error);
         const result = { code: child.status, out: child.stdout, errors: child.stderr };
         assert.equal(result.code, 124, result.errors);
-        if (expired) {assert.throws(() => completed(result), /did not confirm completion/);}
-        else {assert.equal(completed(result), result);}
+        if (expired) {
+            assert.throws(() => completed(result), /did not confirm completion/);
+        } else {
+            assert.equal(completed(result), result);
+        }
         return result;
     }
     const printed = mac ? "echo 'Time exceeded 1 s' >&2; " : "";
     assert.deepEqual(run(printed + "exit 124", false), run("sleep 8", true));
 });
 
-if (process.platform === "darwin") {test("the Darwin supervisor preserves a timeout when the command forks", () => {
-    const guard = join(import.meta.dirname, "../support/darwin.mjs");
-    for (const command of ["sleep 8 & wait", "sleep 8 >/dev/null 2>&1 & exit 0"]) {
-        const child = spawnSync(process.execPath, [guard, "1", "160", "/bin/sh", "-c", command], { encoding: "utf8" });
-        assert.ifError(child.error);
-        assert.equal(child.status, 124, child.stderr);
-        assert.equal(child.stderr, "Time exceeded 1 s\n");
-    }
-});}
+if (process.platform === "darwin") {
+    test("the Darwin supervisor preserves a timeout when the command forks", () => {
+        const guard = join(import.meta.dirname, "../support/darwin.mjs");
+        for (const command of ["sleep 8 & wait", "sleep 8 >/dev/null 2>&1 & exit 0"]) {
+            const child = spawnSync(process.execPath, [guard, "1", "160", "/bin/sh", "-c", command], {
+                encoding: "utf8",
+            });
+            assert.ifError(child.error);
+            assert.equal(child.status, 124, child.stderr);
+            assert.equal(child.stderr, "Time exceeded 1 s\n");
+        }
+    });
+}
 
 // Those that start threads.
 const threaded = ["loop.mojo"];
 
 // Each program tests one file and prints how much it checked. It ends with the code 1 after a wrong result.
-const builds = [
-    { name: "-O3", flags: ["-O3"] }, memoryCheck(),
-    threadCheck()
-];
-for (const file of readdirSync("test/runtime").filter(name => name.endsWith(".mojo")).sort()) {for (const check of builds) {
-    if (check.name === "thread" && !threaded.includes(file)) {continue;}
-    test(file + " " + check.name, context => {
-        const program = buildMojo(join(folder, file), [...options, ...check.flags]);
-        if (file === "events.mojo") {return events(program, check);}
-        if (check.name === "-O3" && file === "values.mojo") {
-            const tooLarge = limited(program, ["count-overflow"]);
-            assert.notEqual(tooLarge.code, 0);
-            assert.match(tooLarge.out, /ABORT: .*collection too large/);
+const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), threadCheck()];
+for (const file of readdirSync("test/runtime")
+    .filter(name => name.endsWith(".mojo"))
+    .sort()) {
+    for (const check of builds) {
+        if (check.name === "thread" && !threaded.includes(file)) {
+            continue;
         }
-        const { code, out, errors } = limited(program, [], {}, check);
-        context.diagnostic(out.trim());
-        assert.equal(code, 0, out + errors.slice(0, 4000));
-    });
-}}
+        test(file + " " + check.name, context => {
+            const program = buildMojo(join(folder, file), [...options, ...check.flags]);
+            if (file === "events.mojo") {
+                return events(program, check);
+            }
+            if (check.name === "-O3" && file === "values.mojo") {
+                const tooLarge = limited(program, ["count-overflow"]);
+                assert.notEqual(tooLarge.code, 0);
+                assert.match(tooLarge.out, /ABORT: .*collection too large/);
+            }
+            const { code, out, errors } = limited(program, [], {}, check);
+            context.diagnostic(out.trim());
+            assert.equal(code, 0, out + errors.slice(0, 4000));
+        });
+    }
+}
 
 function events(program, check) {
-    for (const [mode, message] of [["two-endings", "a second hook for program end"], ["two-handlers", "a second hook for uncaught errors"]]) {
+    for (const [mode, message] of [
+        ["two-endings", "a second hook for program end"],
+        ["two-handlers", "a second hook for uncaught errors"],
+    ]) {
         const { code, out } = limited(program, [mode], {}, check);
         assert.notEqual(code, 0, mode);
         assert.ok(out.startsWith("ABORT: ") && out.endsWith(message + "\n"), mode + "\n" + out);
@@ -86,7 +105,12 @@ function events(program, check) {
         ["accept-main", 0, "error main\nfinish save\ndrop\n"],
         ["reject-main", 1, "close save\n", "Error: main\n    at M\n"],
         ["waiting", 1, "finish fail\nclose main\nclose save\n", "Error: later\n    at T\n"],
-        ["twice", 1, "finish fail\ntask later\nclose twice\nerror closed\nclose save\ndrop\n", "Error: later\n    at T\n"],
+        [
+            "twice",
+            1,
+            "finish fail\ntask later\nclose twice\nerror closed\nclose save\ndrop\n",
+            "Error: later\n    at T\n",
+        ],
         ["plain", 1, "", "Error: main\n    at M\n"],
         ["unhandled", 1, "exit 1\nend\n", "Error: main\n    at M\n"],
         ["handled", 0, "error main\n" + ended],

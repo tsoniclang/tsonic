@@ -9,12 +9,15 @@ import {
     opendir as nodeOpendir,
     readFile,
     readdir,
-    statfs as nodeStatfs
+    statfs as nodeStatfs,
 } from "fs/promises";
 
 export async function readTextNative(path, encoding) {
-    try { return await readFile(path, encoding); }
-    catch (error) { throw coded(error); }
+    try {
+        return await readFile(path, encoding);
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
 export async function mkdirNative(path, recursive) {
@@ -35,7 +38,7 @@ export async function statfsNative(path) {
         bfree: String(found.bfree),
         bavail: String(found.bavail),
         files: String(found.files),
-        ffree: String(found.ffree)
+        ffree: String(found.ffree),
     };
 }
 
@@ -43,7 +46,9 @@ export async function lstatNative(path, throwIfNoEntry) {
     try {
         return await nodeLstat(path);
     } catch (error) {
-        if (!throwIfNoEntry && error.code === "ENOENT") {return null;}
+        if (!throwIfNoEntry && error.code === "ENOENT") {
+            return null;
+        }
         throw error;
     }
 }
@@ -57,12 +62,18 @@ export async function cpNative(from, to, settings) {
 }
 
 class Cursor {
-    constructor(iterator) { this.iterator = iterator; }
+    constructor(iterator) {
+        this.iterator = iterator;
+    }
 
     async next() {
-        if (!this.iterator) {return null;}
+        if (!this.iterator) {
+            return null;
+        }
         const item = await this.iterator.next();
-        if (!item.done) {return item.value;}
+        if (!item.done) {
+            return item.value;
+        }
         this.iterator = null;
         return null;
     }
@@ -80,7 +91,9 @@ export function directoryEntries(path) {
 
 async function* readDirectory(path) {
     const directory = await nodeOpendir(path);
-    for await (const entry of directory) {yield entry;}
+    for await (const entry of directory) {
+        yield entry;
+    }
 }
 
 export function globEntries(pattern, cwd, exclude = null) {

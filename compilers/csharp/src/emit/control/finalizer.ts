@@ -32,14 +32,19 @@ export function depart(code: Verified, route: RouteId, leaving: boolean, routine
         }
         if (is<Finalizer>(to)) {
             const current = arrival.waiting;
-            if (current === null || !current.same(to.waiting)) {throw new Error("Missing finalizer arrival");}
+            if (current === null || !current.same(to.waiting)) {
+                throw new Error("Missing finalizer arrival");
+            }
             const passage = binding(code, current, arrival.closing);
             if (abrupt) {
                 routine.finishes.add(passage.guard);
                 routine.add(passage);
+            } else {
+                routine.add(new BindWaiting(passage));
             }
-            else {routine.add(new BindWaiting(passage));}
-        } else if (abrupt || is<Caller>(to)) {jump(to, routine);}
+        } else if (abrupt || is<Caller>(to)) {
+            jump(to, routine);
+        }
         return;
     }
 }

@@ -147,7 +147,13 @@ export class SlashInput implements ImplicitlyCopyable {
     readonly moduleSpan: SettingsSpan;
     readonly nameSpan: SettingsSpan;
 
-    constructor(settings: ModuleKey, specifier: string, exported: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan) {
+    constructor(
+        settings: ModuleKey,
+        specifier: string,
+        exported: string,
+        moduleSpan: SettingsSpan,
+        nameSpan: SettingsSpan,
+    ) {
         this.settings = settings;
         this.specifier = specifier;
         this.exported = exported;
@@ -185,7 +191,9 @@ export class InputLimits {
 
 function lastRow<Row>(rows: mut<List<Row>>): mut<Row, rows> {
     const count = rowCount(rows);
-    if (count === 0) {throw new Error("Cannot select the last row of an empty list");}
+    if (count === 0) {
+        throw new Error("Cannot select the last row of an empty list");
+    }
     return editRow(rows, count - 1);
 }
 
@@ -265,12 +273,16 @@ export class ProjectInput {
     }
 
     private fixed(this: mut<ProjectInput>, field: string): void {
-        if (this.begun && this.late === null) {this.late = field;}
+        if (this.begun && this.late === null) {
+            this.late = field;
+        }
     }
 
     // A question or a source after the first description.
     source(this: mut<ProjectInput>, field: string): void {
-        if (this.firstDescription !== null && this.late === null) {this.late = field;}
+        if (this.firstDescription !== null && this.late === null) {
+            this.late = field;
+        }
     }
 
     module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>, form: boolean): void {
@@ -295,7 +307,9 @@ export class ProjectInput {
         return this.limits;
     }
 
-    mapping(this: mut<ProjectInput>, route: Route): void { appendRow(this.mappings, route); }
+    mapping(this: mut<ProjectInput>, route: Route): void {
+        appendRow(this.mappings, route);
+    }
     restrict(this: mut<ProjectInput>, key: ModuleKey): void {
         this.source("restriction");
         appendRow(this.restrictions, key);
@@ -313,23 +327,35 @@ export class ProjectInput {
     }
 
     refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void {
-        if (!refusal.library) {this.source("path");}
+        if (!refusal.library) {
+            this.source("path");
+        }
         appendRow(this.refusals, move(refusal));
     }
 
     // The next functions add to what was added last.
     lastModule(this: mut<ProjectInput>): mut<SourceInput, this> {
-        if (rowCount(this.inputs) === this.settled) {throw new Error("Nothing was added before");}
+        if (rowCount(this.inputs) === this.settled) {
+            throw new Error("Nothing was added before");
+        }
         return lastRow(this.inputs);
     }
 
     // From the first description on nothing can be added to the sources.
     describe(this: mut<ProjectInput>, module: owned<DescribedInput>): void {
-        if (this.firstDescription === null) {this.firstDescription = rowCount(this.mappings);}
+        if (this.firstDescription === null) {
+            this.firstDescription = rowCount(this.mappings);
+        }
         appendRow(this.descriptions, move(module));
     }
 
-    lastDescribed(this: mut<ProjectInput>): mut<DescribedInput, this> { return lastRow(this.descriptions); }
-    state(this: mut<ProjectInput>, row: owned<StatementInput>): void { appendRow(this.statements, move(row)); }
-    know(this: mut<ProjectInput>, row: owned<OmittedRow>): void { appendRow(this.omitted, move(row)); }
+    lastDescribed(this: mut<ProjectInput>): mut<DescribedInput, this> {
+        return lastRow(this.descriptions);
+    }
+    state(this: mut<ProjectInput>, row: owned<StatementInput>): void {
+        appendRow(this.statements, move(row));
+    }
+    know(this: mut<ProjectInput>, row: owned<OmittedRow>): void {
+        appendRow(this.omitted, move(row));
+    }
 }

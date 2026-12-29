@@ -33,52 +33,69 @@ function supplier(dir) {
 function invalidImports(dir, cli) {
     const probes = [
         'import { getrusage } from "libc"; class rusage { field: int32; constructor() { this.field = 0; } } ' +
-            'export function main(): void { let row = new rusage(); unsafe(() => getrusage(0, row)); }',
+            "export function main(): void { let row = new rusage(); unsafe(() => getrusage(0, row)); }",
         'import { getuid } from "libc"; export function main(): int32 { return unsafe(() => getuid()); }',
         'import { getuid } from "libc"; export function main(): void { getuid(); }',
     ];
     for (const source of probes) {
         writeFileSync(join(dir, "src/main.ts"), source);
-        assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
-            const message = String(error.stdout) + String(error.stderr);
-            assert.match(message, /src\/main\.ts:1:\d+ [A-Z]+\d+/);
-            assert.doesNotMatch(message, /Missing native file|Cargo\.toml|LINK07|INTERNAL/);
-            return true;
-        });
+        assert.throws(
+            () => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"),
+            error => {
+                const message = String(error.stdout) + String(error.stderr);
+                assert.match(message, /src\/main\.ts:1:\d+ [A-Z]+\d+/);
+                assert.doesNotMatch(message, /Missing native file|Cargo\.toml|LINK07|INTERNAL/);
+                return true;
+            },
+        );
     }
 }
 
 function sourceFiles(write) {
     const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds"] };
     exports["src/thread.ts"] = ["launch"];
-    write("src/thread.ts", `import { Builder } from "std::thread";
+    write(
+        "src/thread.ts",
+        `import { Builder } from "std::thread";
 export function launch(source: int32): void { const pid = source;
     new Builder().spawn(move((): int32 => pid));
     new Builder().spawn(() => true);
 }
-`);
+`,
+    );
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
         exports["src/lookup.ts"] = ["owner"];
         exports["src/command.ts"] = ["prepareChild"];
-        write("src/command.ts", `import { Command } from "std::process";
+        write(
+            "src/command.ts",
+            `import { Command } from "std::process";
 import { prepare } from "platform:native";
 export function prepareChild(): void {
     let command = new Command("true");
     unsafe(() => prepare(command, -1, false));
 }
-`);
-        write("src/lookup.ts", `import { getuid as identity } from "libc";
+`,
+        );
+        write(
+            "src/lookup.ts",
+            `import { getuid as identity } from "libc";
 export function owner(): uint32 { return unsafe(() => identity()); }
-`);
-        write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
+`,
+        );
+        write(
+            "src/priority.ts",
+            `import { SYS_getpriority, syscall } from "libc";
 export function priority(pid: int32): int64 {
     return unsafe(() => syscall(SYS_getpriority, 0, pid));
 }
-`);
+`,
+        );
     }
     write("tsonic.json", JSON.stringify({ targets: { rust: { exports } } }));
-    write("Cargo.toml", `[package]
+    write(
+        "Cargo.toml",
+        `[package]
 name="probe"
 version="0.3.0"
 edition="2024"
@@ -88,8 +105,11 @@ path="out/rust/lib.rs"
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 libc="0.2"
 platform_rust={path="node_modules/@tsonic/platform-rust"}
-`);
-    write("src/main.ts", `import { getuid, time } from "libc";
+`,
+    );
+    write(
+        "src/main.ts",
+        `import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
 export function architecture(): string { return ARCH(); }
@@ -102,69 +122,106 @@ export function stamp(): Stamp { return new Stamp(7); }
 export type Pair = { owner: uint32, pid: uint32 };
 export function pair(): Pair { return { owner: unsafe(() => getuid()), pid: id() }; }
 export function guard(n: uint32): uint32 { if (n === 0) throw new Error("zero"); return n; }
-`);
+`,
+    );
 }
 
-test("the reader sees native signatures and shared type ids in the emitting compiler", {
-    skip: libs ? false : "Set TSONIC_LIBS to the matching library source for the service integration test"
-}, async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust command service "));
-    const cli = join(dir, "compiler");
-    const compiler = await buildCommand(cli, join(libs, "host/src/index.ts"));
-    supplier(dir);
-    const path = join(dir, "out/rust/host-graph.json");
-    run(dir, process.execPath, await executable(), "build");
-    assert.equal(existsSync(path), false);
-    run(dir, process.execPath, compiler, "build");
-    const { operations, shapes, aliases, failurePlan } = json(path);
-    if (process.platform === "linux" && process.arch === "x64") {
-        assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
-        assert.ok(operations.some(row => row.name === "owner"));
-        const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
-        assert.match(root, /&mut crate::tsonic_types::Command,[^}]+platform_rust::prepare\(/);
-        assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
-        assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
-    }
-    const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
-    assert.match(emitted, /impl FnOnce\(\) -> i32 \+ Send \+ 'static/);
-    assert.match(emitted, /impl FnOnce\(\) -> bool \+ Send \+ 'static/);
-    const bodies = join(dir, "out/rust/tsonic_program");
-    const code = readdirSync(bodies).map(file => readFileSync(join(bodies, file), "utf8")).join("\n");
-    assert.match(code, /let environment = [^;]+; move \|\| /);
-    assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
-    assert.match(emitted, /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/);
-    assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
-    assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
-    assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
-    const privateNames = ["enter", "stop", "port", "post", "run", "current", "subscribe", "cancel", "microtask", "uncaught", "worker"];
-    assert.ok(!operations.some(row => privateNames.includes(row.name)));
-    const pair = operations.find(row => row.name === "pair");
-    const guard = operations.find(row => row.name === "guard");
-    assert.equal(guard.fails, true);
-    assert.equal(guard.inputs[0].type, guard.result.type);
-    const record = shapes.find(shape => shape.id === pair.result.type);
-    assert.deepEqual(record.parts.map(part => part.name), ["owner", "pid"]);
-    assert.ok(record.parts.every(part => part.type === guard.result.type));
-    assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
-    assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
-    assert.ok(Number.isInteger(failurePlan.factory));
-    const byId = id => shapes.find(shape => shape.id === id);
-    assert.equal(byId(guard.result.type).implicit, false);
-    assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
-    assert.equal(byId(failurePlan.report).parts[3].type, failurePlan.detail);
-    const detail = byId(failurePlan.detail).parts.map(p => byId(p.type)).find(item => item.parts.length === 2);
-    assert.deepEqual(failurePlan.kinds.map(k => k.id), byId(detail.parts[0].type).parts.map(p => p.type));
-    assert.ok(failurePlan.kinds.every(k => k.name === byId(k.id).label));
-    assert.deepEqual(detail.parts.map(part => part.name), ["kind", "nativeCode"]);
-    for (const item of shapes) {
-        for (const part of item.parts) {assert.ok(shapes.some(shape => shape.id === part.type));}
-    }
-    application(dir, cli);
-    suspension(dir, cli);
-    failingThread(dir, cli);
-    missingPlatform(dir, cli);
-    if (process.platform === "linux" && process.arch === "x64") {invalidImports(dir, cli);}
-});
+test(
+    "the reader sees native signatures and shared type ids in the emitting compiler",
+    {
+        skip: libs ? false : "Set TSONIC_LIBS to the matching library source for the service integration test",
+    },
+    async () => {
+        const dir = mkdtempSync(join(tmpdir(), "rust command service "));
+        const cli = join(dir, "compiler");
+        const compiler = await buildCommand(cli, join(libs, "host/src/index.ts"));
+        supplier(dir);
+        const path = join(dir, "out/rust/host-graph.json");
+        run(dir, process.execPath, await executable(), "build");
+        assert.equal(existsSync(path), false);
+        run(dir, process.execPath, compiler, "build");
+        const { operations, shapes, aliases, failurePlan } = json(path);
+        if (process.platform === "linux" && process.arch === "x64") {
+            assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
+            assert.ok(operations.some(row => row.name === "owner"));
+            const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+            assert.match(root, /&mut crate::tsonic_types::Command,[^}]+platform_rust::prepare\(/);
+            assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
+            assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
+        }
+        const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+        assert.match(emitted, /impl FnOnce\(\) -> i32 \+ Send \+ 'static/);
+        assert.match(emitted, /impl FnOnce\(\) -> bool \+ Send \+ 'static/);
+        const bodies = join(dir, "out/rust/tsonic_program");
+        const code = readdirSync(bodies)
+            .map(file => readFileSync(join(bodies, file), "utf8"))
+            .join("\n");
+        assert.match(code, /let environment = [^;]+; move \|\| /);
+        assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
+        assert.match(
+            emitted,
+            /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/,
+        );
+        assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
+        assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
+        assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
+        const privateNames = [
+            "enter",
+            "stop",
+            "port",
+            "post",
+            "run",
+            "current",
+            "subscribe",
+            "cancel",
+            "microtask",
+            "uncaught",
+            "worker",
+        ];
+        assert.ok(!operations.some(row => privateNames.includes(row.name)));
+        const pair = operations.find(row => row.name === "pair");
+        const guard = operations.find(row => row.name === "guard");
+        assert.equal(guard.fails, true);
+        assert.equal(guard.inputs[0].type, guard.result.type);
+        const record = shapes.find(shape => shape.id === pair.result.type);
+        assert.deepEqual(
+            record.parts.map(part => part.name),
+            ["owner", "pid"],
+        );
+        assert.ok(record.parts.every(part => part.type === guard.result.type));
+        assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
+        assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
+        assert.ok(Number.isInteger(failurePlan.factory));
+        const byId = id => shapes.find(shape => shape.id === id);
+        assert.equal(byId(guard.result.type).implicit, false);
+        assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
+        assert.equal(byId(failurePlan.report).parts[3].type, failurePlan.detail);
+        const detail = byId(failurePlan.detail)
+            .parts.map(p => byId(p.type))
+            .find(item => item.parts.length === 2);
+        assert.deepEqual(
+            failurePlan.kinds.map(k => k.id),
+            byId(detail.parts[0].type).parts.map(p => p.type),
+        );
+        assert.ok(failurePlan.kinds.every(k => k.name === byId(k.id).label));
+        assert.deepEqual(
+            detail.parts.map(part => part.name),
+            ["kind", "nativeCode"],
+        );
+        for (const item of shapes) {
+            for (const part of item.parts) {
+                assert.ok(shapes.some(shape => shape.id === part.type));
+            }
+        }
+        application(dir, cli);
+        suspension(dir, cli);
+        failingThread(dir, cli);
+        missingPlatform(dir, cli);
+        if (process.platform === "linux" && process.arch === "x64") {
+            invalidImports(dir, cli);
+        }
+    },
+);
 
 function missingPlatform(dir, cli) {
     const client = join(dir, "node_modules/client");
@@ -176,37 +233,58 @@ function missingPlatform(dir, cli) {
     const pkg = json(path);
     pkg.dependencies.client = "1.0.0";
     writeFileSync(path, JSON.stringify(pkg));
-    writeFileSync(join(dir, "src/main.ts"), 'import { sample } from "client:read"; export function main(): void { sample(); }');
-    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
-        const message = String(error.stdout) + String(error.stderr);
-        assert.match(message, /No Rust file for module platform:absent\/sample/);
-        assert.doesNotMatch(message, /Cargo\.toml|cargo fetch/);
-        return true;
-    });
+    writeFileSync(
+        join(dir, "src/main.ts"),
+        'import { sample } from "client:read"; export function main(): void { sample(); }',
+    );
+    assert.throws(
+        () => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"),
+        error => {
+            const message = String(error.stdout) + String(error.stderr);
+            assert.match(message, /No Rust file for module platform:absent\/sample/);
+            assert.doesNotMatch(message, /Cargo\.toml|cargo fetch/);
+            return true;
+        },
+    );
 }
 
 function failingThread(dir, cli) {
-    writeFileSync(join(dir, "src/main.ts"), `import { Builder } from "std::thread";
+    writeFileSync(
+        join(dir, "src/main.ts"),
+        `import { Builder } from "std::thread";
 function checked(pid: int32): int32 {
     if (pid === 0) throw new Error("zero");
     return pid;
 }
 function launch(source: int32): void { const pid = source; new Builder().spawn(move((): int32 => checked(pid))); }
 export function main(): void { launch(7); }
-`);
-    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
-        assert.match(String(error.stdout) + String(error.stderr), /RUST_LINK .*nonfailing closure/);
-        return true;
-    });
+`,
+    );
+    assert.throws(
+        () => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"),
+        error => {
+            assert.match(String(error.stdout) + String(error.stderr), /RUST_LINK .*nonfailing closure/);
+            return true;
+        },
+    );
 }
 
 function application(dir, cli) {
-    writeFileSync(join(dir, "src/main.ts"), `import { idle as elapsed } from "platform:loop";
+    writeFileSync(
+        join(dir, "src/main.ts"),
+        `import { idle as elapsed } from "platform:loop";
 export async function main(): Task<void> { elapsed(); }
-`);
+`,
+    );
     writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
     const cargo = join(dir, "Cargo.toml");
-    writeFileSync(cargo, readFileSync(cargo, "utf8").replace('[lib]\npath="out/rust/lib.rs"', '[[bin]]\nname="probe"\npath="out/rust/main.rs"'));
+    writeFileSync(
+        cargo,
+        readFileSync(cargo, "utf8").replace(
+            '[lib]\npath="out/rust/lib.rs"',
+            '[[bin]]\nname="probe"\npath="out/rust/main.rs"',
+        ),
+    );
     run(dir, process.execPath, compiler, "build");
     const emitted = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
@@ -253,7 +331,9 @@ async function workers(): Task<void> {
 `;
 
 function suspensionSource(dir) {
-    writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
+    writeFileSync(
+        join(dir, "src/main.ts"),
+        `import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
 import { pooled, spawn } from "common:threads";
 type Resume = (error: owned<Error | null>) => void;
@@ -295,14 +375,17 @@ async function observe(): Task<void> {
     await workers();
 }
 export function main(): void { background(observe()); }
-`);
+`,
+    );
 }
 
 function workerCall(dir, root) {
     const receive = root.match(/fn receive<[^]*?Ok\(Poll::Pending\)/)?.[0];
     assert.ok(receive);
     const current = receive.match(/let ticket = (crate::\w+::\w+)\(\)\??;/);
-    const worker = receive.match(/cell\.wake = Some\(cx\.waker\(\)\.clone\(\)\);\s*\}\s*(crate::(\w+)::(\w+))\(\)(\??);\s*Ok\(Poll::Pending\)/);
+    const worker = receive.match(
+        /cell\.wake = Some\(cx\.waker\(\)\.clone\(\)\);\s*\}\s*(crate::(\w+)::(\w+))\(\)(\??);\s*Ok\(Poll::Pending\)/,
+    );
     assert.ok(current && worker && current.index < worker.index);
     assert.notEqual(current[1], worker[1]);
     const paths = [...root.matchAll(/#\[path = "([^"]+)"\] mod (\w+);/g)];

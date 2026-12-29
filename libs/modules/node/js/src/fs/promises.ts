@@ -12,7 +12,7 @@ import {
     mkdirNative,
     readTextNative,
     directoryRecords,
-    statfsNative as jsStatfsNative
+    statfsNative as jsStatfsNative,
 } from "./promises-host.js";
 import { toDirents, validateLength, validateMode } from "./from-node";
 import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./options";
@@ -40,7 +40,7 @@ import {
     symlink as nodeSymlink,
     truncate as nodeTruncate,
     unlink as nodeUnlink,
-    writeFile as nodeWriteFile
+    writeFile as nodeWriteFile,
 } from "fs/promises";
 import {
     CopyOptions,
@@ -54,15 +54,10 @@ import {
     RmOptions,
     StatFs,
     StatOptions,
-    Stats
+    Stats,
 } from "../fs";
 import { FileHandleHandle } from "./handles";
-import {
-    toDirent,
-    toStatFs,
-    toStats,
-    type StatFsRecord
-} from "./from-node";
+import { toDirent, toStatFs, toStats, type StatFsRecord } from "./from-node";
 
 async function statfsNative(path: string): Task<StatFsRecord> {
     const result = await jsStatfsNative(path);
@@ -73,13 +68,17 @@ function cpNative(from: string, to: string, settings: CopySettings): Task<void> 
     return jsCpNative(from, to, sendCopySettings(settings));
 }
 async function* globEntries(
-    pattern: owned<string>, cwd: owned<string | null>, exclude: owned<string[] | null>
+    pattern: owned<string>,
+    cwd: owned<string | null>,
+    exclude: owned<string[] | null>,
 ): AsyncSequence<string> {
     const reader = exclude === null ? jsGlobEntries(pattern, cwd) : jsGlobEntries(pattern, cwd, exclude);
     try {
         while (true) {
             const name = await reader.next();
-            if (name === null) {return;}
+            if (name === null) {
+                return;
+            }
             yield name;
         }
     } finally {
@@ -155,11 +154,7 @@ export async function lstat(path: string, options: StatOptions): Task<Stats | nu
     return toStats(snapshot);
 }
 
-export async function lutimes(
-    path: string,
-    atimeSeconds: float64,
-    mtimeSeconds: float64
-): Task<void> {
+export async function lutimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void> {
     validateTime(atimeSeconds);
     validateTime(mtimeSeconds);
     await nodeLutimes(path, atimeSeconds, mtimeSeconds);
@@ -221,10 +216,7 @@ export async function readdirEntries(path: string): Task<Dirent[]> {
     return toDirents(records);
 }
 
-export async function readdirEntries(
-    path: string,
-    options: ReadDirectoryEntriesOptions
-): Task<Dirent[]> {
+export async function readdirEntries(path: string, options: ReadDirectoryEntriesOptions): Task<Dirent[]> {
     const recursive = options.recursive ?? false;
     const records = await directoryRecords(path, recursive);
     return toDirents(records);
@@ -284,11 +276,7 @@ export async function unlink(path: string): Task<void> {
     await nodeUnlink(path);
 }
 
-export async function utimes(
-    path: string,
-    atimeSeconds: float64,
-    mtimeSeconds: float64
-): Task<void> {
+export async function utimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void> {
     validateTime(atimeSeconds);
     validateTime(mtimeSeconds);
     await nodeUtimes(path, atimeSeconds, mtimeSeconds);
@@ -307,7 +295,9 @@ async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
     try {
         while (true) {
             const entry = await reader.next();
-            if (entry === null) {return;}
+            if (entry === null) {
+                return;
+            }
             yield toDirent(entry);
         }
     } finally {
@@ -315,12 +305,7 @@ async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
     }
 }
 
-async function openTask(
-    path: string,
-    flags: string,
-    hasMode: boolean,
-    mode: uint32
-): Task<FileHandle> {
+async function openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandle> {
     validateMode(mode);
     const handle = await FileHandleHandle.openAsync(path, flags, hasMode, mode);
     return new FileHandle(move(handle));
@@ -336,7 +321,7 @@ function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {
         bfree: int64From(item.bfree()),
         bavail: int64From(item.bavail()),
         files: int64From(item.files()),
-        ffree: int64From(item.ffree())
+        ffree: int64From(item.ffree()),
     };
 }
 
@@ -347,6 +332,6 @@ function sendCopySettings(item: CopySettings): HostCopySettings {
         item.force,
         item.errorOnExist,
         item.preserveTimestamps,
-        item.verbatimSymlinks
+        item.verbatimSymlinks,
     );
 }

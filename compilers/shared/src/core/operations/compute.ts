@@ -1,7 +1,13 @@
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import { conversionRule, type ConversionRule } from "../../types/domains/domains.js";
-import type { ArithmeticPolicy, CompareSubject, NumericConversion, NumericOperation, Relation } from "../../types/domains/operators.js";
+import type {
+    ArithmeticPolicy,
+    CompareSubject,
+    NumericConversion,
+    NumericOperation,
+    Relation,
+} from "../../types/domains/operators.js";
 import type { OpenOperation } from "../../types/builtins/open-numbers.js";
 import type { NumericDomain } from "../../names/declarations/standard.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
@@ -114,10 +120,16 @@ export class OpenCompute implements ImplicitlyCopyable {
 class Comparison implements ImplicitlyCopyable {
     private readonly inclusive: boolean;
 
-    constructor(inclusive: boolean) { this.inclusive = inclusive; }
+    constructor(inclusive: boolean) {
+        this.inclusive = inclusive;
+    }
 
-    same(other: Comparison): boolean { return this.inclusive === other.inclusive; }
-    permits(index: uint32, length: uint32): boolean { return this.inclusive ? index <= length : index < length; }
+    same(other: Comparison): boolean {
+        return this.inclusive === other.inclusive;
+    }
+    permits(index: uint32, length: uint32): boolean {
+        return this.inclusive ? index <= length : index < length;
+    }
 }
 
 export type { Comparison };
@@ -142,7 +154,9 @@ export class Bound implements ImplicitlyCopyable {
         this.comparison = comparison;
     }
 
-    check(test: boolean): boolean { return this.fails && (test || !this.acknowledged); }
+    check(test: boolean): boolean {
+        return this.fails && (test || !this.acknowledged);
+    }
 }
 
 // Is one of these arms of the union active? With a `shape`, which only a template has, an arm that depends on a type parameter

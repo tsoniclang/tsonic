@@ -57,7 +57,9 @@ export class LoanTable {
     }
 
     same(this: mut<LoanTable>, from: uint32 | null, to: uint32 | null): void {
-        if (from !== null && to !== null) {appendRow(this.edges, new LoanEdge(from, to, true, false, null));}
+        if (from !== null && to !== null) {
+            appendRow(this.edges, new LoanEdge(from, to, true, false, null));
+        }
     }
 
     // Both always have one form, because a caller cannot know which of them it reaches.
@@ -68,7 +70,10 @@ export class LoanTable {
 
     // A loan of this place begins.
     lend(this: mut<LoanTable>, start: PlaceStart, to: uint32, body: uint32, place: PlaceId): void {
-        appendRow(this.edges, new LoanEdge(start.node, to, false, start.crosses, new LentPlace(body, place, start.rest)));
+        appendRow(
+            this.edges,
+            new LoanEdge(start.node, to, false, start.crosses, new LentPlace(body, place, start.rest)),
+        );
     }
 
     // The part of a value is released with it, or an operation lends it.
@@ -77,8 +82,13 @@ export class LoanTable {
     }
 
     write(this: mut<LoanTable>, start: PlaceStart): void {
-        if (!start.lent) {return;}
-        if (start.whole) {this.replaced.replace(start.node, 1);}
-        else {this.changed.replace(start.node, 1);}
+        if (!start.lent) {
+            return;
+        }
+        if (start.whole) {
+            this.replaced.replace(start.node, 1);
+        } else {
+            this.changed.replace(start.node, 1);
+        }
     }
 }

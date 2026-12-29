@@ -30,7 +30,9 @@ export function externalAllowed(language: boolean): boolean {
     const source = new Definition(prior.origin, language ? new Id<ModuleKey>(1) : prior.module, "ast");
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("ast", true, prior.rules.effects, null, move(inputs));
-    rows.externals.append(new External(source, new Overload(null, 0, null), prior.application, prior.signature, move(rules)));
+    rows.externals.append(
+        new External(source, new Overload(null, 0, null), prior.application, prior.signature, move(rules)),
+    );
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     return validateProgram(ticketSites(move(types), move(rows)));
 }
@@ -42,9 +44,14 @@ export function publishedOperand(quote: boolean): boolean {
     const type = new Id<TypeRow>(0);
     const result = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
     const at = new Origin(new Id<Node>(0), roleWritten);
-    if (quote) {rows.operations.add(new OperationRow(at, new Quoted(result, type, new Id<Quotation>(0))));}
-    else {rows.operations.add(new OperationRow(at, new Begin(result, type)));}
+    if (quote) {
+        rows.operations.add(new OperationRow(at, new Quoted(result, type, new Id<Quotation>(0))));
+    } else {
+        rows.operations.add(new OperationRow(at, new Begin(result, type)));
+    }
     return validOperands(rows);
 }
 
-export function valid(program: Program): boolean { return validateProgram(program); }
+export function valid(program: Program): boolean {
+    return validateProgram(program);
+}

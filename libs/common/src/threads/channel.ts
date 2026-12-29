@@ -8,7 +8,7 @@ import { damaged } from "../host-failure";
 import { Inbox } from "./inbox";
 import { Notice, Gate } from "./notice";
 
-export type Channel<T> = { sender: Sender<T>, receiver: Receiver<T> };
+export type Channel<T> = { sender: Sender<T>; receiver: Receiver<T> };
 export type Received<T> = { value: T };
 
 type Notices = Map<uint64, Notice>;
@@ -23,27 +23,39 @@ class Waiting {
     }
 
     add(this: mut<Waiting>, notice: owned<Notice>): uint64 {
-        if (this.next === 18446744073709551615) {throw new Error("Channel wait ids exhausted");}
+        if (this.next === 18446744073709551615) {
+            throw new Error("Channel wait ids exhausted");
+        }
         this.next += 1;
         if (this.entries === null) {
             let items = new Map<uint64, Notice>();
             items.set(this.next, move(notice));
             this.entries = move(items);
-        } else {this.entries.set(this.next, move(notice));}
+        } else {
+            this.entries.set(this.next, move(notice));
+        }
         return this.next;
     }
 
     remove(this: mut<Waiting>, id: uint64): void {
-        if (this.entries !== null) {this.entries.remove(id);}
+        if (this.entries !== null) {
+            this.entries.remove(id);
+        }
     }
 
-    drain(this: mut<Waiting>): Notices | null { return replace(this.entries, null); }
+    drain(this: mut<Waiting>): Notices | null {
+        return replace(this.entries, null);
+    }
 }
 
 // A post requests a fresh predicate check. It never transfers the job.
 function notify(entries: owned<Notices | null>): void {
-    if (entries === null) {return;}
-    for (const entry of entries) {entry.value.wake();}
+    if (entries === null) {
+        return;
+    }
+    for (const entry of entries) {
+        entry.value.wake();
+    }
 }
 
 class State<T> {
@@ -58,7 +70,9 @@ class State<T> {
     }
 
     blocked(sending: boolean): boolean {
-        if (this.inbox.closed()) {return false;}
+        if (this.inbox.closed()) {
+            return false;
+        }
         return sending ? this.inbox.full() : !this.inbox.pending();
     }
 }
@@ -90,9 +104,14 @@ class Link<T> {
         let writers: Notices | null = null;
         {
             let g = this.state.lock();
-            if (g.value.inbox.closed() && (!abandon || !g.value.inbox.pending())) {return;}
-            if (abandon) {retired = g.value.inbox.abandon();}
-            else {g.value.inbox.close();}
+            if (g.value.inbox.closed() && (!abandon || !g.value.inbox.pending())) {
+                return;
+            }
+            if (abandon) {
+                retired = g.value.inbox.abandon();
+            } else {
+                g.value.inbox.close();
+            }
             readers = g.value.readers.drain();
             writers = g.value.writers.drain();
         }
@@ -113,14 +132,20 @@ export function channel<T>(capacity: uint32): Channel<T> {
 export class Sender<T> {
     private readonly link: Arc<Link<T>>;
 
-    constructor(link: owned<Arc<Link<T>>>) { this.link = move(link); }
+    constructor(link: owned<Arc<Link<T>>>) {
+        this.link = move(link);
+    }
 
     send(value: owned<T>): void {
         let readers: Notices | null = null;
         {
             let g = this.link.value.state.lock();
-            while (g.value.blocked(true)) {this.link.value.writable.wait(g);}
-            if (g.value.inbox.closed()) {throw new Error("Channel closed");}
+            while (g.value.blocked(true)) {
+                this.link.value.writable.wait(g);
+            }
+            if (g.value.inbox.closed()) {
+                throw new Error("Channel closed");
+            }
             g.value.inbox.admit(move(value));
             readers = g.value.readers.drain();
         }
@@ -131,27 +156,38 @@ export class Sender<T> {
         return writing<T>(sender.link.clone(), move(value));
     }
 
-    close(): void { this.link.value.close(false); }
+    close(): void {
+        this.link.value.close(false);
+    }
 
     @drop
     release(this: mut<Sender<T>>): void {
-        try { this.close(); }
-        catch { damaged("Cannot wake readers when dropping the channel sender"); }
+        try {
+            this.close();
+        } catch {
+            damaged("Cannot wake readers when dropping the channel sender");
+        }
     }
 }
 
 export class Receiver<T> {
     private readonly link: Arc<Link<T>>;
 
-    constructor(link: owned<Arc<Link<T>>>) { this.link = move(link); }
+    constructor(link: owned<Arc<Link<T>>>) {
+        this.link = move(link);
+    }
 
     receive(): Received<T> | null {
         let writers: Notices | null = null;
         let result: Received<T>;
         {
             let g = this.link.value.state.lock();
-            while (g.value.blocked(false)) {this.link.value.readable.wait(g);}
-            if (!g.value.inbox.pending()) {return null;}
+            while (g.value.blocked(false)) {
+                this.link.value.readable.wait(g);
+            }
+            if (!g.value.inbox.pending()) {
+                return null;
+            }
             result = { value: g.value.inbox.take() };
             writers = g.value.writers.drain();
         }
@@ -163,12 +199,17 @@ export class Receiver<T> {
         return reading<T>(receiver.link.clone());
     }
 
-    close(): void { this.link.value.close(true); }
+    close(): void {
+        this.link.value.close(true);
+    }
 
     @drop
     release(this: mut<Receiver<T>>): void {
-        try { this.close(); }
-        catch { damaged("Cannot wake writers when dropping the channel receiver"); }
+        try {
+            this.close();
+        } catch {
+            damaged("Cannot wake writers when dropping the channel receiver");
+        }
     }
 }
 
@@ -179,15 +220,24 @@ async function change<T>(link: owned<Arc<Link<T>>>, sending: boolean): Task<void
     let id: uint64 = 0;
     {
         let g = link.value.state.lock();
-        if (!g.value.blocked(sending)) {return;}
-        if (sending) {id = g.value.writers.add(move(notice));}
-        else {id = g.value.readers.add(move(notice));}
+        if (!g.value.blocked(sending)) {
+            return;
+        }
+        if (sending) {
+            id = g.value.writers.add(move(notice));
+        } else {
+            id = g.value.readers.add(move(notice));
+        }
     }
-    try { await move(task); }
-    finally {
+    try {
+        await move(task);
+    } finally {
         let g = link.value.state.lock();
-        if (sending) {g.value.writers.remove(id);}
-        else {g.value.readers.remove(id);}
+        if (sending) {
+            g.value.writers.remove(id);
+        } else {
+            g.value.readers.remove(id);
+        }
     }
 }
 
@@ -196,7 +246,9 @@ async function writing<T>(link: owned<Arc<Link<T>>>, value: owned<T>): Task<void
     while (true) {
         {
             let g = link.value.state.lock();
-            if (g.value.inbox.closed()) {throw new Error("Channel closed");}
+            if (g.value.inbox.closed()) {
+                throw new Error("Channel closed");
+            }
             if (!g.value.inbox.full()) {
                 g.value.inbox.admit(move(value));
                 readers = g.value.readers.drain();
@@ -219,7 +271,9 @@ async function reading<T>(link: owned<Arc<Link<T>>>): Task<Received<T> | null> {
                 writers = g.value.writers.drain();
                 break;
             }
-            if (g.value.inbox.closed()) {return null;}
+            if (g.value.inbox.closed()) {
+                return null;
+            }
         }
         await change<T>(link.clone(), false);
     }

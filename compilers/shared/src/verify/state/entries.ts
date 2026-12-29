@@ -62,7 +62,9 @@ export class Way implements ImplicitlyCopyable {
     }
 
     // The same way to a place inside.
-    seen(view: TypeId | null): Way { return new Way(this.through, this.needs, view); }
+    seen(view: TypeId | null): Way {
+        return new Way(this.through, this.needs, view);
+    }
 
     same(other: Way): boolean {
         const first = this.view;
@@ -73,7 +75,9 @@ export class Way implements ImplicitlyCopyable {
 }
 
 // Every loan in these cells is needed.
-export function by(cells: SetId<Region>): Way { return new Way(cells, cells, null); }
+export function by(cells: SetId<Region>): Way {
+    return new Way(cells, cells, null);
+}
 
 // A place that an operation reaches.
 export class Reached implements ImplicitlyCopyable {
@@ -85,7 +89,9 @@ export class Reached implements ImplicitlyCopyable {
         this.way = way;
     }
 
-    same(other: Reached): boolean { return this.region.same(other.region) && this.way.same(other.way); }
+    same(other: Reached): boolean {
+        return this.region.same(other.region) && this.way.same(other.way);
+    }
 }
 
 // All ends of a place and the loans crossed to reach them.
@@ -108,12 +114,16 @@ export class Reach {
         appendRow(this.ends, new Reached(start, by(noMembers<Region>())));
     }
 
-    direct(): boolean { return rowCount(this.crossed) === 0; }
+    direct(): boolean {
+        return rowCount(this.crossed) === 0;
+    }
 }
 
 export function addEnd(ends: mut<List<Reached>>, row: Reached): void {
     for (let position: uint32 = 0; position < rowCount(ends); position += 1) {
-        if (rowAt(ends, position).same(row)) {return;}
+        if (rowAt(ends, position).same(row)) {
+            return;
+        }
     }
     appendRow(ends, row);
 }
@@ -140,8 +150,12 @@ export class Status implements ImplicitlyCopyable {
     }
 }
 
-export function supplied(): Status { return new Status(null, null, false); }
-export function granted(by: OperationId): Status { return new Status(by, null, false); }
+export function supplied(): Status {
+    return new Status(null, null, false);
+}
+export function granted(by: OperationId): Status {
+    return new Status(by, null, false);
+}
 
 // One simultaneous observation of a right, including its parent demand.
 export class Entry implements ImplicitlyCopyable {
@@ -157,7 +171,9 @@ export class Entry implements ImplicitlyCopyable {
         this.status = status;
     }
 
-    changed(status: Status): Entry { return new Entry(this.region, this.access, this.way, status); }
+    changed(status: Status): Entry {
+        return new Entry(this.region, this.access, this.way, status);
+    }
 
     cleaning(): Entry {
         const access = new Access(this.access.changes, this.access.pins, true);

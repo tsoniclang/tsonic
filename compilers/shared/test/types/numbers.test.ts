@@ -1,5 +1,12 @@
 import {
-    Literal, decodeSource, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, encodeLiteral, leftValue,
+    Literal,
+    decodeSource,
+    domainFloat16,
+    domainBFloat16,
+    domainFloat32,
+    domainFloat64,
+    encodeLiteral,
+    leftValue,
     readLiteral,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
@@ -14,7 +21,12 @@ function decimal(text: string) {
 }
 
 test("every exponent across all four binary formats matches independently rounded powers of two", () => {
-    const domains = [[domainFloat16, 15, 10], [domainBFloat16, 127, 7], [domainFloat32, 127, 23], [domainFloat64, 1023, 52]] as const;
+    const domains = [
+        [domainFloat16, 15, 10],
+        [domainBFloat16, 127, 7],
+        [domainFloat32, 127, 23],
+        [domainFloat64, 1023, 52],
+    ] as const;
     for (const [domain, bias, fraction] of domains) {
         const minimum = 1 - bias - fraction;
         for (let exponent = minimum - 1; exponent <= bias + 1; exponent += 1) {
@@ -26,10 +38,18 @@ test("every exponent across all four binary formats matches independently rounde
                 assert.equal(encoded, null);
                 continue;
             }
-            const expected = exponent < minimum ? 0n : exponent < 1 - bias
-                ? 1n << BigInt(exponent - minimum) : BigInt(exponent + bias) << BigInt(fraction);
+            const expected =
+                exponent < minimum
+                    ? 0n
+                    : exponent < 1 - bias
+                      ? 1n << BigInt(exponent - minimum)
+                      : BigInt(exponent + bias) << BigInt(fraction);
             assert.ok(encoded);
-            assert.equal((BigInt(encoded.word2) << 32n) | BigInt(encoded.word3), expected, "fraction " + fraction + " exponent " + exponent);
+            assert.equal(
+                (BigInt(encoded.word2) << 32n) | BigInt(encoded.word3),
+                expected,
+                "fraction " + fraction + " exponent " + exponent,
+            );
         }
     }
 });
@@ -46,7 +66,7 @@ test("binary halfway points crossing binades, subnormal carry and finite overflo
             assert.ok(value);
             const encoded = encodeLiteral(value, false, domainFloat64);
             const expected = adjustment < 0n ? (upper ?? 0x7ff0_0000_0000_0000n) - 1n : upper;
-            assert.equal(encoded === null ? null : BigInt(encoded.word2) << 32n | BigInt(encoded.word3), expected);
+            assert.equal(encoded === null ? null : (BigInt(encoded.word2) << 32n) | BigInt(encoded.word3), expected);
         }
     }
 });

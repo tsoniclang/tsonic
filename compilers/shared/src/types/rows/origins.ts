@@ -4,7 +4,16 @@ import { Id } from "../../base/identity/id.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { IdList } from "../../base/identity/list.js";
-import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    move,
+    Error,
+    invalidRange,
+    type ImplicitlyCopyable,
+    type borrow,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type LoanStep, RecordSites, type StepId, type StepList } from "../domains/steps.js";
@@ -12,11 +21,21 @@ import { type LoanStep, RecordSites, type StepId, type StepList } from "../domai
 class OriginExtent implements ImplicitlyCopyable {
     readonly label: OriginShape;
 
-    constructor(label: OriginShape) { this.label = label; }
-    same(other: OriginExtent): boolean { return this.label === other.label; }
-    leaf(): boolean { return this.same(leafOrigin); }
-    common(): boolean { return this.same(commonOrigin); }
-    subtree(): boolean { return this.same(subtreeOrigin); }
+    constructor(label: OriginShape) {
+        this.label = label;
+    }
+    same(other: OriginExtent): boolean {
+        return this.label === other.label;
+    }
+    leaf(): boolean {
+        return this.same(leafOrigin);
+    }
+    common(): boolean {
+        return this.same(commonOrigin);
+    }
+    subtree(): boolean {
+        return this.same(subtreeOrigin);
+    }
 }
 
 export const leafOrigin = new OriginExtent("Leaf");
@@ -26,11 +45,21 @@ export const subtreeOrigin = new OriginExtent("Subtree");
 class ResultMode implements ImplicitlyCopyable {
     readonly label: ResultAccess;
 
-    constructor(label: ResultAccess) { this.label = label; }
-    same(other: ResultMode): boolean { return this.label === other.label; }
-    value(): boolean { return this.same(valueMode); }
-    read(): boolean { return this.same(readMode); }
-    mutable(): boolean { return this.same(mutableMode); }
+    constructor(label: ResultAccess) {
+        this.label = label;
+    }
+    same(other: ResultMode): boolean {
+        return this.label === other.label;
+    }
+    value(): boolean {
+        return this.same(valueMode);
+    }
+    read(): boolean {
+        return this.same(readMode);
+    }
+    mutable(): boolean {
+        return this.same(mutableMode);
+    }
 }
 
 export const valueMode = new ResultMode("Value");
@@ -78,17 +107,27 @@ class Origin implements ImplicitlyCopyable {
         this.parameter = source.parameter;
     }
 
-    fieldCount(): uint32 { return this.width; }
+    fieldCount(): uint32 {
+        return this.width;
+    }
 
     // Everything except for the fields, of which each side has its own.
     agrees(other: Origin): boolean {
-        if (!samePlace(this.parameter, other.parameter)) {return false;}
+        if (!samePlace(this.parameter, other.parameter)) {
+            return false;
+        }
         const stored = this.stored;
         const field = other.stored;
-        if (stored === null ? field !== null : field === null || !stored.same(field)) {return false;}
-        return samePlace(this.inputDepth, other.inputDepth)
-            && this.carried === other.carried && this.shape.same(other.shape) && this.access.same(other.access)
-            && this.width === other.width;
+        if (stored === null ? field !== null : field === null || !stored.same(field)) {
+            return false;
+        }
+        return (
+            samePlace(this.inputDepth, other.inputDepth) &&
+            this.carried === other.carried &&
+            this.shape.same(other.shape) &&
+            this.access.same(other.access) &&
+            this.width === other.width
+        );
     }
 }
 
@@ -107,31 +146,53 @@ export class ResultBinding {
         this.fields = null;
     }
 
-    needsProjection(): boolean { return this.projectable && this.access.value(); }
+    needsProjection(): boolean {
+        return this.projectable && this.access.value();
+    }
 
-    append(this: mut<ResultBinding>, first: uint32, path: StepList, source: Provider,
-        access: ResultMode, shape: OriginExtent): void {
-        if (shape.subtree() || shape.common()) {this.projectable = true;}
+    append(
+        this: mut<ResultBinding>,
+        first: uint32,
+        path: StepList,
+        source: Provider,
+        access: ResultMode,
+        shape: OriginExtent,
+    ): void {
+        if (shape.subtree() || shape.common()) {
+            this.projectable = true;
+        }
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
             if (first === this.count()) {
-                if (this.fields === null) {this.fields = new IdList<LoanStep>();}
+                if (this.fields === null) {
+                    this.fields = new IdList<LoanStep>();
+                }
                 offset = this.fields.count();
-                for (let step: uint32 = 0; step < width; step += 1) {this.fields.append(path.at(step));}
-            } else {offset = this.at(first).offset;}
+                for (let step: uint32 = 0; step < width; step += 1) {
+                    this.fields.append(path.at(step));
+                }
+            } else {
+                offset = this.at(first).offset;
+            }
         }
         appendRow(this.origins, new Origin(offset, width, source, access, shape));
     }
 
     field(position: uint32, depth: uint32): StepId {
         const origin = this.at(position);
-        if (this.fields === null || depth >= origin.fieldCount()) {invalidRange("Invalid origin field");}
+        if (this.fields === null || depth >= origin.fieldCount()) {
+            invalidRange("Invalid origin field");
+        }
         return this.fields.at(origin.offset + depth);
     }
 
-    count(): uint32 { return rowCount(this.origins); }
-    at(position: owned<uint32>): borrow<Origin> { return rowAt(this.origins, position); }
+    count(): uint32 {
+        return rowCount(this.origins);
+    }
+    at(position: owned<uint32>): borrow<Origin> {
+        return rowAt(this.origins, position);
+    }
 }
 
 export class ResultBindings {
@@ -147,7 +208,9 @@ export class ResultBindings {
         this.owned = this.records.add(new ResultBinding(valueMode));
     }
 
-    has(id: ResultBindingId): boolean { return id.position < this.records.count(); }
+    has(id: ResultBindingId): boolean {
+        return id.position < this.records.count();
+    }
 
     at(id: owned<ResultBindingId>): borrow<ResultBinding> {
         return this.records.at(id);
@@ -161,7 +224,9 @@ export class ResultBindings {
     intern(this: mut<ResultBindings>, binding: owned<ResultBinding>): ResultBindingId {
         const access = binding.access;
         if (binding.count() === 0) {
-            if (!access.value()) {throw new Error("Loan without origin");}
+            if (!access.value()) {
+                throw new Error("Loan without origin");
+            }
             return this.owned;
         }
         let prefix: uint32 = 0;
@@ -183,7 +248,9 @@ export class ResultBindings {
         }
         prefix = this.extend(prefix, access.read() ? 1 : 0);
         const known = this.terminals.insert(prefix, access.mutable() ? 1 : 0, this.records.count());
-        if (known !== null) {return new Id<ResultBinding>(known);}
+        if (known !== null) {
+            return new Id<ResultBinding>(known);
+        }
         return this.records.add(move(binding));
     }
 }
@@ -198,7 +265,13 @@ export class LoanPath {
     readonly slot: uint32 | null;
     readonly opaque: boolean;
 
-    constructor(fields: owned<StepList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null, opaque: boolean) {
+    constructor(
+        fields: owned<StepList>,
+        access: ResultMode,
+        shape: OriginExtent,
+        slot: uint32 | null,
+        opaque: boolean,
+    ) {
         this.fields = move(fields);
         this.opaque = opaque;
         this.slot = slot;
@@ -208,11 +281,17 @@ export class LoanPath {
 
     // A certain loan makes the common path certain.
     merge(this: mut<LoanPath>, fields: StepList, access: ResultMode, shape: OriginExtent): boolean {
-        if (this.fields.count() !== fields.count()) {return false;}
-        for (let i: uint32 = 0; i < fields.count(); i += 1) {
-            if (this.fields.at(i).position !== fields.at(i).position) {return false;}
+        if (this.fields.count() !== fields.count()) {
+            return false;
         }
-        if (!shape.subtree()) {this.shape = commonOrigin;}
+        for (let i: uint32 = 0; i < fields.count(); i += 1) {
+            if (this.fields.at(i).position !== fields.at(i).position) {
+                return false;
+            }
+        }
+        if (!shape.subtree()) {
+            this.shape = commonOrigin;
+        }
         this.access = strongest(this.access, access);
         return true;
     }
@@ -233,9 +312,13 @@ const firstParameter: uint32 = 5;
 export class LoanContents {
     private rows: PairIndex;
 
-    constructor() { this.rows = new PairIndex(); }
+    constructor() {
+        this.rows = new PairIndex();
+    }
 
-    private has(owner: DeclarationId, row: uint32): boolean { return this.rows.lookup(owner.position, row) !== null; }
+    private has(owner: DeclarationId, row: uint32): boolean {
+        return this.rows.lookup(owner.position, row) !== null;
+    }
     private add(this: mut<LoanContents>, owner: DeclarationId, row: uint32): boolean {
         this.rows.insert(owner.position, anyRow, 0);
         return this.rows.insert(owner.position, row, 0) === null;
@@ -244,26 +327,38 @@ export class LoanContents {
     // Each of these says whether that is new.
     addLoan(this: mut<LoanContents>, owner: DeclarationId, access: ResultMode): boolean {
         const first = this.add(owner, loanRow);
-        if (access.value()) {return first;}
+        if (access.value()) {
+            return first;
+        }
         return this.add(owner, access.mutable() ? mutableRow : readRow) || first;
     }
 
-    addApplied(this: mut<LoanContents>, owner: DeclarationId): boolean { return this.add(owner, appliedRow); }
+    addApplied(this: mut<LoanContents>, owner: DeclarationId): boolean {
+        return this.add(owner, appliedRow);
+    }
     addParameter(this: mut<LoanContents>, owner: DeclarationId, slot: uint32): boolean {
         return this.add(owner, firstParameter + slot);
     }
 
-    none(owner: DeclarationId): boolean { return !this.has(owner, anyRow); }
+    none(owner: DeclarationId): boolean {
+        return !this.has(owner, anyRow);
+    }
 
     // The strongest access of a loan that every use can have, or null if there is none.
     loan(owner: DeclarationId): ResultMode | null {
-        if (!this.has(owner, loanRow)) {return null;}
+        if (!this.has(owner, loanRow)) {
+            return null;
+        }
         return this.has(owner, mutableRow) ? mutableMode : this.has(owner, readRow) ? readMode : valueMode;
     }
 
     // A type like `F<T>`, about which only the applied type says something.
-    applied(owner: DeclarationId): boolean { return this.has(owner, appliedRow); }
-    parameter(owner: DeclarationId, slot: uint32): boolean { return this.has(owner, firstParameter + slot); }
+    applied(owner: DeclarationId): boolean {
+        return this.has(owner, appliedRow);
+    }
+    parameter(owner: DeclarationId, slot: uint32): boolean {
+        return this.has(owner, firstParameter + slot);
+    }
 }
 
 export class OriginLayouts {
@@ -299,7 +394,9 @@ export class OriginLayouts {
         this.closed = createList<List<LoanPath>>();
     }
 
-    declareDefault(this: mut<OriginLayouts>, binder: NodeId, node: NodeId): void { this.defaults.insert(binder.position, 0, node.position); }
+    declareDefault(this: mut<OriginLayouts>, binder: NodeId, node: NodeId): void {
+        this.defaults.insert(binder.position, 0, node.position);
+    }
     defaultNode(binder: NodeId): NodeId | null {
         const position = this.defaults.lookup(binder.position, 0);
         return position === null ? null : new Id<Node>(position);
@@ -307,7 +404,9 @@ export class OriginLayouts {
 
     // The paths of the closed type that a name, or its application, stands for.
     close(this: mut<OriginLayouts>, node: NodeId, paths: owned<List<LoanPath>>): void {
-        if (this.closings.insert(node.position, 0, rowCount(this.closed)) !== null) {throw new Error("Repeated closed type");}
+        if (this.closings.insert(node.position, 0, rowCount(this.closed)) !== null) {
+            throw new Error("Repeated closed type");
+        }
         appendRow(this.closed, move(paths));
     }
 
@@ -315,20 +414,34 @@ export class OriginLayouts {
     reopen(this: mut<OriginLayouts>, start: uint32, end: uint32): void {
         while (this.closings.count() !== 0) {
             const node = this.closings.leftAt(this.closings.count() - 1);
-            if (node < start || node >= end) {return;}
+            if (node < start || node >= end) {
+                return;
+            }
             this.closings.pop();
             popRow(this.closed);
         }
     }
 
-    closing(node: NodeId): uint32 | null { return this.closings.lookup(node.position, 0); }
-    closedCount(index: uint32): uint32 { return rowCount(rowAt(this.closed, index)); }
-    closedPath(index: owned<uint32>, position: owned<uint32>): borrow<LoanPath> { return rowAt(rowAt(this.closed, index), position); }
+    closing(node: NodeId): uint32 | null {
+        return this.closings.lookup(node.position, 0);
+    }
+    closedCount(index: uint32): uint32 {
+        return rowCount(rowAt(this.closed, index));
+    }
+    closedPath(index: owned<uint32>, position: owned<uint32>): borrow<LoanPath> {
+        return rowAt(rowAt(this.closed, index), position);
+    }
 
-    empty(owner: DeclarationId): boolean { return this.contents.none(owner); }
+    empty(owner: DeclarationId): boolean {
+        return this.contents.none(owner);
+    }
 
-    declareLoanless(this: mut<OriginLayouts>, owner: DeclarationId, slot: uint32): void { this.withoutLoans.insert(owner.position, slot, 0); }
-    loanless(owner: DeclarationId, slot: uint32): boolean { return this.withoutLoans.lookup(owner.position, slot) !== null; }
+    declareLoanless(this: mut<OriginLayouts>, owner: DeclarationId, slot: uint32): void {
+        this.withoutLoans.insert(owner.position, slot, 0);
+    }
+    loanless(owner: DeclarationId, slot: uint32): boolean {
+        return this.withoutLoans.lookup(owner.position, slot) !== null;
+    }
 
     field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
         this.parents.insert(field.position, 0, owner.position);
@@ -344,7 +457,9 @@ export class OriginLayouts {
             const path = rowAt(paths, i);
             const slot = path.slot;
             // Below a container the value of the parameter is not at the end of the path.
-            if (slot === null || path.opaque) {continue;}
+            if (slot === null || path.opaque) {
+                continue;
+            }
             let prefix: uint32 = 0;
             for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
                 const next = this.prefixes.count() + 1;
@@ -371,7 +486,9 @@ export class OriginLayouts {
 
     path(owner: owned<DeclarationId>, position: owned<uint32>): borrow<LoanPath> {
         const index = this.classes.lookup(owner.position, 0);
-        if (index === null) {invalidRange("Missing class layout");}
+        if (index === null) {
+            invalidRange("Missing class layout");
+        }
         return rowAt(rowAt(this.paths, index), position);
     }
 }

@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let client;
-before(async () => { client = await compileClient("test/program/typing/known.tsonic.ts"); });
+before(async () => {
+    client = await compileClient("test/program/typing/known.tsonic.ts");
+});
 
 test("an immutable comparison keeps its truth value across a read and negation", () => {
     assert.equal(client.lessThan(), false);

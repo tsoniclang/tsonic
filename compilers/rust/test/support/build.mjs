@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 export const heap = `#[path = ${JSON.stringify(fileURLToPath(new URL("./heap.rs", import.meta.url)))}] pub mod heap;
 use std::sync::atomic::Ordering::Relaxed;`;
 
-export const runtime = process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../dist/runtime", import.meta.url));
+export const runtime =
+    process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../dist/runtime", import.meta.url));
 
 // This manifest belongs to the test client. The backend emits only source.
 export function application(project) {
@@ -25,7 +26,9 @@ export function application(project) {
         writeFileSync(destination, file.text);
     }
     assert.ok(paths.has(join(root, "main.rs")));
-    writeFileSync(join(folder, "Cargo.toml"), `[package]
+    writeFileSync(
+        join(folder, "Cargo.toml"),
+        `[package]
 name = "application"
 version = "0.0.0"
 publish = false
@@ -40,7 +43,8 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 
 [profile.release]
 panic = "abort"
-`);
+`,
+    );
     return folder;
 }
 
@@ -50,15 +54,25 @@ export function target(folder) {
 
 function settings(cwd, env) {
     return {
-        cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 32 * 1024 * 1024,
-        env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "1", CARGO_TARGET_DIR: target(cwd), ...env },
+        cwd,
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 32 * 1024 * 1024,
+        env: {
+            ...process.env,
+            CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "1",
+            CARGO_TARGET_DIR: target(cwd),
+            ...env,
+        },
     };
 }
 
 export function executeAsync(cwd, tool, args, env = {}) {
     return new Promise((resolve, reject) => {
         const child = execFile(tool, args, settings(cwd, env), (error, stdout, stderr) => {
-            if (error && (error.killed || error.signal || !Number.isInteger(error.code))) {return reject(error);}
+            if (error && (error.killed || error.signal || !Number.isInteger(error.code))) {
+                return reject(error);
+            }
             resolve({ status: error?.code ?? 0, stdout, stderr });
         });
         child.stdin.end();
@@ -67,7 +81,9 @@ export function executeAsync(cwd, tool, args, env = {}) {
 
 export function execute(cwd, tool, args, env = {}) {
     const child = spawnSync(tool, args, settings(cwd, env));
-    if (child.error) {throw child.error;}
+    if (child.error) {
+        throw child.error;
+    }
     assert.equal(child.signal, null, child.stderr);
     return child;
 }
@@ -84,21 +100,39 @@ export function build(folder, release, name = "application") {
 // failure of Cargo, the runtime or the driver must fail the whole build.
 export function buildCalls(folder, release, checkOnly) {
     const profile = release ? ["--release"] : [];
-    const built = execute(folder, "cargo", [checkOnly ? "check" : "build", "--keep-going", "--quiet", "--offline", "--message-format=json", ...profile]);
+    const built = execute(folder, "cargo", [
+        checkOnly ? "check" : "build",
+        "--keep-going",
+        "--quiet",
+        "--offline",
+        "--message-format=json",
+        ...profile,
+    ]);
     const rejected = new Map();
     const other = [];
     for (const line of built.stdout.split("\n")) {
-        if (!line) {continue;}
+        if (!line) {
+            continue;
+        }
         const event = JSON.parse(line);
-        if (event.reason !== "compiler-message") {continue;}
-        if (!["warning", "error"].includes(event.message.level)) {continue;}
+        if (event.reason !== "compiler-message") {
+            continue;
+        }
+        if (!["warning", "error"].includes(event.message.level)) {
+            continue;
+        }
         const text = event.message.rendered ?? event.message.message;
         const match = /^case_(\d+)$/.exec(event.target.name);
-        if (!match || realpathSync(event.target.src_path) !== join(realpathSync(folder), event.target.name, "lib.rs")) {other.push(text);}
-        else if (!rejected.has(Number(match[1]))) {rejected.set(Number(match[1]), text);}
+        if (!match || realpathSync(event.target.src_path) !== join(realpathSync(folder), event.target.name, "lib.rs")) {
+            other.push(text);
+        } else if (!rejected.has(Number(match[1]))) {
+            rejected.set(Number(match[1]), text);
+        }
     }
     assert.equal(other.length, 0, other.join("\n"));
-    if (rejected.size) {return { rejected };}
+    if (rejected.size) {
+        return { rejected };
+    }
     assert.equal(built.status, 0, built.stderr);
     assert.equal(built.stderr, "");
     return { executable: join(target(folder), release ? "release" : "debug", "calls") };
@@ -111,9 +145,13 @@ export function runClient(project, client, release = false) {
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, text);
     }
-    for (const file of project.files) {write("library/" + file.path, file.text);}
+    for (const file of project.files) {
+        write("library/" + file.path, file.text);
+    }
     const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
-    write("library/Cargo.toml", `[package]
+    write(
+        "library/Cargo.toml",
+        `[package]
 name = "library"
 edition = "2024"
 version = "0.1.0"
@@ -121,15 +159,19 @@ version = "0.1.0"
 path = "lib.rs"
 [dependencies]
 ${dependency}
-`);
-    write("Cargo.toml", `[package]
+`,
+    );
+    write(
+        "Cargo.toml",
+        `[package]
 name = "public_client"
 edition = "2024"
 version = "0.1.0"
 [dependencies]
 library = { path = "library" }
 ${dependency}
-`);
+`,
+    );
     write("src/main.rs", client);
     const result = execute(dir, build(dir, release, "public_client"), []);
     assert.equal(result.status, 0, result.stderr);

@@ -108,20 +108,22 @@ export class SpawnSyncOptions {
 }
 
 type LaunchFields = {
-    cwd: string | null,
-    stdin: string | null,
-    stdout: string | null,
-    stderr: string | null,
-    detached: boolean | null,
-    shell: boolean | string | null,
-    timeout: uint32 | null,
-    maxBuffer: uint32 | null,
-    killSignal: string | null,
-    windowsHide: boolean | null,
-    windowsVerbatimArguments: boolean | null
+    cwd: string | null;
+    stdin: string | null;
+    stdout: string | null;
+    stderr: string | null;
+    detached: boolean | null;
+    shell: boolean | string | null;
+    timeout: uint32 | null;
+    maxBuffer: uint32 | null;
+    killSignal: string | null;
+    windowsHide: boolean | null;
+    windowsVerbatimArguments: boolean | null;
 };
 function shellValue(shell: boolean | string | null, command: boolean): boolean | string | null {
-    if (command && !is<string>(shell)) {return true;}
+    if (command && !is<string>(shell)) {
+        return true;
+    }
     return shell;
 }
 
@@ -151,70 +153,82 @@ function buildNative(fields: LaunchFields, env: Map<string, string> | null): Nat
         maxBuffer: fields.maxBuffer,
         killSignal: fields.killSignal,
         windowsHide: fields.windowsHide,
-        windowsVerbatimArguments: fields.windowsVerbatimArguments
+        windowsVerbatimArguments: fields.windowsVerbatimArguments,
     };
 }
 
 export function buildExecFileOptions(options: ExecFileOptions, command: boolean): NativeOptions {
-    return buildNative({
-        cwd: options.cwd,
-        stdin: null,
-        stdout: null,
-        stderr: null,
-        detached: null,
-        shell: shellValue(options.shell, command),
-        timeout: options.timeout,
-        maxBuffer: options.maxBuffer,
-        killSignal: options.killSignal,
-        windowsHide: options.windowsHide,
-        windowsVerbatimArguments: options.windowsVerbatimArguments
-    }, options.env);
+    return buildNative(
+        {
+            cwd: options.cwd,
+            stdin: null,
+            stdout: null,
+            stderr: null,
+            detached: null,
+            shell: shellValue(options.shell, command),
+            timeout: options.timeout,
+            maxBuffer: options.maxBuffer,
+            killSignal: options.killSignal,
+            windowsHide: options.windowsHide,
+            windowsVerbatimArguments: options.windowsVerbatimArguments,
+        },
+        options.env,
+    );
 }
 
 export function buildExecFileSyncOptions(options: ExecFileSyncOptions, command: boolean): NativeOptions {
-    return buildNative({
-        cwd: options.cwd,
-        stdin: null,
-        stdout: null,
-        stderr: null,
-        detached: null,
-        shell: shellValue(options.shell, command),
-        timeout: options.timeout,
-        maxBuffer: options.maxBuffer,
-        killSignal: options.killSignal,
-        windowsHide: options.windowsHide,
-        windowsVerbatimArguments: options.windowsVerbatimArguments
-    }, options.env);
+    return buildNative(
+        {
+            cwd: options.cwd,
+            stdin: null,
+            stdout: null,
+            stderr: null,
+            detached: null,
+            shell: shellValue(options.shell, command),
+            timeout: options.timeout,
+            maxBuffer: options.maxBuffer,
+            killSignal: options.killSignal,
+            windowsHide: options.windowsHide,
+            windowsVerbatimArguments: options.windowsVerbatimArguments,
+        },
+        options.env,
+    );
 }
 
 export function buildSpawnOptions(options: SpawnOptions): NativeOptions {
-    return buildNative({
-        cwd: options.cwd,
-        stdin: streamChoice(options.stdin),
-        stdout: streamChoice(options.stdout),
-        stderr: streamChoice(options.stderr),
-        detached: options.detached,
-        shell: options.shell,
-        timeout: options.timeout,
-        maxBuffer: null,
-        killSignal: options.killSignal,
-        windowsHide: options.windowsHide,
-        windowsVerbatimArguments: options.windowsVerbatimArguments
-    }, options.env);
+    return buildNative(
+        {
+            cwd: options.cwd,
+            stdin: streamChoice(options.stdin),
+            stdout: streamChoice(options.stdout),
+            stderr: streamChoice(options.stderr),
+            detached: options.detached,
+            shell: options.shell,
+            timeout: options.timeout,
+            maxBuffer: null,
+            killSignal: options.killSignal,
+            windowsHide: options.windowsHide,
+            windowsVerbatimArguments: options.windowsVerbatimArguments,
+        },
+        options.env,
+    );
 }
 
 export function buildSpawnSyncOptions(options: SpawnSyncOptions): NativeOptions {
-    return buildNative({
-        cwd: options.cwd,
-        stdin: streamChoice(options.stdin),
-        stdout: streamChoice(options.stdout),
-        stderr: streamChoice(options.stderr),
-        detached: options.detached,
-        shell: options.shell,
-        timeout: options.timeout,
-        maxBuffer: options.maxBuffer,
-        killSignal: options.killSignal,
-        windowsHide: options.windowsHide,
-        windowsVerbatimArguments: options.windowsVerbatimArguments
-    }, options.env);
+    return buildNative(
+        {
+            cwd: options.cwd,
+            stdin: streamChoice(options.stdin),
+            stdout: streamChoice(options.stdout),
+            stderr: streamChoice(options.stderr),
+            detached: options.detached,
+            shell: options.shell,
+            timeout: options.timeout,
+            maxBuffer: options.maxBuffer,
+            killSignal: options.killSignal,
+            windowsHide: options.windowsHide,
+            windowsVerbatimArguments: options.windowsVerbatimArguments,
+        },
+        options.env,
+    );
 }

@@ -31,14 +31,23 @@ class Adjacency {
         this.links.append(0);
         this.items.append(item);
         const link = this.items.count();
-        if (tail === 0) {this.heads.replace(point, link);}
-        else {this.links.replace(tail - 1, link);}
+        if (tail === 0) {
+            this.heads.replace(point, link);
+        } else {
+            this.links.replace(tail - 1, link);
+        }
         this.tails.replace(point, link);
     }
 
-    first(point: uint32): uint32 { return point < this.heads.count() ? this.heads.at(point) : 0; }
-    after(link: uint32): uint32 { return this.links.at(link - 1); }
-    item(link: uint32): uint32 { return this.items.at(link - 1); }
+    first(point: uint32): uint32 {
+        return point < this.heads.count() ? this.heads.at(point) : 0;
+    }
+    after(link: uint32): uint32 {
+        return this.links.at(link - 1);
+    }
+    item(link: uint32): uint32 {
+        return this.items.at(link - 1);
+    }
 }
 
 class Edges {
@@ -61,7 +70,9 @@ class Edges {
     }
 
     index(this: mut<Edges>, points: Points): void {
-        if (this.exits.count() !== 0) {return;}
+        if (this.exits.count() !== 0) {
+            return;
+        }
         for (let i: uint32 = 0; i < points.count(); i += 1) {
             for (let j: uint32 = 0; j < points.incoming(i); j += 1) {
                 const edge = points.predecessor(i, j);
@@ -74,7 +85,9 @@ class Edges {
         // every calling context. Other paths still need the matched walk.
         let pending = new Uint32Vector(0xffff_ffff);
         for (let i: uint32 = 0; i < points.count(); i += 1) {
-            if (this.out.first(i) !== 0) {continue;}
+            if (this.out.first(i) !== 0) {
+                continue;
+            }
             this.exits.replace(i, 1);
             pending.append(i);
         }
@@ -83,7 +96,9 @@ class Edges {
             for (let i: uint32 = 0; i < points.incoming(point); i += 1) {
                 const edge = points.predecessor(point, i);
                 const from = points.from(edge);
-                if (this.exits.at(from) !== 0 || points.mate(edge) !== null) {continue;}
+                if (this.exits.at(from) !== 0 || points.mate(edge) !== null) {
+                    continue;
+                }
                 this.exits.replace(from, 1);
                 pending.append(from);
             }
@@ -91,7 +106,9 @@ class Edges {
     }
 
     private mark(this: mut<Edges>, point: uint32): void {
-        if (this.future.at(point) !== 0) {return;}
+        if (this.future.at(point) !== 0) {
+            return;
+        }
         this.future.replace(point, 1);
         this.marked.append(point);
     }
@@ -99,7 +116,9 @@ class Edges {
     // Mark only paths back from an actual use to its grant. Including
     // unmatched predecessors here can retain work but cannot drop a use.
     prepare(this: mut<Edges>, points: Points, reads: PairIndex, first: uint32, grant: uint32): void {
-        while (this.marked.count() !== 0) {this.future.replace(this.marked.pop(), 0);}
+        while (this.marked.count() !== 0) {
+            this.future.replace(this.marked.pop(), 0);
+        }
         let next = first;
         while (next !== 0) {
             this.mark(reads.rightAt(next - 1));
@@ -107,7 +126,9 @@ class Edges {
         }
         for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
             const point = this.marked.at(i);
-            if (points.phase(point) === beforeOperation && points.site(point) === grant) {continue;}
+            if (points.phase(point) === beforeOperation && points.site(point) === grant) {
+                continue;
+            }
             for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
                 this.mark(points.from(points.predecessor(point, j)));
             }
@@ -125,9 +146,15 @@ class Edges {
             const id = new Id<Start>(this.starts.item(i));
             const site = facts.starts.at(id).site;
             if (is<Edge>(site)) {
-                if (site.way.same(wayYes) && route !== yesRoute) {continue;}
-                if (site.way.same(wayNo) && route !== noRoute) {continue;}
-                if (site.way.same(wayEnded) && route !== endedRoute) {continue;}
+                if (site.way.same(wayYes) && route !== yesRoute) {
+                    continue;
+                }
+                if (site.way.same(wayNo) && route !== noRoute) {
+                    continue;
+                }
+                if (site.way.same(wayEnded) && route !== endedRoute) {
+                    continue;
+                }
             }
             return id.position + 1;
         }
@@ -180,12 +207,24 @@ class Search {
             const prior = popRow(this.visits);
             this.positions.replace(prior.point, 0);
         }
-        while (this.states.count() !== 0) {this.states.pop();}
-        while (this.seen.count() !== 0) {this.seen.pop();}
-        while (this.entries.count() !== 0) {this.entries.pop();}
-        while (this.callers.count() !== 0) {this.callers.pop();}
-        while (this.exits.count() !== 0) {this.exits.pop();}
-        while (this.answers.count() !== 0) {this.answers.pop();}
+        while (this.states.count() !== 0) {
+            this.states.pop();
+        }
+        while (this.seen.count() !== 0) {
+            this.seen.pop();
+        }
+        while (this.entries.count() !== 0) {
+            this.entries.pop();
+        }
+        while (this.callers.count() !== 0) {
+            this.callers.pop();
+        }
+        while (this.exits.count() !== 0) {
+            this.exits.pop();
+        }
+        while (this.answers.count() !== 0) {
+            this.answers.pop();
+        }
         this.first = first;
         this.grant = grant;
     }
@@ -193,13 +232,18 @@ class Search {
     private visit(this: mut<Search>, point: uint32, last: uint32, context: uint32): void {
         this.positions.extend(point + 1);
         const position = this.positions.at(point);
-        if (position === 0) {this.positions.replace(point, rowCount(this.visits) + 1);}
-        else {
+        if (position === 0) {
+            this.positions.replace(point, rowCount(this.visits) + 1);
+        } else {
             const old: Visit = rowAt(this.visits, position - 1);
-            if (old.last === last && old.context === context) {return;}
+            if (old.last === last && old.context === context) {
+                return;
+            }
             const next = this.states.count();
             const state = this.states.insert(point, last, next) ?? next;
-            if (this.seen.insert(state, context, 0) !== null) {return;}
+            if (this.seen.insert(state, context, 0) !== null) {
+                return;
+            }
         }
         appendRow(this.visits, new Visit(point, last, context));
     }
@@ -210,10 +254,14 @@ class Search {
         this.visit(entry, last, key);
         const site = this.states.count();
         const call = this.states.insert(from.point, from.context, site) ?? site;
-        if (this.callers.insert(key, call, 0) !== null) {return;}
+        if (this.callers.insert(key, call, 0) !== null) {
+            return;
+        }
         for (let i: uint32 = 0; i < this.exits.count(); i += 1) {
             const source = this.exits.leftAt(i);
-            if (this.states.leftAt(source) !== key || this.states.rightAt(source) !== from.point) {continue;}
+            if (this.states.leftAt(source) !== key || this.states.rightAt(source) !== from.point) {
+                continue;
+            }
             const finish = this.exits.rightAt(i);
             const to = this.states.leftAt(finish);
             const value = this.states.rightAt(finish);
@@ -231,11 +279,17 @@ class Search {
         const end = this.states.insert(to, last, next) ?? next;
         const position = this.states.count();
         const source = this.states.insert(key, caller, position) ?? position;
-        if (this.exits.insert(source, end, 0) !== null) {return;}
+        if (this.exits.insert(source, end, 0) !== null) {
+            return;
+        }
         for (let i: uint32 = 0; i < this.callers.count(); i += 1) {
-            if (this.callers.leftAt(i) !== key) {continue;}
+            if (this.callers.leftAt(i) !== key) {
+                continue;
+            }
             const call = this.callers.rightAt(i);
-            if (this.states.leftAt(call) !== caller) {continue;}
+            if (this.states.leftAt(call) !== caller) {
+                continue;
+            }
             const context = this.states.rightAt(call);
             this.visit(to, last, context);
         }
@@ -244,13 +298,19 @@ class Search {
     private follow(this: mut<Search>, points: Points, from: Visit, edge: uint32, last: uint32): void {
         const to = points.to(edge);
         if (points.phase(to) === beforeOperation && points.site(to) === this.grant) {
-            if (last !== 0) {this.answers.insert(last, 0, 0);}
+            if (last !== 0) {
+                this.answers.insert(last, 0, 0);
+            }
             return;
         }
         const mate = points.mate(edge);
-        if (mate === null) {this.visit(to, last, from.context);}
-        else if (points.phase(to) === resuming) {this.resume(from.context, mate, to, last);}
-        else {this.enter(from, to, last);}
+        if (mate === null) {
+            this.visit(to, last, from.context);
+        } else if (points.phase(to) === resuming) {
+            this.resume(from.context, mate, to, last);
+        } else {
+            this.enter(from, to, last);
+        }
     }
 
     run(this: mut<Search>, graph: Edges, points: Points, facts: Facts, reads: PairIndex): void {
@@ -262,7 +322,9 @@ class Search {
             const used = i !== 0 && reads.lookup(this.grant, point) !== null;
             if (graph.out.first(point) === 0) {
                 const last = used ? graph.name(facts, point, 0) : from.last;
-                if (last !== 0) {this.answers.insert(last, 0, 0);}
+                if (last !== 0) {
+                    this.answers.insert(last, 0, 0);
+                }
             }
             for (let j = graph.out.first(point); j !== 0; j = graph.out.after(j)) {
                 const edge = graph.out.item(j);
@@ -270,11 +332,17 @@ class Search {
                 if (used) {
                     const route = points.route(edge);
                     last = graph.name(facts, point, route);
-                    if (last === 0) {last = graph.name(facts, points.to(edge), route);}
+                    if (last === 0) {
+                        last = graph.name(facts, points.to(edge), route);
+                    }
                 }
                 if (points.mate(edge) === null && graph.done(points.to(edge), last)) {
-                    if (last !== 0) {this.answers.insert(last, 0, 0);}
-                } else {this.follow(points, from, edge, last);}
+                    if (last !== 0) {
+                        this.answers.insert(last, 0, 0);
+                    }
+                } else {
+                    this.follow(points, from, edge, last);
+                }
             }
         }
     }
@@ -282,7 +350,9 @@ class Search {
     append(found: mut<IdList<Start>>, seen: mut<PairIndex>): void {
         for (let i: uint32 = 0; i < this.answers.count(); i += 1) {
             const name = this.answers.leftAt(i) - 1;
-            if (seen.insert(name, 0, 0) === null) {found.append(new Id<Start>(name));}
+            if (seen.insert(name, 0, 0) === null) {
+                found.append(new Id<Start>(name));
+            }
         }
     }
 }
@@ -300,20 +370,30 @@ export class Limits {
         this.first = new Uint32Vector(0xffff_ffff);
     }
 
-    start(this: mut<Limits>, point: uint32, id: StartId): void { this.graph.start(point, id); }
+    start(this: mut<Limits>, point: uint32, id: StartId): void {
+        this.graph.start(point, id);
+    }
 
     use(this: mut<Limits>, grant: OperationId | null, point: uint32): void {
-        if (grant === null) {return;}
+        if (grant === null) {
+            return;
+        }
         this.first.extend(grant.position + 1);
         const previous = this.first.at(grant.position);
-        if (this.reads.insert(grant.position, point, previous) === null) {this.first.replace(grant.position, this.reads.count());}
+        if (this.reads.insert(grant.position, point, previous) === null) {
+            this.first.replace(grant.position, this.reads.count());
+        }
     }
 
     find(this: mut<Limits>, points: Points, facts: Facts, grant: OperationId | null, at: uint32): borrow<Search, this> {
         this.work.reset(at, grant === null ? 0 : grant.position);
-        if (grant === null || grant.position >= this.first.count()) {return this.work;}
+        if (grant === null || grant.position >= this.first.count()) {
+            return this.work;
+        }
         const first = this.first.at(grant.position);
-        if (first === 0 || (this.reads.rightAt(first - 1) === at && this.reads.valueAt(first - 1) === 0)) {return this.work;}
+        if (first === 0 || (this.reads.rightAt(first - 1) === at && this.reads.valueAt(first - 1) === 0)) {
+            return this.work;
+        }
         this.graph.index(points);
         this.graph.prepare(points, this.reads, first, grant.position);
         this.work.run(this.graph, points, facts, this.reads);

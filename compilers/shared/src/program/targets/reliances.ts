@@ -29,7 +29,10 @@ class Reliance {
             const kind = types.kind(outer);
             if (kind.same(kindNominal)) {
                 const capability = this.whole(next) ? sendable : shareable;
-                const promise: borrow<ThreadPromise | null> = types.bounds.promise(types.nominalOwner(outer), capability);
+                const promise: borrow<ThreadPromise | null> = types.bounds.promise(
+                    types.nominalOwner(outer),
+                    capability,
+                );
                 if (promise !== null) {
                     for (let i: uint32 = 0; i < promise.count(); i += 1) {
                         this.add(types.argument(outer, promise.parameter(i)), promise.capability(i).send);
@@ -46,14 +49,22 @@ class Reliance {
         }
     }
 
-    count(): uint32 { return this.requests.count(); }
-    at(position: uint32): TypeId { return new Id<TypeRow>(this.requests.leftAt(position)); }
-    whole(position: uint32): boolean { return this.requests.rightAt(position) === 1; }
+    count(): uint32 {
+        return this.requests.count();
+    }
+    at(position: uint32): TypeId {
+        return new Id<TypeRow>(this.requests.leftAt(position));
+    }
+    whole(position: uint32): boolean {
+        return this.requests.rightAt(position) === 1;
+    }
 
     // A transfer proof already includes read methods. A trusted transfer does not.
     checks(position: uint32): boolean {
-        return this.requests.valueAt(position) === 1 && (this.whole(position)
-            || (this.requests.lookup(this.requests.leftAt(position), 1) ?? 0) === 0);
+        return (
+            this.requests.valueAt(position) === 1 &&
+            (this.whole(position) || (this.requests.lookup(this.requests.leftAt(position), 1) ?? 0) === 0)
+        );
     }
 
     private add(this: mut<Reliance>, type: TypeId, send: boolean): void {
@@ -62,22 +73,38 @@ class Reliance {
 }
 
 // The methods of every class inside of a type with the capability. A generic method stands for all of its applications.
-export function reliedMethods(bindings: Bindings, headers: Headers, layouts: Layouts, type: TypeId, send: boolean): List<InstanceKey> {
+export function reliedMethods(
+    bindings: Bindings,
+    headers: Headers,
+    layouts: Layouts,
+    type: TypeId,
+    send: boolean,
+): List<InstanceKey> {
     const types = headers.types();
     const syntax = bindings.syntax();
     let methods = createList<InstanceKey>();
     const parts = new Reliance(headers, layouts, type, send);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
-        if (!parts.checks(position)) {continue;}
+        if (!parts.checks(position)) {
+            continue;
+        }
         const part = parts.at(position);
         const owner = types.nominalOwner(part).position;
-        for (let member = owner + 1; member < syntax.definitionCount() && syntax.belongsTo(member, owner); member += 1) {
+        for (
+            let member = owner + 1;
+            member < syntax.definitionCount() && syntax.belongsTo(member, owner);
+            member += 1
+        ) {
             const id = bindings.declarationAt(member);
             const access = headers.receiverAccess(id);
-            if (access === null || (!parts.whole(position) && !access.read())) {continue;}
+            if (access === null || (!parts.whole(position) && !access.read())) {
+                continue;
+            }
             // What a function of a library does with threads is stated about its class.
             const header = headers.at(id);
-            if (is<CallableHeader>(header) && header.external !== null) {continue;}
+            if (is<CallableHeader>(header) && header.external !== null) {
+                continue;
+            }
             const receiver = bindings.typeCount(id) === 0 ? part : declaredOwner(bindings, headers, id);
             appendRow(methods, new InstanceKey(id, receiver, noArguments, null));
         }

@@ -14,31 +14,48 @@ const hosts = new Map([
     ["backend/libraries/bytes.ts", join(root, "reader/bytes.mjs")],
     ["backend/libraries/tool.ts", join(root, "reader/tool.mjs")],
 ]);
-const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../../../../cli/command/src"), slashed = path => path.split(sep).join("/");
+const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../../../../cli/command/src"),
+    slashed = path => path.split(sep).join("/");
 
 // The names `@command/run` and `@base/identity/id` as paths from the file at `path`.
-export const placed = (path, text) => text.replace(/ from "(\.\.\/)+reader\//g, prefix => prefix.replace("reader/", "libraries/"))
-        .replace(/^import .* from "tsonic\/core";\n/m, "").replace(/ from "@([a-z0-9/-]+)";$/gm, (whole, name) => {
-    const target = posix.relative(posix.dirname(path), name.startsWith("command/") ? name : "frontend/" + name);
-    return ` from "${target.startsWith(".") ? target : "./" + target}";`;
-});
+export const placed = (path, text) =>
+    text
+        .replace(/ from "(\.\.\/)+reader\//g, prefix => prefix.replace("reader/", "libraries/"))
+        .replace(/^import .* from "tsonic\/core";\n/m, "")
+        .replace(/ from "@([a-z0-9/-]+)";$/gm, (whole, name) => {
+            const target = posix.relative(posix.dirname(path), name.startsWith("command/") ? name : "frontend/" + name);
+            return ` from "${target.startsWith(".") ? target : "./" + target}";`;
+        });
 
 // The checker reads the native contracts from the staged declarations.
 // The seed needs only a module path for its JavaScript bindings.
 export async function commandSources() {
-    const frontend = await portable(), sources = new Map();
+    const frontend = await portable(),
+        sources = new Map();
     const modules = new Set(frontend.spec.modules.map(row => row.source));
     const add = (path, bytes, native = null) => sources.set(path, { text: placed(path, bytes.toString()), native });
-    for (const { path, bytes } of frontend.files) {add("frontend/" + path, bytes, modules.has(path) ? platform : null);}
-    await backendSources((path, bytes, external) => add("backend/" + path, bytes, external ? platform : null), () => {});
-    for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
-        if (path.endsWith(".ts")) {add("command/" + path, await readFile(join(shared, path)));}
+    for (const { path, bytes } of frontend.files) {
+        add("frontend/" + path, bytes, modules.has(path) ? platform : null);
     }
-    for (const [folder, directory] of [["command", "command"], ["libraries", "reader"]]) {for (const name of (await readdir(join(root, directory))).filter(name => name.endsWith(".ts"))) {
-        const file = join(root, directory, name);
-        const path = "backend/" + folder + "/" + name;
-        add(path, await readFile(file), hosts.get(path) ?? null);
-    }}
+    await backendSources(
+        (path, bytes, external) => add("backend/" + path, bytes, external ? platform : null),
+        () => {},
+    );
+    for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
+        if (path.endsWith(".ts")) {
+            add("command/" + path, await readFile(join(shared, path)));
+        }
+    }
+    for (const [folder, directory] of [
+        ["command", "command"],
+        ["libraries", "reader"],
+    ]) {
+        for (const name of (await readdir(join(root, directory))).filter(name => name.endsWith(".ts"))) {
+            const file = join(root, directory, name);
+            const path = "backend/" + folder + "/" + name;
+            add(path, await readFile(file), hosts.get(path) ?? null);
+        }
+    }
     return sources;
 }
 
@@ -55,7 +72,9 @@ export async function nativeSources() {
     bodies.set("backend/libraries/bytes.ts", await readFile(join(root, "host/backend/bytes.ts"), "utf8"));
     for (const [path, body] of bodies) {
         const addition = path === "frontend/platform/units.ts" || path === "frontend/platform/bitcast.ts";
-        if (files.has(path) === addition) {throw Error("Unexpected compiler module " + path);}
+        if (files.has(path) === addition) {
+            throw Error("Unexpected compiler module " + path);
+        }
         files.set(path, { text: placed(path, body), native: null });
     }
     return files;
@@ -63,13 +82,22 @@ export async function nativeSources() {
 
 async function forNode(write, output) {
     const provider = JSON.parse(await readFile(join(root, "node_modules/@tsonic/node-js/package.json"), "utf8"));
-    await write("package.json", JSON.stringify({ name: "tsonic-rust", private: true, type: "module", dependencies: { [provider.name]: provider.version } }, null, 4) + "\n");
+    await write(
+        "package.json",
+        JSON.stringify(
+            { name: "tsonic-rust", private: true, type: "module", dependencies: { [provider.name]: provider.version } },
+            null,
+            4,
+        ) + "\n",
+    );
     await symlink(join(root, "node_modules"), join(output, "node_modules"));
 }
 
 export async function commandPackage(directory, reader = null) {
     if (!existsSync(platform)) {
-        throw new Error("Missing dist/compiler/platform.mjs. Run npm run build -- --runtime in tsonic-rust before staging the command.");
+        throw new Error(
+            "Missing dist/compiler/platform.mjs. Run npm run build -- --runtime in tsonic-rust before staging the command.",
+        );
     }
     await mkdir(directory, { recursive: true });
     // Node resolves the native re-exports from the real location of the generated package.
@@ -83,20 +111,26 @@ export async function commandPackage(directory, reader = null) {
     if (reader !== null) {
         const host = "backend/command/host-command.ts";
         const projection = "backend/command/reader.ts";
-        if (sources.has(host) || sources.has(projection)) {throw new Error("Duplicate service command module");}
+        if (sources.has(host) || sources.has(projection)) {
+            throw new Error("Duplicate service command module");
+        }
         const entry = await readFile(new URL("./host-command.ts", import.meta.url), "utf8");
         sources.set(host, { text: placed(host, entry), native: null });
         sources.set(projection, { text: placed(projection, await readFile(reader, "utf8")), native: null });
         main = "src/" + host;
     }
     await forNode(write, output);
-    for (const [path, { text }] of sources) {await write("src/" + path, text);}
+    for (const [path, { text }] of sources) {
+        await write("src/" + path, text);
+    }
     const settings = { main, autoImport: ["lang:all"], targets: ["js"] };
     await write("tsonic.json", JSON.stringify(settings) + "\n");
     return { output, sources, settings };
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 3) {throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");}
+    if (process.argv.length !== 3) {
+        throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");
+    }
     await commandPackage(resolve(process.argv[2]));
 }

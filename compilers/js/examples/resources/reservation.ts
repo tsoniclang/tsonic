@@ -1,9 +1,10 @@
-
 function reserve(current: owned<Shared<Atomic<int32>>>, reset: boolean): Shared<Atomic<int32>> {
     try {
         return move(current);
     } finally {
-        if (reset) {return new Shared<Atomic<int32>>(new Atomic<int32>(0));}
+        if (reset) {
+            return new Shared<Atomic<int32>>(new Atomic<int32>(0));
+        }
     }
 }
 

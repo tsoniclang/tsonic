@@ -4,6 +4,10 @@ export { move, is };
 export { Error };
 
 // Every `uint32` is one here. On a platform with one type of numbers the question has another answer.
-export function isUint32(_value: uint32): boolean { return true; }
+export function isUint32(_value: uint32): boolean {
+    return true;
+}
 
-export function invalidRange(message: string): never { throw new Error(message); }
+export function invalidRange(message: string): never {
+    throw new Error(message);
+}

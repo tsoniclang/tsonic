@@ -9,41 +9,64 @@ attr(native({ category: "handle", identity: true }));
 export declare class Allocation implements Copy, ThreadBound {}
 
 export class NativeBuffer<T extends Plain> implements Copy, ThreadBound {
-    private constructor() { throw new Error("There is no GPU device"); }
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
 }
 
 export class NativeRoom<T extends Plain> implements Copy, ThreadBound {
-    private constructor() { throw new Error("There is no GPU device"); }
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
 }
 
 export class Point implements Copy, ThreadBound {
-    private constructor() { throw new Error("There is no GPU device"); }
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
 }
 
 export class Graph implements Copy, ThreadBound {
-    private constructor() { throw new Error("There is no GPU device"); }
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
 }
 
 export class Pin<T extends Plain> implements ThreadBound {
-    private constructor() { throw new Error("There is no GPU device"); }
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
 }
 
 export class Pending {
-    private constructor() { throw new Error("There is no GPU device"); }
+    private constructor() {
+        throw new Error("There is no GPU device");
+    }
 }
 
 export type Properties = {
-    device: uint32, api: string, architecture: string, major: uint32,
-    groupsX: uint32, groupsY: uint32, groupsZ: uint32,
-    threadsX: uint32, threadsY: uint32, threadsZ: uint32,
-    threadsPerGroup: uint32, sharedBytes: uint32, memoryBytes: uint64
+    device: uint32;
+    api: string;
+    architecture: string;
+    major: uint32;
+    groupsX: uint32;
+    groupsY: uint32;
+    groupsZ: uint32;
+    threadsX: uint32;
+    threadsY: uint32;
+    threadsZ: uint32;
+    threadsPerGroup: uint32;
+    sharedBytes: uint32;
+    memoryBytes: uint64;
 };
 
-export type ViewRange = { home: NativeQueue, allocation: Allocation, start: uint32, count: uint32 };
-export type PointInfo = { device: uint32, timed: boolean };
-export type Observation = { code: uint32, place: string, stamp: uint64 | null };
+export type ViewRange = { home: NativeQueue; allocation: Allocation; start: uint32; count: uint32 };
+export type PointInfo = { device: uint32; timed: boolean };
+export type Observation = { code: uint32; place: string; stamp: uint64 | null };
 
-export function deviceCount(): uint32 { return 0; }
+export function deviceCount(): uint32 {
+    return 0;
+}
 
 export function openQueue(index: uint32): NativeQueue {
     throw new Error("There is no GPU device");

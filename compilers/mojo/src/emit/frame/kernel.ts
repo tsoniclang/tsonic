@@ -52,7 +52,9 @@ export class KernelOutput {
         this.allocations = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
             const row = rowAt(program.kernels.hosts, i);
-            if (row.bindings === 0) {this.roots.insert(row.body, 0, i);}
+            if (row.bindings === 0) {
+                this.roots.insert(row.body, 0, i);
+            }
         }
     }
 
@@ -61,18 +63,26 @@ export class KernelOutput {
         const caller: uint32 = method === null ? 0 : method.node.position + 1;
         const site = origin.node.position;
         const known = this.allocations.lookup(caller, site);
-        if (known !== null) {return known;}
+        if (known !== null) {
+            return known;
+        }
         const next = this.allocations.count() + 1;
         this.allocations.insert(caller, site, next);
         return next;
     }
 
-    markPacked(this: mut<KernelOutput>, type: uint32): void { this.packed.insert(type, 0, 1); }
-    needsPacking(type: uint32): boolean { return this.packed.lookup(type, 0) !== null; }
+    markPacked(this: mut<KernelOutput>, type: uint32): void {
+        this.packed.insert(type, 0, 1);
+    }
+    needsPacking(type: uint32): boolean {
+        return this.packed.lookup(type, 0) !== null;
+    }
 
     // A projected register value already contains the device address. Its read loan needs no address of a register.
     registerRead(type: TypeId, content: PassingMode): boolean {
-        if (this.device === null || !content.read()) {return false;}
+        if (this.device === null || !content.read()) {
+            return false;
+        }
         const form = this.forms.lookup(type.position, 0);
         return form !== null && !this.needsPacking(form);
     }
@@ -87,30 +97,42 @@ export class KernelOutput {
 
     selected(program: Program, body: uint32, id: OperationId): uint32 | null {
         const host = this.host ?? this.roots.lookup(body, 0);
-        if (host === null) {return null;}
+        if (host === null) {
+            return null;
+        }
         return rowAt(program.kernels.hosts, host).calls.lookup(id.position, 0);
     }
 
     submission(program: Program, body: uint32, id: OperationId, input: uint32): uint32 | null {
         const host = this.host ?? this.roots.lookup(body, 0);
-        if (host === null) {return null;}
+        if (host === null) {
+            return null;
+        }
         for (let i: uint32 = 0; i < rowCount(program.kernels.launches); i += 1) {
             const launch = rowAt(program.kernels.launches, i);
-            if (launch.host === host && launch.operation.same(id) && launch.input === input) {return i;}
+            if (launch.host === host && launch.operation.same(id) && launch.input === input) {
+                return i;
+            }
         }
         return null;
     }
 
     at(): Id<Expression> {
-        if (this.position === null) {throw new Error("A device call without its position");}
+        if (this.position === null) {
+            throw new Error("A device call without its position");
+        }
         return this.position;
     }
 
     answer(program: Program, feature: string): boolean {
-        if (this.launch === null) {throw new Error("A device test without a launch");}
+        if (this.launch === null) {
+            throw new Error("A device test without a launch");
+        }
         const launch = rowAt(program.kernels.launches, this.launch);
         const answer = launch.plan.answer(this.answers, feature);
-        if (answer === null) {throw new Error("A device test that the program did not request");}
+        if (answer === null) {
+            throw new Error("A device test that the program did not request");
+        }
         return answer;
     }
 }

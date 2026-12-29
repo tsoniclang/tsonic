@@ -7,15 +7,35 @@ before(load);
 test("an account gives up to its limits, and nothing after a shortage", () => {
     const kinds = { steps: [3, 3], frames: [0, 1], bytes: [32 + 16 * 2, 64 + 16] };
     for (const [short, [enough, more]] of Object.entries(kinds)) {
-        const account = new Account(short === "steps" ? 2 : 100, short === "frames" ? 1 : 100, short === "bytes" ? 64 + 32 + 16 * 2 - 1 : 10_000);
+        const account = new Account(
+            short === "steps" ? 2 : 100,
+            short === "frames" ? 1 : 100,
+            short === "bytes" ? 64 + 32 + 16 * 2 - 1 : 10_000,
+        );
         assert.equal(account.take("body", 0), true);
         assert.deepEqual(account.missing(), ["", 0]);
-        assert.equal(short === "steps" ? account.take("steps", 3) : short === "frames" ? account.take("body", 1) : account.take("object", 2), false, short);
+        assert.equal(
+            short === "steps"
+                ? account.take("steps", 3)
+                : short === "frames"
+                  ? account.take("body", 1)
+                  : account.take("object", 2),
+            false,
+            short,
+        );
         assert.deepEqual(account.missing(), [short, short === "frames" ? more : enough]);
         const used = account.used();
         assert.deepEqual(used, [0, 1, 64]);
         // Smaller requests, and one that another resource does not have either.
-        for (const [what, count] of [["steps", 1], ["body", 0], ["object", 0], ["elements", 0], ["trail", 0], ["steps", 1000], ["object", 1_000_000]]) {
+        for (const [what, count] of [
+            ["steps", 1],
+            ["body", 0],
+            ["object", 0],
+            ["elements", 0],
+            ["trail", 0],
+            ["steps", 1000],
+            ["object", 1_000_000],
+        ]) {
             assert.equal(account.take(what, count), false, short + ", then " + what);
         }
         assert.deepEqual(account.missing(), [short, short === "frames" ? more : enough]);

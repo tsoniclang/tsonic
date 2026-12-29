@@ -40,13 +40,23 @@ function plain(plan: Plan, id: OperationId): boolean {
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const at = plan.code.at(starts, i);
         const answer = plan.code.answer(at);
-        if (!is<Possible>(answer)) {continue;}
-        if (plan.projection.changes(at).count() !== 0 || plan.code.exits(at).count !== 0) {return false;}
+        if (!is<Possible>(answer)) {
+            continue;
+        }
+        if (plan.projection.changes(at).count() !== 0 || plan.code.exits(at).count !== 0) {
+            return false;
+        }
         const action = plan.code.route(answer.route).first;
-        if (action === null) {continue;}
-        if (!is<Replace>(plan.code.start(at).site)) {return false;}
+        if (action === null) {
+            continue;
+        }
+        if (!is<Replace>(plan.code.start(at).site)) {
+            return false;
+        }
         const store = plan.code.action(action);
-        if (!is<Install>(store.work) || store.then !== null || plan.projection.changes(action).count() !== 0) {return false;}
+        if (!is<Install>(store.work) || store.then !== null || plan.projection.changes(action).count() !== 0) {
+            return false;
+        }
     }
     return true;
 }
@@ -55,19 +65,31 @@ function plain(plan: Plan, id: OperationId): boolean {
 // executes its own edge. Identities and address fields keep separate stores.
 export function initialize(plan: Plan, id: OperationId, available: uint32, routine: mut<Routine>): uint32 {
     const op = plan.code.body.row(id).operation;
-    if (!is<Begin>(op) || !ownStruct(plan.program, op.type) || identity(plan.program, op.type)) {return 0;}
+    if (!is<Begin>(op) || !ownStruct(plan.program, op.type) || identity(plan.program, op.type)) {
+        return 0;
+    }
     const type = routine.slots[op.result.position].type;
-    if (type.storage() || type.separate || !plain(plan, id)) {return 0;}
+    if (type.storage() || type.separate || !plain(plan, id)) {
+        return 0;
+    }
     const group = construction(plan.program, plan.code, plan.outline, id);
-    if (group === null || group.count() === 0 || group.count() >= available) {return 0;}
+    if (group === null || group.count() === 0 || group.count() >= available) {
+        return 0;
+    }
     let value = new Aggregate(type);
     for (let i: uint32 = 0; i < group.count(); i += 1) {
         const store = group.at(i);
-        if (!plain(plan, store.operation) || !fieldAt(plan.program, op.type, store.field).content.owned()) {return 0;}
+        if (!plain(plan, store.operation) || !fieldAt(plan.program, op.type, store.field).content.owned()) {
+            return 0;
+        }
         const write = plan.code.body.row(store.operation).operation;
-        if (!is<Write>(write)) {throw new Error("Construction store needs a Write");}
+        if (!is<Write>(write)) {
+            throw new Error("Construction store needs a Write");
+        }
         const part = whole(plan.shapes, write.value);
-        if (part === null) {return 0;}
+        if (part === null) {
+            return 0;
+        }
         value.indices.add(store.field);
         value.items.add(move(part));
     }

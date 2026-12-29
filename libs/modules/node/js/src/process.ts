@@ -11,7 +11,7 @@ import {
     onWarningNative,
     readEnvironment,
     removeEnvironment,
-    setEnvironment
+    setEnvironment,
 } from "./process/host.js";
 import {
     abort as nodeAbort,
@@ -26,7 +26,7 @@ import {
     platform as nodePlatform,
     ppid as nodePpid,
     uptime as nodeUptime,
-    version as nodeVersion
+    version as nodeVersion,
 } from "process";
 import { isMainThread as nodeIsMainThread } from "worker_threads";
 import { validateSignal } from "./process/events";
@@ -37,7 +37,7 @@ import {
     ResourceUsage,
     WarningOptions,
     validateEnvironmentName,
-    validateEnvironmentValue
+    validateEnvironmentValue,
 } from "./process/values";
 import { toInt32Value, toUint32Value, toSignedInt64, toNonNegativeInt64 } from "./process/native";
 import type { CpuSnapshot } from "./process/native";
@@ -67,25 +67,20 @@ import {
     getGroupIds,
     setGroupIds,
     setGroupNames,
-    initGroups
+    initGroups,
 } from "./process/native";
 import { ReadStream, WriteStream } from "./process/streams";
 
 export { ReadStream, WriteStream } from "./process/streams";
-export {
-    WarningOptions,
-    ResourceUsage,
-    MemoryUsage,
-    CpuUsage
-} from "./process/values";
+export { WarningOptions, ResourceUsage, MemoryUsage, CpuUsage } from "./process/values";
 
 function onExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener> {
     const stored = move(listener);
-    return jsOnExitNative(move((code) => stored(int32From(code))));
+    return jsOnExitNative(move(code => stored(int32From(code))));
 }
 function onBeforeExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener> {
     const stored = move(listener);
-    return jsOnBeforeExitNative(move((code) => stored(int32From(code))));
+    return jsOnBeforeExitNative(move(code => stored(int32From(code))));
 }
 
 export class ProcessEnv {
@@ -121,15 +116,25 @@ export class ProcessEnv {
     }
 }
 
-export function argv(): string[] { return nodeArgv(); }
+export function argv(): string[] {
+    return nodeArgv();
+}
 
-export function execArgv(): string[] { return nodeExecArgv(); }
+export function execArgv(): string[] {
+    return nodeExecArgv();
+}
 
-export function execPath(): string { return nodeExecPath(); }
+export function execPath(): string {
+    return nodeExecPath();
+}
 
-export function cwd(): string { return nodeCwd(); }
+export function cwd(): string {
+    return nodeCwd();
+}
 
-export function chdir(directory: string): void { nodeChdir(directory); }
+export function chdir(directory: string): void {
+    nodeChdir(directory);
+}
 
 export function environment(): ProcessEnv {
     return new ProcessEnv(new ProcessEnvHandle());
@@ -160,14 +165,23 @@ export function pid(): int32 {
 }
 
 export function ppid(): int32 {
-    return toInt32Value(nodePpid(), "ERR_OUT_OF_RANGE: The parent process ID must be between -2147483648 and 2147483647");
+    return toInt32Value(
+        nodePpid(),
+        "ERR_OUT_OF_RANGE: The parent process ID must be between -2147483648 and 2147483647",
+    );
 }
 
-export function platform(): string { return nodePlatform(); }
+export function platform(): string {
+    return nodePlatform();
+}
 
-export function arch(): string { return nodeArch(); }
+export function arch(): string {
+    return nodeArch();
+}
 
-export function version(): string { return nodeVersion(); }
+export function version(): string {
+    return nodeVersion();
+}
 
 export function versions(): Map<string, string> {
     let result = new Map<string, string>();
@@ -190,7 +204,9 @@ export function setTitle(title: string): void {
     writeTitle(title);
 }
 
-export function uptime(): float64 { return nodeUptime(); }
+export function uptime(): float64 {
+    return nodeUptime();
+}
 
 export function hrtime(): int64 {
     return hrtimeNanoseconds();
@@ -203,7 +219,7 @@ export function memoryUsage(): MemoryUsage {
         toNonNegativeInt64(usage.heapTotal, "ERR_OUT_OF_RANGE: The heap total is out of range"),
         toNonNegativeInt64(usage.heapUsed, "ERR_OUT_OF_RANGE: The heap used is out of range"),
         toNonNegativeInt64(usage.external, "ERR_OUT_OF_RANGE: The external memory is out of range"),
-        toNonNegativeInt64(usage.arrayBuffers, "ERR_OUT_OF_RANGE: The array buffers size is out of range")
+        toNonNegativeInt64(usage.arrayBuffers, "ERR_OUT_OF_RANGE: The array buffers size is out of range"),
     );
 }
 
@@ -240,8 +256,14 @@ export function resourceUsage(): ResourceUsage {
         toNonNegativeInt64(usage.ipcSent, "ERR_OUT_OF_RANGE: ipcSent is out of range"),
         toNonNegativeInt64(usage.ipcReceived, "ERR_OUT_OF_RANGE: ipcReceived is out of range"),
         toNonNegativeInt64(usage.signalsCount, "ERR_OUT_OF_RANGE: signalsCount is out of range"),
-        toNonNegativeInt64(usage.voluntaryContextSwitches, "ERR_OUT_OF_RANGE: voluntaryContextSwitches is out of range"),
-        toNonNegativeInt64(usage.involuntaryContextSwitches, "ERR_OUT_OF_RANGE: involuntaryContextSwitches is out of range")
+        toNonNegativeInt64(
+            usage.voluntaryContextSwitches,
+            "ERR_OUT_OF_RANGE: voluntaryContextSwitches is out of range",
+        ),
+        toNonNegativeInt64(
+            usage.involuntaryContextSwitches,
+            "ERR_OUT_OF_RANGE: involuntaryContextSwitches is out of range",
+        ),
     );
 }
 
@@ -253,9 +275,13 @@ export function constrainedMemory(): int64 {
     return toNonNegativeInt64(constrainedMemoryBytes(), "ERR_OUT_OF_RANGE: The constrained memory is out of range");
 }
 
-export function stdout(): WriteStream { return new WriteStream(false); }
+export function stdout(): WriteStream {
+    return new WriteStream(false);
+}
 
-export function stderr(): WriteStream { return new WriteStream(true); }
+export function stderr(): WriteStream {
+    return new WriteStream(true);
+}
 
 export function stdin(): ReadStream {
     return new ReadStream(new ReadStreamHandle());
@@ -286,7 +312,7 @@ export function emitWarning(warning: Error, options: WarningOptions): void {
 }
 
 export function onWarning(
-    listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>
+    listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>,
 ): origins<EventSubscription, listener> {
     const remove = onWarningNative(move(listener));
     return new EventSubscription(move(remove));
@@ -396,23 +422,18 @@ export function onBeforeExit(listener: owned<(code: int32) => void>): origins<Ev
 }
 
 export function onUncaughtException(
-    listener: owned<(message: string, code: string) => void>
+    listener: owned<(message: string, code: string) => void>,
 ): origins<EventSubscription, listener> {
     const remove = onUncaughtNative(move(listener));
     return new EventSubscription(move(remove));
 }
 
-export function onUnhandledRejection(
-    listener: owned<(message: string) => void>
-): origins<EventSubscription, listener> {
+export function onUnhandledRejection(listener: owned<(message: string) => void>): origins<EventSubscription, listener> {
     const remove = onUnhandledNative(move(listener));
     return new EventSubscription(move(remove));
 }
 
-export function onSignal(
-    signal: string,
-    listener: owned<() => void>
-): origins<EventSubscription, listener> {
+export function onSignal(signal: string, listener: owned<() => void>): origins<EventSubscription, listener> {
     validateSignal(signal, false);
     const remove = onSignalNative(signal, move(listener));
     return new EventSubscription(move(remove));
@@ -429,6 +450,6 @@ export function umask(mask: uint32): uint32 {
 function toCpuUsage(snapshot: CpuSnapshot): CpuUsage {
     return new CpuUsage(
         toSignedInt64(snapshot.user, "ERR_OUT_OF_RANGE: The CPU user time is out of range"),
-        toSignedInt64(snapshot.system, "ERR_OUT_OF_RANGE: The CPU system time is out of range")
+        toSignedInt64(snapshot.system, "ERR_OUT_OF_RANGE: The CPU system time is out of range"),
     );
 }

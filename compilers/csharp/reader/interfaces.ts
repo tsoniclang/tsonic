@@ -14,9 +14,13 @@ export function providerOwner(doc: Document, row: uint32): boolean {
 export function contracts(doc: Document, type: uint32): string[] {
     let result: string[] = [];
     for (let row: uint32 = 1; row <= doc.count(9); row += 1) {
-        if (doc.get(9, row, 0) !== type) { continue; }
+        if (doc.get(9, row, 0) !== type) {
+            continue;
+        }
         const name = named(doc, doc.get(9, row, 1));
-        if (!name.isEmpty) { result.add(name); }
+        if (!name.isEmpty) {
+            result.add(name);
+        }
     }
     return move(result);
 }
@@ -24,5 +28,5 @@ export function contracts(doc: Document, type: uint32): string[] {
 export function valueType(doc: Document, type: uint32): boolean {
     const parent = base(doc, type);
     // Enum itself is an abstract reference class. Its derived enums are values.
-    return parent === "System.Enum" || parent === "System.ValueType" && qualified(doc, 2, type) !== "System.Enum";
+    return parent === "System.Enum" || (parent === "System.ValueType" && qualified(doc, 2, type) !== "System.Enum");
 }

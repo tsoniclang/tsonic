@@ -12,13 +12,27 @@ declare function end(code: int32): never;
 export class WriteStream {
     private readonly error: boolean;
 
-    constructor(error: boolean) { this.error = error; }
+    constructor(error: boolean) {
+        this.error = error;
+    }
 
-    write(text: string): void { put(this.error, text); }
+    write(text: string): void {
+        put(this.error, text);
+    }
 }
 
-export function argv(): string[] { return words(); }
-export function cwd(): string { return folder(); }
-export function exit(code: int32): never { end(code); }
-export function stderr(): WriteStream { return new WriteStream(true); }
-export function stdout(): WriteStream { return new WriteStream(false); }
+export function argv(): string[] {
+    return words();
+}
+export function cwd(): string {
+    return folder();
+}
+export function exit(code: int32): never {
+    end(code);
+}
+export function stderr(): WriteStream {
+    return new WriteStream(true);
+}
+export function stdout(): WriteStream {
+    return new WriteStream(false);
+}

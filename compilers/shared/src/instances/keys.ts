@@ -30,27 +30,38 @@ export class Keys {
         this.order = new Arena<InstanceKey>();
     }
 
-    count(): uint32 { return this.order.count(); }
+    count(): uint32 {
+        return this.order.count();
+    }
 
-    at(position: uint32): borrow<InstanceKey, this> { return this.order.at(new Id<InstanceKey>(position)); }
+    at(position: uint32): borrow<InstanceKey, this> {
+        return this.order.at(new Id<InstanceKey>(position));
+    }
 
     lookup(key: InstanceKey): InstanceId | null {
         const quotes = key.quotes;
         const definition = this.families.lookup(definitionOf(key), receiver(key));
-        const family = definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.position);
-        if (family === null) {return null;}
+        const family =
+            definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.position);
+        if (family === null) {
+            return null;
+        }
         const position = this.instances.lookup(family, key.actuals.domain);
         return position === null ? null : new Id<InstanceKey>(position);
     }
 
     // A private request has its own body but no callable key in the application index.
-    fragment(this: mut<Keys>, key: InstanceKey): InstanceId { return this.order.add(key); }
+    fragment(this: mut<Keys>, key: InstanceKey): InstanceId {
+        return this.order.add(key);
+    }
 
     private family(this: mut<Keys>, key: InstanceKey): uint32 {
         const quotes = key.quotes;
         const next = this.families.count() + this.quoted.count();
         const definition = this.families.insert(definitionOf(key), receiver(key), next) ?? next;
-        if (quotes === null) {return definition;}
+        if (quotes === null) {
+            return definition;
+        }
         const inner = this.families.count() + this.quoted.count();
         return this.quoted.insert(definition, quotes.position, inner) ?? inner;
     }
@@ -59,7 +70,9 @@ export class Keys {
         const family = this.family(key);
         const position = this.order.count();
         const known = this.instances.insert(family, key.actuals.domain, position);
-        if (known !== null) {return new Id<InstanceKey>(known);}
+        if (known !== null) {
+            return new Id<InstanceKey>(known);
+        }
         return this.order.add(key);
     }
 }

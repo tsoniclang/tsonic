@@ -17,10 +17,14 @@ class OpenBlocks {
         this.counts = new Uint32Vector(0xffff_ffff);
     }
 
-    count(): uint32 { return this.firsts.count(); }
+    count(): uint32 {
+        return this.firsts.count();
+    }
 
     push(this: mut<OpenBlocks>, block: Block): void {
-        if (block.count === 0) {return;}
+        if (block.count === 0) {
+            return;
+        }
         this.firsts.append(block.first);
         this.counts.append(block.count);
     }
@@ -43,7 +47,9 @@ class OpenBlocks {
 
 function open(blocks: mut<OpenBlocks>, rows: BodyRows, id: OperationId): void {
     const inside = blocksOf(rows.operations.at(id).operation);
-    for (let position = rowCount(inside); position > 0; position -= 1) {blocks.push(rowAt(inside, position - 1));}
+    for (let position = rowCount(inside); position > 0; position -= 1) {
+        blocks.push(rowAt(inside, position - 1));
+    }
 }
 
 // All operations of a body as they are written, an operation before those in its blocks.

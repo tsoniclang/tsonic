@@ -2,7 +2,9 @@ import test from "node:test";
 import { run, tasks } from "./probe.mjs";
 
 test("the 16-bit formats round once including halfway cases", () => {
-    run(["numbers/SmallFloat.cs"], `using System;
+    run(
+        ["numbers/SmallFloat.cs"],
+        `using System;
 namespace Tsonic.Runtime;
 internal static class Probe {
     static int Main() {
@@ -18,11 +20,14 @@ internal static class Probe {
         }
         return 0;
     }
-}`);
+}`,
+    );
 });
 
 test("division, shifts and power use the selected width", () => {
-    run(["numbers/Number.cs", "Fault.cs"], `namespace Tsonic.Runtime;
+    run(
+        ["numbers/Number.cs", "Fault.cs"],
+        `namespace Tsonic.Runtime;
 static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
 static class Probe {
     static int Main() {
@@ -35,11 +40,21 @@ static class Probe {
         try { Number.Divide(1, 0, false, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
         return 0;
     }
-}`);
+}`,
+    );
 });
 
 test("reserve preserves items and exchange checks both indexes before mutation", () => {
-    run(["storage/Capacity.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+    run(
+        [
+            "storage/Capacity.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "Fault.cs",
+        ],
+        `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
 readonly struct Counting : Items<int>
@@ -92,12 +107,14 @@ class Probe
         if (moved.Element(9) != 8 || moved.Element(0) != 4) throw new Exception();
         moved.End();
     }
-}`);
+}`,
+    );
 });
 
 test("interpolation uses shortest digits at each input width", () => {
-    run(["text/Text.cs", "text/Format.cs",
-        "numbers/NumberText.cs", "Fault.cs"], `using System;
+    run(
+        ["text/Text.cs", "text/Format.cs", "numbers/NumberText.cs", "Fault.cs"],
+        `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Order = "order"; }
 class Probe
@@ -110,12 +127,21 @@ class Probe
         if (Text.Compare(text, Text.Literal("1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")) != 0)
             throw new Exception();
     }
-}`);
+}`,
+    );
 });
 
 test("failing value release retains replacement and visits every sibling", () => {
-    run(["storage/Capacity.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
-        "Fault.cs"], `using System;
+    run(
+        [
+            "storage/Capacity.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "Fault.cs",
+        ],
+        `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
 struct Failing : Items<int> {
@@ -137,11 +163,14 @@ class Program {
         if (list.Count() != 0 || Failing.order != 21) throw new Exception();
         list.End();
     }
-}`);
+}`,
+    );
 });
 
 test("closing a pending chain bypasses catches and owns a queued native result", () => {
-    run(tasks, `using System;
+    run(
+        tasks,
+        `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -166,11 +195,14 @@ static class Probe {
         job.End();
         Loop.Current.Events.Post(() => { if (order != 123) throw new Exception(); });
     });
-}`);
+}`,
+    );
 });
 
 test("a cursor holds its unopened inputs and disposes only the parked producer", () => {
-    run([...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"], `using System;
+    run(
+        [...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"],
+        `using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
@@ -205,11 +237,14 @@ static class Probe {
         One(producer.Start(producer.Execute()));
         if (order != 123) throw new Exception();
     });
-}`);
+}`,
+    );
 });
 
 test("a worker completes its background result before handing back the join result", () => {
-    run([...tasks, "sharing/Entry.cs"], `using System;
+    run(
+        [...tasks, "sharing/Entry.cs"],
+        `using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -226,12 +261,14 @@ static class Probe {
         }, () => {});
         if (result.Join() == caller || Mark.ended != 9) throw new Exception();
     }
-}`);
+}`,
+    );
 });
 
 test("a ValueTask result is delivered on the publisher loop and native messages are normalized", () => {
-    run([...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs",
-        "text/Text.cs", "text/Boundary.cs"], String.raw`using System;
+    run(
+        [...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs", "text/Text.cs", "text/Boundary.cs"],
+        String.raw`using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -253,14 +290,29 @@ static class Probe {
             catch (Fault e) when (e.Message == "bad\ufffd") {}
         });
     }
-}`);
+}`,
+    );
 });
 
 test("native owner moves once and native arrays are independent copies", () => {
-    run(["storage/Cell.cs", "storage/Foreign.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "Fault.cs",
-        "text/Text.cs", "text/TextItems.cs", "text/Boundary.cs", "collections/Items.cs",
-        "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/Arrays.cs", "collections/TextArrays.cs"],
-    String.raw`using System;
+    run(
+        [
+            "storage/Cell.cs",
+            "storage/Foreign.cs",
+            "storage/Allocation.cs",
+            "storage/TextBlock.cs",
+            "Fault.cs",
+            "text/Text.cs",
+            "text/TextItems.cs",
+            "text/Boundary.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "collections/Arrays.cs",
+            "collections/TextArrays.cs",
+        ],
+        String.raw`using System;
 namespace Tsonic.Runtime;
 static class Messages { public const string Bounds = "bounds", Order = "order"; }
 class Probe : IDisposable {
@@ -292,11 +344,14 @@ class Probe : IDisposable {
         if (TextArrays.Export(texts)[1] != "😀") throw new Exception();
         texts.End();
     }
-}`);
+}`,
+    );
 });
 
 test("aligned reference storage survives a move and releases through the matching API", () => {
-    run(["storage/Allocation.cs","storage/Object.cs"],`using System;
+    run(
+        ["storage/Allocation.cs", "storage/Object.cs"],
+        `using System;
 namespace Tsonic.Runtime;
 static unsafe class Probe {
     static void Main() {
@@ -313,12 +368,22 @@ static unsafe class Probe {
             next.End();
         }
     }
-}`);
+}`,
+    );
 });
 
 test("a fixed native result validates the extent before importing storage", () => {
-    run(["storage/Capacity.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
-        "collections/Arrays.cs", "Fault.cs"], `using System;
+    run(
+        [
+            "storage/Capacity.cs",
+            "collections/Items.cs",
+            "collections/List.cs",
+            "collections/Fixed.cs",
+            "collections/Slice.cs",
+            "collections/Arrays.cs",
+            "Fault.cs",
+        ],
+        `using System;
 namespace Tsonic.Runtime;
 static class Messages { public const string Bounds = "bounds", Order = "order"; }
 internal static class Probe
@@ -332,5 +397,6 @@ internal static class Probe
         catch (InvalidOperationException) { return; }
         throw new Exception("unchecked fixed result");
     }
-}`);
+}`,
+    );
 });

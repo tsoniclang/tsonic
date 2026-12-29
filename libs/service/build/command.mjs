@@ -15,6 +15,6 @@ export async function serviceCommand(rust, directory) {
         stageBackend,
         compile(producer) {
             execFileSync(process.execPath, [entry, "build"], { cwd: producer, stdio: ["ignore", 2, 2] });
-        }
+        },
     };
 }

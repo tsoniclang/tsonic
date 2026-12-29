@@ -15,22 +15,31 @@ export class Input {
     }
 
     resume(): void {
-        if (this.reader.value.ended.value.load()) {return;}
+        if (this.reader.value.ended.value.load()) {
+            return;
+        }
         const paused = this.reader.value.paused.load();
         this.reader.value.paused.store(false);
         if (this.reader.value.reading.load()) {
-            if (paused) {this.reader.value.drained.wake();}
+            if (paused) {
+                this.reader.value.drained.wake();
+            }
             return;
         }
         this.reader.value.reading.store(true);
-        observeTask(pump(this.reader.clone()), move((error: Error): void => {
-            reportUncaught(error.message);
-        }));
+        observeTask(
+            pump(this.reader.clone()),
+            move((error: Error): void => {
+                reportUncaught(error.message);
+            }),
+        );
     }
 
     @drop
     release(this: mut<Input>): void {
         this.reader.value.ended.value.store(true);
-        try { this.reader.value.drained.wake(); } catch { }
+        try {
+            this.reader.value.drained.wake();
+        } catch {}
     }
 }

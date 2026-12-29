@@ -24,33 +24,58 @@ export function acquiresRank(receiver: StateId, previous: StateId): boolean {
 // storage is subsequently refilled it follows every field still held.
 export function vacate(subjects: mut<Subjects>, held: mut<Holdings>, subject: SubjectId): void {
     const object = subjects.object(subject);
-    if (object.same(subject) || !incomplete(stateOf(subjects, held, object))) {return;}
+    if (object.same(subject) || !incomplete(stateOf(subjects, held, object))) {
+        return;
+    }
     const count = subjects.fieldCount(object);
     for (let i: uint32 = 0; i < count; i += 1) {
         const other = subjects.field(object, i);
-        if (subject.same(other)) {continue;}
+        if (subject.same(other)) {
+            continue;
+        }
         const earlier = subjects.knownArrival(subject, other);
         const later = subjects.knownArrival(other, subject);
-        if (earlier !== null) {held.set(earlier, null);}
-        if (later !== null) {held.set(later, null);}
+        if (earlier !== null) {
+            held.set(earlier, null);
+        }
+        if (later !== null) {
+            held.set(later, null);
+        }
     }
 }
 
 // The order belongs to these two arrivals in this construction. No
 // permutation of the other fields is needed, including at a loop join.
-export function acquire(records: mut<Records>, held: mut<Holdings>, subject: SubjectId, operation: OperationId,
-    reports: mut<Reports>): boolean {
+export function acquire(
+    records: mut<Records>,
+    held: mut<Holdings>,
+    subject: SubjectId,
+    operation: OperationId,
+    reports: mut<Reports>,
+): boolean {
     const object = records.subjects.object(subject);
-    if (object.same(subject)) {return true;}
+    if (object.same(subject)) {
+        return true;
+    }
     const receiver = stateOf(records.subjects, held, object);
-    if (!acquiresRank(receiver, stateOf(records.subjects, held, subject))) {return true;}
-    if (!records.subjects.lenient(subject).same(dutyRelease)) {return true;}
+    if (!acquiresRank(receiver, stateOf(records.subjects, held, subject))) {
+        return true;
+    }
+    if (!records.subjects.lenient(subject).same(dutyRelease)) {
+        return true;
+    }
     const count = records.subjects.fieldCount(object);
-    if (!reports.admitWork(chargeFlow, count, records.span(operation))) {return false;}
+    if (!reports.admitWork(chargeFlow, count, records.span(operation))) {
+        return false;
+    }
     for (let i: uint32 = 0; i < count; i += 1) {
         const other = records.subjects.field(object, i);
-        if (other.same(subject) || !records.subjects.lenient(other).same(dutyRelease)) {continue;}
-        if (!present(stateOf(records.subjects, held, other))) {continue;}
+        if (other.same(subject) || !records.subjects.lenient(other).same(dutyRelease)) {
+            continue;
+        }
+        if (!present(stateOf(records.subjects, held, other))) {
+            continue;
+        }
         const earlier = records.subjects.arrival(other, subject);
         held.set(earlier, possible());
     }

@@ -10,19 +10,21 @@ import test from "node:test";
 function project(main, first = "reader/packages/assets.cs") {
     const cwd = mkdtempSync(join(tmpdir(), "ordinary source "));
     application(cwd);
-    for (const dir of ["left", "right"]) {mkdirSync(join(cwd, "src", dir), {recursive: true});}
+    for (const dir of ["left", "right"]) {
+        mkdirSync(join(cwd, "src", dir), { recursive: true });
+    }
     copyFileSync(first, join(cwd, "src/left/tools.cs"));
     copyFileSync("test/cost/waits/clock.cs", join(cwd, "src/right/tools.cs"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
     return cwd;
 }
 
 function build(cwd) {
     const tool = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    const result = spawnSync(process.execPath, [tool, "build"], {cwd, timeout: 60000, encoding: "utf8"});
-    return {status: result.status, output: result.stdout + result.stderr};
+    const result = spawnSync(process.execPath, [tool, "build"], { cwd, timeout: 60000, encoding: "utf8" });
+    return { status: result.status, output: result.stdout + result.stderr };
 }
 
 test("explicit C# sources use the checked file, real owner and public methods across aliases", () => {
@@ -36,7 +38,10 @@ export async function main(): Task<void> {
     await Turns.tick();
     if (Turns.Turns() !== 1) throw new Error("clock");
 }`);
-    writeFileSync(join(cwd, "src/again.ts"), 'export { backend_libraries_packages_assets as Restored } from "./left/tools.cs";');
+    writeFileSync(
+        join(cwd, "src/again.ts"),
+        'export { backend_libraries_packages_assets as Restored } from "./left/tools.cs";',
+    );
     for (let i = 0; i < 2; ++i) {
         const result = build(cwd);
         assert.equal(result.status, 0, result.output);
@@ -45,8 +50,10 @@ export async function main(): Task<void> {
         assert.match(source, /backend_libraries_packages_assets\.@digest\(/);
         assert.match(source, /clock\.@tick\(/);
     }
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"],
-        {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("explicit C# sources cannot import a public name from a sibling tree", () => {
@@ -58,8 +65,11 @@ export function main(): void { clock.Turns(); }`);
 });
 
 test("explicit C# sources reject invalid compilation units at the import", () => {
-    const cwd = project(`import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
-export function main(): void { Files.image("abc", 42); }`, "reader/packages/assets.ts");
+    const cwd = project(
+        `import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
+export function main(): void { Files.image("abc", 42); }`,
+        "reader/packages/assets.ts",
+    );
     const result = build(cwd);
     assert.notEqual(result.status, 0);
     assert.match(result.output, /tools\.cs.*error CS\d+/);
@@ -85,16 +95,18 @@ export function main(): void {
     const single = packFloat(codec, smallest, true);
     if (bits.high !== 0x8000_0000 || bits.low !== 0 || single.low !== 1) throw new Error("bits");
 }`);
-    const {sources} = await commandPackage(true);
-    mkdirSync(join(cwd,"src/frontend/platform"), {recursive:true});
-    for (const file of ["ieee.ts","bitcast.ts","bits.ts","core.ts","wide.ts"]) {
+    const { sources } = await commandPackage(true);
+    mkdirSync(join(cwd, "src/frontend/platform"), { recursive: true });
+    for (const file of ["ieee.ts", "bitcast.ts", "bits.ts", "core.ts", "wide.ts"]) {
         const path = "frontend/platform/" + file;
-        writeFileSync(join(cwd,"src",path), sources.get(path));
+        writeFileSync(join(cwd, "src", path), sources.get(path));
     }
     const result = build(cwd);
     assert.equal(result.status, 0, result.output);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"],
-        {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("metadata operator names produce a diagnostic at the call", () => {
@@ -129,12 +141,21 @@ export function main(): void {
     const result = build(cwd);
     assert.equal(result.status, 0, result.output);
     const target = join(cwd, "out/csharp/Tsonic.targets");
-    const compile = () => spawnSync("dotnet", ["build", "--disable-build-servers", "--no-restore",
-        "-p:AllowUnsafeBlocks=false", "-p:CustomAfterMicrosoftCommonTargets=" + target],
-        { cwd, timeout: 60000, encoding: "utf8" });
+    const compile = () =>
+        spawnSync(
+            "dotnet",
+            [
+                "build",
+                "--disable-build-servers",
+                "--no-restore",
+                "-p:AllowUnsafeBlocks=false",
+                "-p:CustomAfterMicrosoftCommonTargets=" + target,
+            ],
+            { cwd, timeout: 60000, encoding: "utf8" },
+        );
     const built = compile();
     assert.equal(built.status, 0, built.stdout + built.stderr);
-    execFileSync("dotnet", ["bin/Debug/net11.0/Example.dll"], {cwd, timeout: 15000});
+    execFileSync("dotnet", ["bin/Debug/net11.0/Example.dll"], { cwd, timeout: 15000 });
     writeFileSync(native, source + "\n");
     const changed = compile();
     assert.equal(changed.status, 1);

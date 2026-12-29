@@ -39,19 +39,27 @@ export function isDriveLetter(code: uint32 | null): boolean {
 }
 
 // The place behind the first character, or the end.
-export function after(path: string, place: Position): Position { return place.next() ?? path.textEnd(); }
+export function after(path: string, place: Position): Position {
+    return place.next() ?? path.textEnd();
+}
 
 export function startsWithDrive(path: string): boolean {
     return isDriveLetter(path.start().code()) && (after(path, path.start()).code() ?? 0) === char(":").code;
 }
 
 export function shareOf(path: string): Share | null {
-    if (!isSeparator(path.start().code()) || !isSeparator(after(path, path.start()).code())) {return null;}
+    if (!isSeparator(path.start().code()) || !isSeparator(after(path, path.start()).code())) {
+        return null;
+    }
     const server = after(path, after(path, path.start()));
     const behindServer = skip(path, server, false);
-    if (behindServer.compare(path.textEnd()) === 0 || behindServer.compare(server) === 0) {return null;}
+    if (behindServer.compare(path.textEnd()) === 0 || behindServer.compare(server) === 0) {
+        return null;
+    }
     const name = skip(path, behindServer, true);
-    if (name.compare(path.textEnd()) === 0) {return null;}
+    if (name.compare(path.textEnd()) === 0) {
+        return null;
+    }
     const end = skip(path, name, false);
     return new Share(path.slice(server, behindServer), path.slice(name, end), end);
 }
@@ -64,9 +72,13 @@ export function rootOf(path: string): Root {
         return new Root("", single ? path.textEnd() : path.start(), single);
     }
     if (isSeparator(first)) {
-        if (!isSeparator(second.code())) {return new Root("", second, true);}
+        if (!isSeparator(second.code())) {
+            return new Root("", second, true);
+        }
         const share = shareOf(path);
-        if (share === null) {return new Root("", second, true);}
+        if (share === null) {
+            return new Root("", second, true);
+        }
         if (share.server !== "." && share.server !== "?") {
             return new Root("\\\\" + share.server + "\\" + share.name, share.end, true);
         }
@@ -74,16 +86,22 @@ export function rootOf(path: string): Root {
         const device = after(path, after(path, after(path, second)));
         return new Root("\\\\" + share.server, device, true);
     }
-    if (!startsWithDrive(path)) {return new Root("", path.start(), false);}
+    if (!startsWithDrive(path)) {
+        return new Root("", path.start(), false);
+    }
     const rest = after(path, second);
     const device = path.slice(path.start(), rest);
-    if (isSeparator(rest.code())) {return new Root(device, after(path, rest), true);}
+    if (isSeparator(rest.code())) {
+        return new Root(device, after(path, rest), true);
+    }
     return new Root(device, rest, false);
 }
 
 // The place of the first character from `place` on that is a separator, or with `separators` that is none.
 function skip(path: string, place: Position, separators: boolean): Position {
     let at = place;
-    while (at.compare(path.textEnd()) !== 0 && isSeparator(at.code()) === separators) {at = after(path, at);}
+    while (at.compare(path.textEnd()) !== 0 && isSeparator(at.code()) === separators) {
+        at = after(path, at);
+    }
     return at;
 }

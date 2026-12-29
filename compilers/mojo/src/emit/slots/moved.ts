@@ -12,16 +12,22 @@ import type { Link } from "../frame/link.js";
 // Whether Mojo follows what is in the place: a variable, a field of one, or one of the object that a constructor makes.
 export function followed(tree: Tree, value: ExpressionId): boolean {
     let row: Expression = tree.expressions.at(value);
-    while (is<Member>(row)) {row = tree.expressions.at(row.value);}
+    while (is<Member>(row)) {
+        row = tree.expressions.at(row.value);
+    }
     return is<Reference>(row) || is<Receiver>(row);
 }
 
 // A type whose values Mojo copies like numbers, so that it knows no move of them.
-export function still(program: Program, type: TypeId): boolean { return plainType(program, type); }
+export function still(program: Program, type: TypeId): boolean {
+    return plainType(program, type);
+}
 
 // `x^`, or the value out of a place that Mojo does not follow. The moves of a few types are not written.
 export function movedOut(link: mut<Link>, type: TypeId, place: ExpressionId): ExpressionId {
-    if (still(link.program, type)) {return place;}
+    if (still(link.program, type)) {
+        return place;
+    }
     return followed(link.tree, place) ? take(link.tree, place) : runtimeCall(link, runtimeTakefrom, place);
 }
 

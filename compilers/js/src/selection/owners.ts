@@ -16,27 +16,41 @@ import { codeProvider } from "./diagnostic.js";
 export function checkOwners(program: Program, layout: Layout): Refusal | null {
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (!layout.shapes.closed(type)) {continue;}
+        if (!layout.shapes.closed(type)) {
+            continue;
+        }
         const carrier = program.types.carrier(type);
         if (carrier !== null && is<Word>(carrier.kind) && !atomicElement(program.types.kind(carrier.element), false)) {
             return new Refusal(codeProvider, "JavaScript requires a boolean or integer word", null);
         }
         const row = program.classLayout(type);
-        if (row === null) {continue;}
+        if (row === null) {
+            continue;
+        }
         const category = row.form.category;
-        if (category === null || !category.same(categoryOwner)) {continue;}
+        if (category === null || !category.same(categoryOwner)) {
+            continue;
+        }
         let problem: string | null = null;
         const cleanup = program.cleanup(type);
         if (is<Cleanup>(cleanup)) {
             for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
                 const part = program.part(program.at(cleanup.parts, i));
-                if (!is<FieldPart>(part) || !layout.releasing.has(part.type)) {continue;}
+                if (!is<FieldPart>(part) || !layout.releasing.has(part.type)) {
+                    continue;
+                }
                 const field = program.field(program.at(row.fields, part.position));
-                if (field.restricted) {problem = " holds a value with a release in private native storage";}
+                if (field.restricted) {
+                    problem = " holds a value with a release in private native storage";
+                }
             }
         }
-        if (program.copies(type)) {problem = " cannot implement Clone because JavaScript does not copy a library object";}
-        if (problem !== null) {return new Refusal(codeProvider, concat(row.name, problem), siteOf(program, row.origin));}
+        if (program.copies(type)) {
+            problem = " cannot implement Clone because JavaScript does not copy a library object";
+        }
+        if (problem !== null) {
+            return new Refusal(codeProvider, concat(row.name, problem), siteOf(program, row.origin));
+        }
     }
     return null;
 }

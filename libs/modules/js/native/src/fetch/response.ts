@@ -9,7 +9,7 @@ import { ResponseInit } from "./model";
 import { parseForm } from "./multipart";
 import { decodeUtf8 } from "./validation";
 
-type ResponseSource = { type: string, url: string, redirected: boolean };
+type ResponseSource = { type: string; url: string; redirected: boolean };
 
 export class NativeResponse {
     readonly status: int32;
@@ -42,15 +42,19 @@ export class NativeResponse {
 }
 
 function responseHead(holder: BodyHold, init: ResponseInit | null): NativeResponse {
-    const status = init === null ? 200 : init.status ?? 200;
-    if (status < 200 || status > 599) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid response status");}
+    const status = init === null ? 200 : (init.status ?? 200);
+    if (status < 200 || status > 599) {
+        throw new Error("ERR_INVALID_ARG_VALUE: Invalid response status");
+    }
     if (holder.present && (status === 204 || status === 205 || status === 304)) {
         throw new Error("ERR_INVALID_ARG_VALUE: This status cannot have a body");
     }
-    const message = init === null ? "" : init.statusText ?? "";
+    const message = init === null ? "" : (init.statusText ?? "");
     validateLine(message);
     let headers = init !== null && init.headers !== null ? new Headers(init.headers) : new Headers();
-    if (holder.type !== "" && !headers.has("content-type")) {headers.set("content-type", holder.type);}
+    if (holder.type !== "" && !headers.has("content-type")) {
+        headers.set("content-type", holder.type);
+    }
     return new NativeResponse(status, message, move(headers), { type: "default", url: "", redirected: false });
 }
 
@@ -235,21 +239,39 @@ export class Response {
         if (status !== 301 && status !== 302 && status !== 303 && status !== 307 && status !== 308) {
             throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect status");
         }
-        if (!URL.canParse(url)) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect location");}
+        if (!URL.canParse(url)) {
+            throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect location");
+        }
         let headers = new Headers();
         headers.set("location", new URL(url).href());
-        return new Response(new NativeResponse(status, "", move(headers), { type: "default", url: "", redirected: false }), new BodyHold());
+        return new Response(
+            new NativeResponse(status, "", move(headers), { type: "default", url: "", redirected: false }),
+            new BodyHold(),
+        );
     }
 
     static error(): Response {
-        return new Response(new NativeResponse(0, "", new Headers(), { type: "error", url: "", redirected: false }), new BodyHold());
+        return new Response(
+            new NativeResponse(0, "", new Headers(), { type: "error", url: "", redirected: false }),
+            new BodyHold(),
+        );
     }
 
-    bodyUsed(): boolean { return this.hold.used(); }
-    body(this: mut<Response>): ReadableStream | null { return this.hold.body(); }
-    values(this: mut<Response>): AsyncSequence<uint8[]> | null { return this.hold.values(); }
-    async bytes(this: mut<Response>): Task<uint8[]> { return await this.hold.bytes(); }
-    async text(this: mut<Response>): Task<string> { return decodeUtf8(await this.hold.bytes()); }
+    bodyUsed(): boolean {
+        return this.hold.used();
+    }
+    body(this: mut<Response>): ReadableStream | null {
+        return this.hold.body();
+    }
+    values(this: mut<Response>): AsyncSequence<uint8[]> | null {
+        return this.hold.values();
+    }
+    async bytes(this: mut<Response>): Task<uint8[]> {
+        return await this.hold.bytes();
+    }
+    async text(this: mut<Response>): Task<string> {
+        return decodeUtf8(await this.hold.bytes());
+    }
     async blob(this: mut<Response>): Task<Blob> {
         const type = this.headers.get("content-type") ?? "";
         return blobFromBytes(await this.hold.bytes(), type);
@@ -260,7 +282,13 @@ export class Response {
         return parseForm(await this.hold.bytes(), type);
     }
 
-    clone(this: mut<Response>): Response { return new Response(new NativeResponse(this), this.hold.clone()); }
-    async readChunk(this: mut<Response>): Task<uint8[] | null> { return await this.hold.readChunk(); }
-    cancelBody(this: mut<Response>): void { this.hold.cancel(); }
+    clone(this: mut<Response>): Response {
+        return new Response(new NativeResponse(this), this.hold.clone());
+    }
+    async readChunk(this: mut<Response>): Task<uint8[] | null> {
+        return await this.hold.readChunk();
+    }
+    cancelBody(this: mut<Response>): void {
+        this.hold.cancel();
+    }
 }

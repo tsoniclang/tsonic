@@ -8,8 +8,14 @@ import { checkDemand } from "./demand.mjs";
 const request = 'import { read as fetchBytes } from "platform:io";\n';
 const body = "export function work(): void { fetchBytes(); }";
 const operation = {
-    inputs: [], result: "void", fails: true, reenters: false, requires: "nothing", thread: "any",
-    demand: "common/src/sample.ts#fetchBytes", reason: "Read the selected host endpoint."
+    inputs: [],
+    result: "void",
+    fails: true,
+    reenters: false,
+    requires: "nothing",
+    thread: "any",
+    demand: "common/src/sample.ts#fetchBytes",
+    reason: "Read the selected host endpoint.",
 };
 
 function consumerCases() {
@@ -69,7 +75,7 @@ function forwardedCases() {
         direct.replace("void", "int32"),
         direct.replace("fetchBytes();", "fetchBytes(0);"),
         direct.replace("fetchBytes();", "fetchBytes(); fetchBytes();"),
-        direct.replace("fetchBytes();", "return fetchBytes();")
+        direct.replace("fetchBytes();", "return fetchBytes();"),
     ]) {
         put("owner.csharp", change);
         assert.throws(() => checkDemand(root), /No consuming call/);
@@ -122,7 +128,7 @@ function boundaryCases() {
         "export function other(): void {}",
         'export type { poll } from "./reader";',
         'export { fetch as poll } from "../fs/watch";',
-        'export * from "./reader"; export * from "./second";'
+        'export * from "./reader"; export * from "./second";',
     ]) {
         put(leaf, invalid);
         assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier platform-mojo/);
@@ -131,8 +137,11 @@ function boundaryCases() {
     assert.throws(() => checkDemand(root), /cannot depend on common/);
     put("platform/rust/src/other.ts", "export function available(): void {}");
     for (const file of [
-        "modules/node/native/src/crypto/native.ts", "modules/js/native/src/crypto.ts",
-        "modules/js/native/src/intl/dates.ts", "modules/node/native/src/intl/icu.ts", "modules/node/native/src/intl.ts"
+        "modules/node/native/src/crypto/native.ts",
+        "modules/js/native/src/crypto.ts",
+        "modules/js/native/src/intl/dates.ts",
+        "modules/node/native/src/intl/icu.ts",
+        "modules/node/native/src/intl.ts",
     ]) {
         put(file, request);
         assert.throws(() => checkDemand(root), /imports platform directly/);

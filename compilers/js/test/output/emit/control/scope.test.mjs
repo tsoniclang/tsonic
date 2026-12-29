@@ -33,22 +33,28 @@ class Scopes extends Writer {
     constructor(seed, form) {
         super(seed, form);
         this.steps = [this.note(), ...this.block(3, false, [...variables])];
-        const params = [...bits.map(n => n + ":owned<int32>"), ...variables.map(v => v.name + ":owned<" + v.type + ">")];
+        const params = [
+            ...bits.map(n => n + ":owned<int32>"),
+            ...variables.map(v => v.name + ":owned<" + v.type + ">"),
+        ];
         const head = { ordinary: "function", task: "async function", sequence: "function*" }[form];
         const result = { ordinary: "void", task: "Task<void>", sequence: "Job" }[form];
         this.source = "export " + head + " run" + seed + "(" + params + "):" + result + text(this.steps);
     }
-
 }
 
 // Each block owns a map in acquisition order. The last failing end wins.
 // A close continues to skip handlers even if a later action replaces it with a failure.
 function interpret(body, { switches, broken, last }) {
-    const stack = [], trace = [];
-    let position = 1, closing = false;
+    const stack = [],
+        trace = [];
+    let position = 1,
+        closing = false;
     const end = n => {
         trace.push(n);
-        if (broken && n >= 200) {return "closing " + n;}
+        if (broken && n >= 200) {
+            return "closing " + n;
+        }
     };
     function take(name) {
         const scope = stack.findLast(owners => owners.has(name));
@@ -58,46 +64,72 @@ function interpret(body, { switches, broken, last }) {
     }
     function step(op, owners) {
         switch (op.kind) {
-            case "scope": return block(op.body);
-            case "note": trace.push(op.n); return;
-            case "check": return switches[op.i] ? "failure" : undefined;
+            case "scope":
+                return block(op.body);
+            case "note":
+                trace.push(op.n);
+                return;
+            case "check":
+                return switches[op.i] ? "failure" : undefined;
             case "yield":
                 trace.push("y" + op.n);
-                if (++position === last) { closing = true; return "closed"; }
+                if (++position === last) {
+                    closing = true;
+                    return "closed";
+                }
                 return;
-            case "acquire": owners.set(op.name, op.n); return;
+            case "acquire":
+                owners.set(op.name, op.n);
+                return;
             case "move": {
                 const n = take(op.from);
                 const previous = owners.has(op.name) ? take(op.name) : undefined;
                 owners.set(op.name, n);
                 return previous === undefined ? undefined : end(previous);
             }
-            case "branch": return block(switches[op.i] ? op.yes : op.no);
+            case "branch":
+                return block(switches[op.i] ? op.yes : op.no);
             case "guard": {
                 let result = block(op.body);
-                if (!closing && op.handler && /^(failure|closing )/.test(result)) {result = block(op.handler);}
+                if (!closing && op.handler && /^(failure|closing )/.test(result)) {
+                    result = block(op.handler);
+                }
                 return block(op.after) ?? result;
             }
             case "repeat":
                 for (let round = 0; round < op.count; round++) {
                     const result = block(op.body);
-                    if (result === "break") {return;}
-                    if (result && result !== "continue") {return result;}
+                    if (result === "break") {
+                        return;
+                    }
+                    if (result && result !== "continue") {
+                        return result;
+                    }
                 }
                 return;
-            case "break": case "continue": case "return": return op.kind;
-            default: assert.fail(op.kind);
+            case "break":
+            case "continue":
+            case "return":
+                return op.kind;
+            default:
+                assert.fail(op.kind);
         }
     }
     function block(steps, owners = new Map()) {
         stack.push(owners);
         let way;
-        if (body.form === "sequence" && stack.length === 1 && last === 1) {way = "closed";}
+        if (body.form === "sequence" && stack.length === 1 && last === 1) {
+            way = "closed";
+        }
         for (const op of steps) {
-            if (way) {break;}
+            if (way) {
+                break;
+            }
             way = step(op, owners);
         }
-        for (const value of [...stack.pop().values()].reverse()) {way = end(value) ?? way;}
+        for (const value of [...stack.pop().values()].reverse()) {
+            way = end(value) ?? way;
+        }
         return way;
     }
     const way = block(body.steps, new Map(Object.entries(input)));
@@ -106,10 +138,12 @@ function interpret(body, { switches, broken, last }) {
 
 async function drive(host, start, form, { switches, broken, last }) {
     host.begin(broken);
-    const params = Object.values(input).map(n => n >= 200 ? host.make(n) : { number: n });
+    const params = Object.values(input).map(n => (n >= 200 ? host.make(n) : { number: n }));
     try {
         const result = start(...switches, ...params);
-        if (form === "task") {await result;}
+        if (form === "task") {
+            await result;
+        }
         if (form === "sequence") {
             for (let at = 1; ; at++) {
                 if (at === last) {
@@ -117,14 +151,20 @@ async function drive(host, start, form, { switches, broken, last }) {
                     return [...host.trace, "closed"];
                 }
                 const item = result.next();
-                if (item.done) {break;}
+                if (item.done) {
+                    break;
+                }
                 host.trace.push("y" + item.value);
             }
         }
         return [...host.trace, "end"];
     } catch (error) {
-        if (error.category === "Overflow" && error.operation === "Add") {return [...host.trace, "failure"];}
-        if (/^closing \d+$/.test(error.message)) {return [...host.trace, error.message];}
+        if (error.category === "Overflow" && error.operation === "Add") {
+            return [...host.trace, "failure"];
+        }
+        if (/^closing \d+$/.test(error.message)) {
+            return [...host.trace, error.message];
+        }
         throw error;
     }
 }
@@ -139,17 +179,29 @@ async function compare(form, size) {
             throw Error(form + " from " + first + ": " + error.message, { cause: error });
         });
         const host = await import(locate("../provided.mjs"));
-        for (const [i, body] of bodies.entries()) {for (let choice = 0; choice < 32; choice++) {for (const last of stops) {
-            const seed = first + i;
-            const scenario = { switches: bits.map((_, bit) => choice >> bit & 1), broken: choice >= 16, last };
-            const wanted = interpret(body, scenario);
-            const found = await drive(host, api["run" + seed], form, scenario);
-            assert.deepEqual(found, wanted, form + " " + seed + " " + JSON.stringify(scenario) + "\n" + body.source);
-            const kind = wanted.at(-1).split(" ")[0];
-            kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
-        }}}
+        for (const [i, body] of bodies.entries()) {
+            for (let choice = 0; choice < 32; choice++) {
+                for (const last of stops) {
+                    const seed = first + i;
+                    const scenario = {
+                        switches: bits.map((_, bit) => (choice >> bit) & 1),
+                        broken: choice >= 16,
+                        last,
+                    };
+                    const wanted = interpret(body, scenario);
+                    const found = await drive(host, api["run" + seed], form, scenario);
+                    assert.deepEqual(
+                        found,
+                        wanted,
+                        form + " " + seed + " " + JSON.stringify(scenario) + "\n" + body.source,
+                    );
+                    const kind = wanted.at(-1).split(" ")[0];
+                    kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+                }
+            }
+        }
     }
-    for (const kind of ["end", "failure", "closing", ...form === "sequence" ? ["closed"] : []]) {
+    for (const kind of ["end", "failure", "closing", ...(form === "sequence" ? ["closed"] : [])]) {
         assert.ok(kinds.get(kind) > 500, kind + " " + JSON.stringify([...kinds]));
     }
 }

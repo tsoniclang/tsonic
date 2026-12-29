@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
 let client;
-before(async () => { client = await compileClient("test/program/publication.tsonic.ts", { roots: ["src/index.ts"] }); });
+before(async () => {
+    client = await compileClient("test/program/publication.tsonic.ts", { roots: ["src/index.ts"] });
+});
 
 test("publication distinguishes an external named ast from a function of the language", () => {
     assert.equal(client.externalAllowed(false), true);
@@ -61,11 +63,15 @@ function corrupt(program, change) {
 test("P1 a callable constant names a function with that signature", () => {
     const program = references();
     const fn = rows => rows.constants.rows.find(row => row.value.target).value;
-    corrupt(program, (rows, named, beyond) => { fn(rows).target.value = beyond; });
+    corrupt(program, (rows, named, beyond) => {
+        fn(rows).target.value = beyond;
+    });
     corrupt(program, (rows, named) => {
         fn(rows).target.value.position = rows.instances.facts.indexOf(named("flag"));
     });
-    corrupt(program, (rows, named) => { fn(rows).type = named("flag").signature.result; });
+    corrupt(program, (rows, named) => {
+        fn(rows).type = named("flag").signature.result;
+    });
 });
 
 test("P1 scalar and module constants agree with their declared types", () => {
@@ -74,8 +80,12 @@ test("P1 scalar and module constants agree with their declared types", () => {
         const value = rows.moduleConstants.facts[0].value;
         rows.constants.rows[value.position].value.type = named("flag").signature.result;
     });
-    corrupt(program, (rows, named, beyond) => { rows.moduleConstants.facts[0].value = beyond; });
-    corrupt(program, (rows, named) => { rows.moduleConstants.facts[0].type = named("flag").signature.result; });
+    corrupt(program, (rows, named, beyond) => {
+        rows.moduleConstants.facts[0].value = beyond;
+    });
+    corrupt(program, (rows, named) => {
+        rows.moduleConstants.facts[0].type = named("flag").signature.result;
+    });
 });
 
 test("P1 list components use the element type, even when no body reads the element", () => {
@@ -102,8 +112,12 @@ test("P1 field and layout origins refer to sites in the program", () => {
         class Pair { a: int32; constructor() { this.a = 1; } }
         export function make(): Pair { return new Pair(); }
     `);
-    corrupt(program, (rows, named, beyond) => { rows.classes.rows[0].origin.node = beyond; });
-    corrupt(program, (rows, named, beyond) => { rows.fields.rows[0].origin.patternSource = beyond; });
+    corrupt(program, (rows, named, beyond) => {
+        rows.classes.rows[0].origin.node = beyond;
+    });
+    corrupt(program, (rows, named, beyond) => {
+        rows.fields.rows[0].origin.patternSource = beyond;
+    });
 });
 
 test("P5 a constant operand belongs to the program even outside a call", () => {
@@ -117,9 +131,15 @@ test("P5 a constant operand belongs to the program even outside a call", () => {
 test("P1 and P5 a closure belongs to its enclosing instance and takes the declared captures", () => {
     const program = references();
     const build = rows => rows.operations.rows.find(row => row.operation.value.captures).operation.value;
-    damage(program, "fn", rows => { build(rows).body = { position: 50000 }; });
-    corrupt(program, (rows, named) => { rows.closures.facts[0].owner.position = rows.instances.facts.indexOf(named("flag")); });
-    damage(program, "fn", rows => { build(rows).captures.count = 0; });
+    damage(program, "fn", rows => {
+        build(rows).body = { position: 50000 };
+    });
+    corrupt(program, (rows, named) => {
+        rows.closures.facts[0].owner.position = rows.instances.facts.indexOf(named("flag"));
+    });
+    damage(program, "fn", rows => {
+        build(rows).captures.count = 0;
+    });
     corrupt(program, (rows, named) => {
         const outer = named("fn").code.body.rows;
         outer.slots.rows[outer.captures.rows[0].value.position].type = named("flag").signature.result;
@@ -132,10 +152,18 @@ test("P1 and P5 a closure belongs to its enclosing instance and takes the declar
 
 test("P1 signatures have a result binding with the right mode and input positions", () => {
     const program = references();
-    corrupt(program, (rows, named, beyond) => { named("flag").signature.origins = beyond; });
-    corrupt(program, (rows, named) => { named("flag").signature.origins = named("fn").signature.origins; });
-    corrupt(program, (rows, named) => { named("plus").signature.receiver = true; });
-    corrupt(program, (rows, named) => { named("fn").signature.content.access.label = "invalid"; });
+    corrupt(program, (rows, named, beyond) => {
+        named("flag").signature.origins = beyond;
+    });
+    corrupt(program, (rows, named) => {
+        named("flag").signature.origins = named("fn").signature.origins;
+    });
+    corrupt(program, (rows, named) => {
+        named("plus").signature.receiver = true;
+    });
+    corrupt(program, (rows, named) => {
+        named("fn").signature.content.access.label = "invalid";
+    });
 });
 
 test("P1 the signature of an uncalled requirement still takes its own receiver", () => {
@@ -147,15 +175,25 @@ test("P1 the signature of an uncalled requirement still takes its own receiver",
         const inputs = rows.requirements.rows[0].signature.inputs;
         rows.inputs.rows[rows.pool.positions.rows[inputs.first]].type = named("flag").signature.result;
     });
-    corrupt(program, (rows, named, beyond) => { rows.requirements.rows[0].signature.result = beyond; });
-    corrupt(program, (rows) => { rows.requirements.rows[0].signature.receiver = false; });
+    corrupt(program, (rows, named, beyond) => {
+        rows.requirements.rows[0].signature.result = beyond;
+    });
+    corrupt(program, rows => {
+        rows.requirements.rows[0].signature.receiver = false;
+    });
 });
 
 test("P1 origins include the pattern source and the use of each capture", () => {
     const program = references();
-    damage(program, "flag", rows => { rows.operations.rows[0].origin.patternSource = { position: 50000 }; });
-    damage(program, "fn", rows => { rows.captures.rows[0].use.node = { position: 50000 }; });
-    corrupt(program, (rows, named, beyond) => { rows.moduleConstants.facts[0].origin.node = beyond; });
+    damage(program, "flag", rows => {
+        rows.operations.rows[0].origin.patternSource = { position: 50000 };
+    });
+    damage(program, "fn", rows => {
+        rows.captures.rows[0].use.node = { position: 50000 };
+    });
+    corrupt(program, (rows, named, beyond) => {
+        rows.moduleConstants.facts[0].origin.node = beyond;
+    });
 });
 
 test("P1 requires a value before a lend, read or take even without cleanup", () => {
@@ -201,9 +239,12 @@ test("P2 and P6 reject setting or clearing an unrelated presence flag", () => {
     });
     for (const value of [true, false]) {
         damage(program, "f", (rows, facts) => {
-            const mark = rows.operations.rows.findIndex(({ operation: { value: op } }) => op.target && op.inputs.count === 0);
-            const cut = facts.starts.rows.findIndex(({ site: { value: site } }) =>
-                site.operation?.position === mark && site.way?.label === "completed");
+            const mark = rows.operations.rows.findIndex(
+                ({ operation: { value: op } }) => op.target && op.inputs.count === 0,
+            );
+            const cut = facts.starts.rows.findIndex(
+                ({ site: { value: site } }) => site.operation?.position === mark && site.way?.label === "completed",
+            );
             assert.ok(mark >= 0 && cut >= 0);
             assert.equal(facts.flags.rows.length, 1);
             const flag = facts.flags.rows[0];
@@ -243,7 +284,10 @@ test("P3 every saved grant belongs to the live holder at that suspension", () =>
     for (const side of [0, 1]) {
         damage(program, "read", (_, facts) => {
             const loans = facts.live.rows.filter(row => row.supports.count > 0);
-            assert.deepEqual(loans.map(row => row.supports.count), [1, 1]);
+            assert.deepEqual(
+                loans.map(row => row.supports.count),
+                [1, 1],
+            );
             loans[side].supports.count = 0;
         });
     }
@@ -278,13 +322,21 @@ test("P3 a wait in a finalizer keeps just the loans needed on each arrival", () 
         // Only fallthrough needs v. The operation lists that same grant once.
         const loans = facts.live.rows.filter(row => row.supports.count > 0);
         assert.equal(facts.frames.rows.length, 2);
-        assert.deepEqual(loans.map(row => row.supports.count), [1, 1]);
-        for (const row of loans) {row.supports.count = 0;}
+        assert.deepEqual(
+            loans.map(row => row.supports.count),
+            [1, 1],
+        );
+        for (const row of loans) {
+            row.supports.count = 0;
+        }
     });
     damage(program, "both", (_, facts) => {
         // Keep both backing slots, the holder and the union. Exchange just the arrivals.
         const loans = facts.live.rows.filter(row => row.supports.count > 0);
-        assert.deepEqual(loans.map(row => row.supports.count), [1, 1, 2]);
+        assert.deepEqual(
+            loans.map(row => row.supports.count),
+            [1, 1, 2],
+        );
         const [a, b] = loans;
         assert.deepEqual(a.place, b.place);
         [a.supports, b.supports] = [b.supports, a.supports];

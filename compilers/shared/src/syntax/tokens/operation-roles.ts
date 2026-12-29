@@ -4,8 +4,12 @@ import type { NodeKind } from "../../platform/vocabulary.js";
 class AssignmentOperator implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: AssignmentOperator): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: AssignmentOperator): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { AssignmentOperator };
@@ -30,8 +34,12 @@ export const orAssign = new AssignmentOperator("OrAssign");
 class LocalBinding implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: LocalBinding): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: LocalBinding): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { LocalBinding };
@@ -42,8 +50,12 @@ export const localConst = new LocalBinding("Const");
 class EvaluationRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: EvaluationRole): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: EvaluationRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { EvaluationRole };
@@ -57,8 +69,12 @@ export const evaluateForUpdate = new EvaluationRole("ForUpdate");
 class UnaryOperator implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: UnaryOperator): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: UnaryOperator): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { UnaryOperator };
@@ -73,8 +89,12 @@ export const unaryMinus = new UnaryOperator("UnaryMinus");
 class BinaryOperator implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: BinaryOperator): boolean { return this.label === other.label; }
+    constructor(label: NodeKind) {
+        this.label = label;
+    }
+    same(other: BinaryOperator): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { BinaryOperator };

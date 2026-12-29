@@ -13,23 +13,41 @@ import { writtenType } from "../inputs/static.js";
 function order(context: mut<Context>, site: NodeId, head: NodeId, reports: mut<Reports>): OrderArgument | null {
     const domain = context.headers.types().existingPrimitive(kindUInt8);
     const term = writtenType(context, site, head, domain, reports);
-    if (term === null) {return null;}
+    if (term === null) {
+        return null;
+    }
     const types = context.headers.types();
     if (types.staticDomain(term) === null) {
-        reports.report(Finding.hinted(issueCONST03, context.bindings.syntax().span(site), null, "Supply a static uint8 memory order."));
+        reports.report(
+            Finding.hinted(
+                issueCONST03,
+                context.bindings.syntax().span(site),
+                null,
+                "Supply a static uint8 memory order.",
+            ),
+        );
         return null;
     }
     return types.open(term) ? term : new MemoryOrder(types.staticValue(term).bits.word3);
 }
 
-export function wordOrders(context: mut<Context>, op: BuiltIn, head: NodeId, list: NodeId,
-    reports: mut<Reports>): OrderChoice | null {
+export function wordOrders(
+    context: mut<Context>,
+    op: BuiltIn,
+    head: NodeId,
+    list: NodeId,
+    reports: mut<Reports>,
+): OrderChoice | null {
     const first = context.bindings.syntax().child(list, 1);
     const second = op.same(builtCompareExchange) ? context.bindings.syntax().child(list, 2) : null;
     const success = order(context, first, head, reports);
-    if (success === null) {return null;}
+    if (success === null) {
+        return null;
+    }
     const failure = second !== null ? order(context, second, head, reports) : null;
-    if (second !== null && failure === null) {return null;}
+    if (second !== null && failure === null) {
+        return null;
+    }
     const bad = badOrder(op.same(builtLoad), op.same(builtStore), success, failure);
     if (bad !== null) {
         const places = context.bindings.syntax();

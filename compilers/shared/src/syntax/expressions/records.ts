@@ -13,12 +13,23 @@ import { tokenColon, tokenComma, tokenRBrace, tokenString } from "../tokens/term
 
 // The name of a field in a literal. True if it is the value too, as in `{ name }`, and false if the value follows.
 // Null after a finding.
-export function fieldName(scanner: mut<Scanner>, events: mut<Completions>, directive: boolean, reports: mut<Reports>): boolean | null {
+export function fieldName(
+    scanner: mut<Scanner>,
+    events: mut<Completions>,
+    directive: boolean,
+    reports: mut<Reports>,
+): boolean | null {
     if (directive && scanner.kind().same(tokenString)) {
-        if (!reports.admitNodes(chargeExpression, 2, scanner.span())) {return null;}
+        if (!reports.admitNodes(chargeExpression, 2, scanner.span())) {
+            return null;
+        }
         events.leaf(new TextLiteral(scanner.stringValue()), scanner.span());
-        if (!scanner.scan(reports)) {return null;}
-        if (scanner.kind().same(tokenColon)) {return scanner.scan(reports) ? false : null;}
+        if (!scanner.scan(reports)) {
+            return null;
+        }
+        if (scanner.kind().same(tokenColon)) {
+            return scanner.scan(reports) ? false : null;
+        }
         failure(scanner, reports, "Colon", "Record");
         return null;
     }
@@ -30,10 +41,16 @@ export function fieldName(scanner: mut<Scanner>, events: mut<Completions>, direc
     const name = scanner.span();
     const text = scanner.decodedName();
     const forbidden = reserved(scanner);
-    if (!reports.admitNodes(chargeExpression, 2, name)) {return null;}
+    if (!reports.admitNodes(chargeExpression, 2, name)) {
+        return null;
+    }
     events.text(memberNameRole, name, text);
-    if (!scanner.scan(reports)) {return null;}
-    if (scanner.kind().same(tokenColon)) {return scanner.scan(reports) ? false : null;}
+    if (!scanner.scan(reports)) {
+        return null;
+    }
+    if (scanner.kind().same(tokenColon)) {
+        return scanner.scan(reports) ? false : null;
+    }
     if (!scanner.kind().same(tokenComma) && !scanner.kind().same(tokenRBrace)) {
         failure(scanner, reports, "Colon", "Record");
         return null;
@@ -42,7 +59,9 @@ export function fieldName(scanner: mut<Scanner>, events: mut<Completions>, direc
         reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.raw(name)));
         return null;
     }
-    if (!reports.admitNodes(chargeExpression, 1, name)) {return null;}
+    if (!reports.admitNodes(chargeExpression, 1, name)) {
+        return null;
+    }
     events.text(valueNameRole, name, text);
     const data = fieldValue(new Children(events, first));
     events.close(data, name, first);

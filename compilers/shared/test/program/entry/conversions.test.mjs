@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/entry/conversions.tsonic.ts", { roots: ["src/index.ts"] }); });
+before(async () => {
+    api = await compileClient("test/program/entry/conversions.tsonic.ts", { roots: ["src/index.ts"] });
+});
 
 function compile(text) {
     const project = api.createProject(false);
@@ -13,20 +15,28 @@ function compile(text) {
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
-    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.start]), []);
+    assert.deepEqual(
+        [...result.diagnostics].map(row => [row.code, row.site.start]),
+        [],
+    );
     assert.ok(result.program, result.limit?.dimension ?? result.issue);
     return result.program;
 }
 
 test("an owned conversion includes only incoming alternatives", () => {
-    assert.deepEqual(api.conversions(compile("export function f(x: string): string | null { return x; }")),
-        ["string -> string | null [string] string present own"]);
-    assert.deepEqual(api.conversions(compile("export function f(): string | null { return null; }")),
-        ["null -> string | null [null] - nullable own"]);
-    assert.deepEqual(api.conversions(compile('export function f(): string | int32 { return "s"; }')),
-        ["string -> int32 | string [string] string present own"]);
-    assert.deepEqual(api.conversions(compile("export function f(x: string | null): string | int32 | null { return x; }")),
-        ["string | null -> int32 | string | null [null,string] string nullable own"]);
+    assert.deepEqual(api.conversions(compile("export function f(x: string): string | null { return x; }")), [
+        "string -> string | null [string] string present own",
+    ]);
+    assert.deepEqual(api.conversions(compile("export function f(): string | null { return null; }")), [
+        "null -> string | null [null] - nullable own",
+    ]);
+    assert.deepEqual(api.conversions(compile('export function f(): string | int32 { return "s"; }')), [
+        "string -> int32 | string [string] string present own",
+    ]);
+    assert.deepEqual(
+        api.conversions(compile("export function f(x: string | null): string | int32 | null { return x; }")),
+        ["string | null -> int32 | string | null [null,string] string nullable own"],
+    );
 });
 
 test("a narrowing before another conversion excludes the removed arm at both steps", () => {
@@ -58,7 +68,19 @@ export function f(x: string): string | null { return lift<string>(x); }`);
 test("the closed check refuses a changed answer even when the operation is unchanged", () => {
     const program = compile("export function f(x: string | null): string | int32 | null { return x; }");
     assert.equal(api.acceptsConversion(program, "valid"), true);
-    for (const change of ["missing", "absent", "payload", "access", "from", "to", "omitted", "extra", "swapped", "duplicate", "range"]) {
+    for (const change of [
+        "missing",
+        "absent",
+        "payload",
+        "access",
+        "from",
+        "to",
+        "omitted",
+        "extra",
+        "swapped",
+        "duplicate",
+        "range",
+    ]) {
         assert.equal(api.acceptsConversion(program, change), false, change);
     }
 });

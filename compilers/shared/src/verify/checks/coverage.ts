@@ -27,7 +27,9 @@ import { validDepartures } from "./departures.js";
 // A mark has one definition. A second visit may be a back edge in execution,
 // but there must be no such edge in the ownership tree of the written blocks.
 function claim(marks: mut<Uint32Vector>, position: uint32): boolean {
-    if (position >= marks.count() || marks.at(position) !== 0) {return false;}
+    if (position >= marks.count() || marks.at(position) !== 0) {
+        return false;
+    }
     marks.replace(position, 1);
     return true;
 }
@@ -50,8 +52,12 @@ class Visit implements ImplicitlyCopyable {
 // the loop, unlike its body and step, must see the mark as closed.
 function active(loops: Uint32Vector, op: Leave): boolean {
     const exit = op.exit;
-    if (is<BreakExit>(exit)) {return exit.loop.position < loops.count() && loops.at(exit.loop.position) === 1;}
-    if (is<ContinueExit>(exit)) {return exit.loop.position < loops.count() && loops.at(exit.loop.position) === 1;}
+    if (is<BreakExit>(exit)) {
+        return exit.loop.position < loops.count() && loops.at(exit.loop.position) === 1;
+    }
+    if (is<ContinueExit>(exit)) {
+        return exit.loop.position < loops.count() && loops.at(exit.loop.position) === 1;
+    }
     return true;
 }
 
@@ -69,41 +75,65 @@ function walk(rows: BodyRows, root: Block, closed: ClosedOperations | null): boo
     let seen = zeros(rows.operations.count());
     let loops = zeros(rows.loops.count());
     let scopes = zeros(rows.scopes.count());
-    if (!claim(scopes, rootScope().position)) {return false;}
+    if (!claim(scopes, rootScope().position)) {
+        return false;
+    }
     let stack = createList<Visit>();
     appendRow(stack, new Visit(root, 0, null, null));
     let reached: uint32 = 0;
     while (rowCount(stack) !== 0) {
         const visit = popRow(stack);
         const end = visit.leave;
-        if (end !== null) {loops.replace(end, 2);}
+        if (end !== null) {
+            loops.replace(end, 2);
+        }
         const left = visit.scope;
-        if (left !== null) {scopes.replace(left, 2);}
+        if (left !== null) {
+            scopes.replace(left, 2);
+        }
         const block = visit.block;
-        if (visit.next === block.count) {continue;}
+        if (visit.next === block.count) {
+            continue;
+        }
         const id = rows.operation(block, visit.next);
-        if (!claim(seen, id.position)) {return false;}
+        if (!claim(seen, id.position)) {
+            return false;
+        }
         reached += 1;
         const op = rows.operations.at(id).operation;
-        if (!operands.valid(rows, id.position, scopes)) {return false;}
-        if (closed !== null && !closed.matches(id)) {return false;}
+        if (!operands.valid(rows, id.position, scopes)) {
+            return false;
+        }
+        if (closed !== null && !closed.matches(id)) {
+            return false;
+        }
         const scope = is<Scope>(op) ? op.mark.position : null;
-        if (scope !== null && !claim(scopes, scope)) {return false;}
-        if (is<Leave>(op) && !active(loops, op)) {return false;}
+        if (scope !== null && !claim(scopes, scope)) {
+            return false;
+        }
+        if (is<Leave>(op) && !active(loops, op)) {
+            return false;
+        }
         let close: uint32 | null = null;
         if (is<Loop>(op)) {
-            if (!claim(loops, op.mark.position)) {return false;}
+            if (!claim(loops, op.mark.position)) {
+                return false;
+            }
             close = op.mark.position;
         }
         appendRow(stack, new Visit(block, visit.next + 1, close, scope));
         const children = blocksOf(op);
-        for (let i = rowCount(children); i > 0; i -= 1) {appendRow(stack, new Visit(rowAt(children, i - 1), 0, null, null));}
+        for (let i = rowCount(children); i > 0; i -= 1) {
+            appendRow(stack, new Visit(rowAt(children, i - 1), 0, null, null));
+        }
     }
     return reached === rows.operations.count();
 }
 
 function claimAt(marks: mut<Uint32Vector>, id: SlotId, stamp: uint32): boolean {
-    if (id.position >= marks.count() || marks.at(id.position) === stamp) {return false;}
+    if (id.position >= marks.count() || marks.at(id.position) === stamp) {
+        return false;
+    }
     marks.replace(id.position, stamp);
     return true;
 }
@@ -123,10 +153,14 @@ class Operands implements InputSink {
         this.outside = false;
     }
 
-    input(this: mut<Operands>, value: SlotInput): void { appendRow(this.inputs, value); }
+    input(this: mut<Operands>, value: SlotInput): void {
+        appendRow(this.inputs, value);
+    }
     constant(this: mut<Operands>, id: ConstantId, _take: boolean): void {
         const end = this.values;
-        if (end !== null && id.position >= end) {this.outside = true;}
+        if (end !== null && id.position >= end) {
+            this.outside = true;
+        }
     }
     path(this: mut<Operands>, _id: PlaceId): void {}
     global(this: mut<Operands>, _id: ModuleConstantId): void {}
@@ -134,34 +168,60 @@ class Operands implements InputSink {
     valid(this: mut<Operands>, rows: BodyRows, i: uint32, scopes: Uint32Vector | null): boolean {
         const op = rows.operations.at(new Id<OperationRow>(i)).operation;
         const result = resultOf(op);
-        if (result !== null && !inScope(rows, scopes, result)) {return false;}
+        if (result !== null && !inScope(rows, scopes, result)) {
+            return false;
+        }
         if (is<Write>(op)) {
             const root = rows.places.at(op.place).root;
-            if (is<Id<Slot>>(root) && !inScope(rows, scopes, root)) {return false;}
+            if (is<Id<Slot>>(root) && !inScope(rows, scopes, root)) {
+                return false;
+            }
         }
-        if (is<Quoted>(op)) {return false;}
-        if (is<Split>(op) && (!isTemporary(rows.slots.at(op.first)) || !isTemporary(rows.slots.at(op.second)))) {return false;}
+        if (is<Quoted>(op)) {
+            return false;
+        }
+        if (is<Split>(op) && (!isTemporary(rows.slots.at(op.first)) || !isTemporary(rows.slots.at(op.second)))) {
+            return false;
+        }
         if (is<Borrow>(op)) {
-            if (!op.access.same(rows.slots.at(op.result).content)) {return false;}
+            if (!op.access.same(rows.slots.at(op.result).content)) {
+                return false;
+            }
             const loan = behind(rows, op.place);
-            if (loan !== null && op.access.mutable() && !rows.slots.at(loan).content.mutable()) {return false;}
+            if (loan !== null && op.access.mutable() && !rows.slots.at(loan).content.mutable()) {
+                return false;
+            }
         }
-        while (rowCount(this.inputs) !== 0) {popRow(this.inputs);}
+        while (rowCount(this.inputs) !== 0) {
+            popRow(this.inputs);
+        }
         visitInputs(this, rows, op);
-        if (this.outside) {return false;}
+        if (this.outside) {
+            return false;
+        }
         for (let j: uint32 = 0; j < rowCount(this.inputs); j += 1) {
             const input = rowAt(this.inputs, j);
-            if (!inScope(rows, scopes, input.slot)) {return false;}
-            if (!input.taken) {continue;}
+            if (!inScope(rows, scopes, input.slot)) {
+                return false;
+            }
+            if (!input.taken) {
+                continue;
+            }
             const slot = rows.slots.at(input.slot);
             const role = slot.role;
-            if (is<Advance>(op) ? !is<SlotUse>(role) || !role.same(loopSlot) : !isTemporary(slot)) {return false;}
-            if (!claimAt(this.marks, input.slot, i + 1)) {return false;}
+            if (is<Advance>(op) ? !is<SlotUse>(role) || !role.same(loopSlot) : !isTemporary(slot)) {
+                return false;
+            }
+            if (!claimAt(this.marks, input.slot, i + 1)) {
+                return false;
+            }
         }
         if (is<Parts>(op)) {
             const parts = partSlots(rows, op);
             for (let j: uint32 = 0; j < parts.count(); j += 1) {
-                if (!inScope(rows, scopes, parts.at(j)) || !claimAt(this.marks, parts.at(j), i + 1)) {return false;}
+                if (!inScope(rows, scopes, parts.at(j)) || !claimAt(this.marks, parts.at(j), i + 1)) {
+                    return false;
+                }
             }
         }
         return true;
@@ -174,16 +234,26 @@ function inScope(rows: BodyRows, scopes: Uint32Vector | null, id: SlotId): boole
 
 export function validOperands(rows: BodyRows): boolean {
     let operands = new Operands(rows.slots.count(), null);
-    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {if (!operands.valid(rows, i, null)) {return false;}}
+    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+        if (!operands.valid(rows, i, null)) {
+            return false;
+        }
+    }
     return true;
 }
 
 export function validateBody(checked: Verified, closed: ClosedOperations | null): boolean {
     const facts: borrow<Facts> = checked.facts;
     const n = checked.body.rows.operations.count();
-    if (facts.operations.count() !== n || facts.conversion.count() !== n || facts.prefix.count() !== n) {return false;}
-    if (facts.actionUses.count() !== facts.actions.count()) {return false;}
-    if (!walk(checked.body.rows, checked.body.root, closed)) {return false;}
+    if (facts.operations.count() !== n || facts.conversion.count() !== n || facts.prefix.count() !== n) {
+        return false;
+    }
+    if (facts.actionUses.count() !== facts.actions.count()) {
+        return false;
+    }
+    if (!walk(checked.body.rows, checked.body.root, closed)) {
+        return false;
+    }
     return validDepartures(checked) && validEvidence(checked);
 }
 
@@ -191,8 +261,12 @@ export function validateBody(checked: Verified, closed: ClosedOperations | null)
 // both the reachability of each claimed exclusion and the owner's live arm.
 export function validateDuties(code: Verified, duties: ReplayDuties, closed: ConditionFacts, narrow: boolean): boolean {
     const exclusions = hasExclusions(code);
-    if (!narrow && !exclusions) {return duties.replay(null, null);}
+    if (!narrow && !exclusions) {
+        return duties.replay(null, null);
+    }
     const conditions = checkedConditions(code, closed);
-    if (exclusions && !validExclusions(code, conditions)) {return false;}
+    if (exclusions && !validExclusions(code, conditions)) {
+        return false;
+    }
     return duties.replay(narrow ? closed : null, narrow ? conditions : null);
 }

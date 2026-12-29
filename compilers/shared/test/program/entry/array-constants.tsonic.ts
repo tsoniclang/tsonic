@@ -1,8 +1,15 @@
 import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
-import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, FilledConstant, ScalarConstant,
-    TextConstant } from "../../../src/core/storage/constant.js";
+import {
+    AbsentConstant,
+    AggregateConstant,
+    ChangedElement,
+    type Constant,
+    FilledConstant,
+    ScalarConstant,
+    TextConstant,
+} from "../../../src/core/storage/constant.js";
 import { domainFloat64, domainUInt32 } from "../../../src/names/declarations/standard.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -40,28 +47,51 @@ export function filled(change: string): boolean {
     let edits = new IdList<ChangedElement>();
     const yes = rows.constants.add(new ScalarConstant(flag, Scalar.logical(true)));
     let value = yes;
-    if (change === "text") {value = rows.constants.add(new TextConstant("a"));}
-    if (change === "zero") {value = rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));}
-    if (change === "wrong domain") {value = rows.constants.add(new ScalarConstant(flag, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, 1))));}
+    if (change === "text") {
+        value = rows.constants.add(new TextConstant("a"));
+    }
+    if (change === "zero") {
+        value = rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
+    }
+    if (change === "wrong domain") {
+        value = rows.constants.add(new ScalarConstant(flag, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, 1))));
+    }
     if (change === "negative zero") {
         element = number;
-        value = rows.constants.add(new ScalarConstant(number, Scalar.number(domainFloat64, new NumericBits(0, 0, 0x8000_0000, 0))));
+        value = rows.constants.add(
+            new ScalarConstant(number, Scalar.number(domainFloat64, new NumericBits(0, 0, 0x8000_0000, 0))),
+        );
     }
     if (change === "present false" || change === "absent") {
         element = maybe;
-        const arm = change === "absent" ? rows.constants.add(new AbsentConstant(absent))
-            : rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
+        const arm =
+            change === "absent"
+                ? rows.constants.add(new AbsentConstant(absent))
+                : rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
         value = rows.constants.add(new AggregateConstant(maybe, rows.pool.single(arm)));
     }
-    if (change === "no zero") {element = types.primitive(kindString);}
+    if (change === "no zero") {
+        element = types.primitive(kindString);
+    }
     const type = array(types, element, change === "huge" ? 0xffff_ffff : 4);
     if (change !== "no zero" && change !== "all zero") {
-        const position: uint32 = change === "past end" ? 4 : change === "huge" ? 0xffff_fffe : change === "half" ? 0 : 3;
+        const position: uint32 =
+            change === "past end" ? 4 : change === "huge" ? 0xffff_fffe : change === "half" ? 0 : 3;
         edits.append(rows.changes.add(new ChangedElement(position, value)));
     }
-    if (change === "half") {edits.append(rows.changes.add(new ChangedElement(2, yes)));}
+    if (change === "half") {
+        edits.append(rows.changes.add(new ChangedElement(2, yes)));
+    }
     rows.constants.add(new FilledConstant(change === "scalar" ? flag : type, rows.pool.run(edits)));
-    return validateProgram(new Program(move(types), move(rows), new Table<Node, Site>(), createList<Lines>(), new EntryPoints(null, noDriver)));
+    return validateProgram(
+        new Program(
+            move(types),
+            move(rows),
+            new Table<Node, Site>(),
+            createList<Lines>(),
+            new EntryPoints(null, noDriver),
+        ),
+    );
 }
 
 export function dense(length: uint32, count: uint32, written: uint32, text: boolean): boolean {
@@ -70,9 +100,21 @@ export function dense(length: uint32, count: uint32, written: uint32, text: bool
     const flag = types.primitive(kindBoolean);
     const type = array(types, flag, length);
     let parts = new IdList<Constant>();
-    const yes = text ? rows.constants.add(new TextConstant("a")) : rows.constants.add(new ScalarConstant(flag, Scalar.logical(true)));
+    const yes = text
+        ? rows.constants.add(new TextConstant("a"))
+        : rows.constants.add(new ScalarConstant(flag, Scalar.logical(true)));
     const no = rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
-    for (let i: uint32 = 0; i < count; i += 1) {parts.append(i < written ? yes : no);}
+    for (let i: uint32 = 0; i < count; i += 1) {
+        parts.append(i < written ? yes : no);
+    }
     rows.constants.add(new AggregateConstant(type, rows.pool.run(parts)));
-    return validateProgram(new Program(move(types), move(rows), new Table<Node, Site>(), createList<Lines>(), new EntryPoints(null, noDriver)));
+    return validateProgram(
+        new Program(
+            move(types),
+            move(rows),
+            new Table<Node, Site>(),
+            createList<Lines>(),
+            new EntryPoints(null, noDriver),
+        ),
+    );
 }

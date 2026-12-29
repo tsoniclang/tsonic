@@ -52,19 +52,27 @@ function lent(rows: BodyRows, slot: SlotId): Origin | null {
 
 function called(result: mut<List<Loan>>, program: Program, caller: string, rows: BodyRows, call: Call): void {
     const target = call.target;
-    if (!is<Id<InstanceKey>>(target)) {return;}
+    if (!is<Id<InstanceKey>>(target)) {
+        return;
+    }
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
         const input: Taken = rows.taken.at(rows.pool.at(call.inputs, position));
-        if (!is<Id<Slot>>(input)) {continue;}
+        if (!is<Id<Slot>>(input)) {
+            continue;
+        }
         const origin = lent(rows, input);
-        if (origin !== null) {appendRow(result, new Loan(program, caller, program.rows.instances.at(target).name, origin));}
+        if (origin !== null) {
+            appendRow(result, new Loan(program, caller, program.rows.instances.at(target).name, origin));
+        }
     }
 }
 
 function bodyOf(result: mut<List<Loan>>, program: Program, caller: string, rows: BodyRows): void {
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (is<Call>(operation)) {called(result, program, caller, rows, operation);}
+        if (is<Call>(operation)) {
+            called(result, program, caller, rows, operation);
+        }
     }
 }
 

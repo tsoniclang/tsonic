@@ -7,7 +7,9 @@ export { EventLoopUtilization } from "./perf_hooks/records";
 
 type HistogramHandle = { value: NativeDelay };
 
-export function eventLoopUtilization(): EventLoopUtilization { return usage(0.0, 0.0); }
+export function eventLoopUtilization(): EventLoopUtilization {
+    return usage(0.0, 0.0);
+}
 
 export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
     return usage(previous.active, previous.idle);
@@ -23,17 +25,34 @@ export class IntervalHistogram {
 
     @drop
     private release(this: mut<IntervalHistogram>): void {
-        try { this.handle.disable(); }
-        catch (error) { uncaught(move(error)); }
+        try {
+            this.handle.disable();
+        } catch (error) {
+            uncaught(move(error));
+        }
     }
 
-    enable(): boolean { return this.handle.enable(); }
-    disable(): boolean { return this.handle.disable(); }
-    reset(): void { this.handle.reset(); }
-    min(): float64 { return this.handle.min(); }
-    max(): float64 { return this.handle.max(); }
-    mean(): float64 { return this.handle.mean(); }
-    stddev(): float64 { return this.handle.stddev(); }
+    enable(): boolean {
+        return this.handle.enable();
+    }
+    disable(): boolean {
+        return this.handle.disable();
+    }
+    reset(): void {
+        this.handle.reset();
+    }
+    min(): float64 {
+        return this.handle.min();
+    }
+    max(): float64 {
+        return this.handle.max();
+    }
+    mean(): float64 {
+        return this.handle.mean();
+    }
+    stddev(): float64 {
+        return this.handle.stddev();
+    }
 
     percentile(percentile: float64): float64 {
         if (!(percentile > 0.0 && percentile <= 100.0)) {
@@ -48,7 +67,9 @@ export function monitorEventLoopDelay(): IntervalHistogram {
 }
 
 export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram {
-    if (resolution === 0) {throw new Error("ERR_OUT_OF_RANGE: The resolution must be greater than zero");}
+    if (resolution === 0) {
+        throw new Error("ERR_OUT_OF_RANGE: The resolution must be greater than zero");
+    }
     const handle: HistogramHandle = { value: new NativeDelay(resolution) };
     return new IntervalHistogram(move(handle));
 }

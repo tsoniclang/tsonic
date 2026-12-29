@@ -30,7 +30,9 @@ export class Part implements ImplicitlyCopyable {
 export class RestPart implements ImplicitlyCopyable {
     readonly target: Child;
 
-    constructor(target: Child) { this.target = target; }
+    constructor(target: Child) {
+        this.target = target;
+    }
 }
 
 // A position without a name.
@@ -40,7 +42,9 @@ export class GapPart implements ImplicitlyCopyable {}
 export class PartName implements ImplicitlyCopyable {
     readonly name: Child;
 
-    constructor(name: Child) { this.name = name; }
+    constructor(name: Child) {
+        this.name = name;
+    }
 }
 
 export type Destructured = Parts | Part | RestPart | GapPart | PartName;

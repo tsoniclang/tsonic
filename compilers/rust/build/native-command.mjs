@@ -38,20 +38,29 @@ async function stagePackage(scope, libs, directory, name, prefix, version) {
     const source = join(libs, directory);
     const pkg = await manifestOf(source);
     const config = JSON.parse(await readFile(join(source, "tsonic.json"), "utf8"));
-    if (pkg.name !== "@tsonic/" + name || pkg.version !== version || config.name !== prefix || !config.targets.includes("rust")) {
+    if (
+        pkg.name !== "@tsonic/" + name ||
+        pkg.version !== version ||
+        config.name !== prefix ||
+        !config.targets.includes("rust")
+    ) {
         throw Error("Incompatible Rust package " + source);
     }
     const target = join(scope, name);
     await mkdir(target);
     for (const item of ["package.json", ...pkg.files]) {
-        if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(item)) {throw Error("Expected a package entry in " + source);}
+        if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(item)) {
+            throw Error("Expected a package entry in " + source);
+        }
         await cp(join(source, item), join(target, item), { recursive: true });
     }
     return pkg.name;
 }
 
 export async function installProvider(destination, runtime, libs) {
-    const { stageBackend } = await import(new URL("../../../tools/release/src/release.mjs", import.meta.resolve("@tsonic/host/build")));
+    const { stageBackend } = await import(
+        new URL("../../../tools/release/src/release.mjs", import.meta.resolve("@tsonic/host/build"))
+    );
     const scope = join(destination, "node_modules/@tsonic");
     const { version } = await manifestOf(root);
     await readFile(join(runtime, "pattern_reader.rs"));
@@ -75,9 +84,15 @@ export async function installProvider(destination, runtime, libs) {
 async function install(destination, runtime, libs) {
     const dependencies = await installProvider(destination, runtime, libs);
     const { version } = await manifestOf(root);
-    await writeFile(join(destination, "package.json"), JSON.stringify({ name: "tsonic-rust", version, private: true, dependencies }));
+    await writeFile(
+        join(destination, "package.json"),
+        JSON.stringify({ name: "tsonic-rust", version, private: true, dependencies }),
+    );
     await writeFile(join(destination, "Cargo.toml"), manifest(version));
-    await writeFile(join(destination, "tsonic.json"), JSON.stringify({ main: "src/backend/command/main.ts", autoImport: ["lang:all"], targets: ["rust"] }));
+    await writeFile(
+        join(destination, "tsonic.json"),
+        JSON.stringify({ main: "src/backend/command/main.ts", autoImport: ["lang:all"], targets: ["rust"] }),
+    );
 }
 
 export async function nativeCommand(destination, runtime, libs) {
@@ -87,8 +102,12 @@ export async function nativeCommand(destination, runtime, libs) {
         const out = join(destination, "src", file);
         await mkdir(dirname(out), { recursive: true });
         await writeFile(out, text);
-        if (native === null) {continue;}
-        if (file !== "backend/libraries/tool.ts") {throw Error("Missing Rust implementation of " + file);}
+        if (native === null) {
+            continue;
+        }
+        if (file !== "backend/libraries/tool.ts") {
+            throw Error("Missing Rust implementation of " + file);
+        }
         for (const name of ["workspace.rs", "tool.rs"]) {
             await cp(join(root, "reader", name), join(dirname(out), name));
         }
@@ -96,6 +115,8 @@ export async function nativeCommand(destination, runtime, libs) {
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 5) {throw Error("Usage: node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS");}
+    if (process.argv.length !== 5) {
+        throw Error("Usage: node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS");
+    }
     await nativeCommand(...process.argv.slice(2).map(path => resolve(path)));
 }

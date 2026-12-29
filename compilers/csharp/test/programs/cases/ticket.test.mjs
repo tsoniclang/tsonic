@@ -64,13 +64,19 @@ function execute(program, input) {
     options.identity = "case";
     options.internalOnly = true;
     api.selectEntry(options, 0);
-    for (const id of api.externalIds(program)) {api.supplySerialSource(program, options, id, "TicketSource", id);}
+    for (const id of api.externalIds(program)) {
+        api.supplySerialSource(program, options, id, "TicketSource", id);
+    }
     const { project, diagnostic } = api.emitCSharp(program, options);
     assert.equal(diagnostic, null);
     const cwd = mkdtempSync(join(tmpdir(), "csharp-ticket-"));
     application(cwd);
-    for (const {path, text} of project.files) {writeFileSync(join(cwd, basename(path)), text);}
-    for (const path of project.runtime) {copyFileSync(join("runtime", path), join(cwd, basename(path)));}
+    for (const { path, text } of project.files) {
+        writeFileSync(join(cwd, basename(path)), text);
+    }
+    for (const path of project.runtime) {
+        copyFileSync(join("runtime", path), join(cwd, basename(path)));
+    }
     writeFileSync(join(cwd, "TicketSource.cs"), provider(input));
     const run = args => execFileSync("dotnet", args, { cwd, encoding: "utf8", timeout: 60000 });
     run(["build", "Example.csproj", "--nologo", "-m:1", "--disable-build-servers", "-clp:ErrorsOnly"]);
@@ -79,31 +85,37 @@ function execute(program, input) {
 
 test("binding tick precedes public Ticket layout and gives the remedy at the first use", () => {
     const program = api.ticketProgram();
-    for (const internalOnly of [false, true]) {for (const count of [0, 1, 2]) {
-        const options = api.createOptions();
-        options.internalOnly = internalOnly;
-        api.selectEntry(options, 0);
-        for (const id of api.externalIds(program)) {
-            for (let i = 0; i < (id === "tick" ? count : 1); ++i)
-                {api.supplySerialSource(program, options, id, "TicketSource" + i, id);}
+    for (const internalOnly of [false, true]) {
+        for (const count of [0, 1, 2]) {
+            const options = api.createOptions();
+            options.internalOnly = internalOnly;
+            api.selectEntry(options, 0);
+            for (const id of api.externalIds(program)) {
+                for (let i = 0; i < (id === "tick" ? count : 1); ++i) {
+                    api.supplySerialSource(program, options, id, "TicketSource" + i, id);
+                }
+            }
+            const { project, diagnostic } = api.emitCSharp(program, options);
+            if (count !== 1) {
+                assert.equal(project, null);
+                assert.equal(diagnostic.code, "CSHARP_LINK");
+                assert.deepEqual(diagnostic.site, { instance: "ticket", source: "run", start: 400 });
+                assert.match(
+                    diagnostic.message,
+                    count === 0
+                        ? /No supplier for tick\. Add a matching supplier\./
+                        : /Multiple suppliers for tick\. Remove duplicate suppliers\./,
+                );
+            } else if (internalOnly) {
+                assert.equal(diagnostic, null);
+                assert.ok(project);
+            } else {
+                assert.equal(project, null);
+                assert.equal(diagnostic.code, "CSHARP_EXPORT");
+                assert.match(diagnostic.message, /parameter ticket \(Ticket\)/);
+            }
         }
-        const {project, diagnostic} = api.emitCSharp(program, options);
-        if (count !== 1) {
-            assert.equal(project, null);
-            assert.equal(diagnostic.code, "CSHARP_LINK");
-            assert.deepEqual(diagnostic.site, {instance: "ticket", source: "run", start: 400});
-            assert.match(diagnostic.message, count === 0
-                ? /No supplier for tick\. Add a matching supplier\./
-                : /Multiple suppliers for tick\. Remove duplicate suppliers\./);
-        } else if (internalOnly) {
-            assert.equal(diagnostic, null);
-            assert.ok(project);
-        } else {
-            assert.equal(project, null);
-            assert.equal(diagnostic.code, "CSHARP_EXPORT");
-            assert.match(diagnostic.message, /parameter ticket \(Ticket\)/);
-        }
-    }}
+    }
 });
 
 test("checked Ticket keeps the pending route through finally and ends the owner once", () => {

@@ -57,53 +57,102 @@ export class Growth {
         this.spreads = new Uint32Vector(allOperations);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
-            if (is<ArrayBuild>(op) && op.elements.count === 0) {this.single(source, id, op);}
+            if (is<ArrayBuild>(op) && op.elements.count === 0) {
+                this.single(source, id, op);
+            }
         }
-        if (code.prefixRowCount() === 0) {return;}
+        if (code.prefixRowCount() === 0) {
+            return;
+        }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            if (is<Write>(code.body.row(id).operation)) {this.index(source, id);}
+            if (is<Write>(code.body.row(id).operation)) {
+                this.index(source, id);
+            }
         }
     }
 
     private single(this: mut<Growth>, source: Source, id: OperationId, build: ArrayBuild): void {
         const shape = source.layout.shapes.at(build.type);
-        if (!is<ListShape>(shape) || shape.packed || !same(source.layout, shape.element)
-            || source.layout.releasing.has(shape.element) || source.layout.outside.gives(build.type)) {return;}
+        if (
+            !is<ListShape>(shape) ||
+            shape.packed ||
+            !same(source.layout, shape.element) ||
+            source.layout.releasing.has(shape.element) ||
+            source.layout.outside.gives(build.type)
+        ) {
+            return;
+        }
         const code: borrow<Verified> = source.code;
         const read = directNext(code, id);
-        if (read === null || !is<Borrow>(code.body.row(read).operation)) {return;}
+        if (read === null || !is<Borrow>(code.body.row(read).operation)) {
+            return;
+        }
         const at = directNext(code, read);
-        if (at === null) {return;}
+        if (at === null) {
+            return;
+        }
         const part = code.body.row(at).operation;
-        if (!is<Call>(part) || part.inputs.count !== 1) {return;}
+        if (!is<Call>(part) || part.inputs.count !== 1) {
+            return;
+        }
         const target = part.target;
         const result = part.result;
-        if (!is<MachineTarget>(target) || !is<SliceAction>(target.operation) || !is<Part>(target.operation.action) || !target.type.same(build.type) || result === null) {return;}
+        if (
+            !is<MachineTarget>(target) ||
+            !is<SliceAction>(target.operation) ||
+            !is<Part>(target.operation.action) ||
+            !target.type.same(build.type) ||
+            result === null
+        ) {
+            return;
+        }
         const dest = directNext(code, at);
-        if (dest === null) {return;}
+        if (dest === null) {
+            return;
+        }
         const loan = code.body.row(dest).operation;
-        if (!is<Borrow>(loan)) {return;}
+        if (!is<Borrow>(loan)) {
+            return;
+        }
         const owner = wholeSlot(code.body, loan.place);
-        if (owner === null || !owner.same(build.result)) {return;}
+        if (owner === null || !owner.same(build.result)) {
+            return;
+        }
         const insert = directNext(code, dest);
-        if (insert === null) {return;}
+        if (insert === null) {
+            return;
+        }
         const append = code.body.row(insert).operation;
-        if (!is<Call>(append) || append.inputs.count !== 3) {return;}
+        if (!is<Call>(append) || append.inputs.count !== 3) {
+            return;
+        }
         const call = append.target;
-        if (!is<MachineTarget>(call) || !is<ListAction>(call.operation) || !is<Append>(call.operation.action)) {return;}
+        if (!is<MachineTarget>(call) || !is<ListAction>(call.operation) || !is<Append>(call.operation.action)) {
+            return;
+        }
         const into = code.body.taken(code.body.at(append.inputs, 0));
         const items = code.body.taken(code.body.at(append.inputs, 2));
-        if (!is<Id<Slot>>(into) || !into.same(loan.result) || !is<Id<Slot>>(items) || !items.same(result)) {return;}
+        if (!is<Id<Slot>>(into) || !into.same(loan.result) || !is<Id<Slot>>(items) || !items.same(result)) {
+            return;
+        }
         const next = directNext(code, insert);
-        if (next === null) {return;}
+        if (next === null) {
+            return;
+        }
         const write = code.body.row(next).operation;
-        if (!is<Write>(write)) {return;}
+        if (!is<Write>(write)) {
+            return;
+        }
         const prefix = code.prefix(next);
         for (let i: uint32 = 0; i < prefix.count; i += 1) {
-            if (code.prefixRow(code.at(prefix, i)).canGive) {return;}
+            if (code.prefixRow(code.at(prefix, i)).canGive) {
+                return;
+            }
         }
         const value = write.value;
-        if (!is<Id<Slot>>(value) || !value.same(build.result)) {return;}
+        if (!is<Id<Slot>>(value) || !value.same(build.result)) {
+            return;
+        }
         this.spreads.extend(insert.position + 1);
         this.spreads.replace(id.position, 1);
         this.spreads.replace(at.position, build.result.position + 2);
@@ -133,24 +182,41 @@ export class Growth {
             const row = code.prefixRow(code.at(rows, i));
             if (choice === null && row.sources.count !== 0) {
                 const first = code.source(code.at(row.sources, 0));
-                if (is<Arm>(first)) {choice = first.choice;}
+                if (is<Arm>(first)) {
+                    choice = first.choice;
+                }
             }
-            if (!row.canGive) {continue;}
+            if (!row.canGive) {
+                continue;
+            }
             const operation = code.body.row(row.step).operation;
-            if (!is<Call>(operation)) {continue;} // Native strings already share the prefix.
+            if (!is<Call>(operation)) {
+                continue;
+            } // Native strings already share the prefix.
             const target = operation.target;
-            if (!is<MachineTarget>(target)) {throw new Error("Expected a prefix append");}
+            if (!is<MachineTarget>(target)) {
+                throw new Error("Expected a prefix append");
+            }
             const shape = source.layout.shapes.at(target.type);
-            if (!is<ListShape>(shape)) {throw new Error("Expected a list prefix");}
-            if (shape.packed) {bytes = target.type;}
-            else {items = target.type;}
+            if (!is<ListShape>(shape)) {
+                throw new Error("Expected a list prefix");
+            }
+            if (shape.packed) {
+                bytes = target.type;
+            } else {
+                items = target.type;
+            }
             const allOperations = code.body.operationCount();
             this.group.extend(allOperations);
             this.group.replace(row.step.position, group);
         }
-        if (items === null && bytes === null) {return;}
+        if (items === null && bytes === null) {
+            return;
+        }
         this.group.replace(write.position, group);
-        if (choice !== null) {this.group.replace(choice.position, group);}
+        if (choice !== null) {
+            this.group.replace(choice.position, group);
+        }
         appendRow(this.changes, new Change(items, bytes));
         this.flags.append(0);
     }
@@ -159,11 +225,15 @@ export class Growth {
         return this.group.count() === 0 ? 0 : this.group.at(id.position);
     }
 
-    gives(id: OperationId): boolean { return this.at(id) !== 0; }
+    gives(id: OperationId): boolean {
+        return this.at(id) !== 0;
+    }
 
     choose(this: mut<Growth>, frame: mut<Frame>, id: OperationId): void {
         const group = this.at(id);
-        if (group === 0) {return;}
+        if (group === 0) {
+            return;
+        }
         const zero = integer(frame.link.tree, 0);
         const flag = variable(frame, null, zero);
         this.flags.replace(group - 1, flag.position + 1);
@@ -199,7 +269,9 @@ export class Growth {
         const items = change.items;
         const bytes = change.bytes;
         const first = items ?? bytes;
-        if (first === null) {throw new Error("Expected a supplying list");}
+        if (first === null) {
+            throw new Error("Expected a supplying list");
+        }
         frame.enter();
         if (flag === null) {
             grow(frame, source, first, list, suffix);
@@ -236,7 +308,9 @@ function grow(frame: mut<Frame>, source: Source, type: TypeId, list: ExpressionI
     let inputs = whole.behind(frame, list);
     const shape = source.layout.shapes.at(type);
     const bytes = is<ListShape>(shape) && shape.packed;
-    if (!bytes) {inputs.append(nothing(frame.link.tree));}
+    if (!bytes) {
+        inputs.append(nothing(frame.link.tree));
+    }
     const value = frame.link.invoke(bytes ? runtimeAppendBytes : runtimeAppendAll, inputs);
     frame.statement(new Evaluate(value));
 }

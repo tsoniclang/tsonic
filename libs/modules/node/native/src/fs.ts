@@ -2,12 +2,33 @@ import { isEmpty } from "common:text";
 import { Sequence } from "lang:sequences";
 import { fileTimes } from "common:fs/times";
 import {
-    statNumbers, readBytes, writeBytes, copyContents, readLink, removeFile, accessPath,
-    changeMode, changeOwner, changeTimes, removeFolder, truncateFile, fileSystemNumbers
+    statNumbers,
+    readBytes,
+    writeBytes,
+    copyContents,
+    readLink,
+    removeFile,
+    accessPath,
+    changeMode,
+    changeOwner,
+    changeTimes,
+    removeFolder,
+    truncateFile,
+    fileSystemNumbers,
 } from "common:fs/files";
 import {
-    statOptional, pathExists, writeText, makeFolder, makeTemporary, listFolder, makeLink, removeEntry,
-    makeHardLink, directoryPage, readText, renameEntry
+    statOptional,
+    pathExists,
+    writeText,
+    makeFolder,
+    makeTemporary,
+    listFolder,
+    makeLink,
+    removeEntry,
+    makeHardLink,
+    directoryPage,
+    readText,
+    renameEntry,
 } from "common:fs/operations";
 import { fullPath } from "common:fs/paths";
 import { cpNative } from "common:fs/tree";
@@ -16,8 +37,14 @@ import { Walk } from "./fs/walk";
 import { FileHandleHandle } from "common:fs/handle";
 import { dirent, fileEncoding, toStats, validateLength, validatePosition } from "./fs/from-native";
 import {
-    CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions,
-    RmOptions, StatOptions
+    CopyOptions,
+    GlobOptions,
+    MakeDirectoryOptions,
+    OpenOptions,
+    ReadDirectoryEntriesOptions,
+    ReadDirectoryOptions,
+    RmOptions,
+    StatOptions,
 } from "./fs/options";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
@@ -25,8 +52,17 @@ export { FSWatcher, watch } from "./fs/watcher";
 export { createReadStream, createWriteStream } from "./fs/streams";
 export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export {
-    CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions,
-    ReadDirectoryOptions, RmOptions, StatOptions, StreamOptions, WatchOptions, WriteStreamOptions
+    CopyOptions,
+    GlobOptions,
+    MakeDirectoryOptions,
+    OpenOptions,
+    ReadDirectoryEntriesOptions,
+    ReadDirectoryOptions,
+    RmOptions,
+    StatOptions,
+    StreamOptions,
+    WatchOptions,
+    WriteStreamOptions,
 } from "./fs/options";
 
 export class constants {
@@ -37,28 +73,42 @@ export class constants {
     static readonly X_OK: uint32 = 1;
 }
 
-export function accessSync(path: string): void { accessPath(path, 0); }
+export function accessSync(path: string): void {
+    accessPath(path, 0);
+}
 
-export function accessSync(path: string, mode: uint32): void { accessPath(path, mode); }
+export function accessSync(path: string, mode: uint32): void {
+    accessPath(path, mode);
+}
 
 export function chmodSync(path: string, mode: uint32): void {
     changeMode(path, mode);
 }
 
-export function chownSync(path: string, uid: int32, gid: int32): void { changeOwner(path, uid, gid, true); }
+export function chownSync(path: string, uid: int32, gid: int32): void {
+    changeOwner(path, uid, gid, true);
+}
 
-export function lchownSync(path: string, uid: int32, gid: int32): void { changeOwner(path, uid, gid, false); }
+export function lchownSync(path: string, uid: int32, gid: int32): void {
+    changeOwner(path, uid, gid, false);
+}
 
-export function linkSync(existing: string, path: string): void { makeHardLink(existing, path); }
+export function linkSync(existing: string, path: string): void {
+    makeHardLink(existing, path);
+}
 
-export function readlinkSync(path: string): string { return readLink(path); }
+export function readlinkSync(path: string): string {
+    return readLink(path);
+}
 
 export function truncateSync(path: string, length: int64): void {
     validateLength(length);
     truncateFile(path, length);
 }
 
-export function rmdirSync(path: string): void { removeFolder(path); }
+export function rmdirSync(path: string): void {
+    removeFolder(path);
+}
 
 export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
     changeTimes(path, fileTimes(atimeSeconds, mtimeSeconds), true);
@@ -73,57 +123,93 @@ export function statfsSync(path: string): StatFs {
     return new StatFs(found[0], found[1], found[2], found[3], found[4], found[5], found[6]);
 }
 
-export function appendFileSync(path: string, data: string): void { writeText(path, data, true); }
+export function appendFileSync(path: string, data: string): void {
+    writeText(path, data, true);
+}
 
-export function appendFileSync(path: string, data: Slice<uint8>): void { writeBytes(path, data, true); }
+export function appendFileSync(path: string, data: Slice<uint8>): void {
+    writeBytes(path, data, true);
+}
 
-export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
+export function cpSync(from: string, to: string): void {
+    cpSync(from, to, new CopyOptions());
+}
 
 export function cpSync(from: string, to: string, options: CopyOptions): void {
     cpNative(from, to, copyPolicy(options));
 }
 
-export function copyFileSync(from: string, to: string): void { copyContents(from, to); }
+export function copyFileSync(from: string, to: string): void {
+    copyContents(from, to);
+}
 
-export function existsSync(path: string): boolean { return pathExists(path); }
+export function existsSync(path: string): boolean {
+    return pathExists(path);
+}
 
-export function lstatSync(path: string): Stats { return toStats(statNumbers(path, false)); }
+export function lstatSync(path: string): Stats {
+    return toStats(statNumbers(path, false));
+}
 
-export function mkdirSync(path: string): void { makeFolder(path, false); }
+export function mkdirSync(path: string): void {
+    makeFolder(path, false);
+}
 
 export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null {
     return makeFolder(path, options.recursive ?? false);
 }
 
-export function mkdtempSync(prefix: string): string { return makeTemporary(prefix); }
+export function mkdtempSync(prefix: string): string {
+    return makeTemporary(prefix);
+}
 
-export function readFileSync(path: string): uint8[] { return readBytes(path); }
+export function readFileSync(path: string): uint8[] {
+    return readBytes(path);
+}
 
 export function readFileSync(path: string, encoding: string): string {
     return readText(path, fileEncoding(encoding));
 }
 
-export function readdirSync(path: string): string[] { return listFolder(path); }
+export function readdirSync(path: string): string[] {
+    return listFolder(path);
+}
 
-export function realpathSync(path: string): string { return fullPath(path); }
+export function realpathSync(path: string): string {
+    return fullPath(path);
+}
 
-export function renameSync(from: string, to: string): void { renameEntry(from, to); }
+export function renameSync(from: string, to: string): void {
+    renameEntry(from, to);
+}
 
-export function rmSync(path: string): void { removeEntry(path, false, false); }
+export function rmSync(path: string): void {
+    removeEntry(path, false, false);
+}
 
 export function rmSync(path: string, options: RmOptions): void {
     removeEntry(path, options.force ?? false, options.recursive ?? false);
 }
 
-export function statSync(path: string): Stats { return toStats(statNumbers(path, true)); }
+export function statSync(path: string): Stats {
+    return toStats(statNumbers(path, true));
+}
 
-export function symlinkSync(target: string, path: string): void { makeLink(target, path); }
+export function symlinkSync(target: string, path: string): void {
+    makeLink(target, path);
+}
 
-export function unlinkSync(path: string): void { removeFile(path); }
+export function unlinkSync(path: string): void {
+    removeFile(path);
+}
 
-export function writeFileSync(path: string, data: string): void { writeText(path, data, false); }
+export function writeFileSync(path: string, data: string): void {
+    writeText(path, data, false);
+}
 
-export function writeFileSync(path: string, data: Slice<uint8>): void { writeBytes(path, data, false); }
+export function writeFileSync(path: string, data: Slice<uint8>): void {
+    writeBytes(path, data, false);
+}
 
 function statWithOptions(path: string, follow: boolean, options: StatOptions): Stats | null {
     const values = statOptional(path, follow, options.throwIfNoEntry ?? true);
@@ -149,7 +235,9 @@ function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Di
     let walk = new Walk(path, recursive);
     while (true) {
         const parent = walk.next();
-        if (parent === null) {break;}
+        if (parent === null) {
+            break;
+        }
         const folder = walk.path(parent);
         let page = directoryPage(folder);
         const names = page.takeNames();
@@ -161,7 +249,9 @@ function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Di
     }
 }
 
-export function opendirSync(path: string): Sequence<Dirent> { return directory(path, false); }
+export function opendirSync(path: string): Sequence<Dirent> {
+    return directory(path, false);
+}
 
 export function readdirEntriesSync(path: string): Dirent[] {
     return readdirEntriesSync(path, new ReadDirectoryEntriesOptions());
@@ -169,7 +259,9 @@ export function readdirEntriesSync(path: string): Dirent[] {
 
 export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[] {
     let result: Dirent[] = [];
-    for (const entry of directory(path, options.recursive ?? false)) {result.push(move(entry));}
+    for (const entry of directory(path, options.recursive ?? false)) {
+        result.push(move(entry));
+    }
     return move(result);
 }
 
@@ -177,7 +269,9 @@ function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
     let result: string[] = [];
     while (true) {
         const parent = walk.next();
-        if (parent === null) {break;}
+        if (parent === null) {
+            break;
+        }
         let kinds: uint8[] = [];
         let names: string[] = [];
         try {
@@ -185,24 +279,34 @@ function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
             names = page.takeNames();
             kinds = page.takeKinds();
         } catch (error) {
-            if (walk.ignore(error)) {continue;}
+            if (walk.ignore(error)) {
+                continue;
+            }
             throw move(error);
         }
-        if (walk.rootMatch(parent)) {result.push(parent.isEmpty() ? "." : parent);}
+        if (walk.rootMatch(parent)) {
+            result.push(parent.isEmpty() ? "." : parent);
+        }
         for (let j: uint32 = 0; j < names.len(); j += 1) {
             const name = walk.include(parent, names[j], kinds[j], exclude);
-            if (name !== null) {result.push(name);}
+            if (name !== null) {
+                result.push(name);
+            }
         }
     }
     return move(result);
 }
 
 export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
-    if (!(options.recursive ?? false)) {return listFolder(path);}
+    if (!(options.recursive ?? false)) {
+        return listFolder(path);
+    }
     return paths(new Walk(path, true), null);
 }
 
-export function globSync(pattern: string): string[] { return globSync(pattern, new GlobOptions()); }
+export function globSync(pattern: string): string[] {
+    return globSync(pattern, new GlobOptions());
+}
 
 export function globSync(pattern: string, options: GlobOptions): string[] {
     return paths(new Walk(options.cwd ?? ".", pattern, options.exclude), options.exclude);

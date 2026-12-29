@@ -25,12 +25,18 @@ export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut
     }
 
     const result = map.matches.lookup(row.result.position, 0);
-    if (result === null) {throw new Error("Missing closed test");}
+    if (result === null) {
+        throw new Error("Missing closed test");
+    }
     const matched = new Id<TypeRow>(result);
     let arms = new IdList<TypeRow>();
     if (types.kind(matched).same(kindUnion)) {
-        for (let i: uint32 = 0; i < types.alternativeCount(matched); i += 1) {arms.append(types.alternative(matched, i));}
-    } else if (!types.kind(matched).same(kindNever)) {arms.append(matched);}
+        for (let i: uint32 = 0; i < types.alternativeCount(matched); i += 1) {
+            arms.append(types.alternative(matched, i));
+        }
+    } else if (!types.kind(matched).same(kindNever)) {
+        arms.append(matched);
+    }
     return new Test(row.result, row.place, rows.pool.run(arms), null, map.type(row.view));
 }
 
@@ -48,13 +54,20 @@ export function place(map: Relocation, fields: SharedFields, row: Place, rows: m
             const found = fields.step(step, parent, rows);
             steps.append(rows.steps.add(found));
             changed = true;
-        } else if (is<ArmStep>(step) && parent !== null &&
-            (parent.same(step.type) || fields.types.kind(step.type).same(kindUnion))) {
+        } else if (
+            is<ArmStep>(step) &&
+            parent !== null &&
+            (parent.same(step.type) || fields.types.kind(step.type).same(kindUnion))
+        ) {
             // Part 4. A closed set of several alternatives is a view of
             // the containing union. No single payload has that type.
-            if (i + 1 === row.steps.count) {storage = parent;}
+            if (i + 1 === row.steps.count) {
+                storage = parent;
+            }
             continue;
-        } else {steps.append(id);}
+        } else {
+            steps.append(id);
+        }
         parent = stepType(step);
     }
     const path = !changed && steps.count() === row.steps.count ? row.steps : rows.pool.run(steps);
@@ -65,7 +78,9 @@ export function widen(map: Relocation, row: Widen, rows: mut<BodyRows>): Widen |
     const from = map.type(row.from);
     const to = map.type(row.to);
     const value = map.taken(row.value);
-    if (!from.same(to)) {return new Widen(row.result, from, to, value);}
+    if (!from.same(to)) {
+        return new Widen(row.result, from, to, value);
+    }
     const target = rows.places.add(new Place(row.result, new Run<Step>(0, 0), to));
     return new Write(target, value, null);
 }
@@ -73,7 +88,9 @@ export function widen(map: Relocation, row: Widen, rows: mut<BodyRows>): Widen |
 // A type parameter can become the interface itself.
 export function build(map: Relocation, row: InterfaceBuild, rows: mut<BodyRows>): InterfaceBuild | Write {
     const delivery = map.delivery(row.delivery);
-    if (delivery !== null) {return new InterfaceBuild(row.result, delivery, row.value, row.access);}
+    if (delivery !== null) {
+        return new InterfaceBuild(row.result, delivery, row.value, row.access);
+    }
     const type = rows.slots.at(row.result).type;
     return new Write(rows.places.add(new Place(row.result, new Run<Step>(0, 0), type)), row.value, null);
 }

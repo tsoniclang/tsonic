@@ -1,12 +1,10 @@
 import { uint32From } from "common:numbers/exact";
-import { getDefaultHighWaterMark as hostGetDefaultHighWaterMark, setDefaultHighWaterMark as hostSetDefaultHighWaterMark } from "stream";
+import {
+    getDefaultHighWaterMark as hostGetDefaultHighWaterMark,
+    setDefaultHighWaterMark as hostSetDefaultHighWaterMark,
+} from "stream";
 
-export type {
-    ReadableSource,
-    WritableSink,
-    StreamCompletion,
-    StreamStage
-} from "./stream/contracts";
+export type { ReadableSource, WritableSink, StreamCompletion, StreamStage } from "./stream/contracts";
 export { Readable } from "./stream/readable";
 export { Writable } from "./stream/writable";
 export { Duplex } from "./stream/duplex";

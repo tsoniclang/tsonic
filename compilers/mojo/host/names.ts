@@ -9,17 +9,27 @@ export class Names {
     }
 }
 
-export function createNames(): Names { return new Names(); }
+export function createNames(): Names {
+    return new Names();
+}
 
-export function nameCount(names: Names): uint32 { return names.keys.count; }
+export function nameCount(names: Names): uint32 {
+    return names.keys.count;
+}
 
-export function findName(names: Names, key: string): uint32 | null { return names.ordinals.get(key); }
+export function findName(names: Names, key: string): uint32 | null {
+    return names.ordinals.get(key);
+}
 
-export function nameAt(names: Names, index: uint32): string { return names.keys[index]; }
+export function nameAt(names: Names, index: uint32): string {
+    return names.keys[index];
+}
 
 export function internName(names: mut<Names>, key: string): uint32 | null {
     const prior = names.ordinals.get(key);
-    if (prior !== null) {return prior;}
+    if (prior !== null) {
+        return prior;
+    }
     const next = names.keys.count;
     names.keys.add(key);
     names.ordinals.set(key, next);

@@ -1,7 +1,18 @@
 import { Id } from "@base/identity/id";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Constant } from "@core/storage/constant";
-import { ArmStep, ElementStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken, TargetStep } from "@core/storage/place";
+import {
+    ArmStep,
+    ElementStep,
+    FieldStep,
+    type Operand,
+    type Place,
+    type PlaceId,
+    SharedStep,
+    type Step,
+    type Taken,
+    TargetStep,
+} from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Field } from "@core/storage/layout";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
@@ -44,10 +55,16 @@ class Reached implements ImplicitlyCopyable {
 // The storage of an address. The key 0 belongs to a slot that is kept in an array.
 export function content(tree: mut<Tree>, address: Address): ExpressionId {
     const key = address.key;
-    if (key !== null) {return tree.expressions.add(new Element(address.base, key));}
+    if (key !== null) {
+        return tree.expressions.add(new Element(address.base, key));
+    }
     const known = address.known;
-    if (known === null) {throw new Error("The address has no key");}
-    if (known !== "0") {return member(tree, address.base, known);}
+    if (known === null) {
+        throw new Error("The address has no key");
+    }
+    if (known !== "0") {
+        return member(tree, address.base, known);
+    }
     const zero = integer(tree, 0);
     return tree.expressions.add(new Element(address.base, zero));
 }
@@ -55,9 +72,13 @@ export function content(tree: mut<Tree>, address: Address): ExpressionId {
 // The key as a value that can be passed.
 export function passedKey(tree: mut<Tree>, address: Address): ExpressionId {
     const key = address.key;
-    if (key !== null) {return key;}
+    if (key !== null) {
+        return key;
+    }
     const known = address.known;
-    if (known === null) {throw new Error("The address has no key");}
+    if (known === null) {
+        throw new Error("The address has no key");
+    }
     return known === "0" ? integer(tree, 0) : text(tree, known);
 }
 
@@ -75,14 +96,18 @@ export function fieldKeyed(source: Source, type: TypeId, position: uint32): bool
 export function keyField(source: Source, type: TypeId, position: uint32): string {
     const wanted = concat(fieldRow(source, type, position).name, "_key");
     let name = wanted;
-    for (let number: uint32 = 1; written(source, type, name); number += 1) {name = concat(wanted, decimal(number));}
+    for (let number: uint32 = 1; written(source, type, name); number += 1) {
+        name = concat(wanted, decimal(number));
+    }
     return name;
 }
 
 function written(source: Source, type: TypeId, name: string): boolean {
     const shape = source.layout.shapes.object(type);
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        if (fieldRow(source, type, position).name === name) {return true;}
+        if (fieldRow(source, type, position).name === name) {
+            return true;
+        }
     }
     return false;
 }
@@ -99,19 +124,25 @@ export function slotAddress(frame: mut<Frame>, source: Source, slot: SlotId): Ad
 }
 
 export function taken(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
-    return is<Id<Slot>>(value) ? slotValue(frame, source, value) : constantValue(frame.link, source.program, source.layout, value);
+    return is<Id<Slot>>(value)
+        ? slotValue(frame, source, value)
+        : constantValue(frame.link, source.program, source.layout, value);
 }
 
 // What an operation works on: a function, an interface value, or the receiver of an operation. It can be behind a loan with an
 // address.
 export function behind(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
-    if (!is<Id<Slot>>(value) || !source.addressed(value)) {return taken(frame, source, value);}
+    if (!is<Id<Slot>>(value) || !source.addressed(value)) {
+        return taken(frame, source, value);
+    }
     const address = slotAddress(frame, source, value);
     return content(frame.link.tree, address);
 }
 
 export function operand(frame: mut<Frame>, source: Source, value: Operand): ExpressionId {
-    return is<Id<Constant>>(value) ? constantValue(frame.link, source.program, source.layout, value) : placeValue(frame, source, value);
+    return is<Id<Constant>>(value)
+        ? constantValue(frame.link, source.program, source.layout, value)
+        : placeValue(frame, source, value);
 }
 
 function typeBefore(source: Source, place: Place, position: uint32): TypeId {
@@ -133,7 +164,9 @@ function walk(frame: mut<Frame>, source: Source, place: Place, count: uint32): R
     let reached = rootReached(frame, source, place);
     for (let position: uint32 = 0; position < count; position += 1) {
         const step = stepAt(source.code.body, place, position);
-        const value = is<TargetStep>(step) ? referent(frame, source, place, position, reached) : follow(frame, source, step, typeBefore(source, place, position), reached.value);
+        const value = is<TargetStep>(step)
+            ? referent(frame, source, place, position, reached)
+            : follow(frame, source, step, typeBefore(source, place, position), reached.value);
         reached = new Reached(value, reached.value);
     }
     return reached;
@@ -142,13 +175,23 @@ function walk(frame: mut<Frame>, source: Source, place: Place, count: uint32): R
 // The array with the elements. A slice and a list of bytes have it in a field.
 function elements(frame: mut<Frame>, source: Source, type: TypeId, object: ExpressionId): ExpressionId {
     const shape = source.layout.shapes.at(type);
-    return is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed) ? member(frame.link.tree, object, "data") : object;
+    return is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed)
+        ? member(frame.link.tree, object, "data")
+        : object;
 }
 
 // The index in that array.
-function indexOf(frame: mut<Frame>, source: Source, step: ElementStep, type: TypeId, object: ExpressionId): ExpressionId {
+function indexOf(
+    frame: mut<Frame>,
+    source: Source,
+    step: ElementStep,
+    type: TypeId,
+    object: ExpressionId,
+): ExpressionId {
     const index = taken(frame, source, step.index);
-    if (!is<SliceShape>(source.layout.shapes.at(type))) {return index;}
+    if (!is<SliceShape>(source.layout.shapes.at(type))) {
+        return index;
+    }
     const start = member(frame.link.tree, object, "start");
     return binary(frame.link.tree, operatorAdd, start, index);
 }
@@ -159,7 +202,9 @@ function memberObject(frame: mut<Frame>, source: Source, union: TypeId, object: 
 }
 
 function follow(frame: mut<Frame>, source: Source, step: Step, type: TypeId, object: ExpressionId): ExpressionId {
-    if (is<FieldStep>(step)) {return member(frame.link.tree, object, fieldRow(source, type, step.position).name);}
+    if (is<FieldStep>(step)) {
+        return member(frame.link.tree, object, fieldRow(source, type, step.position).name);
+    }
     if (is<ElementStep>(step)) {
         const base = elements(frame, source, type, object);
         const index = indexOf(frame, source, step, type, object);
@@ -169,14 +214,20 @@ function follow(frame: mut<Frame>, source: Source, step: Step, type: TypeId, obj
         const active = memberObject(frame, source, type, object);
         return member(frame.link.tree, active, step.name);
     }
-    if (is<ArmStep>(step)) {return armValue(frame, source, type, step.type, object);}
+    if (is<ArmStep>(step)) {
+        return armValue(frame, source, type, step.type, object);
+    }
     return member(frame.link.tree, object, "value");
 }
 
 // Only a type parameter can be an arm that has absence itself. Then the object is used twice.
 function armValue(frame: mut<Frame>, source: Source, union: TypeId, arm: TypeId, object: ExpressionId): ExpressionId {
-    if (!source.layout.shapes.encloses(union, arm)) {return object;}
-    if (!source.layout.shapes.nullable(arm)) {return member(frame.link.tree, object, "value");}
+    if (!source.layout.shapes.encloses(union, arm)) {
+        return object;
+    }
+    if (!source.layout.shapes.nullable(arm)) {
+        return member(frame.link.tree, object, "value");
+    }
     const known = is<Reference>(frame.link.tree.expressions.at(object)) ? object : frame.keep(object, null);
     return untagged(frame.link.tree, known, true);
 }
@@ -188,17 +239,33 @@ function referent(frame: mut<Frame>, source: Source, place: Place, position: uin
 }
 
 // The address that a slot or a field holds, or null if the loan is the object itself.
-function heldAddress(frame: mut<Frame>, source: Source, place: Place, position: uint32, reached: Reached): Address | null {
+function heldAddress(
+    frame: mut<Frame>,
+    source: Source,
+    place: Place,
+    position: uint32,
+    reached: Reached,
+): Address | null {
     const root = place.root;
     if (position === 0) {
-        if (!is<Id<Slot>>(root) || !source.addressed(root)) {return null;}
+        if (!is<Id<Slot>>(root) || !source.addressed(root)) {
+            return null;
+        }
         return new Address(reached.value, source.nested(root) ? frame.next() : frame.storage.key(root), null);
     }
     const step = stepAt(source.code.body, place, position - 1);
-    if (!is<FieldStep>(step)) {throw new Error("Only a slot or a field holds a loan");}
+    if (!is<FieldStep>(step)) {
+        throw new Error("Only a slot or a field holds a loan");
+    }
     const type = typeBefore(source, place, position - 1);
-    if (!fieldKeyed(source, type, step.position)) {return null;}
-    return new Address(reached.value, member(frame.link.tree, reached.holder, keyField(source, type, step.position)), null);
+    if (!fieldKeyed(source, type, step.position)) {
+        return null;
+    }
+    return new Address(
+        reached.value,
+        member(frame.link.tree, reached.holder, keyField(source, type, step.position)),
+        null,
+    );
 }
 
 // What a storage holds. A loan with a key that is passed has two parts.
@@ -214,8 +281,12 @@ export class Stored implements ImplicitlyCopyable {
 
 // Feed a location to a change input. Ordinary values and reads use one expression.
 export function incoming(frame: mut<Frame>, source: Source, value: Taken, location: boolean): Stored {
-    if (!location) {return new Stored(behind(frame, source, value), null);}
-    if (!is<Id<Slot>>(value) || !source.addressed(value)) {throw new Error("Expected a location");}
+    if (!location) {
+        return new Stored(behind(frame, source, value), null);
+    }
+    if (!is<Id<Slot>>(value) || !source.addressed(value)) {
+        throw new Error("Expected a location");
+    }
     const address = slotAddress(frame, source, value);
     return new Stored(address.base, address.key);
 }
@@ -236,10 +307,16 @@ export function held(frame: mut<Frame>, source: Source, id: PlaceId, result: Slo
     const place = source.place(id);
     const count = place.steps.count;
     const reached = walk(frame, source, place, count);
-    if (!storesAddress(source, id)) {return new Stored(reached.value, null);}
+    if (!storesAddress(source, id)) {
+        return new Stored(reached.value, null);
+    }
     const address = heldAddress(frame, source, place, count, reached);
-    if (address === null) {throw new Error("Expected a loan in storage");}
-    if (!source.addressed(result)) {return new Stored(content(frame.link.tree, address), null);}
+    if (address === null) {
+        throw new Error("Expected a loan in storage");
+    }
+    if (!source.addressed(result)) {
+        return new Stored(content(frame.link.tree, address), null);
+    }
     return new Stored(address.base, address.key);
 }
 
@@ -248,7 +325,9 @@ export function stored(frame: mut<Frame>, source: Source, id: PlaceId): Stored {
     const place = source.place(id);
     const count = place.steps.count;
     const reached = walk(frame, source, place, count);
-    if (count !== 0 && !is<FieldStep>(stepAt(source.code.body, place, count - 1))) {return new Stored(reached.value, null);}
+    if (count !== 0 && !is<FieldStep>(stepAt(source.code.body, place, count - 1))) {
+        return new Stored(reached.value, null);
+    }
     const address = heldAddress(frame, source, place, count, reached);
     return new Stored(reached.value, address === null ? null : address.key);
 }
@@ -258,9 +337,13 @@ export function keyedField(source: Source, id: PlaceId): boolean {
     const place = source.place(id);
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
         const step = stepAt(source.code.body, place, position);
-        if (!is<FieldStep>(step)) {continue;}
+        if (!is<FieldStep>(step)) {
+            continue;
+        }
         const type = typeBefore(source, place, position);
-        if (fieldKeyed(source, type, step.position)) {return true;}
+        if (fieldKeyed(source, type, step.position)) {
+            return true;
+        }
     }
     return false;
 }
@@ -275,12 +358,16 @@ export function placeValue(frame: mut<Frame>, source: Source, id: PlaceId): Expr
 export function placeAddress(frame: mut<Frame>, source: Source, id: PlaceId): Address {
     const place = source.place(id);
     const depth = storageDepth(source.code.body, source.layout.shapes, place, source.rootType(place));
-    if (depth === 0) {return new Address(frame.storage.box(slotRoot(place)), null, "0");}
+    if (depth === 0) {
+        return new Address(frame.storage.box(slotRoot(place)), null, "0");
+    }
     const reached = walk(frame, source, place, depth - 1);
     const step = stepAt(source.code.body, place, depth - 1);
     if (is<TargetStep>(step)) {
         const address = heldAddress(frame, source, place, depth - 1, reached);
-        if (address === null) {throw new Error("The loan has no address");}
+        if (address === null) {
+            throw new Error("The loan has no address");
+        }
         return address;
     }
     if (is<ElementStep>(step)) {
@@ -292,6 +379,8 @@ export function placeAddress(frame: mut<Frame>, source: Source, id: PlaceId): Ad
         const active = memberObject(frame, source, typeBefore(source, place, depth - 1), reached.value);
         return new Address(active, null, step.name);
     }
-    if (!is<FieldStep>(step)) {return new Address(reached.value, null, "value");}
+    if (!is<FieldStep>(step)) {
+        return new Address(reached.value, null, "value");
+    }
     return new Address(reached.value, null, fieldRow(source, typeBefore(source, place, depth - 1), step.position).name);
 }

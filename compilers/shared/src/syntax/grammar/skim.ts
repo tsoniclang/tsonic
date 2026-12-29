@@ -5,8 +5,25 @@ import { Children, type Completions } from "../events/events.js";
 import { stepping } from "../tokens/assignment.js";
 import { failure, keyword, reserved } from "./grammar.js";
 import type { Scanner } from "../tokens/scan.js";
-import { type Terminal, tokenBooleanType, tokenDot, tokenEnd, tokenFloat, tokenInteger, tokenLBrace, tokenLParen, tokenOther,
-    tokenRBrace, tokenRBracket, tokenRParen, tokenSlash, tokenSlashAssign, tokenString, tokenTemplate, tokenWord } from "../tokens/terminals.js";
+import {
+    type Terminal,
+    tokenBooleanType,
+    tokenDot,
+    tokenEnd,
+    tokenFloat,
+    tokenInteger,
+    tokenLBrace,
+    tokenLParen,
+    tokenOther,
+    tokenRBrace,
+    tokenRBracket,
+    tokenRParen,
+    tokenSlash,
+    tokenSlashAssign,
+    tokenString,
+    tokenTemplate,
+    tokenWord,
+} from "../tokens/terminals.js";
 
 import { Block } from "../nodes/statement.js";
 
@@ -36,19 +53,32 @@ export class Skim {
         if (kind.same(tokenTemplate)) {
             this.template(scanner);
             this.begins = false;
-        } else if (this.begins && (kind.same(tokenSlash) || kind.same(tokenSlashAssign)) && scanner.passPattern()) {this.begins = false;}
-        else {this.note(scanner, kind);}
+        } else if (this.begins && (kind.same(tokenSlash) || kind.same(tokenSlashAssign)) && scanner.passPattern()) {
+            this.begins = false;
+        } else {
+            this.note(scanner, kind);
+        }
     }
 
     private note(this: mut<Skim>, scanner: Scanner, kind: Terminal): void {
         const head = this.head;
         this.head = plainHead;
-        if (kind.same(tokenLParen)) {this.heads.append(head);}
-        if (kind.same(tokenRParen)) {this.begins = this.heads.count() !== 0 && this.heads.pop() === statementHead;}
-        else if (kind.same(tokenWord)) {this.word(scanner);}
-        else {
-            this.begins = !kind.same(tokenInteger) && !kind.same(tokenFloat) && !kind.same(tokenString)
-                && !kind.same(tokenBooleanType) && !kind.same(tokenRBracket) && stepping(kind) === null && !kind.same(tokenOther);
+        if (kind.same(tokenLParen)) {
+            this.heads.append(head);
+        }
+        if (kind.same(tokenRParen)) {
+            this.begins = this.heads.count() !== 0 && this.heads.pop() === statementHead;
+        } else if (kind.same(tokenWord)) {
+            this.word(scanner);
+        } else {
+            this.begins =
+                !kind.same(tokenInteger) &&
+                !kind.same(tokenFloat) &&
+                !kind.same(tokenString) &&
+                !kind.same(tokenBooleanType) &&
+                !kind.same(tokenRBracket) &&
+                stepping(kind) === null &&
+                !kind.same(tokenOther);
         }
         this.pointed = kind.same(tokenDot);
     }
@@ -58,11 +88,20 @@ export class Skim {
             this.begins = false;
             return;
         }
-        if (keyword(scanner, "if") || keyword(scanner, "while") || keyword(scanner, "for")) {this.head = statementHead;}
+        if (keyword(scanner, "if") || keyword(scanner, "while") || keyword(scanner, "for")) {
+            this.head = statementHead;
+        }
         // Two names never follow each other, so the second one is the `of` of a loop.
         const loop = !this.begins && keyword(scanner, "of");
-        this.begins = loop || (scanner.decodedName() === null && reserved(scanner) && !keyword(scanner, "this") && !keyword(scanner, "true")
-            && !keyword(scanner, "false") && !keyword(scanner, "null") && !keyword(scanner, "super"));
+        this.begins =
+            loop ||
+            (scanner.decodedName() === null &&
+                reserved(scanner) &&
+                !keyword(scanner, "this") &&
+                !keyword(scanner, "true") &&
+                !keyword(scanner, "false") &&
+                !keyword(scanner, "null") &&
+                !keyword(scanner, "super"));
     }
 
     // For each expression around the place there is the number of its open braces.
@@ -75,23 +114,32 @@ export class Skim {
                     braces.append(0);
                     this.begins = true;
                 } else {
-                    if (braces.count() === 0) {return;}
+                    if (braces.count() === 0) {
+                        return;
+                    }
                     this.begins = false;
                 }
             }
             scanner.preview();
             const kind = scanner.kind();
             text = kind.same(tokenTemplate);
-            if (kind.same(tokenEnd)) {return;}
+            if (kind.same(tokenEnd)) {
+                return;
+            }
             if (kind.same(tokenRBrace)) {
                 const open = braces.pop();
-                if (open === 0) {text = true;}
-                else {braces.append(open - 1);}
+                if (open === 0) {
+                    text = true;
+                } else {
+                    braces.append(open - 1);
+                }
             } else if (kind.same(tokenLBrace)) {
                 const open = braces.pop();
                 braces.append(open + 1);
             }
-            if (!text) {this.pass(scanner);}
+            if (!text) {
+                this.pass(scanner);
+            }
         }
     }
 }
@@ -105,10 +153,18 @@ export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
     while (true) {
         scanner.preview();
         const kind = scanner.kind();
-        if (kind.same(tokenEnd)) {return failure(scanner, reports, "RBrace", "Block");}
-        if (kind.same(tokenLBrace)) {open += 1;}
-        if (kind.same(tokenRBrace)) {open -= 1;}
-        if (open === 0) {break;}
+        if (kind.same(tokenEnd)) {
+            return failure(scanner, reports, "RBrace", "Block");
+        }
+        if (kind.same(tokenLBrace)) {
+            open += 1;
+        }
+        if (kind.same(tokenRBrace)) {
+            open -= 1;
+        }
+        if (open === 0) {
+            break;
+        }
         skim.pass(scanner);
     }
     const data = new Block(new Children(events, first).from(0));

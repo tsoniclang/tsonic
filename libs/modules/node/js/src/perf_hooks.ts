@@ -1,4 +1,8 @@
-import { Utilization, performance as nodePerformance, monitorEventLoopDelay as nodeMonitorEventLoopDelay } from "perf_hooks";
+import {
+    Utilization,
+    performance as nodePerformance,
+    monitorEventLoopDelay as nodeMonitorEventLoopDelay,
+} from "perf_hooks";
 import type { IntervalHistogram as NodeHistogram } from "perf_hooks";
 import { monitorEventLoopDelayHandle } from "./perf_hooks/host.js";
 import { EventLoopUtilization } from "./perf_hooks/records";
@@ -24,13 +28,27 @@ export class IntervalHistogram {
         this.handle = handle.value;
     }
 
-    enable(): boolean { return this.handle.enable(); }
-    disable(): boolean { return this.handle.disable(); }
-    reset(): void { this.handle.reset(); }
-    min(): float64 { return this.handle.min(); }
-    max(): float64 { return this.handle.max(); }
-    mean(): float64 { return this.handle.mean(); }
-    stddev(): float64 { return this.handle.stddev(); }
+    enable(): boolean {
+        return this.handle.enable();
+    }
+    disable(): boolean {
+        return this.handle.disable();
+    }
+    reset(): void {
+        this.handle.reset();
+    }
+    min(): float64 {
+        return this.handle.min();
+    }
+    max(): float64 {
+        return this.handle.max();
+    }
+    mean(): float64 {
+        return this.handle.mean();
+    }
+    stddev(): float64 {
+        return this.handle.stddev();
+    }
 
     percentile(percentile: float64): float64 {
         if (!(percentile > 0.0 && percentile <= 100.0)) {

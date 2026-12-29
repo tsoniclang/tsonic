@@ -25,7 +25,9 @@ function method(link: mut<Link>, source: Source, child: uint32, type: TypeId, ou
     let inputs = new IdList<Expression>();
     inputs.append(member(link.tree, self, "at"));
     const wrapper = member(link.tree, self, "environment");
-    for (let i: uint32 = 0; i < count; i += 1) {inputs.append(member(link.tree, wrapper, captureName(i)));}
+    for (let i: uint32 = 0; i < count; i += 1) {
+        inputs.append(member(link.tree, wrapper, captureName(i)));
+    }
     let signature = new IdList<Parameter>();
     for (let i: uint32 = 0; i < source.program.types.parameterCount(type); i += 1) {
         const formal = source.program.types.parameterType(type, i);
@@ -46,13 +48,23 @@ function method(link: mut<Link>, source: Source, child: uint32, type: TypeId, ou
 }
 
 // Native higher-order calls receive a concrete struct. It carries the position even for a capture-free function.
-export function combine(frame: mut<Frame>, source: Source, id: ExternalId, input: uint32, value: ExpressionId): ExpressionId {
+export function combine(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExternalId,
+    input: uint32,
+    value: ExpressionId,
+): ExpressionId {
     const index = frame.link.gpu.device;
-    if (index === null) {throw new Error("A device callback on the host");}
+    if (index === null) {
+        throw new Error("A device callback on the host");
+    }
     const instance = rowAt(source.program.kernels.devices, index);
     const child = instance.calls.lookup(frame.current.position, input + 1);
     const fixed = instance.functions.lookup(frame.current.position, input + 1);
-    if (child === null || fixed === null) {throw new Error("Missing device callback instance");}
+    if (child === null || fixed === null) {
+        throw new Error("Missing device callback instance");
+    }
     const signature = source.program.external(id).signature;
     const type = source.program.input(source.program.at(signature.inputs, input)).type;
     const bound = frame.link.names.functions.deviceTrait(id, input);

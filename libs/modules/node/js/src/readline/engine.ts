@@ -43,7 +43,11 @@ export class Reader {
     @drop
     release(this: mut<Reader>): void {
         this.ended.value.store(true);
-        try { this.editor.close(); } catch (error) { reportError(move(error)); }
+        try {
+            this.editor.close();
+        } catch (error) {
+            reportError(move(error));
+        }
     }
 
     read(): Task<uint8[] | null> {
@@ -51,15 +55,21 @@ export class Reader {
     }
 
     checkOpen(reading: boolean): void {
-        if (!this.ended.value.load()) {return;}
+        if (!this.ended.value.load()) {
+            return;
+        }
         let guard = this.queue.lock();
-        if (!reading || guard.value.count() === 0) {throw new Error(CLOSE_MESSAGE);}
+        if (!reading || guard.value.count() === 0) {
+            throw new Error(CLOSE_MESSAGE);
+        }
     }
 
     render(): void {
         const text = this.editor.output();
         const output = this.output.clone();
-        if (output !== null) {send(move(output), move(text), this.ended);}
+        if (output !== null) {
+            send(move(output), move(text), this.ended);
+        }
     }
 
     deliver(lines: owned<string[]>): void {
@@ -76,8 +86,11 @@ export class Reader {
                 guard.value.first = 0;
             }
         }
-        if (this.editor.closed()) {this.finish(null);}
-        else {this.answer();}
+        if (this.editor.closed()) {
+            this.finish(null);
+        } else {
+            this.answer();
+        }
     }
 
     request(reply: owned<(line: string | null) => void>): uint64 {
@@ -104,14 +117,20 @@ export class Reader {
             let answer: string | null;
             {
                 let guard = this.queue.lock();
-                if (guard.value.requests.len() === 0 || (guard.value.count() === 0 && !this.ended.value.load())) {break;}
+                if (guard.value.requests.len() === 0 || (guard.value.count() === 0 && !this.ended.value.load())) {
+                    break;
+                }
                 request = guard.value.requests.remove(0);
-                if (guard.value.count() === HIGH_WATER) {this.drained.wake();}
+                if (guard.value.count() === HIGH_WATER) {
+                    this.drained.wake();
+                }
                 answer = guard.value.take();
             }
             request.answer(answer);
         }
-        if (this.iterating.load()) {this.available.wake();}
+        if (this.iterating.load()) {
+            this.available.wake();
+        }
     }
 
     wantsInput(): boolean {
@@ -127,13 +146,19 @@ export class Reader {
     take(): string | null {
         let guard = this.queue.lock();
         const count = guard.value.count();
-        if (count === HIGH_WATER) {this.drained.wake();}
-        if (count === 0 && guard.value.error !== null) {throw new Error(guard.value.error);}
+        if (count === HIGH_WATER) {
+            this.drained.wake();
+        }
+        if (count === 0 && guard.value.error !== null) {
+            throw new Error(guard.value.error);
+        }
         return guard.value.take();
     }
 
     finish(error: string | null): void {
-        if (this.ended.value.load()) {return;}
+        if (this.ended.value.load()) {
+            return;
+        }
         this.ended.value.store(true);
         this.editor.close();
         {
@@ -157,7 +182,9 @@ export async function pump(reader: owned<Rc<Reader>>): Task<void> {
             while (reader.value.paused.load() && !reader.value.ended.value.load()) {
                 await reader.value.drained.wait();
             }
-            if (reader.value.ended.value.load()) {return;}
+            if (reader.value.ended.value.load()) {
+                return;
+            }
             const lines = reader.value.editor.read(move(chunk));
             reader.value.deliver(move(lines));
         }

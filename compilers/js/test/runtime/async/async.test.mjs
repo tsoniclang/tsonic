@@ -14,7 +14,10 @@ test("observation preserves the original promise and its early failure", async (
 
 test("a late result has one release, even if cleanup itself fails", async () => {
     const seen = [];
-    const release = item => { seen.push(item); throw new Error("late"); };
+    const release = item => {
+        seen.push(item);
+        throw new Error("late");
+    };
     const pending = Promise.withResolvers();
     abandon(pending.promise, release);
     abandon(Promise.reject("error"), release);
@@ -26,10 +29,15 @@ test("a late result has one release, even if cleanup itself fails", async () => 
 });
 
 test("return of an async sequence waits for the pending request", async () => {
-    const events = [], gate = Promise.withResolvers();
+    const events = [],
+        gate = Promise.withResolvers();
     async function* body() {
-        try { yield await gate.promise; }
-        finally { events.push("closed"); throw new Error("abandoned"); }
+        try {
+            yield await gate.promise;
+        } finally {
+            events.push("closed");
+            throw new Error("abandoned");
+        }
     }
     const iterator = body();
     const first = iterator.next();
@@ -44,22 +52,37 @@ test("return of an async sequence waits for the pending request", async () => {
 
 test("converted iterators return their source once, also on a conversion error", async () => {
     let closed = 0;
-    function* source() { try { yield 1; yield 2; } finally { closed++; } }
+    function* source() {
+        try {
+            yield 1;
+            yield 2;
+        } finally {
+            closed++;
+        }
+    }
     const sync = itemsOf(source(), n => n * 3);
     assert.equal(sync.next().value, 3);
     assert.deepEqual(sync.return(6), { value: 6, done: true });
     const converted = asyncItems(source(), n => n * 4);
     assert.equal((await converted.next()).value, 4);
     assert.deepEqual(await converted.return(7), { value: 7, done: true });
-    const broken = asyncItems(source(), () => { throw new Error("conversion"); });
+    const broken = asyncItems(source(), () => {
+        throw new Error("conversion");
+    });
     await assert.rejects(broken.next(), /conversion/);
     assert.equal(closed, 3);
 });
 
 test("a hundred thousand converted items need no more stack than one", async () => {
-    async function* sequence() { for (let i = 0; i < 100000; i++) {yield i;} }
+    async function* sequence() {
+        for (let i = 0; i < 100000; i++) {
+            yield i;
+        }
+    }
     let sum = 0;
-    for await (const n of asyncItems(sequence(), value => value + 1)) {sum += n;}
+    for await (const n of asyncItems(sequence(), value => value + 1)) {
+        sum += n;
+    }
     assert.equal(sum, 5000050000);
 });
 
@@ -67,11 +90,17 @@ test("an unopened producer ends its transferred input synchronously, once even o
     const log = [];
     const id = value => value;
     for (const wrap of [id, value => asyncItems(value, id)]) {
-        const iterator = wrap(guardInputs(null, () => assert.fail("opened"), input => {
-            log.push(input);
-            returnIterator(iterator);
-            throw new Error("last end");
-        }));
+        const iterator = wrap(
+            guardInputs(
+                null,
+                () => assert.fail("opened"),
+                input => {
+                    log.push(input);
+                    returnIterator(iterator);
+                    throw new Error("last end");
+                },
+            ),
+        );
         assert.throws(() => returnIterator(iterator), /last end/);
         returnIterator(iterator);
         assert.deepEqual(await iterator.next(), { done: true, value: undefined });
@@ -83,28 +112,46 @@ test("an unopened producer ends its transferred input synchronously, once even o
 test("unopened public return reports a failing end and consumes it once", async () => {
     for (const fail of [false, true]) {
         let ends = 0;
-        const it = guardInputs(3, () => assert.fail("opened"), n => {
-            ends += n;
-            if (fail) {throw new Error("end");}
-        });
+        const it = guardInputs(
+            3,
+            () => assert.fail("opened"),
+            n => {
+                ends += n;
+                if (fail) {
+                    throw new Error("end");
+                }
+            },
+        );
         assert.equal(it[Symbol.asyncIterator](), it);
         const request = it.return(Promise.resolve(6));
         assert.equal(ends, 3);
-        if (fail) {await assert.rejects(request, /end/);}
-        else {assert.deepEqual(await request, { done: true, value: 6 });}
+        if (fail) {
+            await assert.rejects(request, /end/);
+        } else {
+            assert.deepEqual(await request, { done: true, value: 6 });
+        }
         await it.return();
         assert.equal(ends, 3);
     }
 });
 
 test("first next transfers exactly once and native return queues behind the pending request", async () => {
-    const gate = Promise.withResolvers(), seen = [];
+    const gate = Promise.withResolvers(),
+        seen = [];
     async function* rows(input) {
         seen.push(input);
-        try { yield await gate.promise; } finally { seen.push("end"); }
+        try {
+            yield await gate.promise;
+        } finally {
+            seen.push("end");
+        }
     }
-    const it = asyncItems(guardInputs(1, rows, () => assert.fail("unopened")), n => n + 1);
-    const first = it.next(), closing = it.return(7);
+    const it = asyncItems(
+        guardInputs(1, rows, () => assert.fail("unopened")),
+        n => n + 1,
+    );
+    const first = it.next(),
+        closing = it.return(7);
     assert.deepEqual(seen, [1]);
     gate.resolve(4);
     assert.deepEqual(await first, { done: false, value: 5 });
@@ -115,8 +162,14 @@ test("first next transfers exactly once and native return queues behind the pend
 test("unread converted foreign bytes forward optional return without opening the source", async () => {
     const seen = [];
     const sequence = {
-        [Symbol.asyncIterator]() { assert.fail("opened"); },
-        async return() { await null; seen.push("end"); throw new Error("close"); },
+        [Symbol.asyncIterator]() {
+            assert.fail("opened");
+        },
+        async return() {
+            await null;
+            seen.push("end");
+            throw new Error("close");
+        },
     };
     const convert = data => ({ data, count: data.length });
     const it = asyncItems(sequence, convert);
@@ -131,9 +184,16 @@ test("unread converted foreign bytes forward optional return without opening the
 test("synchronous item conversion closes once with the last failure", () => {
     const seen = [];
     function* rows() {
-        try { yield 1; } finally { seen.push("closed"); throw new Error("last"); }
+        try {
+            yield 1;
+        } finally {
+            seen.push("closed");
+            throw new Error("last");
+        }
     }
-    const it = itemsOf(rows(), () => { throw new Error("conversion"); });
+    const it = itemsOf(rows(), () => {
+        throw new Error("conversion");
+    });
     assert.throws(() => it.next(), /last/);
     it.return();
     assert.deepEqual(seen, ["closed"]);
@@ -146,11 +206,16 @@ test("conversion closes the actual iterator and preserves an async body failure"
             seen.push("opened");
             return {
                 next: async () => ({ done: false, value: 2 }),
-                return: async () => { seen.push("closed"); throw new Error("close"); },
+                return: async () => {
+                    seen.push("closed");
+                    throw new Error("close");
+                },
             };
         },
     };
-    const change = () => { throw new Error("body"); };
+    const change = () => {
+        throw new Error("body");
+    };
     const unread = asyncItems(source, change);
     await unread.return();
     assert.deepEqual(seen, []);
@@ -163,9 +228,15 @@ test("conversion closes the actual iterator and preserves an async body failure"
 test("a failing async next consumes the producer without a second return", async () => {
     let returns = 0;
     const source = {
-        [Symbol.asyncIterator]() { return this; },
-        async next() { throw new Error("next"); },
-        async return() { returns++; },
+        [Symbol.asyncIterator]() {
+            return this;
+        },
+        async next() {
+            throw new Error("next");
+        },
+        async return() {
+            returns++;
+        },
     };
     const it = asyncItems(source, value => value);
     await assert.rejects(it.next(), /next/);
@@ -192,8 +263,9 @@ test("the delivering await snapshots a foreign message after observation", async
 
 test("background task and result-end failures escape the caller once on the owning thread", () => {
     const library = new URL("../../../dist/runtime/library.mjs", import.meta.url);
-    for (const listen of [true, false]) {for (const fail of [true, false]) {
-        const program = `
+    for (const listen of [true, false]) {
+        for (const fail of [true, false]) {
+            const program = `
             import { background } from "${library}";
             if (${listen}) process.on("uncaughtException", (e, origin) => console.log(origin, e.message));
             process.on("unhandledRejection", () => console.log("rejection"));
@@ -203,12 +275,22 @@ test("background task and result-end failures escape the caller once on the owni
             } catch { console.log("caller"); }
             console.log("main");
         `;
-        const run = spawnSync(process.execPath, ["--max-old-space-size=128", "--input-type=module", "-e", program],
-            { timeout: 5000, encoding: "utf8" });
-        const message = fail ? "task" : "release";
-        assert.equal(run.status, listen ? 0 : 1, run.stderr);
-        assert.equal(run.stdout, "main\n" + (fail ? "" : "end 7\n") + (listen ? "uncaughtException " + message + "\n" : ""));
-        if (listen) {assert.equal(run.stderr, "");}
-        else {assert.ok(run.stderr.split("\n").includes("Error: " + message), run.stderr);}
-    }}
+            const run = spawnSync(
+                process.execPath,
+                ["--max-old-space-size=128", "--input-type=module", "-e", program],
+                { timeout: 5000, encoding: "utf8" },
+            );
+            const message = fail ? "task" : "release";
+            assert.equal(run.status, listen ? 0 : 1, run.stderr);
+            assert.equal(
+                run.stdout,
+                "main\n" + (fail ? "" : "end 7\n") + (listen ? "uncaughtException " + message + "\n" : ""),
+            );
+            if (listen) {
+                assert.equal(run.stderr, "");
+            } else {
+                assert.ok(run.stderr.split("\n").includes("Error: " + message), run.stderr);
+            }
+        }
+    }
 });

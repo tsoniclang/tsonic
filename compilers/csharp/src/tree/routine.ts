@@ -1,8 +1,31 @@
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import { Line, Park, Propagate, type Round, type Statement, type IfFlag, type When, type SelectCase, If, Switch, Try, Guard,
-    type RememberFailure, type IfReleaseFailed, type IfEnded, Storage, Raise, Return, Passage, Goto, Continue, Break, Unreachable } from "./statement.js";
+import {
+    Line,
+    Park,
+    Propagate,
+    type Round,
+    type Statement,
+    type IfFlag,
+    type When,
+    type SelectCase,
+    If,
+    Switch,
+    Try,
+    Guard,
+    type RememberFailure,
+    type IfReleaseFailed,
+    type IfEnded,
+    Storage,
+    Raise,
+    Return,
+    Passage,
+    Goto,
+    Continue,
+    Break,
+    Unreachable,
+} from "./statement.js";
 import type { Type } from "./type.js";
 
 // Blocks alone determine execution order. Node identities remain stable
@@ -91,9 +114,15 @@ export class Routine {
     caughtYield: boolean;
 
     add(this: mut<Routine>, item: owned<Statement>): void {
-        if (!is<Line>(item)) {this.blocks[this.current].work = true;}
-        if (is<Propagate>(item)) {this.blocks[this.current].replacesFailure = true;}
-        if (is<Park>(item) && item.item !== null) {this.blocks[this.current].yieldsItem = true;}
+        if (!is<Line>(item)) {
+            this.blocks[this.current].work = true;
+        }
+        if (is<Propagate>(item)) {
+            this.blocks[this.current].replacesFailure = true;
+        }
+        if (is<Park>(item) && item.item !== null) {
+            this.blocks[this.current].yieldsItem = true;
+        }
         this.blocks[this.current].nodes.add(this.nodes.count);
         this.nodes.add(move(item));
     }
@@ -105,17 +134,25 @@ export class Routine {
     }
 
     enter(this: mut<Routine>, child: uint32): void {
-        if (this.blocks[child].parent !== this.current) {throw new Error("Wrong parent block");}
+        if (this.blocks[child].parent !== this.current) {
+            throw new Error("Wrong parent block");
+        }
         this.current = child;
     }
 
     leave(this: mut<Routine>): void {
-        if (this.current === 0) {throw new Error("Cannot leave the method root");}
+        if (this.current === 0) {
+            throw new Error("Cannot leave the method root");
+        }
         const terminal = this.endsHere();
         this.blocks[this.current].terminal = terminal;
         const parent = this.blocks[this.current].parent;
-        if (this.blocks[this.current].replacesFailure) {this.blocks[parent].replacesFailure = true;}
-        if (this.blocks[this.current].yieldsItem) {this.blocks[parent].yieldsItem = true;}
+        if (this.blocks[this.current].replacesFailure) {
+            this.blocks[parent].replacesFailure = true;
+        }
+        if (this.blocks[this.current].yieldsItem) {
+            this.blocks[parent].yieldsItem = true;
+        }
         this.current = parent;
     }
 
@@ -125,19 +162,31 @@ export class Routine {
         const entries: borrow<uint32[]> = this.blocks[this.current].nodes;
         for (let i = entries.count; i > 0; i -= 1) {
             const item: borrow<Statement> = this.nodes[entries[i - 1]];
-            if (is<Line>(item)) {continue;}
+            if (is<Line>(item)) {
+                continue;
+            }
             if (is<If>(item)) {
                 const no = item.no;
                 return no !== null && this.blocks[item.yes].terminal && this.blocks[no].terminal;
             }
             if (is<Switch>(item)) {
-                for (const arm of item.arms) {if (!this.blocks[arm.body].terminal) {return false;}}
+                for (const arm of item.arms) {
+                    if (!this.blocks[arm.body].terminal) {
+                        return false;
+                    }
+                }
                 return this.blocks[item.otherwise].terminal;
             }
-            if (is<Storage>(item)) {return this.blocks[item.body].terminal;}
-            if (is<Guard>(item)) {return this.blocks[item.finalizer].terminal;}
+            if (is<Storage>(item)) {
+                return this.blocks[item.body].terminal;
+            }
+            if (is<Guard>(item)) {
+                return this.blocks[item.finalizer].terminal;
+            }
             if (is<Try>(item)) {
-                if (item.handler === null) {return this.blocks[item.body].terminal;}
+                if (item.handler === null) {
+                    return this.blocks[item.body].terminal;
+                }
                 return this.blocks[item.body].terminal && this.blocks[item.other].terminal;
             }
             return is<Return | Raise | Passage | Goto | Break | Continue | Unreachable>(item);
@@ -146,14 +195,23 @@ export class Routine {
     }
 
     requireExit(this: mut<Routine>): void {
-        if (!this.endsHere()) {this.add(new Unreachable());}
+        if (!this.endsHere()) {
+            this.add(new Unreachable());
+        }
     }
 
     // Only a read can disappear with the last work in its arms.
-    branch(this: mut<Routine>, test: owned<Expression | IfFlag | When | SelectCase>, yes: uint32, no: uint32 | null): void {
+    branch(
+        this: mut<Routine>,
+        test: owned<Expression | IfFlag | When | SelectCase>,
+        yes: uint32,
+        no: uint32 | null,
+    ): void {
         const positive = this.blocks[yes].work;
         const negative = no !== null && this.blocks[no].work;
-        if (!positive && !negative) {return;}
+        if (!positive && !negative) {
+            return;
+        }
         let branch = new If(move(test), positive || no === null ? yes : no, positive && negative ? no : null);
         branch.invert = !positive;
         this.add(move(branch));
@@ -165,8 +223,9 @@ export class Routine {
         this.enter(yes);
     }
 
-
-    hasBlock(): boolean { return this.nativeSlots.count !== 0 || this.cells.count !== 0; }
+    hasBlock(): boolean {
+        return this.nativeSlots.count !== 0 || this.cells.count !== 0;
+    }
 
     constructor(method: uint32, result: Type) {
         this.readyPairs = new Map<uint32, uint32>();
@@ -238,5 +297,7 @@ export class Variable implements ImplicitlyCopyable {
         this.captured = false;
     }
 
-    storage(scope: uint32): boolean { return !this.captured && this.scope === scope && this.mode === "" && this.type.storage(); }
+    storage(scope: uint32): boolean {
+        return !this.captured && this.scope === scope && this.mode === "" && this.type.storage();
+    }
 }

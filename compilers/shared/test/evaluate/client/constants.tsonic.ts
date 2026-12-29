@@ -1,6 +1,14 @@
 import { Id } from "../../../src/base/identity/id.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, ChangedElement, type Constant, FilledConstant, ScalarConstant,
-    TextConstant } from "../../../src/core/storage/constant.js";
+import {
+    AbsentConstant,
+    AggregateConstant,
+    CallableConstant,
+    ChangedElement,
+    type Constant,
+    FilledConstant,
+    ScalarConstant,
+    TextConstant,
+} from "../../../src/core/storage/constant.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { ModuleConstant } from "../../../src/program/rows/boundary.js";
 import { Kind, kindAbsence, kindBoolean } from "../../../src/types/domains/domains.js";
@@ -13,13 +21,17 @@ import { domain } from "./types.tsonic.js";
 // Constants. An aggregate takes the parts that were added before it.
 export function numberValue(builder: mut<Builder>, name: string, high: uint32, low: uint32): uint32 {
     const type = builder.types.primitive(new Kind(domain(name)));
-    return builder.rows.constants.add(new ScalarConstant(type, Scalar.number(domain(name), new NumericBits(0, 0, high, low)))).position;
+    return builder.rows.constants.add(
+        new ScalarConstant(type, Scalar.number(domain(name), new NumericBits(0, 0, high, low))),
+    ).position;
 }
 export function truthValue(builder: mut<Builder>, value: boolean): uint32 {
     const type = builder.types.primitive(kindBoolean);
     return builder.rows.constants.add(new ScalarConstant(type, Scalar.logical(value))).position;
 }
-export function textValue(builder: mut<Builder>, value: string): uint32 { return builder.rows.constants.add(new TextConstant(value)).position; }
+export function textValue(builder: mut<Builder>, value: string): uint32 {
+    return builder.rows.constants.add(new TextConstant(value)).position;
+}
 export function absentValue(builder: mut<Builder>): uint32 {
     const type = builder.types.primitive(kindAbsence);
     return builder.rows.constants.add(new AbsentConstant(type)).position;
@@ -30,7 +42,9 @@ export function functionValue(builder: mut<Builder>, type: uint32, instance: uin
 export function externalValue(builder: mut<Builder>, type: uint32, external: uint32): uint32 {
     return builder.rows.constants.add(new CallableConstant(typeAt(type), new Id<ExternalKey>(external))).position;
 }
-export function component(builder: mut<Builder>, constant: uint32): void { builder.components.append(new Id<Constant>(constant)); }
+export function component(builder: mut<Builder>, constant: uint32): void {
+    builder.components.append(new Id<Constant>(constant));
+}
 export function aggregate(builder: mut<Builder>, type: uint32): uint32 {
     const parts = builder.rows.pool.run(builder.components);
     builder.components.clear();

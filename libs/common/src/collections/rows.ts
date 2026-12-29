@@ -5,9 +5,9 @@ import { Key } from "./hash";
 
 // One-based links. A slot cannot be its own predecessor in the live
 // chain, so a self predecessor marks a hole on the free chain.
-type Link = { previous: uint32, next: uint32, hash: uint32, chain: uint32 };
-export type Row<K, V> = { key: K, value: V };
-export type Placement = { hash: uint32, chain: uint32 };
+type Link = { previous: uint32; next: uint32; hash: uint32; chain: uint32 };
+export type Row<K, V> = { key: K; value: V };
+export type Placement = { hash: uint32; chain: uint32 };
 
 export class Rows<K extends Key, V> {
     private data: Block<Row<K, V>>;
@@ -26,10 +26,14 @@ export class Rows<K extends Key, V> {
         this.free = 0;
     }
 
-    first(): uint32 { return this.head; }
+    first(): uint32 {
+        return this.head;
+    }
 
     private index(link: uint32): uint32 {
-        if (link === 0 || link > this.used) {throw new Error("The index is out of range");}
+        if (link === 0 || link > this.used) {
+            throw new Error("The index is out of range");
+        }
         return link - 1;
     }
 
@@ -55,7 +59,9 @@ export class Rows<K extends Key, V> {
 
     private position(link: uint32): uint32 {
         const at = this.index(link);
-        if (unsafe(() => read(this.links, at)).previous === link) {throw new Error("The key is not in the map");}
+        if (unsafe(() => read(this.links, at)).previous === link) {
+            throw new Error("The key is not in the map");
+        }
         return at;
     }
 
@@ -76,7 +82,9 @@ export class Rows<K extends Key, V> {
 
     reserve(this: mut<Rows<K, V>>, needed: uint32): void {
         const old = capacity(this.data);
-        if (needed <= old) {return;}
+        if (needed <= old) {
+            return;
+        }
         const twice: uint32 = old === 0 ? 8 : old > 2147483647 ? 4294967295 : old * 2;
         const n = twice > needed ? twice : needed;
         let links = allocate<Link>(n);
@@ -84,7 +92,9 @@ export class Rows<K extends Key, V> {
         // The dense path is valid even if reused slots changed the order.
         if (this.free === 0) {
             const count = this.used;
-            if (count !== 0) {unsafe(() => transfer(target, 0, this.data, 0, count));}
+            if (count !== 0) {
+                unsafe(() => transfer(target, 0, this.data, 0, count));
+            }
         } else {
             let link = this.head;
             while (link !== 0) {
@@ -93,16 +103,22 @@ export class Rows<K extends Key, V> {
                 link = unsafe(() => read(this.links, at)).next;
             }
         }
-        if (this.used !== 0) {unsafe(() => transfer(links, 0, this.links, 0, this.used));}
+        if (this.used !== 0) {
+            unsafe(() => transfer(links, 0, this.links, 0, this.used));
+        }
         this.links = move(links);
         this.data = move(target);
     }
 
-    vacancy(): uint32 { return this.free === 0 ? this.used + 1 : this.free; }
+    vacancy(): uint32 {
+        return this.free === 0 ? this.used + 1 : this.free;
+    }
 
     append(this: mut<Rows<K, V>>, key: K, value: owned<V>, place: owned<Placement>): void {
         const link = this.vacancy();
-        if (link === 0 || link > capacity(this.data)) {throw new Error("The index is out of range");}
+        if (link === 0 || link > capacity(this.data)) {
+            throw new Error("The index is out of range");
+        }
         const at = link - 1;
         const item: Link = { previous: this.tail, next: 0, hash: place.hash, chain: place.chain };
         if (this.free === 0) {
@@ -110,12 +126,18 @@ export class Rows<K extends Key, V> {
             this.used = link;
         } else {
             this.free = unsafe(() => read(this.links, at)).next;
-            replace(unsafe(() => edit(this.links, at)), move(item));
+            replace(
+                unsafe(() => edit(this.links, at)),
+                move(item),
+            );
         }
         const row: Row<K, V> = { key, value: move(value) };
         unsafe(() => put(this.data, at, move(row)));
-        if (this.tail === 0) {this.head = link;}
-        else {unsafe(() => edit(this.links, this.tail - 1)).next = link;}
+        if (this.tail === 0) {
+            this.head = link;
+        } else {
+            unsafe(() => edit(this.links, this.tail - 1)).next = link;
+        }
         this.tail = link;
     }
 
@@ -125,12 +147,21 @@ export class Rows<K extends Key, V> {
         const link = at + 1;
         const previous = unsafe(() => read(this.links, at)).previous;
         const next = unsafe(() => read(this.links, at)).next;
-        if (previous === 0) {this.head = next;}
-        else {unsafe(() => edit(this.links, previous - 1)).next = next;}
-        if (next === 0) {this.tail = previous;}
-        else {unsafe(() => edit(this.links, next - 1)).previous = previous;}
+        if (previous === 0) {
+            this.head = next;
+        } else {
+            unsafe(() => edit(this.links, previous - 1)).next = next;
+        }
+        if (next === 0) {
+            this.tail = previous;
+        } else {
+            unsafe(() => edit(this.links, next - 1)).previous = previous;
+        }
         const hole: Link = { previous: link, next: this.free, hash: 0, chain: 0 };
-        replace(unsafe(() => edit(this.links, at)), move(hole));
+        replace(
+            unsafe(() => edit(this.links, at)),
+            move(hole),
+        );
         this.free = link;
     }
 
@@ -150,22 +181,31 @@ export class Rows<K extends Key, V> {
 
     private rest(this: mut<Rows<K, V>>, slots: uint32): void {
         // Holes count towards the bound, but only live tails are visited.
-        if (slots === 0 || this.tail === 0) {return;}
+        if (slots === 0 || this.tail === 0) {
+            return;
+        }
         if (slots === 1) {
             this.last();
             return;
         }
         const half = slots / 2;
-        try { this.rest(half); }
-        finally { this.rest(slots - half); }
+        try {
+            this.rest(half);
+        } finally {
+            this.rest(slots - half);
+        }
     }
 
     clear(this: mut<Rows<K, V>>): void {
         try {
-            while (this.tail !== 0) {this.last();}
+            while (this.tail !== 0) {
+                this.last();
+            }
         } finally {
             try {
-                if (this.tail !== 0) {this.rest(this.used);}
+                if (this.tail !== 0) {
+                    this.rest(this.used);
+                }
             } finally {
                 // A hole still has an initialized link. Empty every slot
                 // before the next put or the release of the block.
@@ -180,5 +220,7 @@ export class Rows<K extends Key, V> {
         }
     }
 
-    @drop close(this: mut<Rows<K, V>>): void { this.clear(); }
+    @drop close(this: mut<Rows<K, V>>): void {
+        this.clear();
+    }
 }

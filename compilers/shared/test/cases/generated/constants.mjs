@@ -3,13 +3,31 @@ import { runSet } from "./run.mjs";
 // The two constants of each type have distinguishable observations even after a call and suspension.
 const values = [
     ["number", "int32", "1", "7", "v"],
-    ["text", "string", '"one"', '"the other text is long enough to need storage"', 'v === "one" ? 1 : v === "the other text is long enough to need storage" ? 7 : 0'],
-    ["record", "Point", "new Point(1)", "new Point(7)", "v.n",
-        "class Point implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }"],
+    [
+        "text",
+        "string",
+        '"one"',
+        '"the other text is long enough to need storage"',
+        'v === "one" ? 1 : v === "the other text is long enough to need storage" ? 7 : 0',
+    ],
+    [
+        "record",
+        "Point",
+        "new Point(1)",
+        "new Point(7)",
+        "v.n",
+        "class Point implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+    ],
     ["list", "int32[]", "[0, 1]", "[0, 7]", "v[1]"],
     ["union", "int32 | null", "1", "null", "v ?? 7"],
-    ["function", "() => int32", "one", "seven", "v()",
-        "function one(): int32 { return 1; } function seven(): int32 { return 7; }"],
+    [
+        "function",
+        "() => int32",
+        "one",
+        "seven",
+        "v()",
+        "function one(): int32 { return 1; } function seven(): int32 { return 7; }",
+    ],
     ["slice", "Slice<int32>", "[0, 1]", "[0, 7]", "v[0]"],
 ];
 
@@ -24,7 +42,10 @@ function choices([name, type, first, second, read, declarations = ""]) {
     const routes = [
         ["conditional", `return flag ? ${left} : ${right};`],
         ["branch", `switch (tag) { case null: return ${right}; case is<int32>: return ${left}; }`],
-        ["block", `if (flag) { const part: ${value} = ${left}; return ${callable ? "move(part)" : "part"}; } return ${right};`],
+        [
+            "block",
+            `if (flag) { const part: ${value} = ${left}; return ${callable ? "move(part)" : "part"}; } return ${right};`,
+        ],
     ];
     if (!slice && !callable && name !== "union") {
         routes.push(["missing", `const p: borrow<(${type}) | null> = flag ? ${left} : null; return p ?? ${right};`]);
@@ -33,17 +54,29 @@ function choices([name, type, first, second, read, declarations = ""]) {
         declarations += `
 class Box implements Copy { readonly point: Point; constructor(point: Point) { this.point = point; } }
 const box = new Box(new Point(1));`;
-        routes.push(["projection", "const p: borrow<Box | null> = flag ? box : null; return p === null ? second : p.point;"]);
+        routes.push([
+            "projection",
+            "const p: borrow<Box | null> = flag ? box : null; return p === null ? second : p.point;",
+        ]);
     }
-    const lines = routes.map(([route, body]) =>
-        `function ${route}(flag: boolean, tag: int32 | null): ${value} { ${body} }`);
+    const lines = routes.map(
+        ([route, body]) => `function ${route}(flag: boolean, tag: int32 | null): ${value} { ${body} }`,
+    );
     // A literal in the caller needs local storage even when both module texts escape.
     const local = name === "text";
-    if (local) {lines.push('function direct(v: string | null): int32 { const s = v ?? "local"; return s === "one" ? 1 : s === "local" ? 7 : 0; }');}
+    if (local) {
+        lines.push(
+            'function direct(v: string | null): int32 { const s = v ?? "local"; return s === "one" ? 1 : s === "local" ? 7 : 0; }',
+        );
+    }
     const source = `import { later } from "./turn";
 ${declarations}
-${callable ? "" : `const first: ${storage} = ${first};
-const second: ${storage} = ${second};`}
+${
+    callable
+        ? ""
+        : `const first: ${storage} = ${first};
+const second: ${storage} = ${second};`
+}
 function observe(v: ${type}): int32 { return ${read}; }
 ${lines.join("\n")}
 export async function run(): Task<int32> {

@@ -8,7 +8,9 @@ import { typeParameters } from "./inputs.js";
 // The bounds of a type parameter are the children behind its name. An entry of `typefn<[A, B]>` has only bounds.
 export function boundCount(syntax: Syntax, binder: NodeId): uint32 {
     const data = syntax.production(binder);
-    if (is<TypeSequence>(data) && data.role.same(sequenceEntry)) {return syntax.childCount(binder);}
+    if (is<TypeSequence>(data) && data.role.same(sequenceEntry)) {
+        return syntax.childCount(binder);
+    }
     return is<TypeParameter>(data) ? data.bounds.count : 0;
 }
 
@@ -19,9 +21,13 @@ export function boundAt(syntax: Syntax, binder: NodeId, slot: uint32): NodeId {
 
 // The list in `F extends typefn<[A, B]>`. Null for every other bound.
 export function entriesOf(syntax: Syntax, binder: NodeId): NodeId | null {
-    if (boundCount(syntax, binder) !== 1) {return null;}
+    if (boundCount(syntax, binder) !== 1) {
+        return null;
+    }
     const bound = boundAt(syntax, binder, 0);
-    if (!is<TypeApplication>(syntax.production(bound)) || syntax.childCount(bound) !== 2) {return null;}
+    if (!is<TypeApplication>(syntax.production(bound)) || syntax.childCount(bound) !== 2) {
+        return null;
+    }
     const list = syntax.child(bound, 1);
     const data = syntax.production(list);
     return is<TypeSequence>(data) && data.role.same(sequenceEntries) ? list : null;
@@ -35,7 +41,9 @@ export function defaultOf(syntax: Syntax, binder: NodeId): NodeId | null {
 // How many arguments these type parameters need at least.
 export function requiredOf(syntax: Syntax, list: NodeId): uint32 {
     let count = syntax.childCount(list);
-    while (count > 0 && defaultOf(syntax, syntax.child(list, count - 1)) !== null) {count -= 1;}
+    while (count > 0 && defaultOf(syntax, syntax.child(list, count - 1)) !== null) {
+        count -= 1;
+    }
     return count;
 }
 

@@ -1,7 +1,14 @@
 import { type TypeId, Variable } from "../../types/rows/type-rows.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { GroupedType, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
-import { Primitive, primitiveSelfType, type StaticAtom, staticIntegerArgument, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
+import {
+    Primitive,
+    primitiveSelfType,
+    type StaticAtom,
+    staticIntegerArgument,
+    typeHeadName,
+    typeNameRole,
+} from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias } from "../../syntax/nodes/declaration.js";
@@ -29,17 +36,23 @@ function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): ui
     const syntax = bindings.syntax();
     const head = headOf(syntax, bound);
     const binding = bindings.coreType(head);
-    if (binding === null) {return 0;}
+    if (binding === null) {
+        return 0;
+    }
     if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
         const literal = syntax.production(argument);
         if (is<StaticAtom>(literal) && literal.same(staticIntegerArgument)) {
             const span = syntax.span(argument);
-            if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) {return 0;}
+            if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) {
+                return 0;
+            }
             let value = new Literal(false);
             if (readLiteral(value, syntax.fileOf(argument).parsed.unit().text(), span.start(), span.end())) {
                 const arity = positiveWord(value);
-                if (arity !== null) {return arity;}
+                if (arity !== null) {
+                    return arity;
+                }
             }
         }
     }
@@ -55,8 +68,12 @@ function closedEntry(bindings: Bindings, entry: NodeId, reports: mut<Reports>): 
         const data = syntax.production(node);
         const self = is<Primitive>(data) && data.same(primitiveSelfType);
         const named = is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName));
-        if (!self && (!named || !is<TypeBinder>(bindings.sourceType(node)))) {continue;}
-        if (!reports.report(Finding.plain(issueKIND01, syntax.span(node), null))) {return false;}
+        if (!self && (!named || !is<TypeBinder>(bindings.sourceType(node)))) {
+            continue;
+        }
+        if (!reports.report(Finding.plain(issueKIND01, syntax.span(node), null))) {
+            return false;
+        }
     }
     return true;
 }
@@ -103,9 +120,15 @@ export class Application implements ImplicitlyCopyable {
     }
 
     // The arguments that are written here, from the first to before the last.
-    first(): uint32 { return this.slot ?? 0; }
-    last(syntax: Syntax): uint32 { return this.slot === null ? writtenCount(syntax, this.target) : this.slot + 1; }
-    site(syntax: Syntax, slot: uint32): NodeId { return this.slot === null ? syntax.child(this.target, slot + 1) : this.target; }
+    first(): uint32 {
+        return this.slot ?? 0;
+    }
+    last(syntax: Syntax): uint32 {
+        return this.slot === null ? writtenCount(syntax, this.target) : this.slot + 1;
+    }
+    site(syntax: Syntax, slot: uint32): NodeId {
+        return this.slot === null ? syntax.child(this.target, slot + 1) : this.target;
+    }
 }
 
 export class Kinds {
@@ -140,20 +163,39 @@ export class Kinds {
 
     // A bound that is no name of the language: a record type, a union, the name of an alias or that of an interface. False if no finding is
     // taken any more.
-    private declared(this: mut<Kinds>, bindings: Bindings, owner: DeclarationId, bound: NodeId, reports: mut<Reports>): boolean {
+    private declared(
+        this: mut<Kinds>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        bound: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
         const syntax = bindings.syntax();
         const form = syntax.production(bound);
         const source = bindings.sourceType(headOf(syntax, bound));
         const declaration = source === null ? null : syntax.production(typeSource(source).site);
         // Only the formed type says whether an alias is a record, and whether a union consists of scalars.
-        if (is<UnionType>(form) || (is<TypeSequence>(form) && form.role.same(sequenceRecord)) || is<TypeAlias>(declaration)
-            || (is<Aggregate>(declaration) && declaration.role.same(contractInterface))) {this.constrained.insert(owner.position, 0, 0);}
-        else if (is<Primitive>(form) || declaration !== null) {return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));}
+        if (
+            is<UnionType>(form) ||
+            (is<TypeSequence>(form) && form.role.same(sequenceRecord)) ||
+            is<TypeAlias>(declaration) ||
+            (is<Aggregate>(declaration) && declaration.role.same(contractInterface))
+        ) {
+            this.constrained.insert(owner.position, 0, 0);
+        } else if (is<Primitive>(form) || declaration !== null) {
+            return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
+        }
         return true;
     }
 
     // The bounds of one parameter, or those of an entry.
-    private bounded(this: mut<Kinds>, bindings: Bindings, types: mut<Types>, place: BoundPlace, reports: mut<Reports>): boolean {
+    private bounded(
+        this: mut<Kinds>,
+        bindings: Bindings,
+        types: mut<Types>,
+        place: BoundPlace,
+        reports: mut<Reports>,
+    ): boolean {
         const syntax = bindings.syntax();
         const owner = place.owner;
         const bounds = boundCount(syntax, place.binder);
@@ -164,18 +206,28 @@ export class Kinds {
             const head = headOf(syntax, bound);
             const role = bindings.coreType(head);
             if (role === null) {
-                if (this.declared(bindings, owner, bound, reports)) {continue;}
+                if (this.declared(bindings, owner, bound, reports)) {
+                    continue;
+                }
                 return false;
             }
             // `readArity` and the static domains have them.
-            if (alone && (role.isComptimeOperation() || role.isConstructorBound())) {continue;}
+            if (alone && (role.isComptimeOperation() || role.isConstructorBound())) {
+                continue;
+            }
             if (!role.isCapability() || head.position !== bound.position) {
-                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) {return false;}
+                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) {
+                    return false;
+                }
                 continue;
             }
             const previous = this.first.insert(place.binder.position, role.id.position, head.position);
-            if (previous !== null && !reports.report(Finding.plain(issueBIND01,
-                syntax.span(head), syntax.span(new Id<Node>(previous))))) {return false;}
+            if (
+                previous !== null &&
+                !reports.report(Finding.plain(issueBIND01, syntax.span(head), syntax.span(new Id<Node>(previous))))
+            ) {
+                return false;
+            }
             if (role.isNonNull()) {
                 this.constrained.insert(owner.position, 0, 0);
                 types.bounds.declareNonNull(owner, place.position);
@@ -193,7 +245,9 @@ export class Kinds {
                 continue;
             }
             const requirement = role.transferRequirement();
-            if (requirement !== null && !grantsTransfer(transfer, requirement)) {transfer = requirement;}
+            if (requirement !== null && !grantsTransfer(transfer, requirement)) {
+                transfer = requirement;
+            }
         }
         if (transfer !== null) {
             this.constrained.insert(owner.position, 0, 0);
@@ -203,26 +257,47 @@ export class Kinds {
     }
 
     // The entries of `typefn<[A, B]>`, whose hidden parameters start at this position. Gives their number, and zero after a finding.
-    private entries(this: mut<Kinds>, bindings: Bindings, types: mut<Types>, place: BoundPlace, reports: mut<Reports>): uint32 {
+    private entries(
+        this: mut<Kinds>,
+        bindings: Bindings,
+        types: mut<Types>,
+        place: BoundPlace,
+        reports: mut<Reports>,
+    ): uint32 {
         const syntax = bindings.syntax();
         const count = syntax.childCount(place.binder);
         const before = reports.findingCount();
         let some = false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const entry = syntax.child(place.binder, slot);
-            if (boundCount(syntax, entry) !== 0) {some = true;}
-            if (!closedEntry(bindings, entry, reports)
-                || !this.bounded(bindings, types, new BoundPlace(place.owner, place.position + slot, entry, true), reports)) {return 0;}
+            if (boundCount(syntax, entry) !== 0) {
+                some = true;
+            }
+            if (
+                !closedEntry(bindings, entry, reports) ||
+                !this.bounded(bindings, types, new BoundPlace(place.owner, place.position + slot, entry, true), reports)
+            ) {
+                return 0;
+            }
         }
-        if (!some) {reports.report(Finding.plain(issueKIND01, syntax.span(place.binder), null));}
+        if (!some) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(place.binder), null));
+        }
         return reports.findingCount() === before ? count : 0;
     }
 
-    declare(this: mut<Kinds>, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
-        reports: mut<Reports>): boolean {
+    declare(
+        this: mut<Kinds>,
+        bindings: Bindings,
+        types: mut<Types>,
+        owner: DeclarationId,
+        reports: mut<Reports>,
+    ): boolean {
         const syntax = bindings.syntax();
         const parameters = typeParameters(syntax, bindings.definition(owner));
-        if (parameters === null) {return true;}
+        if (parameters === null) {
+            return true;
+        }
         let shape: uint32 = 0;
         let hidden = syntax.childCount(parameters);
         for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
@@ -231,59 +306,104 @@ export class Kinds {
             const list = entriesOf(syntax, binder);
             if (boundCount(syntax, binder) !== 0) {
                 this.restricted.insert(owner.position, 0, 0);
-                if (!this.bounded(bindings, types, new BoundPlace(owner, position, binder, false), reports)) {return false;}
+                if (!this.bounded(bindings, types, new BoundPlace(owner, position, binder, false), reports)) {
+                    return false;
+                }
                 const bound = boundAt(syntax, binder, 0);
                 const role = boundCount(syntax, binder) === 1 ? bindings.coreType(headOf(syntax, bound)) : null;
-                if (role !== null && (role.isComptimeOperation() || role.isConstructorBound())) {types.bounds.declareNonType(owner);}
+                if (role !== null && (role.isComptimeOperation() || role.isConstructorBound())) {
+                    types.bounds.declareNonType(owner);
+                }
                 if (role !== null && role.isConstructorBound()) {
-                    arity = list === null ? readArity(bindings, bound, reports)
-                        : this.entries(bindings, types, new BoundPlace(owner, hidden, list, true), reports);
-                    if (reports.stopped()) {return false;}
+                    arity =
+                        list === null
+                            ? readArity(bindings, bound, reports)
+                            : this.entries(bindings, types, new BoundPlace(owner, hidden, list, true), reports);
+                    if (reports.stopped()) {
+                        return false;
+                    }
                 }
                 if (arity > 0) {
                     this.constrained.insert(owner.position, 0, 0);
                     types.bounds.declareKind(owner, position, arity);
-                    if (list !== null) {types.bounds.declareEntries(owner, position, hidden);}
+                    if (list !== null) {
+                        types.bounds.declareEntries(owner, position, hidden);
+                    }
                 }
             }
-            if (list !== null) {hidden += syntax.childCount(list);}
+            if (list !== null) {
+                hidden += syntax.childCount(list);
+            }
             shape = this.extend(shape, arity, types.bounds.binderDomain(owner, position));
         }
         this.declarations.insert(owner.position, 0, shape);
         return true;
     }
 
-    shape(owner: DeclarationId): uint32 { return this.declarations.lookup(owner.position, 0) ?? 0; }
+    shape(owner: DeclarationId): uint32 {
+        return this.declarations.lookup(owner.position, 0) ?? 0;
+    }
 
-    expect(this: mut<Kinds>, syntax: Syntax, types: Types, target: NodeId, owner: DeclarationId,
-        reports: mut<Reports>): boolean {
-        if (this.restricted.lookup(owner.position, 0) === null) {return true;}
+    expect(
+        this: mut<Kinds>,
+        syntax: Syntax,
+        types: Types,
+        target: NodeId,
+        owner: DeclarationId,
+        reports: mut<Reports>,
+    ): boolean {
+        if (this.restricted.lookup(owner.position, 0) === null) {
+            return true;
+        }
         const parameters = typeParameters(syntax, syntax.definition(owner.position));
-        if (parameters === null) {throw new Error("Missing kind parameters");}
+        if (parameters === null) {
+            throw new Error("Missing kind parameters");
+        }
         const count = writtenCount(syntax, target);
-        if (count > syntax.childCount(parameters) || count < requiredOf(syntax, parameters)) {return true;}
-        if (this.constrained.lookup(owner.position, 0) !== null) {appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));}
+        if (count > syntax.childCount(parameters) || count < requiredOf(syntax, parameters)) {
+            return true;
+        }
+        if (this.constrained.lookup(owner.position, 0) !== null) {
+            appendRow<Application | ConstructorUse>(this.applications, new Application(owner, target, null));
+        }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (types.bounds.binderDomain(owner, slot) !== null) {
-                this.statics.insert(syntax.child(target, slot + 1).position, 0, syntax.child(parameters, slot).position);
+                this.statics.insert(
+                    syntax.child(target, slot + 1).position,
+                    0,
+                    syntax.child(parameters, slot).position,
+                );
                 continue;
             }
             const arity = types.bounds.binderArity(owner, slot);
-            if (arity === 0) {continue;}
+            if (arity === 0) {
+                continue;
+            }
             const binder = syntax.child(parameters, slot);
             let site = syntax.child(target, slot + 1);
-            while (is<GroupedType>(syntax.production(site))) {site = syntax.child(site, 0);}
+            while (is<GroupedType>(syntax.production(site))) {
+                site = syntax.child(site, 0);
+            }
             const name = syntax.production(site);
-            if (is<Identifier>(name) && name.role.same(typeNameRole)) {this.requests.insert(site.position, 0, binder.position);}
-            else if (!reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))) {return false;}
+            if (is<Identifier>(name) && name.role.same(typeNameRole)) {
+                this.requests.insert(site.position, 0, binder.position);
+            } else if (
+                !reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, 0))
+            ) {
+                return false;
+            }
         }
         return true;
     }
 
     // The default of a parameter stands where an argument for it can stand.
     expectDefault(this: mut<Kinds>, bindings: Bindings, binder: NodeId, application: Application): void {
-        if (bindings.staticBound(binder) !== null) {this.statics.insert(application.target.position, 0, binder.position);}
-        if (this.constrained.lookup(application.owner.position, 0) !== null) {appendRow<Application | ConstructorUse>(this.applications, application);}
+        if (bindings.staticBound(binder) !== null) {
+            this.statics.insert(application.target.position, 0, binder.position);
+        }
+        if (this.constrained.lookup(application.owner.position, 0) !== null) {
+            appendRow<Application | ConstructorUse>(this.applications, application);
+        }
     }
 
     staticBinder(node: NodeId): StaticInput | null {
@@ -297,10 +417,19 @@ export class Kinds {
     }
 
     // `F<X>`. In a text of `code` the name `F` stands for a class. False if no finding is taken any more.
-    apply(this: mut<Kinds>, syntax: Syntax, types: Types, use: ConstructorUse, constructor: TypeId, reports: mut<Reports>): boolean {
+    apply(
+        this: mut<Kinds>,
+        syntax: Syntax,
+        types: Types,
+        use: ConstructorUse,
+        constructor: TypeId,
+        reports: mut<Reports>,
+    ): boolean {
         if (!types.kind(constructor).same(kindVariable)) {
-            return types.constructorArity(constructor) === 0
-                || this.expect(syntax, types, use.target, types.constructorInfo(constructor).declaration, reports);
+            return (
+                types.constructorArity(constructor) === 0 ||
+                this.expect(syntax, types, use.target, types.constructorInfo(constructor).declaration, reports)
+            );
         }
         if (types.bounds.hasEntries(use.parameter.declaration, use.parameter.position)) {
             appendRow<Application | ConstructorUse>(this.applications, use);

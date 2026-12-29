@@ -23,16 +23,26 @@ import type { Variables } from "../slots/variable.js";
 
 export function deviceChoice(link: Link, id: OperationId): boolean | null {
     const index = link.gpu.device;
-    if (index === null) {return null;}
+    if (index === null) {
+        return null;
+    }
     const choice = rowAt(link.program.kernels.devices, index).checks.choice(id);
     return choice === null ? null : link.gpu.answer(link.program, choice.name) === choice.positive;
 }
 
-function shared(frame: mut<Frame>, source: Source, target: ExternalId, object: ExpressionId, site: uint32): ExpressionId {
+function shared(
+    frame: mut<Frame>,
+    source: Source,
+    target: ExternalId,
+    object: ExpressionId,
+    site: uint32,
+): ExpressionId {
     const actuals = source.program.external(target).application.actuals;
     const type = source.program.at(actuals, 0);
     const size = source.program.types.size(source.program.at(actuals, 1));
-    if (size === null) {throw new Error("A shared allocation without its static extent");}
+    if (size === null) {
+        throw new Error("A shared allocation without its static extent");
+    }
     let parameters = new IdList<Type>();
     parameters.append(valueType(frame.link, type));
     parameters.append(frame.link.plain(new CountName(size)));
@@ -46,14 +56,22 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
     const index = frame.link.gpu.device;
     const external = source.program.external(target);
     const effect = external.rules.effects.device;
-    if (effect === null || index === null) {throw new Error("A host operation in device code");}
+    if (effect === null || index === null) {
+        throw new Error("A host operation in device code");
+    }
     const role = effect.role ?? "";
     const origin = source.code.body.row(id).origin;
     if (role === "has" || role === "fail") {
-        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {input(frame, source, call, i);}
+        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+            input(frame, source, call, i);
+        }
         const literal = rowAt(source.program.kernels.devices, index).checks.literal(id);
-        if (literal === null) {throw new Error("A device operation without its literal");}
-        if (role === "fail") {return noted(frame.link, origin, 3, literal);}
+        if (literal === null) {
+            throw new Error("A device operation without its literal");
+        }
+        if (role === "fail") {
+            return noted(frame.link, origin, 3, literal);
+        }
         const answer = frame.link.gpu.answer(source.program, literal);
         return truth(frame.link.tree, answer);
     }
@@ -63,7 +81,9 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
         const method = rowAt(source.program.kernels.devices, index).methodSite;
         const site = frame.link.gpu.allocation(method, origin);
         callee = shared(frame, source, target, object, site);
-    } else {callee = nativeCallee(frame.link, target, object);}
+    } else {
+        callee = nativeCallee(frame.link, target, object);
+    }
     let inputs = new IdList<Expression>();
     const signature = external.signature.inputs;
     for (let i: uint32 = external.signature.receiver ? 1 : 0; i < call.inputs.count; i += 1) {
@@ -76,17 +96,30 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
         const field = encodedField(source.program, type);
         const row = frame.link.names.functions.at(target);
         const conversion = frame.link.names.functions.conversion(row, i);
-        inputs.append(field === null ? converted(frame.link, conversion, value, type) : member(frame.link.tree, value, field));
+        inputs.append(
+            field === null ? converted(frame.link, conversion, value, type) : member(frame.link.tree, value, field),
+        );
     }
-    if (effect.place) {inputs.append(devicePlace(frame.link, origin, ""));}
+    if (effect.place) {
+        inputs.append(devicePlace(frame.link, origin, ""));
+    }
     return invoke(frame.link.tree, callee, inputs);
 }
 
 // A verified edge is a direct call, also when the source called a function value.
-function selected(frame: mut<Frame>, source: Source, id: OperationId, call: Call, index: uint32, placed: boolean): ExpressionId {
+function selected(
+    frame: mut<Frame>,
+    source: Source,
+    id: OperationId,
+    call: Call,
+    index: uint32,
+    placed: boolean,
+): ExpressionId {
     const instance = rowAt(source.program.kernels.devices, index);
     const child = instance.calls.lookup(id.position, 0);
-    if (child === null) {throw new Error("A missing device edge");}
+    if (child === null) {
+        throw new Error("A missing device edge");
+    }
     const binding = frame.link.deviceRoutine(child);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
@@ -97,31 +130,47 @@ function selected(frame: mut<Frame>, source: Source, id: OperationId, call: Call
         const body = rowAt(source.program.kernels.devices, child).body;
         const count = source.layout.bodies.code(source.program, body).body.captures.count;
         const fixed = instance.functions.lookup(id.position, 0);
-        if (fixed === null) {throw new Error("A device call without a fixed function");}
+        if (fixed === null) {
+            throw new Error("A device call without a fixed function");
+        }
         if (count !== 0) {
-            if (value === null) {throw new Error("A device call without its closure environment");}
+            if (value === null) {
+                throw new Error("A device call without its closure environment");
+            }
             const form = fixedForm(frame.link, fixed);
             const object = count === 1 ? value : frame.keep(value, form);
-            for (let i: uint32 = 0; i < count; i += 1) {inputs.append(member(frame.link.tree, object, captureName(i)));}
+            for (let i: uint32 = 0; i < count; i += 1) {
+                inputs.append(member(frame.link.tree, object, captureName(i)));
+            }
         }
     }
-    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {inputs.append(input(frame, source, call, i));}
-    if (placed) {inputs.append(devicePlace(frame.link, source.code.body.row(id).origin, ""));}
+    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+        inputs.append(input(frame, source, call, i));
+    }
+    if (placed) {
+        inputs.append(devicePlace(frame.link, source.code.body.row(id).origin, ""));
+    }
     return invoke(frame.link.tree, callee, inputs);
 }
 
 export function deviceCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, call: Call): void {
     const index = frame.link.gpu.device;
-    if (index === null) {throw new Error("A device call without an instance");}
+    if (index === null) {
+        throw new Error("A device call without an instance");
+    }
     const target = externalOfTarget(call.target);
     let value: ExpressionId;
-    if (target === null) {value = selected(frame, source, id, call, index, false);}
-    else {
+    if (target === null) {
+        value = selected(frame, source, id, call, index, false);
+    } else {
         const external = source.program.external(target);
         const effect = external.rules.effects.device;
-        if (external.deviceBody === null) {value = native(frame, source, id, call, target);}
-        else {
-            if (effect === null) {throw new Error("A device method without its device declaration");}
+        if (external.deviceBody === null) {
+            value = native(frame, source, id, call, target);
+        } else {
+            if (effect === null) {
+                throw new Error("A device method without its device declaration");
+            }
             value = selected(frame, source, id, call, index, effect.place);
         }
     }

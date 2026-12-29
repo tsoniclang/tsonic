@@ -30,8 +30,7 @@ export function fileURLToPathNative(text) {
 
 export function parseLegacyNative(input, parseQueryString) {
     const parsed = nodeParse(input, parseQueryString);
-    const query = parseQueryString
-        ? queryRecords(parsed.query) : [];
+    const query = parseQueryString ? queryRecords(parsed.query) : [];
     return {
         protocol: parsed.protocol,
         slashes: parsed.slashes,
@@ -44,7 +43,7 @@ export function parseLegacyNative(input, parseQueryString) {
         query: query,
         pathname: parsed.pathname,
         path: parsed.path,
-        href: parsed.href
+        href: parsed.href,
     };
 }
 

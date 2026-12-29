@@ -20,7 +20,9 @@ async function approvals(decisions) {
             active = row;
         } else {
             assert.ok(active, row);
-            if (active.startsWith("| Rust, tests only |")) {assert.ok(row.startsWith("test/support/heap.rs\t"));}
+            if (active.startsWith("| Rust, tests only |")) {
+                assert.ok(row.startsWith("test/support/heap.rs\t"));
+            }
             entries.push([row, active]);
         }
     }
@@ -39,13 +41,21 @@ function inventory(file, text) {
     let owner = "module";
     for (const [line, source] of text.split("\n").entries()) {
         const code = source.trim();
-        if (code.startsWith("//") || (!native && code.includes("assert."))) {continue;}
-        const item = code.match(/^(?:export |pub(?:\(\w+\))? |async |unsafe |const |extern "[^"]+" )*(?:(?:fn|function|struct|enum|trait|class|type)\s+|impl(?:<[^>]*>)?\s+)(\w+)/);
-        if (item) {owner = item[1];}
+        if (code.startsWith("//") || (!native && code.includes("assert."))) {
+            continue;
+        }
+        const item = code.match(
+            /^(?:export |pub(?:\(\w+\))? |async |unsafe |const |extern "[^"]+" )*(?:(?:fn|function|struct|enum|trait|class|type)\s+|impl(?:<[^>]*>)?\s+)(\w+)/,
+        );
+        if (item) {
+            owner = item[1];
+        }
         const raw = /&\s*raw\b|\*\s*(?:mut|const)\b/.test(code);
         // Ignore a source unsafe(() => ...) and provider metadata outside Rust.
         const operation = native ? /\bunsafe\b/ : /\bunsafe\s*(?:\{|fn\b|impl\b|trait\s+\w+\s*[:<{]|extern\b|\(\s*\w)/;
-        if (!raw && !operation.test(code)) {continue;}
+        if (!raw && !operation.test(code)) {
+            continue;
+        }
         sites.push({ key: [file, owner, code].join("\t"), at: file + ":" + (line + 1) });
     }
     return sites;
@@ -56,10 +66,16 @@ async function sources() {
     for (const folder of ["runtime", "src", "libraries", "platform", "test", "scripts", "command", "compiler"]) {
         for (const path of await readdir(folder, { recursive: true })) {
             const file = folder + "/" + path;
-            if (!/\.(?:rs|ts|mjs)$/.test(file) || path.startsWith("target/")) {continue;}
-            if (file.startsWith("test/architecture/") && !path.endsWith(".rs")) {continue;}
+            if (!/\.(?:rs|ts|mjs)$/.test(file) || path.startsWith("target/")) {
+                continue;
+            }
+            if (file.startsWith("test/architecture/") && !path.endsWith(".rs")) {
+                continue;
+            }
             const text = await readFile(file, "utf8");
-            if (folder !== "test") {assert.doesNotMatch(text, /heap\.rs|#\[global_allocator\]/, file);}
+            if (folder !== "test") {
+                assert.doesNotMatch(text, /heap\.rs|#\[global_allocator\]/, file);
+            }
             const found = inventory(file, text);
             if (folder === "runtime" && !found.length && path !== "lib.rs" && path.endsWith(".rs")) {
                 assert.match(text, /^#!\[forbid\(unsafe_code\)\]$/m, file);
@@ -79,7 +95,9 @@ function emitted() {
             return same(a.x, a.y);
         }`);
     assert.equal(diagnostic, null);
-    return project.files.filter(file => file.path.endsWith(".rs")).flatMap(file => inventory("output/" + file.path, file.text));
+    return project.files
+        .filter(file => file.path.endsWith(".rs"))
+        .flatMap(file => inventory("output/" + file.path, file.text));
 }
 
 function compare(sites, remaining, exceptions) {
@@ -87,10 +105,15 @@ function compare(sites, remaining, exceptions) {
     const allowed = new Set(exceptions.keys());
     const failures = [];
     for (const { key, at } of sites) {
-        if (allowed.delete(key)) {continue;}
+        if (allowed.delete(key)) {
+            continue;
+        }
         const index = pending.indexOf(key);
-        if (index >= 0) {pending.splice(index, 1);}
-        else {failures.push(at + " " + key);}
+        if (index >= 0) {
+            pending.splice(index, 1);
+        } else {
+            failures.push(at + " " + key);
+        }
     }
     assert.deepEqual(failures, [], "unregistered Rust sites\n" + failures.join("\n"));
     assert.deepEqual(pending, [], "remove retired sites");
@@ -104,7 +127,9 @@ function lines(source) {
 function checkShrink(current) {
     for (const revision of ["HEAD", "HEAD^"]) {
         const previous = spawnSync("git", ["show", revision + ":" + register], { encoding: "utf8" });
-        if (previous.status !== 0) {continue;} // standalone checkout or initial inventory
+        if (previous.status !== 0) {
+            continue;
+        } // standalone checkout or initial inventory
         const rows = lines(previous.stdout);
         for (const key of current) {
             const index = rows.indexOf(key);
@@ -125,7 +150,7 @@ test("remaining Rust sites and the exact approved cases", async t => {
         assert.ok(decisions.includes(decision), key);
         assert.ok(!remaining.includes(key), key);
     }
-    const actual = [...await sources(), ...emitted()];
+    const actual = [...(await sources()), ...emitted()];
     compare(actual, remaining, approved);
     checkShrink(remaining);
     t.diagnostic(remaining.length + " outstanding source lines, " + approved.size + " approved");
@@ -145,8 +170,12 @@ mod child {
     #![allow(unsafe_code)]
     pub fn read(p: *const i32) -> i32 { unsafe { *p } }
 }`;
-    const result = spawnSync("rustc", ["--edition=2024", "--crate-type=lib", "--emit=metadata", "-o", "-", "-"],
-        { input, encoding: "utf8", timeout: 30000, maxBuffer: 1024 * 1024 });
+    const result = spawnSync("rustc", ["--edition=2024", "--crate-type=lib", "--emit=metadata", "-o", "-", "-"], {
+        input,
+        encoding: "utf8",
+        timeout: 30000,
+        maxBuffer: 1024 * 1024,
+    });
     assert.ifError(result.error);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /E0453/);

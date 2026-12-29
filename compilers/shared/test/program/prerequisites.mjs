@@ -5,28 +5,34 @@ const dim = "class Dim<N extends comptime<uint32>> implements Copy{}";
 
 function prerequisiteModuleTests(client, check, accepted) {
     test("a forward alias and an inferred input use one declaration across modules", () => {
-        const program = accepted(check({
-            "entry.ts": `
+        const program = accepted(
+            check({
+                "entry.ts": `
                 import { width } from "./public.js";
                 type Outer = Inner;
                 type Inner = Dim<width>;
                 ${dim}
                 export function run(v: Outer): uint32 { return width; }
             `,
-            "public.ts": 'export { width } from "./source.js";',
-            "source.ts": "export const width = uint32(4);",
-        }));
+                "public.ts": 'export { width } from "./source.js";',
+                "source.ts": "export const width = uint32(4);",
+            }),
+        );
         assert.equal(client().instanceCount(program), 1);
         assert.equal(client().constantCount(program), 1);
     });
 
     test("a checked call supplies an extent and its initializer stays private", () => {
-        const program = accepted(check({ "entry.ts": `
+        const program = accepted(
+            check({
+                "entry.ts": `
             type Row = int32[size];
             const size: uint32 = width(2);
             function width(n: uint32): uint32 { return n * 2; }
             export function run(row: Row): int32 { return row[3]; }
-        ` }));
+        `,
+            }),
+        );
         assert.equal(client().instanceCount(program), 1);
         // The published module value and the index operand. No private body operands.
         assert.equal(client().moduleConstantCount(program), 1);
@@ -58,8 +64,15 @@ function prerequisiteDependencyTests(check, accepted) {
                     first(): int32 { return ${read}; }
                     last(): int32 { return ${read}; }
                 }`;
-            const both = n => check({ "entry.ts": source +
-                `export function run(): int32 { return new C<2>().first() + new C<${n}>().last(); }` }, { steps: 500 });
+            const both = n =>
+                check(
+                    {
+                        "entry.ts":
+                            source +
+                            `export function run(): int32 { return new C<2>().first() + new C<${n}>().last(); }`,
+                    },
+                    { steps: 500 },
+                );
             accepted(both(2));
             assert.equal(both(5).limit?.dimension, "evaluationSteps", declaration);
         }
@@ -78,8 +91,17 @@ function prerequisiteDependencyTests(check, accepted) {
             const text = `${dim} type A = Dim<size>; type B = A; const size: ${definition}; export function run(): void {}`;
             const result = check({ "entry.ts": text });
             assert.equal(result.program, null);
-            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start]), [[code, text.indexOf(at)]], text);
-            if (code === "CONST04") {assert.deepEqual(result.diagnostics[0].related.map(r => r.start), [text.indexOf("1 / 0")]);}
+            assert.deepEqual(
+                result.diagnostics.map(d => [d.code, d.site.start]),
+                [[code, text.indexOf(at)]],
+                text,
+            );
+            if (code === "CONST04") {
+                assert.deepEqual(
+                    result.diagnostics[0].related.map(r => r.start),
+                    [text.indexOf("1 / 0")],
+                );
+            }
         }
     });
 }
@@ -88,21 +110,31 @@ function prerequisiteBudgetTests(check) {
     test("an unrelated refusal does not spend the work of a completed body twice", () => {
         const body = "let x: int32 = 0; " + "x = x + 1; ".repeat(64) + "return x;";
         for (const source of [
-            "function helper(): int32 { " + body + " } const a: int32 = helper(); export function main(): int32 { return a; }",
+            "function helper(): int32 { " +
+                body +
+                " } const a: int32 = helper(); export function main(): int32 { return a; }",
             "export function run(): int32 { " + body + " }",
         ]) {
             // Find the budget for the complete valid project, including verification and publication.
-            const run = (value, work) => check({ "entry.ts": source + " function wrong(): int32 { return " + value + "; }" }, { work });
-            let low = 0, high = 16384;
+            const run = (value, work) =>
+                check({ "entry.ts": source + " function wrong(): int32 { return " + value + "; }" }, { work });
+            let low = 0,
+                high = 16384;
             assert.ok(run("1", high).program);
             while (low < high) {
                 const work = (low + high) >>> 1;
-                if (run("1", work).program) {high = work;}
-                else {low = work + 1;}
+                if (run("1", work).program) {
+                    high = work;
+                } else {
+                    low = work + 1;
+                }
             }
             const refused = run("true", high);
             assert.equal(refused.limit, null);
-            assert.deepEqual(refused.diagnostics.map(row => row.code), ["BODY02"]);
+            assert.deepEqual(
+                refused.diagnostics.map(row => row.code),
+                ["BODY02"],
+            );
         }
     });
 
@@ -116,8 +148,14 @@ function prerequisiteBudgetTests(check) {
             [true, arrow + later, "g(1)"],
             [false, "const a: int32 = comptime(g(comptime(g(1))));", "g(1)"],
         ]) {
-            const text = "function g(x: int32): int32 { return x; } function use" + (generic ? "<T>" : "") +
-                "(): void { " + body + " } export function run(): void { use" + (generic ? "<int32>" : "") + "(); }";
+            const text =
+                "function g(x: int32): int32 { return x; } function use" +
+                (generic ? "<T>" : "") +
+                "(): void { " +
+                body +
+                " } export function run(): void { use" +
+                (generic ? "<int32>" : "") +
+                "(); }";
             const result = check({ "entry.ts": text }, { steps: 0 });
             assert.deepEqual(result.diagnostics, [], text);
             assert.equal(result.limit?.dimension, "evaluationSteps", text);

@@ -31,14 +31,18 @@ export class Kept {
         appendRow(this.lists, new IdList<OperationRow>());
     }
 
-    has(id: OperationId): boolean { return this.marks.at(id.position) !== 0; }
+    has(id: OperationId): boolean {
+        return this.marks.at(id.position) !== 0;
+    }
 
     convert(this: mut<Kept>, id: OperationId): void {
         this.marks.replace(id.position, 2);
         this.expanded = true;
     }
 
-    width(id: OperationId): uint32 { return this.marks.at(id.position); }
+    width(id: OperationId): uint32 {
+        return this.marks.at(id.position);
+    }
 
     keep(this: mut<Kept>, id: OperationId, list: uint32): void {
         this.quiet.replace(id.position, 0);
@@ -57,12 +61,16 @@ export class Kept {
     open(this: mut<Kept>, id: OperationId, blocks: uint32): uint32 {
         const first = rowCount(this.lists);
         this.firsts.replace(id.position, first + 1);
-        for (let part: uint32 = 0; part < blocks; part += 1) {appendRow(this.lists, new IdList<OperationRow>());}
+        for (let part: uint32 = 0; part < blocks; part += 1) {
+            appendRow(this.lists, new IdList<OperationRow>());
+        }
         return first;
     }
 
     private clear(this: mut<Kept>, list: IdList<OperationRow>): void {
-        for (let i: uint32 = 0; i < list.count(); i += 1) {this.marks.replace(list.at(i).position, 0);}
+        for (let i: uint32 = 0; i < list.count(); i += 1) {
+            this.marks.replace(list.at(i).position, 0);
+        }
         this.count -= list.count();
     }
 
@@ -77,8 +85,12 @@ export class Kept {
     }
 
     // No error reaches the handler of this protected region, so it has none.
-    silence(this: mut<Kept>, id: OperationId): void { this.quiet.replace(id.position, 1); }
-    handles(id: OperationId): boolean { return this.quiet.at(id.position) === 0; }
+    silence(this: mut<Kept>, id: OperationId): void {
+        this.quiet.replace(id.position, 1);
+    }
+    handles(id: OperationId): boolean {
+        return this.quiet.at(id.position) === 0;
+    }
 
     // The operation was the last one of the list. Its first block takes its place.
     unwrap(this: mut<Kept>, id: OperationId, list: uint32): void {
@@ -86,12 +98,16 @@ export class Kept {
         const inside = exchangeRow(this.lists, first, new IdList<OperationRow>());
         this.drop(id);
         editRow(this.lists, list).pop();
-        for (let i: uint32 = 0; i < inside.count(); i += 1) {editRow(this.lists, list).append(inside.at(i));}
+        for (let i: uint32 = 0; i < inside.count(); i += 1) {
+            editRow(this.lists, list).append(inside.at(i));
+        }
     }
 
     // Both branch selection and substitution can discard operations. Use the same mask for the body and its proof.
     project(ways: Ways, into: mut<Ways>): void {
-        if (ways.count() !== this.marks.count() || into.count() !== 0) {throw new Error("Wrong operation domain for template ways");}
+        if (ways.count() !== this.marks.count() || into.count() !== 0) {
+            throw new Error("Wrong operation domain for template ways");
+        }
         let numbers = new Uint32Vector(ways.count());
         for (let i: uint32 = 0; i < ways.count(); i += 1) {
             const id = new Id<OperationRow>(i);
@@ -99,9 +115,13 @@ export class Kept {
             const kept = this.has(id);
             const before = into.count();
             numbers.append(kept || before === 0 ? before + 1 : before);
-            if (!kept) {continue;}
+            if (!kept) {
+                continue;
+            }
             if (!ways.reached(id)) {
-                if (this.width(id) === 2) {into.skip();}
+                if (this.width(id) === 2) {
+                    into.skip();
+                }
                 into.skip();
                 continue;
             }
@@ -110,13 +130,18 @@ export class Kept {
             const exit = ways.exit(id);
             into.add(ways.fails(id), ways.completes(id), exit === 0 ? 0 : numbers.at(exit - 1));
             if (this.width(id) === 2) {
-                if (ways.completes(id)) {into.add(false, true, 0);}
-                else {into.skip();}
+                if (ways.completes(id)) {
+                    into.add(false, true, 0);
+                } else {
+                    into.skip();
+                }
             }
         }
     }
 
-    list(id: OperationId, part: uint32): uint32 { return this.firsts.at(id.position) - 1 + part; }
+    list(id: OperationId, part: uint32): uint32 {
+        return this.firsts.at(id.position) - 1 + part;
+    }
 }
 
 // All operations, for a body whose source is still to be checked.
@@ -130,9 +155,13 @@ export function allOf(body: Body): Kept {
             const id = body.rows.operation(block, position);
             kept.keep(id, next);
             const inside = blocksOf(body.rows.operations.at(id).operation);
-            if (rowCount(inside) === 0) {continue;}
+            if (rowCount(inside) === 0) {
+                continue;
+            }
             kept.open(id, rowCount(inside));
-            for (let part: uint32 = 0; part < rowCount(inside); part += 1) {appendRow(blocks, rowAt(inside, part));}
+            for (let part: uint32 = 0; part < rowCount(inside); part += 1) {
+                appendRow(blocks, rowAt(inside, part));
+            }
         }
     }
     return move(kept);

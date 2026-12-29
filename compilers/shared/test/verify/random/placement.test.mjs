@@ -5,10 +5,14 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 
 test("Ticket places the test at Choose and keeps the request in its own frame", async () => {
     const api = await compileClient("test/verify/random/placement.tsonic.ts");
-    for (const failure of [false, true]) {assert.equal(api.ticketPrefixes(failure), true);}
-    for (const failure of [false, true]) {for (const late of [false, true]) {
-        assert.equal(api.placedTicket(failure, late), true, JSON.stringify({failure, late}));
-    }}
+    for (const failure of [false, true]) {
+        assert.equal(api.ticketPrefixes(failure), true);
+    }
+    for (const failure of [false, true]) {
+        for (const late of [false, true]) {
+            assert.equal(api.placedTicket(failure, late), true, JSON.stringify({ failure, late }));
+        }
+    }
 });
 
 const source = () => compileClient("src/index.ts", { roots: ["test/verify/random/placement.tsonic.ts"] });
@@ -27,7 +31,9 @@ async function runner() {
         api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
         api.addRoot(project, "app", "entry");
         const result = api.checkSource(project);
-        if (result.diagnostics.length) {throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));}
+        if (result.diagnostics.length) {
+            throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));
+        }
         assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
         return inspect(result.program);
     };
@@ -41,15 +47,22 @@ test("FirstStore is exact across branches, loop visits, moves and a failed old e
     for (const [text, expected] of [
         ['export function f():void { let x = "a"; x = "b"; }', "FO"],
         ['export function f(b:boolean):void { let x:string; if (b) x = "a"; x = "b"; }', "FO"],
-        ['export function f(b:boolean):void { let x:int32; while (b) x = 1; }', "O"],
-        [owner + 'export function f():void { let x = new Box(); let prior = move(x); x = new Box(); }', "FF"],
-        ['type F = () => void; export function f(a:owned<F>,b:owned<F>,c:owned<F>):void {' +
-            ' let x = move(a); try { x = move(b); } catch { x = move(c); } }', "FOO"],
+        ["export function f(b:boolean):void { let x:int32; while (b) x = 1; }", "O"],
+        [owner + "export function f():void { let x = new Box(); let prior = move(x); x = new Box(); }", "FF"],
+        [
+            "type F = () => void; export function f(a:owned<F>,b:owned<F>,c:owned<F>):void {" +
+                " let x = move(a); try { x = move(b); } catch { x = move(c); } }",
+            "FOO",
+        ],
     ]) {
         try {
             const actual = trace(text, stores);
-            if (actual !== expected) {failures.push({text, expected, actual});}
-        } catch (error) { failures.push({text, error: String(error)}); }
+            if (actual !== expected) {
+                failures.push({ text, expected, actual });
+            }
+        } catch (error) {
+            failures.push({ text, error: String(error) });
+        }
     }
     assert.deepEqual(failures, []);
 });
@@ -60,50 +73,85 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ['export function f(v:string):string { let x = v; x = x + "!"; return x; }', "[join:copy copy+ ]"],
         ['export function f(v:string):string { let x = v; x += "!"; return x; }', "[join:copy copy+ ]"],
         ['export function f(v:string,y:string):string { let x = v; x = y + "!"; return x; }', "[join:copy copy ]"],
-        ['export function f(v:string,b:boolean):string { let x = v; x = x + (b ? "a" : "b"); return x; }', "[join:copy copy+ ]"],
-        ['export function f(v:string,b:boolean):string { let x = v; x = (b ? x : x) + "!"; return x; }',
-            "[join:choose choose:yes:no write:copy write:copy copy+ copy+ ]"],
-        ['function stop(): never { throw new Error("x"); } ' +
-            'export function f(v:string,b:boolean):string { let x=v; x=(b ? x : stop())+"!"; return x; }',
-            "[join:choose choose:yes write:copy copy+ ]"],
-        ['function stop(): never { throw new Error("x"); } ' +
-            'export function f(v:string,b:boolean):string { let x=v; x=(b ? stop() : x)+"!"; return x; }',
-            "[join:choose choose:no write:copy copy+ ]"],
-        ['export function f(v:string):string { let x=v; x=(true ? x : v)+"!"; return x; }',
-            "[join:choose choose:yes write:copy copy+ ]"],
-        ['export function f(v:string):string { let x=v; x=(false ? v : x)+"!"; return x; }',
-            "[join:choose choose:no write:copy copy+ ]"],
-        ['export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }',
-            "[push:append append+:build:part build part:borrow borrow ]"],
-        ['function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
-            'export function f(b:boolean):string { let x="start"; try { x=x+value(b); } catch { return x; } return x; }',
-            "[join:copy copy+ ]"],
-        ['function width(s:string): boolean { return s === ""; } ' +
-            'export function f():string { let x="start"; x=x+(width(x) ? "!" : ""); return x; }',
-            "[join:copy copy+ ]"],
-        ['async function tail(): Task<string> { return "!"; } ' +
-            'export async function f():Task<string> { let x="start"; x = x + await tail(); return x; }',
-            "[join:copy copy+ ]"],
-        ['export function f(v:string):string|null { let x:string|null = v; if (x !== null) x = x + "!"; return x; }',
-            "[widen:join join:copy copy+ ]"],
-        ['function tail(): string { return "!"; } export function f(v:string):string { let x=v; x=x+tail(); return x; }',
-            "[join:copy copy+ ]"],
-        ['function change(p:mut<string>): string { p=""; return "!"; } export function f(v:string):string { let x=v; x=x+change(x); return x; }',
-            "[join:copy copy ]"],
+        [
+            'export function f(v:string,b:boolean):string { let x = v; x = x + (b ? "a" : "b"); return x; }',
+            "[join:copy copy+ ]",
+        ],
+        [
+            'export function f(v:string,b:boolean):string { let x = v; x = (b ? x : x) + "!"; return x; }',
+            "[join:choose choose:yes:no write:copy write:copy copy+ copy+ ]",
+        ],
+        [
+            'function stop(): never { throw new Error("x"); } ' +
+                'export function f(v:string,b:boolean):string { let x=v; x=(b ? x : stop())+"!"; return x; }',
+            "[join:choose choose:yes write:copy copy+ ]",
+        ],
+        [
+            'function stop(): never { throw new Error("x"); } ' +
+                'export function f(v:string,b:boolean):string { let x=v; x=(b ? stop() : x)+"!"; return x; }',
+            "[join:choose choose:no write:copy copy+ ]",
+        ],
+        [
+            'export function f(v:string):string { let x=v; x=(true ? x : v)+"!"; return x; }',
+            "[join:choose choose:yes write:copy copy+ ]",
+        ],
+        [
+            'export function f(v:string):string { let x=v; x=(false ? v : x)+"!"; return x; }',
+            "[join:choose choose:no write:copy copy+ ]",
+        ],
+        [
+            "export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }",
+            "[push:append append+:build:part build part:borrow borrow ]",
+        ],
+        [
+            'function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
+                'export function f(b:boolean):string { let x="start"; try { x=x+value(b); } catch { return x; } return x; }',
+            "[join:copy copy+ ]",
+        ],
+        [
+            'function width(s:string): boolean { return s === ""; } ' +
+                'export function f():string { let x="start"; x=x+(width(x) ? "!" : ""); return x; }',
+            "[join:copy copy+ ]",
+        ],
+        [
+            'async function tail(): Task<string> { return "!"; } ' +
+                'export async function f():Task<string> { let x="start"; x = x + await tail(); return x; }',
+            "[join:copy copy+ ]",
+        ],
+        [
+            'export function f(v:string):string|null { let x:string|null = v; if (x !== null) x = x + "!"; return x; }',
+            "[widen:join join:copy copy+ ]",
+        ],
+        [
+            'function tail(): string { return "!"; } export function f(v:string):string { let x=v; x=x+tail(); return x; }',
+            "[join:copy copy+ ]",
+        ],
+        [
+            'function change(p:mut<string>): string { p=""; return "!"; } export function f(v:string):string { let x=v; x=x+change(x); return x; }',
+            "[join:copy copy ]",
+        ],
         ['export function f(x:mut<string>):void { x = x + "!"; }', "[join:copy copy+ ]"],
         ['export function f(x:mut<{ a:string, b:string }>):void { x.a = x.b + "!"; }', "[join:copy copy ]"],
         ['export function f(x:mut<{ a:string, b:string }>):void { x.a = x.a + "!"; }', "[join:copy copy+ ]"],
-        ['export function f(v:string,b:boolean):string { let x=v; while (b) { x=x+"!"; } return x; }',
-            "[join:copy copy+ ]"],
-        ['export function f():int32[] { let x:int32[] = []; let y:int32[] = []; x = [...y, 1]; return move(x); }',
-            "[push:append append:build:part build part:borrow borrow ]"],
+        [
+            'export function f(v:string,b:boolean):string { let x=v; while (b) { x=x+"!"; } return x; }',
+            "[join:copy copy+ ]",
+        ],
+        [
+            "export function f():int32[] { let x:int32[] = []; let y:int32[] = []; x = [...y, 1]; return move(x); }",
+            "[push:append append:build:part build part:borrow borrow ]",
+        ],
     ];
     const failures = [];
     for (const [text, expected] of cases) {
         try {
             const actual = trace(text);
-            if (actual !== expected) {failures.push({text, expected, actual});}
-        } catch (error) { failures.push({text, error: String(error)}); }
+            if (actual !== expected) {
+                failures.push({ text, expected, actual });
+            }
+        } catch (error) {
+            failures.push({ text, error: String(error) });
+        }
     }
     assert.deepEqual(failures, []);
 });
@@ -111,43 +159,52 @@ test("only a supplying read of an unchanged destination can give storage at Repl
 test("a later part from the destination blocks just its own prefix, a finished observation does not", async () => {
     const trace = await runner();
     const both = "[join:copy copy ][join:copy copy ][choose:yes:no write:join write:join join:copy join:copy ";
-    const text = statement => trace('export function f(b:boolean):string { let s="x"; ' + statement + '; return s; }');
+    const text = statement => trace('export function f(b:boolean):string { let s="x"; ' + statement + "; return s; }");
     const checks = [
-        ['s=s+s', "[join:copy copy ]"],
-        ['s+=s', "[join:copy copy ]"],
+        ["s=s+s", "[join:copy copy ]"],
+        ["s+=s", "[join:copy copy ]"],
         ['s=s+(b?s:"!")', "[join:copy copy ]"],
         ['s=b?s+"!":s+s', both + "copy+ copy ]"],
         ['s=b?s+s:s+"!"', both + "copy copy+ ]"],
         ['s=b?s+"!":s+"?"', both + "copy+ copy+ ]"],
         ['s=s+"x"+"y"', "[join:copy copy+ ]"],
-        ['s=`${s}.`', "[join:copy copy+ ]"],
+        ["s=`${s}.`", "[join:copy copy+ ]"],
         ['s=s+(s===""?"":", ")+"item"', "[join:copy copy+ ]"],
     ];
-    for (const [statement, expected] of checks) {assert.equal(text(statement), expected, statement);}
-    const pair = body => trace('export function f(x:mut<{s:string,t:string}>):void { ' + body + '; }');
-    assert.equal(pair('x.s+=x.s'), "[join:copy copy ]");
-    assert.equal(pair('x.s+=x.t'), "[join:copy copy+ ]");
-    const read = 'function read(v:string):string { return v; }';
+    for (const [statement, expected] of checks) {
+        assert.equal(text(statement), expected, statement);
+    }
+    const pair = body => trace("export function f(x:mut<{s:string,t:string}>):void { " + body + "; }");
+    assert.equal(pair("x.s+=x.s"), "[join:copy copy ]");
+    assert.equal(pair("x.s+=x.t"), "[join:copy copy+ ]");
+    const read = "function read(v:string):string { return v; }";
     assert.equal(trace(read + 'export function f():void { let s=""; s=s+read(s); }'), "[join:copy copy+ ]");
 });
 
 test("a later spread can read the same list, including through a slice", async () => {
     const trace = await runner();
-    const list = statement => trace('export function f():void { let xs:int32[]=[1]; ' + statement + '; }');
+    const list = statement => trace("export function f():void { let xs:int32[]=[1]; " + statement + "; }");
     const end = ":build:part build part:borrow borrow ]";
     assert.equal(list("xs=[...xs,...xs]"), "[append:append append" + end);
     assert.equal(list("xs=[...xs,...xs.slice(1)]"), "[append:append append" + end);
     assert.equal(list("xs=[...xs,1,...xs,2]"), "[push:append append:push push:append append" + end);
     assert.equal(list("let ys:int32[]=[2]; xs=[...xs,...ys]"), "[append:append append+" + end);
     assert.equal(list("let a:int32[]|null=[1]; if(a!==null) a=[...a,2]"), "[widen:push push:append append+" + end);
-    const next = 'function next(v:int32[]):int32 { return v[0]; }';
-    assert.equal(trace(next + 'export function f():void { let xs:int32[]=[1]; xs=[...xs,next(xs)]; }'),
-        "[push:append append+" + end);
+    const next = "function next(v:int32[]):int32 { return v[0]; }";
+    assert.equal(
+        trace(next + "export function f():void { let xs:int32[]=[1]; xs=[...xs,next(xs)]; }"),
+        "[push:append append+" + end,
+    );
 });
 
 test("a repeated indexed write needs the same saved index", async () => {
     const trace = await runner();
-    const loop = statement => trace('export function f(b:boolean):void { let a:string[]=["a","b"]; const i:uint32=0; while(b) ' + statement + '; }');
+    const loop = statement =>
+        trace(
+            'export function f(b:boolean):void { let a:string[]=["a","b"]; const i:uint32=0; while(b) ' +
+                statement +
+                "; }",
+        );
     assert.equal(loop('a[i]+="!"'), "[join:copy copy+ ]");
     assert.equal(loop('a[i]=a[i]+"!"'), "[join:copy copy ]");
     assert.equal(loop('a[0]=a[1]+"!"'), "[join:copy copy ]");
@@ -158,8 +215,12 @@ test("walks preserve point numbers and comparisons keep their immediate obligati
     assert.equal(api.distinctQuestions(), true);
     assert.equal(api.sameVisits(), true);
     assert.throws(() => api.unrecordedPredecessors(), /Unrecorded predecessors/);
-    for (const count of [1, 2, 20_000]) {assert.equal(api.comparisonChain(count), true);}
-    for (const same of [true, false]) {assert.equal(api.comparisonCycle(same), true);}
+    for (const count of [1, 2, 20_000]) {
+        assert.equal(api.comparisonChain(count), true);
+    }
+    for (const same of [true, false]) {
+        assert.equal(api.comparisonCycle(same), true);
+    }
 });
 
 test("straight copies settle only the requested pairs and their defining transfers", async () => {
@@ -172,10 +233,11 @@ test("straight copies settle only the requested pairs and their defining transfe
 
 test("one failing edge still reports distinct owners that require finish", async () => {
     const trace = await runner();
-    const text = "class K { @finish end(this: owned<K>): void {} } " +
+    const text =
+        "class K { @finish end(this: owned<K>): void {} } " +
         'export function f(k: owned<K>, j: owned<K>): void { throw new Error("x"); }';
     const at = text.indexOf("throw");
-    assert.throws(() => trace(text), {message: "FINISH02@" + at + ",FINISH02@" + at});
+    assert.throws(() => trace(text), { message: "FINISH02@" + at + ",FINISH02@" + at });
 });
 
 test("prefix reuse accounts for the common suffix of a cleanup choice", async () => {
@@ -188,13 +250,15 @@ test("ownership charges a scope end or lost result before any journal change", a
     const trace = await runner();
     trace("export function f(): int32 { { const a = 1; const b = 2; } return 3; }", () => true);
     const { chargeEnd } = await client;
-    for (const loss of [false, true]) {for (const part of [false, true]) {
-        const cost = (loss ? 1 : 2) + Number(part);
-        for (let left = 0; left < cost; left++) {
-            assert.equal(chargeEnd(left, loss, part, 0), true, JSON.stringify({ left, loss, part }));
+    for (const loss of [false, true]) {
+        for (const part of [false, true]) {
+            const cost = (loss ? 1 : 2) + Number(part);
+            for (let left = 0; left < cost; left++) {
+                assert.equal(chargeEnd(left, loss, part, 0), true, JSON.stringify({ left, loss, part }));
+            }
+            assert.equal(chargeEnd(cost, loss, part, cost), true, JSON.stringify({ cost, loss, part }));
         }
-        assert.equal(chargeEnd(cost, loss, part, cost), true, JSON.stringify({ cost, loss, part }));
-    }}
+    }
 });
 
 test("the failed root end of a constructor input releases the receiver exactly once", async () => {
@@ -220,7 +284,10 @@ test("a moved producer retains its own delayed failure independently of the othe
     const tasks = `
         async function fail(b: boolean): Task<int32> { if (b) throw new Error("later"); return 1; }
         async function ok(): Task<int32> { return 2; }`;
-    for (const [first, second, expected] of [["fail(b)", "ok()", "NF"], ["ok()", "fail(b)", "FN"]]) {
+    for (const [first, second, expected] of [
+        ["fail(b)", "ok()", "NF"],
+        ["ok()", "fail(b)", "FN"],
+    ]) {
         const body = `export async function run(b: boolean): Task<int32> {
             const a = ${first}; const other = ${second}; const next = move(a);
             const x = await move(other); const y = await move(next);
@@ -232,10 +299,14 @@ test("a moved producer retains its own delayed failure independently of the othe
 
 test("an unchanged input supplies its field through widening while an explicit copy stays", async () => {
     const trace = await runner();
-    const prefix = "type Field = { text: string }; " +
-        "function measure(text: string | null): uint32 { return text === null || text === \"\" ? 0 : 1; } ";
-    for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", true],
-        ["Field", "field.text.clone()", false]]) {
+    const prefix =
+        "type Field = { text: string }; " +
+        'function measure(text: string | null): uint32 { return text === null || text === "" ? 0 : 1; } ';
+    for (const [type, field, expected] of [
+        ["Field", "field.text", true],
+        ["mut<Field>", "field.text", true],
+        ["Field", "field.text.clone()", false],
+    ]) {
         const source = prefix + "export function run(field: " + type + "): uint32 { return measure(" + field + "); }";
         assert.equal(trace(source, (await client).widenedField), expected, source);
     }
@@ -254,19 +325,29 @@ test("reading a sibling preserves an incoming field, while a later change requir
     const trace = await runner();
     const { readsOriginalArgument } = await client;
     const observe = program => readsOriginalArgument(program, 0);
-    const measure = "function measure(s: string, n: uint32): uint32 { return s === \"\" ? 0 : n; } ";
+    const measure = 'function measure(s: string, n: uint32): uint32 { return s === "" ? 0 : n; } ';
     for (const field of ["source: string", "readonly source: borrow<string, source>"]) {
-        const receiver = `class View { ` + field + `; at: uint32;
+        const receiver =
+            `class View { ` +
+            field +
+            `; at: uint32;
             constructor(source: string) { this.source = source; this.at = 0; } } `;
         for (const type of ["View", "mut<View>"]) {
-            const source = measure + receiver + `export function run(x: ` + type + `): uint32 {
+            const source =
+                measure +
+                receiver +
+                `export function run(x: ` +
+                type +
+                `): uint32 {
                 return measure(x.source, x.at);
             }`;
             assert.equal(trace(source, observe), true, source);
             assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false, source);
         }
     }
-    const change = measure + `type View = { source: string, at: uint32 };
+    const change =
+        measure +
+        `type View = { source: string, at: uint32 };
         function grow(x: mut<View>): uint32 { x.source += "cd"; return x.source === "" ? 0 : 1; }
         export function run(x: mut<View>): uint32 { return measure(x.source, grow(x)); }`;
     assert.equal(trace(change, observe), false);
@@ -286,7 +367,10 @@ test("an incoming element uses the saved index and requires a stable list throug
     assert.equal(trace(source, observe), true);
     assert.equal(trace(source.replace("xs[index(j)]", "xs[index(j)].clone()"), observe), false);
     const changed = source.replace("xs: string[]", "xs: mut<string[]>").replace("shift(j)", "grow(xs)");
-    assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.push(\"next\"); return xs.len(); } " + changed, observe), false);
+    assert.equal(
+        trace('function grow(xs: mut<string[]>): uint32 { xs.push("next"); return xs.len(); } ' + changed, observe),
+        false,
+    );
 });
 
 test("a checked payload supplies a read until the union can change", async () => {
@@ -295,19 +379,35 @@ test("a checked payload supplies a read until the union can change", async () =>
     const types = `class A implements Copy { readonly name: string; constructor(s: string) { this.name = s; } }
         class B implements Copy { readonly tag: int32; constructor(n: int32) { this.tag = n; } }
         function equal(a: A, b: A): boolean { return a.name === b.name; } `;
-    for (const [arg, expected] of [["x", true], ["x.clone()", false]]) {
-        const source = types + `export function run(a: A, x: A | B): boolean {
-            if (is<A>(x)) return equal(a, ` + arg + `);
+    for (const [arg, expected] of [
+        ["x", true],
+        ["x.clone()", false],
+    ]) {
+        const source =
+            types +
+            `export function run(a: A, x: A | B): boolean {
+            if (is<A>(x)) return equal(a, ` +
+            arg +
+            `);
             return false;
         }`;
-        assert.equal(trace(source, program => readsOriginalArgument(program, 1)), expected, source);
+        assert.equal(
+            trace(source, program => readsOriginalArgument(program, 1)),
+            expected,
+            source,
+        );
     }
-    const change = types + `function replace(x: mut<A | B>): A { x = new B(1); return new A("b"); }
+    const change =
+        types +
+        `function replace(x: mut<A | B>): A { x = new B(1); return new A("b"); }
         export function run(x: mut<A | B>): boolean {
             if (is<A>(x)) return equal(x, replace(x));
             return false;
         }`;
-    assert.equal(trace(change, program => readsOriginalArgument(program, 0)), false);
+    assert.equal(
+        trace(change, program => readsOriginalArgument(program, 0)),
+        false,
+    );
 });
 
 test("borrowing the receiver for a second argument leaves a read of its field intact", async () => {
@@ -324,17 +424,29 @@ test("borrowing the receiver for a second argument leaves a read of its field in
     const observe = program => readsOriginalArgument(program, 0);
     assert.equal(trace(source, observe), true);
     assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false);
-    assert.equal(trace(source.replace("x: Reader", "x: mut<Reader>").replace("x.index()", "x.reset()"), observe), false);
+    assert.equal(
+        trace(source.replace("x: Reader", "x: mut<Reader>").replace("x.index()", "x.reset()"), observe),
+        false,
+    );
 });
 
 test("a call checks the simultaneous change loans at the read in this round", async () => {
     const trace = await runner();
     const { readsOriginalArgument } = await client;
     for (const [name, order, expected] of [
-        ["loop", 0, true], ["earlier", 1, true], ["later", 0, false], ["other", 0, false],
-        ["receiver", 1, false], ["replaced", 0, false], ["moved", 0, false],
+        ["loop", 0, true],
+        ["earlier", 1, true],
+        ["later", 0, false],
+        ["other", 0, false],
+        ["receiver", 1, false],
+        ["replaced", 0, false],
+        ["moved", 0, false],
     ]) {
         const source = types + "export function run(): int32 { " + programs[name][0] + " }";
-        assert.equal(trace(source, program => readsOriginalArgument(program, order)), expected, name);
+        assert.equal(
+            trace(source, program => readsOriginalArgument(program, order)),
+            expected,
+            name,
+        );
     }
 });

@@ -12,7 +12,7 @@ import {
     readTextNative,
     directoryRecords,
     statNative as jsStatNative,
-    statfsNative as jsStatfsNative
+    statfsNative as jsStatfsNative,
 } from "./fs/host.js";
 import { toDirents, validateLength, validateMode, validatePosition } from "./fs/from-node";
 import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./fs/options";
@@ -44,14 +44,9 @@ import {
     truncateSync as nodeTruncateSync,
     unlinkSync as nodeUnlinkSync,
     writeFileSync as nodeWriteFileSync,
-    RmOptions as NodeRmOptions
+    RmOptions as NodeRmOptions,
 } from "fs";
-import {
-    toDirent,
-    toStatFs,
-    toStats,
-    type StatFsRecord
-} from "./fs/from-node";
+import { toDirent, toStatFs, toStats, type StatFsRecord } from "./fs/from-node";
 import { FileHandleHandle } from "./fs/handles";
 import {
     CopyOptions,
@@ -61,7 +56,7 @@ import {
     ReadDirectoryEntriesOptions,
     ReadDirectoryOptions,
     RmOptions,
-    StatOptions
+    StatOptions,
 } from "./fs/options";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
@@ -76,7 +71,7 @@ export {
     StatOptions,
     StreamOptions,
     WatchOptions,
-    WriteStreamOptions
+    WriteStreamOptions,
 } from "./fs/options";
 export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export { createReadStream, createWriteStream } from "./fs/streams";
@@ -86,7 +81,9 @@ function statfsNative(path: string): StatFsRecord {
     return readStatFsRecord(jsStatfsNative(path));
 }
 function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[] {
-    if (exclude === null) {return jsGlobOptionsNative(pattern, cwd);}
+    if (exclude === null) {
+        return jsGlobOptionsNative(pattern, cwd);
+    }
     return jsGlobOptionsNative(pattern, cwd, exclude);
 }
 
@@ -171,15 +168,21 @@ export class FileHandle {
     }
 }
 
-export function accessSync(path: string): void { nodeAccessSync(path); }
+export function accessSync(path: string): void {
+    nodeAccessSync(path);
+}
 
 export function accessSync(path: string, mode: uint32): void {
     nodeAccessSync(path, float64(mode));
 }
 
-export function appendFileSync(path: string, data: string): void { nodeAppendFileSync(path, data.toBytes()); }
+export function appendFileSync(path: string, data: string): void {
+    nodeAppendFileSync(path, data.toBytes());
+}
 
-export function appendFileSync(path: string, data: Slice<uint8>): void { nodeAppendFileSync(path, data); }
+export function appendFileSync(path: string, data: Slice<uint8>): void {
+    nodeAppendFileSync(path, data);
+}
 
 export function chmodSync(path: string, mode: uint32): void {
     validateMode(mode);
@@ -190,17 +193,25 @@ export function chownSync(path: string, uid: int32, gid: int32): void {
     nodeChownSync(path, float64(uid), float64(gid));
 }
 
-export function copyFileSync(from: string, to: string): void { nodeCopyFileSync(from, to); }
+export function copyFileSync(from: string, to: string): void {
+    nodeCopyFileSync(from, to);
+}
 
-export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
+export function cpSync(from: string, to: string): void {
+    cpSync(from, to, new CopyOptions());
+}
 
 export function cpSync(from: string, to: string, options: CopyOptions): void {
     cpNative(from, to, copySettings(options));
 }
 
-export function existsSync(path: string): boolean { return nodeExistsSync(path); }
+export function existsSync(path: string): boolean {
+    return nodeExistsSync(path);
+}
 
-export function globSync(pattern: string): string[] { return nodeGlobSync(pattern); }
+export function globSync(pattern: string): string[] {
+    return nodeGlobSync(pattern);
+}
 
 export function globSync(pattern: string, options: GlobOptions): string[] {
     return globOptionsNative(pattern, options.cwd, options.exclude);
@@ -214,7 +225,9 @@ export function linkSync(existing: string, path: string): void {
     nodeLinkSync(existing, path);
 }
 
-export function lstatSync(path: string): Stats { return toStats(nodeLstatSync(path)); }
+export function lstatSync(path: string): Stats {
+    return toStats(nodeLstatSync(path));
+}
 
 export function lstatSync(path: string, options: StatOptions): Stats | null {
     const throwIfNoEntry = options.throwIfNoEntry ?? true;
@@ -231,14 +244,18 @@ export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: f
     nodeLutimesSync(path, atimeSeconds, mtimeSeconds);
 }
 
-export function mkdirSync(path: string): void { nodeMkdirSync(path); }
+export function mkdirSync(path: string): void {
+    nodeMkdirSync(path);
+}
 
 export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null {
     const recursive = options.recursive ?? false;
     return mkdirNative(path, recursive);
 }
 
-export function mkdtempSync(prefix: string): string { return nodeMkdtempSync(prefix); }
+export function mkdtempSync(prefix: string): string {
+    return nodeMkdtempSync(prefix);
+}
 
 export function openSync(path: string): FileHandle {
     return openWithFlags(path, "r", false, 0);
@@ -257,7 +274,9 @@ export function opendirSync(path: string): Sequence<Dirent> {
     return direntSequence(path.clone());
 }
 
-export function readFileSync(path: string): uint8[] { return nodeReadFileSync(path); }
+export function readFileSync(path: string): uint8[] {
+    return nodeReadFileSync(path);
+}
 
 export function readFileSync(path: string, encoding: string): string {
     validateTextEncoding(encoding);
@@ -272,7 +291,9 @@ export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOp
     return toDirents(directoryRecords(path, options.recursive ?? false));
 }
 
-export function readdirSync(path: string): string[] { return nodeReaddirSync(path); }
+export function readdirSync(path: string): string[] {
+    return nodeReaddirSync(path);
+}
 
 export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
     const recursive = options.recursive ?? false;
@@ -282,13 +303,21 @@ export function readdirSync(path: string, options: ReadDirectoryOptions): string
     return nodeReaddirSync(path);
 }
 
-export function readlinkSync(path: string): string { return nodeReadlinkSync(path); }
+export function readlinkSync(path: string): string {
+    return nodeReadlinkSync(path);
+}
 
-export function realpathSync(path: string): string { return nodeRealpathSync(path); }
+export function realpathSync(path: string): string {
+    return nodeRealpathSync(path);
+}
 
-export function renameSync(from: string, to: string): void { nodeRenameSync(from, to); }
+export function renameSync(from: string, to: string): void {
+    nodeRenameSync(from, to);
+}
 
-export function rmSync(path: string): void { nodeRmSync(path); }
+export function rmSync(path: string): void {
+    nodeRmSync(path);
+}
 
 export function rmSync(path: string, options: RmOptions): void {
     let native = new NodeRmOptions();
@@ -297,9 +326,13 @@ export function rmSync(path: string, options: RmOptions): void {
     nodeRmSync(path, native);
 }
 
-export function rmdirSync(path: string): void { nodeRmdirSync(path); }
+export function rmdirSync(path: string): void {
+    nodeRmdirSync(path);
+}
 
-export function statSync(path: string): Stats { return toStats(nodeStatSync(path)); }
+export function statSync(path: string): Stats {
+    return toStats(nodeStatSync(path));
+}
 
 export function statSync(path: string, options: StatOptions): Stats | null {
     const throwIfNoEntry = options.throwIfNoEntry ?? true;
@@ -314,7 +347,9 @@ export function statfsSync(path: string): StatFs {
     return toStatFs(statfsNative(path));
 }
 
-export function symlinkSync(target: string, path: string): void { nodeSymlinkSync(target, path); }
+export function symlinkSync(target: string, path: string): void {
+    nodeSymlinkSync(target, path);
+}
 
 export function symlinkSync(target: string, path: string, type: string): void {
     if (type !== "file" && type !== "dir" && type !== "junction") {
@@ -328,7 +363,9 @@ export function truncateSync(path: string, length: int64): void {
     nodeTruncateSync(path, float64(length));
 }
 
-export function unlinkSync(path: string): void { nodeUnlinkSync(path); }
+export function unlinkSync(path: string): void {
+    nodeUnlinkSync(path);
+}
 
 export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
     validateTime(atimeSeconds);
@@ -336,16 +373,22 @@ export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: fl
     nodeUtimesSync(path, atimeSeconds, mtimeSeconds);
 }
 
-export function writeFileSync(path: string, data: string): void { nodeWriteFileSync(path, data.toBytes()); }
+export function writeFileSync(path: string, data: string): void {
+    nodeWriteFileSync(path, data.toBytes());
+}
 
-export function writeFileSync(path: string, data: Slice<uint8>): void { nodeWriteFileSync(path, data); }
+export function writeFileSync(path: string, data: Slice<uint8>): void {
+    nodeWriteFileSync(path, data);
+}
 
 function* direntSequence(path: owned<string>): Sequence<Dirent> {
     const directory = nodeOpendirSync(path);
     try {
         while (true) {
             const entry = directory.readSync();
-            if (entry === null) {break;}
+            if (entry === null) {
+                break;
+            }
             yield toDirent(entry);
         }
     } finally {
@@ -365,7 +408,7 @@ function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {
         bfree: int64From(item.bfree()),
         bavail: int64From(item.bavail()),
         files: int64From(item.files()),
-        ffree: int64From(item.ffree())
+        ffree: int64From(item.ffree()),
     };
 }
 
@@ -376,6 +419,6 @@ function sendCopySettings(item: CopySettings): HostCopySettings {
         item.force,
         item.errorOnExist,
         item.preserveTimestamps,
-        item.verbatimSymlinks
+        item.verbatimSymlinks,
     );
 }

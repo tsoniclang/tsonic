@@ -5,8 +5,12 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 class OriginRole implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: OriginRole): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: OriginRole): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { OriginRole };
@@ -29,10 +33,14 @@ export const roleSuspension = new OriginRole("suspension");
 // A pattern bound reports both the pattern and the expression it decomposes.
 class Pattern implements ImplicitlyCopyable {
     readonly source: NodeId;
-    constructor(source: NodeId) { this.source = source; }
+    constructor(source: NodeId) {
+        this.source = source;
+    }
 }
 
-export function patternOrigin(node: NodeId, source: NodeId): Origin { return new Origin(node, new Pattern(source)); }
+export function patternOrigin(node: NodeId, source: NodeId): Origin {
+    return new Origin(node, new Pattern(source));
+}
 
 export class Origin implements ImplicitlyCopyable {
     readonly node: NodeId;

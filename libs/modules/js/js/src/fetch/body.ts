@@ -5,7 +5,7 @@ import {
     nativeFetchGuardCreate,
     nativeFetchGuardFinish,
     nativeRequestGuard,
-    nativeResponseGuard
+    nativeResponseGuard,
 } from "./body-host.js";
 // Owns the cancellation guard holders and guarded body sequence for fetch.
 import type { StreamLifetime } from "../streams/handles";
@@ -13,11 +13,7 @@ import { reportError } from "../subscriptions/report";
 import type { AbortSignal } from "../abort";
 import type { EventSubscription } from "../subscriptions/handle";
 import { abortMessage } from "./validation";
-import type {
-    NativeFetchGuard,
-    NativeRequest,
-    NativeResponse
-} from "./handles";
+import type { NativeFetchGuard, NativeRequest, NativeResponse } from "./handles";
 
 export function createFetchGuard(): NativeFetchGuard {
     return nativeFetchGuardCreate();
@@ -40,9 +36,15 @@ function finishGuard(guard: NativeFetchGuard): void {
 }
 
 function detach(subscription: EventSubscription | null): void {
-    if (subscription === null) {return;}
+    if (subscription === null) {
+        return;
+    }
     let token = subscription.clone();
-    try { token.close(); } catch (error) { reportError(move(error)); }
+    try {
+        token.close();
+    } catch (error) {
+        reportError(move(error));
+    }
 }
 
 // Moves from the request task to its response, then to the reader.
@@ -63,15 +65,19 @@ export class BodyHold implements StreamLifetime {
                 let source = signal.clone();
                 const watched = signal.clone();
                 const target = handle;
-                this.subscription = source.onAbort(move((): void => {
-                    cancelGuard(target, abortMessage(watched));
-                }));
+                this.subscription = source.onAbort(
+                    move((): void => {
+                        cancelGuard(target, abortMessage(watched));
+                    }),
+                );
             }
         }
     }
 
     reading(): ReadCancel {
-        if (this.subscription === null) {return new ReadCancel(this.handle, null);}
+        if (this.subscription === null) {
+            return new ReadCancel(this.handle, null);
+        }
         return new ReadCancel(this.handle, this.subscription.clone());
     }
 
@@ -83,7 +89,11 @@ export class BodyHold implements StreamLifetime {
     @drop
     release(this: mut<BodyHold>): void {
         detach(this.subscription);
-        try { cancelGuard(this.handle, ""); } catch (error) { reportError(move(error)); }
+        try {
+            cancelGuard(this.handle, "");
+        } catch (error) {
+            reportError(move(error));
+        }
     }
 }
 
@@ -105,20 +115,28 @@ export class ReadCancel {
     finish(this: mut<ReadCancel>): void {
         this.completed = true;
         finishGuard(this.handle);
-        if (this.subscription !== null) {this.subscription.close();}
+        if (this.subscription !== null) {
+            this.subscription.close();
+        }
     }
 
     @drop
     release(this: mut<ReadCancel>): void {
-        if (this.completed) {return;}
-        try { cancelGuard(this.handle, ""); } catch (error) { reportError(move(error)); }
+        if (this.completed) {
+            return;
+        }
+        try {
+            cancelGuard(this.handle, "");
+        } catch (error) {
+            reportError(move(error));
+        }
         detach(this.subscription);
     }
 }
 
 export async function* guardedSequence(
     source: owned<AsyncSequence<uint8[]>>,
-    hold: owned<StreamLifetime>
+    hold: owned<StreamLifetime>,
 ): AsyncSequence<uint8[]> {
     let completed = false;
     try {
@@ -127,6 +145,8 @@ export async function* guardedSequence(
         }
         completed = true;
     } finally {
-        if (completed) {hold.finish();}
+        if (completed) {
+            hold.finish();
+        }
     }
 }

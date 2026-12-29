@@ -11,7 +11,9 @@ const checkStructure = (files: ReadonlyMap<string, string>): void => rules.check
 
 test("front end layers own their data and depend only on earlier stages", () => {
     const files = new Map<string, string>();
-    for (const path of portable) {files.set(path, readFileSync("src/" + path, "utf8"));}
+    for (const path of portable) {
+        files.set(path, readFileSync("src/" + path, "utf8"));
+    }
     checkStructure(files);
 });
 
@@ -37,25 +39,37 @@ test("readers of a verified body choose reached operations or all positions expl
 });
 
 test("the import reader sees types, re-exports and literal imports outside test strings", () => {
-    const example = 'import type { A } from "./a.js"; export * from "../b.js"; import("./c.js"); const text = `import "./d.js";`;';
+    const example =
+        'import type { A } from "./a.js"; export * from "../b.js"; import("./c.js"); const text = `import "./d.js";`;';
     assert.deepEqual(rules.relativeImports("example.ts", example), ["./a.js", "../b.js", "./c.js"]);
 });
 
 test("the structure check includes type-only dependencies and re-exports", () => {
     assert.throws(() => inspect("syntax/a.ts", 'import type { T } from "../types/b.js";'), /imports/);
-    assert.throws(() => checkStructure(new Map([
-        ["base/a.ts", 'export { b } from "./b.js";'],
-        ["base/b.ts", 'import type { a } from "./a.js";'],
-    ])), /Import cycle/);
+    assert.throws(
+        () =>
+            checkStructure(
+                new Map([
+                    ["base/a.ts", 'export { b } from "./b.js";'],
+                    ["base/b.ts", 'import type { a } from "./a.js";'],
+                ]),
+            ),
+        /Import cycle/,
+    );
 });
 
 test("each listed choice and vocabulary position has a class in its owner", () => {
     const owner = "base/owner.ts";
     const spec = { ...frontend, choices: new Map([["Kind", owner]]), positions: new Map([["Word", owner]]) };
     const declarations = "export class Kind {} export class Word {}";
-    const check = (source: string): void => rules.checkStructure(spec, new Map([
-        [owner, source], ["base/other.ts", declarations],
-    ]));
+    const check = (source: string): void =>
+        rules.checkStructure(
+            spec,
+            new Map([
+                [owner, source],
+                ["base/other.ts", declarations],
+            ]),
+        );
     assert.throws(() => rules.checkStructure(spec, new Map()), /Missing class/);
     assert.throws(() => check("class Kind {}"), /Missing class/);
     assert.throws(() => check("class Word {} function f() { class Kind {} }"), /Missing class/);
@@ -73,13 +87,39 @@ test("the limits count explicit inputs and the complete function", () => {
 });
 
 test("no source, test, script or file of cases has more than 1050 lines", () => {
-    checkFolders(["test", "scripts", "bootstrap", "../../cli/command", "../../cli/launcher", "design/lld", "../../docs/handbook", "../../tests", "../../tools/release", "../../tools/build"]);
-    const files = ["src", "test", "scripts", "bootstrap", "../../cli/command/test", "../../cli/launcher/test", "../../tests", "../../tools/release", "../../tools/build"].flatMap(folder =>
-        readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
+    checkFolders([
+        "test",
+        "scripts",
+        "bootstrap",
+        "../../cli/command",
+        "../../cli/launcher",
+        "design/lld",
+        "../../docs/handbook",
+        "../../tests",
+        "../../tools/release",
+        "../../tools/build",
+    ]);
+    const files = [
+        "src",
+        "test",
+        "scripts",
+        "bootstrap",
+        "../../cli/command/test",
+        "../../cli/launcher/test",
+        "../../tests",
+        "../../tools/release",
+        "../../tools/build",
+    ].flatMap(folder => readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
     const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));
-    assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts")
-        && code.includes("test/cases/corpus/results/circles.json"));
-    for (const file of code) {rules.checkLength(file, readFileSync(file, "utf8"));}
+    assert.ok(
+        code.includes("src/index.ts") &&
+            code.includes("test/owners/client.d.mts") &&
+            code.includes("test/architecture/rules.ts") &&
+            code.includes("test/cases/corpus/results/circles.json"),
+    );
+    for (const file of code) {
+        rules.checkLength(file, readFileSync(file, "utf8"));
+    }
     rules.checkLength("a.ts", "\n".repeat(1050));
     assert.throws(() => rules.checkLength("a.ts", "\n".repeat(1051)), /1051 lines/);
 });
@@ -87,19 +127,24 @@ test("no source, test, script or file of cases has more than 1050 lines", () => 
 test("reject raw discriminants while allowing a typed payload", () => {
     for (const source of [
         'type Operation = "Call" | "Read";',
-        'class TokenKind { private code: uint32; }',
-        'function read(kind:string) {}',
+        "class TokenKind { private code: uint32; }",
+        "function read(kind:string) {}",
         'if (use.kind() === "Move") {}',
-        'if (2 === input.tag) {}',
-        'enum Action { Call }',
-    ]) {assert.throws(() => inspect("base/a.ts", source));}
+        "if (2 === input.tag) {}",
+        "enum Action { Call }",
+    ]) {
+        assert.throws(() => inspect("base/a.ts", source));
+    }
     inspect("base/a.ts", "type Term = Literal | Call; class Literal { value:uint32; }");
 });
 
 test("terminal labels are unique and belong to the terminal vocabulary", () => {
     const token = 'const plus = new Terminal("Plus");';
     inspect("syntax/tokens/terminals.ts", token);
-    assert.throws(() => inspect("syntax/tokens/terminals.ts", token + 'const other = new Terminal("Plus");'), /Duplicate/);
+    assert.throws(
+        () => inspect("syntax/tokens/terminals.ts", token + 'const other = new Terminal("Plus");'),
+        /Duplicate/,
+    );
     assert.throws(() => inspect("syntax/tokens/scan.ts", token));
 });
 
@@ -130,10 +175,13 @@ test("standard spellings and their public domain labels are unique", () => {
     }
     const info = 'new LibraryInfo("Index", true, 1);';
     assert.throws(() => inspect(source, info + info), /Duplicate/);
-    const type = 'const array = new Library(15);';
+    const type = "const array = new Library(15);";
     assert.throws(() => inspect(source, type + type), /Duplicate/);
     assert.throws(() => inspect("names/declarations/core.ts", type), /belongs to/);
-    assert.throws(() => inspect("names/declarations/core.ts", 'import { Library } from "./standard.js";' + type), /belongs to/);
+    assert.throws(
+        () => inspect("names/declarations/core.ts", 'import { Library } from "./standard.js";' + type),
+        /belongs to/,
+    );
     inspect("names/declarations/core.ts", 'import { Library } from "../../source/project.js";' + type);
     inspect("names/declarations/core.ts", "class Library { constructor(readonly name: string) {} }" + type);
 });
@@ -141,22 +189,39 @@ test("standard spellings and their public domain labels are unique", () => {
 test("type vocabulary positions follow the standard domains, libraries and builtins", () => {
     const standard = readFileSync("src/names/declarations/standard.ts", "utf8");
     const types = readFileSync("src/types/domains/domains.ts", "utf8");
-    const rows = [...(standard + types).matchAll(/export const (\w+) = (?:new Kind\()?new (NumericDomain|Library|Builtin)\((\d+)\)/g)];
+    const rows = [
+        ...(standard + types).matchAll(
+            /export const (\w+) = (?:new Kind\()?new (NumericDomain|Library|Builtin)\((\d+)\)/g,
+        ),
+    ];
     const end = (name: string) => Number(standard.match(new RegExp("const " + name + ": uint32 = (\\d+)"))?.[1]);
-    const numbers = end("numericTypes"), families = end("standardTypes");
+    const numbers = end("numericTypes"),
+        families = end("standardTypes");
     assert.ok(0 < numbers && numbers < families && families < rows.length && numbers <= 32);
     assert.ok(/class Builtin\b[^}]*this\.position = standardTypes \+ position;/.test(types));
     for (const [index, [, name, group, position]] of rows.entries()) {
         assert.equal(Number(position) + (group === "Builtin" ? families : 0), index, name);
         assert.equal(group, index < numbers ? "NumericDomain" : index < families ? "Library" : "Builtin", name);
     }
-    assert.deepEqual(rows.slice(-2).map(row => row[1]), ["kindVariable", "kindApplication"]);
+    assert.deepEqual(
+        rows.slice(-2).map(row => row[1]),
+        ["kindVariable", "kindApplication"],
+    );
     const labels = [...types.matchAll(/if \(kind\.same\((\w+)\)\) return "(\w+)";/g)];
-    assert.deepEqual(labels.map(row => row[1]), rows.slice(families).map(row => row[1]));
+    assert.deepEqual(
+        labels.map(row => row[1]),
+        rows.slice(families).map(row => row[1]),
+    );
     assert.equal(new Set(labels.map(row => row[2])).size, labels.length);
-    for (const [group, ctor] of [["NumericDomain", "NumericSpelling"], ["Library", "LibraryInfo"]]) {
+    for (const [group, ctor] of [
+        ["NumericDomain", "NumericSpelling"],
+        ["Library", "LibraryInfo"],
+    ]) {
         const names = [...standard.matchAll(new RegExp("if \\(\\w+\\.same\\((\\w+)\\)\\) return new " + ctor, "g"))];
-        assert.deepEqual(names.map(row => row[1]), rows.filter(row => row[2] === group).map(row => row[1]));
+        assert.deepEqual(
+            names.map(row => row[1]),
+            rows.filter(row => row[2] === group).map(row => row[1]),
+        );
     }
     assert.throws(() => inspect("base/a.ts", "new NumericDomain(0)"), /belongs to/);
     assert.throws(() => inspect("types/domains/domains.ts", "new Builtin()"), /exactly one vocabulary position/);
@@ -166,9 +231,14 @@ test("type vocabulary positions follow the standard domains, libraries and built
 
 test("signature dependencies run from validation through collection to formation", () => {
     for (const [source, dependency] of [
-        ["contracts/applications", "contracts/contracts"], ["contracts/contracts", "types/annotations"], ["contracts/completed", "types/annotations"],
-        ["types/annotations", "types/ranges"], ["types/ranges", "types/named-types"], ["types/ranges", "types/requests"],
-        ["types/named-types", "inputs/kinds"], ["types/requests", "types/publication"],
+        ["contracts/applications", "contracts/contracts"],
+        ["contracts/contracts", "types/annotations"],
+        ["contracts/completed", "types/annotations"],
+        ["types/annotations", "types/ranges"],
+        ["types/ranges", "types/named-types"],
+        ["types/ranges", "types/requests"],
+        ["types/named-types", "inputs/kinds"],
+        ["types/requests", "types/publication"],
     ] as const) {
         const file = (name: string) => "signatures/" + name + ".ts";
         const reference = (name: string) => 'import type { Value } from "../' + name + '.js";';

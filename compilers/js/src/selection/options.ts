@@ -5,8 +5,12 @@ import { SuppliedLinks } from "./library.js";
 class Profile implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Profile): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Profile): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Profile };

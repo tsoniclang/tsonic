@@ -19,8 +19,24 @@ import { operatorEqual, operatorFloorDivide, operatorGreater, operatorOr } from 
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Raise, Return, type Statement } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke3, member, method0, method1, named,
-    reference, take, text, truth, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    invoke3,
+    member,
+    method0,
+    method1,
+    named,
+    reference,
+    take,
+    text,
+    truth,
+    typeValue,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, valueType } from "../types/typing.js";
 import { runtimeCall2 } from "./apply.js";
@@ -33,7 +49,13 @@ function specialized(link: mut<Link>, module: string, name: string, element: Id<
     return link.tree.expressions.add(new Specialize(operation, run));
 }
 
-function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<Expression>, body: mut<IdList<Statement>>): void {
+function pointer(
+    link: mut<Link>,
+    id: ExternalId,
+    role: string,
+    inputs: IdList<Expression>,
+    body: mut<IdList<Statement>>,
+): void {
     const signature = link.program.external(id).signature;
     const allocate = role === "pointer.heapAllocate";
     const address = allocate ? signature.result : link.program.input(link.program.at(signature.inputs, 0)).type;
@@ -55,7 +77,9 @@ function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<E
         const target = typeValue(link.tree, type);
         const sentinel = method0(link.tree, target, "unsafe_dangling");
         none.append(link.tree.addStatement(new Return(sentinel)));
-    } else {none.append(link.tree.addStatement(new Return(null)));}
+    } else {
+        none.append(link.tree.addStatement(new Return(null)));
+    }
     const first = link.tree.block(none);
     body.append(link.tree.addStatement(new If(skip, first, null)));
     if (allocate) {
@@ -90,8 +114,13 @@ function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<E
 }
 
 function needsPlace(role: string): boolean {
-    return role === "pointer.heapAllocate" || role === "task.suspend" || role === "task.spawn"
-        || role === "thread.spawn" || role === "thread.join";
+    return (
+        role === "pointer.heapAllocate" ||
+        role === "task.suspend" ||
+        role === "task.spawn" ||
+        role === "thread.spawn" ||
+        role === "thread.join"
+    );
 }
 
 function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
@@ -135,7 +164,9 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         const result = delivery(link, signature.result, answer);
         if (link.program.types.kind(signature.result).same(kindVoid)) {
             body.append(link.tree.addStatement(new Evaluate(result, false)));
-        } else {body.append(link.tree.addStatement(new Return(result)));}
+        } else {
+            body.append(link.tree.addStatement(new Return(result)));
+        }
     } else if (role === "task.spawn" && loop !== null) {
         const work = worker(link, id, names);
         const task = nativeTask(link, loop, signature.result, work, names.at(signature.inputs.count));
@@ -146,7 +177,9 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         body.append(link.tree.addStatement(new Return(stop)));
     } else if (role === "task.suspend" && loop !== null) {
         subscribe(link, loop, names, names.at(signature.inputs.count), body);
-    } else {pointer(link, id, role, names, body);}
+    } else {
+        pointer(link, id, role, names, body);
+    }
     const result = link.program.types.kind(signature.result).same(kindVoid) ? null : valueType(link, signature.result);
     const error = fails ? link.runtimeType(runtimeFailure) : null;
     const statements = link.tree.block(body);
@@ -156,13 +189,24 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
     return name;
 }
 
-export function localCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, role: string, given: IdList<Expression>, place: ExpressionId): ExpressionId {
+export function localCall(
+    link: mut<Link>,
+    loop: ExpressionId | null,
+    id: ExternalId,
+    role: string,
+    given: IdList<Expression>,
+    place: ExpressionId,
+): ExpressionId {
     if (role === "loop.idle") {
         const idle = link.names.idle;
-        if (idle === null || loop === null) {throw new Error("A selected idle call needs its broker and executor");}
+        if (idle === null || loop === null) {
+            throw new Error("A selected idle call needs its broker and executor");
+        }
         const name = link.instance(idle);
         const target = reference(link.tree, name);
-        return link.layout.looped(link.layout.bodies.instance(idle)) ? invoke1(link.tree, target, loop) : invoke0(link.tree, target);
+        return link.layout.looped(link.layout.bodies.instance(idle))
+            ? invoke1(link.tree, target, loop)
+            : invoke0(link.tree, target);
     }
     if (role === "diagnostics.stack") {
         const error = link.tree.expressions.add(intrinsicError);
@@ -184,10 +228,16 @@ export function localCall(link: mut<Link>, loop: ExpressionId | null, id: Extern
     const callee = reference(link.tree, new Id<Binding>(position));
     let inputs = new IdList<Expression>();
     if (link.names.functions.needs(id).looped) {
-        if (loop === null) {throw new Error("Missing loop for a platform operation");}
+        if (loop === null) {
+            throw new Error("Missing loop for a platform operation");
+        }
         inputs.append(loop);
     }
-    for (let i: uint32 = 0; i < given.count(); i += 1) {inputs.append(given.at(i));}
-    if (needsPlace(role)) {inputs.append(place);}
+    for (let i: uint32 = 0; i < given.count(); i += 1) {
+        inputs.append(given.at(i));
+    }
+    if (needsPlace(role)) {
+        inputs.append(place);
+    }
     return invoke(link.tree, callee, inputs);
 }

@@ -12,12 +12,16 @@ import type { MadePlaces } from "./made.js";
 
 class Inventory {
     readonly operation: Operation;
-    constructor() { this.operation = "inventory"; }
+    constructor() {
+        this.operation = "inventory";
+    }
 }
 
 class Decode {
     readonly key: ModuleKey;
-    constructor(key: ModuleKey) { this.key = key; }
+    constructor(key: ModuleKey) {
+        this.key = key;
+    }
 }
 
 // `inside` and `extent`, the place for the caller, are known when the place is shown. The span is the place of the `code` then.
@@ -57,7 +61,9 @@ class RequestChain {
     }
 
     at(position: uint32): Site {
-        if (position === this.depth) {return this.site;}
+        if (position === this.depth) {
+            return this.site;
+        }
         return rowAt(this.requests, position);
     }
 }
@@ -65,9 +71,15 @@ class RequestChain {
 type Event = Inventory | Decode | SourceEvent | RequestChain;
 
 function eventName(event: Event): Operation {
-    if (is<Inventory>(event)) {return event.operation;}
-    if (is<Decode>(event)) {return "decode";}
-    if (is<SourceEvent>(event)) {return event.operation;}
+    if (is<Inventory>(event)) {
+        return event.operation;
+    }
+    if (is<Decode>(event)) {
+        return "decode";
+    }
+    if (is<SourceEvent>(event)) {
+        return event.operation;
+    }
     return event.operation;
 }
 
@@ -81,10 +93,16 @@ function shownSite(span: Span, place: Span | null, made: MadePlaces, places: Ext
 export class Charge {
     private readonly event: Event;
 
-    private constructor(event: owned<Event>) { this.event = move(event); }
+    private constructor(event: owned<Event>) {
+        this.event = move(event);
+    }
 
-    static inventory(): Charge { return new Charge(new Inventory()); }
-    static decode(key: ModuleKey): Charge { return new Charge(new Decode(key)); }
+    static inventory(): Charge {
+        return new Charge(new Inventory());
+    }
+    static decode(key: ModuleKey): Charge {
+        return new Charge(new Decode(key));
+    }
 
     static diagnostic(code: DiagnosticCode, span: Span): Charge {
         return new Charge(new SourceEvent(new Site(span, null, null), code.name));
@@ -100,7 +118,9 @@ export class Charge {
 
     static chain(operation: Operation, span: Span, requests: List<Span>, depth: uint32): Charge {
         let sites = createList<Site>();
-        for (let position: uint32 = 0; position < depth; position += 1) {appendRow(sites, new Site(rowAt(requests, position), null, null));}
+        for (let position: uint32 = 0; position < depth; position += 1) {
+            appendRow(sites, new Site(rowAt(requests, position), null, null));
+        }
         return new Charge(new RequestChain(operation, new Site(span, null, null), move(sites), depth));
     }
 
@@ -108,20 +128,32 @@ export class Charge {
         const event: borrow<Event> = this.event;
         return is<RequestChain>(event) ? event.depth : 0;
     }
-    operation(): Operation { return eventName(this.event); }
+    operation(): Operation {
+        return eventName(this.event);
+    }
 
     // The first place is where the work stopped. The requests behind it begin with the outermost one.
     shown(place: Span | null, made: MadePlaces, places: Extents): Charge {
         const event: borrow<Event> = this.event;
-        if (is<Inventory>(event)) {return Charge.inventory();}
-        if (is<Decode>(event)) {return Charge.decode(event.key);}
-        if (is<SourceEvent>(event)) {return new Charge(new SourceEvent(shownSite(event.site.span, place, made, places), event.operation));}
+        if (is<Inventory>(event)) {
+            return Charge.inventory();
+        }
+        if (is<Decode>(event)) {
+            return Charge.decode(event.key);
+        }
+        if (is<SourceEvent>(event)) {
+            return new Charge(new SourceEvent(shownSite(event.site.span, place, made, places), event.operation));
+        }
         let sites = createList<Site>();
         for (let position: uint32 = 0; position <= event.depth; position += 1) {
             const span = event.at(position).span;
-            if (place === null || !span.key().language()) {appendRow(sites, shownSite(span, null, made, places));}
+            if (place === null || !span.key().language()) {
+                appendRow(sites, shownSite(span, null, made, places));
+            }
         }
-        if (place !== null && rowCount(sites) === 0) {appendRow(sites, shownSite(place, null, made, places));}
+        if (place !== null && rowCount(sites) === 0) {
+            appendRow(sites, shownSite(place, null, made, places));
+        }
         const last = popRow(sites);
         const depth = rowCount(sites);
         return new Charge(new RequestChain(event.operation, last, move(sites), depth));
@@ -129,27 +161,45 @@ export class Charge {
 
     key(position: uint32): ModuleKey | null {
         const event: borrow<Event> = this.event;
-        if (is<Inventory>(event)) {return null;}
-        if (is<Decode>(event)) {return event.key;}
-        if (is<SourceEvent>(event)) {return event.site.span.key();}
+        if (is<Inventory>(event)) {
+            return null;
+        }
+        if (is<Decode>(event)) {
+            return event.key;
+        }
+        if (is<SourceEvent>(event)) {
+            return event.site.span.key();
+        }
         return event.at(position).span.key();
     }
 
     // For the caller. Null until the place is shown.
     extent(position: uint32): Extent | null {
         const event: borrow<Event> = this.event;
-        if (is<Inventory>(event)) {return null;}
-        if (is<Decode>(event)) {return null;}
-        if (is<SourceEvent>(event)) {return event.site.extent;}
+        if (is<Inventory>(event)) {
+            return null;
+        }
+        if (is<Decode>(event)) {
+            return null;
+        }
+        if (is<SourceEvent>(event)) {
+            return event.site.extent;
+        }
         return event.at(position).extent;
     }
 
     // The place in a text of `code`, if it is in one.
     inside(position: uint32): TextPlace | null {
         const event: borrow<Event> = this.event;
-        if (is<Inventory>(event)) {return null;}
-        if (is<Decode>(event)) {return null;}
-        if (is<SourceEvent>(event)) {return event.site.inside;}
+        if (is<Inventory>(event)) {
+            return null;
+        }
+        if (is<Decode>(event)) {
+            return null;
+        }
+        if (is<SourceEvent>(event)) {
+            return event.site.inside;
+        }
         return event.at(position).inside;
     }
 }

@@ -1,8 +1,17 @@
 import { activeType } from "@program/types/type-contents";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant,
-    ScalarConstant, StaticConstant, TextConstant } from "@core/storage/constant";
+import {
+    AbsentConstant,
+    AggregateConstant,
+    CallableConstant,
+    type Constant,
+    type ConstantId,
+    FilledConstant,
+    ScalarConstant,
+    StaticConstant,
+    TextConstant,
+} from "@core/storage/constant";
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { domainFloat32, NumericDomain } from "@names/declarations/standard";
@@ -35,36 +44,57 @@ function number(tree: mut<Tree>, domain: NumericDomain, pattern: NumericBits): E
         const expanded = widen16(pattern, domain);
         return tree.expressions.add(new FloatLiteral(0, expanded.word3, true));
     }
-    if (floating(domain)) {return tree.expressions.add(new FloatLiteral(high, low, domain.same(domainFloat32)));}
-    if (wide(domain)) {return wideLiteral(tree, domain, pattern);}
+    if (floating(domain)) {
+        return tree.expressions.add(new FloatLiteral(high, low, domain.same(domainFloat32)));
+    }
+    if (wide(domain)) {
+        return wideLiteral(tree, domain, pattern);
+    }
     const bits = width(domain);
     let mask: uint32 = 0xffff_ffff;
-    if (bits === 8) {mask = 0xff;}
-    else if (bits === 16) {mask = 0xffff;}
+    if (bits === 8) {
+        mask = 0xff;
+    } else if (bits === 16) {
+        mask = 0xffff;
+    }
     const value = low & mask;
-    if (!signed(domain) || value <= (mask >> 1)) {return integer(tree, value);}
-    return tree.expressions.add(new IntegerLiteral(true, (mask - value) + 1));
+    if (!signed(domain) || value <= mask >> 1) {
+        return integer(tree, value);
+    }
+    return tree.expressions.add(new IntegerLiteral(true, mask - value + 1));
 }
 
 export function scalar(tree: mut<Tree>, value: Scalar): ExpressionId {
     const subject = value.kind.domain();
-    if (subject !== null) {return number(tree, subject, value.bits);}
-    if (value.kind.same(kindBoolean)) {return tree.expressions.add(new TruthLiteral(value.bits.word3 !== 0));}
+    if (subject !== null) {
+        return number(tree, subject, value.bits);
+    }
+    if (value.kind.same(kindBoolean)) {
+        return tree.expressions.add(new TruthLiteral(value.bits.word3 !== 0));
+    }
     // A character or index uses the low word of the scalar.
     return integer(tree, value.bits.word3);
 }
 
 // The type of a constant that can have an object of its own.
 function typeOf(constant: Constant): TypeId | null {
-    if (is<AggregateConstant>(constant)) {return constant.type;}
+    if (is<AggregateConstant>(constant)) {
+        return constant.type;
+    }
     return is<FilledConstant>(constant) ? constant.type : null;
 }
 
 // Whether the constant is an object of its own.
 function built(program: Program, layout: Layout, constant: Constant): boolean {
-    if (is<FilledConstant>(constant)) {return true;}
-    if (!is<AggregateConstant>(constant)) {return false;}
-    if (!is<UnionShape>(layout.shapes.at(constant.type)) || layout.shapes.tagged(constant.type)) {return true;}
+    if (is<FilledConstant>(constant)) {
+        return true;
+    }
+    if (!is<AggregateConstant>(constant)) {
+        return false;
+    }
+    if (!is<UnionShape>(layout.shapes.at(constant.type)) || layout.shapes.tagged(constant.type)) {
+        return true;
+    }
     return built(program, layout, program.value(program.at(constant.components, 0)));
 }
 
@@ -87,21 +117,35 @@ export function newConstant(link: mut<Link>, program: Program, layout: Layout, i
 // A constant that is inside as many others.
 function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId, depth: uint32): ExpressionId {
     const constant = program.value(id);
-    if (is<ScalarConstant>(constant)) {return scalar(link.tree, constant.value);}
-    if (is<TextConstant>(constant)) {return text(link.tree, constant.value);}
-    if (is<AbsentConstant>(constant)) {return nothing(link.tree);}
+    if (is<ScalarConstant>(constant)) {
+        return scalar(link.tree, constant.value);
+    }
+    if (is<TextConstant>(constant)) {
+        return text(link.tree, constant.value);
+    }
+    if (is<AbsentConstant>(constant)) {
+        return nothing(link.tree);
+    }
     if (is<CallableConstant>(constant)) {
         const target = constant.target;
-        if (is<Id<InstanceKey>>(target) && program.kernels.deviceOnly(layout.bodies.instance(target))) {return integer(link.tree, 0);}
+        if (is<Id<InstanceKey>>(target) && program.kernels.deviceOnly(layout.bodies.instance(target))) {
+            return integer(link.tree, 0);
+        }
         const callee = is<Id<InstanceKey>>(target) ? link.instance(program, target) : link.external(program, target);
         return reference(link.tree, callee);
     }
-    if (is<StaticConstant | OpenNumber>(constant)) {throw new Error("A body of an instance has a constant of a template");}
+    if (is<StaticConstant | OpenNumber>(constant)) {
+        throw new Error("A body of an instance has a constant of a template");
+    }
     if (depth < deepest) {
-        if (is<FilledConstant>(constant)) {return filled(link, program, layout, constant, depth + 1);}
+        if (is<FilledConstant>(constant)) {
+            return filled(link, program, layout, constant, depth + 1);
+        }
         if (is<UnionShape>(layout.shapes.at(constant.type))) {
             const arm = activeType(program, constant.type, id);
-            if (arm === null) {throw new Error("Expected a unique active constant arm");}
+            if (arm === null) {
+                throw new Error("Expected a unique active constant arm");
+            }
             const item = part(link, program, layout, program.at(constant.components, 0), depth + 1);
             return inUnion(link.tree, layout, constant.type, arm, item);
         }
@@ -111,9 +155,17 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
     return nothing(link.tree);
 }
 
-function filled(link: mut<Link>, program: Program, layout: Layout, constant: FilledConstant, depth: uint32): ExpressionId {
+function filled(
+    link: mut<Link>,
+    program: Program,
+    layout: Layout,
+    constant: FilledConstant,
+    depth: uint32,
+): ExpressionId {
     const shape = layout.shapes.at(constant.type);
-    if (!is<ArrayShape>(shape)) {throw new Error("Expected an array");}
+    if (!is<ArrayShape>(shape)) {
+        throw new Error("Expected an array");
+    }
     let positions = new IdList<Expression>();
     let values = new IdList<Expression>();
     for (let index: uint32 = 0; index < constant.changes.count; index += 1) {
@@ -122,7 +174,9 @@ function filled(link: mut<Link>, program: Program, layout: Layout, constant: Fil
         values.append(part(link, program, layout, change.value, depth));
     }
     const zeros = zeroArray(link.tree, layout.shapes, shape);
-    if (positions.count() === 0) {return zeros;}
+    if (positions.count() === 0) {
+        return zeros;
+    }
     let inputs = new IdList<Expression>();
     inputs.append(zeros);
     inputs.append(list(link.tree, positions));
@@ -130,14 +184,24 @@ function filled(link: mut<Link>, program: Program, layout: Layout, constant: Fil
     return link.invoke(runtimeChange, inputs);
 }
 
-function aggregate(link: mut<Link>, program: Program, layout: Layout, constant: AggregateConstant, depth: uint32): ExpressionId {
+function aggregate(
+    link: mut<Link>,
+    program: Program,
+    layout: Layout,
+    constant: AggregateConstant,
+    depth: uint32,
+): ExpressionId {
     const shape = layout.shapes.at(constant.type);
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < constant.components.count; position += 1) {
         parts.append(part(link, program, layout, program.at(constant.components, position), depth));
     }
-    if (is<ArrayShape | ListShape>(shape)) {return arrayOf(link, shape, parts);}
-    if (!is<ObjectShape>(shape)) {throw new Error("Expected a constant with parts");}
+    if (is<ArrayShape | ListShape>(shape)) {
+        return arrayOf(link, shape, parts);
+    }
+    if (!is<ObjectShape>(shape)) {
+        throw new Error("Expected a constant with parts");
+    }
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const name = program.field(program.at(shape.fields, position)).name;

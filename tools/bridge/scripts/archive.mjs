@@ -7,10 +7,15 @@ function tool(name, args) {
 }
 
 export function symbols(file, dynamic, mac) {
-    if (mac) {return tool("nm", ["-gjU", file]).split("\n").filter(Boolean);}
+    if (mac) {
+        return tool("nm", ["-gjU", file]).split("\n").filter(Boolean);
+    }
     const flags = dynamic ? ["-D"] : [];
     const names = tool("nm", [...flags, "-g", "--defined-only", "--format=posix", file]);
-    return names.split("\n").filter(line => /^\S+ [A-Za-z] /.test(line)).map(line => line.split(" ")[0]);
+    return names
+        .split("\n")
+        .filter(line => /^\S+ [A-Za-z] /.test(line))
+        .map(line => line.split(" ")[0]);
 }
 
 export function verify(file, expected, dynamic, mac) {
@@ -19,8 +24,16 @@ export function verify(file, expected, dynamic, mac) {
         const names = new Set(expected);
         const extra = actual.filter(name => !names.has(name));
         const missing = expected.filter(name => !actual.includes(name));
-        throw Error("Public symbol mismatch in " + file + ", extra " + extra.slice(0, 5) +
-            ", missing " + missing.slice(0, 5) + ", count " + actual.length);
+        throw Error(
+            "Public symbol mismatch in " +
+                file +
+                ", extra " +
+                extra.slice(0, 5) +
+                ", missing " +
+                missing.slice(0, 5) +
+                ", count " +
+                actual.length,
+        );
     }
     const imports = tool("nm", [...(dynamic && !mac ? ["-D"] : []), "-u", file]);
     if (/\s_*(?:rust_|R[NIC]|ZN\d+(?:std|core|alloc))/m.test(imports)) {
@@ -36,7 +49,9 @@ function machine(file, mac) {
     }
     const arch = process.arch === "arm64" ? "AArch64" : "Advanced Micro Devices X86-64";
     const text = tool("readelf", ["-h", file]);
-    if (!text.includes("ELF64") || !text.includes(arch)) {throw Error("Wrong archive machine in " + file);}
+    if (!text.includes("ELF64") || !text.includes(arch)) {
+        throw Error("Wrong archive machine in " + file);
+    }
 }
 
 function localize(input, output, temp, expected, mac) {
@@ -57,14 +72,18 @@ function localize(input, output, temp, expected, mac) {
 
 // The author supplies a completed Cargo build. Never invoke a build on the consumer.
 export function stageLibraries(result, artifacts, directory) {
-    if (result.issues.length) {throw Error("Cannot stage an incomplete service");}
+    if (result.issues.length) {
+        throw Error("Cannot stage an incomplete service");
+    }
     const mac = process.platform === "darwin";
     if (!["linux", "darwin"].includes(process.platform) || !["arm64", "x64"].includes(process.arch)) {
         throw Error("Unsupported host machine");
     }
     const system = mac ? "macos" : "linux";
     const archive = result.facts.archives[system];
-    if (!archive) {throw Error("No archive selected for " + system);}
+    if (!archive) {
+        throw Error("No archive selected for " + system);
+    }
     const expected = result.facts.bindings.map(entry => (mac ? "_" : "") + entry.symbol).sort();
     const root = resolve(directory);
     const temp = mkdtempSync(join(root, "objects-"));

@@ -7,11 +7,10 @@ export class Matrix<R extends comptime<uint32>, C extends comptime<uint32>> {
         this.cells = move(cells);
     }
 
-    static [operators.multiply]<
-        M extends comptime<uint32>,
-        K extends comptime<uint32>,
-        N extends comptime<uint32>
-    >(left: Matrix<M, K>, right: Matrix<K, N>): Matrix<M, N> {
+    static [operators.multiply]<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(
+        left: Matrix<M, K>,
+        right: Matrix<K, N>,
+    ): Matrix<M, N> {
         return product<M, K, N>(left, right);
     }
 }

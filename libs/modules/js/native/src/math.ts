@@ -15,7 +15,6 @@ export class Number {
     }
 
     static isSafeInteger(value: float64): boolean {
-        return Number.isInteger(value)
-            && value >= -9007199254740991.0 && value <= 9007199254740991.0;
+        return Number.isInteger(value) && value >= -9007199254740991.0 && value <= 9007199254740991.0;
     }
 }

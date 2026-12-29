@@ -2,8 +2,20 @@
 import { nodeKinds } from "./kinds.mjs";
 
 const direct = new Set([
-    "Module", "Block", "Call", "Index", "Member", "Arrow", "Conditional", "Return",
-    "ModuleConstant", "TypeApplication", "FunctionType", "UnionType", "Branch", "ForLoop",
+    "Module",
+    "Block",
+    "Call",
+    "Index",
+    "Member",
+    "Arrow",
+    "Conditional",
+    "Return",
+    "ModuleConstant",
+    "TypeApplication",
+    "FunctionType",
+    "UnionType",
+    "Branch",
+    "ForLoop",
 ]);
 
 const access = {
@@ -12,7 +24,8 @@ const access = {
     definitionName: "return definitionName(view, node);",
     constraintHead: "return headOf(view, node);",
     body: 'const value = bodyOf(view, node); if (value === null) throw new Error("Expected body"); return value;',
-    parameterCount: 'const slots = parameters(view, node); if (slots === null) throw new Error("Expected parameters"); return slots.count;',
+    parameterCount:
+        'const slots = parameters(view, node); if (slots === null) throw new Error("Expected parameters"); return slots.count;',
     parameter: `const slots = parameters(view, node);
         if (slots === null || index >= slots.count) invalidRange("Parameter index");
         return view.child(node, slots.first + index);`,
@@ -34,7 +47,9 @@ const observations = {
         return exported(view, node);`,
     result: `if (is<Routine>(row)) return row.written().of(node);
         if (is<FunctionType>(row)) return row.result.of(node);`,
-    kind: nodeKinds.map(({ name, label }) => `if (is<Node${name}>(row)) return ${label === null ? `"${name}"` : "row." + label};`).join("\n        "),
+    kind: nodeKinds
+        .map(({ name, label }) => `if (is<Node${name}>(row)) return ${label === null ? `"${name}"` : "row." + label};`)
+        .join("\n        "),
     arrowBody: "if (is<Arrow>(row)) return row.body.of(node);",
     constantValue: "if (is<ModuleConstant>(row)) return row.value.of(node);",
     readonlyField: "if (is<Field>(row)) return row.frozen;",
@@ -46,8 +61,10 @@ const observations = {
 };
 
 for (const [name, type, edge] of [
-    ["receiver", "Routine", "parameters.receiver"], ["arrowResult", "Arrow", "annotation"],
-    ["localType", "Parameter", "annotation"], ["typeArguments", "Call", "typeArguments"],
+    ["receiver", "Routine", "parameters.receiver"],
+    ["arrowResult", "Arrow", "annotation"],
+    ["localType", "Parameter", "annotation"],
+    ["typeArguments", "Call", "typeArguments"],
     ["implementations", "Contract", "header.implementations"],
 ]) {
     observations[name] = `if (is<${type}>(row)) {
@@ -57,9 +74,15 @@ for (const [name, type, edge] of [
 }
 
 export function syntaxProbe(name) {
-    if (Object.hasOwn(access, name)) {return access[name];}
-    if (name.startsWith("is") && direct.has(name.slice(2))) {return `return is<${name.slice(2)}>(view.production(node));`;}
-    if (!Object.hasOwn(observations, name)) {return null;}
+    if (Object.hasOwn(access, name)) {
+        return access[name];
+    }
+    if (name.startsWith("is") && direct.has(name.slice(2))) {
+        return `return is<${name.slice(2)}>(view.production(node));`;
+    }
+    if (!Object.hasOwn(observations, name)) {
+        return null;
+    }
     return `const row = view.production(node);
         ${observations[name]}
         throw new Error("Unexpected production for ${name}");`;

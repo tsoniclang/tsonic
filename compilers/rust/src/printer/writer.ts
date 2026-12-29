@@ -42,17 +42,27 @@ export class Writer {
     }
 
     appendStatement(this: mut<Writer>, part: Writer, declaration: boolean): void {
-        if (part.grouped) {this.text(declaration ? "#[allow(unused_parens)] " : "#[allow(unused_parens)] { ");}
+        if (part.grouped) {
+            this.text(declaration ? "#[allow(unused_parens)] " : "#[allow(unused_parens)] { ");
+        }
         this.text(part.finish());
-        if (part.grouped && !declaration) {this.text(" }");}
+        if (part.grouped && !declaration) {
+            this.text(" }");
+        }
     }
 
-    text(this: mut<Writer>, part: string): void { appendText(this.pieces, part); }
+    text(this: mut<Writer>, part: string): void {
+        appendText(this.pieces, part);
+    }
 
     line(this: mut<Writer>): void {
         this.text("\n");
-        for (let level: uint32 = 0; level < this.depth; level += 1) {this.text("    ");}
+        for (let level: uint32 = 0; level < this.depth; level += 1) {
+            this.text("    ");
+        }
     }
 
-    finish(): string { return finishText(this.pieces); }
+    finish(): string {
+        return finishText(this.pieces);
+    }
 }

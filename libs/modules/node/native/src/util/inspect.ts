@@ -8,7 +8,9 @@ export { inspectNumber, numericField } from "./numbers";
 export function inspectText(value: string, options: ResolvedOptions): string {
     const colors: boolean = options.colors ?? false;
     let limit: int32 = options.maxStringLength ?? 10000;
-    if (limit < 0) {limit = 0;}
+    if (limit < 0) {
+        limit = 0;
+    }
     const end: Position = value.textEnd();
     let pos: Position = value.start();
     let total: int32 = 0;
@@ -17,7 +19,9 @@ export function inspectText(value: string, options: ResolvedOptions): string {
     let cutPos: Position = value.textEnd();
     while (true) {
         const code = pos.code();
-        if (code === null) {break;}
+        if (code === null) {
+            break;
+        }
         const next = pos.next() ?? end;
         const units: int32 = code > 65535 ? 2 : 1;
         total += units;
@@ -32,9 +36,13 @@ export function inspectText(value: string, options: ResolvedOptions): string {
         pos = next;
     }
     let body: string = value;
-    if (cut) {body = value.slice(value.start(), cutPos);}
+    if (cut) {
+        body = value.slice(value.start(), cutPos);
+    }
     let result = quoteText(body);
-    if (colors) {result = green(result);}
+    if (colors) {
+        result = green(result);
+    }
     if (total > limit) {
         const remaining: int32 = total - limit;
         result += "... " + countText(remaining) + (remaining === 1 ? " more character" : " more characters");
@@ -69,7 +77,9 @@ function inspectArray<T extends uint8 | float64>(value: Slice<T>, options: Resol
         const remaining = value.len() - entries.len();
         tails.push(`... ${remaining} more item` + (remaining === 1 ? "" : "s"));
     }
-    if (options.showHidden ?? false) {addProperties(tails, value.len(), options, bytes);}
+    if (options.showHidden ?? false) {
+        addProperties(tails, value.len(), options, bytes);
+    }
     const prefix = bytes ? `Uint8Array(${value.len()}) ` : "";
     return formatBody(move(entries), tails, options, prefix);
 }
@@ -78,7 +88,9 @@ function addProperties(items: mut<string[]>, total: uint32, options: ResolvedOpt
     const colors = options.colors ?? false;
     const raw = inspectNumber(float64(total), options.numericSeparator ?? false);
     const count = colors ? yellow(raw) : raw;
-    if (bytes) {items.push("[BYTES_PER_ELEMENT]: " + (colors ? yellow("1") : "1"));}
+    if (bytes) {
+        items.push("[BYTES_PER_ELEMENT]: " + (colors ? yellow("1") : "1"));
+    }
     items.push("[length]: " + count);
     if (bytes) {
         items.push("[byteLength]: " + count);
@@ -87,16 +99,18 @@ function addProperties(items: mut<string[]>, total: uint32, options: ResolvedOpt
     }
 }
 
-function formatBody(
-    entries: owned<string[]>, tails: string[], options: ResolvedOptions, prefix: string
-): string {
-    if (entries.len() === 0 && tails.len() === 0) {return prefix + "[]";}
+function formatBody(entries: owned<string[]>, tails: string[], options: ResolvedOptions, prefix: string): string {
+    if (entries.len() === 0 && tails.len() === 0) {
+        return prefix + "[]";
+    }
     const compact = options.compact ?? true;
     const force = options.compact ?? false;
     const width = options.breakLength ?? 80;
     const grouped = compact && !force && entries.len() > 6;
     let items = grouped ? groupRows(entries, width) : move(entries);
-    for (const tail of tails) {items.push(tail);}
+    for (const tail of tails) {
+        items.push(tail);
+    }
     const one = items.join(", ");
     const padding: int32 = force ? 0 : 4;
     if (compact && !grouped && textLength(one) + padding <= width) {
@@ -112,7 +126,9 @@ function columnCount(count: uint32, maxWidth: int32, width: int32): uint32 {
     let columns: int32 = 1;
     while (columns < available && columns < 12) {
         const mid = 2 * columns + 1;
-        if (int64(weight) * int64(mid * mid) > 20 * int64(count)) {break;}
+        if (int64(weight) * int64(mid * mid) > 20 * int64(count)) {
+            break;
+        }
         columns += 1;
     }
     return uint32(columns);
@@ -122,15 +138,21 @@ function groupRows(entries: string[], width: int32): string[] {
     let maxWidth: int32 = 0;
     for (const item of entries) {
         const length = textLength(item);
-        if (length > maxWidth) {maxWidth = length;}
+        if (length > maxWidth) {
+            maxWidth = length;
+        }
     }
     const colCount = columnCount(entries.len(), maxWidth, width);
     let widths: int32[] = [];
-    for (let i: uint32 = 0; i < colCount; i += 1) {widths.push(0);}
+    for (let i: uint32 = 0; i < colCount; i += 1) {
+        widths.push(0);
+    }
     for (let i: uint32 = 0; i < entries.len(); i += 1) {
         const col = i % colCount;
         const len = textLength(entries[i]);
-        if (len > widths[col]) {widths[col] = len;}
+        if (len > widths[col]) {
+            widths[col] = len;
+        }
     }
     return buildGrid(entries, widths, colCount);
 }
@@ -161,7 +183,9 @@ function buildGrid(entries: string[], widths: int32[], colCount: uint32): string
 }
 
 function textLength(value: string): int32 {
-    if (value.find("\u001b") === null) {return int32(value.offset16(value.textEnd()));}
+    if (value.find("\u001b") === null) {
+        return int32(value.offset16(value.textEnd()));
+    }
     const text = stripVTControlCharacters(value);
     return int32(text.offset16(text.textEnd()));
 }

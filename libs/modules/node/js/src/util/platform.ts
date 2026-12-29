@@ -5,7 +5,9 @@ import { applyStyle, environmentEntries } from "./codec.js";
 export function parseEnv(content: string): Map<string, string> {
     const entries = environmentEntries(content);
     let result = new Map<string, string>();
-    for (const entry of entries) {result.set(entry.name(), entry.value());}
+    for (const entry of entries) {
+        result.set(entry.name(), entry.value());
+    }
     return move(result);
 }
 

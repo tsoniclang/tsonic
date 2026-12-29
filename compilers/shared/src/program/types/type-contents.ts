@@ -11,8 +11,24 @@ import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindCallable, kindInterface, kindRecord, kindUnion, kindAbsence, kindSlice,
-    kindString, kindVoid, fallibleEnd, hasSeparateElements, insideAt, produces } from "../../types/domains/domains.js";
+import {
+    kindBlock,
+    kindUnsafeCell,
+    kindWord,
+    kindArray,
+    kindCallable,
+    kindInterface,
+    kindRecord,
+    kindUnion,
+    kindAbsence,
+    kindSlice,
+    kindString,
+    kindVoid,
+    fallibleEnd,
+    hasSeparateElements,
+    insideAt,
+    produces,
+} from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -21,25 +37,33 @@ import type { Program } from "../rows/program.js";
 export class FieldPart implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class ArmPart implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class ArgumentPart implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class DeliveryPart implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class InputPart implements ImplicitlyCopyable {
@@ -55,13 +79,17 @@ export class InputPart implements ImplicitlyCopyable {
 export class ResultPart implements ImplicitlyCopyable {
     readonly requirement: Id<Requirement> | null;
 
-    constructor(requirement: Id<Requirement> | null) { this.requirement = requirement; }
+    constructor(requirement: Id<Requirement> | null) {
+        this.requirement = requirement;
+    }
 }
 
 export class ImplementationPart implements ImplicitlyCopyable {
     readonly delivery: DeliveryId;
 
-    constructor(delivery: DeliveryId) { this.delivery = delivery; }
+    constructor(delivery: DeliveryId) {
+        this.delivery = delivery;
+    }
 }
 
 export class CapturePart implements ImplicitlyCopyable {
@@ -74,8 +102,8 @@ export class CapturePart implements ImplicitlyCopyable {
     }
 }
 
-export type PartPath = FieldPart | ArmPart | ArgumentPart | DeliveryPart | InputPart | ResultPart
-    | ImplementationPart | CapturePart;
+export type PartPath =
+    FieldPart | ArmPart | ArgumentPart | DeliveryPart | InputPart | ResultPart | ImplementationPart | CapturePart;
 
 export class TypeEdge implements ImplicitlyCopyable {
     readonly path: PartPath;
@@ -133,20 +161,40 @@ class Parts {
         appendRow(this.rows, edge);
         this.next.append(0);
         const last = this.tails.at(at);
-        if (last === 0) {this.firsts.replace(at, index);}
-        else {this.next.replace(last - 1, index);}
+        if (last === 0) {
+            this.firsts.replace(at, index);
+        } else {
+            this.next.replace(last - 1, index);
+        }
         this.tails.replace(at, index);
         const part = edge.type.position;
-        if (edge.exposure) {this.expose.connect(at, part);}
-        if (edge.owned) {this.owned.connect(part, at);}
-        if (edge.owned || edge.support) {this.named.connect(part, at);}
+        if (edge.exposure) {
+            this.expose.connect(at, part);
+        }
+        if (edge.owned) {
+            this.owned.connect(part, at);
+        }
+        if (edge.owned || edge.support) {
+            this.named.connect(part, at);
+        }
         const access = edge.access;
-        if (!edge.support || access === null) {return;}
-        if (access.mutable()) {this.changes.replace(at, 1);}
-        else {this.reads.replace(at, 1);}
+        if (!edge.support || access === null) {
+            return;
+        }
+        if (access.mutable()) {
+            this.changes.replace(at, 1);
+        } else {
+            this.reads.replace(at, 1);
+        }
     }
 
-    private signature(this: mut<Parts>, program: Program, type: TypeId, owner: Id<Requirement>, signature: CallSignature): void {
+    private signature(
+        this: mut<Parts>,
+        program: Program,
+        type: TypeId,
+        owner: Id<Requirement>,
+        signature: CallSignature,
+    ): void {
         for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
             const input = program.input(program.at(signature.inputs, i));
             this.add(type, new TypeEdge(new InputPart(i, owner), input.type, input.content, false, true));
@@ -163,7 +211,9 @@ class Parts {
             }
         }
         const face: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
-        if (face === null) {return;}
+        if (face === null) {
+            return;
+        }
         for (let i: uint32 = 0; i < face.requirements.count; i += 1) {
             const id = program.at(face.requirements, i);
             this.signature(program, type, id, program.requirement(id).signature);
@@ -181,7 +231,9 @@ class Parts {
             this.add(type, new TypeEdge(new ResultPart(null), program.types.resultType(type), null, false, true));
             return;
         }
-        if (kind.same(kindInterface)) {this.interfaces.replace(type.position, 1);}
+        if (kind.same(kindInterface)) {
+            this.interfaces.replace(type.position, 1);
+        }
         if (kind.same(kindUnion) || kind.same(kindRecord)) {
             for (let i: uint32 = 0; i < program.types.partCount(type); i += 1) {
                 const path: PartPath = kind.same(kindUnion) ? new ArmPart(i) : new FieldPart(i);
@@ -190,18 +242,21 @@ class Parts {
             return;
         }
         this.layout(program, type);
-        if (!program.types.applied(type)) {return;}
+        if (!program.types.applied(type)) {
+            return;
+        }
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             const part = program.types.argument(type, i);
             const storage = program.types.hiddenArgument(type, i);
             if (storage !== null) {
-                if (!storage.present() || program.types.kind(part).same(kindVoid)) {continue;}
+                if (!storage.present() || program.types.kind(part).same(kindVoid)) {
+                    continue;
+                }
                 const hidden: PartPath = storage.pending() ? new DeliveryPart(i) : new ArgumentPart(i);
                 this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
                 continue;
             }
-            const inline = i === 0 && (kind.same(kindArray)
-                || kind.same(kindUnsafeCell) || kind.same(kindWord));
+            const inline = i === 0 && (kind.same(kindArray) || kind.same(kindUnsafeCell) || kind.same(kindWord));
             const owns = inline || hasSeparateElements(kind);
             const borrows = i === 0 && kind.same(kindSlice);
             const path: PartPath = produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
@@ -221,7 +276,9 @@ class Parts {
             const code = bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const build = code.body.row(id).operation;
-                if (!is<ClosureBuild>(build)) {continue;}
+                if (!is<ClosureBuild>(build)) {
+                    continue;
+                }
                 const type = code.body.slot(build.result).type;
                 for (let j: uint32 = 0; j < build.captures.count; j += 1) {
                     const capture = code.body.capture(code.body.at(build.captures, j));
@@ -263,30 +320,46 @@ class Duties {
         let empty = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
-            if (program.types.open(type)) {continue;}
+            if (program.types.open(type)) {
+                continue;
+            }
             const layout: borrow<ClassLayout | null> = program.classLayout(type);
-            if (layout !== null && layout.requiresFinish) {this.finish.replace(i, 1);}
+            if (layout !== null && layout.requiresFinish) {
+                this.finish.replace(i, 1);
+            }
             const kind = program.types.kind(type);
-            if (kind.same(kindBlock)) {empty.replace(i, 1);}
+            if (kind.same(kindBlock)) {
+                empty.replace(i, 1);
+            }
             if (fallibleEnd(kind)) {
                 this.failures.replace(i, 1);
                 this.visible.replace(i, 1);
             }
             // The interner also contains types with no storage in this program. Only a published plan can have a hook.
             const end = program.rows.cleanup(type);
-            if (end === null) {continue;}
+            if (end === null) {
+                continue;
+            }
             const hook = end.hook;
-            if (hook === null) {continue;}
+            if (hook === null) {
+                continue;
+            }
             this.visible.replace(i, 1);
-            if (program.instance(hook).code.effect().same(neverFails)) {continue;}
+            if (program.instance(hook).code.effect().same(neverFails)) {
+                continue;
+            }
             this.hooks.replace(i, 1);
             this.failures.replace(i, 1);
         }
         // Keep the local seeds before unselected implementations or captures can contribute.
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (this.failures.at(i) !== 0) {this.direct.replace(i, failingEnd);}
-            else if (this.visible.at(i) !== 0) {this.direct.replace(i, visibleEnd);}
-            else if (this.finish.at(i) !== 0) {this.direct.replace(i, finishOnly);}
+            if (this.failures.at(i) !== 0) {
+                this.direct.replace(i, failingEnd);
+            } else if (this.visible.at(i) !== 0) {
+                this.direct.replace(i, visibleEnd);
+            } else if (this.finish.at(i) !== 0) {
+                this.direct.replace(i, finishOnly);
+            }
         }
         // A block owns its storage, but its implicit release has no live slots.
         // The explicit End call selects the element release at the point of removal.
@@ -305,7 +378,9 @@ export class TypeContents {
         let parts = new Parts(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (!program.types.open(type)) {parts.describe(program, type);}
+            if (!program.types.open(type)) {
+                parts.describe(program, type);
+            }
         }
         parts.hidden(program);
         parts.close();
@@ -315,25 +390,63 @@ export class TypeContents {
     }
 
     // Edge cursors start at one. Zero is the end.
-    first(type: TypeId): uint32 { return this.found.firsts.at(type.position); }
-    next(cursor: uint32): uint32 { return this.found.next.at(cursor - 1); }
-    edge(cursor: uint32): TypeEdge { return rowAt(this.found.rows, cursor - 1); }
-    reads(type: TypeId): boolean { return this.found.reads.at(type.position) !== 0; }
-    changes(type: TypeId): boolean { return this.found.changes.at(type.position) !== 0; }
-    containsLoan(type: TypeId): boolean { return this.reads(type) || this.changes(type); }
-    functions(type: TypeId): boolean { return this.found.functions.at(type.position) !== 0; }
-    interfaces(type: TypeId): boolean { return this.found.interfaces.at(type.position) !== 0; }
-    directDuty(type: TypeId): boolean { return this.duties.direct.at(type.position) !== 0; }
-    directVisible(type: TypeId): boolean { return this.duties.direct.at(type.position) >= visibleEnd; }
-    directFailure(type: TypeId): boolean { return this.duties.direct.at(type.position) === failingEnd; }
-    finish(type: TypeId): boolean { return this.duties.finish.at(type.position) !== 0; }
-    visible(type: TypeId): boolean { return this.duties.visible.at(type.position) !== 0; }
-    hookThrows(type: TypeId): boolean { return this.duties.hooks.at(type.position) !== 0; }
-    throws(type: TypeId): boolean { return this.duties.failures.at(type.position) !== 0; }
-    group(type: TypeId): uint32 | null { return this.circles.of(type.position); }
-    owned(): borrow<Graph> { return this.found.owned; }
-    named(): borrow<Graph> { return this.found.named; }
-    exposure(): borrow<Graph> { return this.found.expose; }
+    first(type: TypeId): uint32 {
+        return this.found.firsts.at(type.position);
+    }
+    next(cursor: uint32): uint32 {
+        return this.found.next.at(cursor - 1);
+    }
+    edge(cursor: uint32): TypeEdge {
+        return rowAt(this.found.rows, cursor - 1);
+    }
+    reads(type: TypeId): boolean {
+        return this.found.reads.at(type.position) !== 0;
+    }
+    changes(type: TypeId): boolean {
+        return this.found.changes.at(type.position) !== 0;
+    }
+    containsLoan(type: TypeId): boolean {
+        return this.reads(type) || this.changes(type);
+    }
+    functions(type: TypeId): boolean {
+        return this.found.functions.at(type.position) !== 0;
+    }
+    interfaces(type: TypeId): boolean {
+        return this.found.interfaces.at(type.position) !== 0;
+    }
+    directDuty(type: TypeId): boolean {
+        return this.duties.direct.at(type.position) !== 0;
+    }
+    directVisible(type: TypeId): boolean {
+        return this.duties.direct.at(type.position) >= visibleEnd;
+    }
+    directFailure(type: TypeId): boolean {
+        return this.duties.direct.at(type.position) === failingEnd;
+    }
+    finish(type: TypeId): boolean {
+        return this.duties.finish.at(type.position) !== 0;
+    }
+    visible(type: TypeId): boolean {
+        return this.duties.visible.at(type.position) !== 0;
+    }
+    hookThrows(type: TypeId): boolean {
+        return this.duties.hooks.at(type.position) !== 0;
+    }
+    throws(type: TypeId): boolean {
+        return this.duties.failures.at(type.position) !== 0;
+    }
+    group(type: TypeId): uint32 | null {
+        return this.circles.of(type.position);
+    }
+    owned(): borrow<Graph> {
+        return this.found.owned;
+    }
+    named(): borrow<Graph> {
+        return this.found.named;
+    }
+    exposure(): borrow<Graph> {
+        return this.found.expose;
+    }
 }
 
 // A union constant stores one component. Text constants have no stored type id.
@@ -343,7 +456,9 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
     const union = types.kind(type).same(kindUnion);
     let part = value;
     if (union && is<AggregateConstant>(wrapped) && wrapped.type.same(type)) {
-        if (wrapped.components.count !== 1) {return null;}
+        if (wrapped.components.count !== 1) {
+            return null;
+        }
         part = program.at(wrapped.components, 0);
     }
     const stored = storedType(program.value(part));
@@ -352,8 +467,12 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
     for (let i: uint32 = 0; i < count; i += 1) {
         const arm = union ? types.alternative(type, i) : type;
         const matches = stored === null ? types.kind(arm).same(kindString) : arm.same(stored);
-        if (!matches) {continue;}
-        if (found !== null) {return null;}
+        if (!matches) {
+            continue;
+        }
+        if (found !== null) {
+            return null;
+        }
         found = arm;
     }
     return found;
@@ -361,7 +480,9 @@ export function activeType(program: Program, type: TypeId, value: ConstantId): T
 
 export function optionalPayload(program: Program, type: TypeId): TypeId | null {
     const types: borrow<Types> = program.types;
-    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== 2) {return null;}
+    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== 2) {
+        return null;
+    }
     const left = types.alternative(type, 0);
     const right = types.alternative(type, 1);
     const a = types.kind(left).same(kindAbsence);
@@ -375,10 +496,14 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
         const position = rowAt(path, i);
         if (program.types.kind(current).same(kindUnion)) {
             const payload = optionalPayload(program, current);
-            if (position !== 0 || payload === null) {return null;}
+            if (position !== 0 || payload === null) {
+                return null;
+            }
             current = payload;
         } else {
-            if (!program.types.applied(current) || position >= program.types.argumentCount(current)) {return null;}
+            if (!program.types.applied(current) || position >= program.types.argumentCount(current)) {
+                return null;
+            }
             current = program.types.argument(current, position);
         }
     }
@@ -388,7 +513,9 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
 // The call itself releases these values, even when it only borrows the collection.
 export function releasedElement(types: Types, call: Call): TypeId | null {
     const target = elementUse(call.target);
-    if (target === null || !target.use.releases) {return null;}
+    if (target === null || !target.use.releases) {
+        return null;
+    }
     const at = insideAt(types.kind(target.type));
     return at === null ? null : types.argument(target.type, at);
 }

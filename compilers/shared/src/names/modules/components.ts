@@ -36,7 +36,9 @@ export class Components {
         }
         let serial: uint32 = 0;
         for (let file: uint32 = 0; file < count; file += 1) {
-            if (discovered.at(file) !== 0) {continue;}
+            if (discovered.at(file) !== 0) {
+                continue;
+            }
             serial += 1;
             discovered.replace(file, serial);
             pending.append(file);
@@ -47,38 +49,60 @@ export class Components {
                 if (visit.edge < unit.pathCount() + closure.ambients.count()) {
                     const edge = closure.edge(visit.file, visit.edge, unit);
                     visit.edge += 1;
-                    if (edge === null) {continue;}
+                    if (edge === null) {
+                        continue;
+                    }
                     const target = edge.position;
-                    if (finished.at(target) !== 0) {continue;}
+                    if (finished.at(target) !== 0) {
+                        continue;
+                    }
                     const order = discovered.at(target);
                     if (order === 0) {
                         serial += 1;
                         discovered.replace(target, serial);
                         pending.append(target);
                         appendRow(visits, new Visit(target, serial));
-                    } else {lower(visit, order);}
+                    } else {
+                        lower(visit, order);
+                    }
                     continue;
                 }
                 const finishedVisit = popRow(visits);
-                if (rowCount(visits) !== 0) {lower(editLast(visits), finishedVisit.low);}
-                if (finishedVisit.low !== discovered.at(finishedVisit.file)) {continue;}
+                if (rowCount(visits) !== 0) {
+                    lower(editLast(visits), finishedVisit.low);
+                }
+                if (finishedVisit.low !== discovered.at(finishedVisit.file)) {
+                    continue;
+                }
                 while (true) {
                     const member = pending.pop();
                     finished.replace(member, 1);
                     this.order.append(member);
-                    if (member === finishedVisit.file) {break;}
+                    if (member === finishedVisit.file) {
+                        break;
+                    }
                 }
                 this.limits.append(this.order.count());
             }
         }
     }
 
-    count(): uint32 { return this.limits.count(); }
-    start(group: uint32): uint32 { return group === 0 ? 0 : this.limits.at(group - 1); }
-    end(group: uint32): uint32 { return this.limits.at(group); }
-    file(position: uint32): uint32 { return this.order.at(position); }
+    count(): uint32 {
+        return this.limits.count();
+    }
+    start(group: uint32): uint32 {
+        return group === 0 ? 0 : this.limits.at(group - 1);
+    }
+    end(group: uint32): uint32 {
+        return this.limits.at(group);
+    }
+    file(position: uint32): uint32 {
+        return this.order.at(position);
+    }
 }
 
 function lower(visit: mut<Visit>, candidate: uint32): void {
-    if (candidate < visit.low) {visit.low = candidate;}
+    if (candidate < visit.low) {
+        visit.low = candidate;
+    }
 }

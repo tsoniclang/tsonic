@@ -37,9 +37,13 @@ export class Tree {
         this.notes = new Rows<Deprecation>();
     }
 
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> { return this.statements.add(statement); }
+    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+        return this.statements.add(statement);
+    }
 
-    statementAt(id: Id<Statement>): Statement { return this.statements.at(id); }
+    statementAt(id: Id<Statement>): Statement {
+        return this.statements.at(id);
+    }
 
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);

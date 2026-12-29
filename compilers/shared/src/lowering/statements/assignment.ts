@@ -26,71 +26,104 @@ import { operand } from "../values/values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
     const computed = destinationRoot(frame, rows, id);
-    if (computed === null) {return null;}
-    if (!is<Id<Slot>>(computed)) {throw new Error("Constant assignment root");}
+    if (computed === null) {
+        return null;
+    }
+    if (!is<Id<Slot>>(computed)) {
+        throw new Error("Constant assignment root");
+    }
     return projected(frame, rows, id, computed, cell);
 }
 
 function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store): void {
-    if (rows.refused.lookup(action.target.position, 0) !== null) {return;}
+    if (rows.refused.lookup(action.target.position, 0) !== null) {
+        return;
+    }
     const destinationRow = rows.expressions.at(action.target);
     const target = destinationRow.meaning;
     const cell = rows.installations.lookup(action.target.position, 0) !== null;
     const place = destination(frame, rows, action.target, cell);
-    if (place === null) {return;}
+    if (place === null) {
+        return;
+    }
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
     const source = rows.expressions.at(action.value);
     const hold = pinParent(frame, rows, destinationRow.node, place, action.value);
     const input = granted(frame, rows, action.value, mode);
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
-    if (value !== null) {frame.emit(origin, new Write(place, value, action.view));}
+    if (value !== null) {
+        frame.emit(origin, new Write(place, value, action.view));
+    }
 }
 
 // The place that was tested is the place that gets the value.
 function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Settling): void {
     const target = rows.expressions.at(action.store.target);
     const place = destination(frame, rows, action.store.target, false);
-    if (place === null) {return;}
+    if (place === null) {
+        return;
+    }
     const asked = rows.expressions.at(action.test).meaning;
-    const answer = is<Tested>(asked) ? test(frame, rows.expressions.at(asked.subject), asked, place) : read(frame, target.node, place, ownedPassing);
+    const answer = is<Tested>(asked)
+        ? test(frame, rows.expressions.at(asked.subject), asked, place)
+        : read(frame, target.node, place, ownedPassing);
     const decided = predicate(frame, rows, action.test, answer);
     frame.arm();
     const hold = pinParent(frame, rows, target.node, place, action.store.value);
     const input = granted(frame, rows, action.store.value, ownedPassing);
-    if (frame.stopped()) {return;}
+    if (frame.stopped()) {
+        return;
+    }
     const source = rows.expressions.at(action.store.value);
     const value = widen(frame, source, source.type, target.type, input);
     unpin(frame, target.node, hold);
-    if (value !== null) {frame.emit(origin, new Write(place, value, action.store.view));}
+    if (value !== null) {
+        frame.emit(origin, new Write(place, value, action.store.view));
+    }
     const written = frame.end();
     frame.arm();
     const kept = frame.end();
-    if (decided !== null) {frame.emit(new Origin(target.node, roleCondition), new Choose(decided, action.when ? written : kept, action.when ? kept : written));}
+    if (decided !== null) {
+        frame.emit(
+            new Origin(target.node, roleCondition),
+            new Choose(decided, action.when ? written : kept, action.when ? kept : written),
+        );
+    }
 }
 
 function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Update): void {
     const place = destination(frame, rows, action.target, false);
-    if (place === null) {return;}
+    if (place === null) {
+        return;
+    }
     const target = rows.expressions.at(action.target);
     const loan = read(frame, target.node, place, mutablePassing);
     const held = through(frame, loan);
     const previous = read(frame, target.node, held, ownedPassing);
     const value = expression(frame, rows, action.value);
-    if (value === null) {return;}
+    if (value === null) {
+        return;
+    }
     const left = operand(frame, previous);
     const right = operand(frame, value);
     const result = frame.temporary(target.type);
     const operation = action.operation;
-    frame.emit(origin, is<OpenOperation>(operation) ? new OpenCompute(result, operation, left, right, action.fails)
-        : new Arithmetic(result, operation, left, right, action.fails));
+    frame.emit(
+        origin,
+        is<OpenOperation>(operation)
+            ? new OpenCompute(result, operation, left, right, action.fails)
+            : new Arithmetic(result, operation, left, right, action.fails),
+    );
     frame.emit(origin, new Write(held, result, null));
 }
 
 // The old text and all parts of the new one are joined at once.
 function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Extend): void {
     const place = destination(frame, rows, action.target, false);
-    if (place === null) {return;}
+    if (place === null) {
+        return;
+    }
     const target = rows.expressions.at(action.target);
     const loan = read(frame, target.node, place, mutablePassing);
     const held = through(frame, loan);
@@ -100,7 +133,9 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     const parts = partsOf(rows, action.value);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value = expression(frame, rows, parts.at(position));
-        if (value === null) {return;}
+        if (value === null) {
+            return;
+        }
         inputs.append(frame.builder.rows.taken.add(value));
     }
     const result = frame.temporary(target.type);
@@ -112,11 +147,15 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
 // The old value is held from its reading until the result is installed.
 function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Combine): void {
     const place = destination(frame, rows, action.target, false);
-    if (place === null) {return;}
+    if (place === null) {
+        return;
+    }
     const target = rows.expressions.at(action.target);
     const result = rows.expressions.at(action.call);
     const call = result.meaning;
-    if (!is<DirectCall>(call)) {throw new Error("Expected the call of an operator");}
+    if (!is<DirectCall>(call)) {
+        throw new Error("Expected the call of an operator");
+    }
     const loan = read(frame, target.node, place, mutablePassing);
     const held = through(frame, loan);
     const mode = frame.targets.access(call.target, 0);
@@ -125,19 +164,30 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const lent = deliverSlot(frame, target.node, previous, mode);
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
-    if (value !== null) {frame.emit(origin, new Write(held, value, null));}
+    if (value !== null) {
+        frame.emit(origin, new Write(held, value, null));
+    }
 }
 
-export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Settling | Update | Extend | Combine): void {
+export function assign(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Declaration | Store | Settling | Update | Extend | Combine,
+): void {
     const origin = new Origin(node, roleWritten);
     if (is<Declaration>(action)) {
         frame.declare(action.local, rows.locals.at(action.local));
-        if (action.initializer === null) {return;}
+        if (action.initializer === null) {
+            return;
+        }
     }
     frame.beginExpression();
     if (is<Declaration>(action)) {
         const initial = action.initializer;
-        if (initial === null) {throw new Error("Missing initializer");}
+        if (initial === null) {
+            throw new Error("Missing initializer");
+        }
         const local = rows.locals.at(action.local);
         const source = rows.expressions.at(initial);
         const input = granted(frame, rows, initial, local.content);
@@ -147,10 +197,18 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
             const place = frame.builder.place(slot);
             frame.emit(origin, new Write(place, value, null));
         }
-    } else if (is<Store>(action)) {store(frame, rows, origin, action);}
-    else if (is<Settling>(action)) {settle(frame, rows, origin, action);}
-    else if (is<Update>(action)) {update(frame, rows, origin, action);}
-    else if (is<Extend>(action)) {extend(frame, rows, origin, action);}
-    else {combine(frame, rows, origin, action);}
-    if (!frame.stopped()) {frame.endExpression(origin);}
+    } else if (is<Store>(action)) {
+        store(frame, rows, origin, action);
+    } else if (is<Settling>(action)) {
+        settle(frame, rows, origin, action);
+    } else if (is<Update>(action)) {
+        update(frame, rows, origin, action);
+    } else if (is<Extend>(action)) {
+        extend(frame, rows, origin, action);
+    } else {
+        combine(frame, rows, origin, action);
+    }
+    if (!frame.stopped()) {
+        frame.endExpression(origin);
+    }
 }

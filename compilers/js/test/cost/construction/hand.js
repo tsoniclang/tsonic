@@ -10,8 +10,8 @@ class C {
 export function fourFields(count) {
     let sum = 0;
     for (let i = 0; i < count; i++) {
-        const value = new C(i, i + 1 | 0, i ^ 31, i - 1 | 0);
-        sum = sum + ((value.a + value.b) ^ (value.c + value.d)) | 0;
+        const value = new C(i, (i + 1) | 0, i ^ 31, (i - 1) | 0);
+        sum = (sum + ((value.a + value.b) ^ (value.c + value.d))) | 0;
     }
     return sum;
 }

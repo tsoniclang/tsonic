@@ -9,7 +9,9 @@ async function runAll(rows) {
     const inputs = rows.map(({ calls, output: { folder, exports } }) => ({ calls, folder, exports }));
     const worker = new Worker(new URL(import.meta.url), { workerData: inputs });
     let answers;
-    worker.once("message", rows => { answers = rows; });
+    worker.once("message", rows => {
+        answers = rows;
+    });
     assert.deepEqual(await once(worker, "exit"), [0]);
     assert.equal(answers?.length, inputs.length);
     return answers;
@@ -26,6 +28,8 @@ if (isMainThread) {
 } else {
     const { callAll } = await import(new URL("../test/cases/emitted.mjs", import.meta.resolve("@tsonic/host/build")));
     const answers = [];
-    for (const { calls, folder, exports } of workerData) {answers.push((await callAll({ folder, exports }, calls)).calls);}
+    for (const { calls, folder, exports } of workerData) {
+        answers.push((await callAll({ folder, exports }, calls)).calls);
+    }
     parentPort.postMessage(answers);
 }

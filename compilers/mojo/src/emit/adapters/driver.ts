@@ -12,8 +12,12 @@ export function applicationEntry(driver: Driver, main: InstanceId): InstanceId {
 }
 
 export function callerExecutor(required: boolean, caller: ExpressionId | null): ExpressionId | null {
-    if (!required) {return null;}
-    if (caller === null) {throw new Error("The selected call needs the current executor");}
+    if (!required) {
+        return null;
+    }
+    if (caller === null) {
+        throw new Error("The selected call needs the current executor");
+    }
     return caller;
 }
 
@@ -27,6 +31,8 @@ export function externalExecutor(link: Link, id: ExternalId): boolean | null {
     const seed = uncaught !== null && uncaught.same(id);
     const report = (host !== null && host.same(id)) || (claim !== null && claim.same(id));
     const required = seed || link.program.external(id).rules.effects.needsExecutor;
-    if (!report && !required && link.layout.executor.previous()) {return null;}
+    if (!report && !required && link.layout.executor.previous()) {
+        return null;
+    }
     return required;
 }

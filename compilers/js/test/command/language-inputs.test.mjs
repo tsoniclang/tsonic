@@ -43,7 +43,9 @@ test("default characters are numbers and a text step consumes one scalar", () =>
     const program = compile({ "main.ts": source }, { names });
     const declaration = text(program, program.manifest.exports.find(e => e.name === "identity").types);
     assert.match(declaration, /declare function identity\(c: number\): number;/);
-    exercise(program, `
+    exercise(
+        program,
+        `
         assert.equal(api.zero(), 0);
         assert.equal(api.last(), 0x1f600);
         assert.equal(api.identity(0x10ffff), 0x10ffff);
@@ -59,11 +61,13 @@ test("default characters are numbers and a text step consumes one scalar", () =>
         assert.deepEqual(api.collect(""), []);
         assert.deepEqual(api.collect("A,😀,界"), [65, 0x1f600, 0x754c]);
         assert.equal(api.cleanup("A😀B"), 1134);
-    `);
+    `,
+    );
 });
 
 test("autoImport can replace every default, including with an empty list", () => {
-    const settings = { autoImport: [] }, names = ["size"];
+    const settings = { autoImport: [] },
+        names = ["size"];
     const body = "export function size(c: char): uint32 { return c.code; }";
     compile({ "main.ts": body }, { settings, names, reject: /BIND02/ });
     const imports = 'import { char } from "lang:basics"; import { uint32 } from "lang:numbers"; ';
@@ -72,8 +76,10 @@ test("autoImport can replace every default, including with an empty list", () =>
 });
 
 test("known width failures belong to the shared checker", () => {
-    compile({ "main.ts": 'export function bad(): uint16 { return char("😀").code16; }' },
-        { names: ["bad"], reject: /TEXT01/ });
+    compile(
+        { "main.ts": 'export function bad(): uint16 { return char("😀").code16; }' },
+        { names: ["bad"], reject: /TEXT01/ },
+    );
 });
 
 test("only an explicit JavaScript input can supply an operation", () => {
@@ -84,13 +90,16 @@ test("only an explicit JavaScript input can supply an operation", () => {
         "main.mjs": 'throw new Error("unused");',
     };
     exercise(compile(files, { names: ["run"] }), "assert.equal(api.run(), 42);");
-    compile({
-        "main.ts": `import { attr, native } from "lang:attributes";
+    compile(
+        {
+            "main.ts": `import { attr, native } from "lang:attributes";
 attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
 declare function value(): int32;
 export function run(): int32 { return value(); }`,
-        "main.mjs": "export function value() { return 42; }",
-    }, { names: ["run"], reject: /JS_PROVIDER.*no link/ });
+            "main.mjs": "export function value() { return 42; }",
+        },
+        { names: ["run"], reject: /JS_PROVIDER.*no link/ },
+    );
 });
 
 const { describe } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
@@ -111,9 +120,20 @@ export function run(): void { let c = new Controller("a"); c.save("b"); }`;
         api.addModule(project, "app", "main.ts", Buffer.from(body));
         api.addRoot(project, "app", "main.ts");
         api.mapModule(project, "app", "web", "lib", "web");
-        describe(api, project, { instance: "lib", module: "web", native: "web", content: "1", items: [
-            { id: "web.Body", name: "Body", text: "export declare function Body(): void;", facts: { markerSite: ["parameter"] } },
-        ] });
+        describe(api, project, {
+            instance: "lib",
+            module: "web",
+            native: "web",
+            content: "1",
+            items: [
+                {
+                    id: "web.Body",
+                    name: "Body",
+                    text: "export declare function Body(): void;",
+                    facts: { markerSite: ["parameter"] },
+                },
+            ],
+        });
         const checked = api.checkSource(project);
         assert.ok(checked.program, JSON.stringify(checked.diagnostics));
         const choices = api.createChoices();

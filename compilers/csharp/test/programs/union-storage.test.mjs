@@ -15,15 +15,24 @@ function run(source, clock = false) {
     writeFileSync(join(cwd, "src/main.ts"), source);
     if (clock) {
         copyFileSync(join(host, "../../tests/cost/clock.ts"), join(cwd, "src/Clock.ts"));
-        writeFileSync(join(cwd, "src/Clock.cs"), `using System.Threading.Tasks;
-public static class Clock { public static async Task tick() { await Task.Yield(); } }`);
+        writeFileSync(
+            join(cwd, "src/Clock.cs"),
+            `using System.Threading.Tasks;
+public static class Clock { public static async Task tick() { await Task.Yield(); } }`,
+        );
     }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000, encoding:"utf8" });
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+        cwd,
+        timeout: 60000,
+        encoding: "utf8",
+    });
     assert.doesNotMatch(report, /warning [A-Z]+[0-9]+/);
     const folder = join(cwd, "out/csharp/generated");
-    return readdirSync(folder).filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8")).join("\n");
+    return readdirSync(folder)
+        .filter(name => name.endsWith(".cs"))
+        .map(name => readFileSync(join(folder, name), "utf8"))
+        .join("\n");
 }
 
 test("a moved union can be filled again and ended", () => {
@@ -72,7 +81,8 @@ export function main(): void {
 });
 
 test("whole record ends share their policy, keep a partial constructor separate and deliver the last fault", () => {
-    const code = run(`import { tick } from "./Clock";
+    const code = run(
+        `import { tick } from "./Clock";
 async function leaf(log: owned<Shared<Atomic<int32>>>, n: owned<int32>): Task<void> {
     try { await tick(); }
     finally {
@@ -103,8 +113,14 @@ export function main(): void {
         catch (e) { if (e.message !== "first") throw move(e); }
         if (log.value.load() !== (i === 0 ? 1 : 21)) throw new Error("order");
     }
-}`, true);
-    const shared = [...code.matchAll(/struct R(\d+) : Items<Pair>[^]*?public static void End\(ref Pair v0\)\s*\{([^]*?)\n        \}/g)];
+}`,
+        true,
+    );
+    const shared = [
+        ...code.matchAll(
+            /struct R(\d+) : Items<Pair>[^]*?public static void End\(ref Pair v0\)\s*\{([^]*?)\n        \}/g,
+        ),
+    ];
     assert.equal(shared.length, 1);
     const [, number, body] = shared[0];
     assert.match(body, /v0\.b\.End\(\)[^]*v0\.a\.End\(\)/);
@@ -133,7 +149,9 @@ test("two checks on one line keep distinct source sites through cleanup and reth
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `function read(i: uint32, j: uint32): int32 {
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `function read(i: uint32, j: uint32): int32 {
     let xs: int32[] = [7];
     try { return xs[i] + xs[j]; }
     catch (error) { throw move(error); }
@@ -143,15 +161,20 @@ export function main(): void {
     try { read(1, 0); } catch (e) { }
     try { read(0, 1); } catch (e) { }
 }
-`);
+`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const folder = join(cwd, "out/csharp/generated");
-    const code = readdirSync(folder).filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8")).join("\n");
+    const code = readdirSync(folder)
+        .filter(name => name.endsWith(".cs"))
+        .map(name => readFileSync(join(folder, name), "utf8"))
+        .join("\n");
     const method = code.match(/internal static int F(\d+)\(uint v\d+, uint v\d+\)/)[1];
     assert.equal(code.match(/Bounds\.Below\([^;]+, SiteBase \+ \d+U\);/g)?.length, 2);
     assert.doesNotMatch(code, /catch \(Fault [^)]*\) when/);
-    writeFileSync(join(cwd, "Probe.cs"), `using System;
+    writeFileSync(
+        join(cwd, "Probe.cs"),
+        `using System;
 namespace Tsonic.Generated;
 using global::Tsonic.Runtime;
 internal static class Probe {
@@ -169,10 +192,16 @@ internal static class Probe {
             !a.Path.EndsWith("src/main.ts") || b.Path != a.Path || a.Line != 3 || b.Line != 3 ||
             a.Column != 18 || b.Column != 26) throw new Exception($"{a}, {b}");
     }
-}`);
+}`,
+    );
     const project = join(cwd, "Example.csproj");
-    writeFileSync(project, readFileSync(project, "utf8").replace("<OutputType>",
-        "<StartupObject>Tsonic.Generated.Probe</StartupObject><OutputType>"));
+    writeFileSync(
+        project,
+        readFileSync(project, "utf8").replace(
+            "<OutputType>",
+            "<StartupObject>Tsonic.Generated.Probe</StartupObject><OutputType>",
+        ),
+    );
     execFileSync("dotnet", ["run", "--project", project, "-c", "Release"], { cwd, timeout: 60000 });
 });
 
@@ -252,7 +281,10 @@ export function main(): void {
         if (ends.value.load() !== i + 1) throw new Error("release");
     }
 }`);
-    assert.match(code, /v(\d+)\.Set\(v\d+\.Copy\(\)\);[^]*?v\d+ = F\d+\(v\d+\);[^]*?F\d+\(v\1\.Take\(\), v\d+\);[^]*?v\1\.End\(\);/);
+    assert.match(
+        code,
+        /v(\d+)\.Set\(v\d+\.Copy\(\)\);[^]*?v\d+ = F\d+\(v\d+\);[^]*?F\d+\(v\1\.Take\(\), v\d+\);[^]*?v\1\.End\(\);/,
+    );
     assert.match(code, /F\d+\((?:in )?v\d+, v\d+\.Copy\(\)\);/);
 });
 

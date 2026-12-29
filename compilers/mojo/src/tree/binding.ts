@@ -7,5 +7,8 @@ export class Binding implements ImplicitlyCopyable {
     // Mojo disallows backticks in a capture list.
     capture: boolean;
 
-    constructor(wanted: string | null) { this.wanted = wanted; this.capture = false; }
+    constructor(wanted: string | null) {
+        this.wanted = wanted;
+        this.capture = false;
+    }
 }

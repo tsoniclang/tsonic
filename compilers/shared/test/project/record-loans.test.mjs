@@ -20,32 +20,55 @@ function check(body, expected = null) {
     if (Array.isArray(expected)) {
         const source = header + body;
         const excerpt = site => source.slice(site.start, site.end);
-        assert.deepEqual(diagnostics.map(d => [d.code, excerpt(d.site), ...d.related.map(excerpt)]), expected);
-    } else if (expected !== null) {assert.ok(diagnostics.some(d => d.code === expected), details);}
+        assert.deepEqual(
+            diagnostics.map(d => [d.code, excerpt(d.site), ...d.related.map(excerpt)]),
+            expected,
+        );
+    } else if (expected !== null) {
+        assert.ok(
+            diagnostics.some(d => d.code === expected),
+            details,
+        );
+    }
 }
-test("project a substituted loan field", () => check(`
+test("project a substituted loan field", () =>
+    check(`
 export function read(x: Item): int32 { const entry = pair(x); return entry.key.n + entry.value.n; }`));
-test("unpack both loan cells without taking either referent", () => check(`
+test("unpack both loan cells without taking either referent", () =>
+    check(`
 export function read(x: Item): int32 { const {key, value} = pair(x); return key.n + value.n; }`));
-test("a returned cell cannot borrow a local referent", () => check(`
+test("a returned cell cannot borrow a local referent", () =>
+    check(
+        `
 export function read(x: Item): origins<Entry<Item, Item>, x> {
     const y = new Item(1);
     return { key: x, value: y };
-}`, "ORIGIN02"));
-test("a change to the lender invalidates each unpacked loan", () => check(`
+}`,
+        "ORIGIN02",
+    ));
+test("a change to the lender invalidates each unpacked loan", () =>
+    check(
+        `
 export function read(x: mut<Item>): int32 {
     const { key, value } = pair(x);
     x.n = 8;
     return key.n + value.n;
-}`, [["LOAN02", "key.n", "key"], ["LOAN02", "value.n", "value"]]));
-test("the lender is writable after the last use of both cells", () => check(`
+}`,
+        [
+            ["LOAN02", "key.n", "key"],
+            ["LOAN02", "value.n", "value"],
+        ],
+    ));
+test("the lender is writable after the last use of both cells", () =>
+    check(`
 export function read(x: mut<Item>): int32 {
     const { key, value } = pair(x);
     const sum = key.n + value.n;
     x.n = 8;
     return sum;
 }`));
-test("for-of unpacks the two loans of a cursor result", () => check(`
+test("for-of unpacks the two loans of a cursor result", () =>
+    check(`
 class Cursor {
     source: borrow<Item, source>;
     constructor(source: Item) { this.source = source; }

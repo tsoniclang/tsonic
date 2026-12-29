@@ -2,7 +2,9 @@ import { Pixel, Microphone, Recorder } from "./fixtures.ts";
 import { observe } from "./events.ts";
 import { readSamples } from "./samples.ts";
 
-function advance(target: mut<int32>): void { target += 1; }
+function advance(target: mut<int32>): void {
+    target += 1;
+}
 
 export function main(): void {
     let pixel = new Pixel(41);

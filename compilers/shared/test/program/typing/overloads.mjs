@@ -26,8 +26,10 @@ function overloadSelectionTests(client, check, accepted) {
             const text = signatures + run;
             const result = check({ "entry.ts": text });
             assert.equal(result.program, null);
-            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-                [["CALL04", text.lastIndexOf("pick"), signatures.lastIndexOf("pick")]]);
+            assert.deepEqual(
+                result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["CALL04", text.lastIndexOf("pick"), signatures.lastIndexOf("pick")]],
+            );
         }
     });
 
@@ -41,7 +43,10 @@ function overloadSelectionTests(client, check, accepted) {
         assert.equal(client().instanceCount(accepted(check({ "entry.ts": text }))), 2);
         const result = check({ "entry.ts": family + "export function run():void{pick();}" });
         assert.equal(result.program, null);
-        assert.deepEqual(result.diagnostics.map(d => d.code), ["CALL02"]);
+        assert.deepEqual(
+            result.diagnostics.map(d => d.code),
+            ["CALL02"],
+        );
     });
 }
 
@@ -51,14 +56,18 @@ function overloadSpecializationTests(client, check, accepted) {
             'function describe<T>(value:T):string{return "generic";}',
             'function describe(value:int32):string{return "integer";}',
         )) {
-            const open = family + "function display<T>(value:T):string{return describe(value);}" +
+            const open =
+                family +
+                "function display<T>(value:T):string{return describe(value);}" +
                 "export function run():string{return display<int32>(42);}";
             assert.equal(client().instanceCount(accepted(check({ "entry.ts": open }))), 3);
             const closed = family + "export function run():string{return describe(int32(42));}";
             const result = check({ "entry.ts": closed });
             assert.equal(result.program, null);
-            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-                [["CALL04", closed.lastIndexOf("describe"), family.lastIndexOf("describe")]]);
+            assert.deepEqual(
+                result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["CALL04", closed.lastIndexOf("describe"), family.lastIndexOf("describe")]],
+            );
         }
     });
 
@@ -70,7 +79,10 @@ function overloadSpecializationTests(client, check, accepted) {
         `;
         const result = check({ "entry.ts": text });
         assert.equal(result.program, null);
-        assert.deepEqual(result.diagnostics.map(d => d.code), ["CALL04"]);
+        assert.deepEqual(
+            result.diagnostics.map(d => d.code),
+            ["CALL04"],
+        );
     });
 }
 

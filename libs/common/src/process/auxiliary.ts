@@ -23,28 +23,42 @@ function word(data: Slice<uint8>, start: uint32, width: uint32, little: boolean)
 // Only the ELF program header entry size, page size and clock frequency are scalars here.
 function layout(data: Slice<uint8>, width: uint32, little: boolean): Scales | null {
     const stride = width * 2;
-    if (data.len() % stride !== 0) {return null;}
+    if (data.len() % stride !== 0) {
+        return null;
+    }
     let header = false;
     let page: int64 = 0;
     let ticks: int64 = 0;
     for (let at: uint32 = 0; at < data.len(); at += stride) {
         const tag = word(data, at, width, little);
         if (tag === 0) {
-            if (!header || page === 0 || ticks === 0 || at + stride !== data.len()) {return null;}
+            if (!header || page === 0 || ticks === 0 || at + stride !== data.len()) {
+                return null;
+            }
             return new Scales(page, ticks);
         }
-        if (tag !== 4 && tag !== 6 && tag !== 17) {continue;}
+        if (tag !== 4 && tag !== 6 && tag !== 17) {
+            continue;
+        }
         const n = word(data, at + width, width, little);
-        if (n === 0 || n > 9223372036854775807) {return null;}
+        if (n === 0 || n > 9223372036854775807) {
+            return null;
+        }
         if (tag === 4) {
             const expected: uint64 = width === 8 ? 56 : 32;
-            if (header || n !== expected) {return null;}
+            if (header || n !== expected) {
+                return null;
+            }
             header = true;
         } else if (tag === 6) {
-            if (page !== 0) {return null;}
+            if (page !== 0) {
+                return null;
+            }
             page = int64(n);
         } else {
-            if (ticks !== 0) {return null;}
+            if (ticks !== 0) {
+                return null;
+            }
             ticks = int64(n);
         }
     }
@@ -56,16 +70,28 @@ export function auxiliary(data: Slice<uint8>): Scales {
     for (let width: uint32 = 4; width <= 8; width *= 2) {
         for (let order: uint32 = 0; order < 2; order += 1) {
             const found = layout(data, width, order === 0);
-            if (found === null) {continue;}
-            if (result !== null) {throw new Error("Ambiguous auxiliary vector");}
+            if (found === null) {
+                continue;
+            }
+            if (result !== null) {
+                throw new Error("Ambiguous auxiliary vector");
+            }
             result = move(found);
         }
     }
-    if (result === null) {throw new Error("Invalid auxiliary vector");}
+    if (result === null) {
+        throw new Error("Invalid auxiliary vector");
+    }
     return move(result);
 }
 
-function readScales(): Scales { return auxiliary(readBytes("/proc/self/auxv")); }
+function readScales(): Scales {
+    return auxiliary(readBytes("/proc/self/auxv"));
+}
 
-export function clockTicks(): int64 { return slot<Scales>(executor, readScales).value.ticks; }
-export function pageSize(): int64 { return slot<Scales>(executor, readScales).value.page; }
+export function clockTicks(): int64 {
+    return slot<Scales>(executor, readScales).value.ticks;
+}
+export function pageSize(): int64 {
+    return slot<Scales>(executor, readScales).value.page;
+}

@@ -8,10 +8,12 @@ export const modules = {
     "names/resolution/scopes.ts": "Bindings bindProject",
     "diagnostics/input.ts": "InputIssue",
     "diagnostics/admission.ts": "Problems",
-    "diagnostics/dimensions.ts": "Activity Budget budgetBytes budgetDiagnostics budgetModules budgetNodes budgetWork chargeFunction chargeModule",
+    "diagnostics/dimensions.ts":
+        "Activity Budget budgetBytes budgetDiagnostics budgetModules budgetNodes budgetWork chargeFunction chargeModule",
     "diagnostics/detail.ts": "DiagnosticCode",
     "diagnostics/codes.ts": "issueSYN03 issueBODY01 issueENTRY02 issueBIND01",
-    "index.ts": "createProject limitSource limitAnalysis limitEvaluation addModule nameModule addRoot addDriver mapModule describeModule declareItem declareType declareMember referTo passOn omitItem omittedInput omittedKind stateFact stateWrites stateCalls stateRequires stateThread stateText stateNumber stateTruth",
+    "index.ts":
+        "createProject limitSource limitAnalysis limitEvaluation addModule nameModule addRoot addDriver mapModule describeModule declareItem declareType declareMember referTo passOn omitItem omittedInput omittedKind stateFact stateWrites stateCalls stateRequires stateThread stateText stateNumber stateTruth",
     "public/check.ts": "Check",
     "diagnostics/location.ts": "Location SourceIndex",
     "source/items.ts": "Items",
@@ -33,8 +35,10 @@ export const modules = {
     "diagnostics/made.ts": "MadePlaces MadeTexts",
     "diagnostics/counter.ts": "Counter",
     "diagnostics/refusal.ts": "LimitIssue Usage",
-    "types/domains/operators.ts": "ArithmeticPolicy NumericConversion NumericOperation Fault faultConversionRange faultShiftRange faultZeroDivisor modeIEEE modeWrapping policy",
-    "syntax/tokens/operators.ts": "NumericOperator comparison opAdd opBitAnd opBitOr opBitXor opComplement opDivide opGreater opGreaterEqual opLess opLessEqual opMultiply opNegate opPower opRemainder opShiftLeft opShiftRight opShiftRightUnsigned opSubtract shift",
+    "types/domains/operators.ts":
+        "ArithmeticPolicy NumericConversion NumericOperation Fault faultConversionRange faultShiftRange faultZeroDivisor modeIEEE modeWrapping policy",
+    "syntax/tokens/operators.ts":
+        "NumericOperator comparison opAdd opBitAnd opBitOr opBitXor opComplement opDivide opGreater opGreaterEqual opLess opLessEqual opMultiply opNegate opPower opRemainder opShiftLeft opShiftRight opShiftRightUnsigned opSubtract shift",
     "base/order/order.ts": "OrderedPositions",
     "source/limits.ts": "AnalysisLimits EvaluationLimits ProjectLimits SourceLimits",
     "source/project.ts": "ModuleId ModuleKey SourcePaths UnitSource",
@@ -43,8 +47,10 @@ export const modules = {
     "source/position.ts": "LineLookup Position BeyondScan",
     "source/span.ts": "Span",
     "syntax/tokens/terminals.ts": "Terminal tokenName",
-    "types/domains/domains.ts": "Kind kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
-    "names/declarations/standard.ts": "TransferCapability NumericDomain domainFloat16 domainBFloat16 domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
+    "types/domains/domains.ts":
+        "Kind kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
+    "names/declarations/standard.ts":
+        "TransferCapability NumericDomain domainFloat16 domainBFloat16 domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
     "types/rows/type-names.ts": "typeName",
     "syntax/tokens/characters.ts": "identifierPart identifierStart",
     "platform/bits.ts": "NumericBits",
@@ -67,7 +73,8 @@ export const modules = {
     "source/catalog.ts": "Catalog Extents",
     "signatures/contracts/completed.ts": "Headers",
     "signatures/types/publication.ts": "Header AliasHeader CallableHeader ClassHeader FieldHeader ConstantHeader",
-    "signatures/inputs/inputs.ts": "HeaderState HeaderId Pending NeedHeader NeedConstant Finished Failed PrerequisiteAnswer ConstantAnswer",
+    "signatures/inputs/inputs.ts":
+        "HeaderState HeaderId Pending NeedHeader NeedConstant Finished Failed PrerequisiteAnswer ConstantAnswer",
     "types/domains/value.ts": "Scalar",
     "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField hasShape membersWithShape",
     "signatures/headers/headers.ts": "HeaderTasks resolveHeaders",

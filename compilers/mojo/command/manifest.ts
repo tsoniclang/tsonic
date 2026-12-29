@@ -5,7 +5,12 @@ import { MojoExport, MojoManifest, MojoType } from "../src/project/manifest";
 import { PackageIdentity } from "../reader/describe";
 
 // The reader gives the packages and the command supplies both versions.
-export function manifestText(manifest: MojoManifest, program: string, mojo: string, packages: Slice<PackageIdentity>): string {
+export function manifestText(
+    manifest: MojoManifest,
+    program: string,
+    mojo: string,
+    packages: Slice<PackageIdentity>,
+): string {
     let entries: string[] = [];
     for (let position: uint32 = 0; position < rowCount(manifest.exports); position += 1) {
         const row: borrow<MojoExport> = rowAt(manifest.exports, position);
@@ -24,7 +29,9 @@ export function manifestText(manifest: MojoManifest, program: string, mojo: stri
     }
     let sources: string[] = [];
     for (const row of packages) {
-        sources.add(`{ "name": ${quoted(row.name)}, "version": ${quoted(row.version)}, "content": ${quoted(row.content)} }`);
+        sources.add(
+            `{ "name": ${quoted(row.name)}, "version": ${quoted(row.version)}, "content": ${quoted(row.content)} }`,
+        );
     }
     const start = manifest.start ? quoted("start.mojo") : "null";
     return `{

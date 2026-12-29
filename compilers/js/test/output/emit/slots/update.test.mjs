@@ -28,10 +28,32 @@ test("the index and the beginning of the place are computed once and before the 
         export function change(xs: mut<int32[3]>, at: () => uint32, value: Next, find: Find): void {
             find(xs)[at()] += value();
         }`);
-    const numbers = [1, 2, 3], seen = [];
-    api.change([numbers], 0, () => { seen.push("index"); return 1; }, () => { seen.push("value"); return 10; },
-        (base, key, keys) => { seen.push("list"); keys[0] = key; return base; });
-    assert.deepEqual([numbers, seen], [[1, 12, 3], ["list", "index", "value"]]);
+    const numbers = [1, 2, 3],
+        seen = [];
+    api.change(
+        [numbers],
+        0,
+        () => {
+            seen.push("index");
+            return 1;
+        },
+        () => {
+            seen.push("value");
+            return 10;
+        },
+        (base, key, keys) => {
+            seen.push("list");
+            keys[0] = key;
+            return base;
+        },
+    );
+    assert.deepEqual(
+        [numbers, seen],
+        [
+            [1, 12, 3],
+            ["list", "index", "value"],
+        ],
+    );
 });
 
 test("a loan that a function returns has an address if the number is replaced through it", async () => {
@@ -64,13 +86,16 @@ test("a closure changes a captured variable in place, also from a closure inside
 });
 
 async function withFile(source) {
-    const { api, locate } = await run(`
+    const { api, locate } = await run(
+        `
         declare function done(): void;
         class File { @drop close(this: mut<File>): void { done(); } }
-        ${source}`, {
-        rules: { done: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [] } },
-        provided: "export let ends = 0; export function done() { ends += 1; }",
-    });
+        ${source}`,
+        {
+            rules: { done: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [] } },
+            provided: "export let ends = 0; export function done() { ends += 1; }",
+        },
+    );
     return { api, log: await import(locate("../provided.mjs")) };
 }
 
@@ -82,8 +107,13 @@ test("the place is known after a try that contains the loan", async () => {
         }`);
     const numbers = [1, 2, 3];
     const change = (at, value) => api.change([numbers], 0, at, value, {});
-    const fail = () => { throw new Error("no"); };
-    change(() => 2, () => 2);
+    const fail = () => {
+        throw new Error("no");
+    };
+    change(
+        () => 2,
+        () => 2,
+    );
     assert.deepEqual([numbers, log.ends], [[1, 2, 5], 1]);
     assert.throws(() => change(fail, () => 4), /no/);
     assert.throws(() => change(() => 1, fail), /no/);
@@ -145,7 +175,10 @@ test("nothing is written for a held place", async () => {
         }`);
     const one = { red: 1, blue: 2 };
     let count = 0;
-    assert.equal(api.change([one], 0, [4, 5, 6], () => count += 1), 6);
+    assert.equal(
+        api.change([one], 0, [4, 5, 6], () => (count += 1)),
+        6,
+    );
     assert.deepEqual(one, { red: 1, blue: 1 });
     assert.ok((text.match(/^ +(const|let) /gm) ?? []).length <= 2, text);
 });
@@ -162,7 +195,12 @@ test("a nullable projection of a tagged field reads its containing value once", 
     let reads = 0;
     const get = n => {
         const box = api.make(n);
-        return api.read({ get value() { reads += 1; return box.value; } });
+        return api.read({
+            get value() {
+                reads += 1;
+                return box.value;
+            },
+        });
     };
     assert.deepEqual([get(null), get(8), reads], [null, 8, 2]);
 });
@@ -193,8 +231,24 @@ test("a settled input and a computed value cross the same cleanup", async () => 
         }`);
     let calls = 0;
     const owner = () => ({});
-    assert.equal(api.sum(7, () => ++calls, owner()), 9);
+    assert.equal(
+        api.sum(7, () => ++calls, owner()),
+        9,
+    );
     assert.deepEqual([calls, log.ends], [2, 1]);
-    assert.throws(() => api.sum(8, () => { if (++calls === 4) {throw new Error("no");} return 1; }, owner()), /no/);
+    assert.throws(
+        () =>
+            api.sum(
+                8,
+                () => {
+                    if (++calls === 4) {
+                        throw new Error("no");
+                    }
+                    return 1;
+                },
+                owner(),
+            ),
+        /no/,
+    );
     assert.deepEqual([calls, log.ends], [4, 2]);
 });

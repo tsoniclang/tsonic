@@ -1,7 +1,11 @@
 import { Endpoint } from "../io";
 import {
-    bind as bindSocket, connect as connectSocket, datagramPeer as selectPeer,
-    name as socketName, receive as readPacket, send as writePacket
+    bind as bindSocket,
+    connect as connectSocket,
+    datagramPeer as selectPeer,
+    name as socketName,
+    receive as readPacket,
+    send as writePacket,
 } from "../network/socket";
 import { AddressData, PacketData, describe, restore, restorePeer } from "./values";
 export type { AddressData, PacketData } from "./values";
@@ -24,7 +28,9 @@ export function name(port: Endpoint, peer: boolean): AddressData {
 
 export function receive(port: Endpoint, data: mut<Slice<uint8>>): PacketData | null {
     const packet = readPacket(port, data);
-    if (packet === null) {return null;}
+    if (packet === null) {
+        return null;
+    }
     return { source: describe(packet.source), count: packet.count };
 }
 

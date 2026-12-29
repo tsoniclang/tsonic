@@ -11,8 +11,11 @@ function* functions(entries) {
             throw new Error("Invalid compiler export " + name);
         }
         seen.add(name);
-        if (result !== "Direct" || !Array.isArray(parameters) ||
-            parameters.some((p, i) => p !== "Direct" && !(i === 0 && p === "Location"))) {
+        if (
+            result !== "Direct" ||
+            !Array.isArray(parameters) ||
+            parameters.some((p, i) => p !== "Direct" && !(i === 0 && p === "Location"))
+        ) {
             throw new Error("Unexpected compiler entry convention " + name);
         }
         yield { module, name, location: parameters[0] === "Location" };
@@ -22,10 +25,13 @@ function* functions(entries) {
 export function compilerIndex(entries) {
     let text = "";
     for (const { module, name, location } of functions(entries)) {
-        if (name === "main") {continue;}
+        if (name === "main") {
+            continue;
+        }
         const from = `from "./compiler/${module}";\n`;
-        if (!location) {text += `export { ${name} } ${from}`;}
-        else {
+        if (!location) {
+            text += `export { ${name} } ${from}`;
+        } else {
             text += `import { ${name} as $${name} } ${from}`;
             text += `export function ${name}(builder, ...rest) { return $${name}(arguments, 0, ...rest); }\n`;
         }
@@ -39,8 +45,14 @@ export async function loadCompiler(directory) {
     for (const { module, name, location } of functions(manifest.exports)) {
         const unit = await import(pathToFileURL(join(directory, module)));
         const fn = unit[name];
-        if (typeof fn !== "function") {throw new Error("Invalid compiler export " + name);}
-        api[name] = location ? function (builder, ...rest) { return fn(arguments, 0, ...rest); } : fn;
+        if (typeof fn !== "function") {
+            throw new Error("Invalid compiler export " + name);
+        }
+        api[name] = location
+            ? function (builder, ...rest) {
+                  return fn(arguments, 0, ...rest);
+              }
+            : fn;
     }
     return api;
 }

@@ -24,12 +24,16 @@ export function placeIn(text: string, offset: uint32): Place {
             line += 1;
             column = 0;
         }
-        if (units >= offset) {return new Place(line, column);}
+        if (units >= offset) {
+            return new Place(line, column);
+        }
         const width = width16(code);
         units += width;
         column += width;
         last = code;
     }
-    if (last === 10 || last === 13 || last === 0x2028 || last === 0x2029) {return new Place(line + 1, 0);}
+    if (last === 10 || last === 13 || last === 0x2028 || last === 0x2029) {
+        return new Place(line + 1, 0);
+    }
     return new Place(line, column);
 }

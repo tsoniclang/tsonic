@@ -7,7 +7,9 @@ import type { Writer } from "./writer.js";
 
 export function jump(out: mut<Writer>, row: Jump): void {
     out.text(row.target);
-    if (row.target !== "break" && row.target !== "continue") {out.text(decimal(row.label));}
+    if (row.target !== "break" && row.target !== "continue") {
+        out.text(decimal(row.label));
+    }
 }
 
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
@@ -43,5 +45,9 @@ export function openConsumer(out: mut<Writer>, row: Repeat): void {
 export function closeConsumer(out: mut<Writer>, unit: boolean): void {
     out.text(" }");
     out.line();
-    out.text(unit ? "core::ops::ControlFlow::Break(())" : "core::ops::ControlFlow::Break((0u32, None::<tsonic_runtime::Failure>))");
+    out.text(
+        unit
+            ? "core::ops::ControlFlow::Break(())"
+            : "core::ops::ControlFlow::Break((0u32, None::<tsonic_runtime::Failure>))",
+    );
 }

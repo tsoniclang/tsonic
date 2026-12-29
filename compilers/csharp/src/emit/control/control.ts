@@ -14,8 +14,12 @@ import { predicate } from "../slots/placement.js";
 import type { Plan } from "../slots/plan.js";
 
 export function known(value: Expression): boolean | null {
-    if (is<Literal>(value) && value.type.keyword === "bool") {return value.bits.word3 !== 0;}
-    if (is<ArmTest>(value) && value.tags.count === 0) {return false;}
+    if (is<Literal>(value) && value.type.keyword === "bool") {
+        return value.bits.word3 !== 0;
+    }
+    if (is<ArmTest>(value) && value.tags.count === 0) {
+        return false;
+    }
     return null;
 }
 
@@ -32,16 +36,24 @@ class Header {
 // operation still has its own statement retain the entire original scope.
 export function condition(plan: Plan, id: OperationId): Header | null {
     const header = guard(plan.code, plan.nesting, id);
-    if (header === null) {return null;}
+    if (header === null) {
+        return null;
+    }
     const scope = plan.code.body.row(header.scope).operation;
     const choice = plan.code.body.row(header.choice).operation;
-    if (!is<Scope>(scope) || !is<Choose>(choice)) {return null;}
+    if (!is<Scope>(scope) || !is<Choose>(choice)) {
+        return null;
+    }
     for (let i: uint32 = 0; i + 1 < scope.body.count; i += 1) {
         const op = plan.code.body.operation(scope.body, i);
-        if (!plan.placement.inside.has(op.position) && !plan.nesting.spares(op)) {return null;}
+        if (!plan.placement.inside.has(op.position) && !plan.nesting.spares(op)) {
+            return null;
+        }
     }
     const test = predicate(plan, header.choice, choice);
-    if (test === null || known(test) !== null) {return null;}
+    if (test === null || known(test) !== null) {
+        return null;
+    }
     return new Header(is<LoopStep>(header.phase), move(test));
 }
 
@@ -49,23 +61,35 @@ export function condition(plan: Plan, id: OperationId): Header | null {
 // discriminant to read. Keep both in their ordinary checked branches.
 export function cases(plan: Plan, id: OperationId): Chain | null {
     const first = plan.placement.tests.get(id.position);
-    if (first === null) {return null;}
+    if (first === null) {
+        return null;
+    }
     const choices = chain(plan.program, plan.code, plan.nesting, id);
-    if (choices === null || !choices.at(0).test.same(first)) {return null;}
+    if (choices === null || !choices.at(0).test.same(first)) {
+        return null;
+    }
     for (let i: uint32 = 0; i < choices.count(); i += 1) {
         const item = choices.at(i);
         const key = item.key;
         if (is<Id<TypeRow>>(key)) {
-            if (!tagged(plan.program, plan.code.body.place(item.value).type)) {return null;}
-        } else if (!is<ScalarConstant>(plan.program.value(key))) {return null;}
+            if (!tagged(plan.program, plan.code.body.place(item.value).type)) {
+                return null;
+            }
+        } else if (!is<ScalarConstant>(plan.program.value(key))) {
+            return null;
+        }
     }
     return move(choices);
 }
 
 export function caseValue(plan: Plan, item: Branch): Literal {
     const key = item.key;
-    if (is<Id<TypeRow>>(key)) {return localLiteral(new Type("uint"), 0, armTag(plan.program, key));}
+    if (is<Id<TypeRow>>(key)) {
+        return localLiteral(new Type("uint"), 0, armTag(plan.program, key));
+    }
     const value = constantOperand(plan.shapes, key);
-    if (!is<Literal>(value)) {throw new Error("Expected scalar switch key");}
+    if (!is<Literal>(value)) {
+        throw new Error("Expected scalar switch key");
+    }
     return value;
 }

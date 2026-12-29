@@ -9,11 +9,59 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { Calculation as Arithmetic } from "../../types/domains/arithmetic.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
-import { orderOf, type NumericOperation, platformPower, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
+import {
+    orderOf,
+    type NumericOperation,
+    platformPower,
+    relationEqual,
+    relationNotEqual,
+} from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
-import { MadeBody, ModuleRead, Required, type IdentityRead, StaticRead, type Awaiting, type Building, type Joining, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
-    Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, ListSource, ListValue, RecordSource, RecordValue, Element, Present, Read, ShortCircuit, type Shown, type Undecided,
-    OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
+import {
+    MadeBody,
+    ModuleRead,
+    Required,
+    type IdentityRead,
+    StaticRead,
+    type Awaiting,
+    type Building,
+    type Joining,
+    type Projection,
+    QuotedRead,
+    type ResourceCall,
+    type View,
+    Tested,
+    type DefaultObject,
+    Transfer,
+    ArrowValue,
+    FunctionReference,
+    type KnownBody,
+    type ValueCall,
+    Calculation,
+    Choice,
+    Comparison,
+    Conversion,
+    DirectCall,
+    type ErrorValue,
+    type ExpressionId,
+    Faulty,
+    type Meaning,
+    Negation,
+    ArrayValue,
+    ListSource,
+    ListValue,
+    RecordSource,
+    RecordValue,
+    Element,
+    Present,
+    Read,
+    ShortCircuit,
+    type Shown,
+    type Undecided,
+    OpenCalculation,
+    type TypedExpression,
+    UnaryCalculation,
+} from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
 
 export type Value = Scalar | string | null;
@@ -40,15 +88,46 @@ function compared(test: Comparison, left: Scalar | string, right: Scalar | strin
 
 // A failed calculation supplies no proof. Its runtime operation still executes in source order.
 function calculate(operation: NumericOperation, left: Scalar, right: Scalar | null): Scalar | null {
-    if (platformPower(operation.operator, operation.domain)) {return null;}
+    if (platformPower(operation.operator, operation.domain)) {
+        return null;
+    }
     let arithmetic = new Arithmetic();
     const second = right === null ? null : right.bits;
     const result = arithmetic.calculate(operation.operator, operation.domain, left.bits, second);
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: OpenNumber | OpenCalculation | IdentityRead | StaticRead | QuotedRead | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | Element | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | ResourceCall | Joining | Awaiting | DefaultObject
-    | ErrorValue | Shown | Undecided | Faulty): null { return null; }
+function unknown(
+    _operation:
+        | OpenNumber
+        | OpenCalculation
+        | IdentityRead
+        | StaticRead
+        | QuotedRead
+        | ArrayValue
+        | ListValue
+        | ListSource
+        | RecordValue
+        | RecordSource
+        | Element
+        | DirectCall
+        | ArrowValue
+        | FunctionReference
+        | ValueCall
+        | Building
+        | Projection
+        | View
+        | ResourceCall
+        | Joining
+        | Awaiting
+        | DefaultObject
+        | ErrorValue
+        | Shown
+        | Undecided
+        | Faulty,
+): null {
+    return null;
+}
 
 // What decides a value: running code, the source alone, or also the answer of a request.
 const varying: uint32 = 0;
@@ -56,7 +135,9 @@ const fixed: uint32 = 1;
 const awaited: uint32 = 2;
 
 function joined(left: uint32, right: uint32): uint32 {
-    if (left === varying || right === varying) {return varying;}
+    if (left === varying || right === varying) {
+        return varying;
+    }
     return left > right ? left : right;
 }
 
@@ -89,7 +170,9 @@ export class Known {
         this.outside = createList<KnownOutside>();
     }
 
-    mark(): uint32 { return this.locals.mark(); }
+    mark(): uint32 {
+        return this.locals.mark();
+    }
 
     rewind(this: mut<Known>, expressions: uint32, mark: uint32): void {
         while (this.values.count() > expressions) {
@@ -99,7 +182,9 @@ export class Known {
         this.locals.undo(mark);
     }
 
-    initializer(local: LocalId): ExpressionId | null { return this.locals.get(local); }
+    initializer(local: LocalId): ExpressionId | null {
+        return this.locals.get(local);
+    }
 
     bind(this: mut<Known>, local: LocalId, value: ExpressionId): void {
         this.locals.set(local, value);
@@ -117,7 +202,9 @@ export class Known {
 
     local(rows: Arena<TypedExpression>, local: LocalId): Value {
         const initializer = this.locals.get(local);
-        if (initializer !== null) {return this.value(rows, initializer);}
+        if (initializer !== null) {
+            return this.value(rows, initializer);
+        }
         const outer = this.around(local);
         return outer === null ? null : outer.value;
     }
@@ -129,18 +216,24 @@ export class Known {
             const form = rows.at(id).meaning;
             if (is<Read>(form)) {
                 const earlier = this.locals.get(form.local);
-                if (earlier === null) {return id;}
+                if (earlier === null) {
+                    return id;
+                }
                 id = earlier;
             } else if (is<ShortCircuit>(form) && !this.settled(id)) {
                 id = this.settled(form.left) ? form.right : form.left;
-            } else {return id;}
+            } else {
+                return id;
+            }
         }
         return null;
     }
 
     localBody(rows: Arena<TypedExpression>, local: LocalId): KnownBody | null {
         const initializer = this.locals.get(local);
-        if (initializer !== null) {return this.body(rows, initializer);}
+        if (initializer !== null) {
+            return this.body(rows, initializer);
+        }
         const outer = this.around(local);
         return outer === null ? null : outer.body;
     }
@@ -151,25 +244,38 @@ export class Known {
         while (true) {
             const row = rows.at(current);
             const meaning = row.meaning;
-            if (is<ArrowValue>(meaning)) {return meaning.arrow;}
-            if (is<Required>(meaning)) {return meaning.made ? new MadeBody(row.node) : null;}
-            if (is<FunctionReference>(meaning)) {return meaning.target;}
-            if (is<Transfer>(meaning)) {current = meaning.operand;}
-            else if (is<Read>(meaning)) {
+            if (is<ArrowValue>(meaning)) {
+                return meaning.arrow;
+            }
+            if (is<Required>(meaning)) {
+                return meaning.made ? new MadeBody(row.node) : null;
+            }
+            if (is<FunctionReference>(meaning)) {
+                return meaning.target;
+            }
+            if (is<Transfer>(meaning)) {
+                current = meaning.operand;
+            } else if (is<Read>(meaning)) {
                 const initializer = this.locals.get(meaning.local);
                 if (initializer === null) {
                     const outer = this.around(meaning.local);
                     return outer === null ? null : outer.body;
                 }
                 current = initializer;
-            } else {return null;}
+            } else {
+                return null;
+            }
         }
     }
 
     value(rows: Arena<TypedExpression>, id: ExpressionId): Value {
         const meaning = rows.at(id).meaning;
-        if (is<Scalar>(meaning)) {return meaning;}
-        if (is<string>(meaning)) {return meaning;}
+        if (is<Scalar>(meaning)) {
+            return meaning;
+        }
+        if (is<string>(meaning)) {
+            return meaning;
+        }
         return this.values.at(id);
     }
 
@@ -184,26 +290,54 @@ export class Known {
 
     standing(locals: Locals, local: LocalId): uint32 {
         const initializer = this.locals.get(local);
-        if (initializer !== null) {return locals.at(local).content.owned() ? this.standings.at(initializer) : varying;}
+        if (initializer !== null) {
+            return locals.at(local).content.owned() ? this.standings.at(initializer) : varying;
+        }
         const outer = this.around(local);
         return outer === null ? varying : outer.standing;
     }
 
     // It follows all operands. A fault matters only if the selected path reaches it.
     private measure(locals: Locals, meaning: Meaning): uint32 {
-        if (is<Scalar>(meaning) || is<string>(meaning) || is<StaticRead>(meaning) || is<OpenNumber>(meaning)) {return fixed;}
-        if (is<ModuleRead | Required>(meaning)) {return awaited;}
-        if (is<Read>(meaning)) {return this.standing(locals, meaning.local);}
-        if (is<Present>(meaning)) {return this.standings.at(meaning.source);}
-        if (is<Tested>(meaning)) {return this.standings.at(meaning.subject);}
-        if (is<Negation>(meaning)) {return this.standings.at(meaning.operand);}
-        if (is<Transfer>(meaning)) {return meaning.moving ? varying : this.standings.at(meaning.operand);}
-        if (is<UnaryCalculation>(meaning)) {return this.standings.at(meaning.operand);}
-        if (is<Conversion>(meaning)) {return this.standings.at(meaning.operand);}
-        if (is<Choice>(meaning)) {return joined(this.standings.at(meaning.test), this.both(meaning.yes, meaning.no));}
-        if (is<Comparison>(meaning)) {return this.both(meaning.left, meaning.right);}
-        if (is<Calculation>(meaning)) {return this.both(meaning.left, meaning.right);}
-        if (is<ShortCircuit>(meaning)) {return this.both(meaning.left, meaning.right);}
+        if (is<Scalar>(meaning) || is<string>(meaning) || is<StaticRead>(meaning) || is<OpenNumber>(meaning)) {
+            return fixed;
+        }
+        if (is<ModuleRead | Required>(meaning)) {
+            return awaited;
+        }
+        if (is<Read>(meaning)) {
+            return this.standing(locals, meaning.local);
+        }
+        if (is<Present>(meaning)) {
+            return this.standings.at(meaning.source);
+        }
+        if (is<Tested>(meaning)) {
+            return this.standings.at(meaning.subject);
+        }
+        if (is<Negation>(meaning)) {
+            return this.standings.at(meaning.operand);
+        }
+        if (is<Transfer>(meaning)) {
+            return meaning.moving ? varying : this.standings.at(meaning.operand);
+        }
+        if (is<UnaryCalculation>(meaning)) {
+            return this.standings.at(meaning.operand);
+        }
+        if (is<Conversion>(meaning)) {
+            return this.standings.at(meaning.operand);
+        }
+        if (is<Choice>(meaning)) {
+            return joined(this.standings.at(meaning.test), this.both(meaning.yes, meaning.no));
+        }
+        if (is<Comparison>(meaning)) {
+            return this.both(meaning.left, meaning.right);
+        }
+        if (is<Calculation>(meaning)) {
+            return this.both(meaning.left, meaning.right);
+        }
+        if (is<ShortCircuit>(meaning)) {
+            return this.both(meaning.left, meaning.right);
+        }
         if (is<OpenCalculation>(meaning)) {
             return meaning.right === null ? this.standings.at(meaning.left) : this.both(meaning.left, meaning.right);
         }
@@ -215,7 +349,9 @@ export class Known {
     }
 
     // Whether running code has no part in the value.
-    settled(id: ExpressionId): boolean { return this.standings.at(id) !== varying; }
+    settled(id: ExpressionId): boolean {
+        return this.standings.at(id) !== varying;
+    }
 
     // Whether only the answer of a request is missing.
     open(rows: Arena<TypedExpression>, id: ExpressionId): boolean {
@@ -223,7 +359,9 @@ export class Known {
     }
 
     // The answer of an earlier request.
-    learn(this: mut<Known>, id: ExpressionId, value: Scalar): void { this.values.exchange(id, value); }
+    learn(this: mut<Known>, id: ExpressionId, value: Scalar): void {
+        this.values.exchange(id, value);
+    }
 
     bits(rows: Arena<TypedExpression>, id: ExpressionId): NumericBits | null {
         const value = this.value(rows, id);
@@ -238,9 +376,13 @@ export class Known {
     // Read a previously selected request through immutable aliases without replaying its computation.
     deferred(rows: Arena<TypedExpression>, id: ExpressionId): ExpressionId | null {
         const read = rows.at(id).meaning;
-        if (!is<Read>(read) || !this.settled(id)) {return null;}
+        if (!is<Read>(read) || !this.settled(id)) {
+            return null;
+        }
         const source = this.reason(rows, read.local);
-        if (source === null) {return null;}
+        if (source === null) {
+            return null;
+        }
         return is<ModuleRead | Required>(rows.at(source).meaning) ? source : null;
     }
 
@@ -253,13 +395,25 @@ export class Known {
     }
 
     private derive(rows: Arena<TypedExpression>, meaning: Meaning): Value {
-        if (is<Scalar>(meaning) || is<string>(meaning)) {return null;}
-        if (is<ModuleRead>(meaning)) {return meaning.value;}
-        if (is<Required>(meaning)) {return this.value(rows, meaning.operand);}
-        if (is<Read>(meaning)) {return this.local(rows, meaning.local);}
-        if (is<Present>(meaning)) {return this.value(rows, meaning.source);}
+        if (is<Scalar>(meaning) || is<string>(meaning)) {
+            return null;
+        }
+        if (is<ModuleRead>(meaning)) {
+            return meaning.value;
+        }
+        if (is<Required>(meaning)) {
+            return this.value(rows, meaning.operand);
+        }
+        if (is<Read>(meaning)) {
+            return this.local(rows, meaning.local);
+        }
+        if (is<Present>(meaning)) {
+            return this.value(rows, meaning.source);
+        }
         if (is<Tested>(meaning)) {
-            if (meaning.known !== null) {return truth(meaning.known);}
+            if (meaning.known !== null) {
+                return truth(meaning.known);
+            }
             const value = meaning.question.retain ? this.value(rows, meaning.subject) : null;
             return value === null ? null : truth(is<string>(value) || !value.kind.same(kindAbsence));
         }
@@ -267,7 +421,9 @@ export class Known {
             const value = this.test(rows, meaning.operand);
             return value === null ? null : truth(!value);
         }
-        if (is<Transfer>(meaning)) {return meaning.moving ? null : this.value(rows, meaning.operand);}
+        if (is<Transfer>(meaning)) {
+            return meaning.moving ? null : this.value(rows, meaning.operand);
+        }
         if (is<Choice>(meaning)) {
             const value = this.test(rows, meaning.test);
             return value === null ? null : this.value(rows, value ? meaning.yes : meaning.no);
@@ -277,7 +433,9 @@ export class Known {
             if (value === null) {
                 // A missing constant can be a fault on the left. Only a runtime
                 // flag can use the weaker control-flow fact in `flag || true`.
-                if (this.settled(meaning.left)) {return null;}
+                if (this.settled(meaning.left)) {
+                    return null;
+                }
                 const other = this.test(rows, meaning.right);
                 return other !== null && other === meaning.decisive ? truth(other) : null;
             }
@@ -286,13 +444,17 @@ export class Known {
         if (is<Comparison>(meaning)) {
             const left = this.value(rows, meaning.left);
             const right = this.value(rows, meaning.right);
-            if (left === null || right === null) {return null;}
+            if (left === null || right === null) {
+                return null;
+            }
             return compared(meaning, left, right);
         }
         if (is<Calculation>(meaning)) {
             const left = this.value(rows, meaning.left);
             const right = this.value(rows, meaning.right);
-            if (!is<Scalar>(left) || !is<Scalar>(right)) {return null;}
+            if (!is<Scalar>(left) || !is<Scalar>(right)) {
+                return null;
+            }
             return calculate(meaning.operation, left, right);
         }
         if (is<UnaryCalculation>(meaning)) {
@@ -301,7 +463,9 @@ export class Known {
         }
         if (is<Conversion>(meaning)) {
             const operand = this.value(rows, meaning.operand);
-            if (!is<Scalar>(operand)) {return null;}
+            if (!is<Scalar>(operand)) {
+                return null;
+            }
             let arithmetic = new Arithmetic();
             const operation = meaning.operation;
             const bits = arithmetic.convert(operand.bits, operation.from, operation.to);

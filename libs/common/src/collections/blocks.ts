@@ -10,7 +10,9 @@ export function keyed(text: string, key: uint64): uint32 {
     while (offset < length) {
         state.mix(unitWord(text, offset));
         // The final step may end exactly at the uint32 limit.
-        if (length - offset <= stride) {break;}
+        if (length - offset <= stride) {
+            break;
+        }
         offset += stride;
     }
     state.mix(length);

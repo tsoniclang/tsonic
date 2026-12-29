@@ -4,8 +4,9 @@ import { test } from "node:test";
 
 const count = 300;
 const members = [...Array(count).keys()];
-const header = members.map(k => `class C${k} { n: int32; constructor() { this.n = ${k}; } }`).join("\n")
-    + `\ntype U = ${members.map(k => "C" + k).join(" | ")};\n`;
+const header =
+    members.map(k => `class C${k} { n: int32; constructor() { this.n = ${k}; } }`).join("\n") +
+    `\ntype U = ${members.map(k => "C" + k).join(" | ")};\n`;
 const cases = (of, body) => of.map(k => `case is<C${k}>: ${body}`).join(" ");
 
 // A nesting of 24 is enough for the program without the cases, and not for one level for each case.
@@ -22,7 +23,11 @@ function result(source) {
 
 function check(source) {
     const { diagnostics, program, limit } = result(header + source);
-    return { accepted: program !== null && program !== undefined, limit: limit?.dimension, codes: diagnostics?.map(row => row.code) ?? [] };
+    return {
+        accepted: program !== null && program !== undefined,
+        limit: limit?.dimension,
+        codes: diagnostics?.map(row => row.code) ?? [],
+    };
 }
 
 const accepted = { accepted: true, limit: undefined, codes: [] };
@@ -35,8 +40,14 @@ test("a switch over a union with 300 members counts one level", () => {
 });
 
 test("300 cases can have one body", () => {
-    const labels = members.slice(1).map(k => `case is<C${k}>:`).join(" ");
-    assert.deepEqual(check(`export function run(x: U): int32 { switch (x) { ${labels} return 1; case is<C0>: return 0; } }`), accepted);
+    const labels = members
+        .slice(1)
+        .map(k => `case is<C${k}>:`)
+        .join(" ");
+    assert.deepEqual(
+        check(`export function run(x: U): int32 { switch (x) { ${labels} return 1; case is<C0>: return 0; } }`),
+        accepted,
+    );
 });
 
 test("300 cases in a constructor and in an arrow", () => {
@@ -48,10 +59,21 @@ test("300 cases in a constructor and in an arrow", () => {
 });
 
 test("a member without a case is named by the text of its type", () => {
-    const records = "export function run(x: { x: int32 } | { y: int32 } | string): int32 { switch (x) { case is<string>: return 1; } }";
-    assert.deepEqual(result(records).diagnostics.map(row => `${row.code} ${row.spelling}`).sort(), ["SWITCH01 { x: int32 }", "SWITCH01 { y: int32 }"]);
+    const records =
+        "export function run(x: { x: int32 } | { y: int32 } | string): int32 { switch (x) { case is<string>: return 1; } }";
+    assert.deepEqual(
+        result(records)
+            .diagnostics.map(row => `${row.code} ${row.spelling}`)
+            .sort(),
+        ["SWITCH01 { x: int32 }", "SWITCH01 { y: int32 }"],
+    );
     const open = `import type { Copy } from "lang:capabilities";
     class Box<T extends Copy> { v: T; constructor(v: T) { this.v = v; } }
         export function run<T extends Copy>(x: Box<T> | { a: T } | T[]): int32 { switch (x) { case is<T[]>: return 1; } }`;
-    assert.deepEqual(result(open).diagnostics.map(row => row.spelling).sort(), ["Box<T>", "{ a: T }"]);
+    assert.deepEqual(
+        result(open)
+            .diagnostics.map(row => row.spelling)
+            .sort(),
+        ["Box<T>", "{ a: T }"],
+    );
 });

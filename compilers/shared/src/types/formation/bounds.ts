@@ -1,7 +1,13 @@
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
-import { implicitlyCopyable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
+import {
+    implicitlyCopyable,
+    sendable,
+    shareable,
+    type ThreadCapability,
+    type TransferCapability,
+} from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
 import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
@@ -15,11 +21,19 @@ const openEntry: uint32 = 0xffff_ffff;
 export class ThreadPromise {
     private readonly conditions: PairIndex;
 
-    constructor(conditions: owned<PairIndex>) { this.conditions = move(conditions); }
+    constructor(conditions: owned<PairIndex>) {
+        this.conditions = move(conditions);
+    }
 
-    count(): uint32 { return this.conditions.count(); }
-    parameter(index: uint32): uint32 { return this.conditions.leftAt(index); }
-    capability(index: uint32): ThreadCapability { return this.conditions.rightAt(index) === 1 ? sendable : shareable; }
+    count(): uint32 {
+        return this.conditions.count();
+    }
+    parameter(index: uint32): uint32 {
+        return this.conditions.leftAt(index);
+    }
+    capability(index: uint32): ThreadCapability {
+        return this.conditions.rightAt(index) === 1 ? sendable : shareable;
+    }
 }
 
 export class TypeBounds {
@@ -74,7 +88,9 @@ export class TypeBounds {
     }
 
     declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {
-        if (this.storageSlots.insert(owner.position, slot, rowCount(this.storageFacts)) !== null) {return false;}
+        if (this.storageSlots.insert(owner.position, slot, rowCount(this.storageFacts)) !== null) {
+            return false;
+        }
         appendRow(this.storageFacts, storage);
         return true;
     }
@@ -91,12 +107,18 @@ export class TypeBounds {
     }
 
     // A static or constructor parameter prevents use as a constructor of ordinary types.
-    declareNonType(this: mut<TypeBounds>, owner: DeclarationId): void { this.nonTypes.insert(owner.position, 0, 0); }
+    declareNonType(this: mut<TypeBounds>, owner: DeclarationId): void {
+        this.nonTypes.insert(owner.position, 0, 0);
+    }
 
-    takesTypes(owner: DeclarationId): boolean { return this.nonTypes.lookup(owner.position, 0) === null; }
+    takesTypes(owner: DeclarationId): boolean {
+        return this.nonTypes.lookup(owner.position, 0) === null;
+    }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
-        if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) {throw new Error("Invalid kind binder");}
+        if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) {
+            throw new Error("Invalid kind binder");
+        }
     }
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
@@ -104,10 +126,14 @@ export class TypeBounds {
     }
 
     declareEntries(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, first: uint32): void {
-        if (this.entries.insert(owner.position, position, first) !== null) {throw new Error("Duplicate entries");}
+        if (this.entries.insert(owner.position, position, first) !== null) {
+            throw new Error("Duplicate entries");
+        }
     }
 
-    hasEntries(owner: DeclarationId, position: uint32): boolean { return this.entries.lookup(owner.position, position) !== null; }
+    hasEntries(owner: DeclarationId, position: uint32): boolean {
+        return this.entries.lookup(owner.position, position) !== null;
+    }
 
     // The position of the hidden parameter that stands for an argument of the type constructor.
     entry(owner: DeclarationId, position: uint32, argument: uint32): uint32 {
@@ -116,7 +142,9 @@ export class TypeBounds {
     }
 
     declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
-        if (this.staticDomains.insert(owner.position, position, domain.position) !== null) {throw new Error("Duplicate static binder");}
+        if (this.staticDomains.insert(owner.position, position, domain.position) !== null) {
+            throw new Error("Duplicate static binder");
+        }
     }
 
     binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
@@ -131,17 +159,26 @@ export class TypeBounds {
 
     plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
         const set = slot === null ? null : this.numbers(owner, slot);
-        if (set !== null) {return set.numeric();}
+        if (set !== null) {
+            return set.numeric();
+        }
         return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
     }
 
     // A type parameter or its application, if a value of any type can be there.
     arbitrary(type: TypeRow): boolean {
-        if (!type.kind().open()) {return false;}
+        if (!type.kind().open()) {
+            return false;
+        }
         const shape = type.shape;
-        if (!is<Variable>(shape) || shape.asked) {return true;}
+        if (!is<Variable>(shape) || shape.asked) {
+            return true;
+        }
         // A finite scalar set cannot contain a loan, even when it includes non-Plain text.
-        return this.numbers(shape.declaration, shape.position) === null && !this.plainBound(shape.declaration, shape.position);
+        return (
+            this.numbers(shape.declaration, shape.position) === null &&
+            !this.plainBound(shape.declaration, shape.position)
+        );
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
@@ -149,7 +186,12 @@ export class TypeBounds {
         return claim === null ? null : rowAt(this.claims, claim);
     }
 
-    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
+    declareTransfer(
+        this: mut<TypeBounds>,
+        owner: DeclarationId,
+        slot: uint32 | null,
+        capability: TransferCapability,
+    ): void {
         const key: uint32 = slot === null ? 0 : slot + 1;
         if (this.copyRights.insert(owner.position, key, rowCount(this.claims)) !== null) {
             throw new Error("Duplicate transfer bound");
@@ -158,7 +200,9 @@ export class TypeBounds {
     }
 
     declareShape(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, record: TypeId): void {
-        if (this.shapes.insert(owner.position, slot, record.position) !== null) {throw new Error("Duplicate shape");}
+        if (this.shapes.insert(owner.position, slot, record.position) !== null) {
+            throw new Error("Duplicate shape");
+        }
     }
 
     shape(owner: DeclarationId, slot: uint32): TypeId | null {
@@ -167,7 +211,9 @@ export class TypeBounds {
     }
 
     declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: ScalarSet): void {
-        if (this.sets.insert(owner.position, slot, set.bits) !== null) {throw new Error("Duplicate scalar bound");}
+        if (this.sets.insert(owner.position, slot, set.bits) !== null) {
+            throw new Error("Duplicate scalar bound");
+        }
     }
 
     numbers(owner: DeclarationId, slot: uint32): ScalarSet | null {
@@ -176,11 +222,17 @@ export class TypeBounds {
     }
 
     // A default is written. Its type comes later, and never if it has a finding.
-    expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.defaulted.insert(owner.position, slot, 0); }
-    hasDefault(owner: DeclarationId, slot: uint32): boolean { return this.defaulted.lookup(owner.position, slot) !== null; }
+    expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void {
+        this.defaulted.insert(owner.position, slot, 0);
+    }
+    hasDefault(owner: DeclarationId, slot: uint32): boolean {
+        return this.defaulted.lookup(owner.position, slot) !== null;
+    }
 
     declareDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, type: TypeId): void {
-        if (this.defaults.insert(owner.position, slot, type.position) !== null) {throw new Error("Duplicate default");}
+        if (this.defaults.insert(owner.position, slot, type.position) !== null) {
+            throw new Error("Duplicate default");
+        }
     }
 
     defaultType(owner: DeclarationId, slot: uint32): TypeId | null {
@@ -188,21 +240,36 @@ export class TypeBounds {
         return index === null ? null : new Id<TypeRow>(index);
     }
 
-    excludeSuspension(this: mut<TypeBounds>, owner: DeclarationId): void { this.exclusions.insert(owner.position, 0, 0); }
+    excludeSuspension(this: mut<TypeBounds>, owner: DeclarationId): void {
+        this.exclusions.insert(owner.position, 0, 0);
+    }
 
-    excludesSuspension(owner: DeclarationId): boolean { return this.exclusions.lookup(owner.position, 0) !== null; }
+    excludesSuspension(owner: DeclarationId): boolean {
+        return this.exclusions.lookup(owner.position, 0) !== null;
+    }
 
-    declareNonNull(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.nonNull.insert(owner.position, slot, 0); }
+    declareNonNull(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void {
+        this.nonNull.insert(owner.position, slot, 0);
+    }
 
     nonNullBound(owner: DeclarationId, slot: uint32): boolean {
         return this.numbers(owner, slot) !== null || this.nonNull.lookup(owner.position, slot) !== null;
     }
 
-    confine(this: mut<TypeBounds>, owner: DeclarationId): void { this.confined.insert(owner.position, 0, 0); }
+    confine(this: mut<TypeBounds>, owner: DeclarationId): void {
+        this.confined.insert(owner.position, 0, 0);
+    }
 
-    threadBoundClass(owner: DeclarationId): boolean { return this.confined.lookup(owner.position, 0) !== null; }
+    threadBoundClass(owner: DeclarationId): boolean {
+        return this.confined.lookup(owner.position, 0) !== null;
+    }
 
-    trust(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability, conditions: owned<PairIndex>): void {
+    trust(
+        this: mut<TypeBounds>,
+        owner: DeclarationId,
+        capability: ThreadCapability,
+        conditions: owned<PairIndex>,
+    ): void {
         if (this.trusted.insert(owner.position, capability.send ? 1 : 0, rowCount(this.promises)) !== null) {
             throw new Error("Duplicate thread promise");
         }
@@ -210,18 +277,26 @@ export class TypeBounds {
     }
 
     promise(owner: DeclarationId | null, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
-        if (owner === null) {return this.absent;}
+        if (owner === null) {
+            return this.absent;
+        }
         const index = this.trusted.lookup(owner.position, capability.send ? 1 : 0);
-        if (index === null) {return this.absent;}
+        if (index === null) {
+            return this.absent;
+        }
         return rowAt(this.promises, index);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
         if (requirement.send) {
-            if (this.sends === null) {this.sends = new PairIndex();}
+            if (this.sends === null) {
+                this.sends = new PairIndex();
+            }
             this.sends.insert(owner.position, slot, 0);
         } else {
-            if (this.shares === null) {this.shares = new PairIndex();}
+            if (this.shares === null) {
+                this.shares = new PairIndex();
+            }
             this.shares.insert(owner.position, slot, 0);
         }
     }
@@ -232,7 +307,9 @@ export class TypeBounds {
     }
 
     declaredThreadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (requirement.send) {return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;}
+        if (requirement.send) {
+            return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
+        }
         return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
     }
 
@@ -244,5 +321,7 @@ export class TypeBounds {
         return this.numbers(owner, slot) !== null ? implicitlyCopyable : this.transfer(owner, slot + 1);
     }
 
-    nominal(owner: DeclarationId): TransferCapability | null { return this.transfer(owner, 0); }
+    nominal(owner: DeclarationId): TransferCapability | null {
+        return this.transfer(owner, 0);
+    }
 }

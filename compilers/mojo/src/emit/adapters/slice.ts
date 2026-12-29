@@ -38,9 +38,17 @@ export function devicePart(frame: mut<Frame>, source: Source, id: OperationId, o
 }
 
 // The same check on [at, count) makes *both* halves empty on failure.
-export function deviceSplit(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Split): void {
+export function deviceSplit(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    id: OperationId,
+    operation: Split,
+): void {
     const slot = operation.source;
-    if (is<Id<Constant>>(slot)) {throw new Error("A constant is not taken apart");}
+    if (is<Id<Constant>>(slot)) {
+        throw new Error("A constant is not taken apart");
+    }
     const type = source.slot(slot).type;
     const value = taken(frame, source, slot);
     const at = operand(frame, source, operation.at);

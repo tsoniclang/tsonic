@@ -36,52 +36,100 @@ export class Constants {
     }
 
     // The texts of one round of `code`, each null after a finding. Null if none of them can run.
-    texts(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reached: Reached,
-        reports: mut<Reports>): List<ComputedText | null> | null {
+    texts(
+        this: mut<Constants>,
+        bindings: Bindings,
+        headers: mut<Headers>,
+        bodies: mut<Bodies>,
+        reached: Reached,
+        reports: mut<Reports>,
+    ): List<ComputedText | null> | null {
         let demand = new Demand(bindings, demandGroup);
         let code = new ProgramRows();
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
-        if (!group.verify(headers, bodies, demand, code, reports)) {return null;}
+        if (!group.verify(headers, bodies, demand, code, reports)) {
+            return null;
+        }
         let execution = new Execution(bindings, group, bodies, demand, move(code));
-        return execution.texts(headers, this.evaluations, group.textCount(), reports) ? move(execution).takeTexts() : null;
+        return execution.texts(headers, this.evaluations, group.textCount(), reports)
+            ? move(execution).takeTexts()
+            : null;
     }
 
     // What the constants of a refused project say for themselves.
-    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, left: Remains,
-        reports: mut<Reports>): void {
+    independent(
+        this: mut<Constants>,
+        bindings: Bindings,
+        headers: mut<Headers>,
+        bodies: mut<Bodies>,
+        left: Remains,
+        reports: mut<Reports>,
+    ): void {
         let demand = new Demand(bindings, demandGroup);
         let code = new ProgramRows();
         let helpers = new IdList<Declaration>();
-        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) {helpers.append(left.helpers.at(i));}
+        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) {
+            helpers.append(left.helpers.at(i));
+        }
         const applied = requestsIn(bindings, headers, helpers);
-        const reached = new Reached(this.requests.ready(), move(helpers), applied, createList<Waiting>(), new OnlyCalls());
+        const reached = new Reached(
+            this.requests.ready(),
+            move(helpers),
+            applied,
+            createList<Waiting>(),
+            new OnlyCalls(),
+        );
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
-        if (!group.verify(headers, bodies, demand, code, reports)) {return;}
+        if (!group.verify(headers, bodies, demand, code, reports)) {
+            return;
+        }
         let execution = new Execution(bindings, group, bodies, demand, move(code));
         execution.evaluate(headers, this.evaluations, reports);
-        if (left.formed && !reports.stopped()) {execution.forms(headers, reports);}
+        if (left.formed && !reports.stopped()) {
+            execution.forms(headers, reports);
+        }
     }
 
-    finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
-        reports: mut<Reports>): boolean {
+    finish(
+        this: mut<Constants>,
+        demand: mut<Demand>,
+        headers: mut<Headers>,
+        bodies: mut<Bodies>,
+        rows: mut<ProgramRows>,
+        reports: mut<Reports>,
+    ): boolean {
         let calls = new Demand(demand.bindings, demandGroup);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), createList<Waiting>(), new CallsAndClaims());
+        const reached = new Reached(
+            this.requests.ready(),
+            bodies.selected(),
+            bodies.applied(),
+            createList<Waiting>(),
+            new CallsAndClaims(),
+        );
         const nothing: Asked | null = null;
         let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
-        if (!group.verify(headers, bodies, calls, code, reports)) {return false;}
+        if (!group.verify(headers, bodies, calls, code, reports)) {
+            return false;
+        }
         if (group.end() === 0) {
             bodies.settle();
             return true;
         }
         let execution = new Execution(demand.bindings, group, bodies, calls, move(code));
-        if (!execution.evaluate(headers, this.evaluations, reports)) {return false;}
-        if (!execution.forms(headers, reports)) {return false;}
+        if (!execution.evaluate(headers, this.evaluations, reports)) {
+            return false;
+        }
+        if (!execution.forms(headers, reports)) {
+            return false;
+        }
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers);
-        if (!this.requests.review(demand.bindings, headers, reports)) {return false;}
+        if (!this.requests.review(demand.bindings, headers, reports)) {
+            return false;
+        }
         bodies.settle();
         return true;
     }

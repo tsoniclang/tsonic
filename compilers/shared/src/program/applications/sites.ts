@@ -6,11 +6,33 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
-import { CopyTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
+import {
+    CopyTarget,
+    elementUse,
+    EvaluationTarget,
+    RequirementTarget,
+    SlotTarget,
+    type Target,
+    ValueTarget,
+} from "../../core/operations/call.js";
 import { type Bound, through } from "../../core/operations/compute.js";
-import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
+import {
+    CallableConstant,
+    type Constant,
+    type ConstantId,
+    ScalarConstant,
+    StaticConstant,
+    storedType,
+} from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
-import { type BodyId, type DeliveryId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import {
+    type BodyId,
+    type DeliveryId,
+    type ExternalId,
+    ExternalKey,
+    type InstanceId,
+    InstanceKey,
+} from "../../core/storage/key.js";
 import { type Field, laidOut } from "../../core/storage/layout.js";
 import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../../core/storage/origin.js";
 import { issueLINK10 } from "../../diagnostics/codes.js";
@@ -36,7 +58,18 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindString, kindTask, kindNever, kindNominal, kindUnion, kindSlice, hasSeparateElements, insideAt, produces } from "../../types/domains/domains.js";
+import {
+    kindAbsence,
+    kindString,
+    kindTask,
+    kindNever,
+    kindNominal,
+    kindUnion,
+    kindSlice,
+    hasSeparateElements,
+    insideAt,
+    produces,
+} from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -50,7 +83,12 @@ import { Module, Site } from "../rows/boundary.js";
 
 // A place in a text becomes that of the `code` that made it. The offsets are those outside of the compiler, so what a target
 // writes does not depend on the platform.
-export function sites(syntax: Syntax, offsets: List<Units>, texts: NodeList, modules: mut<Table<ModuleKey, Module>>): Table<Node, Site> {
+export function sites(
+    syntax: Syntax,
+    offsets: List<Units>,
+    texts: NodeList,
+    modules: mut<Table<ModuleKey, Module>>,
+): Table<Node, Site> {
     let rows = new Table<Node, Site>();
     const language = syntax.language();
     const count: uint32 = language === null ? syntax.modules : syntax.modules + 1;
@@ -62,7 +100,9 @@ export function sites(syntax: Syntax, offsets: List<Units>, texts: NodeList, mod
         modules.append(new Module(key.instance, key.module, unit.diagnosticPath()));
         const module = new Id<ModuleKey>(i);
         // Nothing asks for a place in the files between.
-        for (let n = rows.count(); n < file.start; n += 1) {rows.append(new Site(module, 0, 0));}
+        for (let n = rows.count(); n < file.start; n += 1) {
+            rows.append(new Site(module, 0, 0));
+        }
         const units = rowAt(offsets, position);
         const end = file.end();
         for (let n = file.start; n < end; n += 1) {
@@ -74,7 +114,9 @@ export function sites(syntax: Syntax, offsets: List<Units>, texts: NodeList, mod
         const place = rows.at(texts.at(i));
         const site = new Site(place.module, place.start, place.end);
         const file = syntax.file(syntax.fileCount() - texts.count() + i);
-        for (let n = rows.count(); n < file.end(); n += 1) {rows.append(site);}
+        for (let n = rows.count(); n < file.end(); n += 1) {
+            rows.append(site);
+        }
     }
     return move(rows);
 }
@@ -85,9 +127,13 @@ function outsideLines(syntax: Syntax, offsets: List<Units>, position: uint32): L
 
 export function lines(syntax: Syntax, offsets: List<Units>): List<Lines> {
     let result = createList<Lines>();
-    for (let position: uint32 = 0; position < syntax.modules; position += 1) {appendRow(result, outsideLines(syntax, offsets, position));}
+    for (let position: uint32 = 0; position < syntax.modules; position += 1) {
+        appendRow(result, outsideLines(syntax, offsets, position));
+    }
     const language = syntax.language();
-    if (language !== null) {appendRow(result, outsideLines(syntax, offsets, language));}
+    if (language !== null) {
+        appendRow(result, outsideLines(syntax, offsets, language));
+    }
     return move(result);
 }
 
@@ -110,9 +156,15 @@ export class DimensionSites implements Sites {
 
     refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
         const reason = this.externals.rules(target).effects.unsupported;
-        if (reason === null) {return false;}
+        if (reason === null) {
+            return false;
+        }
         const declaration = this.externals.at(target).declaration();
-        const name = libraryName(this.syntax, this.bindings.definition(declaration), this.bindings.nameNode(declaration));
+        const name = libraryName(
+            this.syntax,
+            this.bindings.definition(declaration),
+            this.bindings.nameNode(declaration),
+        );
         reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), name, reason));
         return true;
     }
@@ -120,12 +172,18 @@ export class DimensionSites implements Sites {
     // The call in `unsafe(() => call)`, or the call itself.
     private acknowledged(node: NodeId): NodeId {
         const whole = this.syntax.production(node);
-        if (!is<Call>(whole)) {return node;}
+        if (!is<Call>(whole)) {
+            return node;
+        }
         const called = this.bindings.callTarget(node);
-        if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {return node;}
+        if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {
+            return node;
+        }
         const arrow = ungroup(this.syntax, this.syntax.child(node, whole.inputs.first));
         const data = this.syntax.production(arrow);
-        if (!is<Arrow>(data)) {throw new Error("Expected the arrow of an acknowledgement");}
+        if (!is<Arrow>(data)) {
+            throw new Error("Expected the arrow of an acknowledgement");
+        }
         return ungroup(this.syntax, data.body.of(arrow));
     }
 
@@ -134,14 +192,21 @@ export class DimensionSites implements Sites {
         const node = this.acknowledged(ungroup(this.syntax, origin.node));
         const data = this.syntax.production(node);
         const written = is<Call>(data) ? data.inputs : is<Construct>(data) ? data.inputs : null;
-        if (written === null) {throw new Error("Expected the call of an external operation");}
+        if (written === null) {
+            throw new Error("Expected the call of an external operation");
+        }
         // The source has no place for the receiver among the arguments and the parameters.
         const slot = this.externals.rules(target).receiver === null ? position : position - 1;
         const argument = ungroup(this.syntax, this.syntax.child(node, written.first + slot));
         const definition = this.bindings.definition(this.externals.at(target).declaration());
         const list = parameters(this.syntax, definition);
-        if (list === null) {throw new Error("Missing parameters of an external operation");}
-        return new Locations(this.syntax.span(argument), this.syntax.span(this.syntax.child(definition, list.first + slot)));
+        if (list === null) {
+            throw new Error("Missing parameters of an external operation");
+        }
+        return new Locations(
+            this.syntax.span(argument),
+            this.syntax.span(this.syntax.child(definition, list.first + slot)),
+        );
     }
 
     // A position in a pattern is its own index.
@@ -150,32 +215,42 @@ export class DimensionSites implements Sites {
         const data = this.syntax.production(node);
         if (is<Part | GapPart>(data)) {
             const source = origin.patternSource;
-            if (source === null) {throw new Error("Missing pattern source");}
+            if (source === null) {
+                throw new Error("Missing pattern source");
+            }
             return new Locations(this.syntax.span(node), this.syntax.span(ungroup(this.syntax, source)));
         }
         if (is<Call>(data) && row.comparison.same(through)) {
             const receiver = data.callee.of(node);
             const member = this.syntax.production(receiver);
-            if (!is<Member>(member) || data.inputs.count < 2) {throw new Error("Missing insertion receiver or index");}
+            if (!is<Member>(member) || data.inputs.count < 2) {
+                throw new Error("Missing insertion receiver or index");
+            }
             const index = this.syntax.child(node, data.inputs.first);
             const base = this.syntax.span(ungroup(this.syntax, member.receiver.of(receiver)));
             return new Locations(this.syntax.span(ungroup(this.syntax, index)), base);
         }
-        if (!is<Index>(data)) {throw new Error("Expected an indexed expression");}
+        if (!is<Index>(data)) {
+            throw new Error("Expected an indexed expression");
+        }
         const base = this.syntax.span(ungroup(this.syntax, data.receiver.of(node)));
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
     typeArgument(origin: Origin, input: uint32): Locations {
         const call = this.syntax.production(origin.node);
-        if (!is<Call>(call) || call.typeArguments === null) {throw new Error("Expected written type arguments");}
+        if (!is<Call>(call) || call.typeArguments === null) {
+            throw new Error("Expected written type arguments");
+        }
         const argument = this.syntax.child(call.typeArguments.of(origin.node), input);
         return new Locations(this.syntax.span(argument), this.syntax.span(origin.node));
     }
 
     part(origin: Origin, input: uint32): Locations {
         const call = this.syntax.production(origin.node);
-        if (!is<Call>(call)) {throw new Error("Expected the call for a part");}
+        if (!is<Call>(call)) {
+            throw new Error("Expected the call for a part");
+        }
         const position = this.syntax.child(origin.node, call.inputs.first + input);
         return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
     }
@@ -185,25 +260,36 @@ export class DimensionSites implements Sites {
         const node = is<Evaluation>(statement) ? statement.expression.of(origin.node) : origin.node;
         const operation = this.syntax.production(node);
         if (is<Assignment>(operation)) {
-            return new Locations(this.syntax.span(operation.value.of(node)), this.syntax.span(operation.target.of(node)));
+            return new Locations(
+                this.syntax.span(operation.value.of(node)),
+                this.syntax.span(operation.target.of(node)),
+            );
         }
-        if (!is<Binary>(operation)) {throw new Error("Expected a shift expression");}
+        if (!is<Binary>(operation)) {
+            throw new Error("Expected a shift expression");
+        }
         return new Locations(this.syntax.span(operation.right.of(node)), this.syntax.span(operation.left.of(node)));
     }
 
     array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
-        if (!is<Construct | ArrayLiteral>(data)) {throw new Error("Expected an array construction");}
+        if (!is<Construct | ArrayLiteral>(data)) {
+            throw new Error("Expected an array construction");
+        }
         return this.syntax.span(node);
     }
 
     lacking(origin: Origin): Finding {
         const call = this.syntax.production(origin.node);
-        if (!is<Call>(call)) {throw new Error("Expected a call of a member");}
+        if (!is<Call>(call)) {
+            throw new Error("Expected a call of a member");
+        }
         const callee = ungroup(this.syntax, call.callee.of(origin.node));
         const member = this.syntax.production(callee);
-        if (!is<Member>(member)) {throw new Error("Expected the name of a member");}
+        if (!is<Member>(member)) {
+            throw new Error("Expected the name of a member");
+        }
         return unknownName(this.syntax, member.name.of(callee), null);
     }
 }
@@ -241,20 +327,26 @@ export class BodyEvidence implements Evidence {
         }
     }
 
-    private syntax(): borrow<Syntax, this> { return this.demand.bindings.syntax(); }
+    private syntax(): borrow<Syntax, this> {
+        return this.demand.bindings.syntax();
+    }
 
     // The operand of an explicit transfer, or the assignment of a statement without the semicolon.
     private operand(origin: Origin): NodeId {
         if (!origin.role.same(roleTransfer)) {
             const statement = this.syntax().production(origin.node);
-            if (!is<Evaluation>(statement)) {return origin.node;}
+            if (!is<Evaluation>(statement)) {
+                return origin.node;
+            }
             const written = statement.expression.of(origin.node);
             return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
         }
         // A pattern gives its parts to the names without a call of `move`. A part can be any expression, also another call.
         const call = this.syntax().production(origin.node);
         const target = is<Call>(call) ? this.demand.bindings.callTarget(origin.node) : null;
-        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !target.isMoveOperation()) {return origin.node;}
+        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !target.isMoveOperation()) {
+            return origin.node;
+        }
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
@@ -263,18 +355,24 @@ export class BodyEvidence implements Evidence {
         const syntax = this.syntax();
         const data = syntax.production(node);
         const whole = syntax.span(node);
-        if (!is<Arrow>(data) || data.parameters.count === 0) {return whole;}
+        if (!is<Arrow>(data) || data.parameters.count === 0) {
+            return whole;
+        }
         const first = syntax.span(syntax.child(node, data.parameters.first));
         const last = syntax.span(syntax.child(node, data.parameters.first + data.parameters.count - 1));
         return new Span(whole.key(), first.start(), last.end());
     }
 
     span(origin: Origin): Span {
-        if (origin.role.same(roleOmitted)) {return this.listed(origin.node);}
+        if (origin.role.same(roleOmitted)) {
+            return this.listed(origin.node);
+        }
         if (origin.role.same(roleSuspension)) {
             const modifier = suspensionOf(this.syntax().production(origin.node));
             const star = modifier === null ? null : modifier.star;
-            if (star === null) {throw new Error("Expected the mark of a generator");}
+            if (star === null) {
+                throw new Error("Expected the mark of a generator");
+            }
             return star;
         }
         const span = this.syntax().span(this.operand(origin));
@@ -284,17 +382,27 @@ export class BodyEvidence implements Evidence {
     private projection(origin: Origin, depth: uint32 | null): Span {
         let node = this.operand(origin);
         const written = this.syntax().production(node);
-        if (is<Assignment>(written)) {node = written.target.of(node);}
+        if (is<Assignment>(written)) {
+            node = written.target.of(node);
+        }
         let names = new IdList<Node>();
         while (true) {
             node = ungroup(this.syntax(), node);
             const part = this.syntax().production(node);
-            if (!is<Member>(part) || this.demand.bindings.pointed(node)) {break;}
-            if (depth !== null) {names.append(part.name.of(node));}
+            if (!is<Member>(part) || this.demand.bindings.pointed(node)) {
+                break;
+            }
+            if (depth !== null) {
+                names.append(part.name.of(node));
+            }
             node = part.receiver.of(node);
         }
-        if (depth === null) {return node.same(origin.node) ? this.span(origin) : this.syntax().span(node);}
-        if (depth >= names.count()) {return this.span(origin);}
+        if (depth === null) {
+            return node.same(origin.node) ? this.span(origin) : this.syntax().span(node);
+        }
+        if (depth >= names.count()) {
+            return this.span(origin);
+        }
         return this.syntax().span(names.at(names.count() - 1 - depth));
     }
 
@@ -307,8 +415,12 @@ export class BodyEvidence implements Evidence {
     filled(origin: Origin): Span {
         return origin.role.same(roleTransfer) ? this.syntax().span(origin.node) : this.span(origin);
     }
-    root(origin: Origin): Span { return this.projection(origin, null); }
-    member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
+    root(origin: Origin): Span {
+        return this.projection(origin, null);
+    }
+    member(origin: Origin, depth: uint32): Span {
+        return this.projection(origin, depth);
+    }
 
     method(origin: Origin): Span | null {
         return origin.role.same(roleReceiver) ? this.demand.method(origin.node) : null;
@@ -316,18 +428,27 @@ export class BodyEvidence implements Evidence {
 
     declaration(name: Origin): Span {
         // Local names are the first child in preorder. Parameter origins already cover the parameter.
-        if (name.node.position === 0) {return this.span(name);}
+        if (name.node.position === 0) {
+            return this.span(name);
+        }
         const previous = new Id<Node>(name.node.position - 1);
         const data = this.syntax().production(previous);
-        if (is<Local>(data) && data.name.of(previous).same(name.node)) {return this.syntax().span(previous);}
-        if (is<Uninitialized>(data) && data.name.of(previous).same(name.node)) {return this.syntax().span(previous);}
+        if (is<Local>(data) && data.name.of(previous).same(name.node)) {
+            return this.syntax().span(previous);
+        }
+        if (is<Uninitialized>(data) && data.name.of(previous).same(name.node)) {
+            return this.syntax().span(previous);
+        }
         return this.span(name);
     }
 
     singleUseRoot(): boolean {
         const self = this.self;
-        if (self === null) {return false;}
-        return is<Id<InstanceKey>>(self) ? this.demand.answers.operand(self) !== null
+        if (self === null) {
+            return false;
+        }
+        return is<Id<InstanceKey>>(self)
+            ? this.demand.answers.operand(self) !== null
             : this.headers.types().callableOnce(this.demand.arrows.type(self));
     }
 
@@ -337,29 +458,41 @@ export class BodyEvidence implements Evidence {
 
     truth(constant: ConstantId): boolean | null {
         const self = this.self;
-        if (is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null) {return null;}
+        if (is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null) {
+            return null;
+        }
         const row = this.constants.at(constant);
         return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
     }
 
     index(constant: ConstantId): uint32 | null {
         const row = this.constants.at(constant);
-        if (is<StaticConstant>(row)) {return null;}
-        if (!is<ScalarConstant>(row)) {throw new Error("Non-scalar index");}
+        if (is<StaticConstant>(row)) {
+            return null;
+        }
+        if (!is<ScalarConstant>(row)) {
+            throw new Error("Non-scalar index");
+        }
         return row.value.bits.word3;
     }
 
     // An open type has one position, because nobody knows more about it.
     loanCount(type: TypeId): uint32 {
         const kind = this.headers.types().kind(type);
-        if (this.headers.types().arbitrary(type)) {return 1;}
+        if (this.headers.types().arbitrary(type)) {
+            return 1;
+        }
         // A number, a text or no value has no part that could be a loan.
-        if (!laidOut(kind)) {return 0;}
+        if (!laidOut(kind)) {
+            return 0;
+        }
         return this.demand.promises.loans.count(type);
     }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        if (this.headers.types().arbitrary(type)) {return new LoanPosition(ownedPassing, false, 0, true);}
+        if (this.headers.types().arbitrary(type)) {
+            return new LoanPosition(ownedPassing, false, 0, true);
+        }
         return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
 
@@ -372,33 +505,54 @@ export class BodyEvidence implements Evidence {
         return this.headers.types().arbitrary(type) || (laidOut(kind) && this.demand.promises.loans.open(type));
     }
 
-    fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
-    placing(outer: TypeId, seen: TypeId | null): Placing { return placingOf(this.demand.bindings, this.headers, outer, seen); }
+    fits(place: TypeId, seen: TypeId): boolean {
+        return fits(this.headers, place, seen);
+    }
+    placing(outer: TypeId, seen: TypeId | null): Placing {
+        return placingOf(this.demand.bindings, this.headers, outer, seen);
+    }
 
     lasting(type: TypeId): boolean {
         const types = this.headers.types();
-        if (lastingKind(types.kind(type))) {return true;}
-        if (!types.kind(type).same(kindNominal)) {return false;}
+        if (lastingKind(types.kind(type))) {
+            return true;
+        }
+        if (!types.kind(type).same(kindNominal)) {
+            return false;
+        }
         const header = this.headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;
     }
 
-    inputCount(type: TypeId): uint32 { return this.headers.types().parameterCount(type); }
-    input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
+    inputCount(type: TypeId): uint32 {
+        return this.headers.types().parameterCount(type);
+    }
+    input(type: TypeId, position: uint32): Input {
+        return this.headers.types().input(type, position);
+    }
 
     // A function that is a value has no receiver.
     parameter(body: BodyId | ExternalId, position: uint32): Span | null {
         const bindings: borrow<Bindings> = this.demand.bindings;
-        if (is<Id<InstanceKey>>(body) && this.demand.key(body.position).made()) {return this.demand.requested(body.position);}
-        const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
-            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration()) : this.demand.arrows.node(body);
+        if (is<Id<InstanceKey>>(body) && this.demand.key(body.position).made()) {
+            return this.demand.requested(body.position);
+        }
+        const node = is<Id<InstanceKey>>(body)
+            ? bindings.definition(this.demand.at(body.position))
+            : is<Id<ExternalKey>>(body)
+              ? bindings.definition(this.demand.externals.at(body).declaration())
+              : this.demand.arrows.node(body);
         const form = this.syntax().production(node);
-        if (is<Arrow>(form) && position >= form.parameters.count) {return null;}
+        if (is<Arrow>(form) && position >= form.parameters.count) {
+            return null;
+        }
         return this.demand.span(bindings.inputNode(node, position));
     }
 
     named(body: InstanceId): Span {
-        if (this.demand.key(body.position).made()) {return this.demand.requested(body.position);}
+        if (this.demand.key(body.position).made()) {
+            return this.demand.requested(body.position);
+        }
         return this.demand.span(this.demand.bindings.nameNode(this.demand.at(body.position)));
     }
 
@@ -406,48 +560,80 @@ export class BodyEvidence implements Evidence {
         if (is<MachineTarget>(target)) {
             const access = elementUse(target);
             // A miss can return null even if no element can exist.
-            if (access === null || !access.use.takes || access.use.misses) {return true;}
+            if (access === null || !access.use.takes || access.use.misses) {
+                return true;
+            }
             const element = this.element(access.type);
             return element === null || !this.isNever(element);
         }
-        if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) {return true;}
-        if (is<Id<ExternalKey>>(target)) {return this.rules(target).effects.ends ?? true;}
+        if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) {
+            return true;
+        }
+        if (is<Id<ExternalKey>>(target)) {
+            return this.rules(target).effects.ends ?? true;
+        }
         let signature = is<RequirementTarget>(target) ? target.signature : null;
-        if (is<SlotTarget>(target) && callee !== null) {signature = this.demand.promises.signatureOfSlot(callee, target.position);}
+        if (is<SlotTarget>(target) && callee !== null) {
+            signature = this.demand.promises.signatureOfSlot(callee, target.position);
+        }
         const types = this.headers.types();
         return !this.isNever(types.resultType(signature ?? this.calleeType(target, callee)));
     }
 
     // A constant is a declared function with its type.
     private calleeType(target: Target | null, callee: TypeId | null): TypeId {
-        if (callee !== null) {return callee;}
+        if (callee !== null) {
+            return callee;
+        }
         const value = is<ValueTarget>(target) ? target.callee : null;
         const row = is<Id<Constant>>(value) ? this.constants.at(value) : null;
-        if (!is<CallableConstant>(row)) {throw new Error("Missing type of a function value");}
+        if (!is<CallableConstant>(row)) {
+            throw new Error("Missing type of a function value");
+        }
         return row.type;
     }
 
     private promises(target: Target | null, callee: TypeId | null): borrow<List<OriginPromise>, this> {
-        if (is<RequirementTarget>(target)) {return this.demand.promises.ofMethod(target.owner, target.signature);}
-        if (is<Id<InstanceKey>>(target)) {return this.demand.promises.of(target);}
-        if (is<Id<ExternalKey>>(target)) {return this.demand.promises.ofExternal(target);}
-        if (is<SlotTarget>(target) && callee !== null) {return this.demand.promises.ofSlot(callee, target.position);}
-        if (target !== null && !is<ValueTarget>(target)) {throw new Error("Unresolved call in a direct body");}
+        if (is<RequirementTarget>(target)) {
+            return this.demand.promises.ofMethod(target.owner, target.signature);
+        }
+        if (is<Id<InstanceKey>>(target)) {
+            return this.demand.promises.of(target);
+        }
+        if (is<Id<ExternalKey>>(target)) {
+            return this.demand.promises.ofExternal(target);
+        }
+        if (is<SlotTarget>(target) && callee !== null) {
+            return this.demand.promises.ofSlot(callee, target.position);
+        }
+        if (target !== null && !is<ValueTarget>(target)) {
+            throw new Error("Unresolved call in a direct body");
+        }
         return this.demand.promises.ofType(this.calleeType(target, callee));
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<CopyTarget>(target)) {return this.loanCount(target.type);}
-        if (is<EvaluationTarget>(target)) {return 0;}
-        if (is<MachineTarget>(target)) {return projection(target) === null ? 0 : 1;}
+        if (is<CopyTarget>(target)) {
+            return this.loanCount(target.type);
+        }
+        if (is<EvaluationTarget>(target)) {
+            return 0;
+        }
+        if (is<MachineTarget>(target)) {
+            return projection(target) === null ? 0 : 1;
+        }
         return rowCount(this.promises(target, callee));
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<CopyTarget>(target)) {return new OriginPromise(position, 0, position, readPassing, true);}
+        if (is<CopyTarget>(target)) {
+            return new OriginPromise(position, 0, position, readPassing, true);
+        }
         if (is<MachineTarget>(target)) {
             const mode = projection(target);
-            if (mode === null) {throw new Error("Expected an operation that lends");}
+            if (mode === null) {
+                throw new Error("Expected an operation that lends");
+            }
             return new OriginPromise(0, 0, null, mode, true);
         }
         return rowAt(this.promises(target, callee), position);
@@ -455,30 +641,54 @@ export class BodyEvidence implements Evidence {
 
     private own(): borrow<List<OriginPromise>, this> {
         const self = this.self;
-        if (self === null) {throw new Error("No body has these origins");}
-        if (is<Id<InstanceKey>>(self)) {return this.demand.promises.of(self);}
+        if (self === null) {
+            throw new Error("No body has these origins");
+        }
+        if (is<Id<InstanceKey>>(self)) {
+            return this.demand.promises.of(self);
+        }
         return this.demand.promises.ofType(this.demand.arrows.type(self));
     }
 
-    ownPromiseCount(): uint32 { return rowCount(this.own()); }
-    ownPromise(position: uint32): OriginPromise { return rowAt(this.own(), position); }
+    ownPromiseCount(): uint32 {
+        return rowCount(this.own());
+    }
+    ownPromise(position: uint32): OriginPromise {
+        return rowAt(this.own(), position);
+    }
 
-    terminal(): boolean { return this.finishing; }
-    hook(): boolean { return this.releasing; }
+    terminal(): boolean {
+        return this.finishing;
+    }
+    hook(): boolean {
+        return this.releasing;
+    }
     routine(): Span {
         const definition = this.definition;
-        if (definition === null) {throw new Error("Missing definition site of the routine");}
+        if (definition === null) {
+            throw new Error("Missing definition site of the routine");
+        }
         return definition;
     }
 
     form(): BodyForm {
         const self = this.self;
-        if (self === null) {return ordinaryForm;}
-        return formOf(is<Id<InstanceKey>>(self) ? this.demand.header(self.position).suspension : this.demand.arrows.at(self).suspension);
+        if (self === null) {
+            return ordinaryForm;
+        }
+        return formOf(
+            is<Id<InstanceKey>>(self)
+                ? this.demand.header(self.position).suspension
+                : this.demand.arrows.at(self).suspension,
+        );
     }
 
-    isAbsence(type: TypeId): boolean { return this.headers.types().kind(type).same(kindAbsence); }
-    isNever(type: TypeId): boolean { return this.headers.types().kind(type).same(kindNever); }
+    isAbsence(type: TypeId): boolean {
+        return this.headers.types().kind(type).same(kindAbsence);
+    }
+    isNever(type: TypeId): boolean {
+        return this.headers.types().kind(type).same(kindNever);
+    }
 
     taskResult(type: TypeId): TypeId | null {
         const types = this.headers.types();
@@ -489,41 +699,71 @@ export class BodyEvidence implements Evidence {
         return this.demand.externals.rules(external);
     }
 
-    mayFail(external: ExternalId): boolean { return this.rules(external).effects.mayFail; }
-    executionMayFail(external: ExternalId): boolean { return this.rules(external).effects.executionMayFail; }
-    closeMayFail(external: ExternalId): boolean { return this.rules(external).effects.closeMayFail; }
-    independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
+    mayFail(external: ExternalId): boolean {
+        return this.rules(external).effects.mayFail;
+    }
+    executionMayFail(external: ExternalId): boolean {
+        return this.rules(external).effects.executionMayFail;
+    }
+    closeMayFail(external: ExternalId): boolean {
+        return this.rules(external).effects.closeMayFail;
+    }
+    independent(external: ExternalId): boolean {
+        return this.rules(external).effects.independent;
+    }
 
-    supplies(external: ExternalId): boolean { return supplies(this.headers, this.demand, external); }
-    methods(delivery: DeliveryId): IdList<InstanceKey> { return this.demand.delivered(this.headers, delivery); }
+    supplies(external: ExternalId): boolean {
+        return supplies(this.headers, this.demand, external);
+    }
+    methods(delivery: DeliveryId): IdList<InstanceKey> {
+        return this.demand.delivered(this.headers, delivery);
+    }
 
     replaces(target: Target, input: uint32): boolean {
-        if (is<MachineTarget>(target)) {return input === 0 && is<ReplaceValue>(target.operation);}
-        if (!is<Id<ExternalKey>>(target)) {throw new Error("Unresolved call in a direct body");}
+        if (is<MachineTarget>(target)) {
+            return input === 0 && is<ReplaceValue>(target.operation);
+        }
+        if (!is<Id<ExternalKey>>(target)) {
+            throw new Error("Unresolved call in a direct body");
+        }
         const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
     }
 
     launches(target: Target): boolean {
-        if (!is<Id<ExternalKey>>(target)) {return false;}
+        if (!is<Id<ExternalKey>>(target)) {
+            return false;
+        }
         const rules = this.rules(target);
-        if (rules.receiver === null || rules.parameterCount() !== 1) {return false;}
+        if (rules.receiver === null || rules.parameterCount() !== 1) {
+            return false;
+        }
         const bound = rules.parameter(0).bound;
         return bound !== null && bound.same(boundReceiver);
     }
 
     keeps(target: Target, input: uint32): boolean {
-        if (is<MachineTarget>(target)) {return false;}
-        if (!is<Id<ExternalKey>>(target)) {throw new Error("Unresolved call in a direct body");}
+        if (is<MachineTarget>(target)) {
+            return false;
+        }
+        if (!is<Id<ExternalKey>>(target)) {
+            throw new Error("Unresolved call in a direct body");
+        }
         return this.rules(target).input(input).retained;
     }
 
     stores(target: Target): boolean {
-        if (!is<Id<InstanceKey>>(target)) {return false;}
+        if (!is<Id<InstanceKey>>(target)) {
+            return false;
+        }
         const key = this.demand.key(target.position);
-        if (key.made()) {return false;}
+        if (key.made()) {
+            return false;
+        }
         const owner = key.owner;
-        if (owner === null || !this.demand.layouts.shared(this.headers, owner)) {return false;}
+        if (owner === null || !this.demand.layouts.shared(this.headers, owner)) {
+            return false;
+        }
         const bindings: borrow<Bindings> = this.demand.bindings;
         return is<Constructor>(bindings.syntax().production(bindings.definition(key.declaration())));
     }
@@ -533,49 +773,73 @@ export class BodyEvidence implements Evidence {
         return is<CallableConstant>(row) ? row.target : null;
     }
 
-    private contents(type: TypeId): Contents { return new Contents(this.headers, this.demand.layouts, type, false); }
+    private contents(type: TypeId): Contents {
+        return new Contents(this.headers, this.demand.layouts, type, false);
+    }
 
     obliged(type: TypeId): Span | null {
         const types = this.headers.types();
         const owing = new Contents(this.headers, this.demand.layouts, type, true);
         for (let position: uint32 = 0; position < owing.count(); position += 1) {
             const part = owing.at(position);
-            if (!types.kind(part).same(kindNominal)) {continue;}
+            if (!types.kind(part).same(kindNominal)) {
+                continue;
+            }
             const owner = types.nominalOwner(part);
-            if (this.headers.requiresFinish(owner)) {return this.demand.span(this.demand.bindings.nameNode(owner));}
+            if (this.headers.requiresFinish(owner)) {
+                return this.demand.span(this.demand.bindings.nameNode(owner));
+            }
         }
         return null;
     }
 
-    unreliable(type: TypeId): boolean { return this.demand.layouts.failing(type); }
-    doubtful(type: TypeId): boolean { return this.demand.layouts.doubtful(type); }
-    conceals(type: TypeId): boolean { return this.demand.layouts.concealing(type); }
+    unreliable(type: TypeId): boolean {
+        return this.demand.layouts.failing(type);
+    }
+    doubtful(type: TypeId): boolean {
+        return this.demand.layouts.doubtful(type);
+    }
+    conceals(type: TypeId): boolean {
+        return this.demand.layouts.concealing(type);
+    }
 
     hooks(type: TypeId): IdList<InstanceKey> {
         let methods = new IdList<InstanceKey>();
-        if (!this.demand.layouts.releasesValue(type)) {return move(methods);}
+        if (!this.demand.layouts.releasesValue(type)) {
+            return move(methods);
+        }
         const inside = this.contents(type);
         for (let position: uint32 = 0; position < inside.count(); position += 1) {
             const part = inside.at(position);
             const hook = this.demand.layouts.hook(this.headers, part);
-            if (hook !== null) {methods.append(this.demand.required(new InstanceKey(hook, part, noArguments, null)));}
+            if (hook !== null) {
+                methods.append(this.demand.required(new InstanceKey(hook, part, noArguments, null)));
+            }
         }
         return move(methods);
     }
 
-    errorType(): TypeId { return this.demand.errorType(); }
-    delayed(type: TypeId): boolean { return produces(this.headers.types().kind(type)); }
+    errorType(): TypeId {
+        return this.demand.errorType();
+    }
+    delayed(type: TypeId): boolean {
+        return produces(this.headers.types().kind(type));
+    }
     excludesSuspension(type: TypeId): boolean {
         const types = this.headers.types();
         const held = this.contents(type);
         for (let i: uint32 = 0; i < held.count(); i += 1) {
             const item = held.at(i);
-            if (types.kind(item).same(kindNominal) && types.bounds.excludesSuspension(types.nominalOwner(item))) {return true;}
+            if (types.kind(item).same(kindNominal) && types.bounds.excludesSuspension(types.nominalOwner(item))) {
+                return true;
+            }
         }
         return false;
     }
 
-    duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
+    duty(type: TypeId): Duty {
+        return this.demand.layouts.duty(this.headers, type);
+    }
     inside(type: TypeId): TypeId | null {
         const types = this.headers.types();
         const at = insideAt(types.kind(type));
@@ -585,13 +849,23 @@ export class BodyEvidence implements Evidence {
         const kind = this.headers.types().kind(type);
         return hasSeparateElements(kind) ? this.inside(type) : null;
     }
-    partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
+    partial(type: TypeId): boolean {
+        return this.headers.types().kind(type).same(kindSlice);
+    }
     armCount(type: TypeId): uint32 {
         const types = this.headers.types();
         return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 0;
     }
-    arm(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
-    noSource(type: TypeId, position: uint32): boolean { return this.demand.layouts.noSource(this.headers, type, position); }
-    fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(this.headers, type); }
-    field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(this.headers, type, position); }
+    arm(type: TypeId, position: uint32): TypeId {
+        return this.headers.types().alternative(type, position);
+    }
+    noSource(type: TypeId, position: uint32): boolean {
+        return this.demand.layouts.noSource(this.headers, type, position);
+    }
+    fieldCount(type: TypeId): uint32 {
+        return this.demand.layouts.fieldCount(this.headers, type);
+    }
+    field(type: TypeId, position: uint32): Field {
+        return this.demand.layouts.field(this.headers, type, position);
+    }
 }

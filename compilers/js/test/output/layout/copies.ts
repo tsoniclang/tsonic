@@ -46,11 +46,21 @@ export function requestCopy(request: JavaScriptRequest): string | Problem {
     } catch (error) {
         const item = link.cause();
         const type = link.subject;
-        if (!is<Id<InstanceKey>>(item) || !item.same(id) || type === null) {throw new Error("Lost the copy request");}
+        if (!is<Id<InstanceKey>>(item) || !item.same(id) || type === null) {
+            throw new Error("Lost the copy request");
+        }
         const origin = itemOrigin(program, item);
-        if (!origin.node.same(instance.origin.node)) {throw new Error("Lost the request site");}
+        if (!origin.node.same(instance.origin.node)) {
+            throw new Error("Lost the request site");
+        }
         const site = siteOf(program, origin);
-        return new Problem(textOfInstance(program, item), textOfType(program, type), site.source, site.start, move(error));
+        return new Problem(
+            textOfInstance(program, item),
+            textOfType(program, type),
+            site.source,
+            site.start,
+            move(error),
+        );
     }
     link.item(new Export(binding, "copied"));
     return print(link);

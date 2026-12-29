@@ -18,14 +18,23 @@ export function systemContract(item: Item): boolean {
     let direct = false;
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
-        if (!row.subject.same(subjectWhole)) {return false;}
+        if (!row.subject.same(subjectWhole)) {
+            return false;
+        }
         const fact = row.fact;
-        if (is<RuntimeRole>(fact)) {role = fact.key === "target.linux";}
-        else if (is<Fails>(fact) && fact.name === "fails") {pure = !fact.possible;}
-        else if (is<Reenters>(fact)) {direct = !fact.possible;}
-        else if (is<AnyThread>(fact)) {independent = true;}
-        else if (is<Requires>(fact)) {safe = is<None>(fact.evidence);}
-        else if (!is<Ends>(fact) || !fact.possible) {return false;}
+        if (is<RuntimeRole>(fact)) {
+            role = fact.key === "target.linux";
+        } else if (is<Fails>(fact) && fact.name === "fails") {
+            pure = !fact.possible;
+        } else if (is<Reenters>(fact)) {
+            direct = !fact.possible;
+        } else if (is<AnyThread>(fact)) {
+            independent = true;
+        } else if (is<Requires>(fact)) {
+            safe = is<None>(fact.evidence);
+        } else if (!is<Ends>(fact) || !fact.possible) {
+            return false;
+        }
     }
     return role && pure && independent && safe && direct;
 }
@@ -40,7 +49,13 @@ export class Passing implements ImplicitlyCopyable {
 
     readonly bound: BoundedInput | null;
 
-    constructor(retained: boolean, plain: boolean, byteCount: uint32 | null, bound: BoundedInput | null, executor: CallbackExecutor | null) {
+    constructor(
+        retained: boolean,
+        plain: boolean,
+        byteCount: uint32 | null,
+        bound: BoundedInput | null,
+        executor: CallbackExecutor | null,
+    ) {
         this.executor = executor;
         this.bound = bound;
         this.byteCount = byteCount;
@@ -104,7 +119,13 @@ export class ParameterRule {
         return a === null ? b === null : b !== null && a.fresh === b.fresh;
     }
 
-    constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
+    constructor(
+        writes: Writes,
+        passing: Passing,
+        condition: Condition,
+        calls: CallRule,
+        values: owned<List<AllowedValue> | null>,
+    ) {
         this.byteCount = passing.byteCount;
         this.bound = passing.bound;
         this.executor = passing.executor;
@@ -117,9 +138,15 @@ export class ParameterRule {
         this.values = move(values);
     }
 
-    excludesMinimum(): boolean { return is<AboveMinimum>(this.condition); }
-    limited(): boolean { return this.values !== null; }
-    valueCount(): uint32 { return this.values === null ? 0 : rowCount(this.values); }
+    excludesMinimum(): boolean {
+        return is<AboveMinimum>(this.condition);
+    }
+    limited(): boolean {
+        return this.values !== null;
+    }
+    valueCount(): uint32 {
+        return this.values === null ? 0 : rowCount(this.values);
+    }
 
     value(slot: uint32): AllowedValue | null {
         return this.values === null ? null : rowAt(this.values, slot);
@@ -129,10 +156,18 @@ export class ParameterRule {
         let values: List<AllowedValue> | null = null;
         if (this.values !== null) {
             let rows = createList<AllowedValue>();
-            for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) {appendRow(rows, rowAt(this.values, slot));}
+            for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) {
+                appendRow(rows, rowAt(this.values, slot));
+            }
             values = move(rows);
         }
-        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain, this.byteCount, this.bound, this.executor), this.condition, this.calls, move(values));
+        return new ParameterRule(
+            new Writes(this.normal, this.failure),
+            new Passing(this.retained, this.plain, this.byteCount, this.bound, this.executor),
+            this.condition,
+            this.calls,
+            move(values),
+        );
     }
 }
 
@@ -205,7 +240,12 @@ export class OperationPlatform implements ImplicitlyCopyable {
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
 
-    constructor(device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean, needsExecutor: boolean) {
+    constructor(
+        device: DeviceOperation | null,
+        runtime: string | null,
+        noResultCalls: boolean,
+        needsExecutor: boolean,
+    ) {
         this.device = device;
         this.runtime = runtime;
         this.noResultCalls = noResultCalls;
@@ -234,7 +274,13 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
 
-    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, platform: OperationPlatform) {
+    constructor(
+        failures: Failures,
+        ends: boolean | null,
+        independent: boolean,
+        support: OperationSupport,
+        platform: OperationPlatform,
+    ) {
         this.runtime = platform.runtime;
         this.foreign = support.foreign;
         this.fixed = support.fixed;
@@ -280,22 +326,38 @@ export class InputRules {
         this.places = move(places);
     }
 
-    placeCount(): uint32 { return rowCount(this.places); }
-    placeAt(index: uint32): borrow<PlaceRule, this> { return rowAt(this.places, index); }
+    placeCount(): uint32 {
+        return rowCount(this.places);
+    }
+    placeAt(index: uint32): borrow<PlaceRule, this> {
+        return rowAt(this.places, index);
+    }
 
     place(number: uint32): CallRule {
         for (let index: uint32 = 0; index < rowCount(this.places); index += 1) {
             const row: PlaceRule = rowAt(this.places, index);
-            if (row.number === number) {return row.calls;}
+            if (row.number === number) {
+                return row.calls;
+            }
         }
-        return new CallRule(false, new CallTiming(false, false), "nothing says how a function that its result gets is called", false, false);
+        return new CallRule(
+            false,
+            new CallTiming(false, false),
+            "nothing says how a function that its result gets is called",
+            false,
+            false,
+        );
     }
 
     copied(): InputRules {
         let parameters = createList<ParameterRule>();
-        for (let slot: uint32 = 0; slot < rowCount(this.parameters); slot += 1) {appendRow(parameters, rowAt(this.parameters, slot).copied());}
+        for (let slot: uint32 = 0; slot < rowCount(this.parameters); slot += 1) {
+            appendRow(parameters, rowAt(this.parameters, slot).copied());
+        }
         let places = createList<PlaceRule>();
-        for (let index: uint32 = 0; index < rowCount(this.places); index += 1) {appendRow(places, rowAt(this.places, index));}
+        for (let index: uint32 = 0; index < rowCount(this.places); index += 1) {
+            appendRow(places, rowAt(this.places, index));
+        }
         return new InputRules(move(parameters), move(places));
     }
 }
@@ -313,10 +375,18 @@ export class ExternalRules {
     readonly receiver: ParameterRule | null;
     readonly inputs: InputRules;
 
-    constructor(id: string, described: boolean, effects: OperationRule, receiver: owned<ParameterRule | null>, inputs: owned<InputRules>) {
+    constructor(
+        id: string,
+        described: boolean,
+        effects: OperationRule,
+        receiver: owned<ParameterRule | null>,
+        inputs: owned<InputRules>,
+    ) {
         let unsafe = effects.condition !== null || (receiver !== null && receiver.condition !== null);
         for (let slot: uint32 = 0; slot < rowCount(inputs.parameters); slot += 1) {
-            if (rowAt(inputs.parameters, slot).condition !== null) {unsafe = true;}
+            if (rowAt(inputs.parameters, slot).condition !== null) {
+                unsafe = true;
+            }
         }
         this.id = id;
         this.described = described;
@@ -326,33 +396,47 @@ export class ExternalRules {
         this.inputs = move(inputs);
     }
 
-    copied(): ExternalRules { return this.applied(this.effects); }
+    copied(): ExternalRules {
+        return this.applied(this.effects);
+    }
 
     // The same contract with other effects.
-    applied(effects: OperationRule): ExternalRules { return this.copyWith(this.id, effects); }
+    applied(effects: OperationRule): ExternalRules {
+        return this.copyWith(this.id, effects);
+    }
 
-    linked(id: string): ExternalRules { return this.copyWith(id, this.effects); }
+    linked(id: string): ExternalRules {
+        return this.copyWith(id, this.effects);
+    }
 
     private copyWith(id: string, effects: OperationRule): ExternalRules {
         const receiver = this.receiver === null ? null : this.receiver.copied();
         return new ExternalRules(id, this.described, effects, move(receiver), this.inputs.copied());
     }
 
-    parameterCount(): uint32 { return rowCount(this.inputs.parameters); }
+    parameterCount(): uint32 {
+        return rowCount(this.inputs.parameters);
+    }
 
     // The rule of an input of a call, in which the receiver comes first.
     input(position: owned<uint32>): borrow<ParameterRule> {
-        if (this.receiver === null) {return rowAt(this.inputs.parameters, position);}
+        if (this.receiver === null) {
+            return rowAt(this.inputs.parameters, position);
+        }
         return position === 0 ? this.receiver : rowAt(this.inputs.parameters, position - 1);
     }
 
-    parameter(slot: owned<uint32>): borrow<ParameterRule> { return rowAt(this.inputs.parameters, slot); }
+    parameter(slot: owned<uint32>): borrow<ParameterRule> {
+        return rowAt(this.inputs.parameters, slot);
+    }
 
     // A function type cannot state a value restriction or a transfer to another thread.
     limited(): boolean {
         for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) {
             const rule = this.parameter(slot);
-            if (rule.limited() || rule.bound !== null || rule.executor !== null || rule.calls.foreign) {return true;}
+            if (rule.limited() || rule.bound !== null || rule.executor !== null || rule.calls.foreign) {
+                return true;
+            }
         }
         return false;
     }

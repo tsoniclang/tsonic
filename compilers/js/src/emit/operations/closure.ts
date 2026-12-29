@@ -34,13 +34,16 @@ function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
         } else if (is<Element>(row)) {
             steps.append(current);
             current = row.object;
-        } else {break;}
+        } else {
+            break;
+        }
     }
     let result = frame.keep(current, null);
     while (steps.count() !== 0) {
         const row = frame.link.tree.expressions.at(steps.pop());
-        if (is<Member>(row)) {result = member(frame.link.tree, result, row.name);}
-        else if (is<Element>(row)) {
+        if (is<Member>(row)) {
+            result = member(frame.link.tree, result, row.name);
+        } else if (is<Element>(row)) {
             const index = frame.keep(row.index, null);
             result = frame.link.tree.expressions.add(new Element(result, index));
         }
@@ -53,8 +56,12 @@ export function lasting(source: Source, homes: Homes, id: PlaceId): boolean {
     const place = source.place(id);
     const root = slotRoot(place);
     const depth = storageDepth(source.code.body, source.layout.shapes, place, source.slot(root).type);
-    if (source.slot(root).content.owned()) {return depth === 0;}
-    if (!is<CaptureSlot>(source.slot(root).role) || homes.written(root)) {return false;}
+    if (source.slot(root).content.owned()) {
+        return depth === 0;
+    }
+    if (!is<CaptureSlot>(source.slot(root).role) || homes.written(root)) {
+        return false;
+    }
     return depth === 1 && is<TargetStep>(stepAt(source.code.body, place, 0));
 }
 
@@ -63,7 +70,9 @@ export function keepPlace(frame: mut<Frame>, slot: SlotId, loan: Stored, whole: 
     const value = whole ? loan.value : pinned(frame, loan.value);
     frame.storage.place(slot, value);
     const key = loan.key;
-    if (key === null) {return;}
+    if (key === null) {
+        return;
+    }
     const kept = frame.keep(key, null);
     frame.storage.setKey(slot, kept);
 }
@@ -96,12 +105,20 @@ function own(frame: mut<Frame>, inside: Source, homes: Homes, slot: SlotId, give
         const value = variable(frame, name, given.value);
         return new Stored(value, key === null ? null : variable(frame, keyName(name), key));
     }
-    if (!inside.slot(slot).content.owned()) {return given;}
+    if (!inside.slot(slot).content.owned()) {
+        return given;
+    }
     return new Stored(frame.keep(given.value, name), null);
 }
 
 // The captures of a closure in their order. `inside` is its body, and `homes` belongs to that body.
-export function captured(frame: mut<Frame>, source: Source, inside: Source, homes: Homes, operation: ClosureBuild): List<Captured> {
+export function captured(
+    frame: mut<Frame>,
+    source: Source,
+    inside: Source,
+    homes: Homes,
+    operation: ClosureBuild,
+): List<Captured> {
     let result = createList<Captured>();
     for (let position: uint32 = 0; position < operation.captures.count; position += 1) {
         const from = source.code.body.capture(source.code.body.at(operation.captures, position)).value;
@@ -128,15 +145,23 @@ export function install(frame: mut<Frame>, captures: List<Captured>): void {
         const row = rowAt(captures, position);
         frame.storage.place(row.slot, row.home);
         const key = row.key;
-        if (key !== null) {frame.storage.setKey(row.slot, key);}
+        if (key !== null) {
+            frame.storage.setKey(row.slot, key);
+        }
         const box = row.box;
-        if (box !== null) {frame.storage.setBox(row.slot, box);}
+        if (box !== null) {
+            frame.storage.setBox(row.slot, box);
+        }
     }
 }
 
 // Whether the closure has something to release.
 function owns(captures: List<Captured>): boolean {
-    for (let position: uint32 = 0; position < rowCount(captures); position += 1) {if (rowAt(captures, position).released) {return true;}}
+    for (let position: uint32 = 0; position < rowCount(captures); position += 1) {
+        if (rowAt(captures, position).released) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -154,7 +179,9 @@ export class CaptureEnd implements ImplicitlyCopyable {
 
     enter(frame: mut<Frame>): void {
         const flag = this.pending;
-        if (flag === null) {return;}
+        if (flag === null) {
+            return;
+        }
         const taken = frame.link.tree.expressions.add(new TruthLiteral(false));
         assign(frame, flag, taken);
     }
@@ -162,7 +189,9 @@ export class CaptureEnd implements ImplicitlyCopyable {
     attach(frame: mut<Frame>, closure: ExpressionId): void {
         const target = member(frame.link.tree, closure, this.grouped ? stepName : releaseName);
         assign(frame, target, this.action);
-        if (!this.grouped) {return;}
+        if (!this.grouped) {
+            return;
+        }
         const binding = frame.link.runtime(runtimeUnwindClosure);
         const loop = reference(frame.link.tree, binding);
         const start = member(frame.link.tree, closure, releaseName);
@@ -172,17 +201,28 @@ export class CaptureEnd implements ImplicitlyCopyable {
 
 // Release the last capture first. A recursive end guards the step itself,
 // including when an enclosing release already owns the work list.
-export function captureEnd(frame: mut<Frame>, inside: Source, captures: List<Captured>, type: TypeId): CaptureEnd | null {
-    if (!owns(captures)) {return null;}
+export function captureEnd(
+    frame: mut<Frame>,
+    inside: Source,
+    captures: List<Captured>,
+    type: TypeId,
+): CaptureEnd | null {
+    if (!owns(captures)) {
+        return null;
+    }
     const types = new Closed(inside.program, inside.layout);
     let parts = new Parts(types, type);
     for (let position = rowCount(captures); position > 0; position -= 1) {
         const row = rowAt(captures, position - 1);
-        if (row.released) {parts.add(frame.link, inside.slot(row.slot).type, row.home);}
+        if (row.released) {
+            parts.add(frame.link, inside.slot(row.slot).type, row.home);
+        }
     }
     const grouped = inside.layout.releasing.group(type) !== null;
     let inputs = new IdList<Binding>();
-    if (grouped) {inputs.append(frame.link.tree.bindings.add(new Binding("work")));}
+    if (grouped) {
+        inputs.append(frame.link.tree.bindings.add(new Binding("work")));
+    }
     const work = grouped ? reference(frame.link.tree, inputs.at(0)) : null;
     const statements = parts.finish(frame.link, work);
     let body = frame.link.tree.block(statements);
@@ -196,6 +236,8 @@ export function captureEnd(frame: mut<Frame>, inside: Source, captures: List<Cap
         body = frame.link.tree.block(guarded);
     }
     const parameters = frame.link.tree.bindings.run(inputs);
-    const release: ExpressionId = frame.link.tree.expressions.add(new Arrow(new Routine(parameters, body), false, false));
+    const release: ExpressionId = frame.link.tree.expressions.add(
+        new Arrow(new Routine(parameters, body), false, false),
+    );
     return new CaptureEnd(pending, release, grouped);
 }

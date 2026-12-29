@@ -12,5 +12,17 @@ export declare class DerivedBuffer {
 
 export function createHash(name: string): Message;
 export function createHmac(name: string, key: Uint8Array): Message;
-export function hkdfSync(name: string, key: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): DerivedBuffer;
-export function pbkdf2Sync(password: Uint8Array, salt: Uint8Array, iterations: number, length: number, name: string): Uint8Array;
+export function hkdfSync(
+    name: string,
+    key: Uint8Array,
+    salt: Uint8Array,
+    info: Uint8Array,
+    length: number,
+): DerivedBuffer;
+export function pbkdf2Sync(
+    password: Uint8Array,
+    salt: Uint8Array,
+    iterations: number,
+    length: number,
+    name: string,
+): Uint8Array;

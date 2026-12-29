@@ -1,13 +1,26 @@
 import { Map } from "common:collections";
 import { isEmpty } from "common:text";
 import {
-    FormatOptions, ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult, format,
-    formatWithOptions, inspect, parseArgs, parseEnv, stripVTControlCharacters, styleText
+    FormatOptions,
+    ParseArgsOption,
+    ParseArgsOptionsConfig,
+    ParseArgsResult,
+    format,
+    formatWithOptions,
+    inspect,
+    parseArgs,
+    parseEnv,
+    stripVTControlCharacters,
+    styleText,
 } from "node:util";
 
 export function main(): void {
-    if (format("hi %s", "there") !== "hi there") {throw new Error("format");}
-    if (inspect("abc").isEmpty()) {throw new Error("inspect");}
+    if (format("hi %s", "there") !== "hi there") {
+        throw new Error("format");
+    }
+    if (inspect("abc").isEmpty()) {
+        throw new Error("inspect");
+    }
 }
 
 // The checker validates these calls without executing host operations.
@@ -27,7 +40,9 @@ function checkFormatOptionsFields(subject: FormatOptions): void {
     observe(subject.numericSeparator);
 }
 
-function checkFormatOptionsConstruction(): void { new FormatOptions(); }
+function checkFormatOptionsConstruction(): void {
+    new FormatOptions();
+}
 
 function checkParseArgsOptionFields(subject: ParseArgsOption): void {
     observe(subject.type);
@@ -36,7 +51,9 @@ function checkParseArgsOptionFields(subject: ParseArgsOption): void {
     observe(subject.default);
 }
 
-function checkParseArgsOptionConstruction(type: string): void { new ParseArgsOption(type); }
+function checkParseArgsOptionConstruction(type: string): void {
+    new ParseArgsOption(type);
+}
 
 function checkParseArgsOptionsConfigFields(subject: ParseArgsOptionsConfig): void {
     observe(subject.options);
@@ -57,16 +74,32 @@ function checkParseArgsResultConstruction(values: owned<Map<string, string[]>>, 
     new ParseArgsResult(move(values), move(positionals));
 }
 
-function checkParseArgsResultGet(subject: ParseArgsResult, name: string): void { subject.get(name); }
-function checkParseArgsResultGetAll(subject: ParseArgsResult, name: string): void { subject.getAll(name); }
-function checkFormat(template: string): void { format(template); }
+function checkParseArgsResultGet(subject: ParseArgsResult, name: string): void {
+    subject.get(name);
+}
+function checkParseArgsResultGetAll(subject: ParseArgsResult, name: string): void {
+    subject.getAll(name);
+}
+function checkFormat(template: string): void {
+    format(template);
+}
 
 function checkFormatWithOptions(options: FormatOptions, template: string): void {
     formatWithOptions(options, template);
 }
 
-function checkInspect(value: string): void { inspect(value); }
-function checkParseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): void { parseArgs(config, args); }
-function checkParseEnv(content: string): void { parseEnv(content); }
-function checkStripVTControlCharacters(text: string): void { stripVTControlCharacters(text); }
-function checkStyleText(format: string, text: string): void { styleText(format, text); }
+function checkInspect(value: string): void {
+    inspect(value);
+}
+function checkParseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): void {
+    parseArgs(config, args);
+}
+function checkParseEnv(content: string): void {
+    parseEnv(content);
+}
+function checkStripVTControlCharacters(text: string): void {
+    stripVTControlCharacters(text);
+}
+function checkStyleText(format: string, text: string): void {
+    styleText(format, text);
+}

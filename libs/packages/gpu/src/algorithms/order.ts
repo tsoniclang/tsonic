@@ -3,7 +3,11 @@ import type { Buffer, Gpu } from "../core";
 import { scan } from "./linear";
 
 function scatter<T extends Plain>(
-    gpu: Gpu, values: Buffer<T>, flags: Buffer<uint32>, positions: Buffer<uint32>, output: Buffer<T>
+    gpu: Gpu,
+    values: Buffer<T>,
+    flags: Buffer<uint32>,
+    positions: Buffer<uint32>,
+    output: Buffer<T>,
 ): void {
     gpu.each(values.count, at => {
         const i = at.index;
@@ -15,7 +19,9 @@ function scatter<T extends Plain>(
 }
 
 async function selected<T extends Plain>(output: Buffer<T>, positions: Buffer<uint32>): Task<Buffer<T>> {
-    if (positions.count === 0) {return output;}
+    if (positions.count === 0) {
+        return output;
+    }
     const count = await positions.part(positions.count - 1, 1).read();
     return output.part(0, count[0]);
 }
@@ -32,7 +38,11 @@ export function filter<T extends Plain>(gpu: Gpu, values: Buffer<T>, keep: (valu
 // Each pair of runs is independent. Equal elements from the right run
 // count all their equals on the left, preserving their order at each pass.
 function merge<T extends Plain>(
-    gpu: Gpu, from: Buffer<T>, to: Buffer<T>, width: uint32, less: (a: T, b: T) => boolean
+    gpu: Gpu,
+    from: Buffer<T>,
+    to: Buffer<T>,
+    width: uint32,
+    less: (a: T, b: T) => boolean,
 ): void {
     gpu.each(from.count, at => {
         const values = at.read(from);
@@ -53,8 +63,11 @@ function merge<T extends Plain>(
             const mid = low + (high - low) / 2;
             const opposite: borrow<T> = values[other + mid];
             const before = right ? !less(value, opposite) : less(opposite, value);
-            if (before) {low = mid + 1;}
-            else {high = mid;}
+            if (before) {
+                low = mid + 1;
+            } else {
+                high = mid;
+            }
         }
         at.cells(to).store(begin + offset + low, value);
     });
@@ -64,12 +77,16 @@ export function sort<T extends Plain>(gpu: Gpu, values: Buffer<T>, less: (a: T, 
     const count = values.count;
     let source = gpu.empty<T>(count);
     merge(gpu, values, source, 1, less);
-    if (count <= 2) {return source;}
+    if (count <= 2) {
+        return source;
+    }
     let target = gpu.empty<T>(count);
     let width: uint32 = 2;
     while (width < count) {
         merge(gpu, source, target, width, less);
-        if (width >= count - width) {return target;}
+        if (width >= count - width) {
+            return target;
+        }
         const old = source;
         source = target;
         target = old;

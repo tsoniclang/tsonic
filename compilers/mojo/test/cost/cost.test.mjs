@@ -14,26 +14,31 @@ function releasesAt(count) {
         "    constructor(id: int32) { this.id = id; }",
         "    @drop end(this: mut<Part>): void { if (this.id > 0) { const task = pending(); } }",
         "}",
-        "function check(stop: int32, id: int32): void { if (stop === id) throw new Error(\"body\"); }",
+        'function check(stop: int32, id: int32): void { if (stop === id) throw new Error("body"); }',
         "export function run(stop: int32): void {",
     ];
-    for (let i = 1; i <= count; i++) {source.push("    const p" + i + " = new Part(" + i + ");", "    check(stop, " + i + ");");}
+    for (let i = 1; i <= count; i++) {
+        source.push("    const p" + i + " = new Part(" + i + ");", "    check(stop, " + i + ");");
+    }
     source.push("}");
     const { projects } = projectsOf({ source, turn: true, accepted: ["run"], library: true });
     const entry = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
     const text = entry.split(/\n(?=def )/).find(body => body.startsWith("def run("));
     assert.doesNotMatch(text, /finally:/);
     const calls = text.match(/\.release\(/g)?.length ?? 0;
-    assert.equal(calls, count * (count + 1) / 2 + count);
+    assert.equal(calls, (count * (count + 1)) / 2 + count);
     return text.split("\n").length;
 }
 
 test("the size of a run of releases grows at most linearly per exit", context => {
     let previous;
     for (const count of [10, 20, 40]) {
-        const lines = releasesAt(count), perExit = lines / (count + 1);
+        const lines = releasesAt(count),
+            perExit = lines / (count + 1);
         context.diagnostic(count + " owners, " + lines + " lines");
-        if (previous !== undefined) {assert.ok(perExit <= 2 * previous, "more than twice the lines per exit");}
+        if (previous !== undefined) {
+            assert.ok(perExit <= 2 * previous, "more than twice the lines per exit");
+        }
         previous = perExit;
     }
 });
@@ -65,18 +70,33 @@ test("a union tests its tag once per operation and skips arms already copied in 
     assert.doesNotMatch(nested, /copy: Self|__deinit__/);
     const mixed = unionOf("Byte | int32 | Label | string | null");
     const methods = mixed.split("\n    def ");
-    for (const [signature, tag, arms] of [["copy: Self", "copy", 2], ["loan: UnionLoan", "loan", 4], ["lent(", "self", 4], ["__deinit__", "self", 2]]) {
+    for (const [signature, tag, arms] of [
+        ["copy: Self", "copy", 2],
+        ["loan: UnionLoan", "loan", 4],
+        ["lent(", "self", 4],
+        ["__deinit__", "self", 2],
+    ]) {
         const body = methods.find(part => part.includes(signature));
         assert.ok(body, signature);
         const tests = [...body.matchAll(/^        (if|elif) (\w+)\.tag == /gm)];
-        assert.deepEqual(tests.map(test => test[1]), ["if", ...Array(arms - 1).fill("elif")], body);
-        assert.ok(tests.every(test => test[2] === tag), body);
+        assert.deepEqual(
+            tests.map(test => test[1]),
+            ["if", ...Array(arms - 1).fill("elif")],
+            body,
+        );
+        assert.ok(
+            tests.every(test => test[2] === tag),
+            body,
+        );
     }
 });
 
 test("a read-only call borrows an implicit copy unless a later input changes the source", () => {
     const folder = scratch("read");
-    write(folder, "main.ts", `class Row implements Copy {
+    write(
+        folder,
+        "main.ts",
+        `class Row implements Copy {
     name: string;
     constructor(name: string) { this.name = name; }
 }
@@ -89,8 +109,10 @@ export function main(): void {
     let row = new Row("before");
     if (!stable(row) || !changed(row) || row.name !== "after") throw new Error("wrong input");
 }
-`);
-    const output = compileFolder(folder), source = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+`,
+    );
+    const output = compileFolder(folder),
+        source = output.files.find(file => file.path.endsWith("/main.mojo")).text;
     const routine = name => source.split(/\n(?=def )/).find(part => part.startsWith("def " + name + "("));
     assert.doesNotMatch(routine("stable"), /\.copy\(\)/);
     assert.match(routine("changed"), /\.copy\(\)/);
@@ -101,7 +123,10 @@ export function main(): void {
 
 test("source errors construct their message and place out of line", () => {
     const folder = scratch("failure");
-    write(folder, "main.ts", `function check(ok: boolean): void {
+    write(
+        folder,
+        "main.ts",
+        `function check(ok: boolean): void {
     if (!ok) throw new Error("literal");
 }
 function problem(message: owned<string>): Error {
@@ -114,7 +139,8 @@ export function main(): void {
         throw problem(move(text));
     }
 }
-`);
+`,
+    );
     const output = compileFolder(folder);
     const source = output.files.find(file => file.path.endsWith("/main.mojo")).text;
     assert.match(source, /makefailure\("literal", "main\.ts:2:\d+"\)/);
@@ -127,7 +153,10 @@ export function main(): void {
 
 test("only the last owner of a shared snapshot starts its release traversal", () => {
     const folder = scratch("snapshot");
-    write(folder, "main.ts", `class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+    write(
+        folder,
+        "main.ts",
+        `class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
 class Item {
     log: Shared<Log>;
     constructor(log: Shared<Log>) { this.log = copy(log); }
@@ -145,7 +174,8 @@ export function main(): void {
     release(move(snapshot));
     if (log.value.n.load() !== 1) throw new Error("wrong release count");
 }
-`);
+`,
+    );
     const output = compileFolder(folder);
     const types = output.files.find(file => file.path.endsWith("tsonic_types.mojo")).text;
     const entries = types.split(/\n(?=def )/).filter(row => row.startsWith("def release_"));
@@ -153,22 +183,35 @@ export function main(): void {
     const shared = entries.find(row => row.includes("value: Shared[List["));
     const item = entries.find(row => row.includes("value: Shared[Item"));
     assert.match(optional, /if value is None:[\s\S]*return[\s\S]*unsafe_take\(\)[\s\S]*release_\d+\(inner\^\)/);
-    assert.match(shared, /startshared\(value\^, \d+\)[\s\S]*if releases is None:[\s\S]*return[\s\S]*runsteps\(releases\.unsafe_value\(\)\)/);
+    assert.match(
+        shared,
+        /startshared\(value\^, \d+\)[\s\S]*if releases is None:[\s\S]*return[\s\S]*runsteps\(releases\.unsafe_value\(\)\)/,
+    );
     assert.match(item, /releaseshared\(value\^\)/);
-    for (const entry of [optional, shared, item]) {assert.doesNotMatch(entry, /Releases\(/);}
+    for (const entry of [optional, shared, item]) {
+        assert.doesNotMatch(entry, /Releases\(/);
+    }
     const program = buildMojo(join(output.folder, "start.mojo"), ["-I", output.folder]);
     const { code, errors } = limited(program, []);
     assert.equal(code, 0, errors);
 });
 
 test("spreading 100 MB costs at most 1.1 times an allocation and memcpy", context => {
-    const output = pair("lists"), blocks = join(output.folder, "blocks.o");
+    const output = pair("lists"),
+        blocks = join(output.folder, "blocks.o");
     assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
     const program = buildMojo(join(output.folder, "spread.mojo"), ["-I", output.folder, "-O3", "-Xlinker", blocks]);
     const { code, out, errors } = limited(program, []);
     assert.equal(code, 0, out + errors);
     const [generated, native] = out.trim().split(" ").map(Number);
-    context.diagnostic("100 MB spread " + generated / 1e6 + " ms, memcpy " + native / 1e6 + " ms, ratio " + (generated / native).toFixed(3));
+    context.diagnostic(
+        "100 MB spread " +
+            generated / 1e6 +
+            " ms, memcpy " +
+            native / 1e6 +
+            " ms, ratio " +
+            (generated / native).toFixed(3),
+    );
     assert.ok(generated > 0 && native > 0 && generated <= 1.1 * native, out);
 });
 
@@ -189,7 +232,10 @@ test("list extensions use the destination while a different prefix is still copi
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /appendone\(this\.rows, n\)[\s\S]*beginsuffix\((\w+), 1, \w+\)[\s\S]*appendlist\(this\.rows, \1\^\)/);
+    assert.match(
+        text,
+        /appendone\(this\.rows, n\)[\s\S]*beginsuffix\((\w+), 1, \w+\)[\s\S]*appendlist\(this\.rows, \1\^\)/,
+    );
     assert.match(text, /beginsuffix\((\w+), 1, \w+\)[\s\S]*appendlist\(a, \1\^\)/);
     const selected = text.match(/var (\w+): .* = lendmut\(checkedelement\(viewlist\(xs\),/);
     assert.ok(selected, text);
@@ -260,7 +306,10 @@ test("the suffix can be a different owned field of the same receiver", () => {
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(text, /var (\w+): String = this\.unit\s+this\.output \+= \1/);
-    assert.match(text, /beginsuffix\((\w+), 0, \w+\)\s+var (\w+): .* = viewlist\(this\.ys\)\s+appendcopied\(\1, 0, \2\)\s+appendlist\(this\.xs, \1\^\)/);
+    assert.match(
+        text,
+        /beginsuffix\((\w+), 0, \w+\)\s+var (\w+): .* = viewlist\(this\.ys\)\s+appendcopied\(\1, 0, \2\)\s+appendlist\(this\.xs, \1\^\)/,
+    );
     assert.doesNotMatch(text, /\bjoin\(/);
 });
 
@@ -272,7 +321,8 @@ function optionOutput(source) {
 function narrowed(type, initial, action, explicit) {
     const value = explicit ? "move(next)" : "next";
     const field = { string: "characterCount", Position: "code ?? 0", "Shared<int32>": "value", "int32[]": "count" };
-    const returns = action === "field" ? (type === "Shared<int32>" ? "int32" : "uint32") : action === "list" ? "uint32" : type;
+    const returns =
+        action === "field" ? (type === "Shared<int32>" ? "int32" : "uint32") : action === "list" ? "uint32" : type;
     const absent = returns === type ? initial : "0";
     const lines = {
         local: ["const x = " + value + ";", "return move(x);"],
@@ -283,8 +333,12 @@ function narrowed(type, initial, action, explicit) {
         result: ["return " + value + ";"],
     };
     const source = [];
-    if (action === "field") {source.push(`class Box { field: ${type}; constructor() { this.field = ${initial}; } }`);}
-    if (action === "argument") {source.push(`function consume(x: owned<${type}>): ${type} { return move(x); }`);}
+    if (action === "field") {
+        source.push(`class Box { field: ${type}; constructor() { this.field = ${initial}; } }`);
+    }
+    if (action === "argument") {
+        source.push(`function consume(x: owned<${type}>): ${type} { return move(x); }`);
+    }
     return source.concat([
         `function make(present: boolean): ${type} | null { if (!present) return null; return ${initial}; }`,
         `export function run(present: boolean): ${returns} {`,
@@ -296,8 +350,12 @@ function narrowed(type, initial, action, explicit) {
 }
 
 test("a narrowed optional copies or transfers exactly once as checked", () => {
-    const types = [["string", '"text"', false], ["Position", '"ab".start', false],
-        ["Shared<int32>", "new Shared<int32>(7)", true], ["int32[]", "[2, 3]", true]];
+    const types = [
+        ["string", '"text"', false],
+        ["Position", '"ab".start', false],
+        ["Shared<int32>", "new Shared<int32>(7)", true],
+        ["int32[]", "[2, 3]", true],
+    ];
     for (const [type, initial, explicit] of types) {
         for (const action of ["local", "variable", "field", "list", "argument", "result"]) {
             const text = optionOutput(narrowed(type, initial, action, explicit));
@@ -309,7 +367,8 @@ test("a narrowed optional copies or transfers exactly once as checked", () => {
 });
 
 test("only the jumps that cross a loop need storage for the transferred owner", async () => {
-    let direct = 0, outer = 0;
+    let direct = 0,
+        outer = 0;
     for await (const row of emittedCases("ownership/control/jump-transfers:")) {
         assert.equal(row.failed, undefined, row.name);
         const text = row.projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
@@ -410,7 +469,10 @@ test("next is inlined only for a single generator without another branch", () =>
         "    return n;",
         "}",
     ].join("\n");
-    for (const [choice, single] of [["first()", true], ["(b ? first() : second())", false]]) {
+    for (const [choice, single] of [
+        ["first()", true],
+        ["(b ? first() : second())", false],
+    ]) {
         const { projects } = projectsOf({ source: source.replace("CHOICE", choice), accepted: ["sum"], library: true });
         const text = projects[0].files.find(file => file.path === "tsonic_types.mojo").text;
         assert.match(text, /def next\(/);
@@ -426,7 +488,7 @@ test("nested subscripts and moved prefixes keep their checks and ownership", () 
         "    xs[i][j + 1] = xs[i][j + 1] + text;",
         "    let values: string[] = [text];",
         "    let names: string[] = [];",
-        "    names = [...move(values), \"abc\"];",
+        '    names = [...move(values), "abc"];',
         "    let items: Item[] = [];",
         "    items = [...move(items), new Item()];",
         "}",
@@ -447,7 +509,7 @@ test("a call returning a suffix cannot become an extension of the full list", ()
         "    return xs.slice(start.at);",
         "}",
         "export function run(tail: string): string {",
-        "    let xs: string[] = [\"first\", \"second\"];",
+        '    let xs: string[] = ["first", "second"];',
         "    const offset = new Offset(1);",
         "    xs = [...suffix(xs, offset), tail];",
         "    return xs[0];",
@@ -464,7 +526,10 @@ test("a short float interpolation uses no heap blocks", context => {
     const output = pair("operations");
     const blocks = join(output.folder, "blocks.o");
     assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
-    write(output.folder, "number.mojo", `from std.ffi import external_call
+    write(
+        output.folder,
+        "number.mojo",
+        `from std.ffi import external_call
 from tsonic_program.app.main import floatText
 
 def main():
@@ -473,7 +538,8 @@ def main():
     var result = floatText(value)
     var made = external_call["tsonic_blocks_made", Int]() - before
     print(made, result)
-`);
+`,
+    );
     const app = buildMojo(join(output.folder, "number.mojo"), ["-I", output.folder, "-O3", "-Xlinker", blocks]);
     const { code, out, errors } = limited(app, []);
     assert.equal(code, 0, errors);

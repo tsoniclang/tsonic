@@ -14,9 +14,31 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
-import { operatorAnd, operatorEqual, operatorLess, operatorLessEqual, operatorNegate, operatorNot } from "../../tree/operator.js";
+import {
+    operatorAnd,
+    operatorEqual,
+    operatorLess,
+    operatorLessEqual,
+    operatorNegate,
+    operatorNot,
+} from "../../tree/operator.js";
 import { Assign, Evaluate, If, type Statement } from "../../tree/statement.js";
-import { binary, type ExpressionId, integer, invoke0, invoke1, invoke3, load, member, method0, method1, reference, truth, typeValue, unary } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke0,
+    invoke1,
+    invoke3,
+    load,
+    member,
+    method0,
+    method1,
+    reference,
+    truth,
+    typeValue,
+    unary,
+} from "../frame/expression.js";
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
@@ -49,11 +71,21 @@ function block(link: mut<Link>, statement: Statement): Block {
     return link.tree.block(statements);
 }
 
-export function deviceBound(frame: mut<Frame>, source: Source, id: OperationId, index: ExpressionId, length: ExpressionId): void {
+export function deviceBound(
+    frame: mut<Frame>,
+    source: Source,
+    id: OperationId,
+    index: ExpressionId,
+    length: ExpressionId,
+): void {
     const device = frame.link.gpu.device;
-    if (device === null) {throw new Error("A device bound without a device");}
+    if (device === null) {
+        throw new Error("A device bound without a device");
+    }
     const bound = source.code.body.row(id).operation;
-    if (!is<Bound>(bound)) {throw new Error("Expected a device bound");}
+    if (!is<Bound>(bound)) {
+        throw new Error("Expected a device bound");
+    }
     const comparison = bound.comparison.same(through) ? operatorLessEqual : operatorLess;
     const valid = binary(frame.link.tree, comparison, index, length);
     const type = frame.link.plain(intrinsicBool);
@@ -85,11 +117,20 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
     return method0(frame.link.tree, storage, "at");
 }
 
-export function deviceElement(frame: mut<Frame>, step: ElementStep, element: ExpressionId, change: boolean): ExpressionId {
+export function deviceElement(
+    frame: mut<Frame>,
+    step: ElementStep,
+    element: ExpressionId,
+    change: boolean,
+): ExpressionId {
     const device = frame.link.gpu.device;
-    if (device === null || step.bound === null) {return element;}
+    if (device === null || step.bound === null) {
+        return element;
+    }
     const saved = frame.link.gpu.bounds.lookup(device, step.bound);
-    if (saved === null) {return element;}
+    if (saved === null) {
+        return element;
+    }
     const test = new Id<Expression>(saved);
     const kind = frame.link.program.types.kind(step.type);
     // A scalar read is its own loan. Do not take either address, even transiently.
@@ -109,8 +150,16 @@ export function deviceElement(frame: mut<Frame>, step: ElementStep, element: Exp
     return load(frame.link.tree, pointer, change);
 }
 
-function overflow(link: mut<Link>, op: Arithmetic, left: ExpressionId, right: ExpressionId, type: TypeId): ExpressionId | null {
-    if (!op.policy.same(modeChecked) || !op.operator.same(opDivide) || !signedInteger(op.domain)) {return null;}
+function overflow(
+    link: mut<Link>,
+    op: Arithmetic,
+    left: ExpressionId,
+    right: ExpressionId,
+    type: TypeId,
+): ExpressionId | null {
+    if (!op.policy.same(modeChecked) || !op.operator.same(opDivide) || !signedInteger(op.domain)) {
+        return null;
+    }
     const form = valueType(link, type);
     const name = typeValue(link.tree, form);
     const minimum = member(link.tree, name, "min");
@@ -122,7 +171,13 @@ function overflow(link: mut<Link>, op: Arithmetic, left: ExpressionId, right: Ex
 }
 
 // Materialize both operands before checking either one. The valid branch cannot raise.
-export function division(frame: mut<Frame>, source: Source, op: Arithmetic, first: ExpressionId, second: ExpressionId): ExpressionId {
+export function division(
+    frame: mut<Frame>,
+    source: Source,
+    op: Arithmetic,
+    first: ExpressionId,
+    second: ExpressionId,
+): ExpressionId {
     const type = source.slot(op.result).type;
     const form = valueType(frame.link, type);
     const left = frame.keep(first, form);

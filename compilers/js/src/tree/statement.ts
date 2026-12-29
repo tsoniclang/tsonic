@@ -7,7 +7,9 @@ import type { Expression } from "./expression.js";
 export class Evaluate implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
 
-    constructor(value: Id<Expression>) { this.value = value; }
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
 }
 
 export class Constant implements ImplicitlyCopyable {
@@ -33,13 +35,17 @@ export class Variable implements ImplicitlyCopyable {
 export class Return implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
 
-    constructor(value: Id<Expression> | null) { this.value = value; }
+    constructor(value: Id<Expression> | null) {
+        this.value = value;
+    }
 }
 
 export class Raise implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
 
-    constructor(value: Id<Expression>) { this.value = value; }
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
 }
 
 export class Case implements ImplicitlyCopyable {
@@ -102,7 +108,13 @@ export class Repeat implements ImplicitlyCopyable {
     readonly step: Id<Expression> | null;
     readonly body: Block;
 
-    constructor(label: Id<Label> | null, test: Id<Expression> | null, step: Id<Expression> | null, body: Block, index: Id<Binding> | null) {
+    constructor(
+        label: Id<Label> | null,
+        test: Id<Expression> | null,
+        step: Id<Expression> | null,
+        body: Block,
+        index: Id<Binding> | null,
+    ) {
         this.index = index;
         this.label = label;
         this.test = test;
@@ -127,13 +139,17 @@ export class DoWhile implements ImplicitlyCopyable {
 export class Break implements ImplicitlyCopyable {
     readonly label: Id<Label> | null;
 
-    constructor(label: Id<Label> | null) { this.label = label; }
+    constructor(label: Id<Label> | null) {
+        this.label = label;
+    }
 }
 
 export class Continue implements ImplicitlyCopyable {
     readonly label: Id<Label> | null;
 
-    constructor(label: Id<Label> | null) { this.label = label; }
+    constructor(label: Id<Label> | null) {
+        this.label = label;
+    }
 }
 
 export class Caught implements ImplicitlyCopyable {
@@ -151,7 +167,9 @@ export class Caught implements ImplicitlyCopyable {
 export class Finalized implements ImplicitlyCopyable {
     readonly finalizer: Block;
 
-    constructor(finalizer: Block) { this.finalizer = finalizer; }
+    constructor(finalizer: Block) {
+        this.finalizer = finalizer;
+    }
 }
 
 export class Protect implements ImplicitlyCopyable {
@@ -185,4 +203,19 @@ export class Tail implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Evaluate | Constant | Variable | Return | Raise | Switch | If | ForOf | Repeat | DoWhile | Break | Continue | Protect | Group | Tail;
+export type Statement =
+    | Evaluate
+    | Constant
+    | Variable
+    | Return
+    | Raise
+    | Switch
+    | If
+    | ForOf
+    | Repeat
+    | DoWhile
+    | Break
+    | Continue
+    | Protect
+    | Group
+    | Tail;

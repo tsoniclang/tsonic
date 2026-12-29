@@ -3,7 +3,21 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { FieldStep, type PlaceId } from "../../core/storage/place.js";
-import { Action, type ActionId, type Frame, Always, Possible, type Route, type Work, ByFlag, FlagChange, Install, Lose, RunEnd, Select } from "../../core/bodies/release.js";
+import {
+    Action,
+    type ActionId,
+    type Frame,
+    Always,
+    Possible,
+    type Route,
+    type Work,
+    ByFlag,
+    FlagChange,
+    Install,
+    Lose,
+    RunEnd,
+    Select,
+} from "../../core/bodies/release.js";
 import { Value } from "../../core/bodies/ways.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
@@ -21,9 +35,15 @@ export const storageDuty: uint32 = 6;
 export function positionOf(code: Verified, id: PlaceId, receiver: uint32 | null): SlotId | null {
     const place = code.body.place(id);
     const root = place.root;
-    if (!is<Id<Slot>>(root)) {return null;}
-    if (place.steps.count === 0) {return root;}
-    if (receiver === null || root.position !== receiver || place.steps.count !== 1) {return null;}
+    if (!is<Id<Slot>>(root)) {
+        return null;
+    }
+    if (place.steps.count === 0) {
+        return root;
+    }
+    if (receiver === null || root.position !== receiver || place.steps.count !== 1) {
+        return null;
+    }
     const step = code.body.step(code.body.rows.pool.at(place.steps, 0));
     return is<FieldStep>(step) ? new Id<Slot>(code.body.slotCount() + step.position) : null;
 }
@@ -72,7 +92,9 @@ export class Occupants {
         this.matched = 0;
         this.orders = new PairIndex();
         let width: uint32 = 1;
-        while (width < count && width < 0x8000_0000) {width *= 2;}
+        while (width < count && width < 0x8000_0000) {
+            width *= 2;
+        }
         this.width = width;
         this.valid = true;
         this.retained = 0;
@@ -87,11 +109,17 @@ export class Occupants {
         for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
             const row = code.change(new Id<FlagChange>(i));
             const at = row.at;
-            if (!is<Id<Action>>(at)) {continue;}
+            if (!is<Id<Action>>(at)) {
+                continue;
+            }
             const work = code.action(at).work;
-            if (!is<Install>(work)) {continue;}
+            if (!is<Install>(work)) {
+                continue;
+            }
             const slot = positionOf(code, work.place, this.receiver);
-            if (slot === null || slot.position < this.base) {continue;}
+            if (slot === null || slot.position < this.base) {
+                continue;
+            }
             this.orders.insert(row.flag.position, slot.position + 1, row.value ? 1 : 0);
             const prior = owners.at(row.flag.position);
             const same = row.value && (prior === 0 || prior === slot.position + 1);
@@ -99,7 +127,9 @@ export class Occupants {
         }
         for (let i: uint32 = 0; i < code.flagCount(); i += 1) {
             const owner = owners.at(i);
-            if (owner === 0 || owner === many) {continue;}
+            if (owner === 0 || owner === many) {
+                continue;
+            }
             this.guardedSlots.replace(i, owner);
             this.flags.replace(owner - 1, i + 1);
         }
@@ -111,13 +141,17 @@ export class Occupants {
     compares(flag: uint32, first: uint32, second: uint32): boolean {
         return (this.orders.lookup(flag, first) ?? 1) === 0 && (this.orders.lookup(flag, second) ?? 0) === 1;
     }
-    clears(cut: uint32, flag: uint32): boolean { return (this.changes.lookup(cut, flag) ?? occupied) === vacant; }
+    clears(cut: uint32, flag: uint32): boolean {
+        return (this.changes.lookup(cut, flag) ?? occupied) === vacant;
+    }
     keeps(cut: uint32, slot: uint32): boolean {
         const flag = this.flags.at(slot);
         return flag === 0 || !this.clears(cut, flag - 1);
     }
     scan(code: Verified, work: Work): boolean {
-        if (!is<Select>(work) || this.field(work.flag.position) === 0 || work.no === null) {return false;}
+        if (!is<Select>(work) || this.field(work.flag.position) === 0 || work.no === null) {
+            return false;
+        }
         const next = code.action(work.no).work;
         return is<Select>(next) && this.field(next.flag.position) !== 0 && next.no !== null;
     }
@@ -128,11 +162,15 @@ export class Occupants {
     private part(this: mut<Occupants>, code: Verified, id: PlaceId): uint32 | null {
         const place = code.body.place(id);
         const root = place.root;
-        if (!is<Id<Slot>>(root)) {return null;}
+        if (!is<Id<Slot>>(root)) {
+            return null;
+        }
         let key = root.position;
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const step = code.body.step(code.body.at(place.steps, i));
-            if (!is<FieldStep>(step)) {break;}
+            if (!is<FieldStep>(step)) {
+                break;
+            }
             const next = this.base + this.parts.count();
             key = this.parts.insert(key, step.position + 1, next) ?? next;
         }
@@ -146,7 +184,9 @@ export class Occupants {
             const cut = is<Id<Action>>(at) ? code.startCount() + at.position : at.position;
             if (row.unless !== null) {
                 // Only a field installation can condition an arrival change.
-                if (cut < this.starts) {this.valid = false;}
+                if (cut < this.starts) {
+                    this.valid = false;
+                }
                 continue;
             }
             const prior = this.changes.insert(cut, row.flag.position, row.value ? occupied : vacant);
@@ -160,37 +200,52 @@ export class Occupants {
 
     initial(this: mut<Occupants>, code: Verified, duties: Uint32Vector): uint32 {
         this.indexChanges(code);
-        if (this.receiver !== null) {this.fieldFlags(code);}
+        if (this.receiver !== null) {
+            this.fieldFlags(code);
+        }
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
             const release = is<RunEnd>(work) ? code.release(work.step) : null;
             const yes = is<Select>(work) && work.yes !== null ? code.action(work.yes).work : null;
             const loss = is<Lose>(yes) && is<Value>(yes.result) ? yes.result.slot : null;
             const slot = release !== null ? positionOf(code, release.place, this.receiver) : loss;
-            const flag = release !== null && is<ByFlag>(release.when) ? release.when.flag : is<Select>(work) ? work.flag : null;
-            if (flag === null) {continue;}
+            const flag =
+                release !== null && is<ByFlag>(release.when) ? release.when.flag : is<Select>(work) ? work.flag : null;
+            if (flag === null) {
+                continue;
+            }
             if (slot === null) {
                 const path = release === null ? null : this.part(code, release.place);
                 if (path !== null) {
                     const old = this.parts.insert(path, 0, flag.position + 1);
-                    if (old !== null && old !== flag.position + 1) {this.valid = false;}
+                    if (old !== null && old !== flag.position + 1) {
+                        this.valid = false;
+                    }
                 }
                 continue;
             }
             const owner = this.guardedSlots.at(flag.position);
-            if (owner !== 0 && owner !== slot.position + 1) {this.valid = false;}
+            if (owner !== 0 && owner !== slot.position + 1) {
+                this.valid = false;
+            }
             this.guardedSlots.replace(flag.position, slot.position + 1);
             const prior = this.flags.at(slot.position);
-            if (prior !== 0 && prior !== flag.position + 1) {this.valid = false;}
+            if (prior !== 0 && prior !== flag.position + 1) {
+                this.valid = false;
+            }
             this.flags.replace(slot.position, flag.position + 1);
             const input = slot.position < this.base && is<InputSlot | CaptureSlot>(code.body.slot(slot).role);
-            if (code.flag(flag).start !== input) {this.valid = false;}
+            if (code.flag(flag).start !== input) {
+                this.valid = false;
+            }
         }
         let retained: uint32 = 0;
         let root: uint32 = 0;
         const width = this.width;
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-            if (duties.at(i) === retainedDuty) {retained = this.set(retained, width, i, occupied);}
+            if (duties.at(i) === retainedDuty) {
+                retained = this.set(retained, width, i, occupied);
+            }
             if (is<InputSlot | CaptureSlot>(code.body.slot(new Id<Slot>(i)).role)) {
                 root = this.set(root, width, i, duties.at(i) === 0 ? present : occupied);
             }
@@ -200,12 +255,18 @@ export class Occupants {
     }
 
     private pair(this: mut<Occupants>, left: uint32, right: uint32): uint32 {
-        if (left === 0 && right === 0) {return 0;}
+        if (left === 0 && right === 0) {
+            return 0;
+        }
         const next = this.pairs.count() + 1;
         return this.pairs.insert(left, right, next) ?? next;
     }
-    private left(root: uint32): uint32 { return root === 0 ? 0 : this.pairs.leftAt(root - 1); }
-    private right(root: uint32): uint32 { return root === 0 ? 0 : this.pairs.rightAt(root - 1); }
+    private left(root: uint32): uint32 {
+        return root === 0 ? 0 : this.pairs.leftAt(root - 1);
+    }
+    private right(root: uint32): uint32 {
+        return root === 0 ? 0 : this.pairs.rightAt(root - 1);
+    }
 
     private get(root: uint32, slot: uint32): uint32 {
         let at = root;
@@ -220,25 +281,35 @@ export class Occupants {
         const value = this.get(root, slot);
         return value === present || value === occupied || value === idle;
     }
-    building(root: uint32, slot: uint32): boolean { return this.get(root, slot) === constructing; }
+    building(root: uint32, slot: uint32): boolean {
+        return this.get(root, slot) === constructing;
+    }
     begin(this: mut<Occupants>, root: uint32, slot: uint32): uint32 {
         const width = this.width;
         const old = this.get(root, slot);
-        if (old !== vacant && old !== present) {this.valid = false;}
+        if (old !== vacant && old !== present) {
+            this.valid = false;
+        }
         return this.set(root, width, slot, constructing);
     }
     plain(this: mut<Occupants>, root: uint32, slot: uint32, filled: boolean): uint32 {
         const width = this.width;
         return this.set(root, width, slot, filled ? present : vacant);
     }
-    quiet(root: uint32, slot: uint32): boolean { return this.get(root, slot) === idle; }
+    quiet(root: uint32, slot: uint32): boolean {
+        return this.get(root, slot) === idle;
+    }
     narrow(this: mut<Occupants>, root: uint32, slot: uint32): uint32 {
         const value = this.get(root, slot);
-        if (value !== occupied && value !== idle) {this.valid = false;}
+        if (value !== occupied && value !== idle) {
+            this.valid = false;
+        }
         const width = this.width;
         return this.set(root, width, slot, idle);
     }
-    held(root: uint32, slot: uint32): boolean { return this.get(root, slot) === heldIdle; }
+    held(root: uint32, slot: uint32): boolean {
+        return this.get(root, slot) === heldIdle;
+    }
     hold(this: mut<Occupants>, root: uint32, slot: uint32, held: boolean): uint32 {
         const width = this.width;
         return this.set(root, width, slot, held ? heldIdle : vacant);
@@ -249,7 +320,9 @@ export class Occupants {
         let result = root;
         for (let i = this.base; i < this.flags.count(); i += 1) {
             const field = this.get(root, i);
-            if (field === vacant || field === guarded || field === guardedIdle) {this.valid = false;}
+            if (field === vacant || field === guarded || field === guardedIdle) {
+                this.valid = false;
+            }
             result = this.set(result, width, i, vacant);
         }
         return result;
@@ -262,8 +335,12 @@ export class Occupants {
         let left = a;
         let right = b;
         if (receiver !== null && this.get(a, receiver) !== this.get(b, receiver)) {
-            if (this.get(a, receiver) === vacant) {right = this.unwind(b, duties);}
-            if (this.get(b, receiver) === vacant) {left = this.unwind(a, duties);}
+            if (this.get(a, receiver) === vacant) {
+                right = this.unwind(b, duties);
+            }
+            if (this.get(b, receiver) === vacant) {
+                left = this.unwind(a, duties);
+            }
         }
         return this.join(left, right);
     }
@@ -274,14 +351,24 @@ export class Occupants {
         let rest = root;
         const task = frame.outstanding;
         const ready = frame.ready;
-        if (task !== null) {rest = this.set(rest, width, task.position, vacant);}
-        if (ready !== null) {rest = this.set(rest, width, ready.position, vacant);}
+        if (task !== null) {
+            rest = this.set(rest, width, task.position, vacant);
+        }
+        if (ready !== null) {
+            rest = this.set(rest, width, ready.position, vacant);
+        }
         for (let i: uint32 = 0; i < frame.live.count; i += 1) {
             const live = code.livePlace(code.at(frame.live, i));
-            if (!live.owner) {continue;}
+            if (!live.owner) {
+                continue;
+            }
             const slot = code.body.place(live.place).root;
-            if (!is<Id<Slot>>(slot)) {return false;}
-            if (duties.at(slot.position) === retainedDuty) {continue;}
+            if (!is<Id<Slot>>(slot)) {
+                return false;
+            }
+            if (duties.at(slot.position) === retainedDuty) {
+                continue;
+            }
             rest = this.set(rest, width, slot.position, vacant);
         }
         return this.clean(rest, this.retained, width, 0, duties);
@@ -298,10 +385,16 @@ export class Occupants {
         if (receiver !== null && this.get(root, receiver) !== vacant) {
             let complete = true;
             for (let i = this.base; i < duties.count(); i += 1) {
-                if (this.get(root, i) === vacant) {complete = false;}
-                if (duties.at(i) === marker) {state = this.set(state, width, i, vacant);}
+                if (this.get(root, i) === vacant) {
+                    complete = false;
+                }
+                if (duties.at(i) === marker) {
+                    state = this.set(state, width, i, vacant);
+                }
             }
-            if (complete && duties.at(receiver) === receiverDuty) {this.valid = false;}
+            if (complete && duties.at(receiver) === receiverDuty) {
+                this.valid = false;
+            }
             state = this.set(state, width, receiver, vacant);
         }
         return state;
@@ -310,56 +403,89 @@ export class Occupants {
     // A suspension may omit dead storage. Its logical end remains in
     // the route and must still be consumed at exit.
     private clean(root: uint32, retained: uint32, width: uint32, base: uint32, pause: Uint32Vector | null): boolean {
-        if (root === retained) {return true;}
+        if (root === retained) {
+            return true;
+        }
         if (width === 1) {
-            if (root === present || root === constructing) {return retained === vacant;}
-            if (pause !== null && pause.at(base) === storageDuty) {return true;}
-            if (root === guardedIdle) {return retained === vacant;}
+            if (root === present || root === constructing) {
+                return retained === vacant;
+            }
+            if (pause !== null && pause.at(base) === storageDuty) {
+                return true;
+            }
+            if (root === guardedIdle) {
+                return retained === vacant;
+            }
             return root === idle && retained !== guarded;
         }
         const half = width / 2;
-        return this.clean(this.left(root), this.left(retained), half, base, pause) &&
-            this.clean(this.right(root), this.right(retained), half, base + half, pause);
+        return (
+            this.clean(this.left(root), this.left(retained), half, base, pause) &&
+            this.clean(this.right(root), this.right(retained), half, base + half, pause)
+        );
     }
 
     // A presence test is also a fact on entry to the selected arm.
     branch(this: mut<Occupants>, state: uint32, flag: uint32, yes: boolean): uint32 | null {
         const id = this.guardedSlots.at(flag);
-        if (id === 0) {return state;}
+        if (id === 0) {
+            return state;
+        }
         const actual = this.get(state, id - 1);
         const value = yes ? (actual === guardedIdle ? idle : occupied) : vacant;
-        if (actual !== guarded && actual !== guardedIdle) {return actual === value || (yes && actual === idle) ? state : null;}
+        if (actual !== guarded && actual !== guardedIdle) {
+            return actual === value || (yes && actual === idle) ? state : null;
+        }
         const width = this.width;
         return this.set(state, width, id - 1, value);
     }
 
     private set(this: mut<Occupants>, root: uint32, width: uint32, slot: uint32, value: uint32): uint32 {
-        if (width === 1) {return value;}
+        if (width === 1) {
+            return value;
+        }
         let left = this.left(root);
         let right = this.right(root);
         const bit = width / 2;
-        if ((slot & bit) === 0) {left = this.set(left, bit, slot, value);}
-        else {right = this.set(right, bit, slot, value);}
+        if ((slot & bit) === 0) {
+            left = this.set(left, bit, slot, value);
+        } else {
+            right = this.set(right, bit, slot, value);
+        }
         return this.pair(left, right);
     }
 
     private merge(this: mut<Occupants>, a: uint32, b: uint32, first: uint32, width: uint32): uint32 {
-        if (a === b) {return a;}
+        if (a === b) {
+            return a;
+        }
         if (width === 1) {
-            if (a === present || b === present) {return vacant;}
+            if (a === present || b === present) {
+                return vacant;
+            }
             if (a === constructing || b === constructing) {
                 const other = a === constructing ? b : a;
-                if (other === vacant) {return vacant;}
-                if (this.flags.at(first) === 0) {this.valid = false;}
+                if (other === vacant) {
+                    return vacant;
+                }
+                if (this.flags.at(first) === 0) {
+                    this.valid = false;
+                }
                 return guarded;
             }
-            if (a === heldIdle || b === heldIdle) {this.valid = false;}
+            if (a === heldIdle || b === heldIdle) {
+                this.valid = false;
+            }
             if (a === idle || b === idle) {
                 const other = a === idle ? b : a;
                 return other === vacant && this.flags.at(first) !== 0 ? guardedIdle : other;
             }
-            if ((a === guardedIdle && b === vacant) || (b === guardedIdle && a === vacant)) {return guardedIdle;}
-            if (this.flags.at(first) === 0) {this.valid = false;}
+            if ((a === guardedIdle && b === vacant) || (b === guardedIdle && a === vacant)) {
+                return guardedIdle;
+            }
+            if (this.flags.at(first) === 0) {
+                this.valid = false;
+            }
             return guarded;
         }
         const bit = width / 2;
@@ -380,13 +506,20 @@ export class Occupants {
     // consumes the holding. A field take leaves the containing slot intact.
     drain(this: mut<Occupants>, code: Verified, cut: uint32, source: SlotId | PlaceId): void {
         let flag: uint32 = 0;
-        if (is<Id<Slot>>(source)) {flag = this.flags.at(source.position);}
-        else if (this.parts.count() !== 0) {
+        if (is<Id<Slot>>(source)) {
+            flag = this.flags.at(source.position);
+        } else if (this.parts.count() !== 0) {
             const path = this.part(code, source);
-            if (path !== null) {flag = this.parts.lookup(path, 0) ?? 0;}
+            if (path !== null) {
+                flag = this.parts.lookup(path, 0) ?? 0;
+            }
         }
-        if (flag === 0) {return;}
-        if (!this.clears(cut, flag - 1)) {this.valid = false;}
+        if (flag === 0) {
+            return;
+        }
+        if (!this.clears(cut, flag - 1)) {
+            this.valid = false;
+        }
         this.matched += 1;
     }
 
@@ -394,11 +527,20 @@ export class Occupants {
     // exclude assignments to any other flag, including on a revisited start.
     finishStart(this: mut<Occupants>, cut: uint32): void {
         const count: uint32 = cut < this.published.count() ? this.published.at(cut) : 0;
-        if (this.matched !== count) {this.valid = false;}
+        if (this.matched !== count) {
+            this.valid = false;
+        }
         this.matched = 0;
     }
 
-    change(this: mut<Occupants>, root: uint32, slot: uint32, filled: boolean, cut: uint32 | null, conditional: boolean): uint32 {
+    change(
+        this: mut<Occupants>,
+        root: uint32,
+        slot: uint32,
+        filled: boolean,
+        cut: uint32 | null,
+        conditional: boolean,
+    ): uint32 {
         const flag = this.flags.at(slot);
         const old = this.get(root, slot);
         const next = filled ? occupied : vacant;
@@ -406,12 +548,18 @@ export class Occupants {
         // Taking or ending it still requires the flag.
         const install = filled && cut !== null && cut >= this.starts;
         const needsGuard = old === guarded || (old === guardedIdle && !install);
-        if (old === heldIdle || (!conditional && (old === next || needsGuard))) {this.valid = false;}
+        if (old === heldIdle || (!conditional && (old === next || needsGuard))) {
+            this.valid = false;
+        }
         if (flag !== 0 && cut !== null) {
             const assigned = this.changes.lookup(cut, flag - 1);
-            if (cut < this.starts) {this.matched += 1;}
+            if (cut < this.starts) {
+                this.matched += 1;
+            }
             const present = install && slot >= this.base && old === idle;
-            if (assigned === null ? !present : assigned !== next) {this.valid = false;}
+            if (assigned === null ? !present : assigned !== next) {
+                this.valid = false;
+            }
         }
         const width = this.width;
         const receiver = this.receiver;
@@ -445,7 +593,9 @@ export class Rounds {
         this.offset = 0;
     }
     private match(this: mut<Rounds>, item: uint32, depth: uint32): boolean {
-        if (depth === 0) {this.shape.append(item);}
+        if (depth === 0) {
+            this.shape.append(item);
+        }
         const at = this.offset;
         this.offset += 1;
         return at < this.shape.count() && this.shape.at(at) === item;
@@ -458,12 +608,18 @@ export class Rounds {
         while (at !== null) {
             const action = code.action(at);
             const work = action.work;
-            if (action.then !== null) {return false;}
+            if (action.then !== null) {
+                return false;
+            }
             if (is<RunEnd>(work)) {
                 const end = code.release(work.step);
                 const field = positionOf(code, end.place, states.receiver);
-                if (!is<Always>(end.when) || field === null || field.position + 1 !== slot) {return false;}
-                if (!states.clears(code.startCount() + at.position, test.flag.position)) {return false;}
+                if (!is<Always>(end.when) || field === null || field.position + 1 !== slot) {
+                    return false;
+                }
+                if (!states.clears(code.startCount() + at.position, test.flag.position)) {
+                    return false;
+                }
                 const failure = action.failure;
                 if (is<Possible>(failure)) {
                     this.failures.append(failure.route);
@@ -471,18 +627,32 @@ export class Rounds {
                 }
                 return this.match(0, depth);
             }
-            if (!is<Select>(work)) {return false;}
+            if (!is<Select>(work)) {
+                return false;
+            }
             const other = states.field(work.flag.position);
-            if (other === 0 || other >= last || other === slot || !this.match(other, depth)) {return false;}
+            if (other === 0 || other >= last || other === slot || !this.match(other, depth)) {
+                return false;
+            }
             last = other;
             if (!sameAction(work.yes, test.no)) {
-                if (work.yes === null) {return false;}
+                if (work.yes === null) {
+                    return false;
+                }
                 const compare = code.action(work.yes);
                 const order = compare.work;
-                if (!is<Select>(order) || compare.then !== null || !sameAction(order.yes, test.no)) {return false;}
-                if (!sameAction(order.no, work.no) || !states.compares(order.flag.position, slot, other)) {return false;}
-                if (!this.match(order.flag.position + 1, depth)) {return false;}
-            } else if (!this.match(0, depth)) {return false;}
+                if (!is<Select>(order) || compare.then !== null || !sameAction(order.yes, test.no)) {
+                    return false;
+                }
+                if (!sameAction(order.no, work.no) || !states.compares(order.flag.position, slot, other)) {
+                    return false;
+                }
+                if (!this.match(order.flag.position + 1, depth)) {
+                    return false;
+                }
+            } else if (!this.match(0, depth)) {
+                return false;
+            }
             at = work.no;
         }
         return false;
@@ -495,10 +665,16 @@ export class Rounds {
         while (id !== null) {
             const action = code.action(id);
             const test = action.work;
-            if (!is<Select>(test) || (!id.same(first) && action.then !== null)) {return false;}
+            if (!is<Select>(test) || (!id.same(first) && action.then !== null)) {
+                return false;
+            }
             const owner = states.field(test.flag.position);
-            if (owner <= last || !this.match(owner, depth) || !this.winner(code, states, test, depth)) {return false;}
-            if (depth === 0) {this.fields.append(owner - 1);}
+            if (owner <= last || !this.match(owner, depth) || !this.winner(code, states, test, depth)) {
+                return false;
+            }
+            if (depth === 0) {
+                this.fields.append(owner - 1);
+            }
             last = owner;
             id = test.no;
         }
@@ -506,19 +682,27 @@ export class Rounds {
     }
 
     check(this: mut<Rounds>, code: Verified, states: Occupants, head: ActionId): boolean {
-        if (!this.round(code, states, head, 0) || this.fields.count() < 3) {return false;}
+        if (!this.round(code, states, head, 0) || this.fields.count() < 3) {
+            return false;
+        }
         this.seen.insert(head.position, 0, 0);
         for (let n: uint32 = 0; n <= this.failures.count(); n += 1) {
             let id = n === 0 ? code.action(head).then : code.route(this.failures.at(n - 1)).first;
             let depth: uint32 = n === 0 ? 1 : this.depths.at(n - 1);
             while (depth < this.fields.count()) {
-                if (id === null) {return false;}
+                if (id === null) {
+                    return false;
+                }
                 const prior = this.seen.insert(id.position, 0, depth);
-                if (prior === null ? !this.round(code, states, id, depth) : prior !== depth) {return false;}
+                if (prior === null ? !this.round(code, states, id, depth) : prior !== depth) {
+                    return false;
+                }
                 id = code.action(id).then;
                 depth += 1;
             }
-            if (id !== null && states.scan(code, code.action(id).work)) {return false;}
+            if (id !== null && states.scan(code, code.action(id).work)) {
+                return false;
+            }
             this.tails.append(id === null ? 0 : id.position + 1);
         }
         return true;

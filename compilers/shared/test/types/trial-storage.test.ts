@@ -11,7 +11,10 @@ test("type references survive row growth and require the correct declaration dom
         assert.equal(types.selfOwner(id).position, i + 7);
     }
     assert.throws(() => types.selfOwner(types.primitive(kindInt32)), /Expected interface self/);
-    const domains: [TypeId extends DeclarationId ? never : true, DeclarationId extends TypeId ? never : true] = [true, true];
+    const domains: [TypeId extends DeclarationId ? never : true, DeclarationId extends TypeId ? never : true] = [
+        true,
+        true,
+    ];
     assert.ok(domains.every(Boolean));
 });
 

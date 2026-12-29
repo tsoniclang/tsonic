@@ -38,21 +38,20 @@ export class Response {
     }
 }
 
-async function upload(
-    connection: owned<Connection>, progress: owned<Progress>, work: owned<Task<void>>
-): Task<void> {
+async function upload(connection: owned<Connection>, progress: owned<Progress>, work: owned<Task<void>>): Task<void> {
     try {
         await move(work);
         progress.sent();
     } catch (error) {
-        if (progress.fail(move(error))) {connection.abort();}
-        else {connection.retire();}
+        if (progress.fail(move(error))) {
+            connection.abort();
+        } else {
+            connection.retire();
+        }
     }
 }
 
-async function exchange(
-    connection: owned<Connection>, input: owned<Request>
-): Task<Response> {
+async function exchange(connection: owned<Connection>, input: owned<Request>): Task<Response> {
     let success = false;
     try {
         const { method, target, headers, body } = move(input);
@@ -65,11 +64,15 @@ async function exchange(
         const received = await readResponse(connection.clone(), method, null, progress.clone());
         const { decoder, head: final } = move(received);
         const reader = new Body(connection, move(decoder), move(writer), progress, persistent);
-        if (reader.ready()) {reader.finish();}
+        if (reader.ready()) {
+            reader.finish();
+        }
         success = true;
         return new Response(move(final), move(reader));
     } finally {
-        if (!success) {connection.abort();}
+        if (!success) {
+            connection.abort();
+        }
     }
 }
 

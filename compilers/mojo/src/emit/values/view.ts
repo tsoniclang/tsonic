@@ -10,7 +10,14 @@ import { kindSlice } from "@types/domains/domains";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
 import { memberName } from "../../layout/view.js";
-import { runtimeForget, runtimeHanded, runtimeNewobject, runtimeNoclass, runtimeObjectof, runtimeViewobject } from "../../runtime/catalog.js";
+import {
+    runtimeForget,
+    runtimeHanded,
+    runtimeNewobject,
+    runtimeNoclass,
+    runtimeObjectof,
+    runtimeViewobject,
+} from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType } from "../../tree/intrinsic.js";
 import { Evaluate } from "../../tree/statement.js";
@@ -27,11 +34,18 @@ import type { Source } from "../frame/source.js";
 import { contentType, inputForm } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
-
 // Indexed(1, viewobject(xs), UInt32(len(xs))): a slice behind an interface. It has no object that could be named.
-function sliceView(frame: mut<Frame>, source: Source, operation: InterfaceBuild, type: TypeId, concrete: TypeId): ExpressionId {
+function sliceView(
+    frame: mut<Frame>,
+    source: Source,
+    operation: InterfaceBuild,
+    type: TypeId,
+    concrete: TypeId,
+): ExpressionId {
     const given = operation.value;
-    if (is<Id<Constant>>(given)) {throw new Error("A slice is no constant");}
+    if (is<Id<Constant>>(given)) {
+        throw new Error("A slice is no constant");
+    }
     const place = slotValue(frame, source, given);
     const form = contentType(frame.link, concrete, readPassing);
     const kept = frame.keep(place, form);
@@ -65,7 +79,9 @@ export function view(frame: mut<Frame>, source: Source, variables: Variables, op
         const view = readView(frame.link, type, number, place, slice);
         return give(frame, source, variables, operation.result, new Result(view, false));
     }
-    const value = slice ? sliceView(frame, source, operation, type, concrete) : objectView(frame, source, operation, type);
+    const value = slice
+        ? sliceView(frame, source, operation, type, concrete)
+        : objectView(frame, source, operation, type);
     give(frame, source, variables, operation.result, new Result(value, false));
 }
 
@@ -74,7 +90,9 @@ export function view(frame: mut<Frame>, source: Source, variables: Variables, op
 function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: Call): ExpressionId {
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
-        if (is<Id<Constant>>(given)) {continue;}
+        if (is<Id<Constant>>(given)) {
+            continue;
+        }
         const row = source.slot(given);
         const value = passed(frame, source, given, row.type, row.content);
         const gone = row.content.owned() && !plainType(source.program, row.type);
@@ -90,9 +108,17 @@ function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: C
 }
 
 // shape.call_2(loop, a)
-export function viewCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
+export function viewCall(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    id: OperationId,
+    operation: Call,
+): void {
     const target = operation.target;
-    if (!is<SlotTarget>(target)) {throw new Error("Expected a call through an interface");}
+    if (!is<SlotTarget>(target)) {
+        throw new Error("Expected a call through an interface");
+    }
     const type = inputType(source, operation, 0);
     if (!frame.link.layout.outside.gives(type) && rowCount(frame.link.names.callables.of(type)) === 0) {
         const never = nobody(frame, source, id, operation);

@@ -5,18 +5,67 @@ import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Binding, Label } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
-import { Anonymous, ArrayBuild, Arrow, Assign, Binary, Choice, Create, Element, Invoke, Member, ObjectBuild, Reference,
-    Sequence, Spread, Unary, type Expression, type YieldValue } from "../tree/expression.js";
+import {
+    Anonymous,
+    ArrayBuild,
+    Arrow,
+    Assign,
+    Binary,
+    Choice,
+    Create,
+    Element,
+    Invoke,
+    Member,
+    ObjectBuild,
+    Reference,
+    Sequence,
+    Spread,
+    Unary,
+    type Expression,
+    type YieldValue,
+} from "../tree/expression.js";
 import { type Intrinsic } from "../tree/intrinsic.js";
-import { FloatLiteral, IntegerLiteral, type Keyword, PatternLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../tree/literal.js";
+import {
+    FloatLiteral,
+    IntegerLiteral,
+    type Keyword,
+    PatternLiteral,
+    TextLiteral,
+    TruthLiteral,
+    WideLiteral,
+} from "../tree/literal.js";
 import { operatorNegate } from "../tree/operator.js";
-import { accessStrength, assignmentStrength, coalesceStrength, sequenceStrength, unaryStrength,
-    primaryStrength } from "../tree/precedence.js";
+import {
+    accessStrength,
+    assignmentStrength,
+    coalesceStrength,
+    sequenceStrength,
+    unaryStrength,
+    primaryStrength,
+} from "../tree/precedence.js";
 import type { ClassItem } from "../tree/module.js";
 import type { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import { Break, Caught, Constant, Continue, DoWhile, Evaluate, type Finalized, ForOf, Group, If, Protect, Raise, Repeat,
-    Return, Switch, Tail, Variable, type Statement } from "../tree/statement.js";
+import {
+    Break,
+    Caught,
+    Constant,
+    Continue,
+    DoWhile,
+    Evaluate,
+    type Finalized,
+    ForOf,
+    Group,
+    If,
+    Protect,
+    Raise,
+    Repeat,
+    Return,
+    Switch,
+    Tail,
+    Variable,
+    type Statement,
+} from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
@@ -44,15 +93,24 @@ export class Code {
         this.repeats = new Repeats();
     }
 
-    declare(this: mut<Code>, binding: Id<Binding>): void { this.names.give(binding, this.tree.bindings); }
-    name(this: mut<Code>, binding: Id<Binding>): void { this.out.text(this.names.of(binding)); }
+    declare(this: mut<Code>, binding: Id<Binding>): void {
+        this.names.give(binding, this.tree.bindings);
+    }
+    name(this: mut<Code>, binding: Id<Binding>): void {
+        this.out.text(this.names.of(binding));
+    }
 
     note(this: mut<Code>, binding: Id<Binding>, line: boolean): void {
         const message = this.tree.deprecation(binding);
-        if (message === null) {return;}
+        if (message === null) {
+            return;
+        }
         deprecation(this.out, null, message);
-        if (line) {this.out.line();}
-        else {this.out.text(" ");}
+        if (line) {
+            this.out.line();
+        } else {
+            this.out.text(" ");
+        }
     }
 
     // The text that follows comes from this row.
@@ -68,26 +126,48 @@ export class Code {
     // An error names the place of the last name before the inputs of a call, or that of the parenthesis if there is none.
     private called(this: mut<Code>, mark: uint32): void {
         const count = this.spine.count();
-        if (count === mark) {return;}
+        if (count === mark) {
+            return;
+        }
         const id = this.spine.at(count - 1);
-        if (is<Invoke>(this.tree.expressions.at(id))) {this.fromExpression(id);}
+        if (is<Invoke>(this.tree.expressions.at(id))) {
+            this.fromExpression(id);
+        }
     }
 
     // The operand that begins the text of an expression.
     private first(row: Expression): Id<Expression> | null {
-        if (is<Binary>(row)) {return row.left;}
-        if (is<Member>(row)) {return row.object;}
-        if (is<Element>(row)) {return row.object;}
-        if (is<Invoke>(row)) {return row.callee;}
-        if (is<Choice>(row)) {return row.test;}
-        if (is<Assign>(row)) {return row.target;}
+        if (is<Binary>(row)) {
+            return row.left;
+        }
+        if (is<Member>(row)) {
+            return row.object;
+        }
+        if (is<Element>(row)) {
+            return row.object;
+        }
+        if (is<Invoke>(row)) {
+            return row.callee;
+        }
+        if (is<Choice>(row)) {
+            return row.test;
+        }
+        if (is<Assign>(row)) {
+            return row.target;
+        }
         return null;
     }
 
     private firstStrength(row: Expression, child: Expression): uint32 {
-        if (is<Binary>(row)) {return leftStrength(row, child);}
-        if (is<Member>(row)) {return objectStrength(child);}
-        if (is<Choice>(row)) {return coalesceStrength;}
+        if (is<Binary>(row)) {
+            return leftStrength(row, child);
+        }
+        if (is<Member>(row)) {
+            return objectStrength(child);
+        }
+        if (is<Choice>(row)) {
+            return coalesceStrength;
+        }
         return accessStrength;
     }
 
@@ -99,12 +179,18 @@ export class Code {
         while (true) {
             const row = this.tree.expressions.at(current);
             const wrap = strength(row) < needed;
-            if (wrap) {this.out.text("(");}
+            if (wrap) {
+                this.out.text("(");
+            }
             const next = this.first(row);
             if (next === null) {
-                if (is<Reference>(row) || is<Intrinsic>(row)) {this.called(mark);}
+                if (is<Reference>(row) || is<Intrinsic>(row)) {
+                    this.called(mark);
+                }
                 this.leaf(current);
-                if (wrap) {this.out.text(")");}
+                if (wrap) {
+                    this.out.text(")");
+                }
                 break;
             }
             this.spine.append(current);
@@ -115,7 +201,9 @@ export class Code {
         while (this.spine.count() !== mark) {
             const id = this.spine.pop();
             this.rest(id, mark);
-            if (this.wrapped.pop() !== 0) {this.out.text(")");}
+            if (this.wrapped.pop() !== 0) {
+                this.out.text(")");
+            }
         }
     }
 
@@ -127,7 +215,9 @@ export class Code {
             this.out.text(" ");
             return this.expression(row.right, rightStrength(row));
         }
-        if (is<Member>(row)) {return this.member(row.name, mark);}
+        if (is<Member>(row)) {
+            return this.member(row.name, mark);
+        }
         if (is<Element>(row)) {
             this.out.text("[");
             this.expression(row.index, sequenceStrength);
@@ -139,7 +229,9 @@ export class Code {
             this.list(row.inputs);
             return this.out.text(")");
         }
-        if (is<Choice>(row)) {return this.alternatives(row);}
+        if (is<Choice>(row)) {
+            return this.alternatives(row);
+        }
         if (is<Assign>(row)) {
             this.out.text(" = ");
             this.expression(row.value, assignmentStrength);
@@ -154,7 +246,9 @@ export class Code {
             this.expression(row.yes, assignmentStrength);
             this.out.text(" : ");
             const next = this.tree.expressions.at(row.no);
-            if (!is<Choice>(next)) {return this.expression(row.no, assignmentStrength);}
+            if (!is<Choice>(next)) {
+                return this.expression(row.no, assignmentStrength);
+            }
             this.expression(next.test, coalesceStrength);
             row = next;
         }
@@ -173,7 +267,9 @@ export class Code {
 
     private list(this: mut<Code>, items: Run<Expression>): void {
         for (let position: uint32 = 0; position < items.count; position += 1) {
-            if (position !== 0) {this.out.text(", ");}
+            if (position !== 0) {
+                this.out.text(", ");
+            }
             const item = this.tree.expressions.item(items, position);
             this.expression(item, assignmentStrength);
         }
@@ -181,16 +277,30 @@ export class Code {
 
     private leaf(this: mut<Code>, id: Id<Expression>): void {
         const row = this.tree.expressions.at(id);
-        if (is<Reference>(row)) {return this.name(row.binding);}
-        if (is<Intrinsic>(row)) {return this.intrinsic(row);}
+        if (is<Reference>(row)) {
+            return this.name(row.binding);
+        }
+        if (is<Intrinsic>(row)) {
+            return this.intrinsic(row);
+        }
         if (is<IntegerLiteral>(row)) {
-            if (row.negative && row.magnitude !== 0) {this.out.text("-");}
+            if (row.negative && row.magnitude !== 0) {
+                this.out.text("-");
+            }
             return this.out.text(decimal(row.magnitude));
         }
-        if (is<TextLiteral>(row)) {return quote(this.out, row.value);}
-        if (is<TruthLiteral>(row)) {return this.out.text(row.value ? "true" : "false");}
-        if (is<Keyword>(row)) {return this.out.text(row.text);}
-        if (is<FloatLiteral>(row)) {return this.out.text(floatText(row));}
+        if (is<TextLiteral>(row)) {
+            return quote(this.out, row.value);
+        }
+        if (is<TruthLiteral>(row)) {
+            return this.out.text(row.value ? "true" : "false");
+        }
+        if (is<Keyword>(row)) {
+            return this.out.text(row.text);
+        }
+        if (is<FloatLiteral>(row)) {
+            return this.out.text(floatText(row));
+        }
         if (is<WideLiteral>(row)) {
             this.out.text(wideText(row));
             return this.out.text("n");
@@ -201,7 +311,9 @@ export class Code {
             this.out.text("/");
             return this.out.text(row.flags);
         }
-        if (is<Unary>(row)) {return this.unary(row);}
+        if (is<Unary>(row)) {
+            return this.unary(row);
+        }
         if (is<Create>(row)) {
             this.fromExpression(id);
             this.out.text("new ");
@@ -210,16 +322,24 @@ export class Code {
             this.list(row.inputs);
             return this.out.text(")");
         }
-        if (is<Sequence>(row)) {return this.list(row.items);}
+        if (is<Sequence>(row)) {
+            return this.list(row.items);
+        }
         if (is<ArrayBuild>(row)) {
             this.out.text("[");
             this.list(row.items);
             return this.out.text("]");
         }
-        if (is<ObjectBuild>(row)) {return this.object(row);}
-        if (is<Arrow>(row)) {return this.arrow(row);}
+        if (is<ObjectBuild>(row)) {
+            return this.object(row);
+        }
+        if (is<Arrow>(row)) {
+            return this.arrow(row);
+        }
         if (is<Anonymous>(row)) {
-            if (row.form.waits) {this.out.text("async ");}
+            if (row.form.waits) {
+                this.out.text("async ");
+            }
             this.out.text(row.form.star ? "function* " : "function ");
             return this.routine(row.routine);
         }
@@ -227,13 +347,17 @@ export class Code {
             this.out.text("...");
             return this.expression(row.value, assignmentStrength);
         }
-        if (is<YieldValue>(row)) {this.suspend(row);}
+        if (is<YieldValue>(row)) {
+            this.suspend(row);
+        }
     }
 
     private suspend(this: mut<Code>, row: YieldValue): void {
         this.out.text("yield");
         const value = row.value;
-        if (value === null) {return;}
+        if (value === null) {
+            return;
+        }
         this.out.text(" ");
         this.expression(value, assignmentStrength);
     }
@@ -241,7 +365,9 @@ export class Code {
     private intrinsic(this: mut<Code>, row: Intrinsic): void {
         this.out.text(row.root);
         const member = row.member;
-        if (member === null) {return;}
+        if (member === null) {
+            return;
+        }
         this.out.text(".");
         this.out.text(member);
     }
@@ -250,14 +376,17 @@ export class Code {
     private unary(this: mut<Code>, row: Unary): void {
         this.out.text(row.operator.text);
         const operand = this.tree.expressions.at(row.operand);
-        const negative = is<Unary>(operand) ? operand.operator.same(operatorNegate)
+        const negative = is<Unary>(operand)
+            ? operand.operator.same(operatorNegate)
             : is<IntegerLiteral>(operand) || is<WideLiteral>(operand) || is<FloatLiteral>(operand);
         this.expression(row.operand, row.operator.same(operatorNegate) && negative ? primaryStrength : unaryStrength);
     }
 
     private object(this: mut<Code>, row: ObjectBuild): void {
         const prototype = row.prototypeOf;
-        if (row.fields.count === 0 && prototype === null) {return this.out.text("{}");}
+        if (row.fields.count === 0 && prototype === null) {
+            return this.out.text("{}");
+        }
         this.out.text("{ ");
         if (prototype !== null) {
             this.out.text("__proto__: Object.getPrototypeOf(");
@@ -265,7 +394,9 @@ export class Code {
             this.out.text(")");
         }
         for (let position: uint32 = 0; position < row.fields.count; position += 1) {
-            if (position !== 0 || prototype !== null) {this.out.text(", ");}
+            if (position !== 0 || prototype !== null) {
+                this.out.text(", ");
+            }
             const field = this.tree.fields.at(this.tree.fields.item(row.fields, position));
             this.key(field.name);
             this.out.text(": ");
@@ -276,18 +407,26 @@ export class Code {
 
     // The plain key __proto__ would set the prototype.
     private key(this: mut<Code>, name: string): void {
-        if (name === "__proto__") {return this.out.text("[\"__proto__\"]");}
-        if (memberName(name)) {return this.out.text(name);}
+        if (name === "__proto__") {
+            return this.out.text('["__proto__"]');
+        }
+        if (memberName(name)) {
+            return this.out.text(name);
+        }
         quote(this.out, name);
     }
 
     private parameters(this: mut<Code>, routine: Routine, rest: boolean): void {
         this.out.text("(");
         for (let position: uint32 = 0; position < routine.parameters.count; position += 1) {
-            if (position !== 0) {this.out.text(", ");}
+            if (position !== 0) {
+                this.out.text(", ");
+            }
             const binding = this.tree.bindings.item(routine.parameters, position);
             this.note(binding, false);
-            if (rest && position + 1 === routine.parameters.count) {this.out.text("...");}
+            if (rest && position + 1 === routine.parameters.count) {
+                this.out.text("...");
+            }
             this.declare(binding);
             this.name(binding);
         }
@@ -313,11 +452,18 @@ export class Code {
             const method = this.tree.methods.at(this.tree.methods.item(item.methods, i));
             this.out.line();
             this.note(method.body.binding, true);
-            if (method.body.form.waits) {this.out.text("async ");}
-            if (method.body.form.star) {this.out.text("*");}
+            if (method.body.form.waits) {
+                this.out.text("async ");
+            }
+            if (method.body.form.star) {
+                this.out.text("*");
+            }
             const name = method.name;
-            if (name === null) {this.out.text("[Symbol.iterator]");}
-            else {this.key(name);}
+            if (name === null) {
+                this.out.text("[Symbol.iterator]");
+            } else {
+                this.key(name);
+            }
             this.routine(method.body.routine);
         }
         this.out.close();
@@ -334,12 +480,15 @@ export class Code {
     private arrow(this: mut<Code>, row: Arrow): void {
         const routine = row.routine;
         const mark = this.names.enter();
-        if (row.waits) {this.out.text("async ");}
+        if (row.waits) {
+            this.out.text("async ");
+        }
         this.parameters(routine, row.rest);
         this.out.text(" => ");
         const value = this.result(routine.body);
-        if (value === null) {this.block(routine.body);}
-        else {
+        if (value === null) {
+            this.block(routine.body);
+        } else {
             const only = this.tree.identity(routine.body, 0);
             this.fromStatement(only);
             this.guarded(value, assignmentStrength);
@@ -348,7 +497,9 @@ export class Code {
     }
 
     private result(body: Block): Id<Expression> | null {
-        if (body.count !== 1) {return null;}
+        if (body.count !== 1) {
+            return null;
+        }
         const only = this.tree.statement(body, 0);
         return is<Return>(only) ? only.value : null;
     }
@@ -359,7 +510,9 @@ export class Code {
         while (true) {
             const row = this.tree.expressions.at(current);
             const next = is<Sequence>(row) ? this.tree.expressions.item(row.items, 0) : this.first(row);
-            if (next === null) {break;}
+            if (next === null) {
+                break;
+            }
             current = next;
         }
         const start = this.tree.expressions.at(current);
@@ -368,7 +521,9 @@ export class Code {
     }
 
     block(this: mut<Code>, block: Block): void {
-        if (block.count === 0) {return this.out.text("{}");}
+        if (block.count === 0) {
+            return this.out.text("{}");
+        }
         const mark = this.names.enter();
         this.open(block, block.count);
         this.out.close();
@@ -378,8 +533,11 @@ export class Code {
     private open(this: mut<Code>, block: Block, end: uint32): void {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
-            if (is<Constant>(row)) {this.declare(row.binding);}
-            else if (is<Variable>(row)) {this.declare(row.binding);}
+            if (is<Constant>(row)) {
+                this.declare(row.binding);
+            } else if (is<Variable>(row)) {
+                this.declare(row.binding);
+            }
         }
         this.out.open();
         for (let position: uint32 = 0; position < end; position += 1) {
@@ -392,20 +550,48 @@ export class Code {
     private statement(this: mut<Code>, id: Id<Statement>): void {
         this.fromStatement(id);
         const row = this.tree.statementAt(id);
-        if (is<Evaluate>(row)) {return this.evaluate(row.value);}
-        if (is<Constant>(row)) {return this.constant(row.binding, row.value);}
-        if (is<Variable>(row)) {return this.variable(row);}
-        if (is<If>(row)) {return this.branch(row);}
-        if (is<Switch>(row)) {return this.cases(row);}
-        if (is<Return>(row)) {return this.simple("return", row.value);}
-        if (is<Raise>(row)) {return this.simple("throw", row.value);}
-        if (is<ForOf>(row)) {return this.forOf(row);}
-        if (is<Repeat>(row)) {return this.repeat(row);}
-        if (is<DoWhile>(row)) {return this.doWhile(row);}
-        if (is<Break>(row)) {return this.jump("break", row.label);}
-        if (is<Continue>(row)) {return this.jump("continue", row.label);}
-        if (is<Protect>(row)) {return this.protect(row);}
-        if (is<Group>(row)) {return this.group(row);}
+        if (is<Evaluate>(row)) {
+            return this.evaluate(row.value);
+        }
+        if (is<Constant>(row)) {
+            return this.constant(row.binding, row.value);
+        }
+        if (is<Variable>(row)) {
+            return this.variable(row);
+        }
+        if (is<If>(row)) {
+            return this.branch(row);
+        }
+        if (is<Switch>(row)) {
+            return this.cases(row);
+        }
+        if (is<Return>(row)) {
+            return this.simple("return", row.value);
+        }
+        if (is<Raise>(row)) {
+            return this.simple("throw", row.value);
+        }
+        if (is<ForOf>(row)) {
+            return this.forOf(row);
+        }
+        if (is<Repeat>(row)) {
+            return this.repeat(row);
+        }
+        if (is<DoWhile>(row)) {
+            return this.doWhile(row);
+        }
+        if (is<Break>(row)) {
+            return this.jump("break", row.label);
+        }
+        if (is<Continue>(row)) {
+            return this.jump("continue", row.label);
+        }
+        if (is<Protect>(row)) {
+            return this.protect(row);
+        }
+        if (is<Group>(row)) {
+            return this.group(row);
+        }
         this.tail(id);
     }
 
@@ -420,7 +606,9 @@ export class Code {
                 continue;
             }
             const row = this.tree.statementAt(id);
-            if (!is<Tail>(row)) {return this.statement(id);}
+            if (!is<Tail>(row)) {
+                return this.statement(id);
+            }
             this.shared(id, row);
             id = row.rest;
         }
@@ -430,12 +618,18 @@ export class Code {
     private shared(this: mut<Code>, id: Id<Statement>, row: Tail): void {
         const again = this.repeats.again(id, this.out.depth) && !this.out.copies;
         const before = this.out.row;
-        if (again) {this.out.record();}
+        if (again) {
+            this.out.record();
+        }
         this.statement(row.statement);
         this.out.line();
-        if (!again) {return;}
+        if (!again) {
+            return;
+        }
         const text = this.out.recorded();
-        if (text === null) {return;}
+        if (text === null) {
+            return;
+        }
         this.repeats.keep(id, new Kept(text, this.out.row - before, 1, row.rest));
     }
 
@@ -482,7 +676,9 @@ export class Code {
     }
 
     private marked(this: mut<Code>, label: Id<Label> | null): void {
-        if (label === null) {return;}
+        if (label === null) {
+            return;
+        }
         this.label(label);
         this.out.text(": ");
     }
@@ -502,9 +698,13 @@ export class Code {
             this.out.text(": ");
             this.block(arm.body);
             const last = arm.body.count === 0 ? null : this.tree.statement(arm.body, arm.body.count - 1);
-            if (last === null || !is<Return | Raise | Continue>(last)) {this.out.text(" break;");}
+            if (last === null || !is<Return | Raise | Continue>(last)) {
+                this.out.text(" break;");
+            }
             const next = arm.next;
-            if (next === null) {break;}
+            if (next === null) {
+                break;
+            }
             id = next;
         }
         const otherwise = row.otherwise;
@@ -526,7 +726,9 @@ export class Code {
             this.out.text(") ");
             this.block(row.yes);
             const no = row.no;
-            if (no === null) {break;}
+            if (no === null) {
+                break;
+            }
             this.out.text(" else ");
             const last = no.count === 0 ? null : this.tree.statement(no, no.count - 1);
             if (last === null || !is<If>(last)) {
@@ -573,7 +775,9 @@ export class Code {
             this.out.text("for (let ");
             this.name(index);
             this.out.text(" = 0; ");
-            if (test !== null) {this.expression(test, sequenceStrength);}
+            if (test !== null) {
+                this.expression(test, sequenceStrength);
+            }
             this.out.text("; ");
             this.name(index);
             this.out.text("++) ");
@@ -583,11 +787,16 @@ export class Code {
         }
         if (step === null) {
             this.out.text("while (");
-            if (test === null) {this.out.text("true");}
-            else {this.expression(test, sequenceStrength);}
+            if (test === null) {
+                this.out.text("true");
+            } else {
+                this.expression(test, sequenceStrength);
+            }
         } else {
             this.out.text("for (; ");
-            if (test !== null) {this.expression(test, sequenceStrength);}
+            if (test !== null) {
+                this.expression(test, sequenceStrength);
+            }
             this.out.text("; ");
             this.expression(step, sequenceStrength);
         }
@@ -608,8 +817,11 @@ export class Code {
         this.out.text("try ");
         this.block(row.body);
         const exit = row.exit;
-        if (is<Caught>(exit)) {this.caught(exit);}
-        else {this.finalized(exit);}
+        if (is<Caught>(exit)) {
+            this.caught(exit);
+        } else {
+            this.finalized(exit);
+        }
     }
 
     private caught(this: mut<Code>, exit: Caught): void {
@@ -625,7 +837,9 @@ export class Code {
         this.block(exit.handler);
         this.names.leave(mark);
         const finalizer = exit.finalizer;
-        if (finalizer === null) {return;}
+        if (finalizer === null) {
+            return;
+        }
         this.out.text(" finally ");
         this.block(finalizer);
     }

@@ -7,19 +7,30 @@ import { forward, holds } from "../settings/paths";
 import { LinkedFolder, Output, marker } from "./output";
 
 // The folders beside the output while it is written.
-export function newFolder(output: string): string { return `${output}.new`; }
-export function oldFolder(output: string): string { return `${output}.old`; }
+export function newFolder(output: string): string {
+    return `${output}.new`;
+}
+export function oldFolder(output: string): string {
+    return `${output}.old`;
+}
 
 function isNumber(text: string): boolean {
-    for (const character of text) {if (character < char("0") || character > char("9")) {return false;}}
+    for (const character of text) {
+        if (character < char("0") || character > char("9")) {
+            return false;
+        }
+    }
     return !text.isEmpty;
 }
 
 function isWord(text: string): boolean {
     for (const character of text) {
         const code = character.code;
-        const letter = (code >= char("a").code && code <= char("z").code) || (code >= char("A").code && code <= char("Z").code);
-        if (!letter && (code < char("0").code || code > char("9").code) && code !== char("-").code) {return false;}
+        const letter =
+            (code >= char("a").code && code <= char("z").code) || (code >= char("A").code && code <= char("Z").code);
+        if (!letter && (code < char("0").code || code > char("9").code) && code !== char("-").code) {
+            return false;
+        }
     }
     return !text.isEmpty;
 }
@@ -29,10 +40,22 @@ function isVersion(text: string): boolean {
     const cut = text.find("-");
     const numbers = cut === null ? text : text.slice(text.start, cut);
     const parts = numbers.split(".");
-    if (parts.count !== 3) {return false;}
-    for (const part of parts) {if (!isNumber(part)) {return false;}}
-    if (cut === null) {return true;}
-    for (const word of text.slice(cut.after("-") ?? cut).split(".")) {if (!isWord(word)) {return false;}}
+    if (parts.count !== 3) {
+        return false;
+    }
+    for (const part of parts) {
+        if (!isNumber(part)) {
+            return false;
+        }
+    }
+    if (cut === null) {
+        return true;
+    }
+    for (const word of text.slice(cut.after("-") ?? cut).split(".")) {
+        if (!isWord(word)) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -44,7 +67,9 @@ function isProgram(target: string, text: string): boolean {
 
 // The target on the first line, so that no other target replaces the folder.
 export function markerText(target: string, program: string): string {
-    if (!isProgram(target, program)) {throw new Error(`The target ${target} gave a wrong name for its program: ${program}`);}
+    if (!isProgram(target, program)) {
+        throw new Error(`The target ${target} gave a wrong name for its program: ${program}`);
+    }
     return `${target}\n${program}\n`;
 }
 
@@ -55,7 +80,11 @@ function marks(text: string, target: string): boolean {
 }
 
 function has(names: string[], name: string): boolean {
-    for (const other of names) {if (other === name) {return true;}}
+    for (const other of names) {
+        if (other === name) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -67,23 +96,37 @@ export function present(path: string): boolean {
 
 // Whether a path is an empty folder or the output of a build for the target, and no link to one.
 export function ours(path: string, target: string): boolean {
-    if (!lstatSync(path).isDirectory()) {return false;}
-    if (readdirSync(path).count === 0) {return true;}
+    if (!lstatSync(path).isDirectory()) {
+        return false;
+    }
+    if (readdirSync(path).count === 0) {
+        return true;
+    }
     const mark = join(path, marker);
-    if (!present(mark)) {return false;}
+    if (!present(mark)) {
+        return false;
+    }
     const found = lstatSync(mark);
-    if (!found.isFile() || found.size > 4096) {return false;}
+    if (!found.isFile() || found.size > 4096) {
+        return false;
+    }
     const text = string.fromBytes(readFileSync(mark));
     return text !== null && marks(text, target);
 }
 
 // The real path of the folder that a link means.
-export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.sourceFolder(link.instance)); }
+export function linked(plan: Plan, link: LinkedFolder): string {
+    return realpathSync(plan.sourceFolder(link.instance));
+}
 
 function broken(path: string): string | null {
     const found = lstatSync(path);
-    if (found.isSymbolicLink()) {return `${shown(path)} is a link, and nothing is written through a link.`;}
-    if (!found.isDirectory()) {return `${shown(path)} is no folder.`;}
+    if (found.isSymbolicLink()) {
+        return `${shown(path)} is a link, and nothing is written through a link.`;
+    }
+    if (!found.isDirectory()) {
+        return `${shown(path)} is no folder.`;
+    }
     return null;
 }
 
@@ -96,9 +139,13 @@ export function beforeBuild(plan: Plan): string | null {
     let path = plan.folder;
     for (const part of forward(relative(plan.folder, dirname(plan.output))).split("/")) {
         path = join(path, part);
-        if (!present(path)) {return null;}
+        if (!present(path)) {
+            return null;
+        }
         const wrong = broken(path);
-        if (wrong !== null) {return wrong;}
+        if (wrong !== null) {
+            return wrong;
+        }
     }
     const made = newFolder(plan.output);
     return present(made) ? occupied(made) : null;
@@ -106,13 +153,19 @@ export function beforeBuild(plan: Plan): string | null {
 
 // The first input that is in the output by its path or by its real path. It would be removed with the older output.
 function inputIn(plan: Plan, inputs: Set<string>): string | null {
-    if (!present(plan.output)) {return null;}
+    if (!present(plan.output)) {
+        return null;
+    }
     const name = forward(plan.output);
     const place = forward(realpathSync(plan.output));
     for (const path of inputs) {
-        if (holds(name, forward(path))) {return path;}
+        if (holds(name, forward(path))) {
+            return path;
+        }
         const real = realpathSync(path);
-        if (holds(place, forward(real))) {return real;}
+        if (holds(place, forward(real))) {
+            return real;
+        }
     }
     return null;
 }
@@ -120,12 +173,18 @@ function inputIn(plan: Plan, inputs: Set<string>): string | null {
 // Something that the build reads must not be in the folder that it replaces, and no link may lead back into it.
 function overlap(plan: Plan, output: Output): string | null {
     const inside = inputIn(plan, output.used);
-    if (inside !== null) {return `${shown(inside)} is in this folder, and the build uses it.`;}
+    if (inside !== null) {
+        return `${shown(inside)} is in this folder, and the build uses it.`;
+    }
     const place = forward(realFolder(plan.output));
     for (const entry of output.files) {
-        if (!is<LinkedFolder>(entry.value)) {continue;}
+        if (!is<LinkedFolder>(entry.value)) {
+            continue;
+        }
         const folder = forward(linked(plan, entry.value));
-        if (holds(place, folder) || holds(folder, place)) {return `This folder and that of the native files, ${shown(folder)}, contain each other.`;}
+        if (holds(place, folder) || holds(folder, place)) {
+            return `This folder and that of the native files, ${shown(folder)}, contain each other.`;
+        }
     }
     return null;
 }
@@ -135,10 +194,16 @@ export function obstacle(plan: Plan, output: Output, target: string): string | n
     const there = present(plan.output);
     if (there) {
         const wrong = broken(plan.output);
-        if (wrong !== null) {return wrong;}
+        if (wrong !== null) {
+            return wrong;
+        }
     }
     const old = oldFolder(plan.output);
-    if (present(old)) {return `${shown(old)} is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.`;}
-    if (there && !ours(plan.output, target)) {return `This folder is not the output of a build for ${target}, so it is not replaced.`;}
+    if (present(old)) {
+        return `${shown(old)} is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.`;
+    }
+    if (there && !ours(plan.output, target)) {
+        return `This folder is not the output of a build for ${target}, so it is not replaced.`;
+    }
     return overlap(plan, output);
 }

@@ -10,11 +10,43 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
-import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, isTemporary, type Slot } from "../../../core/storage/slot.js";
-import { type borrow, type ImplicitlyCopyable, invalidRange, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    CaptureSlot,
+    InputSlot,
+    isLocal,
+    isLoop,
+    isResult,
+    isTemporary,
+    type Slot,
+} from "../../../core/storage/slot.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    invalidRange,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
-import { Append, AppendOwned, Clear, Insert, Len, ListAction, MachineTarget, Part, Pop, Push,
-    Remove, Reserve, Resize, SliceAction, Swap } from "../../../core/operations/machine.js";
+import {
+    Append,
+    AppendOwned,
+    Clear,
+    Insert,
+    Len,
+    ListAction,
+    MachineTarget,
+    Part,
+    Pop,
+    Push,
+    Remove,
+    Reserve,
+    Resize,
+    SliceAction,
+    Swap,
+} from "../../../core/operations/machine.js";
 import { kindList } from "../../../types/domains/domains.js";
 import type { LoanFlow } from "../../loans/flow.js";
 import type { LoanNodes } from "../../loans/nodes.js";
@@ -55,10 +87,14 @@ export class StorageUses {
         this.marks = move(marks);
     }
 
-    group(node: uint32): uint32 { return this.groups.at(node); }
+    group(node: uint32): uint32 {
+        return this.groups.at(node);
+    }
 
     needs(group: uint32): StorageNeeds | null {
-        if (this.group(group) !== group) {invalidRange("Expected a storage group");}
+        if (this.group(group) !== group) {
+            invalidRange("Expected a storage group");
+        }
         const bits = this.marks.at(group);
         return (bits & (list | unknown)) === list ? new StorageNeeds(bits) : null;
     }
@@ -74,7 +110,9 @@ class Groups {
         const count = parents.count();
         this.parents = parents;
         this.marks = marks;
-        for (let i: uint32 = 0; i < count; i += 1) {this.parents.replace(i, i);}
+        for (let i: uint32 = 0; i < count; i += 1) {
+            this.parents.replace(i, i);
+        }
     }
 
     private root(this: mut<Groups>, node: uint32): uint32 {
@@ -90,8 +128,11 @@ class Groups {
     join(this: mut<Groups>, a: uint32, b: uint32): void {
         const left = this.root(a);
         const right = this.root(b);
-        if (left < right) {this.parents.replace(right, left);}
-        else if (left > right) {this.parents.replace(left, right);}
+        if (left < right) {
+            this.parents.replace(right, left);
+        } else if (left > right) {
+            this.parents.replace(left, right);
+        }
     }
 
     mark(this: mut<Groups>, node: uint32, bits: uint32): void {
@@ -115,14 +156,20 @@ class Groups {
             const edge = loans.edge(i);
             const from = this.parents.at(edge.from);
             const to = this.parents.at(edge.to);
-            if (from === to) {continue;}
+            if (from === to) {
+                continue;
+            }
             if (edge.to >= loans.nodes.outside || edge.from >= loans.nodes.outside) {
                 this.mark(from, unknown);
                 this.mark(to, unknown);
-            } else {links.connect(to, from);}
+            } else {
+                links.connect(to, from);
+            }
         }
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (links.first(i) !== 0 && this.marks.at(i) !== 0) {pending.append(i);}
+            if (links.first(i) !== 0 && this.marks.at(i) !== 0) {
+                pending.append(i);
+            }
         }
         while (pending.count() !== 0) {
             const group = pending.pop();
@@ -131,7 +178,9 @@ class Groups {
                 const before = this.marks.at(actual);
                 const bits = this.marks.at(group);
                 this.mark(actual, (before & list) === 0 ? bits & unknown : bits);
-                if (before !== this.marks.at(actual)) {pending.append(actual);}
+                if (before !== this.marks.at(actual)) {
+                    pending.append(actual);
+                }
             }
         }
     }
@@ -139,14 +188,28 @@ class Groups {
 
 function receiver(target: MachineTarget): uint32 {
     const op = target.operation;
-    if (is<SliceAction>(op)) {return is<Part>(op.action) ? readProjection : changeProjection;}
-    if (!is<ListAction>(op)) {return unknown;}
+    if (is<SliceAction>(op)) {
+        return is<Part>(op.action) ? readProjection : changeProjection;
+    }
+    if (!is<ListAction>(op)) {
+        return unknown;
+    }
     const action = op.action;
-    if (is<Len | Swap>(action)) {return 0;}
-    if (is<Reserve>(action)) {return capacity;}
-    if (is<Push | Insert>(action)) {return lengthChange;}
-    if (is<Append | AppendOwned>(action)) {return lengthChange | capacity;}
-    if (is<Pop | Remove | Clear | Resize>(action)) {return lengthChange | removal;}
+    if (is<Len | Swap>(action)) {
+        return 0;
+    }
+    if (is<Reserve>(action)) {
+        return capacity;
+    }
+    if (is<Push | Insert>(action)) {
+        return lengthChange;
+    }
+    if (is<Append | AppendOwned>(action)) {
+        return lengthChange | capacity;
+    }
+    if (is<Pop | Remove | Clear | Resize>(action)) {
+        return lengthChange | removal;
+    }
     return unknown;
 }
 
@@ -164,7 +227,9 @@ class Lists {
     }
 
     private node(slot: Taken): uint32 | null {
-        if (!is<Id<Slot>>(slot) || !this.program.types.kind(this.code.body.slot(slot).type).same(kindList)) {return null;}
+        if (!is<Id<Slot>>(slot) || !this.program.types.kind(this.code.body.slot(slot).type).same(kindList)) {
+            return null;
+        }
         return this.selected.loans.nodes.slot(this.number, slot);
     }
 
@@ -177,28 +242,41 @@ class Lists {
         const node = this.root(place);
         const other = this.node(value);
         if (node === null) {
-            if (other !== null) {groups.mark(other, unknown);}
+            if (other !== null) {
+                groups.mark(other, unknown);
+            }
             return;
         }
         const path = this.code.body.place(place).steps;
         let first: uint32 = 0;
-        if (path.count !== 0 && is<TargetStep>(this.code.body.step(this.code.body.at(path, 0)))) {first = 1;}
+        if (path.count !== 0 && is<TargetStep>(this.code.body.step(this.code.body.at(path, 0)))) {
+            first = 1;
+        }
         if (first === path.count && other !== null) {
             groups.join(node, other);
             return;
         }
-        if (other !== null) {groups.mark(other, unknown);}
+        if (other !== null) {
+            groups.mark(other, unknown);
+        }
         if (first === path.count || !is<ElementStep>(this.code.body.step(this.code.body.at(path, first)))) {
             groups.mark(node, unknown);
-        } else if (change && first + 1 < path.count) {groups.mark(node, changeProjection);}
+        } else if (change && first + 1 < path.count) {
+            groups.mark(node, changeProjection);
+        }
     }
 
     private loan(groups: mut<Groups>, op: Borrow): void {
         this.transfer(groups, op.place, op.result, op.access.mutable());
         const node = this.root(op.place);
-        if (node === null || this.node(op.result) !== null) {return;}
-        if (!isTemporary(this.code.body.slot(op.result))) {groups.mark(node, unknown);}
-        else {groups.mark(node, op.access.mutable() ? changeProjection : readProjection);}
+        if (node === null || this.node(op.result) !== null) {
+            return;
+        }
+        if (!isTemporary(this.code.body.slot(op.result))) {
+            groups.mark(node, unknown);
+        } else {
+            groups.mark(node, op.access.mutable() ? changeProjection : readProjection);
+        }
     }
 
     private call(groups: mut<Groups>, call: Call): void {
@@ -207,21 +285,38 @@ class Lists {
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const value = body.taken(body.at(call.inputs, i));
             const actual = this.node(value);
-            if (actual === null) {continue;}
-            if (is<MachineTarget>(target) && i === 0) {groups.mark(actual, receiver(target));}
-            else if (is<Id<InstanceKey>>(target)) {
+            if (actual === null) {
+                continue;
+            }
+            if (is<MachineTarget>(target) && i === 0) {
+                groups.mark(actual, receiver(target));
+            } else if (is<Id<InstanceKey>>(target)) {
                 const called = this.selected.bodies.instance(target);
                 const form = this.selected.bodies.form(this.program, called);
-                const parameter = this.selected.loans.nodes.slots.listed(this.program, this.selected.bodies, called, false, i);
-                if (form.waits || form.yields) {groups.mark(actual, unknown);}
-                else if (is<Id<Slot>>(value) && body.slot(value).content.read()) {groups.mark(actual, readProjection);}
-                else {groups.join(actual, parameter);}
-            } else {groups.mark(actual, unknown);}
+                const parameter = this.selected.loans.nodes.slots.listed(
+                    this.program,
+                    this.selected.bodies,
+                    called,
+                    false,
+                    i,
+                );
+                if (form.waits || form.yields) {
+                    groups.mark(actual, unknown);
+                } else if (is<Id<Slot>>(value) && body.slot(value).content.read()) {
+                    groups.mark(actual, readProjection);
+                } else {
+                    groups.join(actual, parameter);
+                }
+            } else {
+                groups.mark(actual, unknown);
+            }
         }
         const result = call.result;
         if (result !== null) {
             const node = this.node(result);
-            if (node !== null) {groups.mark(node, unknown);}
+            if (node !== null) {
+                groups.mark(node, unknown);
+            }
         }
     }
 
@@ -233,7 +328,9 @@ class Lists {
             const use = this.code.use(this.code.at(uses, i));
             const subject = use.subject;
             const node = is<Id<Place>>(subject) ? this.root(subject) : this.node(subject);
-            if (node !== null) {groups.mark(node, known || (creating && use.action.same(usePut)) ? list : unknown);}
+            if (node !== null) {
+                groups.mark(node, known || (creating && use.action.same(usePut)) ? list : unknown);
+            }
         }
     }
 
@@ -242,13 +339,21 @@ class Lists {
     private iteration(node: uint32): boolean {
         const loans: borrow<LoanFlow> = this.selected.loans;
         const write = loans.firstTo(node);
-        if (write === 0 || loans.nextTo(write) !== 0) {return false;}
+        if (write === 0 || loans.nextTo(write) !== 0) {
+            return false;
+        }
         const edge = loans.edge(write - 1);
-        if (!edge.same) {return false;}
+        if (!edge.same) {
+            return false;
+        }
         const borrowEdge = loans.firstTo(edge.from);
-        if (borrowEdge === 0 || loans.nextTo(borrowEdge) !== 0) {return false;}
+        if (borrowEdge === 0 || loans.nextTo(borrowEdge) !== 0) {
+            return false;
+        }
         const place = loans.edge(borrowEdge - 1).place;
-        if (place === null || place.body !== this.number) {return false;}
+        if (place === null || place.body !== this.number) {
+            return false;
+        }
         const root = this.code.body.place(place.place).root;
         return is<Id<Slot>>(root) && isLoop(this.code.body.slot(root));
     }
@@ -259,26 +364,38 @@ class Lists {
             const slot = new Id<Slot>(i);
             const node = this.selected.loans.nodes.slot(this.number, slot);
             const row = code.body.slot(slot);
-            if (is<CaptureSlot>(row.role) || isResult(row) || (entry && is<InputSlot>(row.role))) {groups.mark(node, unknown);}
-            else if (isLocal(row) && !row.content.owned() && !this.iteration(node)) {groups.mark(node, unknown);}
-            else if (is<InputSlot>(row.role) && this.node(slot) !== null) {groups.mark(node, list);}
+            if (is<CaptureSlot>(row.role) || isResult(row) || (entry && is<InputSlot>(row.role))) {
+                groups.mark(node, unknown);
+            } else if (isLocal(row) && !row.content.owned() && !this.iteration(node)) {
+                groups.mark(node, unknown);
+            } else if (is<InputSlot>(row.role) && this.node(slot) !== null) {
+                groups.mark(node, list);
+            }
         }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
             let known = true;
-            if (is<Borrow>(op)) {this.loan(groups, op);}
-            else if (is<Move>(op)) {this.transfer(groups, op.place, op.result, true);}
-            else if (is<Write>(op)) {this.transfer(groups, op.place, op.value, true);}
-            else if (is<Call>(op)) {this.call(groups, this.selected.index.call(this.number, id, op));}
-            else if (is<Copy>(op)) {
+            if (is<Borrow>(op)) {
+                this.loan(groups, op);
+            } else if (is<Move>(op)) {
+                this.transfer(groups, op.place, op.result, true);
+            } else if (is<Write>(op)) {
+                this.transfer(groups, op.place, op.value, true);
+            } else if (is<Call>(op)) {
+                this.call(groups, this.selected.index.call(this.number, id, op));
+            } else if (is<Copy>(op)) {
                 known = this.node(op.result) === null;
-            } else if (!is<Pin | Unpin>(op) && !(is<Advance>(op) && is<Element>(op.item))) {known = false;}
+            } else if (!is<Pin | Unpin>(op) && !(is<Advance>(op) && is<Element>(op.item))) {
+                known = false;
+            }
             this.uses(groups, id, known, is<ArrayBuild | ArrayFill>(op));
             const live = code.live(id);
             for (let i: uint32 = 0; i < live.count; i += 1) {
                 const place = code.livePlace(code.at(live, i));
                 const root = code.body.place(place.place).root;
-                if (is<Id<Slot>>(root) && !place.owner) {groups.mark(this.selected.loans.nodes.slot(this.number, root), unknown);}
+                if (is<Id<Slot>>(root) && !place.owner) {
+                    groups.mark(this.selected.loans.nodes.slot(this.number, root), unknown);
+                }
             }
         }
     }
@@ -294,7 +411,9 @@ export function storage(program: Program, selected: Selection): StorageUses {
         boundary.replace(selected.bodies.instance(rowAt(selected.entries, i).instance), 1);
     }
     for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-        if (selected.index.body(i)) {new Lists(program, selected, i).scan(groups, boundary.at(i) !== 0);}
+        if (selected.index.body(i)) {
+            new Lists(program, selected, i).scan(groups, boundary.at(i) !== 0);
+        }
     }
     groups.close(selected.loans);
     return new StorageUses(move(parents), move(marks));

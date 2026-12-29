@@ -14,7 +14,12 @@ export class CallbackInput {
 
     readonly executor: CallbackExecutor | null;
 
-    constructor(source: Id<Expression>, ownedValue: boolean, conversions: List<string>, executor: CallbackExecutor | null) {
+    constructor(
+        source: Id<Expression>,
+        ownedValue: boolean,
+        conversions: List<string>,
+        executor: CallbackExecutor | null,
+    ) {
         this.executor = executor;
         this.source = source;
         this.owned = ownedValue;
@@ -22,7 +27,12 @@ export class CallbackInput {
     }
 }
 
-export function invokeCallback(tree: mut<Tree>, local: Id<Binding>, ownedValue: boolean, args: IdList<Expression>): Id<Expression> {
+export function invokeCallback(
+    tree: mut<Tree>,
+    local: Id<Binding>,
+    ownedValue: boolean,
+    args: IdList<Expression>,
+): Id<Expression> {
     const held = tree.expressions.add(new Variable(local));
     const functionRef = ownedValue ? tree.expressions.add(new Method(held, "function")) : held;
     const values = tree.expressions.run(args);

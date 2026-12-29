@@ -3,10 +3,18 @@ import { digest as calculate } from "common:hash/digest";
 
 function webDigest(algorithm: string): string {
     const name = algorithm.toLowercase();
-    if (name === "sha-1") {return "sha1";}
-    if (name === "sha-256") {return "sha256";}
-    if (name === "sha-384") {return "sha384";}
-    if (name === "sha-512") {return "sha512";}
+    if (name === "sha-1") {
+        return "sha1";
+    }
+    if (name === "sha-256") {
+        return "sha256";
+    }
+    if (name === "sha-384") {
+        return "sha384";
+    }
+    if (name === "sha-512") {
+        return "sha512";
+    }
     throw new Error("ERR_INVALID_ARG_VALUE: digest hash is not supported");
 }
 
@@ -19,5 +27,7 @@ export class SubtleCrypto {
 export class crypto {
     private constructor() {}
 
-    static subtle(): SubtleCrypto { return new SubtleCrypto(); }
+    static subtle(): SubtleCrypto {
+        return new SubtleCrypto();
+    }
 }

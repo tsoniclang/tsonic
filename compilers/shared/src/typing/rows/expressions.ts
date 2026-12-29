@@ -33,7 +33,9 @@ export class ModuleRead implements ImplicitlyCopyable {
 export class QuotedRead implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 // The operand is checked in place and runs only as a private request.
@@ -52,7 +54,9 @@ export class Required implements ImplicitlyCopyable {
 
 export class IdentityRead implements ImplicitlyCopyable {
     readonly subject: TypeId;
-    constructor(subject: TypeId) { this.subject = subject; }
+    constructor(subject: TypeId) {
+        this.subject = subject;
+    }
 }
 
 export class StaticRead implements ImplicitlyCopyable {
@@ -69,7 +73,9 @@ export class StaticRead implements ImplicitlyCopyable {
 export class Read implements ImplicitlyCopyable {
     readonly local: LocalId;
 
-    constructor(local: LocalId) { this.local = local; }
+    constructor(local: LocalId) {
+        this.local = local;
+    }
 }
 
 // The object being initialized lives in the result slot, outside the list of inputs.
@@ -143,7 +149,9 @@ export class ListValue implements ImplicitlyCopyable {
 export class ListSource implements ImplicitlyCopyable {
     readonly list: ExpressionId;
 
-    constructor(list: ExpressionId) { this.list = list; }
+    constructor(list: ExpressionId) {
+        this.list = list;
+    }
 }
 
 // The value of one field of a record literal, and the position and the type of the field. A `RecordSource` has no position.
@@ -316,14 +324,18 @@ export class CapturedPlace implements ImplicitlyCopyable {
 export class FunctionReference implements ImplicitlyCopyable {
     readonly target: Selected;
 
-    constructor(target: Selected) { this.target = target; }
+    constructor(target: Selected) {
+        this.target = target;
+    }
 }
 
 // The function that `code` makes at this node.
 export class MadeBody implements ImplicitlyCopyable {
     readonly node: NodeId;
 
-    constructor(node: NodeId) { this.node = node; }
+    constructor(node: NodeId) {
+        this.node = node;
+    }
 }
 
 // A declared function, or the node of an arrow.
@@ -373,7 +385,9 @@ export class Shown implements ImplicitlyCopyable {
 export class DefaultObject implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 export class DirectCall implements ImplicitlyCopyable {
@@ -474,7 +488,9 @@ export class Joining implements ImplicitlyCopyable {
 export class Negation implements ImplicitlyCopyable {
     readonly operand: ExpressionId;
 
-    constructor(operand: ExpressionId) { this.operand = operand; }
+    constructor(operand: ExpressionId) {
+        this.operand = operand;
+    }
 }
 
 // The left value either decides the result immediately or demands the right value.
@@ -535,7 +551,9 @@ export class ResourceCall implements ImplicitlyCopyable {
 export class Awaiting implements ImplicitlyCopyable {
     readonly task: ExpressionId;
 
-    constructor(task: ExpressionId) { this.task = task; }
+    constructor(task: ExpressionId) {
+        this.task = task;
+    }
 }
 
 export class ErrorValue implements ImplicitlyCopyable {
@@ -552,9 +570,48 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | OpenNumber | string | IdentityRead | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
-    | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
+export type Meaning =
+    | Scalar
+    | OpenNumber
+    | string
+    | IdentityRead
+    | StaticRead
+    | Required
+    | ModuleRead
+    | QuotedRead
+    | Read
+    | Building
+    | Projection
+    | DefaultObject
+    | Transfer
+    | Element
+    | ArrayValue
+    | ListValue
+    | ListSource
+    | RecordValue
+    | RecordSource
+    | DirectCall
+    | ArrowValue
+    | FunctionReference
+    | ValueCall
+    | Conversion
+    | UnaryCalculation
+    | Calculation
+    | OpenCalculation
+    | Comparison
+    | Joining
+    | Negation
+    | ShortCircuit
+    | Choice
+    | Tested
+    | Present
+    | View
+    | ResourceCall
+    | Awaiting
+    | ErrorValue
+    | Shown
+    | Undecided
+    | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

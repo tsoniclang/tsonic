@@ -15,17 +15,26 @@ function program(source, restore = false) {
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), source);
     writeFileSync(join(cwd, "src/pointers.ts"), declarations);
-    if (restore) {execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});}
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    if (restore) {
+        execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
+    }
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     moduleSource(cwd);
     return cwd;
 }
 
 function compile(cwd, expected) {
     const target = join(cwd, "out/csharp/Tsonic.targets");
-    const args = ["build", "--disable-build-servers", "-c", "Release", "-p:AllowUnsafeBlocks=false",
-        "-p:UseSharedCompilation=false", "-p:CustomAfterMicrosoftCommonTargets=" + target];
-    const result = spawnSync("dotnet", args, {cwd, timeout: 60000, encoding: "utf8"});
+    const args = [
+        "build",
+        "--disable-build-servers",
+        "-c",
+        "Release",
+        "-p:AllowUnsafeBlocks=false",
+        "-p:UseSharedCompilation=false",
+        "-p:CustomAfterMicrosoftCommonTargets=" + target,
+    ];
+    const result = spawnSync("dotnet", args, { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(result.status, expected, result.stdout + result.stderr);
     return result.stdout + result.stderr;
 }
@@ -53,7 +62,7 @@ test("closed pointer operations preserve physical values and isolate the compile
     assert.throws(() => inspectOutput(name, raw + raw), /forbidden/);
     assert.throws(() => inspectOutput("generated/Other.cs", raw), /forbidden/);
     compile(cwd, 0);
-    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, timeout: 30000});
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], { cwd, timeout: 30000 });
     writeFileSync(file, changed);
     assert.match(compile(cwd, 1), /Changed generated storage operations/);
     writeFileSync(file, raw);
@@ -155,7 +164,8 @@ export function main(): void {
 }`;
 
 test("managed slice addresses keep the actual suffix through casts, collection and copy", () => {
-    const cwd = program(`import { address, readAddress, copyPrefix } from "./pointers";
+    const cwd = program(
+        `import { address, readAddress, copyPrefix } from "./pointers";
 import { GC } from "System";
 function check(source: Slice<uint32>): void {
     const first = unsafe(() => readAddress<uint32>(source.slice(1)));
@@ -180,7 +190,9 @@ export function main(): void {
     const next = unsafe(() => target.offset(1));
     unsafe(() => next.write(42));
     if (dest[0] !== 5 || dest[1] !== values[1] || dest[2] !== 42 || dest[3] !== 8) throw new Error("write");
-}`, true);
+}`,
+        true,
+    );
     const name = "generated/RawStorage.cs";
     const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");
     assert.match(raw, /Address\(global::System\.Buffers\.MemoryHandle pin\)/);
@@ -189,7 +201,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code, /using var pin0 = a0\.Pin[^;]+;\s+using var pin1 = a1\.Pin[^;]+;\s+RawStorage\.Copy/);
     compile(cwd, 0);
-    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, timeout: 30000});
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], { cwd, timeout: 30000 });
 });
 
 test("a managed slice address used only for a cast has no extraction", () => {
@@ -205,7 +217,8 @@ export function main(): void {
 });
 
 test("a managed pointer range aliases its original slice across a collection", () => {
-    const cwd = program(`import { address, prefix, tail } from "./pointers";
+    const cwd = program(
+        `import { address, prefix, tail } from "./pointers";
 import { GC } from "System";
 import { unsafe } from "lang:unsafe";
 export function main(): void {
@@ -224,12 +237,14 @@ export function main(): void {
     GC.Collect();
     if (range[0] !== 6 || range[1] + range[2] !== 42 ||
         items[3] !== 20 || items[4] !== 22 || items[5] !== 9) throw new Error("alias");
-}`, true);
+}`,
+        true,
+    );
     const name = "generated/RawStorage.cs";
     const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");
     inspectOutput(name, raw);
     assert.match(raw, /class Window<T>/);
     assert.throws(() => inspectOutput(name, raw.replace("start, size)", "0, size)")), /forbidden/);
     compile(cwd, 0);
-    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, timeout: 30000});
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], { cwd, timeout: 30000 });
 });

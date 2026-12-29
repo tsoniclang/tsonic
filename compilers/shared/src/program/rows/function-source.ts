@@ -19,24 +19,39 @@ export function argument(rows: BodyRows, call: Call, position: uint32): Taken {
 // A function input or capture, a closure build or a named function. A field of a run-time object is not fixed.
 export type FunctionSource = SlotId | OperationId | InstanceId;
 
-export function functionSource(program: ProgramRows, rows: BodyRows, fillers: Fillers, value: Taken): FunctionSource | null {
+export function functionSource(
+    program: ProgramRows,
+    rows: BodyRows,
+    fillers: Fillers,
+    value: Taken,
+): FunctionSource | null {
     const source = functionOrigin(rows, fillers, value);
-    if (source === null) {return null;}
-    if (is<Id<Slot>>(source)) {return source;}
-    if (is<Id<OperationRow>>(source)) {return source;}
+    if (source === null) {
+        return null;
+    }
+    if (is<Id<Slot>>(source)) {
+        return source;
+    }
+    if (is<Id<OperationRow>>(source)) {
+        return source;
+    }
     const id = is<Id<ModuleConstantKey>>(source) ? program.moduleConstants.at(source).value : source;
     return namedFunction(program, id);
 }
 
 export function namedFunction(program: ProgramRows, id: ConstantId): InstanceId | null {
     const constant = program.constants.at(id);
-    if (!is<CallableConstant>(constant)) {return null;}
+    if (!is<CallableConstant>(constant)) {
+        return null;
+    }
     const target = constant.target;
     return is<Id<InstanceKey>>(target) ? target : null;
 }
 
 export function buildAt(rows: BodyRows, id: OperationId): ClosureBuild {
     const operation = rows.operations.at(id).operation;
-    if (!is<ClosureBuild>(operation)) {throw new Error("Expected the build of a function");}
+    if (!is<ClosureBuild>(operation)) {
+        throw new Error("Expected the build of a function");
+    }
     return operation;
 }

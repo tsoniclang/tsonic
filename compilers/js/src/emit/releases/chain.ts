@@ -1,8 +1,21 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Slot } from "@core/storage/slot";
-import { type Action, type Closing, type Waiting, type ActionId, CallerError, Closer, type Destination, Finalizer, Handler, Possible, type RouteId, RunEnd,
-    type StartId } from "@core/bodies/release";
+import {
+    type Action,
+    type Closing,
+    type Waiting,
+    type ActionId,
+    CallerError,
+    Closer,
+    type Destination,
+    Finalizer,
+    Handler,
+    Possible,
+    type RouteId,
+    RunEnd,
+    type StartId,
+} from "@core/bodies/release";
 import { ClosingBody, Raising } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
@@ -20,10 +33,18 @@ function equal<Row>(left: Id<Row> | null, right: Id<Row> | null): boolean {
 
 // Compare the jump and the error it carries, even when neither path has other work.
 function destination(a: Destination, b: Destination): boolean {
-    if (is<CallerError>(a) && is<CallerError>(b)) {return a.error.same(b.error);}
-    if (is<Handler>(a) && is<Handler>(b)) {return a.protect.same(b.protect) && a.error.same(b.error);}
-    if (is<Finalizer>(a) && is<Finalizer>(b)) {return a.waiting.same(b.waiting);}
-    if (is<Closer>(a) && is<Closer>(b)) {return equal<Slot>(a.error, b.error);}
+    if (is<CallerError>(a) && is<CallerError>(b)) {
+        return a.error.same(b.error);
+    }
+    if (is<Handler>(a) && is<Handler>(b)) {
+        return a.protect.same(b.protect) && a.error.same(b.error);
+    }
+    if (is<Finalizer>(a) && is<Finalizer>(b)) {
+        return a.waiting.same(b.waiting);
+    }
+    if (is<Closer>(a) && is<Closer>(b)) {
+        return equal<Slot>(a.error, b.error);
+    }
     return false;
 }
 
@@ -33,10 +54,16 @@ function agrees(code: Verified, left: RouteId, right: RouteId): boolean {
     const x = a.reason;
     const y = b.reason;
     if (is<Raising>(x) && is<Raising>(y)) {
-        if (!x.error.same(y.error)) {return false;}
+        if (!x.error.same(y.error)) {
+            return false;
+        }
     } else if (is<ClosingBody>(x) && is<ClosingBody>(y)) {
-        if (!equal<Slot>(x.error, y.error)) {return false;}
-    } else {return false;}
+        if (!equal<Slot>(x.error, y.error)) {
+            return false;
+        }
+    } else {
+        return false;
+    }
     const l = code.arrival(left);
     const r = code.arrival(right);
     return equal<Waiting>(l.waiting, r.waiting) && equal<Closing>(l.closing, r.closing) && destination(a.to, b.to);
@@ -50,8 +77,12 @@ function sameCut(code: Verified, start: StartId, action: ActionId, after: Action
     let seen = false;
     for (let i: uint32 = 0; i < exits.count; i += 1) {
         const exit = code.exit(code.at(exits, i));
-        if (!exit.scope.same(row.scope) || equal<Action>(exit.first, exit.after)) {continue;}
-        if (seen || !equal<Action>(exit.first, row.then) || !equal<Action>(exit.after, after)) {return false;}
+        if (!exit.scope.same(row.scope) || equal<Action>(exit.first, exit.after)) {
+            continue;
+        }
+        if (seen || !equal<Action>(exit.first, row.then) || !equal<Action>(exit.after, after)) {
+            return false;
+        }
         seen = true;
     }
     return seen || equal<Action>(row.then, after);
@@ -64,7 +95,9 @@ export function common(routes: Routes, first: ActionId | null, after: ActionId |
     let head: ActionId | null = null;
     let failure: RouteId | null = null;
     for (let id = first; id !== null; id = code.action(id).then) {
-        if (after !== null && id.same(after)) {break;}
+        if (after !== null && id.same(after)) {
+            break;
+        }
         const row = code.action(id);
         const work = row.work;
         if (!is<RunEnd>(work) || routes.flags.source.expanded(code.release(work.step).place)) {
@@ -72,10 +105,16 @@ export function common(routes: Routes, first: ActionId | null, after: ActionId |
             failure = null;
             continue;
         }
-        if (!routes.flags.projection.fails(id)) {continue;}
+        if (!routes.flags.projection.fails(id)) {
+            continue;
+        }
         const start = routes.failure(id);
         const answer = code.answer(start);
-        if (!is<Possible>(answer) || !equal<Action>(code.route(answer.route).first, row.then) || !sameCut(code, start, id, after)) {
+        if (
+            !is<Possible>(answer) ||
+            !equal<Action>(code.route(answer.route).first, row.then) ||
+            !sameCut(code, start, id, after)
+        ) {
             head = null;
             failure = null;
             continue;
@@ -85,7 +124,9 @@ export function common(routes: Routes, first: ActionId | null, after: ActionId |
             failure = answer.route;
         }
     }
-    if (head === null || equal<Action>(code.action(head).then, after)) {return null;}
+    if (head === null || equal<Action>(code.action(head).then, after)) {
+        return null;
+    }
     return head;
 }
 

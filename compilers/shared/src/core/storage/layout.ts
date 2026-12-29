@@ -1,5 +1,16 @@
-import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindWord, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion,
-    produces } from "../../types/domains/domains.js";
+import {
+    kindBlock,
+    kindUnsafeCell,
+    insideAt,
+    type Kind,
+    kindWord,
+    kindCallable,
+    kindInterface,
+    kindNominal,
+    kindRecord,
+    kindUnion,
+    produces,
+} from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
@@ -10,7 +21,9 @@ import type { Run } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 
 // Only a value of such a type knows what it contains.
-export function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
+export function hidden(kind: Kind): boolean {
+    return kind.same(kindCallable) || kind.same(kindInterface);
+}
 
 // Its release does something, whatever it contains.
 export function resource(kind: Kind): boolean {
@@ -19,7 +32,14 @@ export function resource(kind: Kind): boolean {
 
 // A closed type of another kind, such as a number or `Error`, is one value without parts and has no layout.
 export function laidOut(kind: Kind): boolean {
-    return kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord) || insideAt(kind) !== null || hidden(kind) || resource(kind);
+    return (
+        kind.same(kindNominal) ||
+        kind.same(kindUnion) ||
+        kind.same(kindRecord) ||
+        insideAt(kind) !== null ||
+        hidden(kind) ||
+        resource(kind)
+    );
 }
 
 // A record has no declaration. Its fields are public and writable.
@@ -171,34 +191,48 @@ export class FieldPart implements ImplicitlyCopyable {
 export class ArmPart implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 // All elements of an array, the last one first.
 export class ElementsPart implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 // The value inside a `Shared` or a `Mutex`.
 export class PayloadPart implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 export type CleanupPart = FieldPart | ArmPart | ElementsPart | PayloadPart;
 
 export function partType(part: CleanupPart): TypeId {
-    if (is<FieldPart>(part)) {return part.type;}
-    if (is<ArmPart>(part)) {return part.type;}
+    if (is<FieldPart>(part)) {
+        return part.type;
+    }
+    if (is<ArmPart>(part)) {
+        return part.type;
+    }
     return is<ElementsPart>(part) ? part.type : part.type;
 }
 
 // Only storage and language ends get a Release. An explicit copy can still need either.
-export class NoEnd implements ImplicitlyCopyable { constructor() {} }
-export class Storage implements ImplicitlyCopyable { constructor() {} }
+export class NoEnd implements ImplicitlyCopyable {
+    constructor() {}
+}
+export class Storage implements ImplicitlyCopyable {
+    constructor() {}
+}
 export type EndKind = NoEnd | Storage | Cleanup;
 
 // How a value of this type is released: first the hook on the whole value, then the parts in this order.

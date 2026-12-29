@@ -16,7 +16,8 @@ async function check(source, expected, site = "") {
 }
 
 test("a failing call can end a temporary list before the normal loop exit in a template", async () => {
-    await check(`
+    await check(
+        `
 class Entry<T> {
     call: (value: T) => void;
     constructor(f: owned<(value: T) => void>) { this.call = move(f); }
@@ -26,7 +27,9 @@ function loop<T>(v: T): void {
     for (const entry of make<T>()) entry.call(v);
 }
 export function run(): void { loop<boolean>(true); }
-`, "ok");
+`,
+        "ok",
+    );
 });
 
 const variants = `
@@ -37,7 +40,9 @@ function reset(x: mut<A | B>): void { x = { a: 0, v: null }; }
 
 test("reset replaces the whole union even after its two arms rejoin", async () => {
     for (const prior of ["", "if (is<A>(x)) {}"]) {
-        const body = variants + `export function f(x: mut<A | B>): int32 {
+        const body =
+            variants +
+            `export function f(x: mut<A | B>): int32 {
             ${prior}
             if (x.v === null) return 0;
             reset(x);
@@ -92,7 +97,8 @@ test("a changed capture invalidates its projection alone", async () => {
 });
 
 test("a sibling write on the right of a conjunction preserves the empty arm", async () => {
-    await check(`class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }
+    await check(
+        `class Tx { constructor() {} @finish end(this: owned<Tx>): void {} }
         class Holder {
             tx: Tx | null;
             n: int32;
@@ -104,7 +110,9 @@ test("a sibling write on the right of a conjunction preserves the empty arm", as
             let o = new Holder(c);
             if (o.tx === null && touch(o.n)) o.tx = new Tx();
             move(o).end();
-        }`, "ok");
+        }`,
+        "ok",
+    );
 });
 
 async function layout(source, kind) {
@@ -112,26 +120,35 @@ async function layout(source, kind) {
 }
 
 test("a recursive layout records a closed owner once and publishes its field order", async () => {
-    await layout(`class Link {
+    await layout(
+        `class Link {
         next: Link[];
         readonly number: int32;
         constructor() { this.next = []; this.number = 0; }
     }
-    export function f(x: Link): void {}`, 0);
+    export function f(x: Link): void {}`,
+        0,
+    );
 });
 
 test("interface methods keep declaration order and use the applied receiver in slot zero", async () => {
-    await layout(`interface Cell<T> { last(): T; first(): T; }
-        export function f(x: Cell<int32>): void {}`, 1);
+    await layout(
+        `interface Cell<T> { last(): T; first(): T; }
+        export function f(x: Cell<int32>): void {}`,
+        1,
+    );
 });
 
 test("each borrowed field of a constructor names its own declared source", async () => {
-    await layout(`class Pair {
+    await layout(
+        `class Pair {
         right: borrow<int32, b>;
         left: borrow<int32, a>;
         constructor(a: int32, b: int32) { this.right = b; this.left = a; }
     }
-    export function f(x: Pair): void {}`, 2);
+    export function f(x: Pair): void {}`,
+        2,
+    );
 });
 
 test("published layouts cover signature-only types, deliveries and nested ends", async () => {
@@ -145,20 +162,31 @@ test("published layouts cover signature-only types, deliveries and nested ends",
         api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
         api.addRoot(project, "app", "entry");
         const result = api.checkSource(project);
-        assert.deepEqual(result.diagnostics.map(d => d.code + "@" + d.site.start), [], text);
+        assert.deepEqual(
+            result.diagnostics.map(d => d.code + "@" + d.site.start),
+            [],
+            text,
+        );
         assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
         assert.equal(inspect(result.program), "ok", text);
     }
-    checkProgram(`interface Length { size(): uint32; }
+    checkProgram(
+        `interface Length { size(): uint32; }
         class Bag implements Length { size(): uint32 { return 1; } }
         export function size(source: Bag): uint32 { return 1; }
         export function run(source: Bag): uint32 {
             const seen: borrow<Length> = source;
             return seen.size();
-        }`, api.explicitReceiver);
-    checkProgram(`function one<T>(): int32 { return 1; }
-        export function run(): int32 { return one<{ a:int32, b:string }>(); }`, api.demandEvidence);
-    checkProgram(`class View {
+        }`,
+        api.explicitReceiver,
+    );
+    checkProgram(
+        `function one<T>(): int32 { return 1; }
+        export function run(): int32 { return one<{ a:int32, b:string }>(); }`,
+        api.demandEvidence,
+    );
+    checkProgram(
+        `class View {
             a: mut<int32, a>;
             b: mut<int32, b>;
             constructor(a: mut<int32>, b: mut<int32>) { this.a = a; this.b = b; }
@@ -170,23 +198,34 @@ test("published layouts cover signature-only types, deliveries and nested ends",
             view(this: mut<Source>): origins<View, this> { return new View(this.x, this.y); }
         }
         function change(v: mut<View>): void { v.a = 2; v.b = 3; }
-        export function run(s: mut<Source>): void { let v = s.view(); change(v); }`, api.demandEvidence);
-    checkProgram(`class Token {}
+        export function run(s: mut<Source>): void { let v = s.view(); change(v); }`,
+        api.demandEvidence,
+    );
+    checkProgram(
+        `class Token {}
         class Tag<T> {}
         interface Cell<T> { get(): T; }
-        export function f(x: Tag<Token>, y: Cell<Token>): void {}`, api.signatureOnly);
-    checkProgram(`interface Cell<T> { last(): T; first(): T; }
+        export function f(x: Tag<Token>, y: Cell<Token>): void {}`,
+        api.signatureOnly,
+    );
+    checkProgram(
+        `interface Cell<T> { last(): T; first(): T; }
         class Box<T> implements Cell<T[]> {
             constructor() {}
             first(): T[] { return []; }
             last(): T[] { return []; }
         }
-        export function f(): Cell<int32[]> { return new Box<int32>(); }`, api.publishedDelivery);
-    checkProgram(`class Handle<T> { @drop close(this: mut<Handle<T>>): void {} }
+        export function f(): Cell<int32[]> { return new Box<int32>(); }`,
+        api.publishedDelivery,
+    );
+    checkProgram(
+        `class Handle<T> { @drop close(this: mut<Handle<T>>): void {} }
         class Pair { a: Handle<int32>; n: int32; b: Handle<string>;
             constructor(a: owned<Handle<int32>>, b: owned<Handle<string>>) {
                 this.a = move(a); this.n = 0; this.b = move(b);
             }
         }
-        export function f(x: Pair): void {}`, api.nestedEnds);
+        export function f(x: Pair): void {}`,
+        api.nestedEnds,
+    );
 });

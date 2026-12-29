@@ -8,10 +8,7 @@ import { Duplex } from "./duplex";
 import { Transform } from "./transform/stage";
 import { ReadableSource, WritableSink } from "./contracts";
 
-import {
-    NativeStream, NativePort, hostTake, hostWait,
-    hostPause, hostWrite, hostEnd
-} from "./native";
+import { NativeStream, NativePort, hostTake, hostWait, hostPause, hostWrite, hostEnd } from "./native";
 
 export { NativeStream, NativePort };
 
@@ -28,13 +25,19 @@ export class StreamReader implements Clone {
     async read(): Task<uint8[] | null> {
         const port = this.port.clone();
         const busy = this.busy.clone();
-        if (busy.value.load()) {throw new Error("ERR_STREAM_BUSY: A read is already pending");}
+        if (busy.value.load()) {
+            throw new Error("ERR_STREAM_BUSY: A read is already pending");
+        }
         busy.value.store(true);
         try {
             while (true) {
                 const data = hostTake(port);
-                if (data !== null) {return move(data);}
-                if (port.state.ended()) {return null;}
+                if (data !== null) {
+                    return move(data);
+                }
+                if (port.state.ended()) {
+                    return null;
+                }
                 await hostWait(port);
             }
         } finally {
@@ -42,8 +45,12 @@ export class StreamReader implements Clone {
         }
     }
 
-    pause(): void { hostPause(this.port, true); }
-    resume(): void { hostPause(this.port, false); }
+    pause(): void {
+        hostPause(this.port, true);
+    }
+    resume(): void {
+        hostPause(this.port, false);
+    }
 }
 
 export function writeNative(port: NativePort, data: owned<uint8[]>): Task<void> {

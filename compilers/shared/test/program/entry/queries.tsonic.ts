@@ -26,7 +26,14 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { ById, ByName, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import {
+    ById,
+    ByName,
+    type Choice,
+    select,
+    Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/selection/selection.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
@@ -38,14 +45,26 @@ import type { ModuleKey } from "../../../src/source/project.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import { checked } from "../../evaluate/client/checked.tsonic.js";
 
-export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
-export function instanceText(program: Program, position: uint32): string { return textOfInstance(program, new Id<InstanceKey>(position)); }
+export function instanceCount(program: Program): uint32 {
+    return program.rows.instances.count();
+}
+export function instanceText(program: Program, position: uint32): string {
+    return textOfInstance(program, new Id<InstanceKey>(position));
+}
 
-export function typeCount(program: Program): uint32 { return program.types.count(); }
-export function typeOpen(program: Program, position: uint32): boolean { return program.types.open(new Id<TypeRow>(position)); }
-export function typeText(program: Program, position: uint32): string { return textOfType(program, new Id<TypeRow>(position)); }
+export function typeCount(program: Program): uint32 {
+    return program.types.count();
+}
+export function typeOpen(program: Program, position: uint32): boolean {
+    return program.types.open(new Id<TypeRow>(position));
+}
+export function typeText(program: Program, position: uint32): string {
+    return textOfType(program, new Id<TypeRow>(position));
+}
 
-export function copies(program: Program, position: uint32): boolean { return program.copies(new Id<TypeRow>(position)); }
+export function copies(program: Program, position: uint32): boolean {
+    return program.copies(new Id<TypeRow>(position));
+}
 
 // The types of all slots.
 export function slotTypes(program: Program): List<uint32> {
@@ -55,7 +74,9 @@ export function slotTypes(program: Program): List<uint32> {
         const body: borrow<Body> = bodies.code(program, number).body;
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const type = body.rows.slots.at(new Id<Slot>(position)).type;
-            if (!program.types.kind(type).same(kindVoid)) {appendRow(result, type.position);}
+            if (!program.types.kind(type).same(kindVoid)) {
+                appendRow(result, type.position);
+            }
         }
     }
     return move(result);
@@ -74,10 +95,13 @@ export function idleRows(program: Program): List<uint32> {
         // The verifier can add error storage that only a published route names.
         for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
             const reason = code.route(new Id<Route>(i)).reason;
-            if (is<Raising>(reason)) {uses.slots.replace(reason.error.position, 1);}
-            else if (is<ClosingBody>(reason)) {
+            if (is<Raising>(reason)) {
+                uses.slots.replace(reason.error.position, 1);
+            } else if (is<ClosingBody>(reason)) {
                 const error = reason.error;
-                if (error !== null) {uses.slots.replace(error.position, 1);}
+                if (error !== null) {
+                    uses.slots.replace(error.position, 1);
+                }
             }
         }
         // A constant has no operand slot. Its yield offer has a home of its
@@ -87,11 +111,15 @@ export function idleRows(program: Program): List<uint32> {
             const op = body.row(frame.point).operation;
             const home = frame.ready;
             if (!is<Yield>(op)) {
-                if (home !== null) {throw new Error("Offer outside yield");}
+                if (home !== null) {
+                    throw new Error("Offer outside yield");
+                }
                 continue;
             }
             const value = op.value;
-            if (home === null || (is<Id<Slot>>(value) && !home.same(value))) {throw new Error("Wrong yield home");}
+            if (home === null || (is<Id<Slot>>(value) && !home.same(value))) {
+                throw new Error("Wrong yield home");
+            }
             uses.slots.replace(home.position, 1);
         }
         appendRow(result, body.rows.operations.count() - all.count);
@@ -120,28 +148,52 @@ export function verifyAgain(program: Program): uint32 {
 
 function zerosIn(marks: Uint32Vector): uint32 {
     let count: uint32 = 0;
-    for (let position: uint32 = 0; position < marks.count(); position += 1) {if (marks.at(position) === 0) {count += 1;}}
+    for (let position: uint32 = 0; position < marks.count(); position += 1) {
+        if (marks.at(position) === 0) {
+            count += 1;
+        }
+    }
     return count;
 }
 
-export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
-export function className(program: Program, position: uint32): string { return program.rows.classes.at(new Id<ClassLayout>(position)).name; }
+export function classCount(program: Program): uint32 {
+    return program.rows.classes.count();
+}
+export function className(program: Program, position: uint32): string {
+    return program.rows.classes.at(new Id<ClassLayout>(position)).name;
+}
 export function classId(program: Program, position: uint32): string | null {
     return program.rows.classes.at(new Id<ClassLayout>(position)).form.external;
 }
-export function interfaceCount(program: Program): uint32 { return program.rows.interfaces.count(); }
+export function interfaceCount(program: Program): uint32 {
+    return program.rows.interfaces.count();
+}
 export function interfaceName(program: Program, position: uint32): string {
     return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).name;
 }
 
-export function contents(program: Program): TypeContents { return new TypeContents(program); }
-export function reads(rows: TypeContents, type: uint32): boolean { return rows.reads(new Id<TypeRow>(type)); }
-export function changes(rows: TypeContents, type: uint32): boolean { return rows.changes(new Id<TypeRow>(type)); }
-export function functions(rows: TypeContents, type: uint32): boolean { return rows.functions(new Id<TypeRow>(type)); }
-export function interfaces(rows: TypeContents, type: uint32): boolean { return rows.interfaces(new Id<TypeRow>(type)); }
-export function group(rows: TypeContents, type: uint32): uint32 | null { return rows.group(new Id<TypeRow>(type)); }
+export function contents(program: Program): TypeContents {
+    return new TypeContents(program);
+}
+export function reads(rows: TypeContents, type: uint32): boolean {
+    return rows.reads(new Id<TypeRow>(type));
+}
+export function changes(rows: TypeContents, type: uint32): boolean {
+    return rows.changes(new Id<TypeRow>(type));
+}
+export function functions(rows: TypeContents, type: uint32): boolean {
+    return rows.functions(new Id<TypeRow>(type));
+}
+export function interfaces(rows: TypeContents, type: uint32): boolean {
+    return rows.interfaces(new Id<TypeRow>(type));
+}
+export function group(rows: TypeContents, type: uint32): uint32 | null {
+    return rows.group(new Id<TypeRow>(type));
+}
 
-export function line(program: Program, module: uint32, offset: uint32): uint32 { return program.position(new Id<ModuleKey>(module), offset).line; }
+export function line(program: Program, module: uint32, offset: uint32): uint32 {
+    return program.position(new Id<ModuleKey>(module), offset).line;
+}
 export function column(program: Program, module: uint32, offset: uint32): uint32 {
     return program.position(new Id<ModuleKey>(module), offset).column;
 }
@@ -155,9 +207,13 @@ export function languagePlaces(program: Program): List<string> {
         const body: borrow<Body> = bodies.code(program, number).body;
         for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
             const site = program.site(body.rows.operations.at(new Id<OperationRow>(position)).origin);
-            if (!program.rows.modules.at(site.module).language()) {continue;}
+            if (!program.rows.modules.at(site.module).language()) {
+                continue;
+            }
             const part = source.text().slice(site.start, site.end);
-            if (part === null) {throw new Error("Not a place in the source of the language");}
+            if (part === null) {
+                throw new Error("Not a place in the source of the language");
+            }
             appendRow(result, part);
         }
     }
@@ -166,7 +222,9 @@ export function languagePlaces(program: Program): List<string> {
 
 function selected(program: Program, choices: List<Choice>): Selection {
     let selection = select(program, choices);
-    if (is<SelectionIssue>(selection)) {throw new Error("Expected valid entries");}
+    if (is<SelectionIssue>(selection)) {
+        throw new Error("Expected valid entries");
+    }
     return move(selection);
 }
 
@@ -181,9 +239,15 @@ export function selectedOrigin(program: Program, index: uint32): uint32 {
     const selection = main === null ? reachOf(program, index) : selected(program, createList<Choice>());
     const entry = rowAt(selection.entries, 0);
     const site = program.site(entry.origin);
-    if (!entry.root.same(site.module)) {throw new Error("The export belongs to the selecting root");}
-    if (!rowAt(selection.demand, 0).origin.node.same(entry.origin.node)) {throw new Error("Wrong first use");}
-    if (main !== null && !program.instance(main).origin.node.same(entry.origin.node)) {throw new Error("Wrong main");}
+    if (!entry.root.same(site.module)) {
+        throw new Error("The export belongs to the selecting root");
+    }
+    if (!rowAt(selection.demand, 0).origin.node.same(entry.origin.node)) {
+        throw new Error("Wrong first use");
+    }
+    if (main !== null && !program.instance(main).origin.node.same(entry.origin.node)) {
+        throw new Error("Wrong main");
+    }
     return site.start;
 }
 
@@ -202,7 +266,9 @@ export function demandsEnd(selection: Selection, type: uint32): boolean {
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
         const subject = row.subject;
-        if (row.reason === "End" && is<Id<TypeRow>>(subject) && subject.position === type) {return true;}
+        if (row.reason === "End" && is<Id<TypeRow>>(subject) && subject.position === type) {
+            return true;
+        }
     }
     return false;
 }
@@ -210,7 +276,9 @@ export function demandsEnd(selection: Selection, type: uint32): boolean {
 export function reachedExternals(selection: Selection): uint32 {
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        if (rowAt(selection.demand, i).reason === "External") {count += 1;}
+        if (rowAt(selection.demand, i).reason === "External") {
+            count += 1;
+        }
     }
     return count;
 }
@@ -236,7 +304,9 @@ export function selectedEnd(program: Program, selection: Selection, instance: ui
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const action = new Id<Action>(i);
         const work = code.action(action).work;
-        if (!is<RunEnd>(work) || !code.release(work.step).type.same(type)) {continue;}
+        if (!is<RunEnd>(work) || !code.release(work.step).type.same(type)) {
+            continue;
+        }
         appendRow(result, conservative.work(action));
         appendRow(result, selected.work(action));
         appendRow(result, selected.fails(action));
@@ -249,7 +319,9 @@ export function arrowAccess(program: Program, instance: uint32): string {
     const code = new BodyList(program).code(program, instance);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (is<ClosureBuild>(op)) {return op.exclusive ? "exclusive" : "read";}
+        if (is<ClosureBuild>(op)) {
+            return op.exclusive ? "exclusive" : "read";
+        }
     }
     return "none";
 }
@@ -258,9 +330,13 @@ export function suppliedEnvironment(program: Program, instance: uint32): string 
     const code = new BodyList(program).code(program, instance);
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const work = code.action(new Id<Action>(i)).work;
-        if (!is<RunEnd>(work)) {continue;}
+        if (!is<RunEnd>(work)) {
+            continue;
+        }
         const supplier = code.end(code.facts.releases.at(work.step).place);
-        if (supplier !== null) {return supplier.closure === null ? "empty" : "captured";}
+        if (supplier !== null) {
+            return supplier.closure === null ? "empty" : "captured";
+        }
     }
     return "unknown";
 }
@@ -269,7 +345,9 @@ export function localRelease(program: Program, instance: uint32): boolean {
     const code = new BodyList(program).code(program, instance);
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const work = code.action(new Id<Action>(i)).work;
-        if (is<RunEnd>(work) && !code.facts.releases.at(work.step).plain) {return true;}
+        if (is<RunEnd>(work) && !code.facts.releases.at(work.step).plain) {
+            return true;
+        }
     }
     return false;
 }
@@ -281,7 +359,9 @@ export function linked(selection: Selection, instance: uint32): boolean {
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
         const subject = row.subject;
-        if (row.reason === "Link" && is<Id<InstanceKey>>(subject) && subject.position === instance) {return true;}
+        if (row.reason === "Link" && is<Id<InstanceKey>>(subject) && subject.position === instance) {
+            return true;
+        }
     }
     return false;
 }
@@ -289,18 +369,26 @@ export function linked(selection: Selection, instance: uint32): boolean {
 export function reachedBodies(selection: Selection): uint32 {
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < selection.bodies.count; i += 1) {
-        if (selection.index.body(i)) {count += 1;}
+        if (selection.index.body(i)) {
+            count += 1;
+        }
     }
     return count;
 }
 
 export function selectedFailure(program: Program, selection: Selection, number: uint32, query: string): boolean {
     const code = selection.bodies.code(program, number);
-    if (query === "original") {return code.facts.fails;}
-    if (query === "entry") {return selection.failures.body(number);}
+    if (query === "original") {
+        return code.facts.fails;
+    }
+    if (query === "entry") {
+        return selection.failures.body(number);
+    }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (is<Call>(op) && selection.failures.operation(program, number, id)) {return true;}
+        if (is<Call>(op) && selection.failures.operation(program, number, id)) {
+            return true;
+        }
     }
     return false;
 }
@@ -309,7 +397,9 @@ export function selectedFailure(program: Program, selection: Selection, number: 
 export function failing(program: Program, instance: uint32): boolean {
     const code = new BodyList(program).code(program, instance);
     for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
-        if (code.fails(new Id<OperationRow>(position))) {return true;}
+        if (code.fails(new Id<OperationRow>(position))) {
+            return true;
+        }
     }
     return false;
 }
@@ -318,9 +408,15 @@ export function terminal(program: Program, body: uint32): boolean {
     return new BodyList(program).form(program, body).same(terminalForm);
 }
 
-export function waits(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).waits; }
-export function yields(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).yields; }
-export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
+export function waits(program: Program, body: uint32): boolean {
+    return new BodyList(program).form(program, body).waits;
+}
+export function yields(program: Program, body: uint32): boolean {
+    return new BodyList(program).form(program, body).yields;
+}
+export function bodyCount(program: Program): uint32 {
+    return new BodyList(program).count;
+}
 
 // Whether the order, the tree of blocks and the operations of each body agree.
 export function consistent(program: Program): boolean {
@@ -329,10 +425,16 @@ export function consistent(program: Program): boolean {
     let before: uint32 = 0;
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const body: borrow<Body> = bodies.code(program, number).body;
-        if (!agree(body)) {return false;}
+        if (!agree(body)) {
+            return false;
+        }
         const last = slots.result(program, bodies, number);
-        if (!copied(program, body)) {return false;}
-        if (last < before || last >= slots.count) {return false;}
+        if (!copied(program, body)) {
+            return false;
+        }
+        if (last < before || last >= slots.count) {
+            return false;
+        }
         before = last + 1;
     }
     return before === slots.count;
@@ -342,7 +444,9 @@ export function consistent(program: Program): boolean {
 function copied(program: Program, body: Body): boolean {
     for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
         const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (is<Copy>(operation) && !program.copies(body.rows.slots.at(operation.result).type)) {return false;}
+        if (is<Copy>(operation) && !program.copies(body.rows.slots.at(operation.result).type)) {
+            return false;
+        }
     }
     return true;
 }
@@ -354,13 +458,23 @@ function agree(body: Body): boolean {
     for (let position: uint32 = 0; position < order.count(); position += 1) {
         const id = order.at(position);
         const spot = outline.spot(id);
-        if (!outline.operation(body, spot).same(id) || !outline.within(0, id)) {return false;}
-        if (spot.block > block) {block = spot.block;}
-        if (spot.block === 0) {continue;}
+        if (!outline.operation(body, spot).same(id) || !outline.within(0, id)) {
+            return false;
+        }
+        if (spot.block > block) {
+            block = spot.block;
+        }
+        if (spot.block === 0) {
+            continue;
+        }
         const owner = new Id<OperationRow>(outline.owner(spot.block) - 1);
         // An operation comes before those in its blocks.
-        if (!outline.contains(owner, id) || outline.spot(owner).block >= spot.block) {return false;}
-        if (position === 0) {return false;}
+        if (!outline.contains(owner, id) || outline.spot(owner).block >= spot.block) {
+            return false;
+        }
+        if (position === 0) {
+            return false;
+        }
     }
     return block < outline.count();
 }
@@ -370,7 +484,9 @@ export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
     let result = createList<uint32>();
     const type = new Id<TypeRow>(owner);
     const fields = program.rows.fieldsOf(type);
-    if (fields === null) {throw new Error("Missing fields");}
+    if (fields === null) {
+        throw new Error("Missing fields");
+    }
     appendRow(result, program.rows.fields.at(program.rows.pool.at(fields, 0)).type.position);
     const bodies = new BodyList(program);
     for (let i: uint32 = 0; i < bodies.count; i += 1) {
@@ -378,9 +494,13 @@ export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
         for (let j: uint32 = 0; j < body.rows.places.count(); j += 1) {
             const place = body.rows.places.at(new Id<Place>(j));
             const root = place.root;
-            if (place.steps.count === 0 || !is<Id<Slot>>(root) || !body.rows.slots.at(root).type.same(type)) {continue;}
+            if (place.steps.count === 0 || !is<Id<Slot>>(root) || !body.rows.slots.at(root).type.same(type)) {
+                continue;
+            }
             const step = body.rows.steps.at(body.rows.pool.at(place.steps, place.steps.count - 1));
-            if (is<FieldStep>(step) && step.position === 0) {appendRow(result, place.type.position);}
+            if (is<FieldStep>(step) && step.position === 0) {
+                appendRow(result, place.type.position);
+            }
         }
     }
     return move(result);
@@ -388,16 +508,20 @@ export function fieldIdentities(program: Program, owner: uint32): List<uint32> {
 
 export function fieldFlags(program: Program, owner: uint32, position: uint32): string {
     const fields = program.rows.fieldsOf(new Id<TypeRow>(owner));
-    if (fields === null) {throw new Error("Missing fields");}
+    if (fields === null) {
+        throw new Error("Missing fields");
+    }
     const field = program.rows.fields.at(program.rows.pool.at(fields, position));
-    return field.restricted ? (field.frozen ? "private readonly" : "private") : (field.frozen ? "readonly" : "public");
+    return field.restricted ? (field.frozen ? "private readonly" : "private") : field.frozen ? "readonly" : "public";
 }
 
 // Observe the same root selection a native emitter makes, without reconstructing alias syntax.
 export function namedEntry(program: Program, module: string, name: string): string {
     for (let i: uint32 = 0; i < program.modules(); i += 1) {
         const root = new Id<ModuleKey>(i);
-        if (program.module(root).name !== module) {continue;}
+        if (program.module(root).name !== module) {
+            continue;
+        }
         let choices = createList<Choice>();
         appendRow<Choice>(choices, new ByName(root, name));
         const answer = select(program, choices);
@@ -448,8 +572,12 @@ export function nestedArrows(program: Program): List<uint32> {
         const body: borrow<Body> = bodies.code(program, number).body;
         for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
             const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-            if (!is<ClosureBuild>(operation)) {continue;}
-            if (operation.captures.count !== 1) {throw new Error("Expected one capture");}
+            if (!is<ClosureBuild>(operation)) {
+                continue;
+            }
+            if (operation.captures.count !== 1) {
+                throw new Error("Expected one capture");
+            }
             const capture = body.rows.captures.at(body.rows.pool.at(operation.captures, 0));
             appendRow(result, number);
             appendRow(result, bodies.closure(operation.body));
@@ -476,34 +604,58 @@ export function traversals(program: Program, running: boolean): List<boolean> {
     let found = createList<boolean>();
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (!is<Call>(op)) {continue;}
+        if (!is<Call>(op)) {
+            continue;
+        }
         const callee = frameBody(program, bodies, op);
-        const external = is<Id<ExternalKey>>(op.target) && op.result !== null
-            && program.types.kind(code.body.slot(op.result).type).same(kindSequence);
-        if (!external && (callee === null || !bodies.form(program, callee).yields)) {continue;}
-        if (external && frames.inside(body, id)) {throw new Error("External producer has a program frame");}
+        const external =
+            is<Id<ExternalKey>>(op.target) &&
+            op.result !== null &&
+            program.types.kind(code.body.slot(op.result).type).same(kindSequence);
+        if (!external && (callee === null || !bodies.form(program, callee).yields)) {
+            continue;
+        }
+        if (external && frames.inside(body, id)) {
+            throw new Error("External producer has a program frame");
+        }
         const loop = frames.traversal(body, id, running);
         appendRow(found, loop !== null);
-        if (loop === null) {continue;}
-        if (!external && !running && !frames.inside(body, id)) {throw new Error("Producer is not contained");}
-        if (!frames.walk(body, loop, running)) {throw new Error("Suspending traversal");}
+        if (loop === null) {
+            continue;
+        }
+        if (!external && !running && !frames.inside(body, id)) {
+            throw new Error("Producer is not contained");
+        }
+        if (!frames.walk(body, loop, running)) {
+            throw new Error("Suspending traversal");
+        }
         const request = code.request(loop);
-        if (request === null) {throw new Error("Missing request");}
+        if (request === null) {
+            throw new Error("Missing request");
+        }
         const advance = code.body.row(request).operation;
-        if (!is<Advance>(advance)) {throw new Error("Missing advance");}
+        if (!is<Advance>(advance)) {
+            throw new Error("Missing advance");
+        }
         const maker = makerOf(code.body, fillers, advance.source);
-        if (maker === null || !maker.same(id)) {throw new Error("Different producer");}
+        if (maker === null || !maker.same(id)) {
+            throw new Error("Different producer");
+        }
     }
     return move(found);
 }
 
 export function receivedFunction(program: Program, selection: Selection): boolean {
     const type = program.instance(rowAt(selection.entries, 0).instance).signature.result;
-    if (!selection.outside.crosses(type)) {throw new Error("Missing outward result");}
+    if (!selection.outside.crosses(type)) {
+        throw new Error("Missing outward result");
+    }
     const given = selection.outside.gives(type);
     const callers = new Callers(program, selection);
     const reached = callers.startsTask();
-    if (given !== reached.value(type) || given !== reached.release(type)) {throw new Error("Different received functions");}
+    if (given !== reached.value(type) || given !== reached.release(type)) {
+        throw new Error("Different received functions");
+    }
     return given;
 }
 
@@ -516,19 +668,29 @@ export function rounds(program: Program): List<boolean> {
     const code = bodies.code(program, body);
     let found = createList<boolean>();
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!is<Loop>(code.body.row(id).operation)) {continue;}
+        if (!is<Loop>(code.body.row(id).operation)) {
+            continue;
+        }
         appendRow(found, frames.walk(body, id, false));
         appendRow(found, frames.walk(body, id, true));
         const offer = frames.relay(body, id);
         appendRow(found, offer !== null);
-        if (offer === null) {continue;}
+        if (offer === null) {
+            continue;
+        }
         const request = code.request(id);
-        if (request === null) {throw new Error("Missing request");}
+        if (request === null) {
+            throw new Error("Missing request");
+        }
         const advance = code.body.row(request).operation;
         const item = code.body.row(offer).operation;
-        if (!is<Advance>(advance) || !is<Produce>(advance.item) || !is<Yield>(item)) {throw new Error("Missing delivery");}
+        if (!is<Advance>(advance) || !is<Produce>(advance.item) || !is<Yield>(item)) {
+            throw new Error("Missing delivery");
+        }
         const value = item.value;
-        if (!is<Id<Slot>>(value) || !value.same(advance.item.value)) {throw new Error("Different slot");}
+        if (!is<Id<Slot>>(value) || !value.same(advance.item.value)) {
+            throw new Error("Different slot");
+        }
     }
     return move(found);
 }

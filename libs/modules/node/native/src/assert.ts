@@ -7,8 +7,11 @@ export function doesNotMatch(actual: string, pattern: string): void {
 export function doesNotMatch(actual: string, pattern: string, message: string | null): void {
     if (matchesPattern(actual, pattern)) {
         failWith(
-            "The input was expected to not match the regular expression /" + pattern + "/. Input:\n\n" + inspectText(actual),
-            message
+            "The input was expected to not match the regular expression /" +
+                pattern +
+                "/. Input:\n\n" +
+                inspectText(actual),
+            message,
         );
     }
 }
@@ -65,9 +68,13 @@ function firstDifference(actual: Slice<uint8>, expected: Slice<uint8>): uint32 |
     const expectedCount = expected.len();
     const common = actualCount < expectedCount ? actualCount : expectedCount;
     for (let i: uint32 = 0; i < common; i += 1) {
-        if (actual[i] !== expected[i]) {return i;}
+        if (actual[i] !== expected[i]) {
+            return i;
+        }
     }
-    if (actualCount !== expectedCount) {return common;}
+    if (actualCount !== expectedCount) {
+        return common;
+    }
     return null;
 }
 
@@ -90,7 +97,7 @@ export function match(actual: string, pattern: string, message: string | null): 
     if (!matchesPattern(actual, pattern)) {
         failWith(
             "The input did not match the regular expression /" + pattern + "/. Input:\n\n" + inspectText(actual),
-            message
+            message,
         );
     }
 }
@@ -110,10 +117,7 @@ export function notStrictEqual(actual: string, expected: string): void {
 
 export function notStrictEqual(actual: string, expected: string, message: string | null): void {
     if (actual === expected) {
-        failWith(
-            "Expected \"actual\" to be strictly unequal to: " + inspectText(expected),
-            message
-        );
+        failWith('Expected "actual" to be strictly unequal to: ' + inspectText(expected), message);
     }
 }
 
@@ -151,11 +155,7 @@ export function rejectsCode(callback: owned<() => Task<void>>, code: string): Ta
     return rejectsCode(move(callback), code, null);
 }
 
-export async function rejectsCode(
-    callback: owned<() => Task<void>>,
-    code: string,
-    message: string | null
-): Task<void> {
+export async function rejectsCode(callback: owned<() => Task<void>>, code: string, message: string | null): Task<void> {
     const savedCode: string = code.clone();
     let saved: string | null = null;
     if (message !== null) {
@@ -177,7 +177,7 @@ export async function rejectsCode(
     if (!matched) {
         failWith(
             "Expected rejection with code " + inspectText(savedCode) + ", got " + inspectText(actual) + ".",
-            saved
+            saved,
         );
     }
 }
@@ -189,10 +189,7 @@ export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void 
 export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void {
     const difference = firstDifference(actual, expected);
     if (difference !== null) {
-        failWith(
-            "Expected values to be strictly equal:\n\nbytes differ at index " + `${difference}`,
-            message
-        );
+        failWith("Expected values to be strictly equal:\n\nbytes differ at index " + `${difference}`, message);
     }
 }
 
@@ -204,7 +201,7 @@ export function strictEqual(actual: string, expected: string, message: string | 
     if (actual !== expected) {
         failWith(
             "Expected values to be strictly equal:\n\n" + inspectText(actual) + " !== " + inspectText(expected),
-            message
+            message,
         );
     }
 }
@@ -215,10 +212,7 @@ export function strictEqual(actual: int32, expected: int32): void {
 
 export function strictEqual(actual: int32, expected: int32, message: string | null): void {
     if (actual !== expected) {
-        failWith(
-            "Expected values to be strictly equal:\n\n" + `${actual}` + " !== " + `${expected}`,
-            message
-        );
+        failWith("Expected values to be strictly equal:\n\n" + `${actual}` + " !== " + `${expected}`, message);
     }
 }
 
@@ -255,9 +249,6 @@ export function throwsCode(callback: () => void, code: string, message: string |
         failWith("Missing expected exception.", message);
     }
     if (!actual.startsWith(code)) {
-        failWith(
-            "Expected exception with code " + inspectText(code) + ", got " + inspectText(actual) + ".",
-            message
-        );
+        failWith("Expected exception with code " + inspectText(code) + ", got " + inspectText(actual) + ".", message);
     }
 }

@@ -71,7 +71,9 @@ function parseValue(bytes: uint8[], start: uint32, key: string, values: mut<Map<
     const quote = bytes[pos];
     if (quote === 34 || quote === 39 || quote === 96) {
         let end = pos + 1;
-        while (end < len && bytes[end] !== quote) {end += 1;}
+        while (end < len && bytes[end] !== quote) {
+            end += 1;
+        }
         if (end < len) {
             const value = bytesToText(bytes, pos + 1, end);
             values.set(key, quote === 34 ? value.replaceAll("\\n", "\n") : value);

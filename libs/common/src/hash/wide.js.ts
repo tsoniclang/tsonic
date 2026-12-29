@@ -38,17 +38,33 @@ function add(high: mut<uint32[8]>, low: mut<uint32[8]>, at: uint32, h: uint32, l
     high[at] += h + carry(before, l, sum);
 }
 
-function rounds(high: mut<uint32[8]>, low: mut<uint32[8]>, wh: mut<uint32[16]>, wl: mut<uint32[16]>, table: uint32[160]): void {
-    let ah = high[0]; let al = low[0];
-    let bh = high[1]; let bl = low[1];
-    let ch = high[2]; let cl = low[2];
-    let dh = high[3]; let dl = low[3];
-    let eh = high[4]; let el = low[4];
-    let fh = high[5]; let fl = low[5];
-    let gh = high[6]; let gl = low[6];
-    let hh = high[7]; let hl = low[7];
+function rounds(
+    high: mut<uint32[8]>,
+    low: mut<uint32[8]>,
+    wh: mut<uint32[16]>,
+    wl: mut<uint32[16]>,
+    table: uint32[160],
+): void {
+    let ah = high[0];
+    let al = low[0];
+    let bh = high[1];
+    let bl = low[1];
+    let ch = high[2];
+    let cl = low[2];
+    let dh = high[3];
+    let dl = low[3];
+    let eh = high[4];
+    let el = low[4];
+    let fh = high[5];
+    let fl = low[5];
+    let gh = high[6];
+    let gl = low[6];
+    let hh = high[7];
+    let hl = low[7];
     for (let i: uint32 = 0; i < 80; i += 1) {
-        if (i >= 16) {extend(wh, wl, i);}
+        if (i >= 16) {
+            extend(wh, wl, i);
+        }
         const s1h = right(eh, el, 14) ^ right(eh, el, 18) ^ right(el, eh, 9);
         const s1l = right(el, eh, 14) ^ right(el, eh, 18) ^ right(eh, el, 9);
         const chooseH = (eh & fh) ^ (~eh & gh);
@@ -65,14 +81,20 @@ function rounds(high: mut<uint32[8]>, low: mut<uint32[8]>, wh: mut<uint32[16]>, 
         const majorityL = (al & bl) ^ (al & cl) ^ (bl & cl);
         const secondL = s0l + majorityL;
         const secondH = s0h + majorityH + carry(s0l, majorityL, secondL);
-        hh = gh; hl = gl;
-        gh = fh; gl = fl;
-        fh = eh; fl = el;
+        hh = gh;
+        hl = gl;
+        gh = fh;
+        gl = fl;
+        fh = eh;
+        fl = el;
         el = dl + firstL;
         eh = dh + firstH + carry(dl, firstL, el);
-        dh = ch; dl = cl;
-        ch = bh; cl = bl;
-        bh = ah; bl = al;
+        dh = ch;
+        dl = cl;
+        ch = bh;
+        cl = bl;
+        bh = ah;
+        bl = al;
         al = firstL + secondL;
         ah = firstH + secondH + carry(firstL, secondL, al);
     }
@@ -108,5 +130,7 @@ export function largeBlocks(state: mut<uint64[8]>, bytes: Slice<uint8>, constant
         }
         rounds(high, low, wh, wl, table);
     }
-    for (let i: uint32 = 0; i < 8; i += 1) {state[i] = (uint64(high[i]) << 32) | uint64(low[i]);}
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        state[i] = (uint64(high[i]) << 32) | uint64(low[i]);
+    }
 }

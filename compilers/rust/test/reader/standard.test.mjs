@@ -27,8 +27,12 @@ function compiler() {
     const home = join(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "toolchains");
     for (const path of new Set([root, join(home, release + "-" + host), join(home, "stable-" + host)])) {
         const source = join(path, "lib/rustlib/src/rust/library");
-        if (!existsSync(join(source, "std/src/lib.rs"))) {continue;}
-        if (read(join(path, "bin/rustc"), ["-vV"]) !== version) {continue;}
+        if (!existsSync(join(source, "std/src/lib.rs"))) {
+            continue;
+        }
+        if (read(join(path, "bin/rustc"), ["-vV"]) !== version) {
+            continue;
+        }
         return { bin, root, target, source };
     }
     assert.fail("Install matching rust-src for " + release);
@@ -37,12 +41,25 @@ function compiler() {
 function library(tool, name, mode) {
     const { source, root, target } = tool;
     const env = { ...process.env, RUSTC_BOOTSTRAP: "1", STD_ENV_ARCH: target.split("-")[0] };
-    const args = [join(source, name, "src/lib.rs"), "--sysroot", root, "--crate-name", name, "--edition=2024", "--target", target];
+    const args = [
+        join(source, name, "src/lib.rs"),
+        "--sysroot",
+        root,
+        "--crate-name",
+        name,
+        "--edition=2024",
+        "--target",
+        target,
+    ];
     if (name === "std") {
         args.push("-Zcrate-attr=feature(rustc_private)", "--cfg", "backtrace_in_libstd");
-        for (const dep of ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"]) {args.push("--extern", dep);}
+        for (const dep of ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"]) {
+            args.push("--extern", dep);
+        }
     }
-    if (mode === "expanded") {return read(tool.bin, [...args, "--crate-type=lib", "-Zunpretty=expanded"], { env });}
+    if (mode === "expanded") {
+        return read(tool.bin, [...args, "--crate-type=lib", "-Zunpretty=expanded"], { env });
+    }
     const work = mkdtempSync(join(tmpdir(), "rust-std-json-"));
     read(join(root, "bin/rustdoc"), [...args, "-Zunstable-options", "--output-format=json", "-o", work], { env });
     return JSON.parse(readFileSync(join(work, name + ".json"), "utf8"));
@@ -51,18 +68,25 @@ function library(tool, name, mode) {
 // Expanded Rust has one impl header per block. An unknown header or a
 // change in the form of the attribute must trigger a new review.
 function additions(source) {
-    let owner, pending = false;
+    let owner,
+        pending = false;
     const names = [];
     for (const line of source.split("\n")) {
-        if (/^\s*impl\b/.test(line)) {owner = /^\s*impl (\w+) \{$/.exec(line)?.[1];}
+        if (/^\s*impl\b/.test(line)) {
+            owner = /^\s*impl (\w+) \{$/.exec(line)?.[1];
+        }
         if (line.trim() === "#[rustc_allow_incoherent_impl]") {
             assert.ok(owner && !pending, line);
             pending = true;
         }
-        if (!pending || !/^\s*pub\s/.test(line)) {continue;}
+        if (!pending || !/^\s*pub\s/.test(line)) {
+            continue;
+        }
         const name = /\bfn (\w+)/.exec(line)?.[1];
         assert.ok(name, line);
-        if (!/^f(?:16|32|64|128)$/.test(owner)) {names.push(owner + "::" + name);}
+        if (!/^f(?:16|32|64|128)$/.test(owner)) {
+            names.push(owner + "::" + name);
+        }
         pending = false;
     }
     assert.equal(pending, false);
@@ -80,10 +104,16 @@ function documented(doc) {
     const names = new Set();
     for (const row of Object.values(doc.index)) {
         const impl = row.inner.impl;
-        if (!impl || impl.trait || String(impl.for.resolved_path?.id) !== key) {continue;}
-        for (const child of impl.items) {names.add(doc.index[child].name);}
+        if (!impl || impl.trait || String(impl.for.resolved_path?.id) !== key) {
+            continue;
+        }
+        for (const child of impl.items) {
+            names.add(doc.index[child].name);
+        }
     }
-    for (const { name } of methods) {assert.ok(!names.has(name), "Remove redundant supplemental row for " + name);}
+    for (const { name } of methods) {
+        assert.ok(!names.has(name), "Remove redundant supplemental row for " + name);
+    }
     return names;
 }
 
@@ -93,8 +123,19 @@ test("fully qualified item types and active additions agree with the pinned stan
     const expected = methods.map(m => type + "::" + m.name).sort();
     assert.deepEqual(additions(library(tool, "std", "expanded")), expected);
     const lines = methods.map(m => "const _: fn(" + m.args + ") -> " + exposed + " = " + exposed + "::" + m.name + ";");
-    read(tool.bin, ["--target", tool.target, "--crate-type=lib", "--emit=metadata", "--out-dir",
-        mkdtempSync(join(tmpdir(), "rust-std-type-")), "-"], { input: lines.join("\n") });
+    read(
+        tool.bin,
+        [
+            "--target",
+            tool.target,
+            "--crate-type=lib",
+            "--emit=metadata",
+            "--out-dir",
+            mkdtempSync(join(tmpdir(), "rust-std-type-")),
+            "-",
+        ],
+        { input: lines.join("\n") },
+    );
 });
 
 test("the public reexport has the canonical identity and neither JSON supplies the added methods", () => {
@@ -104,7 +145,9 @@ test("the public reexport has the canonical identity and neither JSON supplies t
     const path = exposed.split("::");
     const name = path.pop();
     const module = std.index[id(std, path.join("::"))].inner.module;
-    const rows = module.items.map(i => std.index[i]).filter(row => row.visibility === "public" && row.inner.use?.name === name);
+    const rows = module.items
+        .map(i => std.index[i])
+        .filter(row => row.visibility === "public" && row.inner.use?.name === name);
     assert.equal(rows.length, 1);
     assert.equal(String(rows[0].inner.use.id), key);
     documented(std);

@@ -46,7 +46,13 @@ export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Meth
 }
 
 // A consuming method or end takes the record before the call. A borrowed call leaves it in place.
-export function nativeReceiver(link: mut<Link>, type: TypeId, object: ExpressionId, consume: boolean, body: mut<IdList<Statement>>): ExpressionId {
+export function nativeReceiver(
+    link: mut<Link>,
+    type: TypeId,
+    object: ExpressionId,
+    consume: boolean,
+    body: mut<IdList<Statement>>,
+): ExpressionId {
     const name = link.nativeRecord(type);
     const from = origin(link, false);
     const form = typeOf1(link, name, from);
@@ -60,11 +66,19 @@ export function nativeReceiver(link: mut<Link>, type: TypeId, object: Expression
     return reference(link.tree, record);
 }
 
-export function nativeEnd(link: mut<Link>, type: TypeId, object: ExpressionId, loop: ExpressionId | null, body: mut<IdList<Statement>>): void {
+export function nativeEnd(
+    link: mut<Link>,
+    type: TypeId,
+    object: ExpressionId,
+    loop: ExpressionId | null,
+    body: mut<IdList<Statement>>,
+): void {
     const record = nativeReceiver(link, type, object, true, body);
     let inputs = new IdList<Expression>();
     inputs.append(member(link.tree, record, "context"));
-    if (loop !== null) {inputs.append(loop);}
+    if (loop !== null) {
+        inputs.append(loop);
+    }
     const end = member(link.tree, record, releaseName);
     const call = invoke(link.tree, end, inputs);
     body.append(link.tree.addStatement(new Evaluate(call, true)));
@@ -102,7 +116,9 @@ export class CallbackTable {
     }
 
     write(link: mut<Link>): void {
-        if (this.fields.count() === 0) {return;}
+        if (this.fields.count() === 0) {
+            return;
+        }
         const table = link.common(tableName);
         const form = new StructForm(false, false, copyNever, null, null);
         const fields = link.tree.fields.run(this.fields);
@@ -121,7 +137,12 @@ export class CallbackTable {
 }
 
 // Copy just the typed address before passing the loop for change to the call.
-export function callbackAction(link: mut<Link>, loop: ExpressionId, field: StructField, body: mut<IdList<Statement>>): ExpressionId {
+export function callbackAction(
+    link: mut<Link>,
+    loop: ExpressionId,
+    field: StructField,
+    body: mut<IdList<Statement>>,
+): ExpressionId {
     const table = link.common(tableName);
     const type = link.plain(table);
     const number = callbackSlot(link);

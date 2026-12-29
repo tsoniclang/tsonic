@@ -10,18 +10,32 @@ export function installedAt(name: string, folder: string): string | null {
     let at = folder;
     while (true) {
         const path = join(at, "node_modules", name);
-        if (existsSync(path)) {return path;}
+        if (existsSync(path)) {
+            return path;
+        }
         const parent = dirname(at);
-        if (parent === at) {return null;}
+        if (parent === at) {
+            return null;
+        }
         at = parent;
     }
 }
 
-function dependencies(found: mut<Map<string, uint32>>, rows: mut<Installed[]>, group: ObjectValue | null, folder: string, application: string): void {
-    if (group === null) {return;}
+function dependencies(
+    found: mut<Map<string, uint32>>,
+    rows: mut<Installed[]>,
+    group: ObjectValue | null,
+    folder: string,
+    application: string,
+): void {
+    if (group === null) {
+        return;
+    }
     for (const name of group.names()) {
         const path = installedAt(name, folder);
-        if (path === null) {continue;}
+        if (path === null) {
+            continue;
+        }
         const real = realpathSync(path);
         const file = jsonOf(readFileSync(join(real, "package.json"), "utf8"));
         const place = relative(application, real).replaceAll("\\", "/");
@@ -33,20 +47,26 @@ function dependencies(found: mut<Map<string, uint32>>, rows: mut<Installed[]>, g
             found.set(instance, position);
             rows.add(new Installed(instance, real));
         }
-        if (path !== real) {rows[position].paths.add(path);}
+        if (path !== real) {
+            rows[position].paths.add(path);
+        }
     }
 }
 
 export function installed(folder: string, own: boolean): Installed[] {
     const application = cwd();
     const path = join(folder, "package.json");
-    if (!existsSync(path)) {return [];}
+    if (!existsSync(path)) {
+        return [];
+    }
     const file = jsonOf(readFileSync(path, "utf8"));
     let result: Installed[] = [];
     let found = new Map<string, uint32>();
     dependencies(found, result, file.object("dependencies"), folder, application);
     dependencies(found, result, file.object("optionalDependencies"), folder, application);
     dependencies(found, result, file.object("peerDependencies"), folder, application);
-    if (own) {dependencies(found, result, file.object("devDependencies"), folder, application);}
+    if (own) {
+        dependencies(found, result, file.object("devDependencies"), folder, application);
+    }
     return move(result);
 }

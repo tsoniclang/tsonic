@@ -3,8 +3,5 @@ export function heading(): string {
 }
 
 export function within(x: int32): boolean {
-    return (
-        x >= 0 &&
-        x < 10
-    )
+    return x >= 0 && x < 10;
 }

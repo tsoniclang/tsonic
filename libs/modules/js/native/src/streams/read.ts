@@ -57,21 +57,29 @@ export class ReadState {
     }
 
     close(this: mut<ReadState>): void {
-        if (this.ending) {return;}
+        if (this.ending) {
+            return;
+        }
         this.ending = true;
         this.notify();
     }
 
     fail(this: mut<ReadState>, message: string): void {
-        if (this.ending) {return;}
+        if (this.ending) {
+            return;
+        }
         this.error = message;
         this.queue.clear();
         this.close();
     }
 
     cancel(this: mut<ReadState>, reason: string): void {
-        if (this.ending && this.queue.isEmpty()) {return;}
-        if (!this.ending) {this.cancelled = reason;}
+        if (this.ending && this.queue.isEmpty()) {
+            return;
+        }
+        if (!this.ending) {
+            this.cancelled = reason;
+        }
         this.queue.clear();
         this.ending = true;
         this.notify();
@@ -92,18 +100,24 @@ export class NativeReadableStreamDefaultController implements Clone {
 
 export class ReadableStreamDefaultController implements Clone {
     private readonly handle: NativeReadableStreamDefaultController;
-    constructor(handle: NativeReadableStreamDefaultController) { this.handle = handle.clone(); }
+    constructor(handle: NativeReadableStreamDefaultController) {
+        this.handle = handle.clone();
+    }
 
     enqueue(chunk: owned<uint8[]>): void {
         let guard = this.handle.state.value.lock();
-        if (guard.value.ending) {throw new Error("ERR_INVALID_STATE: stream has ended");}
+        if (guard.value.ending) {
+            throw new Error("ERR_INVALID_STATE: stream has ended");
+        }
         guard.value.queue.push(move(chunk));
         guard.value.notify();
     }
 
     close(): void {
         let guard = this.handle.state.value.lock();
-        if (guard.value.ending) {throw new Error("ERR_INVALID_STATE: stream has ended");}
+        if (guard.value.ending) {
+            throw new Error("ERR_INVALID_STATE: stream has ended");
+        }
         guard.value.close();
     }
 
@@ -114,8 +128,12 @@ export class ReadableStreamDefaultController implements Clone {
 
     desiredSize(): int64 | null {
         let guard = this.handle.state.value.lock();
-        if (guard.value.error !== null) {return null;}
-        if (guard.value.ending && guard.value.queue.isEmpty()) {return 0;}
+        if (guard.value.error !== null) {
+            return null;
+        }
+        if (guard.value.ending && guard.value.queue.isEmpty()) {
+            return 0;
+        }
         return guard.value.queue.spare(guard.value.capacity);
     }
 }
@@ -131,7 +149,11 @@ export class NativeReadableStream implements Clone {
         this.input = null;
     }
 
-    constructor(controller: NativeReadableStreamDefaultController, driver: Rc<Driver>, input: NativeWritableStreamDefaultController | null) {
+    constructor(
+        controller: NativeReadableStreamDefaultController,
+        driver: Rc<Driver>,
+        input: NativeWritableStreamDefaultController | null,
+    ) {
         this.controller = controller.clone();
         this.driver = driver.clone();
         this.input = input.clone();
@@ -140,12 +162,18 @@ export class NativeReadableStream implements Clone {
     cancel(id: uint64, reason: string): void {
         {
             let guard = this.controller.state.value.lock();
-            if (guard.value.lock !== id) {throw new Error("ERR_STREAM_LOCKED: reader is not active");}
+            if (guard.value.lock !== id) {
+                throw new Error("ERR_STREAM_LOCKED: reader is not active");
+            }
             const error = guard.value.error;
-            if (error !== null) {throw new Error(error);}
+            if (error !== null) {
+                throw new Error(error);
+            }
             guard.value.cancel(reason);
         }
-        if (this.input !== null) {this.input.fail(reason);}
+        if (this.input !== null) {
+            this.input.fail(reason);
+        }
     }
 
     locked(): boolean {
@@ -161,7 +189,9 @@ export class NativeReadableStreamDefaultReader implements Clone {
     constructor(source: NativeReadableStream) {
         this.source = source.clone();
         let guard = source.controller.state.value.lock();
-        if (guard.value.lock !== 0) {throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");}
+        if (guard.value.lock !== 0) {
+            throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
+        }
         this.id = guard.value.next;
         guard.value.lock = guard.value.next;
         guard.value.next += 1;
@@ -169,7 +199,9 @@ export class NativeReadableStreamDefaultReader implements Clone {
 
     release(): void {
         let guard = this.source.controller.state.value.lock();
-        if (guard.value.lock !== this.id) {return;}
+        if (guard.value.lock !== this.id) {
+            return;
+        }
         guard.value.lock = 0;
         guard.value.notify();
     }
@@ -177,7 +209,9 @@ export class NativeReadableStreamDefaultReader implements Clone {
     stop(reason: string): void {
         {
             let guard = this.source.controller.state.value.lock();
-            if (guard.value.lock !== this.id || guard.value.ending) {return;}
+            if (guard.value.lock !== this.id || guard.value.ending) {
+                return;
+            }
         }
         this.source.cancel(this.id, reason);
     }
@@ -185,31 +219,43 @@ export class NativeReadableStreamDefaultReader implements Clone {
 
 export async function take(
     reader: owned<NativeReadableStreamDefaultReader>,
-    lease: owned<Rc<StreamLifetime> | null>, monitor: owned<Monitor | null>
+    lease: owned<Rc<StreamLifetime> | null>,
+    monitor: owned<Monitor | null>,
 ): Task<ReadableStreamReadResult> {
     let waiting = false;
     try {
         while (true) {
-            if (monitor !== null) {monitor.check();}
+            if (monitor !== null) {
+                monitor.check();
+            }
             let next: Task<void>;
             {
                 let guard = reader.source.controller.state.value.lock();
-                if (guard.value.lock !== reader.id) {throw new Error("ERR_INVALID_STATE: reader released");}
+                if (guard.value.lock !== reader.id) {
+                    throw new Error("ERR_INVALID_STATE: reader released");
+                }
                 const error = guard.value.error;
-                if (error !== null) {throw new Error(error);}
+                if (error !== null) {
+                    throw new Error(error);
+                }
                 if (!guard.value.queue.isEmpty()) {
                     const chunk = guard.value.queue.take();
                     guard.value.notify();
                     return new ReadableStreamReadResult(false, move(chunk));
                 }
-                if (guard.value.ending) {return new ReadableStreamReadResult(true, null);}
+                if (guard.value.ending) {
+                    return new ReadableStreamReadResult(true, null);
+                }
                 if (!waiting) {
                     waiting = true;
                     guard.value.waiting += 1;
                     guard.value.notify();
                 }
-                if (monitor === null) {next = guard.value.changed.next();}
-                else {next = guard.value.changed.either(monitor.changed());}
+                if (monitor === null) {
+                    next = guard.value.changed.next();
+                } else {
+                    next = guard.value.changed.either(monitor.changed());
+                }
             }
             await move(next);
         }
@@ -230,7 +276,9 @@ export async function cancelRead(source: owned<NativeReadableStream>, id: uint64
             let guard = source.controller.state.value.lock();
             if (!guard.value.running) {
                 const failure = guard.value.cancelError;
-                if (failure !== null) {throw new Error(failure);}
+                if (failure !== null) {
+                    throw new Error(failure);
+                }
                 return;
             }
             next = guard.value.changed.next();
@@ -244,10 +292,16 @@ async function ended(reader: owned<NativeReadableStreamDefaultReader>): Task<voi
         let next: Task<void>;
         {
             let guard = reader.source.controller.state.value.lock();
-            if (guard.value.lock !== reader.id) {throw new Error("ERR_INVALID_STATE: reader released");}
+            if (guard.value.lock !== reader.id) {
+                throw new Error("ERR_INVALID_STATE: reader released");
+            }
             const error = guard.value.error;
-            if (error !== null) {throw new Error(error);}
-            if (guard.value.ending && guard.value.queue.isEmpty()) {return;}
+            if (error !== null) {
+                throw new Error(error);
+            }
+            if (guard.value.ending && guard.value.queue.isEmpty()) {
+                return;
+            }
             next = guard.value.changed.next();
         }
         await move(next);
@@ -271,6 +325,10 @@ export class ReadableStreamDefaultReader implements Clone {
         return cancelRead(this.handle.source.clone(), this.handle.id, reason);
     }
 
-    releaseLock(): void { this.handle.release(); }
-    closed(): Task<void> { return ended(this.handle.clone()); }
+    releaseLock(): void {
+        this.handle.release();
+    }
+    closed(): Task<void> {
+        return ended(this.handle.clone());
+    }
 }

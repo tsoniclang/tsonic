@@ -13,7 +13,9 @@ const { portable } = await import(pathToFileURL(join(host, "bootstrap/project.mj
 const { targetSources, selfBuildSources } = await import(pathToFileURL(join(host, "bootstrap/target-sources.mjs")));
 
 function placed(path, bytes) {
-    return bytes.toString().replace(/ from "(\.\.\/)+reader\//g, prefix => prefix.replace("reader/", "libraries/"))
+    return bytes
+        .toString()
+        .replace(/ from "(\.\.\/)+reader\//g, prefix => prefix.replace("reader/", "libraries/"))
         .replace(/^import .* from "tsonic\/core";\n/m, "")
         .replace(/ from "@([a-z0-9/-]+)";/g, (_, name) => {
             const to = name.startsWith("command/") ? name : "frontend/" + name;
@@ -30,9 +32,12 @@ function declaration(path, bytes, module) {
 }
 
 export async function commandPackage(native) {
-    const sources = new Map(), links = new Set();
+    const sources = new Map(),
+        links = new Set();
     function add(path, data) {
-        if (sources.has(path)) {throw new Error("Duplicate command source " + path);}
+        if (sources.has(path)) {
+            throw new Error("Duplicate command source " + path);
+        }
         sources.set(path, path.endsWith(".ts") ? placed(path, data) : data);
     }
     async function platform(path, file) {
@@ -40,11 +45,17 @@ export async function commandPackage(native) {
     }
 
     const shared = native ? await selfBuildSources("utf16") : new Map();
-    for (const [path, text] of shared) {add(path, text);}
-    if (native) {await platform("frontend/platform/bitcast.ts", "bitcast.ts");}
+    for (const [path, text] of shared) {
+        add(path, text);
+    }
+    if (native) {
+        await platform("frontend/platform/bitcast.ts", "bitcast.ts");
+    }
     const { files, spec } = await portable();
     const modules = new Map(spec.modules.map(row => [row.source, row]));
-    if (modules.size !== spec.modules.length) {throw new Error("Duplicate portable declaration");}
+    if (modules.size !== spec.modules.length) {
+        throw new Error("Duplicate portable declaration");
+    }
     for (const { path, bytes } of files) {
         const dest = "frontend/" + path;
         const module = modules.get(path);
@@ -52,38 +63,59 @@ export async function commandPackage(native) {
             declaration(path, bytes, module);
             modules.delete(path);
         }
-        if (shared.has(dest)) {continue;}
-        if (native && module) {await platform(dest, posix.basename(path));}
-        else {
+        if (shared.has(dest)) {
+            continue;
+        }
+        if (native && module) {
+            await platform(dest, posix.basename(path));
+        } else {
             add(dest, bytes);
-            if (module) {links.add(dest);}
+            if (module) {
+                links.add(dest);
+            }
         }
     }
-    if (modules.size) {throw new Error("Missing portable source " + modules.keys().next().value);}
-    await targetSources(root, (path, bytes, external) => {
-        if (external != null) {declaration(path, bytes, external);}
-        const dest = "backend/" + path;
-        if (shared.has(dest)) {return;}
-        add(dest, bytes);
-        if (external != null) {links.add(dest);}
-    }, () => {});
+    if (modules.size) {
+        throw new Error("Missing portable source " + modules.keys().next().value);
+    }
+    await targetSources(
+        root,
+        (path, bytes, external) => {
+            if (external != null) {
+                declaration(path, bytes, external);
+            }
+            const dest = "backend/" + path;
+            if (shared.has(dest)) {
+                return;
+            }
+            add(dest, bytes);
+            if (external != null) {
+                links.add(dest);
+            }
+        },
+        () => {},
+    );
     for (const [folder, base] of [
         ["command", join(host, "../../cli/command/src")],
         ["backend/command", join(root, "command")],
         ["backend/libraries", join(root, "reader")],
     ]) {
-        for (const name of (await readdir(base,{recursive:true})).sort()) {
-            if (folder === "backend/libraries" && name.startsWith("inspection/")) {continue;}
+        for (const name of (await readdir(base, { recursive: true })).sort()) {
+            if (folder === "backend/libraries" && name.startsWith("inspection/")) {
+                continue;
+            }
             const path = posix.join(folder, name);
             if (native && folder === "backend/libraries") {
-                if (["bytes.ts","tool.ts","packages/assets.ts"].includes(name)) {
+                if (["bytes.ts", "tool.ts", "packages/assets.ts"].includes(name)) {
                     await platform(path, "backend/" + posix.basename(name));
                     continue;
                 }
             }
             const ending = native ? ".cs" : ".mjs";
-            if (!name.endsWith(".ts") && !name.endsWith(ending)) {continue;}
-            add(path, await readFile(join(base,name)));
+            if (!name.endsWith(".ts") && !name.endsWith(ending)) {
+                continue;
+            }
+            add(path, await readFile(join(base, name)));
         }
     }
     return { sources, links };

@@ -20,18 +20,31 @@ export class Element implements ImplicitlyCopyable {
         this.managedOrigin = managedOrigin;
     }
 
-    synchronized(): boolean { return this.pointer && this.managedOrigin; }
+    synchronized(): boolean {
+        return this.pointer && this.managedOrigin;
+    }
 }
 
 export function carrierType(row: Carrier, element: Element): string {
-    if (!row.element.same(element.id) || element.spelling.isEmpty) {throw new Error("Missing closed carrier element");}
+    if (!row.element.same(element.id) || element.spelling.isEmpty) {
+        throw new Error("Missing closed carrier element");
+    }
     const suffix = "<" + element.spelling + ">";
     const runtime = "global::Tsonic.Runtime.";
-    if (is<Block>(row.kind)) {return runtime + "Block" + suffix;}
-    if (is<UnsafeCell>(row.kind)) {return runtime + "Interior" + suffix;}
-    if (!atomicElement(element.kind, element.pointer) || element.pointer !== element.kind.same(kindNominal))
-        {throw new Error("Unsupported Word element");}
-    if (element.kind.same(kindBoolean)) {return runtime + "Word<byte>";}
-    if (element.pointer && !element.managedOrigin) {return runtime + "Word<nint>";}
+    if (is<Block>(row.kind)) {
+        return runtime + "Block" + suffix;
+    }
+    if (is<UnsafeCell>(row.kind)) {
+        return runtime + "Interior" + suffix;
+    }
+    if (!atomicElement(element.kind, element.pointer) || element.pointer !== element.kind.same(kindNominal)) {
+        throw new Error("Unsupported Word element");
+    }
+    if (element.kind.same(kindBoolean)) {
+        return runtime + "Word<byte>";
+    }
+    if (element.pointer && !element.managedOrigin) {
+        return runtime + "Word<nint>";
+    }
     return runtime + (element.synchronized() ? "LockedWord" : "Word") + suffix;
 }

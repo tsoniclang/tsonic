@@ -2,7 +2,15 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
 import { Call } from "../../core/operations/call.js";
-import { Append, AppendOwned, Len, ListAction, type ListActionKind, MachineTarget, Push } from "../../core/operations/machine.js";
+import {
+    Append,
+    AppendOwned,
+    Len,
+    ListAction,
+    type ListActionKind,
+    MachineTarget,
+    Push,
+} from "../../core/operations/machine.js";
 import { below, Bound } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
 import { Origin, patternOrigin, roleWritten } from "../../core/storage/origin.js";
@@ -17,7 +25,13 @@ import { kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains
 import { mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { type Element, type ExpressionId, ListSource, type ListValue, type TypedExpression } from "../../typing/rows/expressions.js";
+import {
+    type Element,
+    type ExpressionId,
+    ListSource,
+    type ListValue,
+    type TypedExpression,
+} from "../../typing/rows/expressions.js";
 import { argumentsOf } from "../calls/calls.js";
 import type { Frame } from "../frame/frame.js";
 import { unpin } from "../places/pins.js";
@@ -47,7 +61,10 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new MachineTarget(new ListAction(new Len(), null), type, null), taken));
+    frame.emit(
+        new Origin(node, roleWritten),
+        new Call(count, new MachineTarget(new ListAction(new Len(), null), type, null), taken),
+    );
     return count;
 }
 
@@ -57,21 +74,33 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
     return lengthVaries(kind) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
-export function buildArray(frame: mut<Frame>, row: TypedExpression, count: uint32, fill: boolean,
-    values: mut<List<Taken | null>>): SlotId | null {
+export function buildArray(
+    frame: mut<Frame>,
+    row: TypedExpression,
+    count: uint32,
+    fill: boolean,
+    values: mut<List<Taken | null>>,
+): SlotId | null {
     const inputs = argumentsOf(frame, count, values);
-    if (inputs === null) {return null;}
+    if (inputs === null) {
+        return null;
+    }
     const result = frame.temporary(row.type);
     const site = new Origin(row.node, roleWritten);
-    if (fill) {frame.emit(site, new ArrayFill(result, row.type));}
-    else {frame.emit(site, new ArrayBuild(result, row.type, inputs));}
+    if (fill) {
+        frame.emit(site, new ArrayFill(result, row.type));
+    } else {
+        frame.emit(site, new ArrayBuild(result, row.type, inputs));
+    }
     return result;
 }
 
 // The number of single elements before the first source.
 export function leading(rows: TypedRows, list: ListValue): uint32 {
     let count: uint32 = 0;
-    while (count < list.count && !is<ListSource>(rows.expressions.at(rows.argument(list.first, count)).meaning)) {count += 1;}
+    while (count < list.count && !is<ListSource>(rows.expressions.at(rows.argument(list.first, count)).meaning)) {
+        count += 1;
+    }
     return count;
 }
 
@@ -90,10 +119,14 @@ export class Fill implements ImplicitlyCopyable {
     apply(frame: mut<Frame>, rows: TypedRows, values: mut<List<Taken | null>>): Taken | null {
         const row = rows.expressions.at(this.id);
         const id = this.part;
-        if (id === null) {return buildArray(frame, row, this.count, false, values);}
+        if (id === null) {
+            return buildArray(frame, row, this.count, false, values);
+        }
         const value = popRow(values);
         const target = popRow(values);
-        if (value === null || !is<Id<Slot>>(target)) {return null;}
+        if (value === null || !is<Id<Slot>>(target)) {
+            return null;
+        }
         const part = rows.expressions.at(id);
         const place = frame.builder.place(target);
         const held = read(frame, part.node, place, mutablePassing);
@@ -109,7 +142,10 @@ export class Fill implements ImplicitlyCopyable {
         }
         inputs.append(frame.builder.rows.taken.add(value));
         const taken = frame.builder.rows.pool.run(inputs);
-        frame.emit(new Origin(part.node, roleWritten), new Call(null, new MachineTarget(new ListAction(operation, null), row.type, null), taken));
+        frame.emit(
+            new Origin(part.node, roleWritten),
+            new Call(null, new MachineTarget(new ListAction(operation, null), row.type, null), taken),
+        );
         return target;
     }
 }
@@ -140,14 +176,18 @@ export class Snapshot implements ImplicitlyCopyable {
         let check: uint32 | null = null;
         if (bound !== null) {
             const growing = lengthVaries(frame.targets.kind(bound));
-            if (growing && list === null) {return;}
+            if (growing && list === null) {
+                return;
+            }
             const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
             // A pattern supplies its own index. The expression it takes
             // apart is the other site of the bound, including in instances.
             const generated = rows.expressions.at(part.index).node.same(row.node);
-            const site = generated ? patternOrigin(row.node, rows.expressions.at(part.base).node) : new Origin(row.node, roleWritten);
+            const site = generated
+                ? patternOrigin(row.node, rows.expressions.at(part.base).node)
+                : new Origin(row.node, roleWritten);
             check = frame.emit(site, new Bound(left, right, below, true, rows.acknowledged(this.id))).position;
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));

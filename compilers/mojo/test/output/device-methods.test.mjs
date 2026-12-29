@@ -32,9 +32,20 @@ class Controller {
 export function run(): void { let c = new Controller("a"); c.save("b"); }`;
         const project = projectOf(body);
         api.mapModule(project, "app", "web", "lib", "web");
-        describe(api, project, { instance: "lib", module: "web", native: "web", content: "1", items: [
-            { id: "web.Body", name: "Body", text: "export declare function Body(): void;", facts: { markerSite: ["parameter"] } },
-        ] });
+        describe(api, project, {
+            instance: "lib",
+            module: "web",
+            native: "web",
+            content: "1",
+            items: [
+                {
+                    id: "web.Body",
+                    name: "Body",
+                    text: "export declare function Body(): void;",
+                    facts: { markerSite: ["parameter"] },
+                },
+            ],
+        });
         const { diagnostic, project: output } = emit(project, api.createOptions());
         assert.equal(output, null);
         assert.equal(diagnostic.code, "MOJO_ATTRIBUTE");
@@ -67,16 +78,36 @@ export function choose<T extends uint32 | int32>(self: Lane, value: T, site: uin
     api.addModule(project, "app", "helper.ts", Buffer.from(helper));
     const pure = { fails: false, reenters: false, thread: "any", requires: "nothing" };
     const device = { ...pure, device: true, types: [{ takes: "any" }], receiver: {} };
-    nameAll(api, project, { instance: "app", module: "edge.ts" }, edge, [
-        { name: "each", facts: { ...pure, thread: "program", inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }] } },
-        { name: "Lane", facts: { category: "value", device: true } },
-        { name: "Lane.pick", facts: { ...device, deviceBody: "chosen", devicePlace: true, inputs: [{ escapes: "no" }] } },
-        { name: "Lane.shared", facts: { ...device, deviceRole: "shared", inputs: [] } },
-        { name: "observe", facts: { ...pure, device: true, inputs: [{}] } },
-    ].map(row => ({ ...row, id: "test#" + row.name })));
+    nameAll(
+        api,
+        project,
+        { instance: "app", module: "edge.ts" },
+        edge,
+        [
+            {
+                name: "each",
+                facts: {
+                    ...pure,
+                    thread: "program",
+                    inputs: [{ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }],
+                },
+            },
+            { name: "Lane", facts: { category: "value", device: true } },
+            {
+                name: "Lane.pick",
+                facts: { ...device, deviceBody: "chosen", devicePlace: true, inputs: [{ escapes: "no" }] },
+            },
+            { name: "Lane.shared", facts: { ...device, deviceRole: "shared", inputs: [] } },
+            { name: "observe", facts: { ...pure, device: true, inputs: [{}] } },
+        ].map(row => ({ ...row, id: "test#" + row.name })),
+    );
     const options = api.createOptions();
     api.linkClass(options, "test#Lane", "gpu_test", "Lane");
-    for (const [name, owner, member] of [["each", "", "each"], ["Lane.shared", "Lane", "shared"], ["observe", "", "observe"]]) {
+    for (const [name, owner, member] of [
+        ["each", "", "each"],
+        ["Lane.shared", "Lane", "shared"],
+        ["observe", "", "observe"],
+    ]) {
         api.linkFunction(options, "test#" + name, "gpu_test", owner, member);
         api.linkNeeds(options, false, false, "");
     }

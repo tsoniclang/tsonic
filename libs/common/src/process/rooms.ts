@@ -24,7 +24,9 @@ class Parent {
     }
 }
 
-function createParent(): Parent { return new Parent(); }
+function createParent(): Parent {
+    return new Parent();
+}
 
 export function parentHandle(): MessagePortHandle | null {
     return slot<Parent>(executor, createParent).value.port.clone();
@@ -55,7 +57,9 @@ class Rooms {
     }
 }
 
-function createRooms(): Rooms { return new Rooms(); }
+function createRooms(): Rooms {
+    return new Rooms();
+}
 
 export function joinRoom(name: string, left: int64, right: int64): BroadcastChannelHandle {
     const channel = new BroadcastChannelHandle(name, left, right);
@@ -65,7 +69,9 @@ export function joinRoom(name: string, left: int64, right: int64): BroadcastChan
     return move(channel);
 }
 
-export function channelName(handle: BroadcastChannelHandle): string { return handle.name; }
+export function channelName(handle: BroadcastChannelHandle): string {
+    return handle.name;
+}
 
 export function roomReader(handle: BroadcastChannelHandle): MessagePortHandle {
     return handle.reader.clone();
@@ -76,8 +82,12 @@ export function targets(handle: BroadcastChannelHandle): MessagePortHandle[] {
     let guard = rooms.value.entries.lock();
     let result: MessagePortHandle[] = [];
     for (const item of guard.value) {
-        if (item.reader.key === handle.reader.key || item.name !== handle.name) {continue;}
-        if (started(item.reader)) {result.push(item.writer.clone());}
+        if (item.reader.key === handle.reader.key || item.name !== handle.name) {
+            continue;
+        }
+        if (started(item.reader)) {
+            result.push(item.writer.clone());
+        }
     }
     return move(result);
 }

@@ -30,7 +30,9 @@ export class InternalError {
 export function inInstance(program: Program, id: InstanceId, refusal: Refusal): Refusal {
     const application = program.instance(id).application;
     const owner = application.owner;
-    if (application.actuals.count === 0 && (owner === null || program.types.argumentCount(owner) === 0)) {return refusal;}
+    if (application.actuals.count === 0 && (owner === null || program.types.argumentCount(owner) === 0)) {
+        return refusal;
+    }
     const message = concat(concat(refusal.message, " in "), textOfInstance(program, id));
     let result = new Refusal(refusal.code, message, refusal.site);
     result.related = refusal.related;

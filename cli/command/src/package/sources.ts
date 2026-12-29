@@ -9,8 +9,12 @@ export const mostBytes: uint32 = 67_108_864;
 // A file of settings has at most 1 MiB.
 const mostSettings: int64 = 1_048_576;
 
-export function isFile(path: string): boolean { return existsSync(path) && statSync(path).isFile(); }
-export function isFolder(path: string): boolean { return existsSync(path) && statSync(path).isDirectory(); }
+export function isFile(path: string): boolean {
+    return existsSync(path) && statSync(path).isFile();
+}
+export function isFolder(path: string): boolean {
+    return existsSync(path) && statSync(path).isDirectory();
+}
 
 // The path of a file in messages, from the folder of the command.
 export function shown(path: string): string {
@@ -20,7 +24,9 @@ export function shown(path: string): string {
 
 // The real path of a folder that need not exist yet.
 export function realFolder(path: string): string {
-    if (existsSync(path)) {return realpathSync(path);}
+    if (existsSync(path)) {
+        return realpathSync(path);
+    }
     const above = dirname(path);
     return above === path ? path : join(realFolder(above), basename(path));
 }

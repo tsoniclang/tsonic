@@ -4,8 +4,17 @@ import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
-import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey,
-    InstanceId, InstanceKey, ModuleConstantId } from "../../core/storage/key.js";
+import type {
+    ClosureId,
+    ClosureKey,
+    DeliveryId,
+    DeliveryKey,
+    ExternalId,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+    ModuleConstantId,
+} from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
@@ -15,7 +24,8 @@ import type { BodyList } from "./body-list.js";
 import type { Entry, ExportedAlias } from "./boundary.js";
 import type { Program } from "./program.js";
 
-export type Subject = TypeId | InstanceId | ClosureId | ExternalId | DeliveryId | ModuleConstantId | ConstantId | Id<ExportedAlias>;
+export type Subject =
+    TypeId | InstanceId | ClosureId | ExternalId | DeliveryId | ModuleConstantId | ConstantId | Id<ExportedAlias>;
 
 export class Source implements ImplicitlyCopyable {
     readonly origin: Origin;
@@ -34,7 +44,13 @@ export class UseSite implements ImplicitlyCopyable {
     readonly body: uint32 | null;
     readonly operation: OperationId | null;
 
-    constructor(origin: Origin, home: ModuleId, source: Source | null, body: uint32 | null, operation: OperationId | null) {
+    constructor(
+        origin: Origin,
+        home: ModuleId,
+        source: Source | null,
+        body: uint32 | null,
+        operation: OperationId | null,
+    ) {
         this.origin = origin;
         this.home = home;
         this.source = source;
@@ -81,18 +97,29 @@ export class DemandIndex {
         this.constants = zeros(program.values());
         this.deliveries = zeros(program.deliveries());
         this.releases = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {this.exposed.replace(rowAt(entries, i).instance.position, 1);}
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+            this.exposed.replace(rowAt(entries, i).instance.position, 1);
+        }
         for (let i: uint32 = 0; i < rowCount(demand); i += 1) {
             const row = rowAt(demand, i);
             const id = row.subject;
-            if (is<Id<InstanceKey>>(id) && row.reason === "Code") {this.code.replace(bodies.instance(id), 1);}
-            else if (is<Id<ClosureKey>>(id) && row.reason === "Code") {this.code.replace(bodies.closure(id), 1);}
-            else if (is<Id<ExternalKey>>(id) && row.reason === "External") {this.providers.replace(id.position, 1);}
-            else if (is<Id<Constant>>(id)) {this.constants.replace(id.position, 1);}
-            else if (is<Id<DeliveryKey>>(id)) {
-                if (row.reason === "Owned") {this.deliveries.replace(id.position, 2);}
-                else if (this.deliveries.at(id.position) === 0) {this.deliveries.replace(id.position, 1);}
-            } else if (is<Id<TypeRow>>(id) && row.reason === "End") {this.releases.replace(id.position, 1);}
+            if (is<Id<InstanceKey>>(id) && row.reason === "Code") {
+                this.code.replace(bodies.instance(id), 1);
+            } else if (is<Id<ClosureKey>>(id) && row.reason === "Code") {
+                this.code.replace(bodies.closure(id), 1);
+            } else if (is<Id<ExternalKey>>(id) && row.reason === "External") {
+                this.providers.replace(id.position, 1);
+            } else if (is<Id<Constant>>(id)) {
+                this.constants.replace(id.position, 1);
+            } else if (is<Id<DeliveryKey>>(id)) {
+                if (row.reason === "Owned") {
+                    this.deliveries.replace(id.position, 2);
+                } else if (this.deliveries.at(id.position) === 0) {
+                    this.deliveries.replace(id.position, 1);
+                }
+            } else if (is<Id<TypeRow>>(id) && row.reason === "End") {
+                this.releases.replace(id.position, 1);
+            }
         }
     }
 
@@ -109,11 +136,25 @@ export class DemandIndex {
         return new Call(row.result, this.target(body, operation, row), row.inputs);
     }
 
-    body(number: uint32): boolean { return this.code.at(number) !== 0; }
-    entry(id: InstanceId): boolean { return this.exposed.at(id.position) !== 0; }
-    external(id: ExternalId): boolean { return this.providers.at(id.position) !== 0; }
-    constant(id: ConstantId): boolean { return this.constants.at(id.position) !== 0; }
-    delivery(id: DeliveryId): boolean { return this.deliveries.at(id.position) !== 0; }
-    ownsDelivery(id: DeliveryId): boolean { return this.deliveries.at(id.position) === 2; }
-    release(type: TypeId): boolean { return this.releases.at(type.position) !== 0; }
+    body(number: uint32): boolean {
+        return this.code.at(number) !== 0;
+    }
+    entry(id: InstanceId): boolean {
+        return this.exposed.at(id.position) !== 0;
+    }
+    external(id: ExternalId): boolean {
+        return this.providers.at(id.position) !== 0;
+    }
+    constant(id: ConstantId): boolean {
+        return this.constants.at(id.position) !== 0;
+    }
+    delivery(id: DeliveryId): boolean {
+        return this.deliveries.at(id.position) !== 0;
+    }
+    ownsDelivery(id: DeliveryId): boolean {
+        return this.deliveries.at(id.position) === 2;
+    }
+    release(type: TypeId): boolean {
+        return this.releases.at(type.position) !== 0;
+    }
 }

@@ -14,7 +14,10 @@ const queries = new Map([
     ["Header.callable", "return is<CallableHeader>(view) ? view.signature : null;"],
     ["Header.constant", "return is<ConstantHeader>(view) ? view.type : null;"],
     ["Header.field", "return is<FieldHeader>(view) ? view.type : null;"],
-    ["Headers.refusal", "const row = view.at(id); const rules = is<CallableHeader>(row) ? row.external : null; return rules === null ? null : view.rules(rules).effects.unsupported;"],
+    [
+        "Headers.refusal",
+        "const row = view.at(id); const rules = is<CallableHeader>(row) ? row.external : null; return rules === null ? null : view.rules(rules).effects.unsupported;",
+    ],
     ["Header.aggregate", "return is<ClassHeader>(view) ? view.type : null;"],
 ]);
 

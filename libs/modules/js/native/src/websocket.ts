@@ -30,22 +30,38 @@ export class WebSocket {
         this.socket = move(socket);
     }
 
-    protocol(): string { return this.socket.protocol(); }
-    extensions(): string { return ""; }
-    readyState(): uint8 { return this.socket.phase(); }
-    bufferedAmount(): int64 { return this.socket.buffered(); }
-
-    send(data: string): void {
-        if (this.readyState() < WebSocket.CLOSING) {this.socket.send(1, data.toBytes());}
+    protocol(): string {
+        return this.socket.protocol();
+    }
+    extensions(): string {
+        return "";
+    }
+    readyState(): uint8 {
+        return this.socket.phase();
+    }
+    bufferedAmount(): int64 {
+        return this.socket.buffered();
     }
 
-    send(data: Slice<uint8>): void { this.socket.send(2, data); }
+    send(data: string): void {
+        if (this.readyState() < WebSocket.CLOSING) {
+            this.socket.send(1, data.toBytes());
+        }
+    }
 
-    close(): void { this.socket.close(1005, ""); }
+    send(data: Slice<uint8>): void {
+        this.socket.send(2, data);
+    }
+
+    close(): void {
+        this.socket.close(1005, "");
+    }
 
     close(code: int32, reason: string): void {
         const state = this.readyState();
-        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {return;}
+        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {
+            return;
+        }
         if (code !== 1000 && (code < 3000 || code > 4999)) {
             throw new Error("ERR_INVALID_ARG_VALUE: Invalid WebSocket close code");
         }
@@ -56,7 +72,11 @@ export class WebSocket {
     }
 
     onOpen(listener: owned<() => void>): EventSubscription {
-        return this.socket.opened.add(move((value: boolean): void => { listener(); }));
+        return this.socket.opened.add(
+            move((value: boolean): void => {
+                listener();
+            }),
+        );
     }
 
     onMessage(listener: owned<(message: WebSocketMessage) => void>): EventSubscription {
@@ -64,7 +84,11 @@ export class WebSocket {
     }
 
     onError(listener: owned<(error: Error) => void>): EventSubscription {
-        return this.socket.errors.add(move((message: string): void => { listener(new Error(message)); }));
+        return this.socket.errors.add(
+            move((message: string): void => {
+                listener(new Error(message));
+            }),
+        );
     }
 
     onClose(listener: owned<(event: WebSocketCloseEvent) => void>): EventSubscription {

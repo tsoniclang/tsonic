@@ -1,8 +1,29 @@
 import {
-    type ResolverRef, createResolverNative, resolverSetLocalAddressNative, resolverSetServersNative,
-    defaultOrder, setOrder, getServersNative, setServersNative, lookupTask, lookupAllTask, serviceTask,
-    resolve4For, resolve6For, resolveCaaFor, resolveCnameFor, resolveMxFor, resolveNaptrFor, resolveNsFor,
-    resolvePtrFor, resolveSoaFor, resolveSrvFor, resolveTlsaFor, resolveTxtFor, resolveAnyFor, reverseFor
+    type ResolverRef,
+    createResolverNative,
+    resolverSetLocalAddressNative,
+    resolverSetServersNative,
+    defaultOrder,
+    setOrder,
+    getServersNative,
+    setServersNative,
+    lookupTask,
+    lookupAllTask,
+    serviceTask,
+    resolve4For,
+    resolve6For,
+    resolveCaaFor,
+    resolveCnameFor,
+    resolveMxFor,
+    resolveNaptrFor,
+    resolveNsFor,
+    resolvePtrFor,
+    resolveSoaFor,
+    resolveSrvFor,
+    resolveTlsaFor,
+    resolveTxtFor,
+    resolveAnyFor,
+    reverseFor,
 } from "./dns/platform";
 import {
     CaaRecord,
@@ -14,7 +35,7 @@ import {
     ResolverOptions,
     SoaRecord,
     SrvRecord,
-    TlsaRecord
+    TlsaRecord,
 } from "./dns/records";
 import type { AnyRecord } from "./dns/records";
 
@@ -41,7 +62,7 @@ export {
     SoaRecord,
     SrvRecord,
     TlsaRecord,
-    type AnyRecord
+    type AnyRecord,
 } from "./dns/records";
 
 export class Resolver {

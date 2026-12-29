@@ -20,7 +20,9 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
         names.declarations.set(row.id, row.link.owner);
         return;
     }
-    if (row.link.sites !== 0 || !known.add(row.id)) {return;}
+    if (row.link.sites !== 0 || !known.add(row.id)) {
+        return;
+    }
     names.suppliers.add(assemblySupplier(row, row.id));
 }
 
@@ -36,18 +38,29 @@ export function assemblySupplier(row: Item, id: string): Supplier {
     supplier.raw = link.raw;
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
-    if (link.result.startsWith("tuple(") && link.outputs.count === 0) {supplier.tuple = tupleFields();}
+    if (link.result.startsWith("tuple(") && link.outputs.count === 0) {
+        supplier.tuple = tupleFields();
+    }
     supplier.owner = link.owner;
     supplier.omitted = link.defaults;
     supplier.access = link.access === "enum" ? "enum" : array ? link.result : create ? "constructor" : link.access;
     supplier.resultForm = link.result;
-    if (link.instance) {supplier.forms.add("");}
-    for (const output of link.outputs) {supplier.outputs.add(output);}
+    if (link.instance) {
+        supplier.forms.add("");
+    }
+    for (const output of link.outputs) {
+        supplier.outputs.add(output);
+    }
     for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
         const form = link.conversions[i];
-        if (form.startsWith("out:")) {supplier.positions.add(i);}
-        else {supplier.forms.add(form);}
-        if (form.startsWith("params:")) {supplier.expansion = form.split(":")[1];}
+        if (form.startsWith("out:")) {
+            supplier.positions.add(i);
+        } else {
+            supplier.forms.add(form);
+        }
+        if (form.startsWith("params:")) {
+            supplier.expansion = form.split(":")[1];
+        }
     }
     return move(supplier);
 }
@@ -55,29 +68,47 @@ export function assemblySupplier(row: Item, id: string): Supplier {
 export function metadata(modules: Library[], names: mut<OutputNames>): void {
     let known = new Set<string>();
     for (const module of modules) {
-        for (const row of module.items) {describe(row, names, known);}
-        for (const row of module.references) {describe(row, names, known);}
+        for (const row of module.items) {
+            describe(row, names, known);
+        }
+        for (const row of module.references) {
+            describe(row, names, known);
+        }
     }
 }
 
-export function local(program: Program, selection: CSharpSelection, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): boolean {
+export function local(
+    program: Program,
+    selection: CSharpSelection,
+    providers: mut<Providers>,
+    names: mut<OutputNames>,
+    output: mut<Output>,
+): boolean {
     const selected: borrow<Selection> = selection.selected;
     let images = new Map<string, string>();
     let hasExternal = false;
     let described = new Set<string>();
-    for (const supplier of names.suppliers) {described.add(supplier.id);}
+    for (const supplier of names.suppliers) {
+        described.add(supplier.id);
+    }
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const need = rowAt(selected.demand, i);
         const key = need.subject;
-        if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) {continue;}
+        if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) {
+            continue;
+        }
         const row = program.external(key);
-        if (row.rules.effects.runtime !== null) {continue;}
+        if (row.rules.effects.runtime !== null) {
+            continue;
+        }
         const foreign = row.rules.effects.foreign;
         if (foreign !== null) {
             try {
                 const instance = program.module(row.module).packageInstance;
                 const name = image(instance, foreign, images, output);
-                if (name === null) {return false;}
+                if (name === null) {
+                    return false;
+                }
                 names.images.set(key.position, name);
             } catch (error) {
                 const at = siteOf(program, need.origin);
@@ -87,15 +118,26 @@ export function local(program: Program, selection: CSharpSelection, providers: m
             continue;
         }
         hasExternal = true;
-        if (row.rules.described || described.has(row.rules.id)) {continue;}
+        if (row.rules.described || described.has(row.rules.id)) {
+            continue;
+        }
         const at = siteOf(program, need.origin);
-        output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK",
-            `No native binding for ${row.name}. Import the declaring .cs file explicitly.`);
+        output.refuseAt(
+            at.instance,
+            at.source,
+            at.start,
+            "CSHARP_LINK",
+            `No native binding for ${row.name}. Import the declaring .cs file explicitly.`,
+        );
         return false;
     }
     if (providers.parts.count > 1 || hasExternal) {
-        try { providers.dependencies(); }
-        catch (error) { output.refuse(projectCode(error.message), projectIssue(error.message)); return false; }
+        try {
+            providers.dependencies();
+        } catch (error) {
+            output.refuse(projectCode(error.message), projectIssue(error.message));
+            return false;
+        }
     }
     return true;
 }

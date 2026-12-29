@@ -13,19 +13,27 @@ function expected(place, choice, split) {
     const ordinary = ids => ({ gives: ids.reduce((s, i) => s + i, 0), log: ids.flatMap(occurrence) });
     switch (place) {
         case "if":
-        case "switch": return ordinary([choice + 1]);
-        case "loop": return ordinary(choice === 0 ? [1] : [1, 2]);
-        case "try": return ordinary(choice === 0 ? [1, 3] : [1, 2, 3]);
-        case "task": return { gives: 1, log: [8, ...occurrence(1)] };
-        case "thread": return ordinary([choice]);
+        case "switch":
+            return ordinary([choice + 1]);
+        case "loop":
+            return ordinary(choice === 0 ? [1] : [1, 2]);
+        case "try":
+            return ordinary(choice === 0 ? [1, 3] : [1, 2, 3]);
+        case "task":
+            return { gives: 1, log: [8, ...occurrence(1)] };
+        case "thread":
+            return ordinary([choice]);
         case "yield":
         case "await": {
-            if (place === "yield" && choice === 1) {return { gives: [8], log: split ? occurrence(1) : [11, 31, 41] };}
+            if (place === "yield" && choice === 1) {
+                return { gives: [8], log: split ? occurrence(1) : [11, 31, 41] };
+            }
             const sum = split ? 3 : 1;
             const log = split ? [...occurrence(1), 8, ...occurrence(2)] : [11, 8, 21, 31, 41];
             return { gives: place === "yield" ? [8, sum] : sum, log };
         }
-        default: throw new Error(place);
+        default:
+            throw new Error(place);
     }
 }
 
@@ -63,7 +71,8 @@ const forbidden = {
 };
 
 function sent(holder) {
-    const view = holder === "loan" ? "class View { item: borrow<Item, x>; constructor(x: Item) { this.item = x; } }" : "";
+    const view =
+        holder === "loan" ? "class View { item: borrow<Item, x>; constructor(x: Item) { this.item = x; } }" : "";
     return `${view}
 function requireSend<T extends Send>(input: T): void {}
 export function run(): void { ${forbidden[holder]} requireSend(held); }`;
@@ -81,7 +90,8 @@ function stage(holder, id, cut = "", exit = "", send = false) {
 
 function program(holder, place, split) {
     const setup = "let total: int32 = 0;" + (holder === "guard" ? " let gate: int32 = 0;" : "");
-    const one = stage(holder, "1"), two = stage(holder, "2");
+    const one = stage(holder, "1"),
+        two = stage(holder, "2");
     const sync = body => `export function run(choice: int32): int32 { ${setup} ${body} return total; }`;
     switch (place) {
         case "if":
@@ -100,7 +110,9 @@ catch { ${two} } finally { ${stage(holder, "3")} }`);
         case "await": {
             const wait = (place === "await" ? "await later();" : "yield 8;") + " note(8);";
             const body = split ? one + "\n" + wait + "\n" + two : stage(holder, "1", wait);
-            if (place === "await") {return `export async function run(): Task<int32> { ${setup} ${body} return total; }`;}
+            if (place === "await") {
+                return `export async function run(): Task<int32> { ${setup} ${body} return total; }`;
+            }
             return `function* stream(): Sequence<int32> { ${setup} ${body} yield total; }
 export function run(choice: int32): int32[] {
     let values: int32[] = [];
@@ -111,23 +123,40 @@ export function run(choice: int32): int32[] {
         case "task":
             return `export async function run(): Task<int32> { await later(); note(8); ${setup} ${one} return total; }`;
         case "thread":
-            return transfer + "\n" + sync(holder === "owner" ? stage(holder, "choice", "", "", true)
-                : "const received = give(choice); " + stage(holder, "received"));
-        default: throw new Error(place);
+            return (
+                transfer +
+                "\n" +
+                sync(
+                    holder === "owner"
+                        ? stage(holder, "choice", "", "", true)
+                        : "const received = give(choice); " + stage(holder, "received"),
+                )
+            );
+        default:
+            throw new Error(place);
     }
 }
 
 export function combinations(thread) {
     const rows = [];
     for (const place of places) {
-        if (thread !== (place === "thread")) {continue;}
+        if (thread !== (place === "thread")) {
+            continue;
+        }
         for (const holder of holders) {
-            const name = holder + " / " + place, turn = place === "await" || place === "task";
-            const prefix = (turn ? 'import { later } from "./turn";\n' : "") + common + "\n" + (holder === "guard" ? guard + "\n" : "");
+            const name = holder + " / " + place,
+                turn = place === "await" || place === "task";
+            const prefix =
+                (turn ? 'import { later } from "./turn";\n' : "") +
+                common +
+                "\n" +
+                (holder === "guard" ? guard + "\n" : "");
             const pause = place === "await" || place === "yield";
             const borrowed = holder === "borrowing" || holder === "loan";
             const stageCase = split => ({
-                source: prefix + program(holder, place, split), boundary: true, turn,
+                source: prefix + program(holder, place, split),
+                boundary: true,
+                turn,
             });
             if (pause && (borrowed || holder === "guard")) {
                 rows.push({ name: name + " / separate", ...stageCase(true), calls: observations(place, true) });
@@ -138,13 +167,26 @@ export function combinations(thread) {
                 rows.push({ name, ...stageCase(false), calls: observations(place, false) });
             }
             if (place === "await" && borrowed) {
-                const bind = holder === "loan" ? "const held: borrow<Item> = item;" : "const held = (): int32 => item.n;";
+                const bind =
+                    holder === "loan" ? "const held: borrow<Item> = item;" : "const held = (): int32 => item.n;";
                 const use = holder === "loan" ? "held.n" : "held()";
                 const body = `export async function run(item: Item): Task<int32> { ${bind} await later(); return ${use}; }`;
-                rows.push({ name: name + " / caller", source: prefix + body, boundary: true, turn, refused: ["SUSPEND03"] });
+                rows.push({
+                    name: name + " / caller",
+                    source: prefix + body,
+                    boundary: true,
+                    turn,
+                    refused: ["SUSPEND03"],
+                });
             }
             if (thread && holder !== "owner") {
-                rows.push({ name: name + " / forbidden", source: prefix + sent(holder), boundary: true, turn, refused: ["SEND01"] });
+                rows.push({
+                    name: name + " / forbidden",
+                    source: prefix + sent(holder),
+                    boundary: true,
+                    turn,
+                    refused: ["SEND01"],
+                });
             }
         }
     }
@@ -202,7 +244,8 @@ export async function compareStoredTasks(compiler, options) {
             source: `${later}
 async function make(): Task<int32> { throw new Error("execution"); }
 ${completed}`,
-            turn: true, calls: [{ call: "run", gives: "done" }],
+            turn: true,
+            calls: [{ call: "run", gives: "done" }],
         },
         {
             name: "release unread task result",
@@ -214,7 +257,8 @@ class Item {
 }
 async function make(): Task<Item> { return new Item(); }
 ${completed}`,
-            turn: true, calls: [{ call: "run", gives: "close" }],
+            turn: true,
+            calls: [{ call: "run", gives: "close" }],
         },
         {
             name: "close pending task",
@@ -225,7 +269,8 @@ export function run(): string {
     catch (error) { return error.message; }
     return "done";
 }`,
-            turn: true, calls: [{ call: "run", gives: "close" }],
+            turn: true,
+            calls: [{ call: "run", gives: "close" }],
         },
     ];
     const { counts } = await runSet(compiler, programs, options);

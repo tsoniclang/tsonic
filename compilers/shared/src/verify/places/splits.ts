@@ -23,24 +23,32 @@ function around(ledger: mut<Ledger>, source: SupportId, place: RegionId): Region
 // region. The path still names the actual parent used in this alternative.
 // Its sister remains separate even when the summary covers both.
 export function separate(ledger: mut<Ledger>, held: Lending, at: Reached, other: RegionId): boolean {
-    if (ledger.storage.regions.at(other).whole() === null || ledger.storage.regions.at(other).inside()) {return false;}
+    if (ledger.storage.regions.at(other).whole() === null || ledger.storage.regions.at(other).inside()) {
+        return false;
+    }
     const cells = at.way.needs;
     for (let i: uint32 = 0; i < ledger.supports.cells.count(cells); i += 1) {
         const parent = held.get(ledger.supports.cells.at(cells, i));
-        if (parent === null) {continue;}
+        if (parent === null) {
+            continue;
+        }
         const count = ledger.supports.entryCount(parent);
         ledger.work += count;
         let apart = count !== 0;
         for (let j: uint32 = 0; j < count; j += 1) {
             const source = ledger.supports.entryAt(parent, j).region;
-            if (ledger.storage.regions.common(source, other) === null
-                || !ledger.storage.regions.overlaps(source, at.region)
-                || ledger.storage.regions.overlaps(source, other)) {
+            if (
+                ledger.storage.regions.common(source, other) === null ||
+                !ledger.storage.regions.overlaps(source, at.region) ||
+                ledger.storage.regions.overlaps(source, other)
+            ) {
                 apart = false;
                 break;
             }
         }
-        if (apart) {return true;}
+        if (apart) {
+            return true;
+        }
     }
     return false;
 }

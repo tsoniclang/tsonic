@@ -26,14 +26,18 @@ export class ReadableEndpoint {
     }
 
     close(): void {
-        if (this.closed.load()) {return;}
+        if (this.closed.load()) {
+            return;
+        }
         this.closed.store(true);
         this.source.close();
     }
 
     @drop
     release(this: mut<ReadableEndpoint>): void {
-        try { this.close(); } catch {}
+        try {
+            this.close();
+        } catch {}
     }
 }
 
@@ -55,13 +59,17 @@ export class WritableEndpoint {
     }
 
     close(): void {
-        if (this.closed.load()) {return;}
+        if (this.closed.load()) {
+            return;
+        }
         this.closed.store(true);
         this.sink.close();
     }
 
     @drop
     release(this: mut<WritableEndpoint>): void {
-        try { this.close(); } catch {}
+        try {
+            this.close();
+        } catch {}
     }
 }

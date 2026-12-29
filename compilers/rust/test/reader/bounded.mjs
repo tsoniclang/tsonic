@@ -28,7 +28,9 @@ export function boundedFixture() {
     const folder = mkdtempSync(join(tmpdir(), "rust bounded inputs "));
     mkdirSync(join(folder, "src"));
     writeFileSync(join(folder, "src/inputs.rs"), source);
-    writeFileSync(join(folder, "Cargo.toml"), `[package]
+    writeFileSync(
+        join(folder, "Cargo.toml"),
+        `[package]
 name = "outside"
 version = "0.1.0"
 edition = "2024"
@@ -36,7 +38,8 @@ edition = "2024"
 path = "src/inputs.rs"
 [dependencies]
 tsonic_runtime = { path = ${JSON.stringify(runtime)} }
-`);
+`,
+    );
     execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: folder });
     return folder;
 }

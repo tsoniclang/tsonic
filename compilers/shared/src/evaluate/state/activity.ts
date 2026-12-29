@@ -23,7 +23,9 @@ export class Departure implements ImplicitlyCopyable {
 export class Steps implements ImplicitlyCopyable {
     readonly cursor: Cursor;
 
-    constructor(cursor: Cursor) { this.cursor = cursor; }
+    constructor(cursor: Cursor) {
+        this.cursor = cursor;
+    }
 }
 
 export class InScope implements ImplicitlyCopyable {
@@ -55,13 +57,17 @@ export class InLoop implements ImplicitlyCopyable {
 export class InBody implements ImplicitlyCopyable {
     readonly protect: Protect;
 
-    constructor(protect: Protect) { this.protect = protect; }
+    constructor(protect: Protect) {
+        this.protect = protect;
+    }
 }
 
 export class InHandler implements ImplicitlyCopyable {
     readonly protect: Protect;
 
-    constructor(protect: Protect) { this.protect = protect; }
+    constructor(protect: Protect) {
+        this.protect = protect;
+    }
 }
 
 export class InFinalizer implements ImplicitlyCopyable {
@@ -129,7 +135,9 @@ export type Detached = Held | Installing | Shrinking;
 export class Selected implements ImplicitlyCopyable {
     readonly then: ActionId | null;
 
-    constructor(then: ActionId | null) { this.then = then; }
+    constructor(then: ActionId | null) {
+        this.then = then;
+    }
 }
 
 export class Draining implements ImplicitlyCopyable {
@@ -139,7 +147,13 @@ export class Draining implements ImplicitlyCopyable {
     readonly detached: Detached | null;
     readonly error: ErrorValue | null;
 
-    constructor(departure: Departure, action: ActionId | null, cursor: uint32, detached: Detached | null, error: ErrorValue | null) {
+    constructor(
+        departure: Departure,
+        action: ActionId | null,
+        cursor: uint32,
+        detached: Detached | null,
+        error: ErrorValue | null,
+    ) {
         this.departure = departure;
         this.action = action;
         this.cursor = cursor;
@@ -147,7 +161,9 @@ export class Draining implements ImplicitlyCopyable {
         this.error = error;
     }
 
-    advance(): Draining { return new Draining(this.departure, this.action, this.cursor + 1, this.detached, this.error); }
+    advance(): Draining {
+        return new Draining(this.departure, this.action, this.cursor + 1, this.detached, this.error);
+    }
 }
 
 // Position 0 is the hook, and then come the parts.
@@ -221,5 +237,19 @@ export class Requested implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Activity = Steps | InScope | InChoice | InLoop | InBody | InHandler | InFinalizer | Selected | Draining | Discarding
-    | Elements | Captures | Calling | Hooked | Requested;
+export type Activity =
+    | Steps
+    | InScope
+    | InChoice
+    | InLoop
+    | InBody
+    | InHandler
+    | InFinalizer
+    | Selected
+    | Draining
+    | Discarding
+    | Elements
+    | Captures
+    | Calling
+    | Hooked
+    | Requested;

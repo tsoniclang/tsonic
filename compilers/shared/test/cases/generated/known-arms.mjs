@@ -12,16 +12,24 @@ function* cases(count) {
             continue;
         }
         const calls = Array.from({ length: ways }, (_, way) => ({ call: "run", with: [way] }));
-        yield { name: label, source, boundary: true, calls, inspect(results) {
-            for (const [way, result] of results.entries()) {
-                assert.ok(endedOnce(result.gives), `${label} / ${way}: ${JSON.stringify(result)}`);
-            }
-        } };
+        yield {
+            name: label,
+            source,
+            boundary: true,
+            calls,
+            inspect(results) {
+                for (const [way, result] of results.entries()) {
+                    assert.ok(endedOnce(result.gives), `${label} / ${way}: ${JSON.stringify(result)}`);
+                }
+            },
+        };
     }
 }
 
 export async function knownArms(compiler, count, options) {
     const { counts } = await runSet(compiler, cases(count), options);
-    if (!options?.prepareOnly) {assert.ok(counts.calls > count);}
+    if (!options?.prepareOnly) {
+        assert.ok(counts.calls > count);
+    }
     return counts;
 }

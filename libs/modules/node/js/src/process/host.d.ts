@@ -7,5 +7,13 @@ export declare function onBeforeExitNative(listener: (code: number) => void): ()
 export declare function onUncaughtNative(listener: (message: string, code: string) => void): () => void;
 export declare function onUnhandledNative(listener: (message: string) => void): () => void;
 export declare function onSignalNative(signal: string, listener: () => void): () => void;
-export declare function emitWarningNative(warning: string, isError: boolean, type: string | null, code: string | null, detail: string | null): void;
-export declare function onWarningNative(listener: (warning: Error, type: string, code: string | null, detail: string | null) => void): () => void;
+export declare function emitWarningNative(
+    warning: string,
+    isError: boolean,
+    type: string | null,
+    code: string | null,
+    detail: string | null,
+): void;
+export declare function onWarningNative(
+    listener: (warning: Error, type: string, code: string | null, detail: string | null) => void,
+): () => void;

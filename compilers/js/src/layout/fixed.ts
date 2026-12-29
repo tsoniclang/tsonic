@@ -20,7 +20,17 @@ import type { Selection } from "@program/targets/selection/selection";
 import { replaces } from "./model/input.js";
 import { written } from "@program/rows/order";
 import { rootType, stepAt, storageDepth, typeAfter } from "./model/place.js";
-import { ArrayShape, ObjectShape, HandleShape, ListShape, ResourceShape, type Shape, type Shapes, SliceShape, ViewShape } from "./model/shape.js";
+import {
+    ArrayShape,
+    ObjectShape,
+    HandleShape,
+    ListShape,
+    ResourceShape,
+    type Shape,
+    type Shapes,
+    SliceShape,
+    ViewShape,
+} from "./model/shape.js";
 
 // Finds the types whose objects never change after they are complete. Two owners can share such an object, also with code
 // outside the program, which may change only what the declared types let it change.
@@ -32,23 +42,36 @@ export class FixedTypes {
         this.changed = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
-            if (!shapes.closed(type)) {continue;}
+            if (!shapes.closed(type)) {
+                continue;
+            }
             const shape = shapes.at(type);
             // A foreign implementation can retain a mutable value in either
             // direction. Owners also includes the concrete types behind views.
-            if (is<ResourceShape | ViewShape>(shape) ||
-                (selected.outside.crosses(type) && open(program, shape))) {this.changed.replace(i, 1);}
+            if (is<ResourceShape | ViewShape>(shape) || (selected.outside.crosses(type) && open(program, shape))) {
+                this.changed.replace(i, 1);
+            }
         }
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-            if (selected.index.body(i)) {this.body(program, shapes, selected.bodies.code(program, i), selected.bodies.form(program, i).receiver);}
+            if (selected.index.body(i)) {
+                this.body(program, shapes, selected.bodies.code(program, i), selected.bodies.form(program, i).receiver);
+            }
         }
         // A borrowed part can expose a change just as an owned part can.
         selected.contents.named().spread(this.changed);
     }
 
-    fixed(type: TypeId): boolean { return this.changed.at(type.position) === 0; }
+    fixed(type: TypeId): boolean {
+        return this.changed.at(type.position) === 0;
+    }
 
-    private body(this: mut<FixedTypes>, program: Program, shapes: Shapes, code: Verified, receiver: SlotId | null): void {
+    private body(
+        this: mut<FixedTypes>,
+        program: Program,
+        shapes: Shapes,
+        code: Verified,
+        receiver: SlotId | null,
+    ): void {
         const body: borrow<Body> = code.body;
         const order = written(body, body.root);
         const shown = receiver !== null && handedOut(code, receiver);
@@ -56,38 +79,52 @@ export class FixedTypes {
         let building = zeros(body.slotCount());
         for (let position: uint32 = 0; position < order.count(); position += 1) {
             const id = order.at(position);
-            if (!code.reached(id)) {continue;}
+            if (!code.reached(id)) {
+                continue;
+            }
             const operation = body.row(id).operation;
             if (is<Begin>(operation)) {
                 const kept = shown && receiver !== null && receiver.same(operation.result);
                 building.replace(operation.result.position, kept ? 0 : 1);
-            }
-            else if (is<Complete>(operation)) {building.replace(operation.object.position, 0);}
-            else if (is<Write>(operation)) {
+            } else if (is<Complete>(operation)) {
+                building.replace(operation.object.position, 0);
+            } else if (is<Write>(operation)) {
                 const place = body.place(operation.place);
                 const root = place.root;
                 if (is<Id<Slot>>(root) && place.steps.count === 1 && building.at(root.position) !== 0) {
                     // A private receiver is unfinished until the constructor returns, even on a later store.
-                    if ((receiver !== null && receiver.same(root)) || !replaces(code, id)) {continue;}
+                    if ((receiver !== null && receiver.same(root)) || !replaces(code, id)) {
+                        continue;
+                    }
                 }
                 this.change(program, shapes, body, operation.place);
             } else if (is<Borrow>(operation)) {
-                if (operation.access.mutable()) {this.change(program, shapes, body, operation.place);}
-            } else if (is<Compare>(operation)) {this.compare(program, shapes, body, operation);}
-            else if (is<Call>(operation)) {this.call(operation);}
-            else if (is<Split>(operation)) {this.split(body, operation);}
+                if (operation.access.mutable()) {
+                    this.change(program, shapes, body, operation.place);
+                }
+            } else if (is<Compare>(operation)) {
+                this.compare(program, shapes, body, operation);
+            } else if (is<Call>(operation)) {
+                this.call(operation);
+            } else if (is<Split>(operation)) {
+                this.split(body, operation);
+            }
         }
     }
 
     private call(this: mut<FixedTypes>, call: Call): void {
         const target = call.target;
-        if (is<MachineTarget>(target) && changesElements(target.operation)) {this.changed.replace(target.type.position, 1);}
+        if (is<MachineTarget>(target) && changesElements(target.operation)) {
+            this.changed.replace(target.type.position, 1);
+        }
     }
 
     // The halves are loans of the elements.
     private split(this: mut<FixedTypes>, body: Body, split: Split): void {
         const row = body.slot(split.source);
-        if (row.content.mutable()) {this.changed.replace(row.type.position, 1);}
+        if (row.content.mutable()) {
+            this.changed.replace(row.type.position, 1);
+        }
     }
 
     // The object that directly contains the storage of the place.
@@ -95,9 +132,13 @@ export class FixedTypes {
         const place = body.place(id);
         const root = rootType(program, body, place);
         const depth = storageDepth(body, shapes, place, root);
-        if (depth === 0) {return;}
+        if (depth === 0) {
+            return;
+        }
         const last = stepAt(body, place, depth - 1);
-        if (is<TargetStep>(last)) {return;}
+        if (is<TargetStep>(last)) {
+            return;
+        }
         // Each member can be the object.
         for (let position: uint32 = 0; is<SharedStep>(last) && position < last.fields.count; position += 1) {
             this.changed.replace(body.member(body.at(last.fields, position)).member.position, 1);
@@ -107,27 +148,39 @@ export class FixedTypes {
 
     private compare(this: mut<FixedTypes>, program: Program, shapes: Shapes, body: Body, compare: Compare): void {
         const subject = compare.subject;
-        if (!is<PlainSubject>(subject) || !subject.same(compareIdentity)) {return;}
+        if (!is<PlainSubject>(subject) || !subject.same(compareIdentity)) {
+            return;
+        }
         this.identity(program, shapes, body, compare.left);
         this.identity(program, shapes, body, compare.right);
     }
 
     // A copy of a handle is the same object, so its copies stay equal.
     private identity(this: mut<FixedTypes>, program: Program, shapes: Shapes, body: Body, operand: Operand): void {
-        if (!is<Id<Place>>(operand)) {throw new Error("Expected a place for an identity comparison");}
+        if (!is<Id<Place>>(operand)) {
+            throw new Error("Expected a place for an identity comparison");
+        }
         const place = body.place(operand);
         const type = typeAfter(body, place, place.steps.count, rootType(program, body, place));
-        if (!is<HandleShape>(shapes.at(type))) {this.changed.replace(type.position, 1);}
+        if (!is<HandleShape>(shapes.at(type))) {
+            this.changed.replace(type.position, 1);
+        }
     }
 }
 
 // Whether outside code may change an object of this type itself. Resources and views count as changed everywhere.
 function open(program: Program, shape: Shape): boolean {
-    if (is<ArrayShape | ListShape | SliceShape>(shape)) {return true;}
-    if (!is<ObjectShape>(shape)) {return false;}
+    if (is<ArrayShape | ListShape | SliceShape>(shape)) {
+        return true;
+    }
+    if (!is<ObjectShape>(shape)) {
+        return false;
+    }
     const fields = shape.fields;
     for (let position: uint32 = 0; position < fields.count; position += 1) {
-        if (!program.field(program.at(fields, position)).frozen) {return true;}
+        if (!program.field(program.at(fields, position)).frozen) {
+            return true;
+        }
     }
     return false;
 }
@@ -136,9 +189,13 @@ function open(program: Program, shape: Shape): boolean {
 function handedOut(code: Verified, result: SlotId): boolean {
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
-        if (!is<Borrow>(operation)) {continue;}
+        if (!is<Borrow>(operation)) {
+            continue;
+        }
         const slot = wholeSlot(code.body, operation.place);
-        if (slot !== null && slot.same(result)) {return true;}
+        if (slot !== null && slot.same(result)) {
+            return true;
+        }
     }
     return false;
 }

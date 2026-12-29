@@ -57,12 +57,27 @@ export declare class ChildCompletion {
     private readonly identity: never;
 }
 export declare function spawnProcess(file: string, args: string[], options: HostNativeOptions): HostChildProcessHandle;
-export declare function execFileNative(file: string, args: string[], options: HostNativeOptions): Promise<HostNativeExecFileOutcome>;
-export declare function spawnSyncProcess(file: string, args: string[], options: HostNativeOptions, input?: Uint8Array): HostNativeSpawnSyncOutcome;
+export declare function execFileNative(
+    file: string,
+    args: string[],
+    options: HostNativeOptions,
+): Promise<HostNativeExecFileOutcome>;
+export declare function spawnSyncProcess(
+    file: string,
+    args: string[],
+    options: HostNativeOptions,
+    input?: Uint8Array,
+): HostNativeSpawnSyncOutcome;
 export declare function waitChild(completion: ChildCompletion): Promise<HostNativeWaitOutcome>;
 export declare function killChild(handle: NodeChildProcess, signal: string): boolean;
-export declare function onChildExit(handle: NodeChildProcess, listener: (code: number | null, signal: string | null) => void): () => void;
-export declare function onChildClose(handle: NodeChildProcess, listener: (code: number | null, signal: string | null) => void): () => void;
+export declare function onChildExit(
+    handle: NodeChildProcess,
+    listener: (code: number | null, signal: string | null) => void,
+): () => void;
+export declare function onChildClose(
+    handle: NodeChildProcess,
+    listener: (code: number | null, signal: string | null) => void,
+): () => void;
 export declare function onChildError(handle: NodeChildProcess, listener: (error: Error) => void): () => void;
 export declare function onChildSpawn(handle: NodeChildProcess, listener: () => void): () => void;
 

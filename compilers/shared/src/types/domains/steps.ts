@@ -29,7 +29,9 @@ export class LoanStep {}
 export type StepId = Id<LoanStep>;
 export type StepList = IdList<LoanStep>;
 
-export function declaredStep(field: DeclarationId): StepId { return new Id<LoanStep>(field.position * 2); }
+export function declaredStep(field: DeclarationId): StepId {
+    return new Id<LoanStep>(field.position * 2);
+}
 export function namedStep(names: RecordNames, position: uint32): StepId {
     return new Id<LoanStep>((names.start + position) * 2 + 1);
 }
@@ -40,7 +42,9 @@ export function declaredField(step: StepId): DeclarationId | null {
 }
 
 // The row of the name among all sets, or null for a field of a class.
-export function nameRow(step: StepId): uint32 | null { return (step.position & 1) === 0 ? null : step.position >> 1; }
+export function nameRow(step: StepId): uint32 | null {
+    return (step.position & 1) === 0 ? null : step.position >> 1;
+}
 
 // The position in a record with these names, or null if the step is none of its fields.
 export function recordPosition(step: StepId, names: RecordNames): uint32 | null {
@@ -66,7 +70,9 @@ export class RecordSites {
         this.rows.insert(site.position, 0, rowCount(this.names));
         appendRow(this.names, names);
         this.starts.append(this.order.count());
-        for (let position: uint32 = 0; position < names.count; position += 1) {this.order.append(order.at(position));}
+        for (let position: uint32 = 0; position < names.count; position += 1) {
+            this.order.append(order.at(position));
+        }
     }
 
     // Null if the record type has an error of its own.
@@ -78,7 +84,9 @@ export class RecordSites {
     // Which of the written fields has this position.
     written(site: NodeId, position: uint32): uint32 {
         const row = this.rows.lookup(site.position, 0);
-        if (row === null) {throw new Error("Unknown record type");}
+        if (row === null) {
+            throw new Error("Unknown record type");
+        }
         return this.order.at(this.starts.at(row) + position);
     }
 }

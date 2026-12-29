@@ -4,7 +4,7 @@ export {
     NativeReadableStreamDefaultReader,
     NativeTransformStreamDefaultController,
     NativeWritableStreamDefaultController,
-    NativeWritableStreamDefaultWriter
+    NativeWritableStreamDefaultWriter,
 } from "./host.js";
 // Opaque platform stream handles shared by the public stream wrappers.
 

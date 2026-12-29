@@ -16,7 +16,9 @@ export class TakenNames {
     // False if the name is taken there already.
     take(this: mut<TakenNames>, place: uint32, name: string): boolean {
         const word = this.words.intern(name);
-        if (word === null) {throw new Error("Too many names");}
+        if (word === null) {
+            throw new Error("Too many names");
+        }
         return this.taken.insert(place, word, 0) === null;
     }
 
@@ -27,7 +29,9 @@ export class TakenNames {
 
     // The wanted name, or the first one with a number that is free there.
     free(this: mut<TakenNames>, place: uint32, wanted: string): string {
-        if (this.take(place, wanted)) {return wanted;}
+        if (this.take(place, wanted)) {
+            return wanted;
+        }
         const stem = concat(wanted, "_");
         let number: uint32 = 1;
         let name = concat(stem, decimal(number));

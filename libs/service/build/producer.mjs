@@ -14,15 +14,23 @@ const records = {
     "fs": ["Entries"],
     "process": ["Resources", "TaskInfo"],
     "date": ["Zone"],
-    "process/native": ["Terminal"]
+    "process/native": ["Terminal"],
 };
 
 // Both native consumers and the Rust executable use these common owners.
 function owner(module, name) {
-    if (module === "bridge/child") {return "common:child_process/bridge";}
-    if (module === "bridge/watch") {return "common:fs/bridge";}
-    if (module === "process" && ["fileMask", "releaseSignal"].includes(name)) {return "common:process/host";}
-    if (module === "os" && ["vmPages", "nativeCpus", "networkSnapshot"].includes(name)) {return "common:os/host";}
+    if (module === "bridge/child") {
+        return "common:child_process/bridge";
+    }
+    if (module === "bridge/watch") {
+        return "common:fs/bridge";
+    }
+    if (module === "process" && ["fileMask", "releaseSignal"].includes(name)) {
+        return "common:process/host";
+    }
+    if (module === "os" && ["vmPages", "nativeCpus", "networkSnapshot"].includes(name)) {
+        return "common:os/host";
+    }
     return "platform:" + module;
 }
 
@@ -32,19 +40,19 @@ function signalSource(module) {
     const result = descriptor ? "int32" : "Endpoint";
     return [
         'import { nativeCode } from "common:process/native-code";',
-        'import { ' + subscribe + ' as subscribe } from "common:process/host";',
+        "import { " + subscribe + ' as subscribe } from "common:process/host";',
         ...(descriptor ? [] : ['import { Endpoint } from "platform:io";']),
-        'export function signalSource(number: int32): ' + result + ' {',
-        '    return subscribe(number, nativeCode);',
-        '}'
+        "export function signalSource(number: int32): " + result + " {",
+        "    return subscribe(number, nativeCode);",
+        "}",
     ];
 }
 
 export function producerSource(module, names) {
     const lines = [];
     for (const name of records[module] ?? []) {
-        lines.push('import type { ' + name + ' as Shape' + name + ' } from "' + owner(module, name) + '";');
-        lines.push('export type ' + name + ' = Shape' + name + ';');
+        lines.push("import type { " + name + " as Shape" + name + ' } from "' + owner(module, name) + '";');
+        lines.push("export type " + name + " = Shape" + name + ";");
     }
     const groups = new Map();
     for (const name of names) {
@@ -54,12 +62,14 @@ export function producerSource(module, names) {
             lines.push('export { watchDescriptor as watchPort } from "common:fs/bridge";');
         } else {
             const path = owner(module, name);
-            if (!groups.has(path)) {groups.set(path, []);}
+            if (!groups.has(path)) {
+                groups.set(path, []);
+            }
             groups.get(path).push(name);
         }
     }
     for (const [path, group] of groups) {
-        lines.push('export { ' + group.join(", ") + ' } from "' + path + '";');
+        lines.push("export { " + group.join(", ") + ' } from "' + path + '";');
     }
     return lines.join("\n") + "\n";
 }
@@ -67,7 +77,9 @@ export function producerSource(module, names) {
 export function createProducer(directory) {
     mkdirSync(directory);
     for (const path of Object.values(bindings.sources)) {
-        if (!path.startsWith("consumer/")) {continue;}
+        if (!path.startsWith("consumer/")) {
+            continue;
+        }
         const file = join(directory, path);
         mkdirSync(dirname(file), { recursive: true });
         copyFileSync(join(import.meta.dirname, "../../platform/rust", path), file, constants.COPYFILE_EXCL);

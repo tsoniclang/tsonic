@@ -18,13 +18,24 @@ function emit(program, names) {
     api.selectName(choices, 0, "run");
     const { request, issue } = api.prepareJavaScript(program, choices);
     assert.equal(issue, null);
-    assert.deepEqual(api.externals(request).map(row => row.name).sort(), [...names].sort());
-    for (const name of names) {api.linkFunction(options, name, "native", "../ticket.mjs", "named", name);}
+    assert.deepEqual(
+        api
+            .externals(request)
+            .map(row => row.name)
+            .sort(),
+        [...names].sort(),
+    );
+    for (const name of names) {
+        api.linkFunction(options, name, "native", "../ticket.mjs", "named", name);
+    }
     const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);
     assert.equal(output.diagnostic, null);
     const { project } = output;
-    assert.deepEqual(project.exports.map(row => row.name), ["run"]);
+    assert.deepEqual(
+        project.exports.map(row => row.name),
+        ["run"],
+    );
     assert.equal(project.files.length, 1);
     return project;
 }
@@ -48,7 +59,9 @@ test("the published Ticket program takes the normal, check-error and delivery-er
     // Plain Ticket has an ownership transition and no visible end.
     assert.doesNotMatch(project.files[0].text, /\bnull\s*\(/);
     for (const fault of ["none", "check", "delivery"]) {
-        const path = await store(project, { "ticket.mjs": "const failCheck = " + (fault === "check") + ";\n" + provider });
+        const path = await store(project, {
+            "ticket.mjs": "const failCheck = " + (fault === "check") + ";\n" + provider,
+        });
         const { events, delivery } = await import(path("../ticket.mjs"));
         const { run } = await import(path(project.exports[0].module));
         const result = run({});
@@ -74,7 +87,8 @@ test("the Ticket hook closes an unread sequence once and its failure supersedes 
     const project = emit(api.failingTicketProgram(), ["more", "check", "tick", "record", "endTicket"]);
     assert.doesNotMatch(project.files[0].text, /\bnull\s*\(/);
     for (const fault of ["none", "end", "both"]) {
-        const path = await store(project, { "ticket.mjs": `
+        const path = await store(project, {
+            "ticket.mjs": `
             export const events = [];
             export function more() { events.push("more"); return ${fault === "both"}; }
             export function check() { events.push("check"); throw new Error("bad check"); }
@@ -92,12 +106,16 @@ test("the Ticket hook closes an unread sequence once and its failure supersedes 
                     },
                 };
             }
-        ` });
+        `,
+        });
         const { events } = await import(path("../ticket.mjs"));
         const { run } = await import(path(project.exports[0].module));
         const held = { ticket: {} };
-        if (fault === "none") {assert.equal(await run(held), undefined);}
-        else {await assert.rejects(run(held), { message: "bad close" });}
+        if (fault === "none") {
+            assert.equal(await run(held), undefined);
+        } else {
+            await assert.rejects(run(held), { message: "bad close" });
+        }
         const entered = fault === "both" ? ["more", "check"] : ["more"];
         assert.deepEqual(events, [...entered, "record", "endTicket", "close"]);
     }

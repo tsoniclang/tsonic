@@ -18,7 +18,13 @@ export class Selected {
     readonly report: Report | null;
     structs: OutputStructs;
 
-    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>, report: Report | null, idle: InstanceId | null) {
+    constructor(
+        program: Program,
+        selection: owned<Selection>,
+        providers: owned<Providers>,
+        report: Report | null,
+        idle: InstanceId | null,
+    ) {
         this.idle = idle;
         this.report = report;
         this.structs = new OutputStructs(program, selection);
@@ -30,18 +36,26 @@ export class Selected {
 export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
     let reports = new Reports();
     const requests = reports.request(program, options.report, options.executor, options.idle, options.links);
-    if (is<Refusal>(requests)) {return requests;}
+    if (is<Refusal>(requests)) {
+        return requests;
+    }
     const result = selectWithProviders(program, options.entries, requests);
-    if (is<ProviderIssue>(result)) {return new Refusal("RUST_LINK", result.reason, null);}
+    if (is<ProviderIssue>(result)) {
+        return new Refusal("RUST_LINK", result.reason, null);
+    }
     if (is<SelectionIssue>(result)) {
         const at = result.position;
         const message = at === null ? result.reason : concat(result.reason, concat(" at choice ", decimal(at)));
         return new Refusal("RUST_EXPORT", message, null);
     }
     const kernel = pendingKernel(program, result);
-    if (kernel !== null) {return kernel;}
+    if (kernel !== null) {
+        return kernel;
+    }
     const report = reports.selected(result);
-    if (is<Refusal>(report)) {return report;}
+    if (is<Refusal>(report)) {
+        return report;
+    }
     const providers = new Providers(result);
     const idle = reports.idle(result);
     return new Selected(program, move(result), move(providers), report, idle);

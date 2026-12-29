@@ -2,12 +2,46 @@ import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
-import { ArrayBuild, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/operations/build.js";
+import {
+    ArrayBuild,
+    type Build,
+    type Capture,
+    ClosureBuild,
+    Complete,
+    InterfaceBuild,
+    Join,
+    Widen,
+} from "../core/operations/build.js";
 import { Call, ValueTarget } from "../core/operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import {
+    Arithmetic,
+    Bound,
+    Compare,
+    type Compute,
+    Convert,
+    Not,
+    OpenCompute,
+    Test,
+    Unary,
+} from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
-import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Leave, Loop, Protect, ReturnExit, Scope,
-    ThrowExit, Yield } from "../core/operations/control.js";
+import {
+    Background,
+    Advance,
+    Await,
+    BreakExit,
+    Choose,
+    ContinueExit,
+    type Control,
+    type Exit,
+    Leave,
+    Loop,
+    Protect,
+    ReturnExit,
+    Scope,
+    ThrowExit,
+    Yield,
+} from "../core/operations/control.js";
 import { resultOf } from "../core/bodies/inputs.js";
 import { ClosureKey } from "../core/storage/key.js";
 import { rootScope } from "../core/storage/marks.js";
@@ -53,11 +87,15 @@ export class Uses {
         this.slotRun(body.rows, body.captures);
         for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
             const id = new Id<OperationRow>(i);
-            if (!kept.has(id)) {continue;}
+            if (!kept.has(id)) {
+                continue;
+            }
             const operation = body.rows.operations.at(id).operation;
             this.operation(body.rows, operation);
             const handler = is<Protect>(operation) && kept.handles(id) ? operation.handler : null;
-            if (handler !== null) {this.slot(body.rows, handler.error);}
+            if (handler !== null) {
+                this.slot(body.rows, handler.error);
+            }
         }
     }
 
@@ -68,16 +106,23 @@ export class Uses {
 
     private filled(this: mut<Uses>, rows: BodyRows, operation: Operation): void {
         const result = resultOf(operation);
-        if (result !== null) {this.slot(rows, result);}
+        if (result !== null) {
+            this.slot(rows, result);
+        }
     }
 
     private slotRun(this: mut<Uses>, rows: BodyRows, run: Run<Slot>): void {
-        for (let i: uint32 = 0; i < run.count; i += 1) {this.slot(rows, rows.pool.at(run, i));}
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            this.slot(rows, rows.pool.at(run, i));
+        }
     }
 
     private value(this: mut<Uses>, rows: BodyRows, value: Taken): void {
-        if (is<Id<Constant>>(value)) {this.constants.append(value);}
-        else {this.slot(rows, value);}
+        if (is<Id<Constant>>(value)) {
+            this.constants.append(value);
+        } else {
+            this.slot(rows, value);
+        }
     }
 
     private values(this: mut<Uses>, rows: BodyRows, run: Run<Taken>): void {
@@ -91,33 +136,50 @@ export class Uses {
     private step(this: mut<Uses>, rows: BodyRows, id: Id<Step>): void {
         this.steps.replace(id.position, 1);
         const step = rows.steps.at(id);
-        if (is<ElementStep>(step)) {this.value(rows, step.index);}
-        else if (is<SharedStep>(step)) {
-            for (let i: uint32 = 0; i < step.fields.count; i += 1) {this.members.replace(rows.pool.at(step.fields, i).position, 1);}
+        if (is<ElementStep>(step)) {
+            this.value(rows, step.index);
+        } else if (is<SharedStep>(step)) {
+            for (let i: uint32 = 0; i < step.fields.count; i += 1) {
+                this.members.replace(rows.pool.at(step.fields, i).position, 1);
+            }
         }
     }
 
     private place(this: mut<Uses>, rows: BodyRows, id: PlaceId): void {
-        if (this.places.at(id.position) !== 0) {return;}
+        if (this.places.at(id.position) !== 0) {
+            return;
+        }
         this.places.replace(id.position, 1);
         const place = rows.places.at(id);
         const root = place.root;
-        if (is<Id<Slot>>(root)) {this.slot(rows, root);}
-        for (let i: uint32 = 0; i < place.steps.count; i += 1) {this.step(rows, rows.pool.at(place.steps, i));}
+        if (is<Id<Slot>>(root)) {
+            this.slot(rows, root);
+        }
+        for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+            this.step(rows, rows.pool.at(place.steps, i));
+        }
     }
 
     private operand(this: mut<Uses>, rows: BodyRows, value: Operand): void {
-        if (is<Id<Constant>>(value)) {this.constants.append(value);}
-        else {this.place(rows, value);}
+        if (is<Id<Constant>>(value)) {
+            this.constants.append(value);
+        } else {
+            this.place(rows, value);
+        }
     }
 
     private transfer(this: mut<Uses>, rows: BodyRows, op: Transfer): void {
-        if (is<Unpin>(op)) {this.value(rows, op.pin);}
-        else if (is<Copy>(op)) {this.moved(rows, op.result, op.place);}
-        else if (is<Move>(op)) {this.moved(rows, op.result, op.place);}
-        else if (is<Borrow>(op)) {this.moved(rows, op.result, op.place);}
-        else if (is<Pin>(op)) {this.moved(rows, op.result, op.place);}
-        else {
+        if (is<Unpin>(op)) {
+            this.value(rows, op.pin);
+        } else if (is<Copy>(op)) {
+            this.moved(rows, op.result, op.place);
+        } else if (is<Move>(op)) {
+            this.moved(rows, op.result, op.place);
+        } else if (is<Borrow>(op)) {
+            this.moved(rows, op.result, op.place);
+        } else if (is<Pin>(op)) {
+            this.moved(rows, op.result, op.place);
+        } else {
             this.place(rows, op.place);
             this.value(rows, op.value);
         }
@@ -139,16 +201,26 @@ export class Uses {
             return;
         }
         this.filled(rows, op);
-        if (is<Arithmetic>(op)) {this.pair(rows, op.left, op.right);}
-        else if (is<Compare>(op)) {this.pair(rows, op.left, op.right);}
-        else if (is<Unary>(op)) {this.operand(rows, op.operand);}
-        else if (is<Not>(op)) {this.operand(rows, op.operand);}
-        else if (is<Convert>(op)) {this.operand(rows, op.operand);}
-        else if (is<OpenCompute>(op)) {
+        if (is<Arithmetic>(op)) {
+            this.pair(rows, op.left, op.right);
+        } else if (is<Compare>(op)) {
+            this.pair(rows, op.left, op.right);
+        } else if (is<Unary>(op)) {
+            this.operand(rows, op.operand);
+        } else if (is<Not>(op)) {
+            this.operand(rows, op.operand);
+        } else if (is<Convert>(op)) {
+            this.operand(rows, op.operand);
+        } else if (is<OpenCompute>(op)) {
             const right = op.right;
-            if (right === null) {this.operand(rows, op.left);}
-            else {this.pair(rows, op.left, right);}
-        } else if (is<Test>(op)) {this.place(rows, op.place);}
+            if (right === null) {
+                this.operand(rows, op.left);
+            } else {
+                this.pair(rows, op.left, right);
+            }
+        } else if (is<Test>(op)) {
+            this.place(rows, op.place);
+        }
     }
 
     private capture(this: mut<Uses>, rows: BodyRows, id: Id<Capture>): void {
@@ -164,13 +236,20 @@ export class Uses {
             return;
         }
         this.filled(rows, op);
-        if (is<ArrayBuild>(op)) {this.values(rows, op.elements);}
-        else if (is<Join>(op)) {this.values(rows, op.parts);}
-        else if (is<ClosureBuild>(op)) {
+        if (is<ArrayBuild>(op)) {
+            this.values(rows, op.elements);
+        } else if (is<Join>(op)) {
+            this.values(rows, op.parts);
+        } else if (is<ClosureBuild>(op)) {
             this.closures.append(op.body);
-            for (let i: uint32 = 0; i < op.captures.count; i += 1) {this.capture(rows, rows.pool.at(op.captures, i));}
-        } else if (is<InterfaceBuild>(op)) {this.slot(rows, op.value);}
-        else if (is<Widen>(op)) {this.value(rows, op.value);}
+            for (let i: uint32 = 0; i < op.captures.count; i += 1) {
+                this.capture(rows, rows.pool.at(op.captures, i));
+            }
+        } else if (is<InterfaceBuild>(op)) {
+            this.slot(rows, op.value);
+        } else if (is<Widen>(op)) {
+            this.value(rows, op.value);
+        }
     }
 
     private parts(this: mut<Uses>, rows: BodyRows, op: Parts): void {
@@ -186,16 +265,22 @@ export class Uses {
             return;
         }
         const count = op.count;
-        if (count !== null) {this.slot(rows, count);}
+        if (count !== null) {
+            this.slot(rows, count);
+        }
         for (let i: uint32 = 0; i < op.named.count; i += 1) {
             const id = rows.pool.at(op.named, i);
             this.elements.replace(id.position, 1);
             this.slot(rows, rows.elements.at(id).slot);
         }
         const skipped = op.others.skipped;
-        if (skipped !== null) {this.slot(rows, skipped);}
+        if (skipped !== null) {
+            this.slot(rows, skipped);
+        }
         const tail = op.others.tail;
-        if (tail !== null) {this.slot(rows, tail);}
+        if (tail !== null) {
+            this.slot(rows, tail);
+        }
     }
 
     private call(this: mut<Uses>, rows: BodyRows, op: Call): void {
@@ -203,7 +288,9 @@ export class Uses {
         if (is<ValueTarget>(target)) {
             this.value(rows, target.callee);
             const known = target.known;
-            if (is<Id<ClosureKey>>(known)) {this.closures.append(known);}
+            if (is<Id<ClosureKey>>(known)) {
+                this.closures.append(known);
+            }
         }
         this.values(rows, op.inputs);
         this.filled(rows, op);
@@ -212,20 +299,32 @@ export class Uses {
     private exit(this: mut<Uses>, rows: BodyRows, exit: Exit): void {
         if (is<ReturnExit>(exit)) {
             const value = exit.value;
-            if (value !== null) {this.slot(rows, value);}
-        } else if (is<ThrowExit>(exit)) {this.value(rows, exit.error);}
-        else if (is<BreakExit>(exit)) {this.loops.replace(exit.loop.position, 1);}
-        else if (is<ContinueExit>(exit)) {this.loops.replace(exit.loop.position, 1);}
+            if (value !== null) {
+                this.slot(rows, value);
+            }
+        } else if (is<ThrowExit>(exit)) {
+            this.value(rows, exit.error);
+        } else if (is<BreakExit>(exit)) {
+            this.loops.replace(exit.loop.position, 1);
+        } else if (is<ContinueExit>(exit)) {
+            this.loops.replace(exit.loop.position, 1);
+        }
     }
 
     private control(this: mut<Uses>, rows: BodyRows, op: Control): void {
-        if (is<Scope>(op)) {this.scopes.replace(op.mark.position, 1);}
-        else if (is<Choose>(op)) {this.operand(rows, op.test);}
-        else if (is<Loop>(op)) {this.loops.replace(op.mark.position, 1);}
-        else if (is<Leave>(op)) {this.exit(rows, op.exit);}
-        else if (is<Yield>(op)) {this.value(rows, op.value);}
-        else if (is<Background>(op)) {this.value(rows, op.value);}
-        else if (is<Await>(op)) {
+        if (is<Scope>(op)) {
+            this.scopes.replace(op.mark.position, 1);
+        } else if (is<Choose>(op)) {
+            this.operand(rows, op.test);
+        } else if (is<Loop>(op)) {
+            this.loops.replace(op.mark.position, 1);
+        } else if (is<Leave>(op)) {
+            this.exit(rows, op.exit);
+        } else if (is<Yield>(op)) {
+            this.value(rows, op.value);
+        } else if (is<Background>(op)) {
+            this.value(rows, op.value);
+        } else if (is<Await>(op)) {
             this.value(rows, op.task);
             this.filled(rows, op);
         } else if (is<Advance>(op)) {
@@ -233,27 +332,49 @@ export class Uses {
             this.filled(rows, op);
         } else if (is<Protect>(op)) {
             const finalizer = op.finalizer;
-            if (finalizer !== null) {this.slot(rows, finalizer.pending);}
+            if (finalizer !== null) {
+                this.slot(rows, finalizer.pending);
+            }
         }
     }
 
     private operation(this: mut<Uses>, rows: BodyRows, op: Operation): void {
-        if (is<Transfer>(op)) {this.transfer(rows, op);}
-        else if (is<Compute>(op)) {this.compute(rows, op);}
-        else if (is<Build>(op)) {this.build(rows, op);}
-        else if (is<Parts>(op)) {this.parts(rows, op);}
-        else if (is<Call>(op)) {this.call(rows, op);}
-        else {this.control(rows, op);}
+        if (is<Transfer>(op)) {
+            this.transfer(rows, op);
+        } else if (is<Compute>(op)) {
+            this.compute(rows, op);
+        } else if (is<Build>(op)) {
+            this.build(rows, op);
+        } else if (is<Parts>(op)) {
+            this.parts(rows, op);
+        } else if (is<Call>(op)) {
+            this.call(rows, op);
+        } else {
+            this.control(rows, op);
+        }
     }
 }
 
 function filled(marks: Uint32Vector): boolean {
-    for (let row: uint32 = 0; row < marks.count(); row += 1) {if (marks.at(row) === 0) {return false;}}
+    for (let row: uint32 = 0; row < marks.count(); row += 1) {
+        if (marks.at(row) === 0) {
+            return false;
+        }
+    }
     return true;
 }
 
 // Whether each row of the body is used.
 export function complete(uses: Uses): boolean {
-    return filled(uses.slots) && filled(uses.steps) && filled(uses.members) && filled(uses.places) && filled(uses.taken)
-        && filled(uses.captures) && filled(uses.elements) && filled(uses.scopes) && filled(uses.loops);
+    return (
+        filled(uses.slots) &&
+        filled(uses.steps) &&
+        filled(uses.members) &&
+        filled(uses.places) &&
+        filled(uses.taken) &&
+        filled(uses.captures) &&
+        filled(uses.elements) &&
+        filled(uses.scopes) &&
+        filled(uses.loops)
+    );
 }

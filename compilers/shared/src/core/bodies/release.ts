@@ -16,36 +16,48 @@ export type WaitingId = Id<Waiting>;
 export type ClosingId = Id<Closing>;
 export type RouteId = Id<Route>;
 
-export class EnterBody implements ImplicitlyCopyable { constructor() {} }
+export class EnterBody implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export class Empty implements ImplicitlyCopyable {
     readonly block: BlockId;
 
-    constructor(block: BlockId) { this.block = block; }
+    constructor(block: BlockId) {
+        this.block = block;
+    }
 }
 
 export class Replace implements ImplicitlyCopyable {
     readonly write: OperationId;
 
-    constructor(write: OperationId) { this.write = write; }
+    constructor(write: OperationId) {
+        this.write = write;
+    }
 }
 
 export class Shorten implements ImplicitlyCopyable {
     readonly call: OperationId;
 
-    constructor(call: OperationId) { this.call = call; }
+    constructor(call: OperationId) {
+        this.call = call;
+    }
 }
 
 export class Suspend implements ImplicitlyCopyable {
     readonly operation: OperationId;
 
-    constructor(operation: OperationId) { this.operation = operation; }
+    constructor(operation: OperationId) {
+        this.operation = operation;
+    }
 }
 
 export class FailedEnd implements ImplicitlyCopyable {
     readonly action: ActionId;
 
-    constructor(action: ActionId) { this.action = action; }
+    constructor(action: ActionId) {
+        this.action = action;
+    }
 }
 
 export type Site = EnterBody | Edge | Empty | Replace | Shorten | Suspend | FailedEnd;
@@ -89,7 +101,13 @@ export class Waiting implements ImplicitlyCopyable {
     readonly parent: WaitingId | null;
     readonly closing: ClosingId | null;
 
-    constructor(protect: OperationId, reason: Reason, resume: RouteId, parent: WaitingId | null, closing: ClosingId | null) {
+    constructor(
+        protect: OperationId,
+        reason: Reason,
+        resume: RouteId,
+        parent: WaitingId | null,
+        closing: ClosingId | null,
+    ) {
         this.protect = protect;
         this.reason = reason;
         this.resume = resume;
@@ -101,13 +119,17 @@ export class Waiting implements ImplicitlyCopyable {
 export class Impossible implements ImplicitlyCopyable {
     readonly proof: ProofId;
 
-    constructor(proof: ProofId) { this.proof = proof; }
+    constructor(proof: ProofId) {
+        this.proof = proof;
+    }
 }
 
 export class Possible implements ImplicitlyCopyable {
     readonly route: RouteId;
 
-    constructor(route: RouteId) { this.route = route; }
+    constructor(route: RouteId) {
+        this.route = route;
+    }
 }
 
 export type Answer = Impossible | Possible;
@@ -129,37 +151,49 @@ export class Route implements ImplicitlyCopyable {
 export class First implements ImplicitlyCopyable {
     readonly block: BlockId;
 
-    constructor(block: BlockId) { this.block = block; }
+    constructor(block: BlockId) {
+        this.block = block;
+    }
 }
 
 export class Next implements ImplicitlyCopyable {
     readonly operation: OperationId;
 
-    constructor(operation: OperationId) { this.operation = operation; }
+    constructor(operation: OperationId) {
+        this.operation = operation;
+    }
 }
 
 export class Completed implements ImplicitlyCopyable {
     readonly operation: OperationId;
 
-    constructor(operation: OperationId) { this.operation = operation; }
+    constructor(operation: OperationId) {
+        this.operation = operation;
+    }
 }
 
 export class LoopBody implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class LoopStep implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class AfterLoop implements ImplicitlyCopyable {
     readonly loop: LoopId;
 
-    constructor(loop: LoopId) { this.loop = loop; }
+    constructor(loop: LoopId) {
+        this.loop = loop;
+    }
 }
 
 export class Handler implements ImplicitlyCopyable {
@@ -175,7 +209,9 @@ export class Handler implements ImplicitlyCopyable {
 export class Finalizer implements ImplicitlyCopyable {
     readonly waiting: WaitingId;
 
-    constructor(waiting: WaitingId) { this.waiting = waiting; }
+    constructor(waiting: WaitingId) {
+        this.waiting = waiting;
+    }
 }
 
 export class Paused implements ImplicitlyCopyable {
@@ -191,31 +227,54 @@ export class Paused implements ImplicitlyCopyable {
 export class ResumeWaiting implements ImplicitlyCopyable {
     readonly waiting: WaitingId;
 
-    constructor(waiting: WaitingId) { this.waiting = waiting; }
+    constructor(waiting: WaitingId) {
+        this.waiting = waiting;
+    }
 }
 
 export class Caller implements ImplicitlyCopyable {
     readonly result: Result;
 
-    constructor(result: Result) { this.result = result; }
+    constructor(result: Result) {
+        this.result = result;
+    }
 }
 
 export class CallerError implements ImplicitlyCopyable {
     readonly error: SlotId;
 
-    constructor(error: SlotId) { this.error = error; }
+    constructor(error: SlotId) {
+        this.error = error;
+    }
 }
 
 export class Closer implements ImplicitlyCopyable {
     readonly error: SlotId | null;
 
-    constructor(error: SlotId | null) { this.error = error; }
+    constructor(error: SlotId | null) {
+        this.error = error;
+    }
 }
 
-export class Stop implements ImplicitlyCopyable { constructor() {} }
+export class Stop implements ImplicitlyCopyable {
+    constructor() {}
+}
 
-export type Destination = First | Next | Completed | LoopBody | LoopStep | AfterLoop | Handler | Finalizer
-    | Paused | ResumeWaiting | Caller | CallerError | Closer | Stop;
+export type Destination =
+    | First
+    | Next
+    | Completed
+    | LoopBody
+    | LoopStep
+    | AfterLoop
+    | Handler
+    | Finalizer
+    | Paused
+    | ResumeWaiting
+    | Caller
+    | CallerError
+    | Closer
+    | Stop;
 
 export type FlagId = Id<Flag>;
 export type ActionId = Id<Action>;
@@ -248,18 +307,24 @@ export class Flag implements ImplicitlyCopyable {
     }
 }
 
-export class Always implements ImplicitlyCopyable { constructor() {} }
+export class Always implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export const always = new Always();
 
-export class IfReady implements ImplicitlyCopyable { constructor() {} }
+export class IfReady implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export const ifReady = new IfReady();
 
 export class ByFlag implements ImplicitlyCopyable {
     readonly flag: FlagId;
 
-    constructor(flag: FlagId) { this.flag = flag; }
+    constructor(flag: FlagId) {
+        this.flag = flag;
+    }
 }
 
 export class Release implements ImplicitlyCopyable {
@@ -297,7 +362,9 @@ export class Action implements ImplicitlyCopyable {
 export class RunEnd implements ImplicitlyCopyable {
     readonly step: Id<Release>;
 
-    constructor(step: Id<Release>) { this.step = step; }
+    constructor(step: Id<Release>) {
+        this.step = step;
+    }
 }
 
 export class Select implements ImplicitlyCopyable {
@@ -327,23 +394,31 @@ export class Install implements ImplicitlyCopyable {
 export class EndRemaining implements ImplicitlyCopyable {
     readonly parts: RemainingPartsId;
 
-    constructor(parts: RemainingPartsId) { this.parts = parts; }
+    constructor(parts: RemainingPartsId) {
+        this.parts = parts;
+    }
 }
 
 export class Lose implements ImplicitlyCopyable {
     readonly result: Result;
 
-    constructor(result: Result) { this.result = result; }
+    constructor(result: Result) {
+        this.result = result;
+    }
 }
 
 export type Work = RunEnd | Select | Install | EndRemaining | Lose;
 
-export class Whole implements ImplicitlyCopyable { constructor() {} }
+export class Whole implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export class Range implements ImplicitlyCopyable {
     readonly bounds: OperationId;
 
-    constructor(bounds: OperationId) { this.bounds = bounds; }
+    constructor(bounds: OperationId) {
+        this.bounds = bounds;
+    }
 }
 
 export type LiveParts = Whole | Range;
@@ -351,8 +426,12 @@ export type LiveParts = Whole | Range;
 class EndOrder implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: EndOrder): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: EndOrder): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { EndOrder };
@@ -385,12 +464,16 @@ export class ScopeExit implements ImplicitlyCopyable {
     }
 }
 
-export class FirstStore implements ImplicitlyCopyable { constructor() {} }
+export class FirstStore implements ImplicitlyCopyable {
+    constructor() {}
+}
 
 export class Occupied implements ImplicitlyCopyable {
     readonly parts: RemainingPartsId;
 
-    constructor(parts: RemainingPartsId) { this.parts = parts; }
+    constructor(parts: RemainingPartsId) {
+        this.parts = parts;
+    }
 }
 
 export class Conditional implements ImplicitlyCopyable {
@@ -467,7 +550,13 @@ export class Support implements ImplicitlyCopyable {
     // The original right, even when a later copy or forwarding slot has the value.
     readonly grant: OperationId | null;
 
-    constructor(at: PlaceId, backing: PlaceId, access: PassingMode, details: SupportDetails, grant: OperationId | null) {
+    constructor(
+        at: PlaceId,
+        backing: PlaceId,
+        access: PassingMode,
+        details: SupportDetails,
+        grant: OperationId | null,
+    ) {
         this.grant = grant;
         this.at = at;
         this.backing = backing;
@@ -481,8 +570,12 @@ export class Support implements ImplicitlyCopyable {
 class FrameSignal implements ImplicitlyCopyable {
     private readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: FrameSignal): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: FrameSignal): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { FrameSignal };

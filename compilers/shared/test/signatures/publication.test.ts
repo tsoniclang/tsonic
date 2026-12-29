@@ -3,8 +3,15 @@ import { test } from "node:test";
 import { resolved } from "../fixtures/declarations.ts";
 import {
     Catalog,
-    type HeaderId, NumericBits, PrerequisiteAnswer, domainInt32, domainUInt32, kindBoolean, mutablePassing,
-    numericTerm, typeName,
+    type HeaderId,
+    NumericBits,
+    PrerequisiteAnswer,
+    domainInt32,
+    domainUInt32,
+    kindBoolean,
+    mutablePassing,
+    numericTerm,
+    typeName,
 } from "../owners/client.mjs";
 
 const dim = "class Dim<N extends comptime<uint32>> implements Copy{}";
@@ -32,9 +39,12 @@ function prepare(text = chain) {
         return pending;
     };
     const answer = (id: HeaderId, reply: PrerequisiteAnswer) => headers.complete(bindings, id, reply, reports);
-    const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, 0, 0, n));
+    const term = (n: number, domain = domainUInt32) =>
+        numericTerm(headers.editTypes(), domain, new NumericBits(0, 0, 0, n));
     const publish = () => {
-        if (headers.taskCount()) {assert.ok(headers.validate(bindings, reports));}
+        if (headers.taskCount()) {
+            assert.ok(headers.validate(bindings, reports));
+        }
         assert.ok(headers.finishDomains(bindings, reports));
         assert.ok(headers.finishStorage(bindings, reports));
         return headers.publish(reports);
@@ -60,8 +70,10 @@ test("only delayed body inputs keep annotation work after publication", () => {
 test("a forward alias waits for its actual dependency and rejects early or replayed answers", () => {
     const { headers, bindings, reports, key, request, answer, term, publish } = prepare();
     assert.equal(headers.taskCount(), 2);
-    const outer = key(0), inner = key(1);
-    const alias = request(outer), extent = request(inner);
+    const outer = key(0),
+        inner = key(1);
+    const alias = request(outer),
+        extent = request(inner);
     assert.equal(alias.dependency()?.position, inner.position);
     assert.equal(extent.constant()?.position, 2);
     assert.equal(headers.at(bindings.declarationAt(0)), null);
@@ -71,7 +83,10 @@ test("a forward alias waits for its actual dependency and rejects early or repla
     assert.throws(() => answer(inner, complete), /different task/);
     assert.throws(() => answer(outer, PrerequisiteAnswer.dependency(alias, outer)), /Wrong header/);
     const size = term(4);
-    assert.throws(() => answer(inner, PrerequisiteAnswer.constant(extent, bindings.declarationAt(3), size)), /Wrong constant/);
+    assert.throws(
+        () => answer(inner, PrerequisiteAnswer.constant(extent, bindings.declarationAt(3), size)),
+        /Wrong constant/,
+    );
     const reply = PrerequisiteAnswer.constant(extent, bindings.declarationAt(2), size);
     assert.equal(answer(inner, reply).finished()?.position, 1);
     assert.throws(() => answer(inner, reply), /Stale/);
@@ -86,9 +101,12 @@ test("a forward alias waits for its actual dependency and rejects early or repla
 
 test("the same task, position and site cannot identify a different header prerequisite", () => {
     const { bindings, key, request, answer, term } = prepare();
-    const outer = key(0), inner = key(1);
-    const alias = request(outer), extent = request(inner);
-    const size = bindings.declarationAt(2), value = term(4);
+    const outer = key(0),
+        inner = key(1);
+    const alias = request(outer),
+        extent = request(inner);
+    const size = bindings.declarationAt(2),
+        value = term(4);
     for (const wrong of [extent.withConstant(bindings.declarationAt(3)), extent.withDependency(outer)]) {
         assert.throws(() => answer(inner, PrerequisiteAnswer.constant(wrong, size, value)), /Stale/);
     }
@@ -101,7 +119,8 @@ test("the same task, position and site cannot identify a different header prereq
 
 test("a known int32 fits the uint32 input by its value", () => {
     const { bindings, reports, key, request, answer, term, publish } = prepare(chainFor("int32=4"));
-    const outer = key(0), inner = key(1);
+    const outer = key(0),
+        inner = key(1);
     const extent = request(inner);
     const reply = PrerequisiteAnswer.constant(extent, bindings.declarationAt(2), term(4, domainInt32));
     assert.equal(answer(inner, reply).finished()?.position, 1);
@@ -116,7 +135,8 @@ test("a known int32 fits the uint32 input by its value", () => {
 
 test("an out-of-range constant fails the exact use and its dependent without a second diagnostic", () => {
     const { bindings, headers, reports, syntax, key, request, answer, term } = prepare(negative);
-    const outer = key(0), inner = key(1);
+    const outer = key(0),
+        inner = key(1);
     const extent = request(inner);
     const reply = PrerequisiteAnswer.constant(extent, bindings.declarationAt(2), term(0xffff_ffff, domainInt32));
     const failed = answer(inner, reply);
@@ -134,9 +154,13 @@ test("an out-of-range constant fails the exact use and its dependent without a s
 
 test("completed declarations expose callable, class, field, hook and inferred constant facts", () => {
     const { bindings, headers, reports, syntax, publish } = prepare(
-        "class Item { value:boolean; @drop release(this:mut<Item>):void{} }const ready=true;function flag():boolean{return ready;}");
-    const owner = bindings.declarationAt(0), field = bindings.declarationAt(1), hook = bindings.declarationAt(2);
-    const constant = bindings.declarationAt(3), fn = bindings.declarationAt(4);
+        "class Item { value:boolean; @drop release(this:mut<Item>):void{} }const ready=true;function flag():boolean{return ready;}",
+    );
+    const owner = bindings.declarationAt(0),
+        field = bindings.declarationAt(1),
+        hook = bindings.declarationAt(2);
+    const constant = bindings.declarationAt(3),
+        fn = bindings.declarationAt(4);
     const bool = headers.editTypes().primitive(kindBoolean);
     assert.throws(() => headers.publish(reports), /unfinished/);
     assert.equal(headers.at(constant), null);
@@ -160,9 +184,12 @@ test("completed declarations expose callable, class, field, hook and inferred co
 test("one declaration advances through two constant requests without accepting an earlier answer again", () => {
     const { key, request, answer, term, publish, bindings } = prepare(
         "type Pair=Grid<width,height>;const width:uint32=3;const height:uint32=7;" +
-        "class Grid<X extends comptime<uint32>,Y extends comptime<uint32>>{}");
-    const id = key(0), first = request(id);
-    const width = term(3), height = term(7);
+            "class Grid<X extends comptime<uint32>,Y extends comptime<uint32>>{}",
+    );
+    const id = key(0),
+        first = request(id);
+    const width = term(3),
+        height = term(7);
     const reply = PrerequisiteAnswer.constant(first, bindings.declarationAt(1), width);
     const second = answer(id, reply).pending();
     assert.ok(second);
@@ -179,8 +206,10 @@ test("one declaration advances through two constant requests without accepting a
 
 test("a delayed binder domain finishes independently of its declaration", () => {
     const { key, request, answer, term, publish, bindings, headers } = prepare(
-        "class Cells<N extends comptime<Word<size>>>{}type Word<K extends comptime<uint32>>=uint32;const size:uint32=4;");
-    const declaration = key(0), header = request(declaration);
+        "class Cells<N extends comptime<Word<size>>>{}type Word<K extends comptime<uint32>>=uint32;const size:uint32=4;",
+    );
+    const declaration = key(0),
+        header = request(declaration);
     const domain = header.dependency();
     assert.ok(domain);
     assert.notEqual(domain.position, declaration.position);
@@ -208,9 +237,11 @@ test("failed admission while answering a request cannot produce an empty success
 });
 
 test("a published implementation and its required signature stay specific to the claiming class", () => {
-    const { bindings, syntax, publish } = prepare("interface Compare<T>{compare(a:this,b:T):boolean;}" +
-        "class Left implements Compare<string>{compare(one:Left,two:string):boolean{return true;}}" +
-        "class Right implements Compare<string>{compare(one:Right,two:string):boolean{return false;}}");
+    const { bindings, syntax, publish } = prepare(
+        "interface Compare<T>{compare(a:this,b:T):boolean;}" +
+            "class Left implements Compare<string>{compare(one:Left,two:string):boolean{return true;}}" +
+            "class Right implements Compare<string>{compare(one:Right,two:string):boolean{return false;}}",
+    );
     const result = publish();
     const required = bindings.declarationAt(1);
     for (const owner of [2, 4]) {
@@ -229,8 +260,10 @@ test("a published implementation and its required signature stay specific to the
 });
 
 test("a generic bound retains its substituted member signature without choosing an implementation", () => {
-    const { bindings, syntax, publish } = prepare("interface Compare<T>{compare(a:this,b:T):boolean;}" +
-        "function test<U extends Compare<string>>(value:U):void{}");
+    const { bindings, syntax, publish } = prepare(
+        "interface Compare<T>{compare(a:this,b:T):boolean;}" +
+            "function test<U extends Compare<string>>(value:U):void{}",
+    );
     const result = publish();
     const required = bindings.declarationAt(1);
     const parameters = syntax.child(syntax.definition(2), 1);
@@ -247,14 +280,16 @@ test("a generic bound retains its substituted member signature without choosing 
 });
 
 test("a field belongs only to its declared class for generic and plain receivers", () => {
-    const { bindings, publish } = prepare("class A { value:int32; } class B { value:boolean; }" +
-        "class Box<T> { value:T; } type Cell=Box<boolean>;");
+    const { bindings, publish } = prepare(
+        "class A { value:int32; } class B { value:boolean; }" + "class Box<T> { value:T; } type Cell=Box<boolean>;",
+    );
     const result = publish();
     const a = result.at(bindings.declarationAt(0))?.aggregate();
     const cell = result.at(bindings.declarationAt(6))?.alias();
     assert.ok(a && cell);
     const field = (position: number) => bindings.declarationAt(position);
-    const direct = result.component(a, field(1)), projected = result.component(cell, field(5));
+    const direct = result.component(a, field(1)),
+        projected = result.component(cell, field(5));
     assert.ok(direct && projected);
     assert.equal(typeName(result.types().kind(direct)), "Int32");
     assert.equal(typeName(result.types().kind(projected)), "Boolean");
@@ -268,8 +303,9 @@ test("a field belongs only to its declared class for generic and plain receivers
 test("a grouped result and its underlying application keep the same access mode", () => {
     const { bindings, syntax, publish } = prepare(
         "function read(x:int32):((borrow<int32,x>)){return x;}" +
-        "function change(x:mut<int32>):((mut<int32,x>)){return x;}" +
-        "function value(x:int32):int32{return x;}");
+            "function change(x:mut<int32>):((mut<int32,x>)){return x;}" +
+            "function value(x:int32):int32{return x;}",
+    );
     const annotations = [0, 1, 2].map(slot => syntax.child(bindings.definition(bindings.declarationAt(slot)), 2));
     const result = publish();
     for (const [slot, node] of annotations.entries()) {

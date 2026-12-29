@@ -4,8 +4,12 @@ import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 class Resource implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Resource): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Resource): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Resource };
@@ -60,10 +64,18 @@ export class Account {
         this.missing = null;
     }
 
-    usedSteps(): uint32 { return this.steps.used; }
-    usedFrames(): uint32 { return this.frames.used; }
-    usedBytes(): uint32 { return this.bytes.used; }
-    shortage(): Shortage | null { return this.missing; }
+    usedSteps(): uint32 {
+        return this.steps.used;
+    }
+    usedFrames(): uint32 {
+        return this.frames.used;
+    }
+    usedBytes(): uint32 {
+        return this.bytes.used;
+    }
+    shortage(): Shortage | null {
+        return this.missing;
+    }
 
     private refuse(this: mut<Account>, resource: Resource, used: uint32, requested: uint32): boolean {
         this.missing = new Shortage(resource, used, requested);
@@ -71,41 +83,69 @@ export class Account {
     }
 
     takeSteps(this: mut<Account>, count: uint32): boolean {
-        if (this.missing !== null) {return false;}
+        if (this.missing !== null) {
+            return false;
+        }
         const used = this.steps.used;
-        if (count > this.steps.allowed - used) {return this.refuse(resourceSteps, used, count);}
+        if (count > this.steps.allowed - used) {
+            return this.refuse(resourceSteps, used, count);
+        }
         this.steps.used += count;
         return true;
     }
 
     // Somebody goes through so many units of a text.
-    takeRead(this: mut<Account>, units: uint32): boolean { return this.takeSteps(units >> 6); }
+    takeRead(this: mut<Account>, units: uint32): boolean {
+        return this.takeSteps(units >> 6);
+    }
 
     private takeBytes(this: mut<Account>, count: uint32): boolean {
-        if (this.missing !== null) {return false;}
+        if (this.missing !== null) {
+            return false;
+        }
         const used = this.bytes.used;
-        if (count > this.bytes.allowed - used) {return this.refuse(resourceBytes, used, count);}
+        if (count > this.bytes.allowed - used) {
+            return this.refuse(resourceBytes, used, count);
+        }
         this.bytes.used += count;
         return true;
     }
 
     // A body begins. `leave` gives the frame back.
     enter(this: mut<Account>, slots: uint32): boolean {
-        if (this.missing !== null) {return false;}
+        if (this.missing !== null) {
+            return false;
+        }
         const used = this.frames.used;
-        if (used === this.frames.allowed) {return this.refuse(resourceFrames, used, 1);}
-        if (!this.takeBytes(amount(64, 16, slots))) {return false;}
+        if (used === this.frames.allowed) {
+            return this.refuse(resourceFrames, used, 1);
+        }
+        if (!this.takeBytes(amount(64, 16, slots))) {
+            return false;
+        }
         this.frames.used += 1;
         return true;
     }
 
-    leave(this: mut<Account>): void { this.frames.used -= 1; }
+    leave(this: mut<Account>): void {
+        this.frames.used -= 1;
+    }
 
-    takeObject(this: mut<Account>, cells: uint32): boolean { return this.takeBytes(amount(32, 16, cells)); }
+    takeObject(this: mut<Account>, cells: uint32): boolean {
+        return this.takeBytes(amount(32, 16, cells));
+    }
     // A new text. Its units are counted as steps too, because somebody writes them.
-    takeText(this: mut<Account>, units: uint32): boolean { return this.takeRead(units) && this.takeBytes(amount(32, 2, units)); }
-    takeFilled(this: mut<Account>): boolean { return this.takeBytes(48); }
+    takeText(this: mut<Account>, units: uint32): boolean {
+        return this.takeRead(units) && this.takeBytes(amount(32, 2, units));
+    }
+    takeFilled(this: mut<Account>): boolean {
+        return this.takeBytes(48);
+    }
     // Elements of a filled array that get a cell.
-    takeElements(this: mut<Account>, count: uint32): boolean { return this.takeBytes(amount(0, 32, count)); }
-    takeTrail(this: mut<Account>, origins: uint32): boolean { return this.takeBytes(amount(32, 8, origins)); }
+    takeElements(this: mut<Account>, count: uint32): boolean {
+        return this.takeBytes(amount(0, 32, count));
+    }
+    takeTrail(this: mut<Account>, origins: uint32): boolean {
+        return this.takeBytes(amount(32, 8, origins));
+    }
 }

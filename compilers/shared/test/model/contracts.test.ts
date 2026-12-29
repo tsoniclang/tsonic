@@ -1,5 +1,13 @@
 import {
-    ModuleId, ModuleKey, NodeId, TypeId, SourcePaths, UnitSource, decodeSource, leftValue, newSpan,
+    ModuleId,
+    ModuleKey,
+    NodeId,
+    TypeId,
+    SourcePaths,
+    UnitSource,
+    decodeSource,
+    leftValue,
+    newSpan,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";

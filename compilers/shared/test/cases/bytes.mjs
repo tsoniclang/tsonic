@@ -75,7 +75,8 @@ export function decodeSource(content, limit) {
 export async function inBytes(entry = import.meta.resolve("@tsonic/host")) {
     const temp = resolve(".temp");
     await mkdir(temp, { recursive: true });
-    const folder = await mkdtemp(join(temp, "bytes-")), compiler = join(folder, "compiler");
+    const folder = await mkdtemp(join(temp, "bytes-")),
+        compiler = join(folder, "compiler");
     await cp(fileURLToPath(new URL("./", entry)), folder, { recursive: true });
     await rename(join(compiler, "platform.mjs"), join(compiler, "node.mjs"));
     await writeFile(join(compiler, "platform.mjs"), platform, { flag: "wx" });

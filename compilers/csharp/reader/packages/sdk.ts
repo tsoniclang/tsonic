@@ -21,7 +21,9 @@ export class Project implements ImplicitlyCopyable {
         let enabled = false;
         const flags = values[5].replaceAll(",", ";").replaceAll(" ", ";").replaceAll("\t", ";");
         for (const flag of flags.split(";")) {
-            if (flag.startsWith("runtime-async=")) {enabled = flag === "runtime-async=on";}
+            if (flag.startsWith("runtime-async=")) {
+                enabled = flag === "runtime-async=on";
+            }
         }
         this.asynchronous = enabled;
         const prefix = values[6].replaceAll("\\", "/") + "/";
@@ -48,12 +50,25 @@ export class ProjectReference implements ImplicitlyCopyable {
 
 // Evaluate imports, conditions and global.json in the project's directory.
 // Metadata reading and provider validation reuse this selected pack.
-export function selectedPack(project: string, sources: mut<string[]>, references: mut<ProjectReference[]>, nearest: string | null, inputs: mut<Set<string>>): Project {
+export function selectedPack(
+    project: string,
+    sources: mut<string[]>,
+    references: mut<ProjectReference[]>,
+    nearest: string | null,
+    inputs: mut<Set<string>>,
+): Project {
     inputs.add(project);
     const values = evaluated(project, nearest ?? "");
-    if (values[0].isEmpty) {throw new Error("Missing TargetFramework");}
-    if (nearest === null && (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion)) {
-        throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
+    if (values[0].isEmpty) {
+        throw new Error("Missing TargetFramework");
+    }
+    if (
+        nearest === null &&
+        (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion)
+    ) {
+        throw new Error(
+            `Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`,
+        );
     }
     let index: uint32 = 9;
     while (index < values.count && !values[index].isEmpty) {
@@ -66,8 +81,12 @@ export function selectedPack(project: string, sources: mut<string[]>, references
         references.add(new ProjectReference(values[index], values[index + 1]));
         index += 2;
     }
-    for (let i: uint32 = index + 1; i < values.count; i += 1) {inputs.add(values[i]);}
+    for (let i: uint32 = index + 1; i < values.count; i += 1) {
+        inputs.add(values[i]);
+    }
     return new Project(values);
 }
 
-export function framework(root: string): string[] { return pack(root, referenceVersion, targetFramework); }
+export function framework(root: string): string[] {
+    return pack(root, referenceVersion, targetFramework);
+}

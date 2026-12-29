@@ -61,39 +61,57 @@ export class Jumps {
         this.open = new Uint32Vector(0xffff_ffff);
     }
 
-    enter(this: mut<Jumps>, loop: OpenLoop): void { appendRow(this.loops, loop); }
-    leave(this: mut<Jumps>): void { popRow(this.loops); }
+    enter(this: mut<Jumps>, loop: OpenLoop): void {
+        appendRow(this.loops, loop);
+    }
+    leave(this: mut<Jumps>): void {
+        popRow(this.loops);
+    }
 
     private around(mark: LoopId): uint32 {
         let position: uint32 = 0;
-        while (!rowAt(this.loops, position).mark.same(mark)) {position += 1;}
+        while (!rowAt(this.loops, position).mark.same(mark)) {
+            position += 1;
+        }
         return position;
     }
 
-    loop(mark: LoopId): OpenLoop { return rowAt(this.loops, this.around(mark)); }
-    innermost(mark: LoopId): boolean { return rowAt(this.loops, rowCount(this.loops) - 1).mark.same(mark); }
+    loop(mark: LoopId): OpenLoop {
+        return rowAt(this.loops, this.around(mark));
+    }
+    innermost(mark: LoopId): boolean {
+        return rowAt(this.loops, rowCount(this.loops) - 1).mark.same(mark);
+    }
 
     // `break`, also out of a loop further out.
     out(this: mut<Jumps>, frame: mut<Frame>, loop: LoopId): void {
-        if (this.innermost(loop)) {return frame.statement(jumpBreak);}
+        if (this.innermost(loop)) {
+            return frame.statement(jumpBreak);
+        }
         this.start(frame, loop, false);
     }
 
-    count(): uint32 { return rowCount(this.rows); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
 
     // leave = True; break
     start(this: mut<Jumps>, frame: mut<Frame>, loop: LoopId, again: boolean): void {
         let found: uint32 | null = null;
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const row = rowAt(this.rows, position);
-            if (row.loop.same(loop) && row.again === again) {found = position;}
+            if (row.loop.same(loop) && row.again === again) {
+                found = position;
+            }
         }
         if (found === null) {
             found = rowCount(this.rows);
             const flag = frame.link.tree.bindings.add(new Binding(again ? "again" : "leave"));
             appendRow(this.rows, new Jump(loop, again, flag));
             this.open.append(1);
-        } else {this.open.replace(found, 1);}
+        } else {
+            this.open.replace(found, 1);
+        }
         const flag = reference(frame.link.tree, rowAt(this.rows, found).flag);
         const yes = truth(frame.link.tree, true);
         frame.statement(new Assign(flag, yes));
@@ -101,21 +119,29 @@ export class Jumps {
     }
 
     // The jump at this position, if it goes through the end of the loop that was written last.
-    passing(position: uint32): Jump | null { return this.open.at(position) === 0 ? null : rowAt(this.rows, position); }
+    passing(position: uint32): Jump | null {
+        return this.open.at(position) === 0 ? null : rowAt(this.rows, position);
+    }
     // The jump arrived in its loop.
-    arrive(this: mut<Jumps>, position: uint32): void { this.open.replace(position, 0); }
+    arrive(this: mut<Jumps>, position: uint32): void {
+        this.open.replace(position, 0);
+    }
 
     // The body of a loop with the variables of the jumps to it, which are new in each round.
     declared(frame: mut<Frame>, loop: LoopId, body: IdList<Statement>): IdList<Statement> {
         let result = new IdList<Statement>();
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const row = rowAt(this.rows, position);
-            if (!row.loop.same(loop)) {continue;}
+            if (!row.loop.same(loop)) {
+                continue;
+            }
             const type = frame.link.plain(intrinsicBool);
             const no = truth(frame.link.tree, false);
             result.append(frame.link.tree.addStatement(new Variable(row.flag, type, no)));
         }
-        for (let position: uint32 = 0; position < body.count(); position += 1) {result.append(body.at(position));}
+        for (let position: uint32 = 0; position < body.count(); position += 1) {
+            result.append(body.at(position));
+        }
         return move(result);
     }
 }

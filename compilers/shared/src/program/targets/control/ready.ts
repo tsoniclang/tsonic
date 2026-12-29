@@ -4,7 +4,16 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Edge, wayCompleted, wayFailed } from "../../../core/bodies/edge.js";
 import { filled, Fillers } from "../../../core/bodies/fillers.js";
-import { Completed, FirstStore, Install, Next, Possible, Replace, type RouteId, type StartId } from "../../../core/bodies/release.js";
+import {
+    Completed,
+    FirstStore,
+    Install,
+    Next,
+    Possible,
+    Replace,
+    type RouteId,
+    type StartId,
+} from "../../../core/bodies/release.js";
 import { type Use, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Widen } from "../../../core/operations/build.js";
@@ -14,7 +23,15 @@ import type { OperationId, OperationRow } from "../../../core/operations/operati
 import { Move, Write } from "../../../core/operations/transfer.js";
 import type { Place, PlaceRoot } from "../../../core/storage/place.js";
 import { isTemporary, type Slot } from "../../../core/storage/slot.js";
-import { type borrow, type ImplicitlyCopyable, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    invalidRange,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { Outline, Spot, StartChanges } from "../../rows/outline.js";
@@ -41,14 +58,22 @@ function takers(code: Verified): Uint32Vector {
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
         const use = code.use(new Id<Use>(i));
         const site = use.site;
-        if (!is<Id<OperationRow>>(site) || use.action.same(usePut)) {continue;}
+        if (!is<Id<OperationRow>>(site) || use.action.same(usePut)) {
+            continue;
+        }
         const subject = use.subject;
-        if (!is<Id<Place> | Id<Slot>>(subject)) {continue;}
+        if (!is<Id<Place> | Id<Slot>>(subject)) {
+            continue;
+        }
         const root: PlaceRoot = is<Id<Place>>(subject) ? code.body.place(subject).root : subject;
-        if (!is<Id<Slot>>(root)) {continue;}
+        if (!is<Id<Slot>>(root)) {
+            continue;
+        }
         if (use.action.same(useTake) && takes.at(root.position) === 0) {
             takes.replace(root.position, site.position + 1);
-        } else {takes.replace(root.position, 0xffff_ffff);}
+        } else {
+            takes.replace(root.position, 0xffff_ffff);
+        }
     }
     return move(takes);
 }
@@ -70,15 +95,24 @@ class Consumption {
 
     // A first write installs the temporary and continues at that same write.
     private installs(start: StartId, route: RouteId, write: OperationId): boolean {
-        if (!is<FirstStore>(this.code.replaced(start)) || this.changes.at(start)) {return false;}
+        if (!is<FirstStore>(this.code.replaced(start)) || this.changes.at(start)) {
+            return false;
+        }
         const row = this.code.route(route);
         const to = row.to;
         const first = row.first;
-        if (!is<Completed>(to) || !to.operation.same(write) || first === null) {return false;}
+        if (!is<Completed>(to) || !to.operation.same(write) || first === null) {
+            return false;
+        }
         const action = this.code.action(first);
         const work = action.work;
-        return is<Install>(work) && work.write.same(write) && action.then === null
-            && action.changes.count === 0 && !is<Possible>(action.failure);
+        return (
+            is<Install>(work) &&
+            work.write.same(write) &&
+            action.then === null &&
+            action.changes.count === 0 &&
+            !is<Possible>(action.failure)
+        );
     }
 
     private follows(id: OperationId, next: OperationId, call: boolean): boolean {
@@ -87,18 +121,30 @@ class Consumption {
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const start = this.code.at(starts, i);
             const answer = this.code.answer(start);
-            if (!is<Possible>(answer)) {continue;}
-            const site = this.code.start(start).site;
-            if (is<Replace>(site)) {
-                if (!this.installs(start, answer.route, id)) {return false;}
+            if (!is<Possible>(answer)) {
                 continue;
             }
-            if (!is<Edge>(site)) {return false;}
+            const site = this.code.start(start).site;
+            if (is<Replace>(site)) {
+                if (!this.installs(start, answer.route, id)) {
+                    return false;
+                }
+                continue;
+            }
+            if (!is<Edge>(site)) {
+                return false;
+            }
             // Failure to invoke the call creates no task.
-            if (call && site.way.same(wayFailed)) {continue;}
-            if (!site.way.same(wayCompleted) || !this.changes.quiet(this.code, start, answer.route)) {return false;}
+            if (call && site.way.same(wayFailed)) {
+                continue;
+            }
+            if (!site.way.same(wayCompleted) || !this.changes.quiet(this.code, start, answer.route)) {
+                return false;
+            }
             const to = this.code.route(answer.route).to;
-            if (!is<Next>(to) || !to.operation.same(next)) {return false;}
+            if (!is<Next>(to) || !to.operation.same(next)) {
+                return false;
+            }
             completed = true;
         }
         return completed;
@@ -106,20 +152,32 @@ class Consumption {
 
     call(wait: OperationId, operation: Await): OperationId | null {
         const task = operation.task;
-        if (!is<Id<Slot>>(task)) {return null;}
+        if (!is<Id<Slot>>(task)) {
+            return null;
+        }
         const made = makerOf(this.code.body, this.fillers, task);
-        if (made === null) {return null;}
+        if (made === null) {
+            return null;
+        }
         const first = this.outline.spot(made);
         const last = this.outline.spot(wait);
-        if (first.block !== last.block || first.position >= last.position) {return null;}
+        if (first.block !== last.block || first.position >= last.position) {
+            return null;
+        }
         let id = made;
         for (let i = first.position; i < last.position; i += 1) {
             const op = this.code.body.row(id).operation;
-            if (!id.same(made) && !is<Move | Write | Widen>(op)) {return null;}
+            if (!id.same(made) && !is<Move | Write | Widen>(op)) {
+                return null;
+            }
             const slot = filled(this.code.body, op);
-            if (slot === null || !isTemporary(this.code.body.slot(slot))) {return null;}
+            if (slot === null || !isTemporary(this.code.body.slot(slot))) {
+                return null;
+            }
             const next = this.outline.operation(this.code.body, new Spot(first.block, i + 1));
-            if (this.takes.at(slot.position) !== next.position + 1 || !this.follows(id, next, id.same(made))) {return null;}
+            if (this.takes.at(slot.position) !== next.position + 1 || !this.follows(id, next, id.same(made))) {
+                return null;
+            }
             id = next;
         }
         return made;
@@ -145,7 +203,9 @@ function completion(callers: Graph, pending: mut<Uint32Vector>): Uint32Vector {
     let proved = zeros(callers.count());
     let queue = new Uint32Vector(callers.count());
     for (let body: uint32 = 0; body < callers.count(); body += 1) {
-        if (pending.at(body) !== 0) {continue;}
+        if (pending.at(body) !== 0) {
+            continue;
+        }
         proved.replace(body, leaf);
         queue.append(body);
     }
@@ -155,7 +215,9 @@ function completion(callers: Graph, pending: mut<Uint32Vector>): Uint32Vector {
             const body = callers.target(edge);
             const left = pending.at(body) - 1;
             pending.replace(body, left);
-            if (left !== 0) {continue;}
+            if (left !== 0) {
+                continue;
+            }
             proved.replace(body, nested);
             queue.append(body);
         }
@@ -180,20 +242,32 @@ export class ReadyTasks {
             // Range checks cover even unreachable operations. Only reached awaits can yield a proof.
             const allOperations = code.body.operationCount();
             counts.append(allOperations);
-            if (!bodies.form(program, body).waits) {continue;}
+            if (!bodies.form(program, body).waits) {
+                continue;
+            }
             const uses = new Consumption(code);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
-                if (!suspends(op)) {continue;}
+                if (!suspends(op)) {
+                    continue;
+                }
                 const count = pending.at(body);
                 pending.replace(body, count + 1);
-                if (!is<Await>(op)) {continue;}
+                if (!is<Await>(op)) {
+                    continue;
+                }
                 const made = uses.call(id, op);
-                if (made === null) {continue;}
+                if (made === null) {
+                    continue;
+                }
                 const call = code.body.row(made).operation;
-                if (!is<Call>(call)) {continue;}
+                if (!is<Call>(call)) {
+                    continue;
+                }
                 const callee = frameBody(program, bodies, call);
-                if (callee === null || bodies.form(program, callee).yields) {continue;}
+                if (callee === null || bodies.form(program, callee).yields) {
+                    continue;
+                }
                 callers.connect(callee, body);
                 waits.insert(body, id.position, rowCount(makers));
                 appendRow(makers, new Maker(made, callee));
@@ -206,9 +280,13 @@ export class ReadyTasks {
     }
 
     at(body: uint32, wait: OperationId): Immediate | null {
-        if (wait.position >= this.counts.at(body)) {invalidRange("Operation outside its task body");}
+        if (wait.position >= this.counts.at(body)) {
+            invalidRange("Operation outside its task body");
+        }
         const found = this.waits.lookup(body, wait.position);
-        if (found === null) {return null;}
+        if (found === null) {
+            return null;
+        }
         const maker = rowAt(this.makers, found);
         const proof = this.proved.at(maker.callee);
         return proof === 0 ? null : new Immediate(maker.call, maker.callee, proof === nested);

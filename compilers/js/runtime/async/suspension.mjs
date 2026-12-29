@@ -17,10 +17,14 @@ function idle() {
     let live = false;
     const batch = [...pending];
     for (const wait of batch) {
-        if (!pending.has(wait) || wait.signalled) {continue;}
+        if (!pending.has(wait) || wait.signalled) {
+            continue;
+        }
         try {
             if (wait.referenced === undefined || wait.referenced()) {
-                if (pending.has(wait) && !wait.signalled) {live = true;}
+                if (pending.has(wait) && !wait.signalled) {
+                    live = true;
+                }
             }
         } catch (error) {
             wait.resume(error);
@@ -29,10 +33,14 @@ function idle() {
     // A signal already scheduled delivery. A new registration needs
     // its own decision after the current stack has returned.
     if (batch.length !== pending.size || batch.some(wait => !pending.has(wait))) {
-        if (pending.size) {setImmediate(() => {});}
+        if (pending.size) {
+            setImmediate(() => {});
+        }
         return;
     }
-    if (batch.some(wait => wait.signalled)) {return;}
+    if (batch.some(wait => wait.signalled)) {
+        return;
+    }
     if (live) {
         if (!channel) {
             channel = new MessageChannel();
@@ -43,17 +51,25 @@ function idle() {
         return;
     }
     for (const wait of batch) {
-        try { wait.close(); }
-        catch (error) { uncaught(error); }
+        try {
+            wait.close();
+        } catch (error) {
+            uncaught(error);
+        }
     }
 }
 
 function end(detach, referenced, call) {
     try {
-        if (call) {detach();}
+        if (call) {
+            detach();
+        }
     } finally {
-        try { detach.release?.(); }
-        finally { referenced?.release?.(); }
+        try {
+            detach.release?.();
+        } finally {
+            referenced?.release?.();
+        }
     }
 }
 
@@ -66,13 +82,16 @@ function notifier(signal) {
             signal = undefined;
             notify?.(error);
         },
-        retire() { signal = undefined; }
+        retire() {
+            signal = undefined;
+        },
     };
 }
 
 export function suspend(register, detach, referenced) {
     const { promise, resolve, reject } = Promise.withResolvers();
-    let active = true, outcome;
+    let active = true,
+        outcome;
     const signal = notifier(resume);
     const wait = { referenced, resume: signal.resume, close, signalled: false };
 
@@ -92,17 +111,24 @@ export function suspend(register, detach, referenced) {
     }
 
     function close() {
-        if (!active) {return;}
+        if (!active) {
+            return;
+        }
         outcome = undefined;
         finish();
     }
 
     function deliver() {
-        if (!active) {return;}
+        if (!active) {
+            return;
+        }
         try {
             finish();
-            if (outcome === null) {resolve();}
-            else {reject(outcome);}
+            if (outcome === null) {
+                resolve();
+            } else {
+                reject(outcome);
+            }
         } catch (error) {
             reject(error);
         } finally {
@@ -111,27 +137,38 @@ export function suspend(register, detach, referenced) {
     }
 
     function resume(error) {
-        if (!active || wait.signalled) {return;}
+        if (!active || wait.signalled) {
+            return;
+        }
         wait.signalled = true;
         outcome = error;
         queueMicrotask(deliver);
     }
 
-    try { register(signal.resume); }
-    catch (error) {
+    try {
+        register(signal.resume);
+    } catch (error) {
         active = false;
         signal.retire();
         outcome = undefined;
         try {
-            try { end(detach, referenced, false); }
-            finally { register.release?.(); }
-        } finally { throw error; }
+            try {
+                end(detach, referenced, false);
+            } finally {
+                register.release?.();
+            }
+        } finally {
+            throw error;
+        }
     }
     promise[closeWait] = close;
-    if (!pending.size) {process.on("beforeExit", idle);}
+    if (!pending.size) {
+        process.on("beforeExit", idle);
+    }
     pending.add(wait);
-    try { register.release?.(); }
-    catch (error) {
+    try {
+        register.release?.();
+    } catch (error) {
         close();
         throw error;
     }

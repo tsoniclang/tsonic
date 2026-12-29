@@ -19,7 +19,10 @@ test("index selection composes with calls, line breaks, unary and member operati
     const inner = syntax.child(outer, 0);
     assert.equal(syntax.operator(sign), "UnaryMinus");
     assert.ok(syntax.isMember(member));
-    for (const [index, spelling] of [[outer, chain], [inner, prior]] as const) {
+    for (const [index, spelling] of [
+        [outer, chain],
+        [inner, prior],
+    ] as const) {
         assert.ok(syntax.isIndex(index));
         assert.equal(syntax.childCount(index), 2);
         const span = syntax.span(index);
@@ -66,8 +69,10 @@ test("an absent operand cannot attach to a bare return or swallow a complete nex
 
 function parse(body: string, nodes: number, depth: number) {
     const unit = unitOf("function test():void{" + body + "}");
-    const reports = new Reports(limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes, diagnostics: 0, depth }),
-        new Counter(budgetWork, 0xffff_ffff));
+    const reports = new Reports(
+        limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes, diagnostics: 0, depth }),
+        new Counter(budgetWork, 0xffff_ffff),
+    );
     const file = parseModule(unit, reports);
     assert.equal(file === null, reports.stopped());
     return reports;
@@ -77,7 +82,10 @@ test("each bracket admission precedes its operand; only nested brackets spend si
     const depth = 128;
     const nested = "base[".repeat(depth) + "slot" + "]".repeat(depth) + ";";
     const chain = "base" + "[slot]".repeat(10_000) + ";";
-    for (const [text, levels, size] of [[chain, 1, 10_000], [nested, depth, depth]] as const) {
+    for (const [text, levels, size] of [
+        [chain, 1, 10_000],
+        [nested, depth, depth],
+    ] as const) {
         const nodes = 7 + 2 * size;
         const success = parse(text, nodes, levels);
         assert.equal(success.stopped(), false);
@@ -88,9 +96,14 @@ test("each bracket admission precedes its operand; only nested brackets spend si
     const nodes = 7 + 2 * depth;
     const oversized = "base[".repeat(10_000) + "slot" + "]".repeat(10_000) + ";";
     const refusal = parse(oversized, 20_007, 10_000).limit(new Catalog());
-    assert.deepEqual([refusal.usage.dimension.name, refusal.usage.used, refusal.usage.ceiling], ["depth", depth, depth]);
+    assert.deepEqual(
+        [refusal.usage.dimension.name, refusal.usage.used, refusal.usage.ceiling],
+        ["depth", depth, depth],
+    );
     for (const dimension of ["depth", "nodes"]) {
-        const cut = parse("base[/*", dimension === "nodes" ? 3 : nodes, dimension === "depth" ? 0 : 1).limit(new Catalog());
+        const cut = parse("base[/*", dimension === "nodes" ? 3 : nodes, dimension === "depth" ? 0 : 1).limit(
+            new Catalog(),
+        );
         assert.equal(cut.usage.dimension.name, dimension);
         assert.equal(cut.charge.operation(), "expression");
         assert.equal(cut.charge.extent(0)?.start, "function test():void{base".length);

@@ -1,4 +1,3 @@
-
 export class Ramp {
     position: float32;
     step: float32;
@@ -29,6 +28,8 @@ export function block128(ramp: mut<Ramp>): float32[128] {
 
 export function sampleAt(block: float32[128], index: uint32): float32 {
     const bounded = Index.from<128>(index);
-    if (bounded === null) {return 0;}
+    if (bounded === null) {
+        return 0;
+    }
     return block[bounded];
 }

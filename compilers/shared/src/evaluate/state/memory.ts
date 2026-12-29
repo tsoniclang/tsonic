@@ -53,7 +53,9 @@ class Filled implements ImplicitlyCopyable {
 class Open implements ImplicitlyCopyable {
     readonly list: uint32;
 
-    constructor(list: uint32) { this.list = list; }
+    constructor(list: uint32) {
+        this.list = list;
+    }
 }
 
 class Element implements ImplicitlyCopyable {
@@ -96,7 +98,9 @@ export class Memory {
     allocate(this: mut<Memory>, count: uint32, allocation: Allocation | null): ObjectId {
         const id = new Id<ObjectMark>(this.objects.count());
         const first = rowCount(this.cells);
-        for (let position: uint32 = 0; position < count; position += 1) {appendRow(this.cells, emptyCell);}
+        for (let position: uint32 = 0; position < count; position += 1) {
+            appendRow(this.cells, emptyCell);
+        }
         this.objects.append(new Cells(first, count, allocation));
         return id;
     }
@@ -108,7 +112,9 @@ export class Memory {
 
     retire(this: mut<Memory>, object: ObjectId): void {
         const row = this.objects.at(object);
-        if (!is<Cells>(row) || row.allocation === null) {throw new Error("Expected a machine allocation");}
+        if (!is<Cells>(row) || row.allocation === null) {
+            throw new Error("Expected a machine allocation");
+        }
         const ended = new Allocation(row.allocation.type, row.allocation.kind, true);
         const cells = new Cells(row.first, row.count, ended);
         this.objects.exchange(object, cells);
@@ -119,7 +125,9 @@ export class Memory {
         const id = new Id<ObjectMark>(this.objects.count());
         this.objects.append(new Open(rowCount(this.lists)));
         appendRow(this.lists, new Uint32Vector(0xffff_ffff));
-        for (let position: uint32 = 0; position < count; position += 1) {this.push(id, emptyCell);}
+        for (let position: uint32 = 0; position < count; position += 1) {
+            this.push(id, emptyCell);
+        }
         return id;
     }
 
@@ -129,7 +137,9 @@ export class Memory {
         const id = new Id<ObjectMark>(this.objects.count());
         let suffix = new Uint32Vector(0xffff_ffff);
         const count = rowAt(this.lists, list).count();
-        for (let i = left; i < count; i += 1) {suffix.append(rowAt(this.lists, list).at(i));}
+        for (let i = left; i < count; i += 1) {
+            suffix.append(rowAt(this.lists, list).at(i));
+        }
         editRow(this.lists, list).truncate(left);
         this.objects.append(new Open(rowCount(this.lists)));
         appendRow(this.lists, move(suffix));
@@ -143,7 +153,9 @@ export class Memory {
 
     private listOf(object: ObjectId): uint32 {
         const row = this.objects.at(object);
-        if (!is<Open>(row)) {throw new Error("Expected a list");}
+        if (!is<Open>(row)) {
+            throw new Error("Expected a list");
+        }
         return row.list;
     }
 
@@ -191,7 +203,9 @@ export class Memory {
 
     count(object: ObjectId): uint32 {
         const row = this.objects.at(object);
-        if (is<Open>(row)) {return rowAt(this.lists, row.list).count();}
+        if (is<Open>(row)) {
+            return rowAt(this.lists, row.list).count();
+        }
         return is<Cells>(row) ? row.count : row.length;
     }
 
@@ -204,21 +218,33 @@ export class Memory {
     private find(object: ObjectId, position: uint32): uint32 | null {
         const row = this.objects.at(object);
         if (is<Filled>(row)) {
-            if (position >= row.length) {throw new Error("No such element");}
+            if (position >= row.length) {
+                throw new Error("No such element");
+            }
             return this.written.lookup(object.position, position);
         }
-        if (is<Open>(row)) {return rowAt(this.lists, row.list).at(position);}
-        if (position >= row.count) {throw new Error("No such cell");}
+        if (is<Open>(row)) {
+            return rowAt(this.lists, row.list).at(position);
+        }
+        if (position >= row.count) {
+            throw new Error("No such cell");
+        }
         return row.first + position;
     }
 
-    has(object: ObjectId, position: uint32): boolean { return this.find(object, position) !== null; }
+    has(object: ObjectId, position: uint32): boolean {
+        return this.find(object, position) !== null;
+    }
 
     read(object: ObjectId, position: uint32): Cell {
         const cell = this.find(object, position);
-        if (cell !== null) {return rowAt(this.cells, cell);}
+        if (cell !== null) {
+            return rowAt(this.cells, cell);
+        }
         const zero = this.zero(object);
-        if (zero === null) {throw new Error("A cell without a value");}
+        if (zero === null) {
+            throw new Error("A cell without a value");
+        }
         return zero;
     }
 
@@ -229,7 +255,9 @@ export class Memory {
             return;
         }
         const row = this.objects.at(object);
-        if (!is<Filled>(row)) {throw new Error("A cell without a place");}
+        if (!is<Filled>(row)) {
+            throw new Error("A cell without a place");
+        }
         const place = rowCount(this.cells);
         const list = row.elements;
         this.written.insert(object.position, position, place);
@@ -244,7 +272,9 @@ export class Memory {
         const row = this.objects.at(object);
         if (!is<Filled>(row)) {
             const count = this.count(object);
-            for (let position: uint32 = 0; position < count; position += 1) {result.append(position);}
+            for (let position: uint32 = 0; position < count; position += 1) {
+                result.append(position);
+            }
             return move(result);
         }
         let next = this.last.at(row.elements);
@@ -265,6 +295,8 @@ function ascending(positions: Uint32Vector): Uint32Vector {
         return first < second ? -1 : 1;
     });
     let result = new Uint32Vector(0xffff_ffff);
-    for (let index: uint32 = 0; index < order.count(); index += 1) {result.append(positions.at(order.at(index)));}
+    for (let index: uint32 = 0; index < order.count(); index += 1) {
+        result.append(positions.at(order.at(index)));
+    }
     return move(result);
 }

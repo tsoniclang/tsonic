@@ -17,7 +17,9 @@ export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, envir
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
-    if (row.consumesEnvironment) {lines.add("        if (v0.entered) { pending.Pop(); return; }");}
+    if (row.consumesEnvironment) {
+        lines.add("        if (v0.entered) { pending.Pop(); return; }");
+    }
     const element = row.element;
     const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `S${element ?? 0}`;
     if (element !== null) {
@@ -25,7 +27,9 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         lines.add("        else { v0.End(); pending.Pop(); }");
         return;
     }
-    if (row.collecting) {lines.add("        ref var releaseError = ref pending.Error;");}
+    if (row.collecting) {
+        lines.add("        ref var releaseError = ref pending.Error;");
+    }
     lines.add("        switch (pending.Advance())");
     lines.add("        {");
     control(symbols, lines, row, "                ", true);
@@ -45,10 +49,14 @@ export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): vo
     }
     lines.add(`        public static void End(ref ${type} v0)`);
     lines.add("        {");
-    if (row.collecting) {lines.add("            global::Tsonic.Runtime.Fault? releaseError = null;");}
+    if (row.collecting) {
+        lines.add("            global::Tsonic.Runtime.Fault? releaseError = null;");
+    }
     control(symbols, lines, row, "            ", false);
     lines.add("            v0 = default;");
-    if (row.collecting) {lines.add("            if (releaseError != null) throw releaseError;");}
+    if (row.collecting) {
+        lines.add("            if (releaseError != null) throw releaseError;");
+    }
     lines.add("        }");
     lines.add("    }");
 }

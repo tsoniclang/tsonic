@@ -8,7 +8,9 @@ import { store } from "../../support/build.mjs";
 let client;
 before(async () => {
     client = await compileClient("test/output/layout/copies.ts", {
-        contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
+        contracts: target.contracts,
+        roots: ["src/index.ts"],
+        hostRoots: ["src/index.ts"],
     });
 });
 
@@ -24,16 +26,26 @@ async function program(text) {
 test("an internal request for an impossible copy retains the function, type, place and cause", async () => {
     const source = holder + "export function twice(it:mut<Holder>):void {it.items[0]=1;}";
     const error = client.requestCopy(await program(source));
-    assert.deepEqual({ ...error, cause: error.cause.message }, {
-        name: "twice", subject: "Holder", source: "main.ts", start: source.indexOf("export function"), cause: "The type has no copy",
-    });
+    assert.deepEqual(
+        { ...error, cause: error.cause.message },
+        {
+            name: "twice",
+            subject: "Holder",
+            source: "main.ts",
+            start: source.indexOf("export function"),
+            cause: "The type has no copy",
+        },
+    );
 });
 
 test("a union copy stops with an internal error on the excluded arm and copies the mutable arm", async () => {
-    const request = await program(holder + `
+    const request = await program(
+        holder +
+            `
         class Point implements Clone { x:int32; constructor(){this.x=1;} }
         type Either = int32 | Holder | Point;
-        export function change(it:Either, h:mut<Holder>, p:mut<Point>):void { h.items[0]=1; p.x=1; }`);
+        export function change(it:Either, h:mut<Holder>, p:mut<Point>):void { h.items[0]=1; p.x=1; }`,
+    );
     const text = client.requestCopy(request);
     assert.equal(typeof text, "string", JSON.stringify(text));
     const at = await store({ files: [{ path: "module.mjs", text }], runtime: ["fault.mjs"] });

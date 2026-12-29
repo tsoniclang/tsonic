@@ -1,8 +1,19 @@
 import type { uint32 } from "tsonic/core";
 import { move } from "tsonic/core";
 import { Charge } from "../../src/diagnostics/charge.js";
-import { Reference, type Detail, DiagnosticCode, Difference, ExpectedName, FaultReport, Decorator, Missing, Term, Unsupported,
-    Wanted } from "../../src/diagnostics/detail.js";
+import {
+    Reference,
+    type Detail,
+    DiagnosticCode,
+    Difference,
+    ExpectedName,
+    FaultReport,
+    Decorator,
+    Missing,
+    Term,
+    Unsupported,
+    Wanted,
+} from "../../src/diagnostics/detail.js";
 import { issueSYN01, issueSYN02 } from "../../src/diagnostics/codes.js";
 import { Counter } from "../../src/diagnostics/counter.js";
 import { budgetEvaluationSteps, budgetWork } from "../../src/diagnostics/dimensions.js";
@@ -10,7 +21,15 @@ import { Reports } from "../../src/diagnostics/reports.js";
 import { Withheld } from "../../src/diagnostics/withheld.js";
 import { MadePlaces, MadeTexts } from "../../src/diagnostics/made.js";
 import { LimitIssue, Usage } from "../../src/diagnostics/refusal.js";
-import { actualSource, actualValue, expectedSource, expectedValue, productionName, suppliedReason, writtenName } from "../../src/diagnostics/detail.js";
+import {
+    actualSource,
+    actualValue,
+    expectedSource,
+    expectedValue,
+    productionName,
+    suppliedReason,
+    writtenName,
+} from "../../src/diagnostics/detail.js";
 import { requestWidth } from "../../src/platform/input.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { Check } from "../../src/public/check.js";
@@ -19,11 +38,16 @@ import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from ".
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
 
-function span(module: string, start: uint32): Span { return new Span(new ModuleKey("app", module, 0), start, start + 1); }
+function span(module: string, start: uint32): Span {
+    return new Span(new ModuleKey("app", module, 0), start, start + 1);
+}
 
 function trialReports(ceiling: uint32): Reports {
-    const limits = new ProjectLimits(new SourceLimits(10, 100, 100, ceiling), new AnalysisLimits(128, 100, 100),
-        new EvaluationLimits(100, 100, 100));
+    const limits = new ProjectLimits(
+        new SourceLimits(10, 100, 100, ceiling),
+        new AnalysisLimits(128, 100, 100),
+        new EvaluationLimits(100, 100, 100),
+    );
     return new Reports(limits, new Counter(budgetWork, 100));
 }
 
@@ -33,8 +57,13 @@ export function nestedTrial(ceiling: uint32): boolean {
     reports.lexical(issueSYN01, span("outer", 0));
     const inner = reports.beginTrial();
     reports.lexical(issueSYN02, span("inner", 1));
-    return !reports.discardTrial(inner) && !reports.discardTrial(outer)
-        && !reports.hasErrors() && !reports.stopped() && reports.errorCount() === 0;
+    return (
+        !reports.discardTrial(inner) &&
+        !reports.discardTrial(outer) &&
+        !reports.hasErrors() &&
+        !reports.stopped() &&
+        reports.errorCount() === 0
+    );
 }
 
 export function withdrawn(ceiling: uint32): string {
@@ -88,13 +117,33 @@ export class Facts {
 
 const code = new DiagnosticCode("CODE", 1);
 
-export function plain(): Facts { return new Facts(code); }
-export function reference(): Facts { return new Facts(new Reference(code, "name")); }
-export function expectedName(): Facts { return new Facts(new ExpectedName(code, "wanted", "name")); }
-export function wanted(): Facts { return new Facts(new Wanted(code, 3)); }
-export function difference(): Facts { return new Facts(new Difference(code, 1, "found")); }
-export function fault(): Facts { return new Facts(new FaultReport(code, "ZeroDivisor", "Division by zero")); }
-export function decorator(): Facts { return new Facts(new Decorator(code, "mark")); }
-export function unsupported(): Facts { return new Facts(new Unsupported(code, "Statement", new Term("Word", "enum"), "Use a union")); }
-export function types(): Facts { return new Facts(new Difference(code, new Term("List", "int32[]"), new Term("Nominal", "Metres"))); }
-export function missing(): Facts { return new Facts(new Missing(code, "add", new Term("Array", "string[1]"), null)); }
+export function plain(): Facts {
+    return new Facts(code);
+}
+export function reference(): Facts {
+    return new Facts(new Reference(code, "name"));
+}
+export function expectedName(): Facts {
+    return new Facts(new ExpectedName(code, "wanted", "name"));
+}
+export function wanted(): Facts {
+    return new Facts(new Wanted(code, 3));
+}
+export function difference(): Facts {
+    return new Facts(new Difference(code, 1, "found"));
+}
+export function fault(): Facts {
+    return new Facts(new FaultReport(code, "ZeroDivisor", "Division by zero"));
+}
+export function decorator(): Facts {
+    return new Facts(new Decorator(code, "mark"));
+}
+export function unsupported(): Facts {
+    return new Facts(new Unsupported(code, "Statement", new Term("Word", "enum"), "Use a union"));
+}
+export function types(): Facts {
+    return new Facts(new Difference(code, new Term("List", "int32[]"), new Term("Nominal", "Metres")));
+}
+export function missing(): Facts {
+    return new Facts(new Missing(code, "add", new Term("Array", "string[1]"), null));
+}

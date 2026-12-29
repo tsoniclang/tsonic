@@ -20,12 +20,17 @@ if (process.argv.includes("--publish")) {
     const { files } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
     assert(Array.isArray(files) && files.length > 0, "Explicit package contents required");
     const published = files.map(file => {
-        assert(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:\/[a-zA-Z0-9_.-]+)*$/.test(file)
-            && !file.split("/").some(part => part === "." || part === ".."), "Expected an exact package path");
+        assert(
+            /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:\/[a-zA-Z0-9_.-]+)*$/.test(file) &&
+                !file.split("/").some(part => part === "." || part === ".."),
+            "Expected an exact package path",
+        );
         return join(prefix, file);
     });
     for (const [path] of remaining) {
-        assert(!published.some(file => path === file || path.startsWith(file + "/")),
-            "Unapproved native file in package " + path);
+        assert(
+            !published.some(file => path === file || path.startsWith(file + "/")),
+            "Unapproved native file in package " + path,
+        );
     }
 }

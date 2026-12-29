@@ -1,8 +1,6 @@
 import { at8, offset16 } from "common:text";
 import { TextEncoder as CommonEncoder } from "common:text/codecs";
-import {
-    nativeCreateTextDecoder, nativeDecode, nativeDecodeInput, type NativeTextDecoder
-} from "./text/codec.js";
+import { nativeCreateTextDecoder, nativeDecode, nativeDecodeInput, type NativeTextDecoder } from "./text/codec.js";
 
 export class TextEncoder {
     readonly encoding: string;
@@ -14,7 +12,9 @@ export class TextEncoder {
     encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult {
         const counts = new CommonEncoder().encodeInto(text, destination);
         const end = text.at8(counts.written);
-        if (end === null) {throw new Error("Encoder split a character");}
+        if (end === null) {
+            throw new Error("Encoder split a character");
+        }
         return new TextEncodeIntoResult(text.offset16(end), counts.written);
     }
 }

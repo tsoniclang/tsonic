@@ -20,7 +20,9 @@ export class Releasing {
         this.active = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (program.types.open(type)) {continue;}
+            if (program.types.open(type)) {
+                continue;
+            }
             if (own.at(i) !== 0 || this.ends.visible(type)) {
                 this.active.replace(i, 1);
             }
@@ -28,10 +30,18 @@ export class Releasing {
         this.ends.spread(this.contents, this.active);
     }
 
-    has(type: TypeId): boolean { return this.active.at(type.position) !== 0; }
+    has(type: TypeId): boolean {
+        return this.active.at(type.position) !== 0;
+    }
 
     // A particular supplier or close can have a more precise action answer.
-    throws(type: TypeId): boolean { return this.ends.throws(type); }
-    hookThrows(type: TypeId): boolean { return this.contents.hookThrows(type); }
-    group(type: TypeId): uint32 | null { return this.contents.group(type); }
+    throws(type: TypeId): boolean {
+        return this.ends.throws(type);
+    }
+    hookThrows(type: TypeId): boolean {
+        return this.contents.hookThrows(type);
+    }
+    group(type: TypeId): uint32 | null {
+        return this.contents.group(type);
+    }
 }

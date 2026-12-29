@@ -5,12 +5,16 @@ import type { Notice } from "common:events/types";
 export { Owner, Ticket } from "common:events/registry";
 export { eventOwner } from "common:events/program";
 
-export function privateKey(): int64 { return eventOwner().privateKey(); }
+export function privateKey(): int64 {
+    return eventOwner().privateKey();
+}
 
 export function removal(registration: owned<Ticket>): () => void {
     return move((): void => {
         const number = registration.detach();
-        if (number !== null) {releaseSignal(number);}
+        if (number !== null) {
+            releaseSignal(number);
+        }
     });
 }
 

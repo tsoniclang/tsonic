@@ -5,7 +5,16 @@ import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type {
+    ClosureId,
+    ClosureKey,
+    DeliveryId,
+    DeliveryKey,
+    ExternalId,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+} from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -16,29 +25,67 @@ import { plainType } from "../../layout/shape.js";
 import { ArchiveLink, type Edge, RuntimeLink } from "../../selection/links.js";
 import { memberName, releaseName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
-import { runtimeFailure, runtimeKnown, runtimeKnownview, runtimeNoobject, runtimeTakeobject, runtimeUnreached } from "../../runtime/catalog.js";
+import {
+    runtimeFailure,
+    runtimeKnown,
+    runtimeKnownview,
+    runtimeNoobject,
+    runtimeTakeobject,
+    runtimeUnreached,
+} from "../../runtime/catalog.js";
 import type { Callable } from "../../selection/callables.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
-import { copyBits, copyNever, copySilent, Method, StructField, StructEnd, StructForm, StructItem } from "../../tree/item.js";
+import {
+    copyBits,
+    copyNever,
+    copySilent,
+    Method,
+    StructField,
+    StructEnd,
+    StructForm,
+    StructItem,
+} from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { applied, applied2 } from "../adapters/apply.js";
 import { ending, structForm } from "../releases/ending.js";
-import { callbackAction, callbackReceiver, type CallbackTable, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
+import {
+    callbackAction,
+    callbackReceiver,
+    type CallbackTable,
+    nativeCode,
+    nativeEnd,
+    nativeReceiver,
+    nativeRecord,
+} from "./callbacks.js";
 import { endObject, environmentType, objectName } from "./environment.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member, reference, take, text, truth,
-    typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    invoke2,
+    invoke3,
+    load,
+    member,
+    reference,
+    take,
+    text,
+    truth,
+    typeValue,
+} from "../frame/expression.js";
 import { stopBackground } from "../adapters/background.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { receiverFields, readSubject } from "./receiver.js";
 import { changesLoans, inputForm, loopParameter, pointerTo, resultType, valueType } from "./typing.js";
-
 
 export const codeName = "code";
 // Beside the first element of a slice.
@@ -53,9 +100,13 @@ export function requirement(link: Link, type: TypeId, position: uint32): CallSig
 class GivenResult implements ImplicitlyCopyable {
     private readonly number: uint32;
 
-    constructor(number: uint32) { this.number = number; }
+    constructor(number: uint32) {
+        this.number = number;
+    }
 
-    same(other: GivenResult): boolean { return this.number === other.number; }
+    same(other: GivenResult): boolean {
+        return this.number === other.number;
+    }
 }
 
 const givesValue = new GivenResult(0);
@@ -81,7 +132,9 @@ class Dispatch {
         this.statements = new IdList<Statement>();
     }
 
-    takesLoop(this: mut<Dispatch>): void { this.loop = loopParameter(this.link, this.parameters); }
+    takesLoop(this: mut<Dispatch>): void {
+        this.loop = loopParameter(this.link, this.parameters);
+    }
 
     takes(this: mut<Dispatch>, type: TypeId, content: PassingMode): void {
         const binding = this.link.tree.bindings.add(new Binding(null));
@@ -108,7 +161,9 @@ class Dispatch {
     // if self.code == 2: …
     branch(this: mut<Dispatch>, number: uint32, tested: boolean, inside: IdList<Statement>): void {
         if (!tested) {
-            for (let position: uint32 = 0; position < inside.count(); position += 1) {this.statements.append(inside.at(position));}
+            for (let position: uint32 = 0; position < inside.count(); position += 1) {
+                this.statements.append(inside.at(position));
+            }
             return;
         }
         const code = this.part(codeName);
@@ -122,14 +177,18 @@ class Dispatch {
     calls(this: mut<Dispatch>, row: Callable, last: boolean, value: ExpressionId, gives: GivenResult): void {
         const target = row.target;
         let inside = new IdList<Statement>();
-        inside.append(this.link.tree.addStatement(gives.same(givesValue) ? new Return(value) : new Evaluate(value, true)));
+        inside.append(
+            this.link.tree.addStatement(gives.same(givesValue) ? new Return(value) : new Evaluate(value, true)),
+        );
         if (is<Id<ExternalKey>>(target) && this.link.names.functions.translates(target)) {
             const place = foreignPlace(this.link, target);
             const statement = caught(this.link, move(inside), place);
             inside = new IdList<Statement>();
             inside.append(this.link.tree.addStatement(statement));
         }
-        if (gives.same(givesNothing) && !last) {inside.append(this.link.tree.addStatement(new Return(null)));}
+        if (gives.same(givesNothing) && !last) {
+            inside.append(this.link.tree.addStatement(new Return(null)));
+        }
         this.branch(row.number, !last, inside);
     }
 
@@ -140,7 +199,9 @@ class Dispatch {
         const background = this.link.names.functions.background;
         if (background !== null && type.same(background)) {
             const owner = this.loop;
-            if (owner === null) {throw new Error("A background stop needs its owner loop");}
+            if (owner === null) {
+                throw new Error("A background stop needs its owner loop");
+            }
             const ticket = this.part(answerKey);
             let stop = new IdList<Statement>();
             stopBackground(this.link, owner, ticket, stop);
@@ -149,7 +210,9 @@ class Dispatch {
         }
         if (delivery(this.link, type)) {
             const owner = this.loop;
-            if (owner === null) {throw new Error("A delivery needs the owning loop");}
+            if (owner === null) {
+                throw new Error("A delivery needs the owning loop");
+            }
             const answer = this.part(answerKey);
             let values = new IdList<Expression>();
             this.passes(values, 1);
@@ -161,17 +224,25 @@ class Dispatch {
             return;
         }
         const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
-        if (entry === null || plan === null) {return;}
-        if (!type.same(plan.resumeType) && !type.same(plan.endType)) {return;}
+        if (entry === null || plan === null) {
+            return;
+        }
+        if (!type.same(plan.resumeType) && !type.same(plan.endType)) {
+            return;
+        }
         const number = driverNumber(this.link, type);
         const loop = this.loop;
-        if (loop === null) {throw new Error("The executor callback requires its owning loop");}
+        if (loop === null) {
+            throw new Error("The executor callback requires its owning loop");
+        }
         let body = new IdList<Statement>();
         const end = type.same(plan.endType);
         if (entry.synchronous && !end) {
             const binding = this.link.instance(entry.main);
             const callee = reference(this.link.tree, binding);
-            const call = this.link.layout.looped(entry.main.position) ? invoke1(this.link.tree, callee, loop) : invoke0(this.link.tree, callee);
+            const call = this.link.layout.looped(entry.main.position)
+                ? invoke1(this.link.tree, callee, loop)
+                : invoke0(this.link.tree, callee);
             body.append(this.link.tree.addStatement(new Evaluate(call, true)));
             const yes = truth(this.link.tree, true);
             body.append(this.link.tree.addStatement(new Return(yes)));
@@ -179,13 +250,22 @@ class Dispatch {
             const binding = this.link.entryResume(entry.main, entry.resume);
             const callee = reference(this.link.tree, binding);
             const closing = truth(this.link.tree, end);
-            const step = entry.waiting ? invoke2(this.link.tree, callee, loop, closing) : invoke1(this.link.tree, callee, loop);
-            if (end) {body.append(this.link.tree.addStatement(new Evaluate(step, false)));}
-            else {body.append(this.link.tree.addStatement(new Return(step)));}
+            const step = entry.waiting
+                ? invoke2(this.link.tree, callee, loop, closing)
+                : invoke1(this.link.tree, callee, loop);
+            if (end) {
+                body.append(this.link.tree.addStatement(new Evaluate(step, false)));
+            } else {
+                body.append(this.link.tree.addStatement(new Return(step)));
+            }
         }
-        if (end) {body.append(this.link.tree.addStatement(new Return(null)));}
+        if (end) {
+            body.append(this.link.tree.addStatement(new Return(null)));
+        }
         this.branch(number, true, body);
-        if (!this.link.names.functions.mixed) {return;}
+        if (!this.link.names.functions.mixed) {
+            return;
+        }
         const key = this.part(answerKey);
         const name = this.link.common("drive_background");
         const callee = reference(this.link.tree, name);
@@ -193,12 +273,16 @@ class Dispatch {
         const call = invoke3(this.link.tree, callee, loop, key, closing);
         this.coroutine(number + 2, call, end);
         for (let i: uint32 = 0; i < this.link.names.frames.count(); i += 1) {
-            if (!driven(this.link, i)) {continue;}
+            if (!driven(this.link, i)) {
+                continue;
+            }
             const step = pollCall(this.link, loop, i, key, end, false);
             this.coroutine(number + 3 + i, step, end);
         }
         for (let i: uint32 = 0; i < this.link.names.functions.workers.count(); i += 1) {
-            if (!firstWorker(this.link, i)) {continue;}
+            if (!firstWorker(this.link, i)) {
+                continue;
+            }
             const result = this.link.names.functions.workers.at(i);
             const worker = this.link.common(workerName(result));
             const target = reference(this.link.tree, worker);
@@ -209,12 +293,16 @@ class Dispatch {
     }
 
     coroutine(this: mut<Dispatch>, number: uint32, step: ExpressionId, end: boolean): void {
-        if (number === nativeCode) {throw new Error("No supplier number remains for a coroutine");}
+        if (number === nativeCode) {
+            throw new Error("No supplier number remains for a coroutine");
+        }
         let body = new IdList<Statement>();
         if (end) {
             body.append(this.link.tree.addStatement(new Evaluate(step, false)));
             body.append(this.link.tree.addStatement(new Return(null)));
-        } else {body.append(this.link.tree.addStatement(new Return(step)));}
+        } else {
+            body.append(this.link.tree.addStatement(new Return(step)));
+        }
         this.branch(number, true, body);
     }
 
@@ -225,7 +313,9 @@ class Dispatch {
         let inputs = new IdList<Expression>();
         inputs.append(member(this.link.tree, record, "context"));
         const loop = this.loop;
-        if (loop !== null) {inputs.append(loop);}
+        if (loop !== null) {
+            inputs.append(loop);
+        }
         const count = this.names.count();
         this.passes(inputs, count);
         const entry = member(this.link.tree, record, name);
@@ -243,7 +333,9 @@ class Dispatch {
 
     action(this: mut<Dispatch>, field: StructField): ExpressionId {
         const loop = this.loop;
-        if (loop === null) {throw new Error("Expected the loop of a native callback");}
+        if (loop === null) {
+            throw new Error("Expected the loop of a native callback");
+        }
         return callbackAction(this.link, loop, field, this.statements);
     }
 
@@ -265,21 +357,31 @@ class Dispatch {
 // Where a call through a value is said to be: the name of the function, because the value does not know who calls it.
 function foreignPlace(link: mut<Link>, id: ExternalId): ExpressionId {
     const row = link.names.functions.binding(id);
-    if (is<RuntimeLink>(row)) {return text(link.tree, row.role);}
-    if (is<ArchiveLink>(row)) {return text(link.tree, row.symbol);}
+    if (is<RuntimeLink>(row)) {
+        return text(link.tree, row.role);
+    }
+    if (is<ArchiveLink>(row)) {
+        return text(link.tree, row.symbol);
+    }
     return text(link.tree, concat(concat(row.module, "."), row.name));
 }
 
 function giveLoop(dispatch: Dispatch, inputs: mut<IdList<Expression>>, looped: boolean): void {
-    if (!looped) {return;}
+    if (!looped) {
+        return;
+    }
     const loop = dispatch.loop;
-    if (loop === null) {throw new Error("A function that needs the loop behind a type without it");}
+    if (loop === null) {
+        throw new Error("A function that needs the loop behind a type without it");
+    }
     inputs.append(loop);
 }
 
 // Null for a function that gives nothing.
 function givenType(link: mut<Link>, type: TypeId, owned: boolean, change: boolean): Id<Type> | null {
-    if (link.program.types.kind(type).same(kindNever)) {return link.plain(intrinsicNever);}
+    if (link.program.types.kind(type).same(kindNever)) {
+        return link.plain(intrinsicNever);
+    }
     return resultType(link, type, owned, change);
 }
 
@@ -300,7 +402,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
     const incoming = link.layout.outside.gives(type);
     const rows = link.names.callables.called(link.program, type, link.names.variants);
     let dispatch = new Dispatch(link);
-    if (dispatch.link.layout.valueLooped(type)) {dispatch.takesLoop();}
+    if (dispatch.link.layout.valueLooped(type)) {
+        dispatch.takesLoop();
+    }
     for (let position: uint32 = 0; position < inputs; position += 1) {
         const input = dispatch.link.program.types.parameterType(type, position);
         const access = dispatch.link.program.types.parameterAccess(type, position);
@@ -336,7 +440,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
             dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
             continue;
         }
-        if (callee === null) {throw new Error("Expected a function");}
+        if (callee === null) {
+            throw new Error("Expected a function");
+        }
         const name = reference(dispatch.link.tree, callee);
         const value = invoke(dispatch.link.tree, name, inputs);
         dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
@@ -344,8 +450,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
     if (incoming) {
         dispatch.driver(type);
         dispatch.incoming(type, "call", false, gives);
+    } else if (rowCount(rows) === 0) {
+        dispatch.nothing();
     }
-    else if (rowCount(rows) === 0) {dispatch.nothing();}
     return dispatch.finish("call", conventionRead, result, true);
 }
 
@@ -360,7 +467,9 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
     }
     const form = valueType(dispatch.link, concrete);
     const place = applied(dispatch.link, owned ? runtimeTakeobject : runtimeKnown, form, object);
-    if (owned) {return place;}
+    if (owned) {
+        return place;
+    }
     const value = load(dispatch.link.tree, place, true);
     return dispatch.link.layout.loans.cell(concrete) ? holding(dispatch.link, value, heldRead) : value;
 }
@@ -372,7 +481,9 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
     const incoming = link.layout.outside.gives(type);
     const rows = link.names.callables.of(type);
     let dispatch = new Dispatch(link);
-    if (dispatch.link.layout.requirementLooped(dispatch.link.program, type, position)) {dispatch.takesLoop();}
+    if (dispatch.link.layout.requirementLooped(dispatch.link.program, type, position)) {
+        dispatch.takesLoop();
+    }
     for (let input: uint32 = 1; input < signature.inputs.count; input += 1) {
         const row = dispatch.link.program.input(dispatch.link.program.at(signature.inputs, input));
         const form = row.type;
@@ -382,7 +493,9 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
     for (let index: uint32 = 0; index < rowCount(rows); index += 1) {
         const row = rowAt(rows, index);
         const target = row.target;
-        if (!is<Id<DeliveryKey>>(target)) {throw new Error("Expected a class behind an interface");}
+        if (!is<Id<DeliveryKey>>(target)) {
+            throw new Error("Expected a class behind an interface");
+        }
         const delivery = dispatch.link.program.delivery(target);
         const id = dispatch.link.program.at(delivery.functions, position);
         const own = dispatch.link.program.instance(id).signature;
@@ -392,7 +505,9 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const taken = first.content.owned();
         const concrete = delivery.concrete;
         const count = dispatch.link.names.callables.receivers(type);
-        inputs.append(count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete));
+        inputs.append(
+            count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete),
+        );
         dispatch.passes(inputs, own.inputs.count - 1);
         const callee = dispatch.link.instance(id);
         const name = reference(dispatch.link.tree, callee);
@@ -410,12 +525,16 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
 // The end of an environment or of an object in its block, or null if there is no block.
 function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | DeliveryId | ExternalId): Statement | null {
     if (is<Id<ClosureKey>>(target)) {
-        if (!dispatch.link.layout.environments.block(target)) {return null;}
+        if (!dispatch.link.layout.environments.block(target)) {
+            return null;
+        }
         const object = dispatch.part(objectName);
         const loop = dispatch.loop;
         return endObject(dispatch.link, target, object, loop, false);
     }
-    if (!is<Id<DeliveryKey>>(target) || !dispatch.link.names.callables.owns(target)) {return null;}
+    if (!is<Id<DeliveryKey>>(target) || !dispatch.link.names.callables.owns(target)) {
+        return null;
+    }
     const concrete = dispatch.link.program.delivery(target).concrete;
     const value = received(dispatch, concrete, true);
     return ending(dispatch.link, concrete, value, dispatch.loop);
@@ -426,11 +545,15 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     const throws = link.layout.releasing.throws(type);
     const rows = link.names.callables.of(type);
     let dispatch = new Dispatch(link);
-    if (dispatch.link.layout.releaseLooped(type)) {dispatch.takesLoop();}
+    if (dispatch.link.layout.releaseLooped(type)) {
+        dispatch.takesLoop();
+    }
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const row = rowAt(rows, position);
         const statement = endOf(dispatch, row.target);
-        if (statement === null) {continue;}
+        if (statement === null) {
+            continue;
+        }
         let inside = new IdList<Statement>();
         inside.append(dispatch.link.tree.addStatement(statement));
         dispatch.branch(row.number, true, inside);
@@ -479,14 +602,21 @@ function callbackEnd(link: mut<Link>, type: TypeId, field: StructField | null): 
         const value = member(link.tree, self, "f");
         let given = new IdList<Expression>();
         given.append(callbackReceiver(link, type, value));
-        if (link.layout.releaseLooped(type)) {given.append(loop);}
+        if (link.layout.releaseLooped(type)) {
+            given.append(loop);
+        }
         const call = invoke(link.tree, callee, given);
         statements.append(link.tree.addStatement(new Evaluate(call, true)));
     }
     const body = link.tree.block(statements);
     const parameters = link.tree.parameters.run(inputs);
     const failure = link.runtimeType(runtimeFailure);
-    return new Method("end", conventionEnd, null, new Routine(parameters, new Outcome(null, failure), body, false, null));
+    return new Method(
+        "end",
+        conventionEnd,
+        null,
+        new Routine(parameters, new Outcome(null, failure), body, false, null),
+    );
 }
 
 // Only the argument of a native call carries the trait and the obligation to end it.
@@ -511,12 +641,21 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge, action: StructFiel
 }
 
 // §35.1. A closed set of empty alternatives only needs its number.
-function dispatchFields(link: mut<Link>, type: TypeId, fields: mut<IdList<StructField>>, receivers: uint32, callable: boolean): void {
-    if (receivers !== 0) {receiverFields(link, type, fields, codeName);}
-    else {
+function dispatchFields(
+    link: mut<Link>,
+    type: TypeId,
+    fields: mut<IdList<StructField>>,
+    receivers: uint32,
+    callable: boolean,
+): void {
+    if (receivers !== 0) {
+        receiverFields(link, type, fields, codeName);
+    } else {
         const code = link.plain(intrinsicUInt32);
         fields.append(link.tree.fields.add(new StructField(codeName, code)));
-        if (callable && !link.layout.functionObject(type)) {return;}
+        if (callable && !link.layout.functionObject(type)) {
+            return;
+        }
         link.inside = true;
         const nothing = link.plain(intrinsicNoneType);
         const pointer = pointerTo(link, nothing, false);
@@ -526,7 +665,9 @@ function dispatchFields(link: mut<Link>, type: TypeId, fields: mut<IdList<Struct
             const key = link.plain(intrinsicUInt64);
             fields.append(link.tree.fields.add(new StructField(answerKey, key)));
         }
-        if (link.layout.views.counts(type)) {fields.append(link.tree.fields.add(new StructField(countName, code)));}
+        if (link.layout.views.counts(type)) {
+            fields.append(link.tree.fields.add(new StructField(countName, code)));
+        }
     }
 }
 
@@ -553,10 +694,14 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
         const method = releasing(link, type);
         methods.append(link.tree.methods.add(method));
     }
-    if (link.layout.outside.gives(type)) {nativeRecord(link, type, methods);}
+    if (link.layout.outside.gives(type)) {
+        nativeRecord(link, type, methods);
+    }
     // A read view owns no object. Mojo may discard the view itself after a call.
-    const form = receivers === 0 ? structForm(link, type, copyBits)
-        : new StructForm(true, false, receivers > 1 ? copySilent : copyBits, null, null);
+    const form =
+        receivers === 0
+            ? structForm(link, type, copyBits)
+            : new StructForm(true, false, receivers > 1 ? copySilent : copyBits, null, null);
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, all, functions, null));
@@ -565,9 +710,13 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
     let release: StructField | null = null;
     for (let i: uint32 = 0; i < rowCount(link.names.functions.edges); i += 1) {
         const candidate = link.names.functions.edge(i);
-        if (candidate.type !== type.position) {continue;}
+        if (candidate.type !== type.position) {
+            continue;
+        }
         const edge: Edge = candidate;
-        if (action === null) {action = table.add(link, type, methods.at(0));}
+        if (action === null) {
+            action = table.add(link, type, methods.at(0));
+        }
         if (edge.owned && release === null && link.layout.releasing.has(type)) {
             release = table.add(link, type, methods.at(1));
         }
@@ -576,7 +725,13 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
 }
 
 // Function_a1b2c3d4(1, object): the value of a function type or of an interface. If a slice can be behind it, a count follows.
-export function valueOf(link: mut<Link>, type: TypeId, number: uint32, object: ExpressionId, count: ExpressionId | null): ExpressionId {
+export function valueOf(
+    link: mut<Link>,
+    type: TypeId,
+    number: uint32,
+    object: ExpressionId,
+    count: ExpressionId | null,
+): ExpressionId {
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
     const code = integer(link.tree, number);
@@ -584,25 +739,35 @@ export function valueOf(link: mut<Link>, type: TypeId, number: uint32, object: E
         const ordinary = integer(link.tree, 0);
         return invoke3(link.tree, callee, code, object, ordinary);
     }
-    if (!link.layout.views.counts(type)) {return invoke2(link.tree, callee, code, object);}
+    if (!link.layout.views.counts(type)) {
+        return invoke2(link.tree, callee, code, object);
+    }
     const zero = integer(link.tree, 0);
     return invoke3(link.tree, callee, code, object, count ?? zero);
 }
 
 function keyed(link: Link, type: TypeId): boolean {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    return plan !== null && link.names.functions.mixed && (delivery(link, type) || type.same(plan.resumeType) || type.same(plan.endType));
+    return (
+        plan !== null &&
+        link.names.functions.mixed &&
+        (delivery(link, type) || type.same(plan.resumeType) || type.same(plan.endType))
+    );
 }
 
 export function driverNumber(link: Link, type: TypeId): uint32 {
     const number = rowCount(link.names.callables.of(type));
-    if (number === nativeCode) {throw new Error("No local number left for the executor callback");}
+    if (number === nativeCode) {
+        throw new Error("No local number left for the executor callback");
+    }
     return number;
 }
 
 function stopNumber(link: Link, type: TypeId): uint32 {
     const number = driverNumber(link, type) + 1;
-    if (number === nativeCode) {throw new Error("No local number left for a background stop");}
+    if (number === nativeCode) {
+        throw new Error("No local number left for a background stop");
+    }
     return number;
 }
 
@@ -630,14 +795,15 @@ export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): Ex
     return valueOf(link, type, number, nothing, null);
 }
 
-
 export function deliveryFunction(link: mut<Link>, type: TypeId, key: ExpressionId): ExpressionId {
     const number = driverNumber(link, type);
     return callbackWithKey(link, type, number, key);
 }
 
 export function callbackWithKey(link: mut<Link>, type: TypeId, number: uint32, key: ExpressionId): ExpressionId {
-    if (number === nativeCode) {throw new Error("No supplier number remains for a coroutine");}
+    if (number === nativeCode) {
+        throw new Error("No supplier number remains for a coroutine");
+    }
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
     const code = integer(link.tree, number);

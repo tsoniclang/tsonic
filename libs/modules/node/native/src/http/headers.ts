@@ -54,13 +54,11 @@ export function validateHeaderValueText(name: string, value: string): void {
         if ((code.code >= 32 && code.code <= 126) || (code.code >= 128 && code.code <= 255)) {
             continue;
         }
-        throw new Error(
-            "ERR_INVALID_CHAR: Invalid character in header content [\"" + name + "\"]"
-        );
+        throw new Error('ERR_INVALID_CHAR: Invalid character in header content ["' + name + '"]');
     }
 }
 
-export type HeaderSnapshot = { names: string[], values: string[][] };
+export type HeaderSnapshot = { names: string[]; values: string[][] };
 
 export function snapshotOutgoingHeaders(headers: Headers): HeaderSnapshot {
     const names = headers.names();

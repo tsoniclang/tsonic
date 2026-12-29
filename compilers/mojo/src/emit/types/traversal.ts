@@ -6,14 +6,28 @@ import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeForget, runtimeTakefrom, runtimeFailure, runtimeFrameRef, runtimeTakeinputs } from "../../runtime/catalog.js";
+import {
+    runtimeForget,
+    runtimeTakefrom,
+    runtimeFailure,
+    runtimeFrameRef,
+    runtimeTakeinputs,
+} from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import type { Block } from "../../tree/block.js";
 import { Evaluate, Variable } from "../../tree/statement.js";
 import { Routine } from "../../tree/routine.js";
-import { conventionChange, conventionOwn, conventionRead, MethodType, Outcome, Parameter, type Type } from "../../tree/type.js";
+import {
+    conventionChange,
+    conventionOwn,
+    conventionRead,
+    MethodType,
+    Outcome,
+    Parameter,
+    type Type,
+} from "../../tree/type.js";
 import { innerType } from "../control/suspend.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import type { Expression } from "../../tree/expression.js";
@@ -27,7 +41,9 @@ import { planBody } from "../slots/plan.js";
 import { captureCount, environmentPointer, settleCaptures } from "./environment.js";
 import { contentType, inputsType, loopInput, loopParameter, valueType } from "./typing.js";
 
-export function inputField(position: uint32): string { return concat("input_", decimal(position)); }
+export function inputField(position: uint32): string {
+    return concat("input_", decimal(position));
+}
 
 // Take the address once. Unpack only after a consumer has taken ownership.
 // The caller's cell is empty before the first callback or producer effect.
@@ -108,7 +124,13 @@ export class Consumer {
 
 // The caller transfers the unopened inputs once. In this form a Yield
 // is a callback, not a suspension. Ordinary scopes, flags and exits apply.
-export function traversal(link: mut<Link>, program: Program, layout: Layout, body: uint32, arrow: ClosureId | null): void {
+export function traversal(
+    link: mut<Link>,
+    program: Program,
+    layout: Layout,
+    body: uint32,
+    arrow: ClosureId | null,
+): void {
     const code: borrow<Verified> = layout.bodies.code(program, body);
     let source = new Source(program, layout, code, body);
     source.running = true;

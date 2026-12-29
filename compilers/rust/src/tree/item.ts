@@ -93,7 +93,9 @@ export class Descent implements ImplicitlyCopyable {
 
 export class NativeDrop implements ImplicitlyCopyable {
     readonly actions: Block;
-    constructor(actions: Block) { this.actions = actions; }
+    constructor(actions: Block) {
+        this.actions = actions;
+    }
 }
 
 export class Cleanup implements ImplicitlyCopyable {
@@ -179,7 +181,13 @@ export class Struct implements ImplicitlyCopyable {
     readonly form: StructForm;
     readonly release: Cleanup | NativeDrop | Descent | null;
 
-    constructor(name: string, fields: Run<Type>, form: StructForm, release: Cleanup | NativeDrop | Descent | null, attributes: Run<Mark> | null) {
+    constructor(
+        name: string,
+        fields: Run<Type>,
+        form: StructForm,
+        release: Cleanup | NativeDrop | Descent | null,
+        attributes: Run<Mark> | null,
+    ) {
         this.packing = null;
         this.send = null;
         this.sync = null;
@@ -255,7 +263,21 @@ export class SliceView implements ImplicitlyCopyable {
     }
 }
 
-export type Item = SliceView | NativeAlias | LoanEnum | StaticValue | Notice | Pattern | Trait | Arrow | Enumeration | Struct | Module | Routine | Start | Export;
+export type Item =
+    | SliceView
+    | NativeAlias
+    | LoanEnum
+    | StaticValue
+    | Notice
+    | Pattern
+    | Trait
+    | Arrow
+    | Enumeration
+    | Struct
+    | Module
+    | Routine
+    | Start
+    | Export;
 
 export class Variant implements ImplicitlyCopyable {
     readonly name: string;

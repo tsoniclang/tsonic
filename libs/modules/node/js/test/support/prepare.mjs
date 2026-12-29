@@ -7,7 +7,9 @@ import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "../../../../..");
 
 export function library(group, target) {
-    if (["json", "memory", "pointers"].includes(group)) {return join(root, "packages", group);}
+    if (["json", "memory", "pointers"].includes(group)) {
+        return join(root, "packages", group);
+    }
     return join(root, "modules", group === "web" ? "js" : "node", target === "js" ? "js" : "native");
 }
 
@@ -19,7 +21,9 @@ function fixture(folder) {
     for (let i = 0; i < 8; i++) {
         const dir = join(folder, "tree", "dir" + i);
         mkdirSync(dir, { recursive: true });
-        for (let j = 0; j < 32; j++) {writeFileSync(join(dir, "f" + j), "");}
+        for (let j = 0; j < 32; j++) {
+            writeFileSync(join(dir, "f" + j), "");
+        }
     }
 }
 
@@ -61,19 +65,36 @@ def main() raises:
 `;
 
 const links = {
-    memory: [], pointers: [],
-    node: [["crypto", 3], ["z", 1], ["curl", 4]],
-    web: [["icui18n", 78]], json: [["json-c", 5]], http: [["event_extra-2.1", 7], ["event_core-2.1", 7]],
+    memory: [],
+    pointers: [],
+    node: [
+        ["crypto", 3],
+        ["z", 1],
+        ["curl", 4],
+    ],
+    web: [["icui18n", 78]],
+    json: [["json-c", 5]],
+    http: [
+        ["event_extra-2.1", 7],
+        ["event_core-2.1", 7],
+    ],
 };
 
 function nativeLinks(group) {
-    if (!links[group].length) {return [];}
+    if (!links[group].length) {
+        return [];
+    }
     const mac = process.platform === "darwin";
-    if (mac) {assert.ok(process.env.CONDA_PREFIX, "Run the Mojo controls in the Pixi environment");}
+    if (mac) {
+        assert.ok(process.env.CONDA_PREFIX, "Run the Mojo controls in the Pixi environment");
+    }
     const folder = mac ? join(process.env.CONDA_PREFIX, "lib") : "/usr/lib/x86_64-linux-gnu";
     const libraries = links[group].map(([name, major]) =>
-        join(folder, mac ? `lib${name}.${major}.dylib` : `lib${name}.so.${major}`));
-    if (mac) {libraries.unshift("-rpath", folder);}
+        join(folder, mac ? `lib${name}.${major}.dylib` : `lib${name}.so.${major}`),
+    );
+    if (mac) {
+        libraries.unshift("-rpath", folder);
+    }
     return libraries.flatMap(value => ["-Xlinker", value]);
 }
 
@@ -82,17 +103,26 @@ function handwritten(folder, group) {
     const text = readFileSync(join(source, group + ".mojo"), "utf8");
     writeFileSync(join(folder, "hand.mojo"), text + (group === "http" ? "" : runner));
     const libraries = nativeLinks(group);
-    execFileSync(process.env.TSONIC_MOJO, ["build", "-O3", "-I", source, ...libraries, "hand.mojo", "-o", "hand"],
-        { cwd: folder, stdio: "inherit" });
+    execFileSync(process.env.TSONIC_MOJO, ["build", "-O3", "-I", source, ...libraries, "hand.mojo", "-o", "hand"], {
+        cwd: folder,
+        stdio: "inherit",
+    });
 }
 
 async function native(folder, packages) {
     const support = dirname(process.env.TSONIC_DRIVER);
     const { environment } = await import(pathToFileURL(join(support, "environment.mjs")));
-    environment(folder, packages.map(tsonic => ({ tsonic, fixture: true })));
+    environment(
+        folder,
+        packages.map(tsonic => ({ tsonic, fixture: true })),
+    );
     const options = { cwd: folder, stdio: "inherit" };
     execFileSync(process.execPath, [process.env.TSONIC_MOJO_COMMAND, "build"], options);
-    execFileSync(process.env.TSONIC_MOJO, ["build", "-O3", "-I", "out/mojo", "out/mojo/start.mojo", "-o", "app"], options);
+    execFileSync(
+        process.env.TSONIC_MOJO,
+        ["build", "-O3", "-I", "out/mojo", "out/mojo/start.mojo", "-o", "app"],
+        options,
+    );
 }
 
 export async function prepare(folder, group, target) {
@@ -100,12 +130,17 @@ export async function prepare(folder, group, target) {
     fixture(folder);
     const names = [...new Set([library("node", target), library(group, target)])];
     const ts = join(library(group, "js"), "test/cost", group + ".ts");
-    if (group !== "http") {writeFileSync(join(folder, "src/main.ts"), client);}
+    if (group !== "http") {
+        writeFileSync(join(folder, "src/main.ts"), client);
+    }
     copyFileSync(ts, join(folder, "src", group === "http" ? "main.ts" : "subject.ts"));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: [target] }));
-    if (group === "pointers") {copyFileSync(join(dirname(ts), "../arena.ts"), join(folder, "src/arena.ts"));}
-    if (target === "js") {javascript(folder, names);}
-    else {
+    if (group === "pointers") {
+        copyFileSync(join(dirname(ts), "../arena.ts"), join(folder, "src/arena.ts"));
+    }
+    if (target === "js") {
+        javascript(folder, names);
+    } else {
         handwritten(folder, group);
         await native(folder, names);
     }

@@ -18,17 +18,32 @@ export const wrong = "x => { const held = new Held<{ n: int32 }>({ n: x }); retu
 export const added = "with-a-text";
 const line = `\nimport { withAText } from "./${added}.ts";\n`;
 
-const rootOf = ({ modules, roots: [[instance, module]] }) => modules.find(row => row.instance === instance && row.module === module);
+const rootOf = ({ modules, roots: [[instance, module]] }) =>
+    modules.find(row => row.instance === instance && row.module === module);
 
 // The project with this module, which its first root imports at its end. A root that is no text stays as it is.
 export function withText(project, text = right) {
     const root = rootOf(project);
-    if (!root || root.text === null) {return project;}
-    const long = root.text + line, own = moduleText(text), logical = posix.join(posix.dirname(root.logical), added + ".ts");
+    if (!root || root.text === null) {
+        return project;
+    }
+    const long = root.text + line,
+        own = moduleText(text),
+        logical = posix.join(posix.dirname(root.logical), added + ".ts");
     const changed = { ...root, text: long, bytes: Buffer.from(long) };
-    const other = { instance: root.instance, module: added, logical, path: posix.join(posix.dirname(root.path), added + ".ts"), form: false, text: own, bytes: Buffer.from(own) };
-    const modules = project.modules.map(row => row === root ? changed : row);
-    if (!modules.some(row => row.instance === "reader" && row.module === "expose.ts")) {modules.push(...readerModules());}
+    const other = {
+        instance: root.instance,
+        module: added,
+        logical,
+        path: posix.join(posix.dirname(root.path), added + ".ts"),
+        form: false,
+        text: own,
+        bytes: Buffer.from(own),
+    };
+    const modules = project.modules.map(row => (row === root ? changed : row));
+    if (!modules.some(row => row.instance === "reader" && row.module === "expose.ts")) {
+        modules.push(...readerModules());
+    }
     modules.push(other);
     const maps = [...project.maps, [root.instance, "added-reader", ["reader", "expose.ts"]]];
     return { ...project, modules, maps };
@@ -37,9 +52,14 @@ export function withText(project, text = right) {
 // What stands at the end of the root, as without the line.
 function placed(project, outcome) {
     const root = rootOf(project);
-    if (!outcome.refused || typeof root?.text !== "string") {return outcome;}
+    if (!outcome.refused || typeof root?.text !== "string") {
+        return outcome;
+    }
     const within = at => Math.min(at, root.text.length);
-    const back = place => isDeepStrictEqual(place.module, [root.instance, root.module]) ? { ...place, start: within(place.start), end: within(place.end) } : place;
+    const back = place =>
+        isDeepStrictEqual(place.module, [root.instance, root.module])
+            ? { ...place, start: within(place.start), end: within(place.end) }
+            : place;
     return { refused: outcome.refused.map(row => ({ ...back(row), related: row.related.map(back) })) };
 }
 
@@ -55,4 +75,5 @@ export const addedTo = compiler => ({
 });
 
 // The module counts in every limit. A project that is not valid, or that the grammar refuses, has no text that is read.
-export const takes = ({ limits, cuts, limited, invalid, refused = [] }) => !limits && !cuts && !limited && !invalid && !refused.some(row => row.code.startsWith("SYN"));
+export const takes = ({ limits, cuts, limited, invalid, refused = [] }) =>
+    !limits && !cuts && !limited && !invalid && !refused.some(row => row.code.startsWith("SYN"));

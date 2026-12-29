@@ -8,7 +8,9 @@ test("each fault retains its category, operation and UTF-16 site, including afte
     const source = shared;
     const names = ["divide", "remainder", "rethrow", "add", "shift", "narrow", "at", "later"];
     const output = compile({ "main.ts": source }, { names });
-    exercise(output, `
+    exercise(
+        output,
+        `
         const source = ${JSON.stringify(source)};
         function fault(e, category, operation, text) {
             assert.ok(e instanceof Error && e.name === 'Error');
@@ -32,5 +34,6 @@ test("each fault retains its category, operation and UTF-16 site, including afte
         assert.throws(() => api.narrow(Infinity), e => fault(e, "ConversionRange", "Convert", "int32(n)"));
         assert.throws(() => api.at(2), e => fault(e, "Bounds", "Index", "a[n]"));
         await assert.rejects(api.later(0), error => { division(error); return true; });
-    `);
+    `,
+    );
 });

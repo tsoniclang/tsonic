@@ -6,7 +6,6 @@ export class Server {
     maxConnections?: number;
     protected constructor();
     listen(port: number, host?: string): this;
-
 }
 export class Socket {
     readonly destroyed: boolean;
@@ -21,5 +20,7 @@ export class Socket {
     setTimeout(milliseconds: number): this;
 }
 
-export interface PathOptions { path: string }
+export interface PathOptions {
+    path: string;
+}
 export function connect(options: PathOptions): Socket;

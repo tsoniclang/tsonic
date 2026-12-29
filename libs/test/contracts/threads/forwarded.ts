@@ -6,7 +6,9 @@ import { once } from "lang:ownership";
 
 type Job = once<() => uint32> & Send;
 
-function run(job: owned<Job>): uint32 { return job(); }
+function run(job: owned<Job>): uint32 {
+    return job();
+}
 
 function capture(job: owned<Job>): Job {
     return () => run(move(job));

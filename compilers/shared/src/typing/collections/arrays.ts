@@ -8,7 +8,18 @@ import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindChar, kindAbsence, kindArray, kindBoolean, kindNever, kindUInt32, kindUnion, kindList, kindSlice, lengthVaries } from "../../types/domains/domains.js";
+import {
+    kindChar,
+    kindAbsence,
+    kindArray,
+    kindBoolean,
+    kindNever,
+    kindUInt32,
+    kindUnion,
+    kindList,
+    kindSlice,
+    lengthVaries,
+} from "../../types/domains/domains.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import { accepts } from "../../types/relations/relations.js";
@@ -26,11 +37,19 @@ import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
 
 // The value as a component of what is made here. Null after a finding.
-export function stored(context: mut<Context>, rows: mut<TypedRows>, input: Destination, given: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+export function stored(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    input: Destination,
+    given: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId | null {
     const grant = Grant.binding(input.storage, input.type);
     const id = shown(context, rows, grant, given, reports);
     const value = rows.expressions.at(id);
-    if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)) {return null;}
+    if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)) {
+        return null;
+    }
     return grant.accepts(context, rows, value, reports) && settled(context, rows, id, reports) ? id : null;
 }
 
@@ -45,19 +64,31 @@ export class Collection implements ImplicitlyCopyable {
         this.fill = fill;
     }
 
-    apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, given: mut<IdList<TypedExpression>>,
-        reports: mut<Reports>): ExpressionId | null {
+    apply(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        node: NodeId,
+        given: mut<IdList<TypedExpression>>,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const input = this.input;
         const count = given.count();
-        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) {return null;}
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) {
+            return null;
+        }
         let values = new IdList<TypedExpression>();
         let ok = true;
         while (given.count() !== 0 && !reports.stopped()) {
             const id = stored(context, rows, input, given.pop(), reports);
-            if (id === null) {ok = false;}
-            else {values.append(id);}
+            if (id === null) {
+                ok = false;
+            } else {
+                values.append(id);
+            }
         }
-        if (!ok || reports.stopped()) {return null;}
+        if (!ok || reports.stopped()) {
+            return null;
+        }
         const array = rows.array(input.type, values, this.fill);
         return rows.expression(node, this.result, array);
     }
@@ -67,49 +98,78 @@ export class Collection implements ImplicitlyCopyable {
 function starts(types: Types, element: TypeId, reports: mut<Reports>, site: Span): boolean {
     let type = element;
     while (types.kind(type).same(kindArray)) {
-        if (types.emptyExtent(types.extent(type))) {return true;}
+        if (types.emptyExtent(types.extent(type))) {
+            return true;
+        }
         type = types.argument(type, 0);
     }
     const kind = types.kind(type);
-    return kind.numeric() || types.openNumbers(type) !== null || kind.same(kindBoolean) || kind.same(kindChar)
-        || accepts(types, type, types.existingPrimitive(kindAbsence), reports, site);
+    return (
+        kind.numeric() ||
+        types.openNumbers(type) !== null ||
+        kind.same(kindBoolean) ||
+        kind.same(kindChar) ||
+        accepts(types, type, types.existingPrimitive(kindAbsence), reports, site)
+    );
 }
 
 function counted(context: Context, node: NodeId, extent: TypeId, count: uint32, reports: mut<Reports>): boolean {
     const size = context.headers.types().size(extent);
-    if (size === null || size === count) {return true;}
+    if (size === null || size === count) {
+        return true;
+    }
     reports.report(Finding.difference(issueCALL02, context.bindings.syntax().span(node), null, size, count));
     return false;
 }
 
 // `new T[n]()`. Every element has the start value of its type.
-export function zeros(context: mut<Context>, node: NodeId, target: NodeId, count: uint32, reports: mut<Reports>): Collection | null {
+export function zeros(
+    context: mut<Context>,
+    node: NodeId,
+    target: NodeId,
+    count: uint32,
+    reports: mut<Reports>,
+): Collection | null {
     const syntax = context.bindings.syntax();
     const site = syntax.span(node);
     if (count !== 0) {
         reports.report(Finding.difference(issueCALL02, site, syntax.span(target), 0, count));
         return null;
     }
-    if (!resolve(context, target, reports)) {return null;}
+    if (!resolve(context, target, reports)) {
+        return null;
+    }
     const array = context.headers.typeAt(target);
-    if (array === null) {return null;}
+    if (array === null) {
+        return null;
+    }
     const types = context.headers.types();
     const element = types.argument(array, 0);
     const extent = types.extent(array);
     const fill = !types.emptyExtent(extent) && starts(types, element, reports, site);
-    if (reports.stopped() || (!fill && !counted(context, node, extent, 0, reports))) {return null;}
+    if (reports.stopped() || (!fill && !counted(context, node, extent, 0, reports))) {
+        return null;
+    }
     return new Collection(Destination.value(element, null), array, fill);
 }
 
 // The array or list type that this place asks for, or null.
 export function wanted(types: Types, expected: TypeId | null): TypeId | null {
-    if (expected === null || types.kind(expected).same(kindArray) || types.kind(expected).same(kindList)) {return expected;}
+    if (expected === null || types.kind(expected).same(kindArray) || types.kind(expected).same(kindList)) {
+        return expected;
+    }
     let found: TypeId | null = null;
-    if (!types.kind(expected).same(kindUnion)) {return null;}
+    if (!types.kind(expected).same(kindUnion)) {
+        return null;
+    }
     for (let i: uint32 = 0; i < types.alternativeCount(expected); i += 1) {
         const arm = types.alternative(expected, i);
-        if (!types.kind(arm).same(kindArray) && !types.kind(arm).same(kindList)) {continue;}
-        if (found !== null) {return null;}
+        if (!types.kind(arm).same(kindArray) && !types.kind(arm).same(kindList)) {
+            continue;
+        }
+        if (found !== null) {
+            return null;
+        }
         found = arm;
     }
     return found;
@@ -137,9 +197,17 @@ export function arrayOf(context: mut<Context>, element: TypeId, count: uint32): 
 }
 
 // `[a, b]` as an array or a list that the place asks for.
-export function placed(context: Context, node: NodeId, array: TypeId, count: uint32, reports: mut<Reports>): Collection | null {
+export function placed(
+    context: Context,
+    node: NodeId,
+    array: TypeId,
+    count: uint32,
+    reports: mut<Reports>,
+): Collection | null {
     const types = context.headers.types();
-    if (types.kind(array).same(kindArray) && !counted(context, node, types.extent(array), count, reports)) {return null;}
+    if (types.kind(array).same(kindArray) && !counted(context, node, types.extent(array), count, reports)) {
+        return null;
+    }
     return new Collection(Destination.value(types.argument(array, 0), null), array, false);
 }
 
@@ -149,11 +217,21 @@ export function measured(context: mut<Context>, element: TypeId, count: uint32):
 }
 
 // The array of the remaining arguments of a call.
-export function gathering(context: mut<Context>, call: NodeId, input: Destination, count: uint32, reports: mut<Reports>): Collection | null {
+export function gathering(
+    context: mut<Context>,
+    call: NodeId,
+    input: Destination,
+    count: uint32,
+    reports: mut<Reports>,
+): Collection | null {
     const types = context.headers.types();
     const place = input.element(types);
-    if (types.kind(input.type).same(kindSlice)) {return new Collection(place, arrayOf(context, place.type, count), false);}
-    if (types.kind(input.type).same(kindArray) && !counted(context, call, types.extent(input.type), count, reports)) {return null;}
+    if (types.kind(input.type).same(kindSlice)) {
+        return new Collection(place, arrayOf(context, place.type, count), false);
+    }
+    if (types.kind(input.type).same(kindArray) && !counted(context, call, types.extent(input.type), count, reports)) {
+        return null;
+    }
     return new Collection(place, input.type, false);
 }
 
@@ -167,11 +245,18 @@ export class Subscript implements ImplicitlyCopyable {
         this.trusted = trusted;
     }
 
-    select(context: Context, rows: mut<TypedRows>, base: ExpressionId, index: ExpressionId,
-        reports: mut<Reports>): ExpressionId | null {
+    select(
+        context: Context,
+        rows: mut<TypedRows>,
+        base: ExpressionId,
+        index: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const left = rows.expressions.at(base);
         const right = rows.expressions.at(index);
-        if (is<Faulty>(left.meaning) || is<Faulty>(right.meaning)) {return null;}
+        if (is<Faulty>(left.meaning) || is<Faulty>(right.meaning)) {
+            return null;
+        }
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const site = syntax.span(left.node);
@@ -187,8 +272,15 @@ export class Subscript implements ImplicitlyCopyable {
         const extent = growing ? null : types.extent(left.type);
         const domain = types.kind(right.type);
         if (!domain.same(kindUInt32) && !domain.same(kindNever)) {
-            reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site,
-                term(context, types.existingPrimitive(kindUInt32)), term(context, right.type)));
+            reports.report(
+                Finding.difference(
+                    issueINDEX02,
+                    syntax.span(right.node),
+                    site,
+                    term(context, types.existingPrimitive(kindUInt32)),
+                    term(context, right.type),
+                ),
+            );
             return null;
         }
         const fact = rows.known.constant(rows.expressions, index);
@@ -201,11 +293,13 @@ export class Subscript implements ImplicitlyCopyable {
         }
         const writable = rights(context, rows, left).writable;
         const access = new Rights(left.node, ownedPassing, writable, false);
-        const bound = (known !== null && size !== null) ? null : growing ? left.type : extent;
+        const bound = known !== null && size !== null ? null : growing ? left.type : extent;
         const element = new Element(base, index, known, bound, access);
         const type = types.argument(left.type, 0);
         const id = rows.expression(this.node, type, element);
-        if (this.trusted) {rows.acknowledge(id);}
+        if (this.trusted) {
+            rows.acknowledge(id);
+        }
         return id;
     }
 }

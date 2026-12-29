@@ -57,7 +57,10 @@ test("native storage survives and releases partial objects", async () => {
         ["hook", pair("", "@drop end(this: mut<this>): void {}")],
         ["record", read("{ name: `ten${divisor}`, value: 10 / divisor }")],
     ]) {
-        const calls = [{ call: "read", with: [0], gives: -1 }, { call: "read", with: [2], gives: 5 }];
+        const calls = [
+            { call: "read", with: [0], gives: -1 },
+            { call: "read", with: [2], gives: 5 },
+        ];
         const content = { library: true, accepted: ["read"], source, calls };
         const { project, program, differences } = found(compiler, content);
         assert.deepEqual(differences, [], name);
@@ -67,21 +70,45 @@ test("native storage survives and releases partial objects", async () => {
         rows.push({ name, output, calls: inputs });
     }
     const answers = runAll(rows);
-    for (const result of answers) {assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);}
+    for (const result of answers) {
+        assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);
+    }
 });
 
 test("rejected Rust crates keep their names and later cases still run", () => {
     const rows = Array.from({ length: 34 }, (_, i) => ({ name: "row-" + i }));
     const seen = [];
-    assert.throws(() => groups(rows, batch => {
-        seen.push(batch.map(row => row.name));
-        if (seen.length === 1) {return { rejected: new Map([[0, "first"], [31, "last"]]) };}
-        if (seen.length === 2) {return { rejected: new Map([[1, "second"]]) };}
-        return { answers: batch.map(() => []) };
-    }), /row-0 first[\s\S]*row-31 last[\s\S]*row-2 second/);
-    assert.deepEqual(seen.map(row => row.length), [32, 30, 29, 2]);
+    assert.throws(
+        () =>
+            groups(rows, batch => {
+                seen.push(batch.map(row => row.name));
+                if (seen.length === 1) {
+                    return {
+                        rejected: new Map([
+                            [0, "first"],
+                            [31, "last"],
+                        ]),
+                    };
+                }
+                if (seen.length === 2) {
+                    return { rejected: new Map([[1, "second"]]) };
+                }
+                return { answers: batch.map(() => []) };
+            }),
+        /row-0 first[\s\S]*row-31 last[\s\S]*row-2 second/,
+    );
+    assert.deepEqual(
+        seen.map(row => row.length),
+        [32, 30, 29, 2],
+    );
     assert.deepEqual(seen.at(-1), ["row-32", "row-33"]);
-    assert.throws(() => groups(rows, () => { throw new Error("driver"); }), /driver/);
+    assert.throws(
+        () =>
+            groups(rows, () => {
+                throw new Error("driver");
+            }),
+        /driver/,
+    );
 });
 
 // The normal call runner selects only the entry points it invokes.
@@ -100,7 +127,9 @@ test("public projections are emitted even when the client calls only their wrapp
     ]);
     const rows = [];
     for (const { name, content } of await calledCases()) {
-        if (!remaining.has(content.name)) {continue;}
+        if (!remaining.has(content.name)) {
+            continue;
+        }
         remaining.delete(content.name);
         const { project, program, differences } = found(publicCompiler, content);
         assert.deepEqual(differences, [], name);
@@ -135,7 +164,8 @@ function returnedLoans() {
             "class C { n: int32; constructor(n: int32) { this.n = n; } }",
             "type A = { a: int32, v: C }; type B = { v: C, z: string };",
             held ? "class Edit { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }" : "",
-            held ? "function pick(c: mut<C>): Edit { return new Edit(c.n); }"
+            held
+                ? "function pick(c: mut<C>): Edit { return new Edit(c.n); }"
                 : "function pick(c: mut<C>): mut<int32> { return c.n; }",
             "function f(x: mut<" + type + ">): int32 { " + guard,
             held ? "let p = pick(x.v);" : "let p: mut<int32> = pick(x.v);",
@@ -168,7 +198,11 @@ function returnedLoans() {
 
 test("modules in a circle share one record and one tagged union", () => {
     const input = sourceProject(false);
-    api.addModule(input, "project", "left.ts", Buffer.from(`
+    api.addModule(
+        input,
+        "project",
+        "left.ts",
+        Buffer.from(`
 import { visit } from "./right";
 export type Row = { n: int32 };
 export type Choice = int32 | string;
@@ -180,10 +214,16 @@ export function run(n: int32, text: boolean): int32 {
     const row: Row = { n };
     const item: Choice = text ? "yes" : 7;
     return visit(row, item);
-}`));
-    api.addModule(input, "project", "right.ts", Buffer.from(`
+}`),
+    );
+    api.addModule(
+        input,
+        "project",
+        "right.ts",
+        Buffer.from(`
 import { read, type Row, type Choice } from "./left";
-export function visit(row: Row, item: Choice): int32 { return read(row, item); }`));
+export function visit(row: Row, item: Choice): int32 { return read(row, item); }`),
+    );
     api.addRoot(input, "project", "left.ts");
     const { program, diagnostics } = api.checkSource(input);
     assert.ok(program, JSON.stringify(diagnostics));
@@ -194,11 +234,14 @@ export function visit(row: Row, item: Choice): int32 { return read(row, item); }
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.equal(types.match(/pub struct Row\b/g)?.length, 1, types);
     assert.equal(types.match(/pub enum Union_\d+\b/g)?.length, 1, types);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     assert_eq!(library::run(4, true), -4);
     assert_eq!(library::run(4, false), 11);
-}`);
+}`,
+    );
 });
 
 // Only an overload collision within one exporting root requires single selections.
@@ -206,17 +249,27 @@ fn main() {
 function additional(rows, name) {
     return {
         emit(program, positions) {
-            if (!positions.length) {return null;}
+            if (!positions.length) {
+                return null;
+            }
             const options = api.createOptions();
-            for (const position of positions) {api.selectEntry(options, position);}
+            for (const position of positions) {
+                api.selectEntry(options, position);
+            }
             return { ...selected(program, options), multiple: positions.length > 1 };
         },
         single(output) {
-            return output === null || (output.multiple && output.diagnostic?.code === "RUST_EXPORT"
-                && output.diagnostic.message.startsWith("Repeated at choice "));
+            return (
+                output === null ||
+                (output.multiple &&
+                    output.diagnostic?.code === "RUST_EXPORT" &&
+                    output.diagnostic.message.startsWith("Repeated at choice "))
+            );
         },
         check({ project, diagnostic }) {
-            if (diagnostic !== null) {return diagnostic.code + " " + diagnostic.message;}
+            if (diagnostic !== null) {
+                return diagnostic.code + " " + diagnostic.message;
+            }
             rows.push({ name, output: project, calls: [] });
             return null;
         },
@@ -229,7 +282,9 @@ test("Cargo checks accepted original libraries without calls", async context => 
     const compiler = engine();
     const rows = [];
     for (const { name, content } of await readCases()) {
-        if (!content.accepted?.length || content.calls !== undefined) {continue;}
+        if (!content.accepted?.length || content.calls !== undefined) {
+            continue;
+        }
         const { program, differences } = found(compiler, content);
         assert.deepEqual(differences, [], name);
         const check = additional(rows, name);
@@ -237,8 +292,12 @@ test("Cargo checks accepted original libraries without calls", async context => 
         assert.ok(positions.length, name);
         const output = check.emit(program, positions);
         if (check.single(output)) {
-            for (const position of positions) {assert.equal(check.check(check.emit(program, [position])), null, name);}
-        } else {assert.equal(check.check(output), null, name);}
+            for (const position of positions) {
+                assert.equal(check.check(check.emit(program, [position])), null, name);
+            }
+        } else {
+            assert.equal(check.check(output), null, name);
+        }
     }
     assert.ok(rows.length);
     context.diagnostic(rows.length + " original libraries");
@@ -247,7 +306,8 @@ test("Cargo checks accepted original libraries without calls", async context => 
 
 test("Cargo checks each additional entry exposed by shared inline cases", async context => {
     const { readCases } = await shared("read.mjs");
-    const rows = [], failures = [];
+    const rows = [],
+        failures = [];
     for (const row of await readCases()) {
         const { wrong } = await everyOutput(api, [row], additional(rows, row.name));
         failures.push(...wrong);

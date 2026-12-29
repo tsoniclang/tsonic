@@ -26,7 +26,9 @@ export function changes<K, V>(head: Paths<K, V>, facts: Facts<K, V>): Changes<K,
     for (let position: uint32 = 0; position < head.count(); position += 1) {
         const key = head.key(position);
         const value = head.value(position);
-        if (sameFact<V>(facts.get(key), value)) {continue;}
+        if (sameFact<V>(facts.get(key), value)) {
+            continue;
+        }
         result.keys.append(key);
         appendRow(result.values, value);
     }
@@ -37,7 +39,9 @@ export function changes<K, V>(head: Paths<K, V>, facts: Facts<K, V>): Changes<K,
 export function seed<K, V, R extends Merge<K, V>>(known: Changes<K, V>, facts: mut<Facts<K, V>>, rule: mut<R>): void {
     // The caller already limits reuse to the same pass and transfer rules.
     // An unchanged output key can still depend on a changed input elsewhere.
-    if (known.keys.count() === 0 || !unchanged<K, V>(facts, known.entry, null)) {return;}
+    if (known.keys.count() === 0 || !unchanged<K, V>(facts, known.entry, null)) {
+        return;
+    }
     for (let position: uint32 = 0; position < known.keys.count(); position += 1) {
         const key = known.keys.at(position);
         const entry = facts.get(key);

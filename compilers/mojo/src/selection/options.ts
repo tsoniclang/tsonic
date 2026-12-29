@@ -21,7 +21,9 @@ export class MojoOptions {
         this.report = null;
     }
 
-    select(this: mut<MojoOptions>, entry: uint32): void { appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry))); }
+    select(this: mut<MojoOptions>, entry: uint32): void {
+        appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry)));
+    }
 
     named(this: mut<MojoOptions>, root: uint32, name: string): void {
         appendRow<Choice>(this.entries, new ByName(new Id<ModuleKey>(root), name));

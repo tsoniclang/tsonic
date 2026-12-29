@@ -4,9 +4,16 @@ import { caseProject } from "./cases.mjs";
 
 function answers(calls, runs) {
     const lines = runs[0].output.trimEnd().split("\n");
-    if (lines.length !== calls.length) {return "expected " + calls.length + " results, got " + lines.length;}
+    if (lines.length !== calls.length) {
+        return "expected " + calls.length + " results, got " + lines.length;
+    }
     try {
-        return compareCalls(calls, lines.map(line => JSON.parse(line)))[0] ?? null;
+        return (
+            compareCalls(
+                calls,
+                lines.map(line => JSON.parse(line)),
+            )[0] ?? null
+        );
     } catch {
         return "the calls did not print one JSON result per line";
     }

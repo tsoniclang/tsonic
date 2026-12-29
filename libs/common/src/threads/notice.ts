@@ -7,7 +7,7 @@ import type { Port } from "../executor/posts";
 import { posted } from "../executor/broker";
 
 type Job = once<() => void> & Send;
-export type Pending = { notice: Notice, task: Task<void> };
+export type Pending = { notice: Notice; task: Task<void> };
 
 export class Notice implements Clone {
     private readonly port: Port;
@@ -28,7 +28,9 @@ export class Notice implements Clone {
         return { notice: move(notice), task: move(task) };
     }
 
-    wake(): void { this.port.post(this.ticket); }
+    wake(): void {
+        this.port.post(this.ticket);
+    }
 }
 
 // Open the ticket before submission. If submit fails, ending the local
@@ -36,8 +38,11 @@ export class Notice implements Clone {
 export function dispatch(run: owned<Job>): Task<void> {
     const { notice, task } = Notice.open();
     const job: Job = move((): void => {
-        try { run(); }
-        finally { notice.wake(); }
+        try {
+            run();
+        } finally {
+            notice.wake();
+        }
     });
     submit(move(job));
     return move(task);

@@ -1,15 +1,45 @@
 import type { ResultMode } from "@types/rows/origins";
 import { Id } from "@base/identity/id";
-import { ClassType, InterfaceType, LibraryType, Primitive, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
+import {
+    ClassType,
+    InterfaceType,
+    LibraryType,
+    Primitive,
+    RecordType,
+    Signature,
+    type Type,
+    type TypeId,
+    type TypeRow,
+    UnionType,
+} from "@types/rows/type-rows";
 import { widthOf } from "@types/domains/numbers";
-import { domainInt64, domainUInt64, domainInt128, domainUInt128, domainUInt8, type Library, libraryArray, libraryList,
-    librarySlice, NumericDomain } from "@names/declarations/standard";
+import {
+    domainInt64,
+    domainUInt64,
+    domainInt128,
+    domainUInt128,
+    domainUInt8,
+    type Library,
+    libraryArray,
+    libraryList,
+    librarySlice,
+    NumericDomain,
+} from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { ClassForm, Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
 import { categoryValue } from "@source/facts";
 import type { Program } from "@program/rows/program";
-import { type Kind, kindAbsence, kindBoolean, kindChar, kindFloat16, kindString, kindUnsafeCell, kindWord } from "@types/domains/domains";
+import {
+    type Kind,
+    kindAbsence,
+    kindBoolean,
+    kindChar,
+    kindFloat16,
+    kindString,
+    kindUnsafeCell,
+    kindWord,
+} from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -17,8 +47,12 @@ import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@p
 class Form implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Form): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Form): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Form };
@@ -48,7 +82,9 @@ export class PlainShape implements ImplicitlyCopyable {
 export class NumberShape implements ImplicitlyCopyable {
     readonly domain: NumericDomain;
 
-    constructor(domain: NumericDomain) { this.domain = domain; }
+    constructor(domain: NumericDomain) {
+        this.domain = domain;
+    }
 }
 
 // An object with fields that the program names: a class or a record type.
@@ -145,25 +181,47 @@ export class UnionShape implements ImplicitlyCopyable {
     }
 }
 
-export type Shape = PlainShape | NumberShape | HandleShape | ObjectShape | ArrayShape | ListShape | SliceShape | FunctionShape | ViewShape
-    | ResourceShape | UnionShape;
+export type Shape =
+    | PlainShape
+    | NumberShape
+    | HandleShape
+    | ObjectShape
+    | ArrayShape
+    | ListShape
+    | SliceShape
+    | FunctionShape
+    | ViewShape
+    | ResourceShape
+    | UnionShape;
 
 function formOf(type: Type): Form {
-    if (is<Primitive>(type)) {return plainForm(type.domain);}
+    if (is<Primitive>(type)) {
+        return plainForm(type.domain);
+    }
     return is<Signature>(type) ? formFunction : formObject;
 }
 
 function plainForm(kind: Kind): Form {
     const subject = kind.domain();
-    if (subject !== null) {return wide(subject) ? formBigInt : formNumber;}
-    if (kind.same(kindChar)) {return formNumber;}
-    if (kind.same(kindAbsence)) {return formNull;}
-    if (kind.same(kindBoolean)) {return formBoolean;}
+    if (subject !== null) {
+        return wide(subject) ? formBigInt : formNumber;
+    }
+    if (kind.same(kindChar)) {
+        return formNumber;
+    }
+    if (kind.same(kindAbsence)) {
+        return formNull;
+    }
+    if (kind.same(kindBoolean)) {
+        return formBoolean;
+    }
     return kind.same(kindString) ? formString : formObject;
 }
 
 export function wide(domain: NumericDomain): boolean {
-    return domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainInt128) || domain.same(domainUInt128);
+    return (
+        domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainInt128) || domain.same(domainUInt128)
+    );
 }
 
 // The number of bits.
@@ -173,7 +231,9 @@ export function width(domain: NumericDomain): uint32 {
 
 function nullable(types: Types, union: TypeId): boolean {
     for (let position: uint32 = 0; position < types.alternativeCount(union); position += 1) {
-        if (formOf(types.at(types.alternative(union, position)).shape).same(formNull)) {return true;}
+        if (formOf(types.at(types.alternative(union, position)).shape).same(formNull)) {
+            return true;
+        }
     }
     return false;
 }
@@ -185,7 +245,9 @@ function ambiguous(types: Types, union: TypeId): boolean {
         const form = formOf(types.at(types.alternative(union, left)).shape);
         for (let right: uint32 = 0; right < left; right += 1) {
             const other = formOf(types.at(types.alternative(union, right)).shape);
-            if (other.same(form)) {return true;}
+            if (other.same(form)) {
+                return true;
+            }
         }
     }
     return false;
@@ -199,55 +261,97 @@ function bytes(types: Types, element: TypeId): boolean {
 // Read loans of an inline cell or word must observe changes through other loans.
 // A slice loan already carries its array and bounds.
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
-    if (mode.value()) {return false;}
+    if (mode.value()) {
+        return false;
+    }
     const shape = types.at(type).shape;
-    if (mode.mutable()) {return !(is<LibraryType>(shape) && shape.family.same(librarySlice));}
+    if (mode.mutable()) {
+        return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
+    }
     const kind = types.kind(type);
     return kind.same(kindUnsafeCell) || kind.same(kindWord);
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {
-    if (library.arity() === 0) {return new ResourceShape(library, null);}
+    if (library.arity() === 0) {
+        return new ResourceShape(library, null);
+    }
     const payload = types.argument(type, 0);
-    if (library.same(libraryList)) {return new ListShape(payload, bytes(types, payload));}
-    if (library.same(librarySlice)) {return new SliceShape(payload, bytes(types, payload));}
-    if (!library.same(libraryArray)) {return new ResourceShape(library, payload);}
+    if (library.same(libraryList)) {
+        return new ListShape(payload, bytes(types, payload));
+    }
+    if (library.same(librarySlice)) {
+        return new SliceShape(payload, bytes(types, payload));
+    }
+    if (!library.same(libraryArray)) {
+        return new ResourceShape(library, payload);
+    }
     const length = types.size(types.extent(type));
-    if (length === null) {throw new Error("Open array length");}
+    if (length === null) {
+        throw new Error("Open array length");
+    }
     return new ArrayShape(payload, length, bytes(types, payload), types.kind(payload).same(kindFloat16));
 }
 
 function plainShape(kind: Kind): Shape | null {
     const subject = kind.domain();
-    if (subject !== null) {return new NumberShape(subject);}
-    if (kind.same(kindChar)) {return new PlainShape(formNumber, "Char");}
-    if (kind.same(kindString)) {return new PlainShape(formString, "String");}
-    return kind.same(kindAbsence) || kind.same(kindBoolean) ? new PlainShape(plainForm(kind), plainForm(kind).label) : null;
+    if (subject !== null) {
+        return new NumberShape(subject);
+    }
+    if (kind.same(kindChar)) {
+        return new PlainShape(formNumber, "Char");
+    }
+    if (kind.same(kindString)) {
+        return new PlainShape(formString, "String");
+    }
+    return kind.same(kindAbsence) || kind.same(kindBoolean)
+        ? new PlainShape(plainForm(kind), plainForm(kind).label)
+        : null;
 }
 
 // Null for a type that no value has.
 function shapeOf(program: Program, type: TypeId): Shape | null {
     const types: borrow<Types> = program.types;
     const row = types.at(type);
-    if (row.open || row.patterned) {return null;}
+    if (row.open || row.patterned) {
+        return null;
+    }
     const shape = row.shape;
-    if (is<Primitive>(shape)) {return plainShape(shape.domain);}
-    if (is<LibraryType>(shape)) {return libraryShape(types, type, shape.family);}
-    if (is<UnionType>(shape)) {return new UnionShape(types.alternativeCount(type), ambiguous(types, type), nullable(types, type));}
-    if (is<Signature>(shape)) {return new FunctionShape();}
-    if (is<InterfaceType>(shape)) {return new ViewShape();}
+    if (is<Primitive>(shape)) {
+        return plainShape(shape.domain);
+    }
+    if (is<LibraryType>(shape)) {
+        return libraryShape(types, type, shape.family);
+    }
+    if (is<UnionType>(shape)) {
+        return new UnionShape(types.alternativeCount(type), ambiguous(types, type), nullable(types, type));
+    }
+    if (is<Signature>(shape)) {
+        return new FunctionShape();
+    }
+    if (is<InterfaceType>(shape)) {
+        return new ViewShape();
+    }
     if (is<RecordType>(shape)) {
         const record = program.recordLayout(type);
         return record === null ? null : new ObjectShape(record.fields, null);
     }
-    if (!is<ClassType>(shape)) {return null;}
+    if (!is<ClassType>(shape)) {
+        return null;
+    }
     const layout = program.classLayout(type);
-    if (layout === null) {return null;}
+    if (layout === null) {
+        return null;
+    }
     // Packed lanes are immutable between the two copying boundaries.
     const runtime = layout.form.runtime;
-    if (runtime !== null && runtime === "simd.Packed") {return new HandleShape();}
+    if (runtime !== null && runtime === "simd.Packed") {
+        return new HandleShape();
+    }
     const category = layout.form.category;
-    return category === null || category.same(categoryValue) ? new ObjectShape(layout.fields, layout.form) : new HandleShape();
+    return category === null || category.same(categoryValue)
+        ? new ObjectShape(layout.fields, layout.form)
+        : new HandleShape();
 }
 
 // Whether a value of the type is an object with fields that the program reads itself.
@@ -273,21 +377,29 @@ export class Shapes {
     }
 
     // Whether the program has values of this type.
-    closed(type: TypeId): boolean { return rowAt(this.rows, type.position) !== null; }
+    closed(type: TypeId): boolean {
+        return rowAt(this.rows, type.position) !== null;
+    }
 
     at(type: TypeId): Shape {
         const shape = rowAt(this.rows, type.position);
-        if (shape === null) {throw new Error("Expected a closed type");}
+        if (shape === null) {
+            throw new Error("Expected a closed type");
+        }
         return shape;
     }
 
     object(type: TypeId): ObjectShape {
         const shape = this.at(type);
-        if (!is<ObjectShape>(shape)) {throw new Error("Expected a class or record");}
+        if (!is<ObjectShape>(shape)) {
+            throw new Error("Expected a class or record");
+        }
         return shape;
     }
 
-    form(type: TypeId): Form { return rowAt(this.forms, type.position); }
+    form(type: TypeId): Form {
+        return rowAt(this.forms, type.position);
+    }
 
     // Whether the union carries its payload in a field `value`.
     tagged(type: TypeId): boolean {

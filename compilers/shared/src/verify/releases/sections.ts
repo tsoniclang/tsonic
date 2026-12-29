@@ -2,7 +2,18 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { Action, type ActionId, ByFlag, type Context, IfReady, type Release, ScopeExit, ResumeWaiting, type RouteId, type StartId } from "../../core/bodies/release.js";
+import {
+    Action,
+    type ActionId,
+    ByFlag,
+    type Context,
+    IfReady,
+    type Release,
+    ScopeExit,
+    ResumeWaiting,
+    type RouteId,
+    type StartId,
+} from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -44,9 +55,13 @@ class Crossing {
 
     observe(this: mut<Crossing>, records: mut<Records>, held: Holdings, row: Departure, call: mut<Request>): boolean {
         const count = records.scopes.ownerCount(row.scope);
-        if (!admitted(records, count + records.subjects.scopeParts(row.scope), call)) {return false;}
+        if (!admitted(records, count + records.subjects.scopeParts(row.scope), call)) {
+            return false;
+        }
         let open = new IdList<Subject>();
-        for (let i: uint32 = 0; i < count; i += 1) {open.append(records.scopes.owner(row.scope, i));}
+        for (let i: uint32 = 0; i < count; i += 1) {
+            open.append(records.scopes.owner(row.scope, i));
+        }
         while (open.count() !== 0) {
             const key = open.pop();
             const value = held.get(key);
@@ -94,7 +109,9 @@ export class WorkAt {
         this.stores = createList<Replacement>();
         this.failures = new PairIndex();
         for (let i: uint32 = 0; i < points.count(); i += 1) {
-            if (points.phase(i) !== failedEnd) {continue;}
+            if (points.phase(i) !== failedEnd) {
+                continue;
+            }
             const from = points.from(points.predecessor(i, 0));
             this.failures.insert(from, points.failureScope(i), i);
         }
@@ -107,7 +124,9 @@ export class WorkAt {
         let groups = createList<Crossing>();
         for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
             const row = records.journal.at(i);
-            if (!is<Departure>(row) && !is<Replacement>(row)) {continue;}
+            if (!is<Departure>(row) && !is<Replacement>(row)) {
+                continue;
+            }
             const point = records.journal.pointAt(i);
             if (is<Replacement>(row)) {
                 this.store(records, point, row);
@@ -115,12 +134,16 @@ export class WorkAt {
             }
             const next = rowCount(this.exits);
             if (row.log === null) {
-                if (losses.insert(point, row.releases.position, next) !== null) {continue;}
+                if (losses.insert(point, row.releases.position, next) !== null) {
+                    continue;
+                }
             } else {
                 const old = local.insert(point, row.scope.position, next);
                 if (old !== null) {
-                    if (!rowAt(this.exits, old).releases.same(row.releases)
-                        && shared.insert(point, row.scope.position, rowCount(groups)) === null) {
+                    if (
+                        !rowAt(this.exits, old).releases.same(row.releases) &&
+                        shared.insert(point, row.scope.position, rowCount(groups)) === null
+                    ) {
                         appendRow(groups, new Crossing(point, old));
                     }
                     continue;
@@ -130,8 +153,12 @@ export class WorkAt {
             appendRow(this.exits, row);
             this.heads.replace(point, next + 1);
         }
-        if (rowCount(groups) === 0) {return true;}
-        if (!gather(records, held, reports, shared, groups)) {return false;}
+        if (rowCount(groups) === 0) {
+            return true;
+        }
+        if (!gather(records, held, reports, shared, groups)) {
+            return false;
+        }
         let standing = new Standing(records.body, records.scopes);
         let input = new FlowFacts<Subject, State>();
         for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
@@ -139,16 +166,24 @@ export class WorkAt {
             const row = rowAt(this.exits, group.index);
             let call = new Request(row.scope, row.edge, reports, records.points.phase(group.point) === failedEnd);
             const plan = group.plan(records, standing, input, call);
-            if (plan === null) {return false;}
+            if (plan === null) {
+                return false;
+            }
             const common = new Departure(row.scope, row.edge, plan, row.log, row.waited);
             exchangeRow(this.exits, group.index, common);
         }
         return true;
     }
 
-    first(point: uint32): uint32 { return this.heads.at(point); }
-    next(entry: uint32): uint32 { return this.previous.at(entry - 1); }
-    scope(entry: uint32): Departure { return rowAt(this.exits, entry - 1); }
+    first(point: uint32): uint32 {
+        return this.heads.at(point);
+    }
+    next(entry: uint32): uint32 {
+        return this.previous.at(entry - 1);
+    }
+    scope(entry: uint32): Departure {
+        return rowAt(this.exits, entry - 1);
+    }
     private store(this: mut<WorkAt>, records: mut<Records>, point: uint32, row: Replacement): void {
         const index = this.replacements.insert(point, 0, rowCount(this.stores));
         if (index === null) {
@@ -157,7 +192,9 @@ export class WorkAt {
         }
         const old: Replacement = rowAt(this.stores, index);
         const subject = row.subject;
-        if (subject === null || row.before.same(old.before)) {return;}
+        if (subject === null || row.before.same(old.before)) {
+            return;
+        }
         const before = joined(old.before, row.before);
         const owes = !row.releases.same(noReleases()) || !old.releases.same(noReleases());
         const work = owes ? records.lists.owner(subject, unsure(before)) : noReleases();
@@ -167,32 +204,52 @@ export class WorkAt {
     replacement(points: Points, point: uint32): Replacement {
         const before = points.from(points.predecessor(point, 0));
         const index = this.replacements.lookup(before, 0);
-        if (index === null) {throw new Error("Missing occupancy of a write");}
+        if (index === null) {
+            throw new Error("Missing occupancy of a write");
+        }
         return rowAt(this.stores, index);
     }
-    failure(point: uint32, scope: uint32): uint32 | null { return this.failures.lookup(point, scope); }
+    failure(point: uint32, scope: uint32): uint32 | null {
+        return this.failures.lookup(point, scope);
+    }
 }
 
 // The settled walk is over. Restore only the snapshots required for
 // differing exits, by moving backwards through the one fact log once.
-function gather(records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>, shared: PairIndex, groups: mut<List<Crossing>>): boolean {
+function gather(
+    records: mut<Records>,
+    held: mut<Holdings>,
+    reports: mut<Reports>,
+    shared: PairIndex,
+    groups: mut<List<Crossing>>,
+): boolean {
     let end = held.logged();
     for (let index = records.journal.count(); index > 0; index -= 1) {
         const row = records.journal.at(index - 1);
-        if (!is<Departure>(row)) {continue;}
+        if (!is<Departure>(row)) {
+            continue;
+        }
         const log = row.log;
-        if (log === null) {continue;}
+        if (log === null) {
+            continue;
+        }
         const point = records.journal.pointAt(index - 1);
         const group = shared.lookup(point, row.scope.position);
-        if (group === null) {continue;}
+        if (group === null) {
+            continue;
+        }
         let call = new Request(row.scope, row.edge, reports, records.points.phase(point) === failedEnd);
-        if (!admitted(records, end - log, call)) {return false;}
+        if (!admitted(records, end - log, call)) {
+            return false;
+        }
         while (end > log) {
             end -= 1;
             const change = held.loggedAt(end);
             held.set(change.key, change.before);
         }
-        if (!editRow(groups, group).observe(records, held, row, call)) {return false;}
+        if (!editRow(groups, group).observe(records, held, row, call)) {
+            return false;
+        }
     }
     return true;
 }
@@ -276,7 +333,9 @@ export class Intervals {
 
     chain(route: uint32): Chain {
         const at = this.index.lookup(route, 0);
-        if (at === null) {throw new Error("Outside continuation is not ready");}
+        if (at === null) {
+            throw new Error("Outside continuation is not ready");
+        }
         return rowAt(this.chains, at);
     }
 
@@ -291,7 +350,9 @@ export class Intervals {
                 link = row.rest.link;
             }
             const to = routes.at(next).to;
-            if (!is<ResumeWaiting>(to)) {break;}
+            if (!is<ResumeWaiting>(to)) {
+                break;
+            }
             next = facts.waiting.at(to.waiting).resume.position;
             link = this.chain(next).link;
         }
@@ -311,7 +372,9 @@ export class Tail implements ImplicitlyCopyable {
     }
 }
 
-function index(at: ActionId | null): uint32 { return at === null ? 0 : at.position + 1; }
+function index(at: ActionId | null): uint32 {
+    return at === null ? 0 : at.position + 1;
+}
 
 // One index for the body. Pair numbers stand for exact tuples of the
 // same shape. The normal destination belongs to the invoking route.
@@ -331,7 +394,9 @@ export class ReleaseSteps {
 
     private cut(this: mut<ReleaseSteps>, section: Section, tail: Tail): uint32 {
         const target = section.failure;
-        if (target === null) {throw new Error("No transfer for a fallible end");}
+        if (target === null) {
+            throw new Error("No transfer for a fallible end");
+        }
         const route = this.pair(target.position, index(tail.failed));
         const outside = this.pair(section.outside.link, section.crosses ? 1 : 0);
         return this.pair(route, outside);
@@ -340,7 +405,10 @@ export class ReleaseSteps {
     continuation(this: mut<ReleaseSteps>, section: Section, context: Context, tail: Tail, fails: boolean): uint32 {
         const waiting = context.waiting;
         const closing = context.closing;
-        const frame = this.pair(waiting === null ? 0 : waiting.position + 1, closing === null ? 0 : closing.position + 1);
+        const frame = this.pair(
+            waiting === null ? 0 : waiting.position + 1,
+            closing === null ? 0 : closing.position + 1,
+        );
         const owner = this.pair(section.scope.position, frame);
         const failed: uint32 = fails ? this.cut(section, tail) + 1 : 0;
         const exit = this.pair(index(tail.normal), failed);
@@ -348,7 +416,14 @@ export class ReleaseSteps {
     }
 
     // A place fixes its type. A release can only clear its own presence flag.
-    claim(this: mut<ReleaseSteps>, step: Release, clears: boolean, evidence: uint32 | null, continuation: uint32, next: uint32): ActionId | null {
+    claim(
+        this: mut<ReleaseSteps>,
+        step: Release,
+        clears: boolean,
+        evidence: uint32 | null,
+        continuation: uint32,
+        next: uint32,
+    ): ActionId | null {
         const when = step.when;
         const guard: uint32 = is<ByFlag>(when) ? when.flag.position + 2 : is<IfReady>(when) ? 1 : 0;
         const plain: uint32 = step.plain ? 2 : 0;

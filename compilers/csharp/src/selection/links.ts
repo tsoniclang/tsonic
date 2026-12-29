@@ -23,20 +23,32 @@ import { plainAdapter } from "./native.js";
 // The private fields describe containment, not the CLR layout. Dispose
 // cannot enter a generated hook or report a failing close on an item.
 function retained(program: Program, selected: Selection, type: Id<TypeRow>, origin: Origin): Refusal | null {
-    if (!platformOwner(program, type) || program.types.argumentCount(type) === 0) {return null;}
+    if (!platformOwner(program, type) || program.types.argumentCount(type) === 0) {
+        return null;
+    }
     const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null) {throw new Error("A platform owner needs its closed class");}
+    if (row === null) {
+        throw new Error("A platform owner needs its closed class");
+    }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = program.field(program.at(row.fields, i));
-        if (!field.content.owned() || !selected.hasDuty(field.type)) {continue;}
-        return new Refusal("CSHARP_LINK", `Cannot link ${row.name}. Dispose cannot run the checked end of retained items. Keep these owners in the program.`, siteOf(program, origin));
+        if (!field.content.owned() || !selected.hasDuty(field.type)) {
+            continue;
+        }
+        return new Refusal(
+            "CSHARP_LINK",
+            `Cannot link ${row.name}. Dispose cannot run the checked end of retained items. Keep these owners in the program.`,
+            siteOf(program, origin),
+        );
     }
     return null;
 }
 
 export function selectLinks(program: Program, selected: Selection, names: OutputNames): Link[] | Refusal {
     let ids = createList<string>();
-    for (const supplier of names.suppliers) {appendRow(ids, supplier.id);}
+    for (const supplier of names.suppliers) {
+        appendRow(ids, supplier.id);
+    }
     let used = new IdList<ExternalKey>();
     let origins = createList<Origin>();
     for (let n: uint32 = 0; n < rowCount(selected.demand); n += 1) {
@@ -44,9 +56,13 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const key = item.subject;
         if (item.reason === "Type" && is<Id<TypeRow>>(key)) {
             const issue = retained(program, selected, key, item.origin);
-            if (issue !== null) {return move(issue);}
+            if (issue !== null) {
+                return move(issue);
+            }
         }
-        if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) {continue;}
+        if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) {
+            continue;
+        }
         used.append(key);
         appendRow(origins, item.origin);
     }
@@ -61,16 +77,31 @@ export function selectLinks(program: Program, selected: Selection, names: Output
             result.add(new Link(key, null, at));
             continue;
         }
-        if (found === null) {return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}. Add a matching supplier.`, at);}
-        if (supply.repeated(i)) {return new Refusal("CSHARP_LINK", `Multiple suppliers for ${external.rules.id}. Remove duplicate suppliers.`, at);}
+        if (found === null) {
+            return new Refusal("CSHARP_LINK", `No supplier for ${external.rules.id}. Add a matching supplier.`, at);
+        }
+        if (supply.repeated(i)) {
+            return new Refusal(
+                "CSHARP_LINK",
+                `Multiple suppliers for ${external.rules.id}. Remove duplicate suppliers.`,
+                at,
+            );
+        }
         result.add(new Link(key, found, at));
     }
     return move(result);
 }
 
-export function buildAdapters(program: Program, layout: mut<Layout>, names: OutputNames, bindings: Link[]): Adapter[] | Refusal {
+export function buildAdapters(
+    program: Program,
+    layout: mut<Layout>,
+    names: OutputNames,
+    bindings: Link[],
+): Adapter[] | Refusal {
     const issue = endpointLinks(program, layout, bindings);
-    if (issue !== null) {return move(issue);}
+    if (issue !== null) {
+        return move(issue);
+    }
     let result: Adapter[] = [];
     let requests = zeros(program.externals());
     for (const binding of bindings) {
@@ -79,41 +110,74 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
         const supplier = binding.supplier;
         if (external.rules.effects.foreign !== null) {
             const call = foreignAdapter(program, layout, external, key.position, names.images);
-            if (call === null) {return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);}
+            if (call === null) {
+                return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
+            }
             result.add(move(call));
             continue;
         }
         if (supplier === null) {
             const runtime = runtimeAdapter(program, layout, external, key.position);
-            if (runtime === null) {return new Refusal("CSHARP_LINK", "No checked C# binding for runtime operation " + (external.rules.effects.runtime ?? ""), binding.site);}
-            if (!external.rules.effects.independent) {requests.replace(key.position, 1);}
+            if (runtime === null) {
+                return new Refusal(
+                    "CSHARP_LINK",
+                    "No checked C# binding for runtime operation " + (external.rules.effects.runtime ?? ""),
+                    binding.site,
+                );
+            }
+            if (!external.rules.effects.independent) {
+                requests.replace(key.position, 1);
+            }
             result.add(move(runtime));
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
         if (link.raw && external.rules.effects.condition === null) {
-            return new Refusal("CSHARP_LINK", "A raw C# operation requires an explicit caller condition.", binding.site);
+            return new Refusal(
+                "CSHARP_LINK",
+                "A raw C# operation requires an explicit caller condition.",
+                binding.site,
+            );
         }
         const adapter = plainAdapter(program, layout, external, key.position, link);
         if (adapter === null) {
             const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
-            return new Refusal("CSHARP_LINK", `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`, binding.site);
+            return new Refusal(
+                "CSHARP_LINK",
+                `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`,
+                binding.site,
+            );
         }
         const output = adapter.result;
         const part = output.taskPart;
         if (part !== null) {
-            const validates = part.keyword === "global::Tsonic.Runtime.Text" || output.conversion === "TextArrays" || output.extent !== null;
+            const validates =
+                part.keyword === "global::Tsonic.Runtime.Text" ||
+                output.conversion === "TextArrays" ||
+                output.extent !== null;
             if (validates && !adapter.executionMayFail) {
-                return new Refusal("CSHARP_LINK", `${external.name} needs failslater for result validation at delivery.`, binding.site);
+                return new Refusal(
+                    "CSHARP_LINK",
+                    `${external.name} needs failslater for result validation at delivery.`,
+                    binding.site,
+                );
             }
             if (part.keyword === "global::Tsonic.Runtime.Foreign" && !external.rules.effects.closeMayFail) {
-                return new Refusal("CSHARP_LINK", `${external.name} needs failsclose for disposal of an unclaimed owner.`, binding.site);
+                return new Refusal(
+                    "CSHARP_LINK",
+                    `${external.name} needs failsclose for disposal of an unclaimed owner.`,
+                    binding.site,
+                );
             }
         }
-        if (link.signature === null && !external.rules.effects.independent) {requests.replace(key.position, 1);}
+        if (link.signature === null && !external.rules.effects.independent) {
+            requests.replace(key.position, 1);
+        }
         result.add(move(adapter));
     }
-    if (program.main !== null) {return move(result);}
+    if (program.main !== null) {
+        return move(result);
+    }
     const selected: borrow<Selection> = layout.shapes.selected;
     const callers = new Callers(program, selected);
     const tasks = callers.startsTask();
@@ -121,7 +185,9 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
     for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
         const id = rowAt(selected.entries, i).instance;
         const body = selected.bodies.instance(id);
-        if (tasks.body(body) || links.body(body)) {layout.hosted.add(id.position);}
+        if (tasks.body(body) || links.body(body)) {
+            layout.hosted.add(id.position);
+        }
     }
     return move(result);
 }

@@ -15,7 +15,21 @@ import { operatorAnd, operatorEqual, operatorNotEqual } from "../../tree/operato
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke, invoke1, load, member, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke1,
+    load,
+    member,
+    method0,
+    method1,
+    reference,
+    take,
+    truth,
+    typeValue,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { add } from "../releases/stepped.js";
 import { driverFunction } from "./dispatch.js";
@@ -23,7 +37,13 @@ import { executorState } from "../adapters/executor.js";
 import { negated } from "../control/control.js";
 import { loopParameter, typeOf1 } from "./typing.js";
 
-function routine(link: mut<Link>, binding: Id<Binding>, inputs: IdList<Parameter>, body: IdList<Statement>, result: Id<Type> | null): void {
+function routine(
+    link: mut<Link>,
+    binding: Id<Binding>,
+    inputs: IdList<Parameter>,
+    body: IdList<Statement>,
+    result: Id<Type> | null,
+): void {
     const parameters = link.tree.parameters.run(inputs);
     const error = link.runtimeType(runtimeFailure);
     const block = link.tree.block(body);
@@ -111,20 +131,27 @@ function resume(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: Expressi
 }
 
 function target(link: mut<Link>, id: InstanceId, loop: ExpressionId, inputs: mut<IdList<Expression>>): ExpressionId {
-    if (link.layout.looped(link.layout.bodies.instance(id))) {inputs.append(loop);}
+    if (link.layout.looped(link.layout.bodies.instance(id))) {
+        inputs.append(loop);
+    }
     const binding = link.instance(id);
     return reference(link.tree, binding);
 }
 
 export function writeDriver(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: ExpressionId): void {
-    if (driver.waiting) {suspended(link, driver, type, fresh);}
-    else {resume(link, driver, type, fresh);}
+    if (driver.waiting) {
+        suspended(link, driver, type, fresh);
+    } else {
+        resume(link, driver, type, fresh);
+    }
     writeStart(link, driver);
 }
 
 export function writeStart(link: mut<Link>, driver: Driver): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("Missing checked executor for main");}
+    if (plan === null) {
+        throw new Error("Missing checked executor for main");
+    }
     const enter = plan.enter;
     const run = plan.run;
     const poll = plan.resumeType;

@@ -3,7 +3,9 @@ import { test } from "node:test";
 
 function inferenceDomainTests(client, check, accepted) {
     test("typed arguments set the domain of earlier and later literals", () => {
-        const program = accepted(check({ "entry.ts": `
+        const program = accepted(
+            check({
+                "entry.ts": `
             function take<T>(a: T, b: T): void {}
             export function run(a: uint8): void {
                 take(a, 255);
@@ -11,7 +13,9 @@ function inferenceDomainTests(client, check, accepted) {
                 take<uint8>(0, a);
                 take(1, 2);
             }
-        ` }));
+        `,
+            }),
+        );
         assert.equal(client().instanceCount(program), 3);
     });
 
@@ -23,8 +27,10 @@ function inferenceDomainTests(client, check, accepted) {
         accepted(check({ "entry.ts": source("1 + 2") }));
         const text = source("int32(3)");
         const result = check({ "entry.ts": text });
-        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-            [["CALL06", text.indexOf("x);"), text.indexOf("[int32(3)]")]]);
+        assert.deepEqual(
+            result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["CALL06", text.indexOf("x);"), text.indexOf("[int32(3)]")]],
+        );
     });
 
     test("a contradiction relates the later argument to the first argument that fixed the type", () => {
@@ -35,26 +41,30 @@ function inferenceDomainTests(client, check, accepted) {
             `;
             const result = check({ "entry.ts": text });
             assert.equal(result.program, null);
-            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-                [["CALL06", text.indexOf(pair) + pair.indexOf(", ") + 2, text.indexOf(pair)]]);
+            assert.deepEqual(
+                result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["CALL06", text.indexOf(pair) + pair.indexOf(", ") + 2, text.indexOf(pair)]],
+            );
         }
     });
 }
 
 function inferenceEquationTests(client, check, accepted) {
     test("a nominal input and its nested array supply both type and static equations", () => {
-        const files = { "entry.ts": `
+        const files = {
+            "entry.ts": `
             class Box<T> {}
             function count<T, N extends comptime<uint32>>(a: Box<T[N]>): uint32 { return N; }
             export function run(a: Box<int32[3]>): uint32 {
                 return count(a) + count<int32>(a) + count<int32, 3>(a);
             }
-        ` };
+        `,
+        };
         assert.equal(client().instanceCount(accepted(check(files))), 2);
     });
 
     test("a supplied type constructor can be expanded but an erased or missing input cannot be guessed", () => {
-        const source = (call) => `
+        const source = call => `
             class Box<T> {}
             type Wrap<T> = Box<T>;
             type Erase<T> = int32;
@@ -63,12 +73,17 @@ function inferenceEquationTests(client, check, accepted) {
         `;
         const program = accepted(check({ "entry.ts": source("take<Box>(x); take<Wrap>(x); take<Box, boolean>(x)") }));
         assert.equal(client().instanceCount(program), 3);
-        for (const [call, binder] of [["take(x)", "F extends"], ["take<Erase>(int32(1))", "T>(x: F"]]) {
+        for (const [call, binder] of [
+            ["take(x)", "F extends"],
+            ["take<Erase>(int32(1))", "T>(x: F"],
+        ]) {
             const text = source(call);
             const result = check({ "entry.ts": text });
             assert.equal(result.program, null);
-            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-                [["CALL06", text.indexOf(call), text.indexOf(binder)]]);
+            assert.deepEqual(
+                result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["CALL06", text.indexOf(call), text.indexOf(binder)]],
+            );
         }
     });
 
@@ -76,8 +91,10 @@ function inferenceEquationTests(client, check, accepted) {
         const text = "export function recur<T>(): T { return recur(); }";
         const result = check({ "entry.ts": text });
         assert.equal(result.program, null);
-        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-            [["CALL06", text.indexOf("recur()"), text.indexOf("T>")]]);
+        assert.deepEqual(
+            result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["CALL06", text.indexOf("recur()"), text.indexOf("T>")]],
+        );
     });
 }
 

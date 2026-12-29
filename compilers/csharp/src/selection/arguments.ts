@@ -15,71 +15,144 @@ import { Transport } from "../tree/binding.js";
 
 export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
-    if (kind.same(kindAbsence)) {return null;}
+    if (kind.same(kindAbsence)) {
+        return null;
+    }
     const type = plainType(kind);
-    if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") {return null;}
+    if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") {
+        return null;
+    }
     return type.storage() && type.keyword !== "global::Tsonic.Runtime.Text" ? null : type;
 }
 
 export function metadata(type: Type): string {
-    const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Int128","global::System.UInt128","global::System.Half","float","double","global::Tsonic.Runtime.Text"];
-    const clr: string[] = ["Void","Boolean","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Int128","UInt128","Half","Single","Double","String"];
-    for (let i: uint32 = 0; i < names.count; i += 1) {if (names[i] === type.keyword) {return "System." + clr[i];}}
+    const names: string[] = [
+        "void",
+        "bool",
+        "sbyte",
+        "byte",
+        "short",
+        "ushort",
+        "int",
+        "uint",
+        "long",
+        "ulong",
+        "global::System.Int128",
+        "global::System.UInt128",
+        "global::System.Half",
+        "float",
+        "double",
+        "global::Tsonic.Runtime.Text",
+    ];
+    const clr: string[] = [
+        "Void",
+        "Boolean",
+        "SByte",
+        "Byte",
+        "Int16",
+        "UInt16",
+        "Int32",
+        "UInt32",
+        "Int64",
+        "UInt64",
+        "Int128",
+        "UInt128",
+        "Half",
+        "Single",
+        "Double",
+        "String",
+    ];
+    for (let i: uint32 = 0; i < names.count; i += 1) {
+        if (names[i] === type.keyword) {
+            return "System." + clr[i];
+        }
+    }
     throw new Error("Unclassified native type");
 }
 
 function ownerName(program: Program, layout: Layout, id: TypeId): string | null {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (row === null || !identifier(row.name)) {return null;}
+    if (row === null || !identifier(row.name)) {
+        return null;
+    }
     const owner = layout.shapes.owners.get(program.site(row.origin).module.position);
-    if (owner === null) {return null;}
+    if (owner === null) {
+        return null;
+    }
     const name = `${owner}.@${row.name}`;
     let types: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
         const item = armType(layout.shapes, program.types.argument(id, i));
-        if (item.storage() || item.view || item.keyword === "void") {return null;}
+        if (item.storage() || item.view || item.keyword === "void") {
+            return null;
+        }
         types.add(item.keyword);
     }
     return types.count === 0 ? name : `${name}<${types.join(", ")}>`;
 }
 
 function array(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    if (access.mutable()) {return null;}
+    if (access.mutable()) {
+        return null;
+    }
     const inner = program.types.argument(id, 0);
     if (program.types.kind(id).same(kindList) && clrHandle(program, inner)) {
         const owner = ownerName(program, layout, inner);
         const list = layout.select(program, id);
-        if (owner === null || list === null) {return null;}
+        if (owner === null || list === null) {
+            return null;
+        }
         let handles = new Transport(list, managedType(), 0, owner + "[]");
         handles.conversion = "ManagedArrays";
         handles.spelling = owner;
-        if (access.read()) {handles.mode = "in ";}
+        if (access.read()) {
+            handles.mode = "in ";
+        }
         return handles;
     }
     const opaque = opaqueValue(program, inner);
     const part = opaque ? layout.select(program, inner) : transport(program, inner);
-    if (part === null || part.keyword === "void") {return null;}
+    if (part === null || part.keyword === "void") {
+        return null;
+    }
     const type = layout.select(program, id);
-    if (type === null) {return null;}
+    if (type === null) {
+        return null;
+    }
     let value = new Transport(type, part, 0, (opaque ? part.keyword : metadata(part)) + "[]");
     value.conversion = part.keyword === "global::Tsonic.Runtime.Text" ? "TextArrays" : "Arrays";
-    if (access.read()) {value.mode = "in ";}
+    if (access.read()) {
+        value.mode = "in ";
+    }
     return value;
 }
 
 function optional(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    if (access.mutable()) {return null;}
+    if (access.mutable()) {
+        return null;
+    }
     const actual = optionalPayload(program, id);
-    if (actual === null) {return null;}
-    if (program.types.kind(actual).same(kindList) || program.types.kind(actual).same(kindArray) && access.owned()) {
+    if (actual === null) {
+        return null;
+    }
+    if (program.types.kind(actual).same(kindList) || (program.types.kind(actual).same(kindArray) && access.owned())) {
         const list = array(program, layout, actual, access);
         const union = layout.select(program, id);
-        if (list === null || list.conversion === "ManagedArrays" || union === null) {return null;}
-        let part = new Transport(access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : union, list.type, armTag(program, actual), list.native);
+        if (list === null || list.conversion === "ManagedArrays" || union === null) {
+            return null;
+        }
+        let part = new Transport(
+            access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : union,
+            list.type,
+            armTag(program, actual),
+            list.native,
+        );
         part.conversion = list.conversion;
         if (program.types.kind(actual).same(kindArray)) {
             const count = program.types.size(program.types.extent(actual));
-            if (count === null || list.conversion !== "Arrays") {return null;}
+            if (count === null || list.conversion !== "Arrays") {
+                return null;
+            }
             part.extent = count;
         }
         return part;
@@ -87,34 +160,70 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
     if (platformOwner(program, actual) || clrHandle(program, actual)) {
         const owner = ownerName(program, layout, actual);
         const type = layout.select(program, id);
-        if (owner === null || type === null) {return null;}
-        return new Transport(access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type, clrHandle(program, actual) ? managedType() : foreignType(), armTag(program, actual), owner);
+        if (owner === null || type === null) {
+            return null;
+        }
+        return new Transport(
+            access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
+            clrHandle(program, actual) ? managedType() : foreignType(),
+            armTag(program, actual),
+            owner,
+        );
     }
     const plain = transport(program, actual);
-    if (plain === null && ((!opaqueValue(program, actual) && !ownStruct(program, actual)) || is<Cleanup>(program.cleanup(actual)))) {return null;}
+    if (
+        plain === null &&
+        ((!opaqueValue(program, actual) && !ownStruct(program, actual)) || is<Cleanup>(program.cleanup(actual)))
+    ) {
+        return null;
+    }
     const scalar = plain ?? layout.select(program, actual);
-    if (scalar === null || scalar.keyword === "void" || (plain === null && scalar.storage())) {return null;}
+    if (scalar === null || scalar.keyword === "void" || (plain === null && scalar.storage())) {
+        return null;
+    }
     const type = layout.select(program, id);
-    if (type === null) {return null;}
-    const name = scalar.keyword === "global::Tsonic.Runtime.Text" ? "System.String" : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
-    return new Transport(access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type, scalar, armTag(program, actual), name);
+    if (type === null) {
+        return null;
+    }
+    const name =
+        scalar.keyword === "global::Tsonic.Runtime.Text"
+            ? "System.String"
+            : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
+    return new Transport(
+        access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
+        scalar,
+        armTag(program, actual),
+        name,
+    );
 }
 
 function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    if (access.owned()) {return null;}
+    if (access.owned()) {
+        return null;
+    }
     const inner = program.types.argument(id, 0);
     if (access.read() && program.types.kind(inner).same(kindList)) {
         const list = array(program, layout, inner, access);
         const view = layout.select(program, id);
-        if (list === null || list.conversion !== "Arrays" || view === null) {return null;}
+        if (list === null || list.conversion !== "Arrays" || view === null) {
+            return null;
+        }
         let parts = new Transport(view, list.type, 0, "System.ReadOnlySpan\u00601<" + list.native + ">");
         parts.conversion = "Arrays";
         return parts;
     }
     const scalar = transport(program, program.types.argument(id, 0));
-    if (scalar === null || (scalar.keyword === "global::Tsonic.Runtime.Text" && access.mutable()) || scalar.keyword === "void") {return null;}
+    if (
+        scalar === null ||
+        (scalar.keyword === "global::Tsonic.Runtime.Text" && access.mutable()) ||
+        scalar.keyword === "void"
+    ) {
+        return null;
+    }
     const type = layout.select(program, id);
-    if (type === null) {return null;}
+    if (type === null) {
+        return null;
+    }
     if (scalar.keyword === "global::Tsonic.Runtime.Text") {
         let texts = new Transport(type, scalar, 0, "System.ReadOnlySpan\u00601<System.String>");
         texts.conversion = "TextArrays";
@@ -129,46 +238,73 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
 export function passage(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     if (program.types.kind(id).same(kindSequence) && access.owned()) {
         const scalar = transport(program, program.types.argument(id, 0));
-        if (scalar === null || scalar.storage() || scalar.keyword === "void") {return null;}
+        if (scalar === null || scalar.storage() || scalar.keyword === "void") {
+            return null;
+        }
         const type = layout.select(program, id);
-        if (type === null) {return null;}
-        let result = new Transport(type, scalar, 0, `global::System.Collections.Generic.IEnumerator<${scalar.keyword}>`);
+        if (type === null) {
+            return null;
+        }
+        let result = new Transport(
+            type,
+            scalar,
+            0,
+            `global::System.Collections.Generic.IEnumerator<${scalar.keyword}>`,
+        );
         result.conversion = "Enumerator";
         return result;
     }
-    if (program.types.kind(id).same(kindList)) {return array(program, layout, id, access);}
+    if (program.types.kind(id).same(kindList)) {
+        return array(program, layout, id, access);
+    }
     if (clrHandle(program, id)) {
         const name = ownerName(program, layout, id);
-        if (name === null) {return null;}
+        if (name === null) {
+            return null;
+        }
         let field = new Transport(managedType(), managedType(), 0, name);
         field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
         return field;
     }
     if (nativeHandle(program, id) || opaqueValue(program, id)) {
         const value = layout.select(program, id);
-        if (value === null) {return null;}
+        if (value === null) {
+            return null;
+        }
         let field = new Transport(value, value, 0, value.keyword);
         field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
-        if (access.mutable() && opaqueValue(program, id)) {field.conversion = "ref ";}
+        if (access.mutable() && opaqueValue(program, id)) {
+            field.conversion = "ref ";
+        }
         return field;
     }
     if (platformOwner(program, id)) {
         const owner = ownerName(program, layout, id);
-        if (owner === null) {return null;}
+        if (owner === null) {
+            return null;
+        }
         let value = new Transport(foreignType(), foreignType(), 0, owner);
         value.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
         return value;
     }
-    if (tagged(program, id)) {return optional(program, layout, id, access);}
-    if (program.types.kind(id).same(kindSlice)) {return span(program, layout, id, access);}
+    if (tagged(program, id)) {
+        return optional(program, layout, id, access);
+    }
+    if (program.types.kind(id).same(kindSlice)) {
+        return span(program, layout, id, access);
+    }
     const type = transport(program, id);
-    if (type === null || access.mutable() && type.keyword === "global::Tsonic.Runtime.Text") {return null;}
+    if (type === null || (access.mutable() && type.keyword === "global::Tsonic.Runtime.Text")) {
+        return null;
+    }
     let part = new Transport(type, type, 0, metadata(type));
     if (access.mutable()) {
         part.mode = "ref ";
         part.conversion = "ref ";
         part.native = "&" + part.native;
-    } else if (access.read()) {part.mode = "in ";}
+    } else if (access.read()) {
+        part.mode = "in ";
+    }
     return part;
 }
 
@@ -176,7 +312,9 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
     if (program.types.kind(id).same(kindArray)) {
         const result = array(program, layout, id, access);
         const count = program.types.size(program.types.extent(id));
-        if (result === null || count === null) {return null;}
+        if (result === null || count === null) {
+            return null;
+        }
         let fixed = result;
         fixed.extent = count;
         return fixed;
@@ -184,17 +322,31 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
     if (program.types.kind(id).same(kindList) && platformOwner(program, program.types.argument(id, 0))) {
         const type = layout.select(program, id);
         const owner = ownerName(program, layout, program.types.argument(id, 0));
-        if (type === null || owner === null || !access.owned()) {return null;}
+        if (type === null || owner === null || !access.owned()) {
+            return null;
+        }
         let result = new Transport(type, foreignType(), 0, owner + "[]");
         result.conversion = "Owners";
         return result;
     }
-    if (!program.types.kind(id).same(kindTask)) {return passage(program, layout, id, access);}
+    if (!program.types.kind(id).same(kindTask)) {
+        return passage(program, layout, id, access);
+    }
     const inner = program.types.argument(id, 0);
-    if (program.types.kind(inner).same(kindTask)) {return null;}
+    if (program.types.kind(inner).same(kindTask)) {
+        return null;
+    }
     const data = outcome(program, layout, inner, access);
     const job = layout.select(program, id);
-    if (data === null || job === null || data.type.view || data.conversion === "Owners" || data.conversion === "Enumerator") {return null;}
+    if (
+        data === null ||
+        job === null ||
+        data.type.view ||
+        data.conversion === "Owners" ||
+        data.conversion === "Enumerator"
+    ) {
+        return null;
+    }
     const suffix = data.type.keyword === "void" ? "" : "\u00601<" + data.native + ">";
     let result = new Transport(job, data.type, data.armIndex, "System.Threading.Tasks.Task" + suffix);
     result.conversion = data.conversion;
@@ -207,16 +359,29 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
 // provider value passed by ref. No hook or ownership travels with it.
 export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (row === null || row.form.reference || row.form.category !== null && !row.form.category.called("value") || row.fields.count === 0) {return null;}
+    if (
+        row === null ||
+        row.form.reference ||
+        (row.form.category !== null && !row.form.category.called("value")) ||
+        row.fields.count === 0
+    ) {
+        return null;
+    }
     const owner = ownerName(program, layout, id);
-    if (owner === null) {return null;}
+    if (owner === null) {
+        return null;
+    }
     const type = layout.select(program, id);
-    if (type === null || type.separate) {return null;}
+    if (type === null || type.separate) {
+        return null;
+    }
     let fields: string[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field: Field = fieldAt(program, id, i);
         const part = transport(program, field.type);
-        if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) {return null;}
+        if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) {
+            return null;
+        }
         fields.add(field.restricted ? "" : field.name);
     }
     let slot = new Transport(type, type, 0, owner);

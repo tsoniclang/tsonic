@@ -5,7 +5,8 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { configuration } from "../scripts/configuration.mjs";
 
 function open(file, symbols) {
-    const u = "uint64", span = ["buffer", u];
+    const u = "uint64",
+        span = ["buffer", u];
     const call = (...args) => ({ return: "uint32", arguments: args });
     const names = ["retire", "balance", "total"];
     return dlopen(resolve(file), {
@@ -16,7 +17,7 @@ function open(file, symbols) {
         [symbols.finish]: call(u, u),
         ...Object.fromEntries(names.map(name => [symbols.entry(["credits", name]), call(...span, ...span)])),
         [symbols.take]: call(u, u, ...span),
-        [symbols.release]: call(u, u)
+        [symbols.release]: call(u, u),
     });
 }
 
@@ -32,7 +33,9 @@ function bind(handle, symbols) {
     const call = (name, bytes, status) => {
         const reply = Buffer.alloc(24);
         assert.equal(fn(name)(bytes, BigInt(bytes.length), reply, 24n), status);
-        if (status !== 2) {return reply;}
+        if (status !== 2) {
+            return reply;
+        }
         const length = reply.readBigUInt64LE(16);
         assert(length < 4096n);
         const failure = Buffer.alloc(Number(length));
@@ -42,7 +45,9 @@ function bind(handle, symbols) {
     const batch = amount => {
         const reply = Buffer.alloc(24);
         assert.equal(fn("distribute")(amount, reply, 24n), 1);
-        const slot = reply.readBigUInt64LE(), turn = reply.readBigUInt64LE(8), size = reply.readBigUInt64LE(16);
+        const slot = reply.readBigUInt64LE(),
+            turn = reply.readBigUInt64LE(8),
+            size = reply.readBigUInt64LE(16);
         assert.equal(size, 52n);
         const data = Buffer.alloc(Number(size));
         const take = (status, length = size) => assert.equal(functions[symbols.take](slot, turn, data, length), status);
@@ -61,7 +66,8 @@ function stale(payload) {
 }
 
 function check({ issue, call }) {
-    const left = issue(7n), right = issue(5n);
+    const left = issue(7n),
+        right = issue(5n);
     assert.equal(call("balance", left, 0).readBigInt64LE(), 7n);
     const list = Buffer.concat([Buffer.alloc(8), left, right, left]);
     list.writeBigUInt64LE(3n);
@@ -160,7 +166,11 @@ function race(file, key, settings) {
         const worker = new Worker(new URL(import.meta.url), { workerData: { file, key, settings } });
         worker.once("message", accept);
         worker.once("error", reject);
-        worker.once("exit", code => { if (code) {reject(Error("Worker stopped " + code));} });
+        worker.once("exit", code => {
+            if (code) {
+                reject(Error("Worker stopped " + code));
+            }
+        });
     });
 }
 
@@ -183,10 +193,20 @@ if (!isMainThread && workerData?.key) {
     using handle = open(file, symbols);
     const out = Buffer.alloc(24);
     const status = bind(handle, symbols).fn("retire")(Buffer.from(key), 16n, out, 24n);
-    if (status === 2) {assert.equal(handle.functions[symbols.release](out.readBigUInt64LE(), out.readBigUInt64LE(8)), 0);}
+    if (status === 2) {
+        assert.equal(handle.functions[symbols.release](out.readBigUInt64LE(), out.readBigUInt64LE(8)), 0);
+    }
     parentPort.postMessage(status);
 } else if (import.meta.main) {
     const [, , file, identity = "@example/vendor", version = "1.0.0"] = process.argv;
-    await checkCredits(file, { identity, version, prefix: "service", instance: "project", systems: ["linux", "macos"],
-        consumers: ["csharp", "mojo"], consumerPackage: "@example/client", provider: "sample:" });
+    await checkCredits(file, {
+        identity,
+        version,
+        prefix: "service",
+        instance: "project",
+        systems: ["linux", "macos"],
+        consumers: ["csharp", "mojo"],
+        consumerPackage: "@example/client",
+        provider: "sample:",
+    });
 }

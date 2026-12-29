@@ -23,14 +23,20 @@ export function checkConstructors(bindings: Bindings, headers: Headers, reports:
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const owner = bindings.declarationAt(i);
         const header = headers.at(owner);
-        if (!is<ClassHeader>(header) || header.fields === 0 || bindings.initializer(owner) !== null) {continue;}
+        if (!is<ClassHeader>(header) || header.fields === 0 || bindings.initializer(owner) !== null) {
+            continue;
+        }
         // The platform fills the fields of its values.
         const data = syntax.production(bindings.definition(owner));
-        if (header.rule !== null || externalClass(data)) {continue;}
+        if (header.rule !== null || externalClass(data)) {
+            continue;
+        }
         const name = syntax.span(bindings.nameNode(owner));
         for (let slot: uint32 = 0; slot < header.fields; slot += 1) {
             const field = bindings.fieldAt(owner, slot);
-            if (!reports.report(Finding.plain(issueFIELD01, name, syntax.span(bindings.nameNode(field))))) {return false;}
+            if (!reports.report(Finding.plain(issueFIELD01, name, syntax.span(bindings.nameNode(field))))) {
+                return false;
+            }
         }
     }
     return reports.findingCount() === before;
@@ -39,51 +45,81 @@ export function checkConstructors(bindings: Bindings, headers: Headers, reports:
 export function enclosingType(context: Context): TypeId {
     const owner = context.bindings.parent(context.declaration);
     const header = owner === null ? null : context.headers.at(owner);
-    if (!is<ClassHeader>(header)) {throw new Error("Missing enclosing class");}
+    if (!is<ClassHeader>(header)) {
+        throw new Error("Missing enclosing class");
+    }
     return header.type;
 }
 
-export function bindInputs(context: Context, data: Routine | Constructor | ComputedFunction, rows: mut<TypedRows>): Output {
+export function bindInputs(
+    context: Context,
+    data: Routine | Constructor | ComputedFunction,
+    rows: mut<TypedRows>,
+): Output {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const receiver = context.headers.receiverAccess(context.declaration);
     if (is<Routine>(data) && receiver !== null) {
         const written = data.parameters.receiver;
         const owner = context.bindings.parent(context.declaration);
-        if (owner === null) {throw new Error("Method without a class");}
+        if (owner === null) {
+            throw new Error("Method without a class");
+        }
         const site = written === null ? context.bindings.nameNode(owner) : written.of(definition);
         const type = written === null ? enclosingType(context) : context.headers.typeAt(site);
-        if (type === null) {throw new Error("Missing receiver type");}
+        if (type === null) {
+            throw new Error("Missing receiver type");
+        }
         rows.locals.receiver(new Local(site, "this", type, receiver, !receiver.read()));
     }
     const types = context.headers.types();
     const inputs = parameters(syntax, definition);
-    if (inputs === null) {throw new Error("Missing inputs");}
+    if (inputs === null) {
+        throw new Error("Missing inputs");
+    }
     let position: uint32 = 0;
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         const site = syntax.child(definition, inputs.first + i);
         const parameter = syntax.production(site);
-        if (!is<Parameter>(parameter)) {throw new Error("Missing parameter");}
+        if (!is<Parameter>(parameter)) {
+            throw new Error("Missing parameter");
+        }
         // An `ast` parameter is no value of the function that runs.
-        if (context.bindings.quoted(site)) {continue;}
+        if (context.bindings.quoted(site)) {
+            continue;
+        }
         const input = context.headers.parameter(context.declaration, position);
         position += 1;
         const written = parameter.name.of(site);
         const name = hasParts(syntax, written) ? null : spelling(syntax, written);
         const local = new Local(site, name, input.type, input.access, !input.access.read());
-        if (i === 0 && moduleReceiver(syntax, definition)) {rows.locals.moduleReceiver(local);}
-        else {rows.locals.input(local);}
+        if (i === 0 && moduleReceiver(syntax, definition)) {
+            rows.locals.moduleReceiver(local);
+        } else {
+            rows.locals.input(local);
+        }
     }
-    if (is<Constructor>(data)) {return new BodyResult(enclosingType(context), ownedPassing, true);}
+    if (is<Constructor>(data)) {
+        return new BodyResult(enclosingType(context), ownedPassing, true);
+    }
     const result = context.result;
-    if (result === null) {return ownedPassing;}
+    if (result === null) {
+        return ownedPassing;
+    }
     const header = context.headers.at(context.declaration);
-    if (!is<CallableHeader>(header)) {throw new Error("Missing callable signature");}
+    if (!is<CallableHeader>(header)) {
+        throw new Error("Missing callable signature");
+    }
     const mode = types.resultBinding(header.signature).access;
     return new BodyResult(result, new PassingMode(mode), false);
 }
 
-export function receiver(context: Context, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): ExpressionId | null {
+export function receiver(
+    context: Context,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): ExpressionId | null {
     const local = rows.locals.self();
     if (local !== null) {
         const type = rows.locals.at(local).type;
@@ -91,7 +127,10 @@ export function receiver(context: Context, rows: mut<TypedRows>, node: NodeId, r
     }
     const syntax = context.bindings.syntax();
     // An object under construction cannot be captured.
-    if (context.arrow === null && is<Constructor>(syntax.production(context.bindings.definition(context.declaration)))) {
+    if (
+        context.arrow === null &&
+        is<Constructor>(syntax.production(context.bindings.definition(context.declaration)))
+    ) {
         return rows.expression(node, enclosingType(context), new Building());
     }
     reports.report(Finding.plain(issueFIELD03, syntax.span(node), null));

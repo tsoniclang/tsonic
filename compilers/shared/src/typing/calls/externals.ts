@@ -36,10 +36,14 @@ import type { Selected } from "../rows/targets.js";
 // Unpack the direct body only. The caller checks the operation in its ordinary context.
 export function written(bindings: Bindings, whole: Invocation): NodeId | null {
     const syntax = bindings.syntax();
-    if (whole.supplied !== null || whole.count() !== 1) {return null;}
+    if (whole.supplied !== null || whole.count() !== 1) {
+        return null;
+    }
     const arrow = ungroup(syntax, whole.argument(bindings, 0));
     const data = syntax.production(arrow);
-    if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null || data.suspension !== null) {return null;}
+    if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null || data.suspension !== null) {
+        return null;
+    }
     return ungroup(syntax, data.body.of(arrow));
 }
 
@@ -49,20 +53,28 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     const site = syntax.span(whole.node);
     const call = written(context.bindings, whole);
     const data = call === null ? null : syntax.production(call);
-    if (call !== null && is<Index>(data)) {return call;}
+    if (call !== null && is<Index>(data)) {
+        return call;
+    }
     if (call === null || !is<Call | Construct>(data)) {
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;
     }
     const inner = new Invocation(whole.node, call, data, whole.expected);
-    if (is<Construct>(data)) {return inner;}
+    if (is<Construct>(data)) {
+        return inner;
+    }
     const name = ungroup(syntax, data.callee.of(call));
     if (context.bindings.named(name)) {
         const value = context.bindings.requireValue(name, reports);
-        if (value === null) {return null;}
+        if (value === null) {
+            return null;
+        }
         if (is<CoreDeclaration>(value)) {
             const primitive = value.primitive();
-            if (primitive !== null && primitive.raw) {return inner;}
+            if (primitive !== null && primitive.raw) {
+                return inner;
+            }
         }
         if (!is<Family>(value)) {
             reports.report(refused(syntax, call, site));
@@ -79,8 +91,12 @@ export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
 
 // Whether there is a condition now.
 function appendCondition(words: mut<TextPieces>, after: boolean, name: string, condition: Condition): boolean {
-    if (condition === null) {return after;}
-    if (after) {appendText(words, "; ");}
+    if (condition === null) {
+        return after;
+    }
+    if (after) {
+        appendText(words, "; ");
+    }
     appendText(words, name);
     appendText(words, ": ");
     appendText(words, is<Residual>(condition) ? condition.text : "not the smallest number of its type");
@@ -90,17 +106,25 @@ function appendCondition(words: mut<TextPieces>, after: boolean, name: string, c
 // What the author of the program has to make sure of, for the operation and then for its inputs.
 function conditionsOf(syntax: Syntax, definition: NodeId, rules: ExternalRules): string {
     const list = parameters(syntax, definition);
-    if (list === null) {throw new Error("Expected an external operation");}
+    if (list === null) {
+        throw new Error("Expected an external operation");
+    }
     let words = createText();
     appendText(words, "This has to hold: ");
     const whole = rules.effects.condition;
-    if (whole !== null) {appendText(words, whole);}
+    if (whole !== null) {
+        appendText(words, whole);
+    }
     let after = whole !== null;
-    if (rules.receiver !== null) {after = appendCondition(words, after, "this", rules.receiver.condition);}
+    if (rules.receiver !== null) {
+        after = appendCondition(words, after, "this", rules.receiver.condition);
+    }
     for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
         const input = syntax.child(definition, list.first + slot);
         const data = syntax.production(input);
-        if (!is<Parameter>(data)) {throw new Error("Expected an input");}
+        if (!is<Parameter>(data)) {
+            throw new Error("Expected an input");
+        }
         after = appendCondition(words, after, spelling(syntax, data.name.of(input)), rules.parameter(slot).condition);
     }
     return finishText(words);
@@ -116,7 +140,9 @@ function unacknowledged(context: Context, declaration: DeclarationId, rules: Ext
 function bodyCondition(bindings: Bindings, declaration: DeclarationId, site: Span): Finding | null {
     const syntax = bindings.syntax();
     const condition = syntax.items.obligation(bindings.definition(declaration).position);
-    if (condition === null) {return null;}
+    if (condition === null) {
+        return null;
+    }
     let words = createText();
     appendText(words, "This has to hold: ");
     appendText(words, condition);
@@ -132,7 +158,9 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
         return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
     }
     const slot = target.header.external;
-    if (slot === null) {return bodyCondition(bindings, target.declaration, site);}
+    if (slot === null) {
+        return bodyCondition(bindings, target.declaration, site);
+    }
     const rules = context.headers.rules(slot);
     const name = bindings.nameNode(target.declaration);
     const reason = rules.effects.unsupported;
@@ -140,21 +168,31 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
         const shown = libraryName(bindings.syntax(), bindings.definition(target.declaration), name);
         return Finding.unavailable(issueLINK10, site, shown, reason);
     }
-    if (rules.unsafe) {return unacknowledged(context, target.declaration, rules, site);}
+    if (rules.unsafe) {
+        return unacknowledged(context, target.declaration, rules, site);
+    }
     return rules.limited() ? Finding.plain(issueEXTERNAL03, site, bindings.syntax().span(name)) : null;
 }
 
 // The same comparison decides a declared input and rules out an omitted overload.
 export function allows(allowed: AllowedValue | null, value: Value): boolean {
-    if (allowed === null || value === null) {return false;}
-    if (is<AllowedText>(allowed)) {return is<string>(value) && value === allowed.text;}
-    if (!is<Scalar>(value)) {return false;}
+    if (allowed === null || value === null) {
+        return false;
+    }
+    if (is<AllowedText>(allowed)) {
+        return is<string>(value) && value === allowed.text;
+    }
+    if (!is<Scalar>(value)) {
+        return false;
+    }
     if (is<AllowedTruth>(allowed)) {
         const truth = value.booleanValue();
         return truth !== null && truth === allowed.value;
     }
     const domain = numeric(value.kind);
-    if (domain === null) {return false;}
+    if (domain === null) {
+        return false;
+    }
     const bits = numberIn(new SourceText(allowed.value, 0), domain);
     let arithmetic = new Calculation();
     return bits !== null && arithmetic.equal(value.bits, bits, domain);
@@ -163,7 +201,9 @@ export function allows(allowed: AllowedValue | null, value: Value): boolean {
 function listed(rows: TypedRows, rule: ParameterRule, id: ExpressionId): boolean {
     const value = rows.known.written(rows.expressions, id);
     for (let slot: uint32 = 0; slot < rule.valueCount(); slot += 1) {
-        if (allows(rule.value(slot), value)) {return true;}
+        if (allows(rule.value(slot), value)) {
+            return true;
+        }
     }
     return false;
 }
@@ -182,7 +222,9 @@ export class ExternalUse implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const definition = context.bindings.definition(this.target.declaration);
         const list = parameters(syntax, definition);
-        if (slot === null || list === null) {throw new Error("Missing contract of an external operation");}
+        if (slot === null || list === null) {
+            throw new Error("Missing contract of an external operation");
+        }
         const rules: borrow<ExternalRules> = context.headers.rules(slot);
         let valid = true;
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
@@ -193,10 +235,14 @@ export class ExternalUse implements ImplicitlyCopyable {
                 reports.report(Finding.plain(issueEXTERNAL03, syntax.span(value.node), syntax.span(input)));
                 valid = false;
             }
-            if (!rule.excludesMinimum()) {continue;}
+            if (!rule.excludesMinimum()) {
+                continue;
+            }
             const domain = numeric(context.headers.types().kind(value.type));
             const bits = rows.known.bits(rows.expressions, inputs.at(i));
-            if (domain === null || bits === null || !isMinimum(domain, bits)) {continue;}
+            if (domain === null || bits === null || !isMinimum(domain, bits)) {
+                continue;
+            }
             const parameter = syntax.child(definition, list.first + i);
             reports.report(Finding.plain(issueUNSAFE03, syntax.span(value.node), syntax.span(parameter)));
             valid = false;
@@ -212,10 +258,17 @@ export class ExternalUse implements ImplicitlyCopyable {
         const slot = this.target.header.external;
         if (slot === null) {
             const finding = bodyCondition(context.bindings, this.target.declaration, site);
-            if (finding === null && !unsafe) {return true;}
-            if (finding !== null && unsafe) {return true;}
-            if (finding !== null) {reports.report(move(finding));}
-            else {reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));}
+            if (finding === null && !unsafe) {
+                return true;
+            }
+            if (finding !== null && unsafe) {
+                return true;
+            }
+            if (finding !== null) {
+                reports.report(move(finding));
+            } else {
+                reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
+            }
             return false;
         }
         const rules = context.headers.rules(slot);
@@ -230,8 +283,11 @@ export class ExternalUse implements ImplicitlyCopyable {
         const role = device === null ? null : device.role;
         const barrier = role !== null && role === "barrier";
         if (rules.unsafe !== unsafe && !(unsafe && barrier)) {
-            reports.report(unsafe ? Finding.plain(issueUNSAFE02, site, syntax.span(node))
-                : unacknowledged(context, this.target.declaration, rules, site));
+            reports.report(
+                unsafe
+                    ? Finding.plain(issueUNSAFE02, site, syntax.span(node))
+                    : unacknowledged(context, this.target.declaration, rules, site),
+            );
             return false;
         }
         return !context.exits.active || this.values(context, rows, inputs, reports);
@@ -239,30 +295,53 @@ export class ExternalUse implements ImplicitlyCopyable {
 }
 
 // One column of the contract, for the inputs that the operation can change.
-function change(context: mut<Context>, rows: mut<TypedRows>, call: DirectCall, failing: boolean, reports: mut<Reports>): void {
+function change(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    call: DirectCall,
+    failing: boolean,
+    reports: mut<Reports>,
+): void {
     const slot = call.target.header.external;
-    if (slot === null) {throw new Error("Missing contract of an external operation");}
+    if (slot === null) {
+        throw new Error("Missing contract of an external operation");
+    }
     const bindings: borrow<Bindings> = context.bindings;
     const syntax = bindings.syntax();
     const rules: borrow<ExternalRules> = context.headers.rules(slot);
     const receiver = call.target.header.receiver;
     const before: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < call.count; i += 1) {
-        const access = receiver !== null && i === 0 ? receiver
-            : context.headers.types().parameterAccess(call.target.header.signature, i - before);
-        if (!access.mutable()) {continue;}
+        const access =
+            receiver !== null && i === 0
+                ? receiver
+                : context.headers.types().parameterAccess(call.target.header.signature, i - before);
+        if (!access.mutable()) {
+            continue;
+        }
         const id = rows.argument(call.first, i);
         const site = syntax.span(rows.expressions.at(id).node);
         const write = failing ? rules.input(i).failure : rules.input(i).normal;
-        if (write.whole()) {context.flow.exclusive(rows, id, site, reports);}
-        else if (write.changes()) {context.flow.contents(rows, id, site, reports);}
+        if (write.whole()) {
+            context.flow.exclusive(rows, id, site, reports);
+        } else if (write.changes()) {
+            context.flow.contents(rows, id, site, reports);
+        }
     }
 }
 
 // Both ends start from what holds after the inputs. True if the operation can fail here.
-export function performed(context: mut<Context>, rows: mut<TypedRows>, call: DirectCall, site: Span, reports: mut<Reports>): boolean {
+export function performed(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    call: DirectCall,
+    site: Span,
+    reports: mut<Reports>,
+): boolean {
     const slot = call.target.header.external;
-    if (slot === null) {return false;}
+    if (slot === null) {
+        return false;
+    }
     const fails = context.headers.rules(slot).effects.mayFail && context.exits.active;
     if (fails) {
         const mark = context.flow.facts.mark();

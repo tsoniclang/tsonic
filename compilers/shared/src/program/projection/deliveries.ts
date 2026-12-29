@@ -15,7 +15,9 @@ import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
 export function requirements(bindings: Bindings, owner: DeclarationId): IdList<Declaration> {
     let found = new IdList<Declaration>();
     for (let next = owner.position + 1; next < bindings.count(); next += 1) {
-        if (!bindings.syntax().belongsTo(next, owner.position)) {break;}
+        if (!bindings.syntax().belongsTo(next, owner.position)) {
+            break;
+        }
         found.append(bindings.declarationAt(next));
     }
     return move(found);
@@ -23,17 +25,26 @@ export function requirements(bindings: Bindings, owner: DeclarationId): IdList<D
 
 export function slotOf(bindings: Bindings, member: DeclarationId): uint32 {
     const owner = bindings.parent(member);
-    if (owner === null) {throw new Error("Missing interface of a requirement");}
+    if (owner === null) {
+        throw new Error("Missing interface of a requirement");
+    }
     return member.position - owner.position - 1;
 }
 
 // The functions that a claim supplies. A value of an interface has no generic function.
-export function implementations(bindings: Bindings, headers: Headers, key: DeliveryKey, claim: NodeId): List<InstanceKey> {
+export function implementations(
+    bindings: Bindings,
+    headers: Headers,
+    key: DeliveryKey,
+    claim: NodeId,
+): List<InstanceKey> {
     const members = requirements(bindings, headers.types().nominalOwner(key.seen));
     let found = createList<InstanceKey>();
     for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
         const method = headers.implementation(claim, members.at(slot));
-        if (method === null) {throw new Error("Unproved interface member");}
+        if (method === null) {
+            throw new Error("Unproved interface member");
+        }
         appendRow(found, new InstanceKey(method, key.concrete, noArguments, null));
     }
     return move(found);
@@ -51,22 +62,32 @@ export class Deliveries {
         this.claims = new IdList<Node>();
     }
 
-    count(): uint32 { return this.keys.count(); }
-    at(id: DeliveryId): borrow<DeliveryKey, this> { return this.keys.at(id); }
+    count(): uint32 {
+        return this.keys.count();
+    }
+    at(id: DeliveryId): borrow<DeliveryKey, this> {
+        return this.keys.at(id);
+    }
 
     // Where the class or the type parameter names the interface.
-    claim(id: DeliveryId): NodeId { return this.claims.at(id.position); }
+    claim(id: DeliveryId): NodeId {
+        return this.claims.at(id.position);
+    }
 
     lookup(concrete: TypeId, seen: TypeId): DeliveryId {
         const position = this.known.lookup(concrete.position, seen.position);
-        if (position === null) {throw new Error("Interface value was not reserved");}
+        if (position === null) {
+            throw new Error("Interface value was not reserved");
+        }
         return new Id<DeliveryKey>(position);
     }
 
     intern(this: mut<Deliveries>, key: DeliveryKey, claim: NodeId): DeliveryId {
         const next = this.count();
         const known = this.known.insert(key.concrete.position, key.seen.position, next);
-        if (known !== null) {return new Id<DeliveryKey>(known);}
+        if (known !== null) {
+            return new Id<DeliveryKey>(known);
+        }
         this.keys.append(key);
         this.claims.append(claim);
         return new Id<DeliveryKey>(next);

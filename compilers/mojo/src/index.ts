@@ -8,22 +8,32 @@ import { MojoOptions } from "./selection/options.js";
 
 // For a caller in JavaScript: positions and texts, and objects that another function of this file returned.
 
-export function createOptions(): MojoOptions { return new MojoOptions(); }
+export function createOptions(): MojoOptions {
+    return new MojoOptions();
+}
 
 export function selectEntry(options: mut<MojoOptions>, entry: uint32): void {
     // Nothing after this file asks whether a position is an unsigned number of 32 bits.
-    if (!isUint32(entry)) {invalidRange("Invalid position");}
+    if (!isUint32(entry)) {
+        invalidRange("Invalid position");
+    }
     options.select(entry);
 }
 
 export function selectName(options: mut<MojoOptions>, root: uint32, name: string): void {
-    if (!isUint32(root)) {invalidRange("Invalid module");}
+    if (!isUint32(root)) {
+        invalidRange("Invalid module");
+    }
     options.named(root, name);
 }
 
 // The functions and the classes without a body.
-export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
-export function externalClasses(program: Program): List<ExternalType> { return externalTypes(program); }
+export function externals(program: Program): List<ExternalSite> {
+    return externalSites(program);
+}
+export function externalClasses(program: Program): List<ExternalType> {
+    return externalTypes(program);
+}
 
 // The function of Mojo behind the one with this id. The module is a path of names with points between them, and `owner` is empty or the
 // struct of a method. Its conversions follow with `linkValue`, and what else it needs with `linkNeeds`.
@@ -38,7 +48,9 @@ export function linkValue(options: mut<MojoOptions>, conversion: string): void {
 
 // The native trait required by one input of the last function.
 export function linkCallback(options: mut<MojoOptions>, input: uint32, module: string, trait: string): void {
-    if (!isUint32(input)) {invalidRange("Invalid position");}
+    if (!isUint32(input)) {
+        invalidRange("Invalid position");
+    }
     options.links.callback(input, new TypeLink(module, trait));
 }
 
@@ -54,17 +66,29 @@ export function linkTrait(options: mut<MojoOptions>, id: string, trait: string):
 
 // One trait of a struct parameter, as the native file requires it.
 export function linkBound(options: mut<MojoOptions>, id: string, position: uint32, trait: string): void {
-    if (!isUint32(position)) {invalidRange("Invalid position");}
+    if (!isUint32(position)) {
+        invalidRange("Invalid position");
+    }
     appendRow(options.links.required, new TypeBound(id, position, trait, createList<uint32>()));
 }
 
 // A requirement on a type in a closed native signature. A path of zero steps denotes the whole input.
-export function linkParameter(options: mut<MojoOptions>, site: uint32, input: uint32, path: List<uint32>, trait: string): void {
-    if (!isUint32(site) || !isUint32(input)) {invalidRange("Invalid position");}
+export function linkParameter(
+    options: mut<MojoOptions>,
+    site: uint32,
+    input: uint32,
+    path: List<uint32>,
+    trait: string,
+): void {
+    if (!isUint32(site) || !isUint32(input)) {
+        invalidRange("Invalid position");
+    }
     let steps = createList<uint32>();
     for (let i: uint32 = 0; i < rowCount(path); i += 1) {
         const index = rowAt(path, i);
-        if (!isUint32(index)) {invalidRange("Invalid position");}
+        if (!isUint32(index)) {
+            invalidRange("Invalid position");
+        }
         appendRow(steps, index);
     }
     appendRow(options.links.required, new TypeBound(site, input, trait, move(steps)));
@@ -73,10 +97,16 @@ export function linkParameter(options: mut<MojoOptions>, site: uint32, input: ui
 // The last parameter bound also identifies the value to write at this position on the call.
 export function linkExplicit(options: mut<MojoOptions>, site: uint32, ordinal: uint32): void {
     const count = rowCount(options.links.required);
-    if (!isUint32(site) || !isUint32(ordinal) || count === 0) {invalidRange("Invalid explicit parameter");}
+    if (!isUint32(site) || !isUint32(ordinal) || count === 0) {
+        invalidRange("Invalid explicit parameter");
+    }
     const id = rowAt(options.links.required, count - 1).id;
-    if (!is<uint32>(id) || id !== site) {invalidRange("Expected a parameter of the same site");}
-    if (options.links.explicit.insert(site, ordinal, count - 1) !== null) {invalidRange("Repeated explicit parameter");}
+    if (!is<uint32>(id) || id !== site) {
+        invalidRange("Expected a parameter of the same site");
+    }
+    if (options.links.explicit.insert(site, ordinal, count - 1) !== null) {
+        invalidRange("Repeated explicit parameter");
+    }
 }
 
 // The struct of Mojo behind the class with this id.
@@ -84,4 +114,6 @@ export function linkClass(options: mut<MojoOptions>, id: string, module: string,
     options.links.type(id, new TypeLink(module, name));
 }
 
-export function emitMojo(program: Program, options: MojoOptions): MojoEmission { return emitProject(program, options); }
+export function emitMojo(program: Program, options: MojoOptions): MojoEmission {
+    return emitProject(program, options);
+}

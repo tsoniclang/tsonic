@@ -18,40 +18,90 @@ function check(state, modules = 10) {
     api.addRoot(project, "app", "p.t.ts");
     state(project);
     const { issue, limit, diagnostics, program } = api.checkSource(project);
-    return { program, issue: issue && [issue.code, issue.field], limit: limit && limit.dimension, codes: diagnostics?.map(row => row.code) };
+    return {
+        program,
+        issue: issue && [issue.code, issue.field],
+        limit: limit && limit.dimension,
+        codes: diagnostics?.map(row => row.code),
+    };
 }
 
 test("a file for all targets needs a module with the same logical path", () => {
-    assert.notEqual(check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "p.ts", "p.ts", text, true); }).program, null);
+    assert.notEqual(
+        check(project => {
+            add(project, "p.t.ts", "p.ts", text);
+            add(project, "p.ts", "p.ts", text, true);
+        }).program,
+        null,
+    );
     // The order within a round does not matter.
-    assert.notEqual(check(project => { add(project, "p.ts", "p.ts", text, true); add(project, "p.t.ts", "p.ts", text); }).program, null);
-    const other = check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "q.ts", "q.ts", text, true); });
+    assert.notEqual(
+        check(project => {
+            add(project, "p.ts", "p.ts", text, true);
+            add(project, "p.t.ts", "p.ts", text);
+        }).program,
+        null,
+    );
+    const other = check(project => {
+        add(project, "p.t.ts", "p.ts", text);
+        add(project, "q.ts", "q.ts", text, true);
+    });
     assert.deepEqual(other.issue, ["IN10", "form"]);
-    const second = check(project => { for (const name of ["p.ts", "o.ts"]) {add(project, name, "p.ts", text, true);} add(project, "p.t.ts", "p.ts", text); });
+    const second = check(project => {
+        for (const name of ["p.ts", "o.ts"]) {
+            add(project, name, "p.ts", text, true);
+        }
+        add(project, "p.t.ts", "p.ts", text);
+    });
     assert.deepEqual(second.issue, ["IN10", "form"]);
 });
 
 test("a file for all targets is no module of the program", () => {
-    const { program } = check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "p.ts", "p.ts", text + " export const n: int32 = 1;", true); });
+    const { program } = check(project => {
+        add(project, "p.t.ts", "p.ts", text);
+        add(project, "p.ts", "p.ts", text + " export const n: int32 = 1;", true);
+    });
     assert.equal(program, null);
-    const fitting = check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "p.ts", "p.ts", "const n: int32 = 1; " + text, true); }).program;
-    assert.deepEqual(api.programModules(fitting).map(row => row.module), ["p.t.ts"]);
-    assert.notEqual(check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "p.ts", "p.ts", text, true); api.addRoot(project, "app", "p.ts"); }).issue, null);
+    const fitting = check(project => {
+        add(project, "p.t.ts", "p.ts", text);
+        add(project, "p.ts", "p.ts", "const n: int32 = 1; " + text, true);
+    }).program;
+    assert.deepEqual(
+        api.programModules(fitting).map(row => row.module),
+        ["p.t.ts"],
+    );
+    assert.notEqual(
+        check(project => {
+            add(project, "p.t.ts", "p.ts", text);
+            add(project, "p.ts", "p.ts", text, true);
+            api.addRoot(project, "app", "p.ts");
+        }).issue,
+        null,
+    );
     // It counts for the limits.
-    assert.equal(check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "p.ts", "p.ts", text, true); }, 1).limit, "modules");
+    assert.equal(
+        check(project => {
+            add(project, "p.t.ts", "p.ts", text);
+            add(project, "p.ts", "p.ts", text, true);
+        }, 1).limit,
+        "modules",
+    );
 });
 
 test("only the file of the target uses a module for this target", () => {
-    const own = "import { g } from \"./g.ts\"; export function f(): int32 { return g(); }";
+    const own = 'import { g } from "./g.ts"; export function f(): int32 { return g(); }';
     const native = "export function g(): int32 { return 1; }";
     const accepted = check(project => {
-        add(project, "p.t.ts", "p.ts", own); add(project, "p.ts", "p.ts", text, true); add(project, "g.t.ts", "g.ts", native);
+        add(project, "p.t.ts", "p.ts", own);
+        add(project, "p.ts", "p.ts", text, true);
+        add(project, "g.t.ts", "g.ts", native);
         api.restrictModule(project, "app", "g.t.ts");
     });
     assert.notEqual(accepted.program, null);
     const refused = check(project => {
-        add(project, "p.t.ts", "p.ts", "export type A = int32;"); add(project, "g.t.ts", "g.ts", "export type A = int32;");
-        add(project, "p.ts", "p.ts", "import type { A as B } from \"./g.ts\"; export type A = B;", true);
+        add(project, "p.t.ts", "p.ts", "export type A = int32;");
+        add(project, "g.t.ts", "g.ts", "export type A = int32;");
+        add(project, "p.ts", "p.ts", 'import type { A as B } from "./g.ts"; export type A = B;', true);
         api.restrictModule(project, "app", "g.t.ts");
     });
     assert.deepEqual(refused.codes, ["LINK09"]);

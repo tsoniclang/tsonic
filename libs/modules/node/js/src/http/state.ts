@@ -49,10 +49,14 @@ export class RequestState {
 
 export function removeResponseHandler(state: Weak<Mutex<RequestState>>, target: Weak<ResponseHandlerEntry>): void {
     const entry = target.upgrade();
-    if (entry === null) {return;}
+    if (entry === null) {
+        return;
+    }
     entry.value.closed.store(true);
     const live = state.upgrade();
-    if (live === null) {return;}
+    if (live === null) {
+        return;
+    }
     const id = entry.value.id;
     let removed: Rc<ResponseHandlerEntry> | null = null;
     {

@@ -3,8 +3,12 @@ import { fail, print, sleep } from "./later.js";
 
 class Trace {
     name: string;
-    constructor(name: string) { this.name = name; }
-    @drop end(this: mut<Trace>): void { print(`end of ${this.name}`); }
+    constructor(name: string) {
+        this.name = name;
+    }
+    @drop end(this: mut<Trace>): void {
+        print(`end of ${this.name}`);
+    }
 }
 
 async function* numbers(): AsyncSequence<int32> {

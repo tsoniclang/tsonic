@@ -2,7 +2,16 @@ import { Enclose, Interior, MachineTarget, Open } from "../../core/operations/ma
 import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
-import { ArrayBuild, ArrayFill, Begin, ClosureBuild, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
+import {
+    ArrayBuild,
+    ArrayFill,
+    Begin,
+    ClosureBuild,
+    InterfaceBuild,
+    Join,
+    Quoted,
+    Widen,
+} from "../../core/operations/build.js";
 import { type Call } from "../../core/operations/call.js";
 import { Advance, Await } from "../../core/operations/control.js";
 import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
@@ -20,7 +29,9 @@ import { landings, positionCells } from "../state/inside.js";
 
 // The loans of a value, one for each loan position. Both paths or sources of one position count.
 export function join(ledger: mut<Ledger>, loans: mut<List<SupportId>>, position: uint32, support: SupportId): void {
-    while (rowCount(loans) <= position) {appendRow(loans, noSupport());}
+    while (rowCount(loans) <= position) {
+        appendRow(loans, noSupport());
+    }
     const before = rowAt(loans, position);
     const both = ledger.supports.union(before, support);
     exchangeRow(loans, position, both);
@@ -34,10 +45,18 @@ export function collect(ledger: mut<Ledger>, held: Lending, cells: IdList<Region
 }
 
 // All loans of what the operation takes over can be anywhere in the result.
-export function pooled(ledger: mut<Ledger>, held: Lending, inputs: InputRun, row: Operation, loans: mut<List<SupportId>>): void {
+export function pooled(
+    ledger: mut<Ledger>,
+    held: Lending,
+    inputs: InputRun,
+    row: Operation,
+    loans: mut<List<SupportId>>,
+): void {
     if (!is<ArrayBuild | ClosureBuild | InterfaceBuild | Widen>(row)) {
         // A new object, a new text, an AST and zero values have no loan. What a task or a sequence gives was checked where it came from.
-        if (resultOf(row) === null || is<Begin | ArrayFill | Join | Quoted | Await | Advance>(row)) {return;}
+        if (resultOf(row) === null || is<Begin | ArrayFill | Join | Quoted | Await | Advance>(row)) {
+            return;
+        }
         throw new Error("The loans of this operation are not known");
     }
     const hides = is<ClosureBuild | InterfaceBuild>(row);
@@ -49,21 +68,28 @@ export function pooled(ledger: mut<Ledger>, held: Lending, inputs: InputRun, row
         for (let next: uint32 = 0; next < cells.count(); next += 1) {
             let support = ledger.supportOf(held, cells.at(next));
             const uses = hides && slot.content.owned() && ledger.evidence.loan(slot.type, next).cleanup;
-            if (uses) {support = ledger.supports.cleaning(support);}
+            if (uses) {
+                support = ledger.supports.cleaning(support);
+            }
             all = ledger.supports.union(all, support);
         }
     }
     const result = resultOf(row);
-    if (result === null) {return;}
+    if (result === null) {
+        return;
+    }
     const slot: Slot = ledger.body.rows.slots.at(result);
     const count: uint32 = slot.content.owned() ? ledger.evidence.loanCount(slot.type) : 1;
-    for (let position: uint32 = 0; position < count; position += 1) {join(ledger, loans, position, all);}
+    for (let position: uint32 = 0; position < count; position += 1) {
+        join(ledger, loans, position, all);
+    }
 }
 
 // Ownership of a cell payload or job transfers its stored loans. Other calls use origin promises.
 export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: mut<List<SupportId>>): void {
     const target = row.target;
-    const cell = is<MachineTarget>(target) && is<Interior>(target.operation) && is<Enclose | Open>(target.operation.action);
+    const cell =
+        is<MachineTarget>(target) && is<Interior>(target.operation) && is<Enclose | Open>(target.operation.action);
     if (cell || ledger.evidence.launches(target)) {
         const job = inputOf(ledger.body, row, cell ? 0 : 1);
         if (is<Id<Slot>>(job)) {
@@ -72,15 +98,21 @@ export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: 
         }
         return;
     }
-    if (row.result === null) {return;}
+    if (row.result === null) {
+        return;
+    }
     const callee = calleeOf(ledger.body, row);
     const count = ledger.evidence.promiseCount(row.target, callee);
     ledger.work += count;
     for (let position: uint32 = 0; position < count; position += 1) {
         const promise = ledger.evidence.promise(row.target, callee, position);
-        if (!promise.certain) {continue;}
+        if (!promise.certain) {
+            continue;
+        }
         const value = inputOf(ledger.body, row, promise.input);
-        if (!is<Id<Slot>>(value)) {continue;}
+        if (!is<Id<Slot>>(value)) {
+            continue;
+        }
         // An operation of the language lends the place itself, or a part of a list.
         const exact = is<MachineTarget>(row.target);
         const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact, null));
@@ -93,14 +125,18 @@ function provided(ledger: mut<Ledger>, held: Lending, input: SlotId, source: uin
     const region = ledger.storage.slot(input);
     // The input ends with the call, so its own cells are not on the way.
     if (slot.content.owned()) {
-        if (source === null) {return noSupport();}
+        if (source === null) {
+            return noSupport();
+        }
         const cell = ledger.storage.position(region, slot.type, source);
         const support = ledger.supportOf(held, cell);
         return lent(ledger, noSupport(), support, by(noMembers<Region>()), handed);
     }
     const cell = ledger.storage.cell(region);
     const loan = ledger.supportOf(held, cell);
-    if (source === null) {return lent(ledger, noSupport(), loan, by(noMembers<Region>()), handed);}
+    if (source === null) {
+        return lent(ledger, noSupport(), loan, by(noMembers<Region>()), handed);
+    }
     let result = noSupport();
     for (let position: uint32 = 0; position < ledger.supports.entryCount(loan); position += 1) {
         const entry = ledger.supports.entryAt(loan, position);

@@ -8,7 +8,16 @@ import { Split } from "@core/operations/split";
 import type { OperationId } from "@core/operations/operation";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Method, VerifiedAccess, Address, Load, Variable, Builtin, type Expression, TextValue } from "../../tree/expression.js";
+import {
+    Method,
+    VerifiedAccess,
+    Address,
+    Load,
+    Variable,
+    Builtin,
+    type Expression,
+    TextValue,
+} from "../../tree/expression.js";
 import { Evaluate, Pair } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -24,14 +33,26 @@ export function countOf(tree: mut<Tree>, value: Id<Expression>): Id<Expression> 
     return tree.expressions.add(new Builtin("tsonic_runtime::list::count", values, false));
 }
 
-export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Evaluate | null {
+export function bound(
+    tree: mut<Tree>,
+    frame: Frame,
+    program: Program,
+    code: Verified,
+    id: OperationId,
+): Evaluate | null {
     const operation = code.body.row(id);
     const row = operation.operation;
-    if (!is<Bound>(row)) {return null;}
+    if (!is<Bound>(row)) {
+        return null;
+    }
     const index = operand(tree, frame, program, code, row.index);
-    if (index === null) {return null;}
+    if (index === null) {
+        return null;
+    }
     const length = operand(tree, frame, program, code, row.length);
-    if (length === null) {return null;}
+    if (length === null) {
+        return null;
+    }
     let args = new IdList<Expression>();
     args.append(index);
     args.append(length);
@@ -44,9 +65,13 @@ export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Pair | null {
     const operation = code.body.row(id);
     const row = operation.operation;
-    if (!is<Split>(row)) {return null;}
+    if (!is<Split>(row)) {
+        return null;
+    }
     const at = operand(tree, frame, program, code, row.at);
-    if (at === null) {return null;}
+    if (at === null) {
+        return null;
+    }
     const source = code.body.slot(row.source);
     const change = source.content.mutable();
     const variable = tree.expressions.add(new Variable(frame.name(row.source)));
@@ -54,7 +79,9 @@ export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     let args = new IdList<Expression>();
     args.append(sliceBase(tree, program, source, variable));
     args.append(at);
-    if (row.fails) {args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));}
+    if (row.fails) {
+        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+    }
     const checked = change ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
     const plain = change ? "tsonic_runtime::slice::halves_mut" : "tsonic_runtime::slice::halves";
     const run = tree.expressions.run(args);
@@ -71,13 +98,19 @@ export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, varia
     const kind = program.types.kind(source.type);
     const extent = kind.same(kindArray) ? program.types.size(program.types.extent(source.type)) : null;
     const empty = extent !== null && extent === 0;
-    if (!empty && !kind.same(kindList)) {return address;}
+    if (!empty && !kind.same(kindList)) {
+        return address;
+    }
     let inputs = new IdList<Expression>();
     inputs.append(address);
     const run = tree.expressions.run(inputs);
     const name = empty
-        ? (source.content.mutable() ? "tsonic_runtime::slice::empty_mut" : "tsonic_runtime::slice::empty")
-        : (source.content.mutable() ? "tsonic_runtime::slice::list_mut" : "tsonic_runtime::slice::list");
+        ? source.content.mutable()
+            ? "tsonic_runtime::slice::empty_mut"
+            : "tsonic_runtime::slice::empty"
+        : source.content.mutable()
+          ? "tsonic_runtime::slice::list_mut"
+          : "tsonic_runtime::slice::list";
     const slice = tree.expressions.add(new Builtin(name, run, false));
     return empty ? slice : tree.expressions.add(new VerifiedAccess(slice));
 }

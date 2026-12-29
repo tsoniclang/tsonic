@@ -63,8 +63,12 @@ export class Scopes {
             for (let at = start; at < this.ends.at(scope); at += 1) {
                 const subject = this.slots.at(at);
                 this.ranks.replace(subject.position, at - start);
-                if (subjects.duty(subject).same(dutyNothing)) {continue;}
-                if (consuming || !is<CaptureSlot>(body.rows.slots.at(new Id<Slot>(subject.position)).role)) {this.owners.append(subject);}
+                if (subjects.duty(subject).same(dutyNothing)) {
+                    continue;
+                }
+                if (consuming || !is<CaptureSlot>(body.rows.slots.at(new Id<Slot>(subject.position)).role)) {
+                    this.owners.append(subject);
+                }
             }
             this.ownerEnds.append(this.owners.count());
         }
@@ -88,10 +92,14 @@ export class Scopes {
         for (let row = body.rows.operations.count(); row > 0; row -= 1) {
             const operation = body.rows.operations.at(new Id<OperationRow>(row - 1)).operation;
             if (is<Scope>(operation)) {
-                if (this.operations.at(operation.mark.position) !== 0) {throw new Error("Repeated scope boundary");}
+                if (this.operations.at(operation.mark.position) !== 0) {
+                    throw new Error("Repeated scope boundary");
+                }
                 this.operations.replace(operation.mark.position, row);
             }
-            if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) {this.builds = true;}
+            if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) {
+                this.builds = true;
+            }
             if (is<Parts>(operation)) {
                 const slots = partSlots(body.rows, operation);
                 for (let position = slots.count(); position > 0; position -= 1) {
@@ -99,16 +107,22 @@ export class Scopes {
                 }
             } else {
                 const slot = filled(body.rows, operation);
-                if (slot !== null) {this.fill(body, subjects, slot, row);}
+                if (slot !== null) {
+                    this.fill(body, subjects, slot, row);
+                }
             }
         }
     }
 
     private fill(this: mut<Scopes>, body: Body, subjects: Subjects, slot: SlotId, row: uint32): void {
-        if (this.fillers.at(slot.position) !== 0) {return;}
+        if (this.fillers.at(slot.position) !== 0) {
+            return;
+        }
         this.fillers.replace(slot.position, row);
         const known = body.rows.slots.at(slot);
-        if (!isTemporary(known)) {return;}
+        if (!isTemporary(known)) {
+            return;
+        }
         this.list(known.scope, subjects.slot(slot));
     }
 
@@ -118,7 +132,9 @@ export class Scopes {
             const id = new Id<Slot>(position - 1);
             const slot = body.rows.slots.at(id);
             // A temporary that nothing fills holds nothing.
-            if (isTemporary(slot) && this.fillers.at(id.position) !== 0) {continue;}
+            if (isTemporary(slot) && this.fillers.at(id.position) !== 0) {
+                continue;
+            }
             this.list(slot.scope, subjects.slot(id));
         }
     }
@@ -129,12 +145,22 @@ export class Scopes {
         this.ends.replace(scope.position, at + 1);
     }
 
-    count(scope: ScopeId): uint32 { return this.ends.at(scope.position) - before(this.ends, scope.position); }
-    at(scope: ScopeId, rank: uint32): SubjectId { return this.slots.at(before(this.ends, scope.position) + rank); }
-    ownerCount(scope: ScopeId): uint32 { return this.ownerEnds.at(scope.position) - before(this.ownerEnds, scope.position); }
-    owner(scope: ScopeId, rank: uint32): SubjectId { return this.owners.at(before(this.ownerEnds, scope.position) + rank); }
+    count(scope: ScopeId): uint32 {
+        return this.ends.at(scope.position) - before(this.ends, scope.position);
+    }
+    at(scope: ScopeId, rank: uint32): SubjectId {
+        return this.slots.at(before(this.ends, scope.position) + rank);
+    }
+    ownerCount(scope: ScopeId): uint32 {
+        return this.ownerEnds.at(scope.position) - before(this.ownerEnds, scope.position);
+    }
+    owner(scope: ScopeId, rank: uint32): SubjectId {
+        return this.owners.at(before(this.ownerEnds, scope.position) + rank);
+    }
 
-    rank(slot: SlotId): uint32 { return this.ranks.at(slot.position); }
+    rank(slot: SlotId): uint32 {
+        return this.ranks.at(slot.position);
+    }
 
     // The operation of the scope, which comes after everything in it. Null for the root.
     end(scope: ScopeId): Id<OperationRow> | null {
@@ -145,7 +171,9 @@ export class Scopes {
     // The closing brace of the block. The root scope is left only by operations of its own.
     closing(body: Body, scope: ScopeId): Origin {
         const end = this.end(scope);
-        if (end === null) {throw new Error("Scope without an operation");}
+        if (end === null) {
+            throw new Error("Scope without an operation");
+        }
         return new Origin(body.rows.operations.at(end).origin.node, roleClosing);
     }
 
@@ -155,4 +183,6 @@ export class Scopes {
     }
 }
 
-function before(ends: Uint32Vector, scope: uint32): uint32 { return scope === 0 ? 0 : ends.at(scope - 1); }
+function before(ends: Uint32Vector, scope: uint32): uint32 {
+    return scope === 0 ? 0 : ends.at(scope - 1);
+}

@@ -87,5 +87,7 @@ export class Item {
         this.facts = [];
         this.reason = "";
     }
-    whole(this: mut<Item>, name: string, value: string): void { this.facts.add(new Fact("whole", 0, name, value, "")); }
+    whole(this: mut<Item>, name: string, value: string): void {
+        this.facts.add(new Fact("whole", 0, name, value, ""));
+    }
 }

@@ -5,14 +5,22 @@ import type { TokenKind } from "../../platform/vocabulary.js";
 class Terminal implements ImplicitlyCopyable {
     private readonly label: TokenKind;
 
-    constructor(label: TokenKind) { this.label = label; }
-    same(other: Terminal): boolean { return this.label === other.label; }
-    diagnosticName(): TokenKind { return this.label; }
+    constructor(label: TokenKind) {
+        this.label = label;
+    }
+    same(other: Terminal): boolean {
+        return this.label === other.label;
+    }
+    diagnosticName(): TokenKind {
+        return this.label;
+    }
 }
 
 export type { Terminal };
 
-export function tokenName(terminal: Terminal): TokenKind { return terminal.diagnosticName(); }
+export function tokenName(terminal: Terminal): TokenKind {
+    return terminal.diagnosticName();
+}
 
 export const tokenAssign = new Terminal("Assign");
 export const tokenPlusAssign = new Terminal("PlusAssign");

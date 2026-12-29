@@ -465,5 +465,5 @@ class Probe
     });
 }`;
 
-test("typed and void completions resume on the owner outside notification at bounded depth",
-    () => run([...tasks, "async/Imports.cs"], notifications));
+test("typed and void completions resume on the owner outside notification at bounded depth", () =>
+    run([...tasks, "async/Imports.cs"], notifications));

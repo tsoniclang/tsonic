@@ -57,13 +57,17 @@ export function transfer(frame: mut<Frame>, origin: Origin, place: PlaceId, resu
 
 // A null mode requests the original temporary, for a later place projection.
 export function deliver(frame: mut<Frame>, node: NodeId, value: Taken | null, mode: PassingMode | null): Taken | null {
-    if (mode === null || !is<Id<Slot>>(value)) {return value;}
+    if (mode === null || !is<Id<Slot>>(value)) {
+        return value;
+    }
     return deliverSlot(frame, node, value, mode);
 }
 
 export function deliverSlot(frame: mut<Frame>, node: NodeId, value: SlotId, mode: PassingMode): SlotId {
     const content: PassingMode = frame.builder.rows.slots.at(value).content;
-    if (content.same(mode)) {return value;}
+    if (content.same(mode)) {
+        return value;
+    }
     const place = through(frame, value);
     return read(frame, node, place, mode);
 }

@@ -12,16 +12,29 @@ import { host } from "./inventory.ts";
 // Both forms come from one list. They differ in where the names of the language come from, and in nothing else.
 test("the declarations for the released compiler and for the new one say the same", async () => {
     const platform = await catalog();
-    const seed = declarations(platform), next = declarations(platform, false);
+    const seed = declarations(platform),
+        next = declarations(platform, false);
     assert.equal(digest(JSON.stringify(seed)), pin.frontendContracts);
-    assert.deepEqual(next.map(module => module.source), host);
-    assert.deepEqual(next.map(module => module.source), seed.map(module => module.source));
+    assert.deepEqual(
+        next.map(module => module.source),
+        host,
+    );
+    assert.deepEqual(
+        next.map(module => module.source),
+        seed.map(module => module.source),
+    );
     for (const [index, module] of next.entries()) {
         const old = seed[index];
         assert.equal(module.text.includes('"tsonic/'), false, module.source);
         assert.equal(module.revision, old.revision);
-        const own = text => text.replace(/^import [^\n]* from "tsonic\/core";\n/gm, "").replaceAll(/ from "tsonic\/(core|resources)"/g, "");
-        const expected = own(old.text).replace("origins, ImplicitlyCopyable }", "origins, Copy as ImplicitlyCopyable }");
+        const own = text =>
+            text
+                .replace(/^import [^\n]* from "tsonic\/core";\n/gm, "")
+                .replaceAll(/ from "tsonic\/(core|resources)"/g, "");
+        const expected = own(old.text).replace(
+            "origins, ImplicitlyCopyable }",
+            "origins, Copy as ImplicitlyCopyable }",
+        );
         assert.equal(module.text, expected, module.source);
         assert.equal(module.operations.length, module.text.split("export declare function ").length - 1, module.source);
         for (const [at, operation] of module.operations.entries()) {
@@ -39,7 +52,12 @@ test("target format operations use the offsets of the selected header", () => {
         const { text } = formats(seed);
         assert.equal(text.includes('from "tsonic/core"'), seed);
         assert.equal(text.includes('from "lang:attributes"'), !seed);
-        const functions = [["concat", 2], ["decimal", 1], ["binaryDigits", 3], ["integerDigits", 3]];
+        const functions = [
+            ["concat", 2],
+            ["decimal", 1],
+            ["binaryDigits", 3],
+            ["integerDigits", 3],
+        ];
         const [format] = targetInputs(".", seed).contracts;
         assert.equal(format.text, text);
         assert.equal(format.operations.length, 4);
@@ -61,9 +79,13 @@ test("the seed includes the format declaration in path order and maps each front
     await writeFile(join(root, "src", "entry.ts"), first);
     await writeFile(join(root, "src", "notes.txt"), "not a source file");
 
-    const files = [], mappings = [];
-    await targetSources(root, (path, bytes, external) => files.push([path, bytes.toString(), external]),
-        (specifier, path) => mappings.push([specifier, path]));
+    const files = [],
+        mappings = [];
+    await targetSources(
+        root,
+        (path, bytes, external) => files.push([path, bytes.toString(), external]),
+        (specifier, path) => mappings.push([specifier, path]),
+    );
     const format = formats();
     assert.deepEqual(files, [
         ["src/entry.ts", first, null],
@@ -171,33 +193,49 @@ async function checkHost(files) {
     files.set("fixture/text.ts", textModule);
     files.set("frontend/platform/bits.ts", await readFile("src/platform/bits.ts", "utf8"));
     files.set("frontend/platform/core.ts", "export type { Copy as ImplicitlyCopyable, uint32 };");
-    files.set("frontend/platform/bitcast.ts", `
+    files.set(
+        "frontend/platform/bitcast.ts",
+        `
         export function bits32(n: float32): uint32 { if (n === 1.5) return 0x3fc0_0000; throw new Error("single"); }
         export function bits64(n: float64): uint64 { if (n === 1.5) return 0x3ff8_0000_0000_0000; throw new Error("double"); }
         export function floatFrom32(n: uint32): float32 { if (n === 0x3fc0_0000) return 1.5; throw new Error("low"); }
-        export function floatFrom64(n: uint64): float64 { if (n === 0x3ff8_0000_0000_0001) return 1.5; throw new Error("words"); }`);
+        export function floatFrom64(n: uint64): float64 { if (n === 0x3ff8_0000_0000_0001) return 1.5; throw new Error("words"); }`,
+    );
     const project = api.createProject(false);
     api.limitSource(project, 16, 100000, 10000, 20);
     api.limitAnalysis(project, 128, 10000000, 1000);
     api.limitEvaluation(project, 1_000_000, 128, 8_000_000);
     for (const [path, source] of files) {
-        api.addModule(project, "test", path, Buffer.from(source.replaceAll('"@platform/', '"../../../frontend/platform/')));
+        api.addModule(
+            project,
+            "test",
+            path,
+            Buffer.from(source.replaceAll('"@platform/', '"../../../frontend/platform/')),
+        );
     }
     api.mapModule(project, "test", "common:text", "test", "fixture/text.ts");
     api.beginAutoImports(project, "test", "tsonic.json", 0, 10);
     api.useAmbient(project, "test", "lang:all", "tsonic.json", 0, 10);
     api.addRoot(project, "test", "test.ts");
     const checked = api.checkSource(project);
-    assert.deepEqual([...checked.diagnostics].map(row => [row.code, row.site.module, row.site.line, row.site.column]), []);
+    assert.deepEqual(
+        [...checked.diagnostics].map(row => [row.code, row.site.module, row.site.line, row.site.column]),
+        [],
+    );
     assert.deepEqual([checked.issue, checked.limit], [null, null]);
     assert.ok(checked.program);
 }
 
 test("the ordinary host sources execute for each indexing convention", async () => {
     await assert.rejects(selfBuildSources("other"), /encoding/);
-    for (const [encoding, last] of [["utf8", 5], ["utf16", 3]]) {
+    for (const [encoding, last] of [
+        ["utf8", 5],
+        ["utf16", 3],
+    ]) {
         const files = await selfBuildSources(encoding);
-        files.set("test.ts", `
+        files.set(
+            "test.ts",
+            `
             import { unitLength, scalarAt, sliceUnits, startsAt, findUnits, lastUnits } from "./frontend/platform/strings";
             import { packFloat, createFloatCodec } from "./frontend/platform/ieee";
             import { binaryDigits, integerDigits } from "./backend/src/platform/format";
@@ -228,7 +266,8 @@ test("the ordinary host sources execute for each indexing convention", async () 
                 return true;
             }
             const ok = verify();
-            export function run(): boolean { return ok; }`);
+            export function run(): boolean { return ok; }`,
+        );
         await checkHost(files);
     }
 });
@@ -240,24 +279,39 @@ function wideCases() {
     const cases = [];
     function wide(n) {
         const words = [];
-        for (let m = n < 0n ? -n : n; m; m >>= 32n) {words.push(Number(m % base));}
+        for (let m = n < 0n ? -n : n; m; m >>= 32n) {
+            words.push(Number(m % base));
+        }
         return `new Wide([${words.join(",")}], ${n < 0n})`;
     }
     for (const [a, b] of [
-        [0n, 17n], [-(base ** 2n), 3n], [base ** 2n - 1n, -base], [-17n, -13n],
+        [0n, 17n],
+        [-(base ** 2n), 3n],
+        [base ** 2n - 1n, -base],
+        [-17n, -13n],
         // An overestimate of the quotient must be corrected by adding back the divisor.
-        [divisor * base - 1n, divisor], [base ** 7n - base - 1n, base ** 3n + 7n],
-        [-(base ** 5n + 73n), base ** 2n + 9n], [base ** 3n, -(base ** 2n - 1n)]
+        [divisor * base - 1n, divisor],
+        [base ** 7n - base - 1n, base ** 3n + 7n],
+        [-(base ** 5n + 73n), base ** 2n + 9n],
+        [base ** 3n, -(base ** 2n - 1n)],
     ]) {
         const width = a === 0n ? 0 : (a < 0n ? -a : a).toString(2).length;
         const expressions = [
-            ["addWide(a, b)", a + b], ["subtractWide(a, b)", a - b], ["multiplyWide(a, b)", a * b],
-            ["quotientWide(a, b)", a / b], ["remainderWide(a, b)", a % b],
-            ["andWide(a, b)", a & b], ["orWide(a, b)", a | b], ["xorWide(a, b)", a ^ b],
-            ["invertWide(a)", ~a], ["shiftRightWide(a, 37)", a >> 37n],
-            ["shiftLeftWide(a, 65)", a << 65n], ["shiftRightWide(a, 300)", a >> 300n],
-            ["unsignedWide(a, 35)", BigInt.asUintN(35, a)], ["signedWide(a, 33)", BigInt.asIntN(33, a)],
-            ["wideInteger(wideBits(a))", BigInt.asUintN(128, a)]
+            ["addWide(a, b)", a + b],
+            ["subtractWide(a, b)", a - b],
+            ["multiplyWide(a, b)", a * b],
+            ["quotientWide(a, b)", a / b],
+            ["remainderWide(a, b)", a % b],
+            ["andWide(a, b)", a & b],
+            ["orWide(a, b)", a | b],
+            ["xorWide(a, b)", a ^ b],
+            ["invertWide(a)", ~a],
+            ["shiftRightWide(a, 37)", a >> 37n],
+            ["shiftLeftWide(a, 65)", a << 65n],
+            ["shiftRightWide(a, 300)", a >> 300n],
+            ["unsignedWide(a, 35)", BigInt.asUintN(35, a)],
+            ["signedWide(a, 33)", BigInt.asIntN(33, a)],
+            ["wideInteger(wideBits(a))", BigInt.asUintN(128, a)],
         ];
         cases.push(`{
             const a = ${wide(a)};
@@ -271,7 +325,9 @@ function wideCases() {
 
 test("shared Wide arithmetic matches BigInt across signed word boundaries", async () => {
     const files = await selfBuildSources("utf8");
-    files.set("test.ts", `
+    files.set(
+        "test.ts",
+        `
         import { Wide, wideWord, wideInteger, wideBits, wideLength, compareWide, appendDigit, addWide,
             subtractWide, multiplyWide, quotientWide, remainderWide, andWide, orWide, xorWide, invertWide,
             negateWide, shiftLeftWide, shiftRightWide, signedWide, unsignedWide, lowWord, truncateWide
@@ -294,6 +350,7 @@ test("shared Wide arithmetic matches BigInt across signed word boundaries", asyn
             throw new Error("zero divisor");
         }
         const ok = verify();
-        export function run(): boolean { return ok; }`);
+        export function run(): boolean { return ok; }`,
+    );
     await checkHost(files);
 });

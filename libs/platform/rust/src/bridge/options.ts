@@ -1,7 +1,15 @@
 import { Endpoint } from "../io";
 import {
-    Reuse, IPv6Only, ResetOnClose, NoDelay, KeepAlive, BufferSize, TimeToLive, Broadcast,
-    MulticastLoopback, Membership
+    Reuse,
+    IPv6Only,
+    ResetOnClose,
+    NoDelay,
+    KeepAlive,
+    BufferSize,
+    TimeToLive,
+    Broadcast,
+    MulticastLoopback,
+    Membership,
 } from "../network/types";
 import { setOption } from "../network/socket";
 import { AddressData, restore, restorePeer } from "./values";

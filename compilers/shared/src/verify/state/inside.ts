@@ -12,13 +12,19 @@ import { type Lending, noSupport, type SupportId, type Supports } from "./suppor
 
 // Whether a loan at this position of a value can be below a place that a loan of the type `seen` refers to.
 function below(storage: mut<Storage>, type: TypeId, position: uint32, seen: TypeId | null): boolean {
-    if (seen === null) {return true;}
+    if (seen === null) {
+        return true;
+    }
     let at = type;
     const depth = storage.evidence.loan(type, position).depth;
     for (let step: uint32 = 0; step < depth; step += 1) {
-        if (storage.evidence.fits(at, seen)) {return true;}
+        if (storage.evidence.fits(at, seen)) {
+            return true;
+        }
         const field = storage.evidence.field(at, storage.evidence.loanField(type, position, step));
-        if (!field.content.owned()) {return false;}
+        if (!field.content.owned()) {
+            return false;
+        }
         at = field.type;
     }
     return storage.placing(at, seen).holds;
@@ -35,10 +41,14 @@ function gather(storage: mut<Storage>, region: RegionId, result: mut<IdList<Regi
         return;
     }
     for (let position: uint32 = 0; position < storage.evidence.loanCount(type); position += 1) {
-        if (!below(storage, type, position, seen)) {continue;}
+        if (!below(storage, type, position, seen)) {
+            continue;
+        }
         const cell = storage.position(base, type, position);
         // Positions with one cell follow each other.
-        if (result.count() === first || !result.at(result.count() - 1).same(cell)) {result.append(cell);}
+        if (result.count() === first || !result.at(result.count() - 1).same(cell)) {
+            result.append(cell);
+        }
     }
     storage.work += storage.evidence.loanCount(type);
 }
@@ -64,19 +74,28 @@ export class Cells {
         this.rows = this.loose ? spots(storage, region) : storage.all(region, type, owned);
     }
 
-    count(position: uint32): uint32 { return this.loose ? this.rows.count() : 1; }
-    at(position: uint32, next: uint32): RegionId { return this.rows.at(this.loose ? next : position); }
+    count(position: uint32): uint32 {
+        return this.loose ? this.rows.count() : 1;
+    }
+    at(position: uint32, next: uint32): RegionId {
+        return this.rows.at(this.loose ? next : position);
+    }
 }
 
 // The cells of the loan that a place is itself.
 export function loanCells(storage: mut<Storage>, region: RegionId, result: mut<IdList<Region>>): void {
-    if (storage.loose(region)) {gather(storage, region, result);}
-    else {result.append(storage.cell(region));}
+    if (storage.loose(region)) {
+        gather(storage, region, result);
+    } else {
+        result.append(storage.cell(region));
+    }
 }
 
 // The cells of a loan position in a value of this type.
 export function positionCells(storage: mut<Storage>, region: RegionId, type: TypeId, position: uint32): IdList<Region> {
-    if (storage.loose(region)) {return spots(storage, region);}
+    if (storage.loose(region)) {
+        return spots(storage, region);
+    }
     let result = new IdList<Region>();
     result.append(storage.position(region, type, position));
     return move(result);
@@ -89,7 +108,9 @@ function leads(storage: mut<Storage>, type: TypeId, position: uint32, seen: Type
     for (let step: uint32 = 0; step < depth; step += 1) {
         const field = storage.evidence.field(at, storage.evidence.loanField(type, position, step));
         at = field.type;
-        if (field.content.owned()) {continue;}
+        if (field.content.owned()) {
+            continue;
+        }
         const target = storage.placing(at, seen);
         return target.holds || target.behind;
     }
@@ -98,10 +119,15 @@ function leads(storage: mut<Storage>, type: TypeId, position: uint32, seen: Type
 
 // What is known about a cell that has no row: it has what the caller has put there, or nothing. If the type is open, the instance asks.
 export function usualIn(storage: mut<Storage>, supports: mut<Supports>, cell: RegionId): SupportId {
-    if (!storage.given(storage.regions.at(cell).root) || storage.unsaid(cell) || storage.noSource(cell)) {return noSupport();}
+    if (!storage.given(storage.regions.at(cell).root) || storage.unsaid(cell) || storage.noSource(cell)) {
+        return noSupport();
+    }
     const changes = storage.lends(cell);
     const target = storage.target(cell);
-    return supports.withEntry(noSupport(), new Entry(target, new Access(changes, false, false), by(noMembers<Region>()), supplied()));
+    return supports.withEntry(
+        noSupport(),
+        new Entry(target, new Access(changes, false, false), by(noMembers<Region>()), supplied()),
+    );
 }
 
 export function supportIn(storage: mut<Storage>, supports: mut<Supports>, held: Lending, cell: RegionId): SupportId {
@@ -143,7 +169,9 @@ class Search {
         const prior = rowAt(this.rows, known);
         const through = supports.cells.union(prior.way.through, reached.way.through);
         const needs = supports.cells.union(prior.way.needs, reached.way.needs);
-        if (through.same(prior.way.through) && needs.same(prior.way.needs)) {return;}
+        if (through.same(prior.way.through) && needs.same(prior.way.needs)) {
+            return;
+        }
         const way = new Way(through, needs, reached.way.view);
         exchangeRow(this.rows, known, new Reached(reached.region, way));
         this.pending.append(known);
@@ -158,13 +186,23 @@ class Search {
     }
 
     // What the loans in the region refer to. A loan for change leads there only through others for change.
-    private follow(this: mut<Search>, storage: mut<Storage>, supports: mut<Supports>, held: Lending, from: Reached): void {
+    private follow(
+        this: mut<Search>,
+        storage: mut<Storage>,
+        supports: mut<Supports>,
+        held: Lending,
+        from: Reached,
+    ): void {
         const type = storage.typeOf(from.region);
         // The input has brought loans of several types there. What is behind them has the same input.
-        if (type === null || !storage.placing(type, this.seen).behind) {return;}
+        if (type === null || !storage.placing(type, this.seen).behind) {
+            return;
+        }
         const cells = new Cells(storage, from.region, type, true);
         for (let position: uint32 = 0; position < cells.positions; position += 1) {
-            if (!cells.loose && !leads(storage, type, position, this.seen)) {continue;}
+            if (!cells.loose && !leads(storage, type, position, this.seen)) {
+                continue;
+            }
             for (let next: uint32 = 0; next < cells.count(position); next += 1) {
                 const cell = cells.at(position, next);
                 const support = supportIn(storage, supports, held, cell);
@@ -172,7 +210,9 @@ class Search {
                 storage.work += 1 + count;
                 for (let at: uint32 = 0; at < count; at += 1) {
                     const entry = supports.entryAt(support, at);
-                    if (this.changes && !entry.access.changes) {continue;}
+                    if (this.changes && !entry.access.changes) {
+                        continue;
+                    }
                     const through = supports.cells.union(from.way.through, entry.way.through);
                     const needs = supports.cells.union(from.way.needs, entry.way.needs);
                     const way = new Way(supports.cells.add(through, cell), supports.cells.add(needs, cell), null);
@@ -185,7 +225,13 @@ class Search {
 }
 
 // The places of this type that the loan can refer to.
-export function landings(storage: mut<Storage>, supports: mut<Supports>, held: Lending, entry: Entry, type: TypeId): List<Reached> {
+export function landings(
+    storage: mut<Storage>,
+    supports: mut<Supports>,
+    held: Lending,
+    entry: Entry,
+    type: TypeId,
+): List<Reached> {
     let result = createList<Reached>();
     if (!storage.unknown(entry.region)) {
         const region = storage.typed(entry.region, type);

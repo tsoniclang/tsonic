@@ -24,18 +24,32 @@ export function scoped(draft: mut<Draft>, mark: uint32): void {
 }
 export function protects(draft: mut<Draft>, error: uint32, pending: uint32): void {
     let finalizer: Finalizer | null = null;
-    if (pending !== 0) {finalizer = new Finalizer(slotAt(pending - 1), lastBlock(draft));}
+    if (pending !== 0) {
+        finalizer = new Finalizer(slotAt(pending - 1), lastBlock(draft));
+    }
     let handler: Handler | null = null;
-    if (error !== 0) {handler = new Handler(slotAt(error - 1), lastBlock(draft));}
+    if (error !== 0) {
+        handler = new Handler(slotAt(error - 1), lastBlock(draft));
+    }
     const body = lastBlock(draft);
     add(draft, new Protect(body, handler, finalizer));
 }
-export function raises(draft: mut<Draft>, error: uint32): void { add(draft, new Leave(new ThrowExit(slotAt(error)))); }
-export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addSlot(draft, localSlot, type, 2).position; }
-export function operationCount(draft: Draft): uint32 { return draft.code.operations.count(); }
-export function lastOperation(draft: Draft): uint32 { return draft.code.operations.count() - 1; }
+export function raises(draft: mut<Draft>, error: uint32): void {
+    add(draft, new Leave(new ThrowExit(slotAt(error))));
+}
+export function errorSlot(draft: mut<Draft>, type: uint32): uint32 {
+    return addSlot(draft, localSlot, type, 2).position;
+}
+export function operationCount(draft: Draft): uint32 {
+    return draft.code.operations.count();
+}
+export function lastOperation(draft: Draft): uint32 {
+    return draft.code.operations.count() - 1;
+}
 
-export function pieceCount(draft: Draft): uint32 { return rowCount(draft.pieces); }
+export function pieceCount(draft: Draft): uint32 {
+    return rowCount(draft.pieces);
+}
 
 export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32, plain: boolean): void {
     const guard: Always | ByFlag = flag === 0 ? always : new ByFlag(new Id<Flag>(flag - 1));
@@ -56,7 +70,9 @@ export function exit(draft: mut<Draft>, mark: uint32, operation: uint32, event: 
     appendRow(draft.exits, new Ending(mark, operation, event, group));
 }
 
-export function changeCount(draft: Draft): uint32 { return rowCount(draft.changes); }
+export function changeCount(draft: Draft): uint32 {
+    return rowCount(draft.changes);
+}
 
 export function change(draft: mut<Draft>, operation: uint32, event: string, unless: uint32, value: boolean): void {
     appendRow(draft.changes, new Change(operation, event, unless, value));

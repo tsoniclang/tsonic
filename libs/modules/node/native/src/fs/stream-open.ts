@@ -6,7 +6,9 @@ import { validatePosition } from "./from-native";
 
 function check(path: string, start: int64 | null): void {
     validatePosition(start);
-    if (path.contains("\x00")) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid file stream path");}
+    if (path.contains("\x00")) {
+        throw new Error("ERR_INVALID_ARG_VALUE: Invalid file stream path");
+    }
 }
 
 export function openReadStream(path: string, flags: string, options: StreamOptions): NativeStream {

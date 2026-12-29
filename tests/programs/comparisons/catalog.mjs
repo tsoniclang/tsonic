@@ -11,7 +11,9 @@ async function interactions() {
     const projects = new Map();
     for (const file of ["equivalent-forms", "indirect-map", "refill-paths"]) {
         const rows = await readFileOfCases(new URL("./", import.meta.url), "interactions/" + file);
-        for (const { name, content } of rows) {projects.set(name, () => observed(content));}
+        for (const { name, content } of rows) {
+            projects.set(name, () => observed(content));
+        }
     }
     return projects;
 }
@@ -19,16 +21,26 @@ async function interactions() {
 // Every project by its name, `group/name`, with a function that reads it. `backend` is the folder of the present backend.
 export async function catalog({ backend, groups: selected = [] }) {
     const groups = [await cases(), closures(), samples(), compilers(backend)];
-    if (selected.includes("variants") || selected.includes("budgets")) {groups.push(await variants(selected));}
-    if (selected.includes("interactions")) {groups.push(await interactions());}
-    if (selected.includes("libraries")) {groups.push(await libraries());}
+    if (selected.includes("variants") || selected.includes("budgets")) {
+        groups.push(await variants(selected));
+    }
+    if (selected.includes("interactions")) {
+        groups.push(await interactions());
+    }
+    if (selected.includes("libraries")) {
+        groups.push(await libraries());
+    }
     return new Map(groups.flatMap(group => [...group]));
 }
 
 // A choice is the name of a project or the beginning of one up to a `/` or a `:`.
 export function chosen(names, choices) {
     const matches = (name, choice) => name === choice || name.startsWith(choice + "/") || name.startsWith(choice + ":");
-    for (const choice of choices) {if (!names.some(name => matches(name, choice))) {throw new Error("No such project: " + choice);}}
+    for (const choice of choices) {
+        if (!names.some(name => matches(name, choice))) {
+            throw new Error("No such project: " + choice);
+        }
+    }
     return choices.length === 0 ? names : names.filter(name => choices.some(choice => matches(name, choice)));
 }
 

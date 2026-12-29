@@ -44,7 +44,7 @@ export class ResourceUsage {
         ipcReceived: int64,
         signalsCount: int64,
         voluntaryContextSwitches: int64,
-        involuntaryContextSwitches: int64
+        involuntaryContextSwitches: int64,
     ) {
         this.userCPUTime = userCPUTime;
         this.systemCPUTime = systemCPUTime;

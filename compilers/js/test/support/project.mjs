@@ -23,7 +23,9 @@ export function sandbox(files = {}) {
     const cwd = join(folder, "project");
     mkdirSync(cwd);
     write(cwd, "package.json", '{"type":"module","private":true}');
-    for (const [file, text] of Object.entries(files)) {write(cwd, file, text);}
+    for (const [file, text] of Object.entries(files)) {
+        write(cwd, file, text);
+    }
     return cwd;
 }
 
@@ -33,11 +35,16 @@ export function write(cwd, file, text) {
 
 export function run(cwd, args, { env = {}, status = 0 } = {}) {
     const result = spawnSync(process.execPath, args, {
-        cwd, timeout: args[0] === command ? 60_000 : 15_000, encoding: "utf8", env: { ...process.env, FAIL_OBSERVATION: "0", ...env },
+        cwd,
+        timeout: args[0] === command ? 60_000 : 15_000,
+        encoding: "utf8",
+        env: { ...process.env, FAIL_OBSERVATION: "0", ...env },
     });
     assert.ifError(result.error);
     assert.equal(result.status, status, args.join(" ") + "\n" + result.stdout + result.stderr);
-    if (status === 0) {assert.equal(result.stderr, "");}
+    if (status === 0) {
+        assert.equal(result.stderr, "");
+    }
     return result;
 }
 
@@ -48,7 +55,9 @@ function imported(out, files) {
         const text = readFileSync(join(out, file), "utf8");
         for (const [, path] of text.matchAll(/^(?:import|export) .*?"(\.[^"]+)";$/gm)) {
             const target = relative(out, resolve(out, dirname(file), path));
-            if (!target.startsWith("..")) {found.add(target);}
+            if (!target.startsWith("..")) {
+                found.add(target);
+            }
         }
     }
     return found;
@@ -60,18 +69,23 @@ let serial = 0;
 export function execute(cwd, source, worker = false, options) {
     const file = "run" + serial++ + ".mjs";
     write(cwd, file, source);
-    if (!worker) {return run(cwd, [file], options);}
+    if (!worker) {
+        return run(cwd, [file], options);
+    }
     const launch = "launch" + serial++ + ".mjs";
-    write(cwd, launch, 'import { Worker } from "node:worker_threads";\n' +
-        'new Worker(new URL("./' + file + '", import.meta.url));\n');
+    write(
+        cwd,
+        launch,
+        'import { Worker } from "node:worker_threads";\n' + 'new Worker(new URL("./' + file + '", import.meta.url));\n',
+    );
     return run(cwd, [launch], options);
 }
 
 // The settings of a project with its sources in the folder itself: an application whose `main` is in `root`, or functions
 // `names` of `root` for callers in JavaScript. The output is the folder `output`. `settings` has further fields.
 export function settingsOf({ root = "main.ts", names, worker = false, output = "out", settings = {} } = {}) {
-    const target = { ...worker ? { worker } : {}, ...names ? { exports: { [root]: names } } : {} };
-    return { ...names ? {} : { main: root }, targets: { js: target }, source: ".", output, ...settings };
+    const target = { ...(worker ? { worker } : {}), ...(names ? { exports: { [root]: names } } : {}) };
+    return { ...(names ? {} : { main: root }), targets: { js: target }, source: ".", output, ...settings };
 }
 
 // Writes these settings and starts the command. `status` is the expected exit code.
@@ -82,7 +96,8 @@ export function build(cwd, options = {}, status = 0) {
 
 export function compile(files, options = {}) {
     const { cwd = sandbox(files), root, names, worker, settings, reject } = options;
-    const { stdout, stderr } = build(cwd, { root, names, worker, settings }, reject ? 1 : 0), out = join(cwd, "out");
+    const { stdout, stderr } = build(cwd, { root, names, worker, settings }, reject ? 1 : 0),
+        out = join(cwd, "out");
     if (reject) {
         assert.equal(stdout, "");
         assert.equal(existsSync(out), false);
@@ -104,11 +119,25 @@ export function compile(files, options = {}) {
         for (const root of roots) {
             const stem = root.slice(0, -4);
             declarations.push(stem + ".d.ts", stem + ".d.mts");
-            for (const row of manifest.exports) {if (row.module === root) {assert.equal(row.types, stem + ".d.ts");}}
+            for (const row of manifest.exports) {
+                if (row.module === root) {
+                    assert.equal(row.types, stem + ".d.ts");
+                }
+            }
         }
-        if (declarations.some(path => readFileSync(join(out, path), "utf8").includes('import("./handles.js")'))) {declarations.push("handles.d.ts");}
+        if (declarations.some(path => readFileSync(join(out, path), "utf8").includes('import("./handles.js")'))) {
+            declarations.push("handles.d.ts");
+        }
     }
-    const top = [".tsonic", ...declarations, ...modules, ...modules.map(module => module + ".map"), ...launchers, "manifest.json", ...(runtime.length > 0 ? ["runtime"] : [])];
+    const top = [
+        ".tsonic",
+        ...declarations,
+        ...modules,
+        ...modules.map(module => module + ".map"),
+        ...launchers,
+        "manifest.json",
+        ...(runtime.length > 0 ? ["runtime"] : []),
+    ];
     assert.deepEqual(readdirSync(out).sort(), top.sort());
     const used = [...imported(out, [...modules, ...launchers])].filter(file => file.startsWith("runtime"));
     assert.deepEqual(used.map(file => basename(file)).sort(), runtime);
@@ -118,15 +147,17 @@ export function compile(files, options = {}) {
 
 export function inert({ cwd, modules, worker }) {
     for (const dynamic of [false, true]) {
-        const loads = modules.map(file => dynamic
-            ? 'await import("./out/' + file + '");'
-            : 'import "./out/' + file + '";');
+        const loads = modules.map(file =>
+            dynamic ? 'await import("./out/' + file + '");' : 'import "./out/' + file + '";',
+        );
         assert.equal(execute(cwd, loads.join("\n"), worker).stdout, "");
     }
 }
 
 // The text of a module of the output, for a test of what it costs.
-export function text({ cwd }, file) { return readFileSync(join(cwd, "out", file), "utf8"); }
+export function text({ cwd }, file) {
+    return readFileSync(join(cwd, "out", file), "utf8");
+}
 
 export function exercise({ cwd, manifest, worker }, body, options) {
     const path = "./out/" + manifest.exports[0].module;

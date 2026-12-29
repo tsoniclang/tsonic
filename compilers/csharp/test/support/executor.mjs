@@ -57,11 +57,14 @@ function installAddress(compiler) {
     mkdirSync(join(folder, "src"), { recursive: true });
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "@tsonic/common", version: "1.0.0" }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "common:", targets: ["csharp"] }));
-    writeFileSync(join(folder, "src/address.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(folder, "src/address.ts"),
+        `import { attr, native } from "lang:attributes";
 import { Copy, Plain, ThreadBound } from "lang:capabilities";
 attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}));
 export declare class Location<T extends Plain> implements Copy, ThreadBound {}
-`);
+`,
+    );
 }
 
 export function installExecutor(folder) {
@@ -74,14 +77,31 @@ export function installExecutor(folder) {
         package: "runtime-support",
         events: { module: "support:events", eventOwner: "registry", offer: "dispatch" },
         failure: { module: "support:problem", factory: "make" },
-        broker: { module: "support:table", readyWhile: "next", handle: "create", wake: "notify", wait: "park", cancel: "cancel", shutdown: "retire", idle: "idle" }
+        broker: {
+            module: "support:table",
+            readyWhile: "next",
+            handle: "create",
+            wake: "notify",
+            wait: "park",
+            cancel: "cancel",
+            shutdown: "retire",
+            idle: "idle",
+        },
     };
-    writeFileSync(join(compiler, "package.json"), JSON.stringify({
-        name: "@tsonic/csharp", version: "0.3.0", dependencies: { "runtime-support": "1.0.0", "@tsonic/common": "1.0.0" },
-        tsonic: { target: "csharp", runtime }
-    }));
+    writeFileSync(
+        join(compiler, "package.json"),
+        JSON.stringify({
+            name: "@tsonic/csharp",
+            version: "0.3.0",
+            dependencies: { "runtime-support": "1.0.0", "@tsonic/common": "1.0.0" },
+            tsonic: { target: "csharp", runtime },
+        }),
+    );
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "runtime-support", version: "1.0.0" }));
-    writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "support:", autoImport: ["lang:all"], targets: ["csharp"] }));
+    writeFileSync(
+        join(lib, "tsonic.json"),
+        JSON.stringify({ name: "support:", autoImport: ["lang:all"], targets: ["csharp"] }),
+    );
     writeFileSync(join(lib, "src/events.ts"), events);
     writeFileSync(join(lib, "src/problem.ts"), failure);
     writeFileSync(join(lib, "src/table.ts"), broker);
@@ -116,8 +136,13 @@ export declare function close(port: Endpoint): void;
 export function endpointApplication(cwd, invalid = false) {
     const lib = join(cwd, "node_modules/runtime-support/src");
     const text = invalid ? endpointTypes.replace("borrow<Resource,", "borrow<Socket,") : endpointTypes;
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({private:true, dependencies:{"runtime-support":"1.0.0"}}));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, dependencies: { "runtime-support": "1.0.0" } }),
+    );
     writeFileSync(join(lib, "io.ts"), text);
-    writeFileSync(join(lib, "table.ts"), broker.replace("export class Port implements Copy {}",
-        'import { Endpoint as Port } from "./io";'));
+    writeFileSync(
+        join(lib, "table.ts"),
+        broker.replace("export class Port implements Copy {}", 'import { Endpoint as Port } from "./io";'),
+    );
 }

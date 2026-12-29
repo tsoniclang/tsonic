@@ -15,7 +15,7 @@ import {
     onMessageAborted,
     onMessageTimeout,
     onMessageError,
-    onMessageClose
+    onMessageClose,
 } from "./handles";
 
 function readHeaders(native: NodeIncomingMessage, trailers: boolean): Headers {
@@ -28,7 +28,10 @@ function readHeaders(native: NodeIncomingMessage, trailers: boolean): Headers {
     return move(result);
 }
 
-async function* messageValues(handle: owned<IncomingMessageHandle>, reader: owned<StreamReader>): AsyncSequence<uint8[]> {
+async function* messageValues(
+    handle: owned<IncomingMessageHandle>,
+    reader: owned<StreamReader>,
+): AsyncSequence<uint8[]> {
     let complete = false;
     try {
         while (true) {
@@ -40,7 +43,9 @@ async function* messageValues(handle: owned<IncomingMessageHandle>, reader: owne
             yield move(chunk);
         }
     } finally {
-        if (!complete) {destroyIncoming(handle.native());}
+        if (!complete) {
+            destroyIncoming(handle.native());
+        }
     }
 }
 
@@ -67,9 +72,15 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
         this.headers = readHeaders(native, false);
     }
 
-    trailers(): Headers { return readHeaders(this.handle.native(), true); }
-    complete(): boolean { return readIncomingFields(this.handle.native()).complete; }
-    aborted(): boolean { return readIncomingFields(this.handle.native()).aborted; }
+    trailers(): Headers {
+        return readHeaders(this.handle.native(), true);
+    }
+    complete(): boolean {
+        return readIncomingFields(this.handle.native()).complete;
+    }
+    aborted(): boolean {
+        return readIncomingFields(this.handle.native()).aborted;
+    }
 
     read(): Task<uint8[] | null> {
         return this.reader.read();
@@ -81,14 +92,20 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
         const chunk = await reader.read();
         if (chunk === null) {
             const tail = handle.decodeEnd();
-            if (tail.isEmpty()) {return null;}
+            if (tail.isEmpty()) {
+                return null;
+            }
             return tail;
         }
         return handle.decodeWrite(chunk);
     }
 
-    close(): void { destroyIncoming(this.handle.native()); }
-    setTimeout(milliseconds: uint32): void { this.handle.native().setTimeout(float64(milliseconds)); }
+    close(): void {
+        destroyIncoming(this.handle.native());
+    }
+    setTimeout(milliseconds: uint32): void {
+        this.handle.native().setTimeout(float64(milliseconds));
+    }
 
     onAborted(handler: owned<() => void>): origins<EventSubscription, handler> {
         const callback = move(handler);

@@ -10,7 +10,13 @@ export class Driver implements ImplicitlyCopyable {
     readonly host: ExternalId | null;
     readonly claim: ExternalId | null;
 
-    constructor(start: InstanceId | null, executor: TypeId | null, uncaught: ExternalId | null, host: ExternalId | null, claim: ExternalId | null) {
+    constructor(
+        start: InstanceId | null,
+        executor: TypeId | null,
+        uncaught: ExternalId | null,
+        host: ExternalId | null,
+        claim: ExternalId | null,
+    ) {
         this.start = start;
         this.executor = executor;
         this.uncaught = uncaught;
@@ -36,8 +42,11 @@ function externalInRange(id: ExternalId | null, count: uint32): boolean {
 }
 
 export function validDriverIds(driver: Driver, instances: uint32, externals: uint32, types: uint32): boolean {
-    return (driver.start === null || driver.start.position < instances)
-        && (driver.executor === null || driver.executor.position < types)
-        && externalInRange(driver.uncaught, externals)
-        && externalInRange(driver.host, externals) && externalInRange(driver.claim, externals);
+    return (
+        (driver.start === null || driver.start.position < instances) &&
+        (driver.executor === null || driver.executor.position < types) &&
+        externalInRange(driver.uncaught, externals) &&
+        externalInRange(driver.host, externals) &&
+        externalInRange(driver.claim, externals)
+    );
 }

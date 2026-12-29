@@ -44,23 +44,34 @@ function learn(rows: mut<TypedRows>, types: Types, subject: ExpressionId, shape:
     for (let position: uint32 = 0; position < count; position += 1) {
         const name = rows.places.field(types.fieldName(shape, position));
         const place = rows.places.lesson(subject, name);
-        if (place !== null) {appendRow(rows.lessons, new Lesson(place, shape));}
+        if (place !== null) {
+            appendRow(rows.lessons, new Lesson(place, shape));
+        }
     }
     return new ShapeTest(shape, first, rowCount(rows.lessons) - first);
 }
 
 function joined(context: mut<Context>, members: IdList<TypeRow>, site: Span, reports: mut<Reports>): TypeId | null {
-    if (members.count() === 0) {return context.headers.types().existingPrimitive(kindNever);}
+    if (members.count() === 0) {
+        return context.headers.types().existingPrimitive(kindNever);
+    }
     return members.count() === 1 ? members.at(0) : context.headers.editTypes().union(members, reports, site);
 }
 
 // The members that have the shape, and the others. One of the two can be none. A member that depends on a type parameter is in both.
-export function shapeTest(context: mut<Context>, rows: mut<TypedRows>, subject: ExpressionId, asked: Asked,
-    reports: mut<Reports>): Shaped | null {
+export function shapeTest(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    subject: ExpressionId,
+    asked: Asked,
+    reports: mut<Reports>,
+): Shaped | null {
     const source = rows.expressions.at(subject).type;
     const shape = asked.shape;
     const site = context.bindings.syntax().span(asked.annotation);
-    if (!prepareShape(context.bindings, context.headers, source, site, reports)) {return null;}
+    if (!prepareShape(context.bindings, context.headers, source, site, reports)) {
+        return null;
+    }
     let matched = new IdList<TypeRow>();
     let remaining = new IdList<TypeRow>();
     const count = context.headers.types().memberCount(source);
@@ -70,24 +81,42 @@ export function shapeTest(context: mut<Context>, rows: mut<TypedRows>, subject: 
         const member = types.member(source, position);
         const fits = hasShape(context.bindings, context.headers, member, shape);
         const unknown = !fits && (types.open(member) || types.open(shape));
-        if (unknown) {open = true;}
-        if (fits || unknown) {matched.append(member);}
-        if (!fits) {remaining.append(member);}
+        if (unknown) {
+            open = true;
+        }
+        if (fits || unknown) {
+            matched.append(member);
+        }
+        if (!fits) {
+            remaining.append(member);
+        }
     }
     const yes = joined(context, matched, site, reports);
     const no = joined(context, remaining, site, reports);
-    if (yes === null || no === null) {return null;}
+    if (yes === null || no === null) {
+        return null;
+    }
     const test = learn(rows, context.headers.types(), subject, shape, open);
     return new Shaped(new Partition(yes, no), test);
 }
 
 // Whether a member of the type has this shape.
-export function hasMember(context: mut<Context>, type: TypeId, shape: TypeId, site: Span, reports: mut<Reports>): boolean {
-    if (!prepareShape(context.bindings, context.headers, type, site, reports)) {return false;}
+export function hasMember(
+    context: mut<Context>,
+    type: TypeId,
+    shape: TypeId,
+    site: Span,
+    reports: mut<Reports>,
+): boolean {
+    if (!prepareShape(context.bindings, context.headers, type, site, reports)) {
+        return false;
+    }
     const count = context.headers.types().memberCount(type);
     for (let position: uint32 = 0; position < count; position += 1) {
         const member = context.headers.types().member(type, position);
-        if (hasShape(context.bindings, context.headers, member, shape)) {return true;}
+        if (hasShape(context.bindings, context.headers, member, shape)) {
+            return true;
+        }
     }
     return false;
 }
@@ -105,28 +134,41 @@ export class WrittenField implements ImplicitlyCopyable {
 
 // The type of the field in all shapes of a fact. Null if they do not agree.
 function fieldOf(types: Types, shapes: TypeId | null, name: string): TypeId | null {
-    if (shapes === null) {return null;}
+    if (shapes === null) {
+        return null;
+    }
     let type: TypeId | null = null;
     const count = types.memberCount(shapes);
     for (let index: uint32 = 0; index < count; index += 1) {
         const shape = types.member(shapes, index);
         const position = types.fieldPosition(shape, name);
         const own = position === null ? null : types.argument(shape, position);
-        if (own === null || (type !== null && !type.same(own))) {return null;}
+        if (own === null || (type !== null && !type.same(own))) {
+            return null;
+        }
         type = own;
     }
     return type;
 }
 
 // The field that all members have which are left at this place. Null without a finding if there is none.
-export function sharedField(context: mut<Context>, rows: mut<TypedRows>, written: WrittenField, base: ExpressionId,
-    reports: mut<Reports>): ExpressionId | null {
+export function sharedField(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    written: WrittenField,
+    base: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId | null {
     const name = written.name;
     const value: TypedExpression = rows.expressions.at(base);
     const form = context.headers.types().kind(value.type);
-    if (!form.same(kindUnion) && !form.same(kindVariable)) {return null;}
+    if (!form.same(kindUnion) && !form.same(kindVariable)) {
+        return null;
+    }
     const text = spelling(context.bindings.syntax(), name);
-    if (!prepareShape(context.bindings, context.headers, value.type, context.bindings.syntax().span(name), reports)) {return null;}
+    if (!prepareShape(context.bindings, context.headers, value.type, context.bindings.syntax().span(name), reports)) {
+        return null;
+    }
     const number = rows.places.field(text);
     const fact = rows.places.lesson(base, number);
     let members = createList<SharedMember>();
@@ -138,11 +180,15 @@ export function sharedField(context: mut<Context>, rows: mut<TypedRows>, written
         const member = types.member(value.type, position);
         const field = shapeField(context.bindings, context.headers, member, text);
         const own = field !== null ? field.type : types.open(member) ? learned : null;
-        if (own === null || (type !== null && !type.same(own))) {return null;}
+        if (own === null || (type !== null && !type.same(own))) {
+            return null;
+        }
         type = own;
         appendRow(members, new SharedMember(member, field === null ? null : field.position));
     }
-    if (type === null) {return null;}
+    if (type === null) {
+        return null;
+    }
     const access = rights(context, rows, value).project(name, ownedPassing, true);
     const shared = rows.share(text, members);
     return rows.expression(written.node, type, new Projection(base, new FieldAt(null, 0, number), shared, access));

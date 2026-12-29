@@ -2,19 +2,86 @@ import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Advance, Element, Produce, Scalar, Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
+import {
+    Advance,
+    Element,
+    Produce,
+    Scalar,
+    Await,
+    BreakExit,
+    Choose,
+    Finalizer,
+    Leave,
+    Loop,
+    Protect,
+    Scope,
+} from "../../../src/core/operations/control.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { blockOccurrences, suspends } from "../../../src/core/bodies/walk.js";
 import { below, through } from "../../../src/core/operations/compute.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { InputSlot, localSlot, Slot, SlotName, temporarySlot } from "../../../src/core/storage/slot.js";
-import { Action, always, type FlagChange, LivePlace, Release, RunEnd, ScopeExit, Frame, FrameDelivery, FrameDetails,
-    frameError, frameValue, AfterLoop, Caller, CallerError, Closer, Closing, Completed, Context, type Destination,
-    Empty, EnterBody, FailedEnd, Finalizer as EnterFinalizer, First, Impossible, LoopBody, LoopStep, Next, Paused, Possible,
-    type RouteId, type WaitingId, ResumeWaiting, Route, Start, Suspend, Waiting } from "../../../src/core/bodies/release.js";
+import {
+    Action,
+    always,
+    type FlagChange,
+    LivePlace,
+    Release,
+    RunEnd,
+    ScopeExit,
+    Frame,
+    FrameDelivery,
+    FrameDetails,
+    frameError,
+    frameValue,
+    AfterLoop,
+    Caller,
+    CallerError,
+    Closer,
+    Closing,
+    Completed,
+    Context,
+    type Destination,
+    Empty,
+    EnterBody,
+    FailedEnd,
+    Finalizer as EnterFinalizer,
+    First,
+    Impossible,
+    LoopBody,
+    LoopStep,
+    Next,
+    Paused,
+    Possible,
+    type RouteId,
+    type WaitingId,
+    ResumeWaiting,
+    Route,
+    Start,
+    Suspend,
+    Waiting,
+} from "../../../src/core/bodies/release.js";
 import { cleanupAction, data, saved, ticketDriver } from "./ticket-uses.tsonic.js";
-import { Facts, OperationFacts, Outcome, type Prefix, releaseFailureOnly, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
-import { Breaking, ClosingBody, ExcludedArm, Normal, Raising, type Reason, ResolvedEffect, Returning, Void } from "../../../src/core/bodies/ways.js";
+import {
+    Facts,
+    OperationFacts,
+    Outcome,
+    type Prefix,
+    releaseFailureOnly,
+    Verified,
+    writtenFailurePossible,
+} from "../../../src/core/bodies/verified.js";
+import {
+    Breaking,
+    ClosingBody,
+    ExcludedArm,
+    Normal,
+    Raising,
+    type Reason,
+    ResolvedEffect,
+    Returning,
+    Void,
+} from "../../../src/core/bodies/ways.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
@@ -22,30 +89,83 @@ import { ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
 import { Application, constructorForm, Instance, ordinaryForm, taskForm } from "../../../src/core/bodies/function.js";
-import { ClassForm, ClassLayout, PlatformClass, Cleanup, type Field, type CleanupPart, NoEnd, Storage } from "../../../src/core/storage/layout.js";
+import {
+    ClassForm,
+    ClassLayout,
+    PlatformClass,
+    Cleanup,
+    type Field,
+    type CleanupPart,
+    NoEnd,
+    Storage,
+} from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
-import { Entry as PublicEntry, External, ExportedAlias, Overload, Module, Site } from "../../../src/program/rows/boundary.js";
+import {
+    Entry as PublicEntry,
+    External,
+    ExportedAlias,
+    Overload,
+    Module,
+    Site,
+} from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import { Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindBoolean, kindError, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
+import {
+    kindBoolean,
+    kindError,
+    kindNominal,
+    kindList,
+    kindString,
+    kindTask,
+    kindVoid,
+} from "../../../src/types/domains/domains.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { Types } from "../../../src/types/formation/formation.js";
-import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
+import {
+    Edge,
+    type EdgeWay,
+    wayClosed,
+    wayCompleted,
+    wayFailed,
+    wayLeft,
+    wayNo,
+    wayYes,
+} from "../../../src/core/bodies/edge.js";
 import { Call } from "../../../src/core/operations/call.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { CallSignature, Definition, Input } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
-import { ExternalRules, Failures, InputRules, OperationRule, OperationPlatform, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
+import {
+    ExternalRules,
+    Failures,
+    InputRules,
+    OperationRule,
+    OperationPlatform,
+    OperationSupport,
+    type ParameterRule,
+    type PlaceRule,
+} from "../../../src/source/external.js";
 import { categoryOwner } from "../../../src/source/facts.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../../src/platform/core.js";
 
 function request(step: Advance, waits: boolean, restores: boolean): boolean {
     const output = resultOf(step);
-    if (output === null || output.position !== 4 || suspends(step) !== waits) {return false;}
+    if (output === null || output.position !== 4 || suspends(step) !== waits) {
+        return false;
+    }
     const source = returnedTo(step);
     return source === null ? !restores : restores && source.position === 2;
 }
@@ -54,18 +174,26 @@ export function traversalForms(): boolean {
     const source = new Id<Slot>(2);
     const item = new Id<Slot>(4);
     const end = new Block(8, 1);
-    return request(new Advance(source, new Element(item), end), false, false)
-        && request(new Advance(source, new Scalar(item), end), false, false)
-        && request(new Advance(source, new Produce(item, false), end), false, true)
-        && request(new Advance(source, new Produce(item, true), end), true, true);
+    return (
+        request(new Advance(source, new Element(item), end), false, false) &&
+        request(new Advance(source, new Scalar(item), end), false, false) &&
+        request(new Advance(source, new Produce(item, false), end), false, true) &&
+        request(new Advance(source, new Produce(item, true), end), true, true)
+    );
 }
 
 export function boundaryForms(): boolean {
     const top: uint32 = 0xffff_ffff;
-    return !below.permits(0, 0) && through.permits(0, 0)
-        && below.permits(2, 3) && through.permits(2, 3)
-        && !below.permits(4, 3) && !through.permits(4, 3)
-        && !below.permits(top, top) && through.permits(top, top);
+    return (
+        !below.permits(0, 0) &&
+        through.permits(0, 0) &&
+        below.permits(2, 3) &&
+        through.permits(2, 3) &&
+        !below.permits(4, 3) &&
+        !through.permits(4, 3) &&
+        !below.permits(top, top) &&
+        through.permits(top, top)
+    );
 }
 
 // A failed end diverts the return to the saved error. Its own start records the same route.
@@ -75,23 +203,36 @@ export function cleanupForms(): boolean {
     const failed = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
     const release = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, false));
     const work = new RunEnd(release);
-    const action = facts.actions.add(new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange>(0, 0)));
+    const action = facts.actions.add(
+        new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange>(0, 0)),
+    );
     const result = new Void();
     const ordinary = facts.routes.add(new Route(new Returning(result), action, new Caller(result)));
     const start = facts.starts.add(new Start(new FailedEnd(action), null, null));
     facts.answers.append(new Possible(failed));
     const normal = facts.routes.at(ordinary);
-    if (!is<Returning>(normal.reason) || !is<Caller>(normal.to)) {return false;}
+    if (!is<Returning>(normal.reason) || !is<Caller>(normal.to)) {
+        return false;
+    }
     const first = normal.first;
-    if (first === null) {return false;}
+    if (first === null) {
+        return false;
+    }
     const failure = facts.actions.at(first).failure;
     const answer = facts.answers.at(start);
-    if (!is<Possible>(failure) || !is<Possible>(answer) || failure.route.position !== answer.route.position) {return false;}
+    if (!is<Possible>(failure) || !is<Possible>(answer) || failure.route.position !== answer.route.position) {
+        return false;
+    }
     const route = facts.routes.at(failure.route);
     const to = route.to;
     const reason = route.reason;
-    return route.first === null && is<Raising>(reason) && is<CallerError>(to)
-        && reason.error.position === 3 && to.error.position === 3;
+    return (
+        route.first === null &&
+        is<Raising>(reason) &&
+        is<CallerError>(to) &&
+        reason.error.position === 3 &&
+        to.error.position === 3
+    );
 }
 
 export function tableForms(): boolean {
@@ -123,21 +264,41 @@ export function tableForms(): boolean {
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
     const program = new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
-    if (program.rows.modules.at(root).language() || !program.rows.modules.at(language).language()) {return false;}
-    if (program.rows.aliases.at(a).name !== "Names" || program.rows.aliases.at(b).name !== "Labels") {return false;}
-    if (!program.rows.aliases.at(a).type.same(program.rows.aliases.at(b).type)) {return false;}
+    if (program.rows.modules.at(root).language() || !program.rows.modules.at(language).language()) {
+        return false;
+    }
+    if (program.rows.aliases.at(a).name !== "Names" || program.rows.aliases.at(b).name !== "Labels") {
+        return false;
+    }
+    if (!program.rows.aliases.at(a).type.same(program.rows.aliases.at(b).type)) {
+        return false;
+    }
     const at = program.position(root, program.site(origin).start);
-    if (at.line !== 1 || at.column !== 3 || !program.copies(text) || program.copies(list)) {return false;}
+    if (at.line !== 1 || at.column !== 3 || !program.copies(text) || program.copies(list)) {
+        return false;
+    }
     const work = program.cleanup(task);
-    return is<NoEnd>(program.cleanup(text)) && is<Storage>(program.cleanup(list))
-        && is<Cleanup>(work) && work.type.same(task) && work.parts.count === 0;
+    return (
+        is<NoEnd>(program.cleanup(text)) &&
+        is<Storage>(program.cleanup(list)) &&
+        is<Cleanup>(work) &&
+        work.type.same(task) &&
+        work.parts.count === 0
+    );
 }
 
 export function constructorReceiver(): boolean {
     const form = constructorForm(new Id<Slot>(7));
     const self = form.receiver;
-    return self !== null && self.position === 7 && !form.yields && !form.waits
-        && ordinaryForm.receiver === null && taskForm.receiver === null && !form.same(ordinaryForm);
+    return (
+        self !== null &&
+        self.position === 7 &&
+        !form.yields &&
+        !form.waits &&
+        ordinaryForm.receiver === null &&
+        taskForm.receiver === null &&
+        !form.same(ordinaryForm)
+    );
 }
 
 // The two empty lists have identical ranges but distinct destinations.
@@ -155,10 +316,16 @@ export function emptyEntries(): boolean {
     let facts = new Facts(releaseFailureOnly);
     facts.blocks = blockOccurrences(body);
     const checked = new Verified(move(body), move(facts));
-    return checked.body.rootScope.position === 0 && checked.body.error === null
-        && checked.facts.blocks.count() === 3 && checked.facts.blocks.at(new Id<Block>(1)).count === 0
-        && checked.facts.blocks.at(new Id<Block>(2)).count === 0 && checked.flags().count === 0
-        && checked.effect().same(releaseFailureOnly) && checked.facts.fails;
+    return (
+        checked.body.rootScope.position === 0 &&
+        checked.body.error === null &&
+        checked.facts.blocks.count() === 3 &&
+        checked.facts.blocks.at(new Id<Block>(1)).count === 0 &&
+        checked.facts.blocks.at(new Id<Block>(2)).count === 0 &&
+        checked.flags().count === 0 &&
+        checked.effect().same(releaseFailureOnly) &&
+        checked.facts.fails
+    );
 }
 
 // Child order is written preorder, so the empty scope body comes before the empty loop step.
@@ -181,18 +348,38 @@ export function blockOrder(): boolean {
     const body = new Body(move(rows), slots, slots, null, root);
     const tree = new Outline(body);
     const blocks = blockOccurrences(body);
-    return tree.count() === 4 && tree.count() === blocks.count() && tree.inside(loop) === 1
-        && tree.inside(scope) === 2 && tree.scope(inner) === 2 && tree.owner(3) === loop.position + 1
-        && !tree.last(1) && tree.last(2) && tree.last(3) && blocks.at(new Id<Block>(1)).count === 1
-        && blocks.at(new Id<Block>(2)).count === 0 && blocks.at(new Id<Block>(3)).count === 0;
+    return (
+        tree.count() === 4 &&
+        tree.count() === blocks.count() &&
+        tree.inside(loop) === 1 &&
+        tree.inside(scope) === 2 &&
+        tree.scope(inner) === 2 &&
+        tree.owner(3) === loop.position + 1 &&
+        !tree.last(1) &&
+        tree.last(2) &&
+        tree.last(3) &&
+        blocks.at(new Id<Block>(1)).count === 1 &&
+        blocks.at(new Id<Block>(2)).count === 0 &&
+        blocks.at(new Id<Block>(3)).count === 0
+    );
 }
 
 // Part 0, one body from source to departures. All labels below are from the written trace.
-function originAt(index: uint32): Origin { return new Origin(new Id<Node>(index), roleWritten); }
-function op(index: uint32): Id<OperationRow> { return new Id<OperationRow>(index); }
-function slot(index: uint32): Id<Slot> { return new Id<Slot>(index); }
-function scope(index: uint32): Id<ScopeMark> { return new Id<ScopeMark>(index); }
-function place(index: uint32): Id<Place> { return new Id<Place>(index); }
+function originAt(index: uint32): Origin {
+    return new Origin(new Id<Node>(index), roleWritten);
+}
+function op(index: uint32): Id<OperationRow> {
+    return new Id<OperationRow>(index);
+}
+function slot(index: uint32): Id<Slot> {
+    return new Id<Slot>(index);
+}
+function scope(index: uint32): Id<ScopeMark> {
+    return new Id<ScopeMark>(index);
+}
+function place(index: uint32): Id<Place> {
+    return new Id<Place>(index);
+}
 
 export class TicketTypes implements ImplicitlyCopyable {
     readonly ticket: TypeId;
@@ -215,7 +402,9 @@ export class TicketTypes implements ImplicitlyCopyable {
 function part(rows: mut<BodyRows>, first: uint32, second: uint32 | null): Block {
     let ids = new IdList<OperationRow>();
     ids.append(op(first));
-    if (second !== null) {ids.append(op(second));}
+    if (second !== null) {
+        ids.append(op(second));
+    }
     return rows.block(ids);
 }
 function statement(rows: mut<BodyRows>, operation: Operation): void {
@@ -255,9 +444,19 @@ function statements(rows: mut<BodyRows>, change: string): void {
 
 function makeBody(t: TicketTypes, change: string): Body {
     let rows = new BodyRows();
-    for (let i: uint32 = 0; i < 6; i += 1) {rows.scopes.add(new ScopeMark());}
+    for (let i: uint32 = 0; i < 6; i += 1) {
+        rows.scopes.add(new ScopeMark());
+    }
     const name = new SlotName("ticket", originAt(change === "origin" ? 900 : 0));
-    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0), t.ticket, ownedPassing, name, scope(0)));
+    rows.slots.add(
+        new Slot(
+            new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0),
+            t.ticket,
+            ownedPassing,
+            name,
+            scope(0),
+        ),
+    );
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
     rows.slots.add(new Slot(change === "pending" ? temporarySlot : localSlot, t.error, ownedPassing, null, scope(0)));
     const guard = scope(change === "scope" ? 42 : change === "inactive" ? 5 : 2);
@@ -268,11 +467,15 @@ function makeBody(t: TicketTypes, change: string): Body {
         const type = i === 3 && change === "guard" ? t.error : rows.slots.at(slot(i)).type;
         rows.places.add(new Place(base, new Run<Step>(0, 0), type));
     }
-    if (change === "unused") {rows.places.add(new Place(slot(63), new Run<Step>(0, 0), t.test));}
+    if (change === "unused") {
+        rows.places.add(new Place(slot(63), new Run<Step>(0, 0), t.test));
+    }
     statements(rows, change);
     const root = part(rows, 0, null);
     const input = rows.pool.single(slot(0));
-    if (change === "neighbor") {rows.pool.single(slot(0));}
+    if (change === "neighbor") {
+        rows.pool.single(slot(0));
+    }
     let body = new Body(move(rows), input, change === "capture" ? input : new Run<Slot>(0, 0), null, root);
     body.error = slot(change === "error" ? 3 : 1);
     return move(body);
@@ -280,7 +483,13 @@ function makeBody(t: TicketTypes, change: string): Body {
 
 function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: string, result: TypeId): void {
     const source = new Definition(originAt(index + 2), new Id<ModuleKey>(0), name);
-    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, false));
+    const effects = new OperationRule(
+        new Failures(index === 1, index === 2, false),
+        true,
+        false,
+        new OperationSupport(null, null, null, false),
+        new OperationPlatform(null, null, false, false),
+    );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());
@@ -294,8 +503,13 @@ export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> |
 function definitions(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null, owner: TypeId): ProgramRows {
     let rows = ticketImports(types, t);
     rows.addName(new Id<Declaration>(0), "Ticket", originAt(1));
-    const form = hook === null ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket") : new ClassForm(false, null, false, null);
-    if (owner.same(t.ticket)) {rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));}
+    const form =
+        hook === null
+            ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket")
+            : new ClassForm(false, null, false, null);
+    if (owner.same(t.ticket)) {
+        rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
+    }
     rows.addEvidence(owner, false, false);
     rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));
     return move(rows);
@@ -325,9 +539,13 @@ function contextOf(f: Facts, w: WaitingId | null): Context {
 function startAt(f: mut<Facts>, start: Start, route: RouteId | null): Id<Start> {
     const id = f.starts.add(start);
     const site = start.site;
-    if (is<FailedEnd>(site)) {f.answers.append(f.actions.at(site.action).failure);}
-    else if (route === null) {f.answers.append(new Impossible(f.proofs.add(new ResolvedEffect())));}
-    else {f.answers.append(new Possible(route));}
+    if (is<FailedEnd>(site)) {
+        f.answers.append(f.actions.at(site.action).failure);
+    } else if (route === null) {
+        f.answers.append(new Impossible(f.proofs.add(new ResolvedEffect())));
+    } else {
+        f.answers.append(new Possible(route));
+    }
     f.replaced.append(null);
     return id;
 }
@@ -339,14 +557,26 @@ function cross(f: mut<Facts>, ids: mut<IdList<ScopeExit>>, s: Id<Start>, sc: uin
 // A nonempty interval at root runs D. The close interval in A alone runs X.
 function leaving(f: mut<Facts>, s: Id<Start>, index: uint32, way: EdgeWay, w: WaitingId | null): void {
     let exits = new IdList<ScopeExit>();
-    if (index === 5 || index === 6) {cross(f, exits, s, 2, null);}
+    if (index === 5 || index === 6) {
+        cross(f, exits, s, 2, null);
+    }
     // On close X ends the frame's holding before leaving A. A has no owner left.
-    if (index === 11) {cross(f, exits, s, 4, null);}
+    if (index === 11) {
+        cross(f, exits, s, 4, null);
+    }
     const abrupt = way.same(wayFailed) || way.same(wayClosed);
-    if (index === 9 || abrupt) {cross(f, exits, s, 3, null);}
-    if (index === 2 || abrupt) {cross(f, exits, s, 1, null);}
-    if (index === 13) {cross(f, exits, s, 5, null);}
-    if (index === 0 || (index === 12 && w !== null && w.position !== 0)) {cross(f, exits, s, 0, new Id<Action>(1));}
+    if (index === 9 || abrupt) {
+        cross(f, exits, s, 3, null);
+    }
+    if (index === 2 || abrupt) {
+        cross(f, exits, s, 1, null);
+    }
+    if (index === 13) {
+        cross(f, exits, s, 5, null);
+    }
+    if (index === 0 || (index === 12 && w !== null && w.position !== 0)) {
+        cross(f, exits, s, 0, new Id<Action>(1));
+    }
     const run = f.pool.run(exits);
     f.spans.append(run);
 }
@@ -354,8 +584,11 @@ function leaving(f: mut<Facts>, s: Id<Start>, index: uint32, way: EdgeWay, w: Wa
 function plain(f: mut<Facts>, index: uint32, way: EdgeWay, to: Destination): Id<Start> {
     const route = path(f, new Normal(), null, to, new Context(null, null));
     const s = startAt(f, new Start(new Edge(op(index), way), null, null), route);
-    if (way.same(wayCompleted)) {leaving(f, s, index, way, null);}
-    else {f.spans.append(new Run<ScopeExit>(0, 0));}
+    if (way.same(wayCompleted)) {
+        leaving(f, s, index, way, null);
+    } else {
+        f.spans.append(new Run<ScopeExit>(0, 0));
+    }
     return s;
 }
 
@@ -384,7 +617,9 @@ function finalEdges(f: mut<Facts>, index: uint32): void {
         const route = path(f, new Normal(), null, to, arrival);
         const s = startAt(f, start, route);
         leaving(f, s, index, wayCompleted, w);
-        if (index === 13) {excluded(f, 13, w);}
+        if (index === 13) {
+            excluded(f, 13, w);
+        }
     }
 }
 
@@ -408,10 +643,13 @@ function edges(f: mut<Facts>, i: uint32, live: Run<LivePlace>): void {
         const route = path(f, new Normal(), new Id<Action>(1), new Caller(new Void()), new Context(null, null));
         const s = startAt(f, new Start(new Edge(op(0), wayCompleted), null, null), route);
         leaving(f, s, i, wayCompleted, null);
-    } else if (i === 1) {departure(f, 1, wayCompleted, new Normal(), new Id<Waiting>(0));}
-    else if (i === 2) {plain(f, 2, wayCompleted, new Completed(op(1)));}
-    else if (i === 3) {plain(f, 3, wayCompleted, new Next(op(7)));}
-    else if (i === 4) {
+    } else if (i === 1) {
+        departure(f, 1, wayCompleted, new Normal(), new Id<Waiting>(0));
+    } else if (i === 2) {
+        plain(f, 2, wayCompleted, new Completed(op(1)));
+    } else if (i === 3) {
+        plain(f, 3, wayCompleted, new Next(op(7)));
+    } else if (i === 4) {
         plain(f, 4, wayCompleted, new Next(op(5)));
         excluded(f, 4, null);
     } else if (i === 5) {
@@ -422,16 +660,21 @@ function edges(f: mut<Facts>, i: uint32, live: Run<LivePlace>): void {
         const route = path(f, new Breaking(loop), null, new AfterLoop(loop), new Context(null, null));
         const s = startAt(f, new Start(new Edge(op(6), wayLeft), null, null), route);
         leaving(f, s, i, wayLeft, null);
-    } else if (i === 7) {plain(f, 7, wayCompleted, new LoopStep(loop));}
-    else if (i === 8) {
+    } else if (i === 7) {
+        plain(f, 7, wayCompleted, new LoopStep(loop));
+    } else if (i === 8) {
         plain(f, 8, wayCompleted, new Next(op(9)));
         departure(f, 8, wayFailed, new Raising(slot(1)), new Id<Waiting>(1));
-    } else if (i === 9) {plain(f, 9, wayCompleted, new Completed(op(7)));}
-    else if (i === 10) {
+    } else if (i === 9) {
+        plain(f, 9, wayCompleted, new Completed(op(7)));
+    } else if (i === 10) {
         plain(f, 10, wayCompleted, new Next(op(11)));
         excluded(f, 10, null);
-    } else if (i === 11) {waits(f, live);}
-    else {finalEdges(f, i);}
+    } else if (i === 11) {
+        waits(f, live);
+    } else {
+        finalEdges(f, i);
+    }
 }
 
 function resumptions(f: mut<Facts>, d: Id<Action>): Run<Waiting> {
@@ -460,7 +703,9 @@ function boundaries(f: mut<Facts>, x: Id<Action>, d: Id<Action>): void {
     const step = startAt(f, new Start(new Empty(new Id<Block>(9)), null, null), again);
     const choice = startAt(f, new Start(new Empty(new Id<Block>(5)), null, null), yes);
     const close = startAt(f, new Start(new FailedEnd(x), null, closing), null);
-    while (f.spans.count() < f.starts.count()) {f.spans.append(new Run<ScopeExit>(0, 0));}
+    while (f.spans.count() < f.starts.count()) {
+        f.spans.append(new Run<ScopeExit>(0, 0));
+    }
     f.boundaries.append(f.pool.run(root));
     f.boundaries.append(f.pool.single(step));
     f.boundaries.append(f.pool.single(choice));
@@ -473,7 +718,9 @@ function operationFacts(f: mut<Facts>, i: uint32, waiting: Run<Waiting>, live: R
     const first = f.starts.count();
     edges(f, i, live);
     let ids = new IdList<Start>();
-    for (let n = first; n < f.starts.count(); n += 1) {ids.append(new Id<Start>(n));}
+    for (let n = first; n < f.starts.count(); n += 1) {
+        ids.append(new Id<Start>(n));
+    }
     const starts = f.pool.run(ids);
     const uses = data(f, i);
     const observed = new Outcome(true, i === 8 || i === 11, i !== 6);
@@ -492,7 +739,9 @@ function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     const waiting = resumptions(f, d);
     const live = saved(f, change);
     boundaries(f, x, d);
-    for (let i: uint32 = 0; i < 14; i += 1) {operationFacts(f, i, waiting, live);}
+    for (let i: uint32 = 0; i < 14; i += 1) {
+        operationFacts(f, i, waiting, live);
+    }
     // The answer of more() is unknown. Neither arm can be excluded.
     if (change === "exclude yes" || change === "exclude no") {
         const starts = f.operations.at(op(5)).starts;
@@ -504,8 +753,12 @@ function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
 }
 
 function sourceLine(i: uint32): uint32 {
-    if (i < 14) {return i < 6 ? 0 : i < 8 ? 3 : 4;}
-    if (i < 18) {return i === 14 ? 5 : 6;}
+    if (i < 14) {
+        return i < 6 ? 0 : i < 8 ? 3 : 4;
+    }
+    if (i < 18) {
+        return i === 14 ? 5 : 6;
+    }
     return i === 18 ? 8 : 9;
 }
 
@@ -539,9 +792,19 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
     const definition = new Definition(originAt(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
     const input = rows.inputs.add(new Input(change === "input" ? t.test : t.ticket, ownedPassing));
-    const signature = new CallSignature(rows.pool.single(input), false, change === "result" ? t.test : t.task, ownedPassing, types.ownedBinding());
-    if (change === "neighbor") {rows.pool.single(input);}
-    rows.instances.append(new Instance(definition, application, change === "form" ? ordinaryForm : taskForm, signature, move(code)));
+    const signature = new CallSignature(
+        rows.pool.single(input),
+        false,
+        change === "result" ? t.test : t.task,
+        ownedPassing,
+        types.ownedBinding(),
+    );
+    if (change === "neighbor") {
+        rows.pool.single(input);
+    }
+    rows.instances.append(
+        new Instance(definition, application, change === "form" ? ordinaryForm : taskForm, signature, move(code)),
+    );
     rows.addLibraryRoot(module);
     const root = new Id<ModuleKey>(change === "module" ? 70 : change === "hidden" ? 1 : 0);
     const site = originAt(change === "entrySite" ? 900 : 0);
@@ -557,7 +820,9 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
     }
     let lines = createList<Lines>();
     let display = new Lines();
-    for (let n: uint32 = 1; n < 10; n += 1) {display.begin(n * 64);}
+    for (let n: uint32 = 1; n < 10; n += 1) {
+        display.begin(n * 64);
+    }
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
     const driver = ticketDriver(types, rows, originAt(1));
@@ -566,25 +831,41 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
 
 export function ticketProgram(): Program {
     const candidate = ticketCandidate("");
-    if (!validateProgram(candidate)) {throw new Error("Invalid Ticket program");}
+    if (!validateProgram(candidate)) {
+        throw new Error("Invalid Ticket program");
+    }
     return move(candidate);
 }
 
 export function ticketTrace(): boolean {
     const program = ticketProgram();
     const code: borrow<Verified> = program.instance(new Id<InstanceKey>(0)).code;
-    if (!code.fails(op(8)) || !code.fails(op(11)) || code.fails(op(10)) || code.completes(op(6))) {return false;}
-    if (code.continuations(op(0)).count !== 3 || code.facts.blocks.count() !== 12) {return false;}
+    if (!code.fails(op(8)) || !code.fails(op(11)) || code.fails(op(10)) || code.completes(op(6))) {
+        return false;
+    }
+    if (code.continuations(op(0)).count !== 3 || code.facts.blocks.count() !== 12) {
+        return false;
+    }
     const firstOp = code.body.operation(code.body.root, 0);
-    if (!is<Protect>(code.body.row(firstOp).operation) || program.external(new Id<ExternalKey>(1)).name !== "check") {return false;}
-    if (!code.body.slot(code.body.at(code.body.inputs, 0)).scope.same(rootScope())) {return false;}
+    if (!is<Protect>(code.body.row(firstOp).operation) || program.external(new Id<ExternalKey>(1)).name !== "check") {
+        return false;
+    }
+    if (!code.body.slot(code.body.at(code.body.inputs, 0)).scope.same(rootScope())) {
+        return false;
+    }
     const pause = code.at(code.starts(op(11)), 3);
     const frame = code.frame(pause);
     const outstanding = frame.outstanding;
-    if (outstanding === null || outstanding.position !== 4 || frame.deliveries.count !== 2) {return false;}
+    if (outstanding === null || outstanding.position !== 4 || frame.deliveries.count !== 2) {
+        return false;
+    }
     const close = code.answer(frame.close);
-    if (!is<Possible>(close) || code.exits(frame.close).count !== 3) {return false;}
+    if (!is<Possible>(close) || code.exits(frame.close).count !== 3) {
+        return false;
+    }
     const first = code.route(close.route).first;
-    if (first === null || first.position !== 0 || code.uses(first).count !== 1) {return false;}
+    if (first === null || first.position !== 0 || code.uses(first).count !== 1) {
+        return false;
+    }
     return code.facts.uses.count() === 6 && code.uses(op(11)).count === 1 && code.facts.actions.count() === 2;
 }

@@ -30,26 +30,40 @@ export class ExecutorDemand {
         this.runtime = previous ? new RuntimeCalls(program, selection, constants, externals) : null;
     }
 
-    previous(): boolean { return this.runtime !== null; }
+    previous(): boolean {
+        return this.runtime !== null;
+    }
 
     body(index: uint32): boolean {
         const prior: borrow<RuntimeCalls | null> = this.runtime;
-        return this.selected.needsExecutor(index) || (prior !== null && (prior.tasks.body(index) || prior.kept.body(index)));
+        return (
+            this.selected.needsExecutor(index) ||
+            (prior !== null && (prior.tasks.body(index) || prior.kept.body(index)))
+        );
     }
 
     value(type: TypeId): boolean {
         const prior: borrow<RuntimeCalls | null> = this.runtime;
-        return this.selected.needsExecutorValue(type) || (prior !== null && (prior.tasks.value(type) || prior.kept.value(type)));
+        return (
+            this.selected.needsExecutorValue(type) ||
+            (prior !== null && (prior.tasks.value(type) || prior.kept.value(type)))
+        );
     }
 
     requirement(program: Program, type: TypeId, position: uint32): boolean {
         const id = program.requirementAt(type, position);
         const prior: borrow<RuntimeCalls | null> = this.runtime;
-        return this.selected.needsExecutorRequirement(id) || (prior !== null && (prior.tasks.requirement(id) || prior.kept.requirement(id)));
+        return (
+            this.selected.needsExecutorRequirement(id) ||
+            (prior !== null && (prior.tasks.requirement(id) || prior.kept.requirement(id)))
+        );
     }
 
     release(type: TypeId): boolean {
         const prior: borrow<RuntimeCalls | null> = this.runtime;
-        return this.selected.needsExecutorRelease(type) || (prior !== null && (prior.tasks.release(type) || prior.kept.release(type)));
+        return (
+            this.selected.needsExecutorRelease(type) ||
+            (prior !== null && (prior.tasks.release(type) || prior.kept.release(type)))
+        );
     }
 }

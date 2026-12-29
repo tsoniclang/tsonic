@@ -14,8 +14,11 @@ const selection = Object.entries(settings.targets.rust.exports);
 const source = { instance: "common", module: "failure.ts", factory: "makeReport" };
 const packaging = authorSettings(["linux", "macos"]);
 export const options = {
-    ...packaging, sources: sourceModules(fileURLToPath(outside), packaging.sources),
-    identity: pkg.name, version: pkg.version, instance: "project"
+    ...packaging,
+    sources: sourceModules(fileURLToPath(outside), packaging.sources),
+    identity: pkg.name,
+    version: pkg.version,
+    instance: "project",
 };
 
 function example(extra = {}) {
@@ -33,7 +36,12 @@ function example(extra = {}) {
         api.addModule(project, options.instance, file, Buffer.from(text));
         api.addRoot(project, options.instance, file);
     }
-    api.addModule(project, source.instance, source.module, readFileSync(new URL("../../../common/src/failure.ts", outside)));
+    api.addModule(
+        project,
+        source.instance,
+        source.module,
+        readFileSync(new URL("../../../common/src/failure.ts", outside)),
+    );
     api.addProvider(project, source.instance, source.module);
     const checked = api.checkSource(project);
     assert(checked.program, JSON.stringify(checked.diagnostics[0] ?? checked.issue));
@@ -47,14 +55,18 @@ function detached(program, operations) {
     const ids = new Set(aliases.map(row => row.type));
     ids.add(failurePlan.report);
     for (const row of operations) {
-        for (const arg of row.inputs) {ids.add(arg.type);}
+        for (const arg of row.inputs) {
+            ids.add(arg.type);
+        }
         ids.add(row.result.type);
     }
     const shapes = [];
     for (const id of ids) {
         const shape = api.checkedShape(program, id);
         shapes.push(shape);
-        for (const part of shape.parts) {ids.add(part.type);}
+        for (const part of shape.parts) {
+            ids.add(part.type);
+        }
     }
     return JSON.parse(JSON.stringify({ operations, shapes, failurePlan, aliases }));
 }
@@ -64,7 +76,9 @@ function emit(program, operations, extra = {}) {
     api.selectReport(opts, source.instance, source.module, source.factory);
     for (const [i, row] of operations.entries()) {
         const names = settings.targets.rust.exports["src/" + row.module] ?? extra[row.module];
-        if (row.instance === options.instance && names?.includes(row.name)) {api.selectEntry(opts, i);}
+        if (row.instance === options.instance && names?.includes(row.name)) {
+            api.selectEntry(opts, i);
+        }
     }
     const result = api.emitRust(program, opts);
     assert(result.project, JSON.stringify(result.diagnostic));
@@ -76,9 +90,15 @@ const operations = api.checkedOperations(program);
 export const project = emit(program, operations);
 const { manifest } = project;
 export const graph = detached(program, operations);
-export const command = { ...manifest, target: "rust", start: "lib.rs", types: manifest.types.map(({ category, ...type }) => ({
-    ...type, kind: category
-})) };
+export const command = {
+    ...manifest,
+    target: "rust",
+    start: "lib.rs",
+    types: manifest.types.map(({ category, ...type }) => ({
+        ...type,
+        kind: category,
+    })),
+};
 const expected = generateHost(program, manifest, { ...options, failure: source });
 const actual = generateDetached(graph, command, options);
 function checkThreadCoverage() {
@@ -119,14 +139,22 @@ assert.equal(api.checkedFailure(program, source.instance, source.module, "differ
 function checkPrivatePaths() {
     const program = example({
         "wire/reader.ts": "export function narrow(x: float32): float32 { return x; }",
-        "wire1.ts": "export function wide(x: float64): float64 { return x; }"
+        "wire1.ts": "export function wide(x: float64): float64 { return x; }",
     });
     const rows = api.checkedOperations(program);
     const { manifest } = emit(program, rows, { "wire/reader.ts": ["narrow"], "wire1.ts": ["wide"] });
     const { shared, facts } = generateHost(program, manifest, { ...options, failure: source });
     const { internal } = JSON.parse(shared.get("tsonic.json"));
-    const expected = [...shared.keys()].filter(path => path.startsWith("src/wire2/") && path.endsWith(".ts") &&
-        !path.endsWith(".mojo.ts") && !path.endsWith(".csharp.ts")).map(path => path.slice(4, -3)).sort();
+    const expected = [...shared.keys()]
+        .filter(
+            path =>
+                path.startsWith("src/wire2/") &&
+                path.endsWith(".ts") &&
+                !path.endsWith(".mojo.ts") &&
+                !path.endsWith(".csharp.ts"),
+        )
+        .map(path => path.slice(4, -3))
+        .sort();
     assert.deepEqual(internal, expected.concat(options.internal).sort());
     assert(internal.includes("wire2/reader") && internal.includes("wire2/handles") && internal.includes("wire2/bits"));
     assert(facts.bindings.every(binding => internal.includes(binding.module.slice(4, -3))));
@@ -146,7 +174,9 @@ function checkPrivatePaths() {
     assert.equal(types.length, 4);
     for (const target of options.consumers) {
         const implementation = shared.get("src/wire2/bits." + target + ".ts");
-        for (const line of types) {assert(implementation.includes(line.replace("declare ", "").slice(0, -1) + " {"));}
+        for (const line of types) {
+            assert(implementation.includes(line.replace("declare ", "").slice(0, -1) + " {"));
+        }
     }
 }
 checkPrivatePaths();
@@ -190,7 +220,9 @@ async function checkClient(output, main, modules, denied = false) {
     api.limitAnalysis(project, 1000, 3000000, 1000);
     api.limitEvaluation(project, 100000, 100, 500000);
     for (const [path, text] of output.shared) {
-        if (!path.endsWith(".ts")) {continue;}
+        if (!path.endsWith(".ts")) {
+            continue;
+        }
         const module = path.slice(4);
         api.addModule(project, "sample", module, Buffer.from(text));
         api.addRoot(project, "sample", module);
@@ -230,7 +262,9 @@ export function close(port: Permit): void {}`;
     assert.equal(token.includes("@drop"), !implicit);
     assert.equal(declarations.includes("export function close("), implicit);
     const head = 'import { open, inspect } from "sample:lease";\n';
-    const run = head + `export function run(limit: int32): int32 {
+    const run =
+        head +
+        `export function run(limit: int32): int32 {
         const port = open(limit);
         if (limit < 0) throw new Error("Negative value");
         return inspect(port);
@@ -238,7 +272,9 @@ export function close(port: Permit): void {}`;
     await checkClient(output, run, ["lease"]);
     const copied = head + "export function duplicate(): int32 { const x = open(1); return inspect(copy(x)); }";
     await checkClient(output, copied, ["lease"], !implicit);
-    if (implicit) {return;}
+    if (implicit) {
+        return;
+    }
     const manual = 'import { close, open } from "sample:lease"; export function end(): void { close(open(1)); }';
     await checkClient(output, manual, ["lease"], true);
 }
@@ -246,13 +282,17 @@ await checkTokens(false);
 await checkTokens(true);
 
 function rejectFailingDrop() {
-    const program = example({ "permit.ts": `export class Permit { constructor() {} }
-export function close(token: Permit): void { throw new Error("Cannot retire"); }` });
+    const program = example({
+        "permit.ts": `export class Permit { constructor() {} }
+export function close(token: Permit): void { throw new Error("Cannot retire"); }`,
+    });
     const rows = api.checkedOperations(program);
     const { manifest } = emit(program, rows, { "permit.ts": ["close"] });
     const resources = [...options.resources, { ...options.resources[0], retire: "permit.close" }];
-    assert.throws(() => generateHost(program, manifest, { ...options, resources, failure: source }),
-        /automatic retirement must not fail/);
+    assert.throws(
+        () => generateHost(program, manifest, { ...options, resources, failure: source }),
+        /automatic retirement must not fail/,
+    );
 }
 rejectFailingDrop();
 

@@ -31,23 +31,35 @@ function separate(code: Verified, program: Program, object: SlotId): uint32 | nu
     const type = body.slot(object).type;
     for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
         const release = code.release(new Id<Release>(i));
-        if (is<Always>(release.when)) {continue;}
+        if (is<Always>(release.when)) {
+            continue;
+        }
         const root = body.place(release.place).root;
-        if (is<Id<Slot>>(root) && root.same(object)) {return null;}
+        if (is<Id<Slot>>(root) && root.same(object)) {
+            return null;
+        }
     }
     const fields = program.fieldsOf(type);
-    if (fields === null) {return null;}
+    if (fields === null) {
+        return null;
+    }
     const allOperations = body.operationCount();
     for (let i: uint32 = 0; i < allOperations; i += 1) {
         const op = body.row(new Id<OperationRow>(i)).operation;
         // Branches can initialize the same field locals on separate arms.
         // The release test above excludes conditional field obligations.
-        if (is<Loop | Protect>(op)) {return null;}
-        if (!is<Borrow>(op) && !is<Copy>(op) && !is<Move>(op) && !is<Write>(op)) {continue;}
+        if (is<Loop | Protect>(op)) {
+            return null;
+        }
+        if (!is<Borrow>(op) && !is<Copy>(op) && !is<Move>(op) && !is<Write>(op)) {
+            continue;
+        }
         const id = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : op.place;
         const path = body.place(id);
         const root = path.root;
-        if (is<Id<Slot>>(root) && root.same(object) && path.steps.count === 0) {return null;}
+        if (is<Id<Slot>>(root) && root.same(object) && path.steps.count === 0) {
+            return null;
+        }
     }
     return fields.count;
 }

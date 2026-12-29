@@ -4,13 +4,13 @@ import { resolveHost as lookup, resolveService as reverse } from "../bridge/addr
 
 export { scopeIndex } from "../bridge/scope";
 
-export function resolveHost(
-    host: string, port: uint16, family: int32, datagram: boolean, flags: int32
-): Address[] {
+export function resolveHost(host: string, port: uint16, family: int32, datagram: boolean, flags: int32): Address[] {
     const records = lookup(host, port, family, datagram, flags);
     let result: Address[] = [];
     result.reserve(records.len());
-    for (const record of records) {result.push(restore(record));}
+    for (const record of records) {
+        result.push(restore(record));
+    }
     return move(result);
 }
 

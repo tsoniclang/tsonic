@@ -10,19 +10,25 @@ export function allocate(count, Kind) {
 
 function live(block) {
     const slots = block[occupied];
-    if (slots == null) {throw new Error("The block was released");}
+    if (slots == null) {
+        throw new Error("The block was released");
+    }
     return slots;
 }
 
 function extent(block, at, count) {
     const slots = live(block);
-    if (at > slots.length || count > slots.length - at) {throw new RangeError("Block index out of range");}
+    if (at > slots.length || count > slots.length - at) {
+        throw new RangeError("Block index out of range");
+    }
     return slots;
 }
 
 function slot(block, at, expected) {
     const slots = extent(block, at, 1);
-    if (slots[at] !== expected) {throw new Error(expected ? "Empty block slot" : "Occupied block slot");}
+    if (slots[at] !== expected) {
+        throw new Error(expected ? "Empty block slot" : "Occupied block slot");
+    }
     return slots;
 }
 
@@ -44,7 +50,9 @@ export function project(block, at) {
 
 function vacate(block, slots, at) {
     slots[at] = 0;
-    if (Array.isArray(block)) {block[at] = undefined;}
+    if (Array.isArray(block)) {
+        block[at] = undefined;
+    }
 }
 
 export function take(block, at) {
@@ -56,17 +64,23 @@ export function take(block, at) {
 
 export function end(block, at, release) {
     const detached = take(block, at);
-    if (release !== null) {release(detached);}
+    if (release !== null) {
+        release(detached);
+    }
 }
 
 function requireRange(slots, first, count, expected) {
     for (let i = first; i < first + count; ++i) {
-        if (slots[i] !== expected) {throw new Error(expected ? "Empty source slot" : "Occupied destination");}
+        if (slots[i] !== expected) {
+            throw new Error(expected ? "Empty source slot" : "Occupied destination");
+        }
     }
 }
 
 export function transfer(to, at, from, start, count) {
-    if (to === from) {throw new Error("Transfer requires separate blocks");}
+    if (to === from) {
+        throw new Error("Transfer requires separate blocks");
+    }
     const destination = extent(to, at, count);
     const source = extent(from, start, count);
     requireRange(source, start, count, 1);
@@ -81,7 +95,9 @@ export function transfer(to, at, from, start, count) {
 export function slide(block, at, from, count) {
     const slots = extent(block, from, count);
     extent(block, at, count);
-    if (at === from || count === 0) {return;}
+    if (at === from || count === 0) {
+        return;
+    }
     requireRange(slots, from, count, 1);
     const width = Math.min(count, Math.abs(from - at));
     const target = at < from ? at : at + count - width;
@@ -89,11 +105,15 @@ export function slide(block, at, from, count) {
     requireRange(slots, target, width, 0);
     block.copyWithin(at, from, from + count);
     slots.fill(1, target, target + width);
-    for (let i = old; i < old + width; ++i) {vacate(block, slots, i);}
+    for (let i = old; i < old + width; ++i) {
+        vacate(block, slots, i);
+    }
 }
 
 export function free(block) {
     const slots = live(block);
-    if (slots.includes(1)) {throw new Error("Block still owns values");}
+    if (slots.includes(1)) {
+        throw new Error("Block still owns values");
+    }
     block[occupied] = null;
 }

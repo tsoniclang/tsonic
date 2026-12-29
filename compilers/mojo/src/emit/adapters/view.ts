@@ -21,8 +21,14 @@ export function counted(link: mut<Link>, value: ExpressionId): ExpressionId {
 // All elements as a slice, with the access that the place has.
 export function viewed(link: mut<Link>, type: TypeId, value: ExpressionId): ExpressionId {
     const kind = link.program.types.kind(type);
-    if (kind.same(kindSlice)) {return value;}
-    if (kind.same(kindArray)) {return runtimeCall(link, runtimeViewarray, value);}
-    if (!kind.same(kindList)) {throw new Error("Expected an array, a list or a slice");}
+    if (kind.same(kindSlice)) {
+        return value;
+    }
+    if (kind.same(kindArray)) {
+        return runtimeCall(link, runtimeViewarray, value);
+    }
+    if (!kind.same(kindList)) {
+        throw new Error("Expected an array, a list or a slice");
+    }
     return runtimeCall(link, runtimeViewlist, value);
 }

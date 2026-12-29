@@ -7,17 +7,21 @@ export function decimal(scalar: uint32 | null): boolean {
 }
 
 function asciiStart(scalar: uint32): boolean {
-    return (scalar >= 0x41 && scalar <= 0x5a)
-        || (scalar >= 0x61 && scalar <= 0x7a)
-        || scalar === 0x5f || scalar === 0x24;
+    return (
+        (scalar >= 0x41 && scalar <= 0x5a) || (scalar >= 0x61 && scalar <= 0x7a) || scalar === 0x5f || scalar === 0x24
+    );
 }
 
 export function identifierStart(scalar: uint32): boolean {
-    if (scalar < 0x80) {return asciiStart(scalar);}
+    if (scalar < 0x80) {
+        return asciiStart(scalar);
+    }
     return has(nameStarts, scalar);
 }
 
 export function identifierPart(scalar: uint32): boolean {
-    if (scalar < 0x80) {return asciiStart(scalar) || decimal(scalar);}
+    if (scalar < 0x80) {
+        return asciiStart(scalar) || decimal(scalar);
+    }
     return has(nameParts, scalar);
 }

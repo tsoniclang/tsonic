@@ -50,8 +50,12 @@ const groups = {
 };
 
 function command(pair, hand, name) {
-    if (pair.target === "mojo") {return [join(pair.folder, hand ? "hand" : "app"), name];}
-    if (!hand) {return [process.execPath, "out/js/start.mjs"];}
+    if (pair.target === "mojo") {
+        return [join(pair.folder, hand ? "hand" : "app"), name];
+    }
+    if (!hand) {
+        return [process.execPath, "out/js/start.mjs"];
+    }
     const file = join(library(pair.group, "js"), "test/cost", pair.group + ".mjs");
     return pair.group === "http" ? [process.execPath, file] : [process.execPath, import.meta.filename, "hand", file];
 }
@@ -59,7 +63,10 @@ function command(pair, hand, name) {
 async function participant(pair, hand, name) {
     const [program, ...args] = command(pair, hand, name);
     const child = spawn(program, args, {
-        cwd: pair.folder, env: { ...process.env, CASE: name }, stdio: ["pipe", "pipe", "inherit"], timeout: 120_000,
+        cwd: pair.folder,
+        env: { ...process.env, CASE: name },
+        stdio: ["pipe", "pipe", "inherit"],
+        timeout: 120_000,
     });
     const ended = new Promise((resolve, reject) => {
         child.once("error", reject);
@@ -75,7 +82,9 @@ async function participant(pair, hand, name) {
         child.stdin.end();
         assert.deepEqual(await ended, { code: 0, signal: null });
     };
-    if (pair.group === "http") {return server(Number(await receive()), close);}
+    if (pair.group === "http") {
+        return server(Number(await receive()), close);
+    }
     return {
         close,
         async sample() {
@@ -107,7 +116,9 @@ async function measure(pair, name) {
             assert.equal(first.result, second.result, name);
             if (name === "whole" || name === "stream") {
                 const source = readFileSync(join(pair.folder, "data"));
-                for (const out of ["generated", "written"]) {assert.deepEqual(readFileSync(join(pair.folder, out)), source);}
+                for (const out of ["generated", "written"]) {
+                    assert.deepEqual(readFileSync(join(pair.folder, out)), source);
+                }
             }
             if (round >= 0) {
                 samples[order[0] === a ? 0 : 1].push(first.ns);
@@ -122,7 +133,9 @@ async function measure(pair, name) {
     const limit = groups[pair.group][name][pair.target];
     const status = ratio <= limit ? "ok" : "defect";
     console.log(JSON.stringify({ name, target: pair.target, tsonic, hand, ratio, limit, status, samples }));
-    if (status === "defect") {process.exitCode = 1;}
+    if (status === "defect") {
+        process.exitCode = 1;
+    }
 }
 
 async function run(mode, target, root, selection) {
@@ -135,8 +148,13 @@ async function run(mode, target, root, selection) {
         const [group, only] = text.split(":");
         assert(supported.includes(group) && (!only || cases(group).includes(only)), text);
         const folder = resolve(root, group);
-        if (mode === "build") {await prepare(folder, group, target);}
-        else {for (const name of only ? [only] : cases(group)) {await measure({ target, group, folder }, name);}}
+        if (mode === "build") {
+            await prepare(folder, group, target);
+        } else {
+            for (const name of only ? [only] : cases(group)) {
+                await measure({ target, group, folder }, name);
+            }
+        }
     }
 }
 

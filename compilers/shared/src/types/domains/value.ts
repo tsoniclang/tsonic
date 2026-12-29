@@ -3,7 +3,9 @@ import { domainUInt32, type NumericDomain } from "../../names/declarations/stand
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
 
-export function scalarValue(code: uint32): boolean { return code < 0xd800 || (code > 0xdfff && code <= 0x10ffff); }
+export function scalarValue(code: uint32): boolean {
+    return code < 0xd800 || (code > 0xdfff && code <= 0x10ffff);
+}
 
 export class Scalar implements ImplicitlyCopyable {
     readonly kind: Kind;
@@ -14,17 +16,31 @@ export class Scalar implements ImplicitlyCopyable {
         this.bits = bits;
     }
 
-    static number(domain: NumericDomain, bits: NumericBits): Scalar { return new Scalar(new Kind(domain), bits); }
-    static typeKey(position: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position)); }
-    static character(value: uint32): Scalar { return new Scalar(kindChar, new NumericBits(0, 0, 0, value)); }
-    static logical(value: boolean): Scalar { return new Scalar(kindBoolean, value ? new NumericBits(0, 0, 0, 1) : zeroBits); }
-    static absent(): Scalar { return new Scalar(kindAbsence, zeroBits); }
+    static number(domain: NumericDomain, bits: NumericBits): Scalar {
+        return new Scalar(new Kind(domain), bits);
+    }
+    static typeKey(position: uint32): Scalar {
+        return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position));
+    }
+    static character(value: uint32): Scalar {
+        return new Scalar(kindChar, new NumericBits(0, 0, 0, value));
+    }
+    static logical(value: boolean): Scalar {
+        return new Scalar(kindBoolean, value ? new NumericBits(0, 0, 0, 1) : zeroBits);
+    }
+    static absent(): Scalar {
+        return new Scalar(kindAbsence, zeroBits);
+    }
 
-    booleanValue(): boolean | null { return this.kind.same(kindBoolean) ? this.bits.word3 === 1 : null; }
+    booleanValue(): boolean | null {
+        return this.kind.same(kindBoolean) ? this.bits.word3 === 1 : null;
+    }
 }
 
 export const zeroBits = new NumericBits(0, 0, 0, 0);
 const trueScalar = Scalar.logical(true);
 const falseScalar = Scalar.logical(false);
 
-export function truth(value: boolean): Scalar { return value ? trueScalar : falseScalar; }
+export function truth(value: boolean): Scalar {
+    return value ? trueScalar : falseScalar;
+}

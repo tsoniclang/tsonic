@@ -41,12 +41,24 @@ export class Completions {
         this.roots = createList<uint32>();
     }
 
-    count(): uint32 { return rowCount(this.events); }
-    at(position: uint32): Completion { return rowAt(this.events, position); }
-    lastEnd(): uint32 { return this.at(this.count() - 1).span.end(); }
-    nextChild(first: uint32): Child { return new Child(this.count() - first + 1); }
-    rootCount(): uint32 { return rowCount(this.roots); }
-    root(slot: uint32): uint32 { return rowAt(this.roots, slot); }
+    count(): uint32 {
+        return rowCount(this.events);
+    }
+    at(position: uint32): Completion {
+        return rowAt(this.events, position);
+    }
+    lastEnd(): uint32 {
+        return this.at(this.count() - 1).span.end();
+    }
+    nextChild(first: uint32): Child {
+        return new Child(this.count() - first + 1);
+    }
+    rootCount(): uint32 {
+        return rowCount(this.roots);
+    }
+    root(slot: uint32): uint32 {
+        return rowAt(this.roots, slot);
+    }
 
     private forget(this: mut<Completions>, first: uint32): void {
         while (rowCount(this.roots) > 0 && rowAt(this.roots, rowCount(this.roots) - 1) >= first) {
@@ -56,7 +68,9 @@ export class Completions {
 
     discard(this: mut<Completions>, first: uint32): void {
         this.forget(first);
-        while (rowCount(this.events) > first) {popRow(this.events);}
+        while (rowCount(this.events) > first) {
+            popRow(this.events);
+        }
     }
 
     text(this: mut<Completions>, role: NameRole, span: Span, decoded: string | null): void {
@@ -81,7 +95,9 @@ export class Completions {
             appendRow(ends, end - 1);
             end -= width;
         }
-        while (rowCount(ends) !== 0) {appendRow(this.roots, popRow(ends));}
+        while (rowCount(ends) !== 0) {
+            appendRow(this.roots, popRow(ends));
+        }
         return last;
     }
 
@@ -109,7 +125,9 @@ export class Children {
 
     constructor(events: Completions, first: uint32) {
         let start = events.rootCount();
-        while (start > 0 && events.root(start - 1) >= first) {start -= 1;}
+        while (start > 0 && events.root(start - 1) >= first) {
+            start -= 1;
+        }
         this.events = events;
         this.first = first;
         this.start = start;
@@ -122,12 +140,20 @@ export class Children {
         return new Child(start - this.first + 1);
     }
 
-    last(): Child { return this.at(this.count - 1); }
-    optional(slot: uint32): Child | null { return slot < this.count ? this.at(slot) : null; }
-    from(first: uint32): Siblings { return new Siblings(first, this.count - first); }
+    last(): Child {
+        return this.at(this.count - 1);
+    }
+    optional(slot: uint32): Child | null {
+        return slot < this.count ? this.at(slot) : null;
+    }
+    from(first: uint32): Siblings {
+        return new Siblings(first, this.count - first);
+    }
 
     data(slot: uint32): Content | null {
-        if (slot >= this.count) {return null;}
+        if (slot >= this.count) {
+            return null;
+        }
         return this.events.at(this.events.root(this.start + slot)).data;
     }
 }

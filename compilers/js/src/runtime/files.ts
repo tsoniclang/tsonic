@@ -6,7 +6,9 @@ import { needsOf, type RuntimeFile } from "./catalog.js";
 export class RuntimeFiles {
     private names: TextIndex;
 
-    constructor() { this.names = new TextIndex(0xffff_ffff); }
+    constructor() {
+        this.names = new TextIndex(0xffff_ffff);
+    }
 
     use(this: mut<RuntimeFiles>, file: RuntimeFile): void {
         this.names.intern(file.name);
@@ -17,6 +19,10 @@ export class RuntimeFiles {
         }
     }
 
-    count(): uint32 { return this.names.count(); }
-    at(position: uint32): string { return this.names.key(position); }
+    count(): uint32 {
+        return this.names.count();
+    }
+    at(position: uint32): string {
+        return this.names.key(position);
+    }
 }

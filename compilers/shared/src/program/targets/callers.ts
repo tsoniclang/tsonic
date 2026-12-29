@@ -32,8 +32,12 @@ export class Callers {
         }
     }
 
-    startsTask(): Reached { return this.calls.startsTask(); }
-    uses(constants: Uint32Vector, externals: Uint32Vector): Reached { return this.calls.uses(constants, externals); }
+    startsTask(): Reached {
+        return this.calls.startsTask();
+    }
+    uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
+        return this.calls.uses(constants, externals);
+    }
 }
 
 export function startsTask(program: Program, selection: Selection): Reached {
@@ -41,14 +45,23 @@ export function startsTask(program: Program, selection: Selection): Reached {
     return callers.startsTask();
 }
 
-export function uses(program: Program, selection: Selection, constants: Uint32Vector, externals: Uint32Vector): Reached {
+export function uses(
+    program: Program,
+    selection: Selection,
+    constants: Uint32Vector,
+    externals: Uint32Vector,
+): Reached {
     let values = zeros(constants.count());
     let providers = zeros(externals.count());
     for (let i: uint32 = 0; i < values.count(); i += 1) {
-        if (selection.index.constant(new Id<Constant>(i))) {values.replace(i, constants.at(i));}
+        if (selection.index.constant(new Id<Constant>(i))) {
+            values.replace(i, constants.at(i));
+        }
     }
     for (let i: uint32 = 0; i < providers.count(); i += 1) {
-        if (selection.index.external(new Id<ExternalKey>(i))) {providers.replace(i, externals.at(i));}
+        if (selection.index.external(new Id<ExternalKey>(i))) {
+            providers.replace(i, externals.at(i));
+        }
     }
     const callers = new Callers(program, selection);
     return callers.uses(values, providers);

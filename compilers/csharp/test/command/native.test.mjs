@@ -9,7 +9,9 @@ import test from "node:test";
 function invoke(cwd, action, status) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [entry, action], { cwd, encoding: "utf8" });
-    if (result.error) {throw result.error;}
+    if (result.error) {
+        throw result.error;
+    }
     const report = result.stdout + result.stderr;
     assert.equal(result.status, status, report);
     return report;
@@ -19,7 +21,9 @@ test("adjacent text installation keeps the suffix claim without extra owner slot
     const cwd = mkdtempSync(join(tmpdir(), "text installation "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd,"src/main.ts"), `class Output {
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `class Output {
     text: string;
     constructor() { this.text = ""; }
     put(this: mut<Output>, value: string): void { this.text += value; }
@@ -35,32 +39,39 @@ export function main(): void {
     const old = output.text;
     output.put(old);
     if (old !== "éé" || output.text !== "éééé") throw new Error("changed suffix");
-}`);
+}`,
+    );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Text\.Extend\(ref v\d+, v\d+\.Copy\(\)\);/g)?.length,2);
-    assert.doesNotMatch(code,/Text\.Extend\(ref v\d+, v\d+\.Take\(\)\)/);
-    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+    assert.equal(code.match(/Text\.Extend\(ref v\d+, v\d+\.Copy\(\)\);/g)?.length, 2);
+    assert.doesNotMatch(code, /Text\.Extend\(ref v\d+, v\d+\.Take\(\)\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });
 
 test("a type-only import selects the provider value even with no visible fields", () => {
     const cwd = mkdtempSync(join(tmpdir(), "native opaque "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `import type { Stamp } from "./stamp";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import type { Stamp } from "./stamp";
 function absent(): Stamp | null { return null; }
 export function main(): void {
     const a: Stamp | null = absent();
     const entries: Stamp[] = [];
     if (entries.count !== 0 || a !== null) throw new Error("unexpected value");
-}`);
-    writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/stamp.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Stamp implements Copy {}`);
+export declare class Stamp implements Copy {}`,
+    );
     const supplier = body => writeFileSync(join(cwd, "src/stamp.cs"), `public static class stamp { ${body} }`);
     supplier("public readonly struct Stamp(long bits) { public long Read() => bits; }");
     invoke(cwd, "build", 0);
-    const types = readFileSync(join(cwd,"out/csharp/generated/Types0.cs"),"utf8");
+    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(types, /global::stamp\.Stamp/);
     supplier("public struct Stamp { public string Name; }");
     assert.match(invoke(cwd, "check", 1), /stamp\.ts:3:.*CSHARP_LINK.*unmanaged struct/);
@@ -70,20 +81,30 @@ test("a provider scalar read keeps its verified origin through forwarding", () =
     const cwd = mkdtempSync(join(tmpdir(), "native scalar "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd,"src/Loan.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/Loan.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false}));
-export declare function id(x: int32): borrow<int32, x>;`);
-    writeFileSync(join(cwd,"src/Loan.cs"), "public static class Loan { public static int id(int x) => x; }");
-    writeFileSync(join(cwd,"src/main.ts"), `import { id } from "./Loan";
+export declare function id(x: int32): borrow<int32, x>;`,
+    );
+    writeFileSync(join(cwd, "src/Loan.cs"), "public static class Loan { public static int id(int x) => x; }");
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { id } from "./Loan";
 function forward(x: int32): borrow<int32, x> { return id(x); }
 export function main(): void {
     const x: int32 = 42;
     if (forward(x) !== x) throw new Error("wrong read");
-}`);
+}`,
+    );
     invoke(cwd, "build", 0);
     const adapter = moduleSource(cwd);
-    const report = execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000,encoding:"utf8"});
-    assert.doesNotMatch(report,/warning [A-Z]+[0-9]+/);
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+        cwd,
+        timeout: 90000,
+        encoding: "utf8",
+    });
+    assert.doesNotMatch(report, /warning [A-Z]+[0-9]+/);
     assert.match(adapter, /static int N[0-9]+\(/);
     assert.doesNotMatch(adapter, /Address\.Of\(in .*\.id\(/);
 });
@@ -92,13 +113,22 @@ test("a mismatched native result points at the first call and keeps the last out
     const cwd = mkdtempSync(join(tmpdir(), "csharp result mismatch "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), 'import { answer } from "./probe";\n' +
-        'export function main(): void { if (answer() !== 42) throw new Error("result"); }');
-    writeFileSync(join(cwd, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        'import { answer } from "./probe";\n' +
+            'export function main(): void { if (answer() !== 42) throw new Error("result"); }',
+    );
+    writeFileSync(
+        join(cwd, "src/probe.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false}));
-export declare function answer(): int32;`);
-    const put = result => writeFileSync(join(cwd, "src/probe.cs"),
-        `public static class probe { public static ${result} answer() => 42; }`);
+export declare function answer(): int32;`,
+    );
+    const put = result =>
+        writeFileSync(
+            join(cwd, "src/probe.cs"),
+            `public static class probe { public static ${result} answer() => 42; }`,
+        );
     put("int");
     invoke(cwd, "build", 0);
     const path = join(cwd, "out/csharp/manifest.json");
@@ -118,15 +148,24 @@ test("link input positions and results must match one overload", () => {
     const cwd = mkdtempSync(join(tmpdir(), "native input "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `import { add } from "./probe";
-export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`);
-    writeFileSync(join(cwd, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { add } from "./probe";
+export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`,
+    );
+    writeFileSync(
+        join(cwd, "src/probe.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false}));
-export declare function add(a: int32, b: int32): int32;`);
-    writeFileSync(join(cwd, "src/probe.cs"), `public static class probe {
+export declare function add(a: int32, b: int32): int32;`,
+    );
+    writeFileSync(
+        join(cwd, "src/probe.cs"),
+        `public static class probe {
         public static int add(int a, long b) => a + (int)b;
         public static long add(byte a, int b) => a + b;
-    }`);
+    }`,
+    );
     const report = invoke(cwd, "check", 1);
     assert.match(report, /src\/main\.ts:2:36 CSHARP_LINK.*add.*input 2.*expected int.*found long/);
 });
@@ -140,17 +179,22 @@ test("ordinary builds work with AllowUnsafeBlocks disabled, absent, or enabled b
     writeFileSync(join(cwd, "src/main.ts"), "export function main(): void {}");
     const project = join(cwd, "Example.csproj");
     const body = readFileSync(project, "utf8");
-    assert.doesNotMatch(body,/AllowUnsafeBlocks/);
+    assert.doesNotMatch(body, /AllowUnsafeBlocks/);
     invoke(cwd, "check", 0);
     invoke(cwd, "build", 0);
     for (const value of ["True", "false"]) {
-        writeFileSync(join(root, "Directory.Build.props"),
-            `<Project><PropertyGroup><AllowUnsafeBlocks>${value}</AllowUnsafeBlocks></PropertyGroup></Project>`);
+        writeFileSync(
+            join(root, "Directory.Build.props"),
+            `<Project><PropertyGroup><AllowUnsafeBlocks>${value}</AllowUnsafeBlocks></PropertyGroup></Project>`,
+        );
         invoke(cwd, "build", 0);
     }
-    writeFileSync(project, body.replace("</PropertyGroup>", "<AllowUnsafeBlocks>False</AllowUnsafeBlocks></PropertyGroup>"));
+    writeFileSync(
+        project,
+        body.replace("</PropertyGroup>", "<AllowUnsafeBlocks>False</AllowUnsafeBlocks></PropertyGroup>"),
+    );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["build","Example.csproj","--disable-build-servers"], {cwd});
+    execFileSync("dotnet", ["build", "Example.csproj", "--disable-build-servers"], { cwd });
     const dep = join(cwd, "node_modules", "x");
     mkdirSync(dep, { recursive: true });
     writeFileSync(join(dep, "Extra.cs"), "class Extra {}");
@@ -172,33 +216,50 @@ test("the installed provider requires its actual file-scoped namespace", () => {
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
     put("package.json", { name: "provider", version: "1.0.0" });
     put("tsonic.json", { name: "sample:", targets: ["csharp"] });
-    writeFileSync(join(lib, "provider.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>' +
-        '<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
-    writeFileSync(join(lib, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(lib, "provider.csproj"),
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>' +
+            "<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>",
+    );
+    writeFileSync(
+        join(lib, "src/probe.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false}));
-export declare function answer(): int32;`);
+export declare function answer(): int32;`,
+    );
     const project = join(cwd, "Example.csproj");
-    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
-        '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
-    writeFileSync(join(cwd, "src/main.ts"), 'import { answer } from "sample:probe";\n' +
-        'export function main(): void { if (answer() !== 42) throw new Error("provider"); }');
-    const write = prefix => writeFileSync(join(lib, "src/probe.cs"),
-        prefix + "\npublic static class probe { public static int answer() => 42; }\n");
+    writeFileSync(
+        project,
+        readFileSync(project, "utf8").replace(
+            "</ItemGroup>",
+            '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>',
+        ),
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        'import { answer } from "sample:probe";\n' +
+            'export function main(): void { if (answer() !== 42) throw new Error("provider"); }',
+    );
+    const write = prefix =>
+        writeFileSync(
+            join(lib, "src/probe.cs"),
+            prefix + "\npublic static class probe { public static int answer() => 42; }\n",
+        );
     write("  namespace provider;");
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     invoke(cwd, "build", 0);
     write("// provider documentation\n/* license */ namespace /* section */ provider ;");
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], { cwd, timeout: 30000 });
-    const alias = join(mkdtempSync(join(tmpdir(),"linked parent ")), "app");
-    symlinkSync(cwd,alias,"dir");
-    const generated = path => readFileSync(join(cwd,"out/csharp",path),"utf8");
+    const alias = join(mkdtempSync(join(tmpdir(), "linked parent ")), "app");
+    symlinkSync(cwd, alias, "dir");
+    const generated = path => readFileSync(join(cwd, "out/csharp", path), "utf8");
     const first = generated("manifest.json");
     const sources = JSON.parse(first).files.filter(path => path.startsWith("generated/"));
     const text = sources.map(generated);
-    invoke(alias,"build",0);
+    invoke(alias, "build", 0);
     assert.equal(generated("manifest.json"), first);
-    assert.deepEqual(sources.map(generated),text);
+    assert.deepEqual(sources.map(generated), text);
     write("/*\nnamespace provider;\n*/\nnamespace other;");
     const problem = invoke(cwd, "build", 1);
     assert.match(problem, /CSHARP_LINK/);
@@ -207,46 +268,72 @@ export declare function answer(): int32;`);
 });
 
 test("eight CLR tuple members explain the nested tail and named record alternative", () => {
-    const cwd = mkdtempSync(join(tmpdir(),"tuple signature "));
-    invoke(cwd,"new",0);
+    const cwd = mkdtempSync(join(tmpdir(), "tuple signature "));
+    invoke(cwd, "new", 0);
     application(cwd);
-    const lib = join(cwd,"node_modules","eight");
-    mkdirSync(lib,{recursive:true});
-    writeFileSync(join(lib,"Eight.csproj"),`<Project Sdk="Microsoft.NET.Sdk">
+    const lib = join(cwd, "node_modules", "eight");
+    mkdirSync(lib, { recursive: true });
+    writeFileSync(
+        join(lib, "Eight.csproj"),
+        `<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><TargetFramework>net11.0</TargetFramework><PackageId>Eight.Probe</PackageId>
-<Version>1.0.0</Version></PropertyGroup></Project>`);
-    writeFileSync(join(lib,"Api.cs"),`namespace TupleProbe;
+<Version>1.0.0</Version></PropertyGroup></Project>`,
+    );
+    writeFileSync(
+        join(lib, "Api.cs"),
+        `namespace TupleProbe;
 public static class Values {
     public static (int,int,int,int,int,int,int,int) Read() => (1,2,3,4,5,6,7,8);
-}`);
-    const project = join(cwd,"Example.csproj");
-    writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",
-        '<PackageReference Include="Eight.Probe" Version="1.0.0" /></ItemGroup>'));
-    const tools = {cwd,timeout:60000,encoding:"utf8",env:{...process.env,NUGET_PACKAGES:join(cwd,"cache")}};
-    execFileSync("dotnet",["pack",join(lib,"Eight.csproj"),"-o",lib,"--source",lib],tools);
-    execFileSync("dotnet",["restore",project,"--source",lib],tools);
-    writeFileSync(join(cwd,"src/main.ts"),`import { Values } from "TupleProbe";
-export function main():void { const x=Values.Read(); }`);
-    assert.match(invoke(cwd,"check",1),/LINK10.*nested tail.*named record/);
+}`,
+    );
+    const project = join(cwd, "Example.csproj");
+    writeFileSync(
+        project,
+        readFileSync(project, "utf8").replace(
+            "</ItemGroup>",
+            '<PackageReference Include="Eight.Probe" Version="1.0.0" /></ItemGroup>',
+        ),
+    );
+    const tools = {
+        cwd,
+        timeout: 60000,
+        encoding: "utf8",
+        env: { ...process.env, NUGET_PACKAGES: join(cwd, "cache") },
+    };
+    execFileSync("dotnet", ["pack", join(lib, "Eight.csproj"), "-o", lib, "--source", lib], tools);
+    execFileSync("dotnet", ["restore", project, "--source", lib], tools);
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Values } from "TupleProbe";
+export function main():void { const x=Values.Read(); }`,
+    );
+    assert.match(invoke(cwd, "check", 1), /LINK10.*nested tail.*named record/);
 });
 
 test("read text slices bind only to a read-only span of strings", () => {
     const cwd = mkdtempSync(join(tmpdir(), "text slice "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `import { first } from "./words";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { first } from "./words";
 export function main(): void {
     const data: string[] = ["zero", "one"];
     if (first(data.slice(1)) !== "one") throw new Error("slice");
-}`);
-    writeFileSync(join(cwd, "src/words.ts"), `import { attr, native } from "lang:attributes";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/words.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({thread:"program",requires:"nothing",fails:true,reenters:false}), {values:native({escapes:"no"})});
-export declare function first(values: Slice<string>): string;`);
+export declare function first(values: Slice<string>): string;`,
+    );
     const path = join(cwd, "src/words.cs");
-    const source = "public static class words { public static string first(System.ReadOnlySpan<string> values) => values[0]; }";
+    const source =
+        "public static class words { public static string first(System.ReadOnlySpan<string> values) => values[0]; }";
     writeFileSync(path, source);
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
     writeFileSync(path, source.replace("System.ReadOnlySpan<string>", "string[]"));
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected System.ReadOnlySpan<string>.*found string\[\]/);
 });
@@ -255,17 +342,23 @@ test("a split supplier returns an array of the declared platform owner", () => {
     const cwd = mkdtempSync(join(tmpdir(), "partial owner "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `import { rows } from "./catalog";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { rows } from "./catalog";
 export function main(): void {
     const items = rows();
     if (items.count !== 1) throw new Error("rows");
-}`);
-    writeFileSync(join(cwd, "src/catalog.ts"), `import { attr, native } from "lang:attributes";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/catalog.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({category:"owner",release:"platform"}),
     {constructor:native({thread:"any",requires:"nothing",fails:false,reenters:false})});
 export declare class Item { private constructor(); }
 attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
-export declare function rows(): Item[];`);
+export declare function rows(): Item[];`,
+    );
     writeFileSync(join(cwd, "src/catalog.cs"), "public static partial class catalog {}");
     const part = join(cwd, "src/part.cs");
     const source = `public static partial class catalog {
@@ -274,7 +367,7 @@ export declare function rows(): Item[];`);
 }`;
     writeFileSync(part, source);
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
     writeFileSync(part, source.replace("Item[] rows", "Item[] other"));
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*missing public static member/);
     writeFileSync(part, source.replace("Item[] rows", "System.IDisposable[] rows"));
@@ -288,39 +381,57 @@ test("SDK implicit imports, removals, aliases and conditional symbols determine 
     const project = join(cwd, "Example.csproj");
     const base = readFileSync(project, "utf8");
     function configure(implicit, imports = "", flags = "") {
-        writeFileSync(project, base.replace("</Project>", `<PropertyGroup>
+        writeFileSync(
+            project,
+            base.replace(
+                "</Project>",
+                `<PropertyGroup>
   <ImplicitUsings>${implicit}</ImplicitUsings><DefineConstants>$(DefineConstants);${flags}</DefineConstants>
-</PropertyGroup><ItemGroup>${imports}</ItemGroup></Project>`));
+</PropertyGroup><ItemGroup>${imports}</ItemGroup></Project>`,
+            ),
+        );
     }
-    writeFileSync(join(cwd, "src/main.ts"), `import { count } from "./bytes";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { count } from "./bytes";
 export function main(): void {
     const data: uint8[] = [1,2];
     if (count(data.slice(0)) !== 2) throw new Error("bad count");
-}`);
-    writeFileSync(join(cwd, "src/bytes.ts"), `import { attr, native } from "lang:attributes";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/bytes.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}), {values:native({escapes:"no"})});
-export declare function count(values: Slice<uint8>): int32;`);
+export declare function count(values: Slice<uint8>): int32;`,
+    );
     const path = join(cwd, "src/bytes.cs");
-    writeFileSync(path, "public static class bytes { public static int count(ReadOnlySpan<byte> values) => values.Length; }");
+    writeFileSync(
+        path,
+        "public static class bytes { public static int count(ReadOnlySpan<byte> values) => values.Length; }",
+    );
     configure("enable");
     invoke(cwd, "build", 0);
     configure("disable");
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*ReadOnlySpan.*unresolved/);
     configure("enable", '<Using Remove="System"/>');
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*ReadOnlySpan.*unresolved/);
-    writeFileSync(path, `public static class bytes {
+    writeFileSync(
+        path,
+        `public static class bytes {
 #if PROBE && NET11_0_OR_GREATER
     public static Count count(System.ReadOnlySpan<byte> values) => values.Length;
 #else
     public static long count(System.ReadOnlySpan<byte> values) => values.Length;
 #endif
-}`);
+}`,
+    );
     const alias = '<Using Include="System.Int32" Alias="Count"/>';
     configure("disable", alias);
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected int.*found long/);
     configure("disable", alias, "PROBE");
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
 });
 
 test("a static SDK import supplies a nested provider type", () => {
@@ -328,20 +439,31 @@ test("a static SDK import supplies a nested provider type", () => {
     invoke(cwd, "new", 0);
     application(cwd);
     const project = join(cwd, "Example.csproj");
-    writeFileSync(project, readFileSync(project, "utf8").replace("</Project>",
-        '<ItemGroup><Using Include="stamp" Static="true"/></ItemGroup></Project>'));
-    writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        project,
+        readFileSync(project, "utf8").replace(
+            "</Project>",
+            '<ItemGroup><Using Include="stamp" Static="true"/></ItemGroup></Project>',
+        ),
+    );
+    writeFileSync(
+        join(cwd, "src/stamp.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Stamp implements Copy {}`);
+export declare class Stamp implements Copy {}`,
+    );
     writeFileSync(join(cwd, "src/stamp.cs"), "public static class stamp { public struct Stamp { public int value; } }");
-    writeFileSync(join(cwd, "src/main.ts"), `import type { Stamp } from "./stamp";
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import type { Stamp } from "./stamp";
 import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function fetch(): Stamp;
-export function main(): void { const value = fetch(); }`);
+export function main(): void { const value = fetch(); }`,
+    );
     writeFileSync(join(cwd, "src/main.cs"), "public static class main { public static Stamp fetch() => default; }");
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
 });
 
 test("a provider references another provider and both compile the same linked source", () => {
@@ -351,24 +473,42 @@ test("a provider references another provider and both compile the same linked so
     const app = join(cwd, "Example.csproj");
     const a = join(cwd, "node_modules", "alpha");
     const b = join(cwd, "node_modules", "beta");
-    const dependency = {alpha:"1.0.0"};
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({dependencies: {...dependency, beta:"1.0.0"}}));
-    writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>",
-        '<ProjectReference Include="node_modules/beta/beta.csproj"/></ItemGroup>'));
-    for (const [folder, name] of [[a, "alpha"], [b, "beta"]]) {
-        mkdirSync(join(folder, "src"), { recursive:true });
-        writeFileSync(join(folder, "package.json"), JSON.stringify({
-            name, version: "1.0.0", dependencies: folder === b ? dependency : {}
-        }));
-        writeFileSync(join(folder, "tsonic.json"), JSON.stringify({name:name+":", targets:["csharp"]}));
-        writeFileSync(join(folder, name+".csproj"), `<Project Sdk="Microsoft.NET.Sdk">
+    const dependency = { alpha: "1.0.0" };
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { ...dependency, beta: "1.0.0" } }));
+    writeFileSync(
+        app,
+        readFileSync(app, "utf8").replace(
+            "</ItemGroup>",
+            '<ProjectReference Include="node_modules/beta/beta.csproj"/></ItemGroup>',
+        ),
+    );
+    for (const [folder, name] of [
+        [a, "alpha"],
+        [b, "beta"],
+    ]) {
+        mkdirSync(join(folder, "src"), { recursive: true });
+        writeFileSync(
+            join(folder, "package.json"),
+            JSON.stringify({
+                name,
+                version: "1.0.0",
+                dependencies: folder === b ? dependency : {},
+            }),
+        );
+        writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: name + ":", targets: ["csharp"] }));
+        writeFileSync(
+            join(folder, name + ".csproj"),
+            `<Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><TargetFramework>net11.0</TargetFramework><DefineConstants>${name}</DefineConstants></PropertyGroup>
 <ItemGroup><Compile Include="../common.cs" Link="common.cs"/>
 ${folder === b ? '<ProjectReference Include="../alpha/alpha.csproj"/>' : ""}
-</ItemGroup></Project>`);
+</ItemGroup></Project>`,
+        );
         writeFileSync(join(folder, "src/index.cs"), `namespace ${name}; public static partial class index {}`);
     }
-    writeFileSync(join(cwd, "node_modules/common.cs"), `#if alpha
+    writeFileSync(
+        join(cwd, "node_modules/common.cs"),
+        `#if alpha
 namespace alpha;
 public static partial class index {
     public sealed class Ticket {}
@@ -379,30 +519,40 @@ namespace beta;
 public static partial class index {
     public static int use(alpha.index.Ticket item) => item != null ? 17 : 0;
 }
-#endif`);
-    writeFileSync(join(a,"src/index.ts"), `import { attr, native } from "lang:attributes";
+#endif`,
+    );
+    writeFileSync(
+        join(a, "src/index.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({category:"handle",identity:true}),
     {constructor:native({thread:"program", requires:"nothing", fails:false, reenters:false})});
 export declare class Ticket implements Copy { private constructor(); }
 attr(native({thread:"program", requires:"nothing", fails:false, reenters:false}));
-export declare function issue(): Ticket;`);
-    writeFileSync(join(b,"src/index.ts"), `import type { Ticket } from "alpha:index";
+export declare function issue(): Ticket;`,
+    );
+    writeFileSync(
+        join(b, "src/index.ts"),
+        `import type { Ticket } from "alpha:index";
 import { attr, native } from "lang:attributes";
 attr(native({thread:"program", requires:"nothing", fails:false, reenters:false}));
-export declare function use(item: Ticket): int32;`);
-    writeFileSync(join(cwd, "src/main.ts"), `import { issue } from "alpha:index";
+export declare function use(item: Ticket): int32;`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { issue } from "alpha:index";
 import { use } from "beta:index";
-export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"); }`);
-    const other = mkdtempSync(join(tmpdir(),"relocated links "));
-    cpSync(cwd,other,{recursive:true});
-    const manifests = [cwd,other].map(root => {
-        execFileSync("dotnet",["restore","Example.csproj","-m:1"],{cwd:root,timeout:60000});
-        invoke(root,"build",0);
-        return readFileSync(join(root,"out/csharp/manifest.json"),"utf8");
+export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"); }`,
+    );
+    const other = mkdtempSync(join(tmpdir(), "relocated links "));
+    cpSync(cwd, other, { recursive: true });
+    const manifests = [cwd, other].map(root => {
+        execFileSync("dotnet", ["restore", "Example.csproj", "-m:1"], { cwd: root, timeout: 60000 });
+        invoke(root, "build", 0);
+        return readFileSync(join(root, "out/csharp/manifest.json"), "utf8");
     });
-    assert.equal(manifests[0],manifests[1]);
-    assert.match(manifests[0],/alpha@1\.0\.0\/\.\.\/common\.cs/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], {cwd, timeout:90000});
+    assert.equal(manifests[0], manifests[1]);
+    assert.match(manifests[0], /alpha@1\.0\.0\/\.\.\/common\.cs/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], { cwd, timeout: 90000 });
 });
 
 test("the SDK chooses compatible targets for ordinary project references", () => {
@@ -411,44 +561,73 @@ test("the SDK chooses compatible targets for ordinary project references", () =>
     application(cwd);
     const app = join(cwd, "Example.csproj");
     const references = [];
-    for (const [name, targets] of [["older","net8.0"], ["standard","netstandard2.0"], ["both","net8.0;net11.0"]]) {
+    for (const [name, targets] of [
+        ["older", "net8.0"],
+        ["standard", "netstandard2.0"],
+        ["both", "net8.0;net11.0"],
+    ]) {
         const folder = join(cwd, "node_modules", name);
-        mkdirSync(folder, {recursive:true});
+        mkdirSync(folder, { recursive: true });
         const tag = targets.includes(";") ? "TargetFrameworks" : "TargetFramework";
-        writeFileSync(join(folder, name + ".csproj"), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
-            <${tag}>${targets}</${tag}></PropertyGroup></Project>`);
+        writeFileSync(
+            join(folder, name + ".csproj"),
+            `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+            <${tag}>${targets}</${tag}></PropertyGroup></Project>`,
+        );
         references.push(`<ProjectReference Include="node_modules/${name}/${name}.csproj"/>`);
-        if (name === "both") {writeFileSync(join(folder, "Stamp.cs"), `#if NET11_0
+        if (name === "both") {
+            writeFileSync(
+                join(folder, "Stamp.cs"),
+                `#if NET11_0
 public static class stamp { public struct Stamp { public int value; } }
-#endif`);}
+#endif`,
+            );
+        }
     }
     writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
-    writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/stamp.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Stamp implements Copy {}`);
-    writeFileSync(join(cwd,"src/stamp.cs"), "// stamp.Stamp comes from the referenced assembly.");
-    writeFileSync(join(cwd,"src/main.ts"), `import type { Stamp } from "./stamp";
+export declare class Stamp implements Copy {}`,
+    );
+    writeFileSync(join(cwd, "src/stamp.cs"), "// stamp.Stamp comes from the referenced assembly.");
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import type { Stamp } from "./stamp";
 import { attr, native } from "lang:attributes";
 attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function fresh(): Stamp;
-export function main(): void { const value = fresh(); }`);
-    writeFileSync(join(cwd,"src/main.cs"), "public static class main { public static stamp.Stamp fresh() => default; }");
+export function main(): void { const value = fresh(); }`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.cs"),
+        "public static class main { public static stamp.Stamp fresh() => default; }",
+    );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["build",app,"-m:1"], {cwd,timeout:120000,encoding:"utf8"});
-    execFileSync("dotnet", ["run","--project",app,"--no-build"], {cwd,timeout:30000,encoding:"utf8"});
+    execFileSync("dotnet", ["build", app, "-m:1"], { cwd, timeout: 120000, encoding: "utf8" });
+    execFileSync("dotnet", ["run", "--project", app, "--no-build"], { cwd, timeout: 30000, encoding: "utf8" });
 });
 
 test("unchanged field arguments borrow native storage until the reader returns", () => {
     const cwd = mkdtempSync(join(tmpdir(), "spare text "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/native.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/native.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({fails:false, reenters:false, thread:"any", requires:"nothing"}), {text:native({escapes:"no"})});
-export declare function unit(text:string, at:uint32):uint32;`);
-    writeFileSync(join(cwd, "src/native.cs"), `public static class native {
+export declare function unit(text:string, at:uint32):uint32;`,
+    );
+    writeFileSync(
+        join(cwd, "src/native.cs"),
+        `public static class native {
     public static uint unit(string text, uint at) => text[(int)at];
-}`);
-    writeFileSync(join(cwd, "src/main.ts"), `import { unit } from "./native";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { unit } from "./native";
 function local(text: string, at: uint32): uint32 { return text.byteCount + at; }
 class Kept {
     readonly source: string;
@@ -482,7 +661,8 @@ export function main(): void {
     if (view.readPlain() !== 1 || view.mutPlain() !== 1) throw new Error("plain view");
     const ticket = new Ticket("a" + kept.source);
     if (ticket.read() !== 3) throw new Error("object");
-}`);
+}`,
+    );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     // The caller also concatenates a field to form the ticket's text.
@@ -491,15 +671,17 @@ export function main(): void {
     assert.equal(readers.match(/ = ref v\d+\.f0(?:\.Value)?;/g)?.length, 8);
     assert.match(readers, / = ref v\d+\.Data<T\d+>\(\)\.f0;/);
     assert.doesNotMatch(readers, /\.f0(?:\.Value)?\.Copy\(\)/);
-    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });
 
 test("only a single loan to byteCount can consume a slice or decimal width directly", () => {
     const cwd = mkdtempSync(join(tmpdir(), "placed counts "));
     application(cwd);
-    mkdirSync(join(cwd,"src"));
-    writeFileSync(join(cwd,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(cwd,"src/main.ts"), `function count(line: string, i: int32): uint32 {
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `function count(line: string, i: int32): uint32 {
     const a = line.find("{");
     const b = line.find("}");
     if (a === null || b === null) return 0;
@@ -520,21 +702,24 @@ export function main():void {
     if (count("{🌙}",-123) !== 9) throw new Error("count");
     if (digits(1000) !== 4) throw new Error("unsigned");
     if (reversed("{}") !== 8) throw new Error("lost order check");
-}`);
-    invoke(cwd,"build",0);
+}`,
+    );
+    invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Slice\(/);
     assert.equal(code.match(/Text\.SliceByteCount\(/g)?.length, 2);
     assert.match(code, /Text\.DecimalWidth\(/);
-    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });
 
 test("a synchronous cursor steps in place and literal division keeps exceptional cases guarded", () => {
-    const cwd = mkdtempSync(join(tmpdir(),"direct operators "));
+    const cwd = mkdtempSync(join(tmpdir(), "direct operators "));
     application(cwd);
-    mkdirSync(join(cwd,"src"));
-    writeFileSync(join(cwd,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(cwd,"src/main.ts"), `function* values(n: owned<int64>): Sequence<int64> {
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `function* values(n: owned<int64>): Sequence<int64> {
     yield n / 2;
     yield n % 2;
 }
@@ -552,33 +737,37 @@ export function main(): void {
     for (const value of values(8)) { if (value === 4) break; }
     try { variable(8, 0); } catch (error) { return; }
     throw new Error("missing zero check");
-}`);
-    invoke(cwd,"build",0);
+}`,
+    );
+    invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.equal(code.match(/\.MoveNext\(out turn/g)?.length, 3);
     assert.equal(code.match(/\.Step\(out turn/g)?.length, 3);
     assert.equal(code.match(/finally \{ if \(!more\d+\) v\d+\.End\(\); \}/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
-    assert.doesNotMatch(code,/\.Take\(\)\.Next\(\)/);
-    assert.equal(code.match(/Number\.Divide\(/g)?.length,1);
-    assert.match(code,/v\d+ % unchecked/);
-    assert.match(code,/v\d+ \/ unchecked/);
-    execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
+    assert.doesNotMatch(code, /\.Take\(\)\.Next\(\)/);
+    assert.equal(code.match(/Number\.Divide\(/g)?.length, 1);
+    assert.match(code, /v\d+ % unchecked/);
+    assert.match(code, /v\d+ \/ unchecked/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });
 
 test("a text comparison reads an immutable input field without acquiring it", () => {
     const cwd = mkdtempSync(join(tmpdir(), "field comparison "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `type Path = { root: string };
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `type Path = { root: string };
 function same(path: Path, dir: string): boolean { return dir === path.root; }
 export function main(): void {
     const p: Path = { root: "/" };
     if (!same(p, "/") || same(p, "a")) throw new Error("comparison");
-}`);
+}`,
+    );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Equal\([^,]+, v0\.f0\)/);
     assert.doesNotMatch(code, /v0\.f0\.Copy\(\)/);
-    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 90000 });
 });

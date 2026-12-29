@@ -5,12 +5,14 @@ import { compile, exercise, text } from "../support/project.mjs";
 
 function fixture(root, names, worker, expose = false) {
     const source = readFileSync(new URL("./" + root, import.meta.url), "utf8");
-    const output = compile({[root]: source}, {root, names: expose ? [...names, "given"] : names, worker});
+    const output = compile({ [root]: source }, { root, names: expose ? [...names, "given"] : names, worker });
     // The output does not look at types while it runs.
     for (const file of [...output.modules, ...output.runtime.map(name => "runtime/" + name)]) {
         assert.doesNotMatch(text(output, file), /\b(?:Proxy|Reflect|checkSource|TypeRef|originParameter)\b/);
     }
-    exercise(output, `
+    exercise(
+        output,
+        `
         import * as control from ${JSON.stringify(new URL("./control.mjs", import.meta.url).href)};
         for (const name of ${JSON.stringify(names)}) {
             const shared = name === "retain" || name === "upgrade";
@@ -21,17 +23,23 @@ function fixture(root, names, worker, expose = false) {
                 assert.equal(api[name](n, arg), control[key](n, arg), name + " " + n);
             }
         }
-    `);
+    `,
+    );
     return output;
 }
 
 test("cost controls cover ordinary and guarded operations", () => {
-    const output = fixture("loops.ts",
-        ["scalar","guarded","indexed","location","specialized","dispatch","closure","cleanup"], false);
+    const output = fixture(
+        "loops.ts",
+        ["scalar", "guarded", "indexed", "location", "specialized", "dispatch", "closure", "cleanup"],
+        false,
+    );
     // The programs contain the checks.
     assert.match(text(output, output.modules[0]), /\bbounds\(/);
     assert.match(text(output, output.modules[0]), /\boverflow\(/);
-    exercise(output, `
+    exercise(
+        output,
+        `
         const row = [1,2,3,4,5,6,7,8];
         assert.equal(api.scalar(9), 36);
         assert.equal(api.guarded(9), 28);
@@ -42,47 +50,59 @@ test("cost controls cover ordinary and guarded operations", () => {
         assert.equal(api.dispatch(9, false), 54);
         assert.equal(api.closure(9, 2), 54);
         assert.equal(api.cleanup(9), 9);
-    `);
+    `,
+    );
 });
 
 for (const worker of [false, true]) {
     test("cost controls cover retain and weak upgrade with worker=" + worker, () => {
-        const output = fixture("shared.ts", ["retain","upgrade"], worker, true);
+        const output = fixture("shared.ts", ["retain", "upgrade"], worker, true);
         // The selected given entry exposes the same closed type to another thread.
         assert.deepEqual(output.runtime, worker ? ["atomic.mjs", "shared-worker.mjs"] : ["shared.mjs"]);
-        exercise(output, `
+        exercise(
+            output,
+            `
             assert.equal(api.retain(100), 100);
             assert.equal(api.upgrade(100), 100);
-        `);
+        `,
+        );
     });
 }
 
 test("a worker keeps private counters and locks local without a selected crossing", () => {
-    const counts = fixture("shared.ts", ["retain","upgrade"], true);
-    const locks = fixture("worker.ts", ["atomic","locked"], true);
+    const counts = fixture("shared.ts", ["retain", "upgrade"], true);
+    const locks = fixture("worker.ts", ["atomic", "locked"], true);
     assert.deepEqual(counts.runtime, ["shared.mjs"]);
     assert.deepEqual(locks.runtime, ["fault.mjs", "mutex.mjs"]);
 });
 
 test("the loops over maps do what the controls do", () => {
-    const output = fixture("maps.ts", ["counted","walked","thinned","collected"], false);
-    exercise(output, `
+    const output = fixture("maps.ts", ["counted", "walked", "thinned", "collected"], false);
+    exercise(
+        output,
+        `
         import * as control from ${JSON.stringify(new URL("./control.mjs", import.meta.url).href)};
         for (const name of ["counted", "walked", "thinned", "collected"]) for (const n of [0, 1, 64, 111, 5000]) assert.equal(api[name](n), control[name](n), name + n);
-    `);
+    `,
+    );
 });
 
 test("cost controls use real atomic storage and the worker mutex", () => {
-    const output = fixture("worker.ts", ["atomic","locked"], true, true);
+    const output = fixture("worker.ts", ["atomic", "locked"], true, true);
     assert.deepEqual(output.runtime, ["atomic.mjs", "fault.mjs", "mutex-worker.mjs"]);
-    exercise(output, `
+    exercise(
+        output,
+        `
         assert.equal(api.atomic(100), 100);
         assert.equal(api.locked(100), 100);
-    `);
+    `,
+    );
 });
 
 test("literal names stay ordinary data, including a field named __proto__", () => {
-    const output = compile({"main.ts":`
+    const output = compile(
+        {
+            "main.ts": `
         class Row implements Copy {
             __proto__: int32;
             code: int32;
@@ -91,11 +111,16 @@ test("literal names stay ordinary data, including a field named __proto__", () =
         const item = new Row(42);
         export function fresh():Row { return item; }
         export function twice(row:Row):Row { return row; }
-    `}, {names:["fresh","twice"]});
+    `,
+        },
+        { names: ["fresh", "twice"] },
+    );
     // A computed name costs time in an object literal. Only this one needs it.
     assert.match(text(output, output.modules[0]), /\["__proto__"\]:/);
     assert.doesNotMatch(text(output, output.modules[0]), /\["code"\]:/);
-    exercise(output, `
+    exercise(
+        output,
+        `
         const row = api.fresh();
         const other = api.twice(row);
         row.code = 0;
@@ -106,7 +131,8 @@ test("literal names stay ordinary data, including a field named __proto__", () =
         }
         assert.equal(other.code, 42);
         assert.equal(api.fresh().code, 42);
-    `);
+    `,
+    );
 });
 
 const escaping = field => `
@@ -124,7 +150,7 @@ const escaping = field => `
 
 // The object is written once, and a comparison reads it without a copy.
 function escaped(field) {
-    const output = compile({"main.ts": escaping(field)}, {names:["compare", "fresh", "through"]});
+    const output = compile({ "main.ts": escaping(field) }, { names: ["compare", "fresh", "through"] });
     const written = text(output, output.modules[0]);
     assert.equal(written.match(/\bcode: 42\b/g)?.length, 1);
     assert.doesNotMatch(written.match(/^function compare\([^]*?^}/m)[0], /copy|code:/);
@@ -132,18 +158,23 @@ function escaped(field) {
 }
 
 test("a private constant that outside code may not change is the same object everywhere", () => {
-    exercise(escaped("readonly code"), `
+    exercise(
+        escaped("readonly code"),
+        `
         const x = api.fresh();
         assert.equal(api.through(x), x);
         assert.equal(api.fresh(), x);
         assert.equal(api.compare(x, { code: 42 }), true);
         assert.equal(api.compare(x, { code: 7 }), false);
-    `);
+    `,
+    );
 });
 
 test("private constants stay inside field comparisons even when other uses escape", () => {
     const output = escaped("code");
-    exercise(output, `
+    exercise(
+        output,
+        `
         const x = api.fresh();
         const y = api.through(x);
         assert.notEqual(x, y);
@@ -153,5 +184,6 @@ test("private constants stay inside field comparisons even when other uses escap
         assert.equal(api.compare(api.fresh(), api.through(x)), true);
         assert.equal(api.fresh().code, 42);
         assert.equal(api.through(x).code, 42);
-    `);
+    `,
+    );
 });

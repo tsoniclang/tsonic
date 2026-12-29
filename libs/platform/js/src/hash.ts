@@ -21,6 +21,12 @@ export function hkdf(name: string, key: Slice<uint8>, salt: Slice<uint8>, info: 
     return Buffer.from(hkdfSync(name, key, salt, info, float64(length)));
 }
 
-export function pbkdf2(name: string, password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, length: uint32): uint8[] {
+export function pbkdf2(
+    name: string,
+    password: Slice<uint8>,
+    salt: Slice<uint8>,
+    iterations: uint32,
+    length: uint32,
+): uint8[] {
     return pbkdf2Sync(password, salt, float64(iterations), float64(length), name);
 }

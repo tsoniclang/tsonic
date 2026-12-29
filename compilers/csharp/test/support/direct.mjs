@@ -11,10 +11,13 @@ const worker = `    static void Worker(Action run) {
 // Statically reference every generated entry so NativeAOT sees the same
 // calls as the CLR. The shared generators use only integral arguments.
 export function direct(programs) {
-    const methods = [], dispatch = [];
+    const methods = [],
+        dispatch = [];
     for (const { id, host, inputs, thread } of programs) {
-        const calls = inputs.map(({owner, name, args}) => {
-            if (!args.every(Number.isSafeInteger)) {throw Error("Unexpected generated argument for " + name);}
+        const calls = inputs.map(({ owner, name, args }) => {
+            if (!args.every(Number.isSafeInteger)) {
+                throw Error("Unexpected generated argument for " + name);
+            }
             return `        await Put(w, ${owner}.@${name}(${args.join(", ")}));`;
         });
         methods.push(`    static async Task Run${id}(Utf8JsonWriter w) {

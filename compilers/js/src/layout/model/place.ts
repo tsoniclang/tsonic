@@ -9,12 +9,16 @@ import { Id } from "@base/identity/id";
 import { Error, is, type uint32 } from "@platform/core";
 import { type Shapes, SliceShape } from "./shape.js";
 
-export function stepAt(rows: Body, place: Place, position: uint32): Step { return rows.step(rows.at(place.steps, position)); }
+export function stepAt(rows: Body, place: Place, position: uint32): Step {
+    return rows.step(rows.at(place.steps, position));
+}
 
 // A module constant is a possible root only for a read or a loan for reading.
 export function slotRoot(place: Place): Id<Slot> {
     const root = place.root;
-    if (!is<Id<Slot>>(root)) {throw new Error("Expected a place rooted at a slot");}
+    if (!is<Id<Slot>>(root)) {
+        throw new Error("Expected a place rooted at a slot");
+    }
     return root;
 }
 
@@ -33,7 +37,9 @@ export function storageDepth(rows: Body, shapes: Shapes, place: Place, root: Typ
     let depth = place.steps.count;
     while (depth !== 0) {
         const step = stepAt(rows, place, depth - 1);
-        if (!is<ArmStep>(step) || shapes.encloses(typeAfter(rows, place, depth - 1, root), step.type)) {return depth;}
+        if (!is<ArmStep>(step) || shapes.encloses(typeAfter(rows, place, depth - 1, root), step.type)) {
+            return depth;
+        }
         depth -= 1;
     }
     return depth;
@@ -42,16 +48,25 @@ export function storageDepth(rows: Body, shapes: Shapes, place: Place, root: Typ
 // Whether the place goes through an element of a slice, so that its expression uses the slice twice.
 export function throughSlice(rows: Body, shapes: Shapes, place: Place, root: TypeId): boolean {
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-        if (is<ElementStep>(stepAt(rows, place, position)) && is<SliceShape>(shapes.at(typeAfter(rows, place, position, root)))) {return true;}
+        if (
+            is<ElementStep>(stepAt(rows, place, position)) &&
+            is<SliceShape>(shapes.at(typeAfter(rows, place, position, root)))
+        ) {
+            return true;
+        }
     }
     return false;
 }
 
 // The type of a function value, or of an interface value.
 export function takenType(program: Program, rows: Body, value: Taken): TypeId {
-    if (is<Id<Slot>>(value)) {return rows.slot(value).type;}
+    if (is<Id<Slot>>(value)) {
+        return rows.slot(value).type;
+    }
     const constant = program.value(value);
-    if (!is<CallableConstant>(constant)) {throw new Error("Expected a function");}
+    if (!is<CallableConstant>(constant)) {
+        throw new Error("Expected a function");
+    }
     return constant.type;
 }
 

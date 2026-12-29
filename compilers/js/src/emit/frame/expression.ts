@@ -3,7 +3,18 @@ import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { ArrayBuild, Binary, Create, type Expression, type FieldValue, Invoke, Member, ObjectBuild, Reference, Unary } from "../../tree/expression.js";
+import {
+    ArrayBuild,
+    Binary,
+    Create,
+    type Expression,
+    type FieldValue,
+    Invoke,
+    Member,
+    ObjectBuild,
+    Reference,
+    Unary,
+} from "../../tree/expression.js";
 import type { Intrinsic } from "../../tree/intrinsic.js";
 import { IntegerLiteral, keywordNull, TextLiteral } from "../../tree/literal.js";
 import type { BinaryOperator, UnaryOperator } from "../../tree/operator.js";
@@ -12,12 +23,22 @@ import type { Tree } from "../../tree/tree.js";
 
 export type ExpressionId = Id<Expression>;
 
-export function reference(tree: mut<Tree>, binding: Id<Binding>): ExpressionId { return tree.expressions.add(new Reference(binding)); }
-export function integer(tree: mut<Tree>, value: uint32): ExpressionId { return tree.expressions.add(new IntegerLiteral(false, value)); }
-export function text(tree: mut<Tree>, value: string): ExpressionId { return tree.expressions.add(new TextLiteral(value)); }
-export function member(tree: mut<Tree>, object: ExpressionId, name: string): ExpressionId { return tree.expressions.add(new Member(object, name)); }
+export function reference(tree: mut<Tree>, binding: Id<Binding>): ExpressionId {
+    return tree.expressions.add(new Reference(binding));
+}
+export function integer(tree: mut<Tree>, value: uint32): ExpressionId {
+    return tree.expressions.add(new IntegerLiteral(false, value));
+}
+export function text(tree: mut<Tree>, value: string): ExpressionId {
+    return tree.expressions.add(new TextLiteral(value));
+}
+export function member(tree: mut<Tree>, object: ExpressionId, name: string): ExpressionId {
+    return tree.expressions.add(new Member(object, name));
+}
 
-export function nothing(tree: mut<Tree>): ExpressionId { return tree.expressions.add(keywordNull); }
+export function nothing(tree: mut<Tree>): ExpressionId {
+    return tree.expressions.add(keywordNull);
+}
 
 export function list(tree: mut<Tree>, items: IdList<Expression>): ExpressionId {
     const run = tree.expressions.run(items);
@@ -41,7 +62,12 @@ export function create1(tree: mut<Tree>, callee: Intrinsic, input: ExpressionId)
     return create(tree, target, inputs);
 }
 
-export function binary(tree: mut<Tree>, operator: BinaryOperator, left: ExpressionId, right: ExpressionId): ExpressionId {
+export function binary(
+    tree: mut<Tree>,
+    operator: BinaryOperator,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId {
     return tree.expressions.add(new Binary(operator, left, right));
 }
 
@@ -54,7 +80,12 @@ export function invoke(tree: mut<Tree>, callee: ExpressionId, inputs: IdList<Exp
     return tree.expressions.add(new Invoke(callee, run));
 }
 
-export function invokeMember(tree: mut<Tree>, object: ExpressionId, name: string, inputs: IdList<Expression>): ExpressionId {
+export function invokeMember(
+    tree: mut<Tree>,
+    object: ExpressionId,
+    name: string,
+    inputs: IdList<Expression>,
+): ExpressionId {
     const callee = member(tree, object, name);
     return invoke(tree, callee, inputs);
 }
@@ -70,14 +101,24 @@ export function intrinsic1(tree: mut<Tree>, callee: Intrinsic, input: Expression
     return invoke1(tree, target, input);
 }
 
-export function invoke2(tree: mut<Tree>, callee: ExpressionId, first: ExpressionId, second: ExpressionId): ExpressionId {
+export function invoke2(
+    tree: mut<Tree>,
+    callee: ExpressionId,
+    first: ExpressionId,
+    second: ExpressionId,
+): ExpressionId {
     let inputs = new IdList<Expression>();
     inputs.append(first);
     inputs.append(second);
     return invoke(tree, callee, inputs);
 }
 
-export function intrinsic2(tree: mut<Tree>, callee: Intrinsic, first: ExpressionId, second: ExpressionId): ExpressionId {
+export function intrinsic2(
+    tree: mut<Tree>,
+    callee: Intrinsic,
+    first: ExpressionId,
+    second: ExpressionId,
+): ExpressionId {
     const target = tree.expressions.add(callee);
     return invoke2(tree, target, first, second);
 }

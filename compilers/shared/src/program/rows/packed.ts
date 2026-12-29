@@ -4,7 +4,15 @@ import type { OperationId } from "../../core/operations/operation.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { PlaceId } from "../../core/storage/place.js";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
@@ -44,19 +52,25 @@ export class PackedStorage {
 
     add(this: mut<PackedStorage>, plan: owned<PackedPlacement>): void {
         const prior = this.known.insert(plan.type.position, 0, rowCount(this.plans));
-        if (prior === null) {appendRow(this.plans, move(plan));}
+        if (prior === null) {
+            appendRow(this.plans, move(plan));
+        }
     }
 
     packed(type: TypeId): borrow<PackedPlacement | null, this> {
         const index = this.known.lookup(type.position, 0);
-        if (index === null) {return this.absent;}
+        if (index === null) {
+            return this.absent;
+        }
         return rowAt(this.plans, index);
     }
 
     record(this: mut<PackedStorage>, body: uint32, demand: AddressDemand): void {
         const next = this.counts.count();
         const index = this.bodies.insert(body, 0, next) ?? next;
-        if (index === next) {this.counts.append(0);}
+        if (index === next) {
+            this.counts.append(0);
+        }
         const count = this.counts.at(index);
         this.byBody.insert(body, count, rowCount(this.demands));
         appendRow(this.demands, demand);
@@ -70,7 +84,9 @@ export class PackedStorage {
 
     address(body: uint32, index: uint32): AddressDemand {
         const row = this.byBody.lookup(body, index);
-        if (row === null) {throw new Error("Unknown address demand");}
+        if (row === null) {
+            throw new Error("Unknown address demand");
+        }
         return rowAt(this.demands, row);
     }
 }

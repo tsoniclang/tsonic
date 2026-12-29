@@ -21,13 +21,25 @@ export function compress<T extends Word>(state: mut<T[8]>, words: mut<T[16]>, co
         if (i >= 16) {
             const x = words[(i - 15) & 15];
             const y = words[(i - 2) & 15];
-            const s0 = rotate(x, uint32(small ? 7 : 1), width) ^ rotate(x, uint32(small ? 18 : 8), width) ^ (x >> (small ? 3 : 7));
-            const s1 = rotate(y, uint32(small ? 17 : 19), width) ^ rotate(y, uint32(small ? 19 : 61), width) ^ (y >> (small ? 10 : 6));
+            const s0 =
+                rotate(x, uint32(small ? 7 : 1), width) ^
+                rotate(x, uint32(small ? 18 : 8), width) ^
+                (x >> (small ? 3 : 7));
+            const s1 =
+                rotate(y, uint32(small ? 17 : 19), width) ^
+                rotate(y, uint32(small ? 19 : 61), width) ^
+                (y >> (small ? 10 : 6));
             const prior = words[(i - 7) & 15];
             words[index] += s0 + prior + s1;
         }
-        const sum1 = rotate(e, uint32(small ? 6 : 14), width) ^ rotate(e, uint32(small ? 11 : 18), width) ^ rotate(e, uint32(small ? 25 : 41), width);
-        const sum0 = rotate(a, uint32(small ? 2 : 28), width) ^ rotate(a, uint32(small ? 13 : 34), width) ^ rotate(a, uint32(small ? 22 : 39), width);
+        const sum1 =
+            rotate(e, uint32(small ? 6 : 14), width) ^
+            rotate(e, uint32(small ? 11 : 18), width) ^
+            rotate(e, uint32(small ? 25 : 41), width);
+        const sum0 =
+            rotate(a, uint32(small ? 2 : 28), width) ^
+            rotate(a, uint32(small ? 13 : 34), width) ^
+            rotate(a, uint32(small ? 22 : 39), width);
         const choose = (e & f) ^ (~e & g);
         const majority = (a & b) ^ (a & c) ^ (b & c);
         const first = h + sum1 + choose + constants[i] + words[index];

@@ -12,9 +12,19 @@ const classes = `
 `;
 
 function project(result: string, actual: string) {
-    const { bindings, syntax, headers, reports } = resolved(classes +
-        "function open<T>(x:" + result + "):" + result + "{while(true){}}" +
-        "function closed(x:" + actual + "):" + actual + "{while(true){}}");
+    const { bindings, syntax, headers, reports } = resolved(
+        classes +
+            "function open<T>(x:" +
+            result +
+            "):" +
+            result +
+            "{while(true){}}" +
+            "function closed(x:" +
+            actual +
+            "):" +
+            actual +
+            "{while(true){}}",
+    );
     assert.equal(reports.errorCount(), 0, actual);
     const owner = bindings.declarationAt(bindings.count() - 2);
     const types = headers.editTypes();
@@ -76,10 +86,13 @@ test("substitution drops the empty field alone in a mixed result", () => {
 
 test("a nullable requirement keeps a shared origin only when its closed arm carries a loan", () => {
     for (const value of ["int32", "View"]) {
-        const { reports } = resolved(classes + `
+        const { reports } = resolved(
+            classes +
+                `
             interface Source<T> { next(): T | null; }
             class Counter implements Source<${value}> { next(): ${value} | null { return null; } }
-        `);
+        `,
+        );
         assert.equal(reports.errorCount(), 0, value);
     }
 });

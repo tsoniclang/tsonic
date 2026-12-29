@@ -5,7 +5,18 @@ import { partitionAbsence } from "../../types/relations/patterns.js";
 import { Partition, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Building, Element, type ExpressionId, Faulty, Present, Projection, Question, Read, Tested, View } from "../rows/expressions.js";
+import {
+    Building,
+    Element,
+    type ExpressionId,
+    Faulty,
+    Present,
+    Projection,
+    Question,
+    Read,
+    Tested,
+    View,
+} from "../rows/expressions.js";
 import { invalidOperand } from "../places/findings.js";
 import { Request } from "./operands.js";
 import { rights } from "../places/places.js";
@@ -47,30 +58,50 @@ export class Presence implements ImplicitlyCopyable {
     }
 }
 
-export function presence(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): Presence | null {
+export function presence(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    id: ExpressionId,
+    reports: mut<Reports>,
+): Presence | null {
     const source = rows.expressions.at(id);
     const form = source.meaning;
-    if (is<Faulty>(form)) {return null;}
+    if (is<Faulty>(form)) {
+        return null;
+    }
     if (context.headers.types().kind(source.type).same(kindVoid)) {
         return invalidOperand(context, source, "Value", null, reports);
     }
     const site = context.bindings.syntax().span(source.node);
     const parts = partitionAbsence(context.headers.editTypes(), source.type, reports, site);
-    if (parts === null) {return null;}
+    if (parts === null) {
+        return null;
+    }
     const types = context.headers.types();
     const matched = parts.remaining;
     const kind = types.kind(matched);
     const known = kind.same(kindNever) ? false : types.kind(parts.matched).same(kindNever) ? true : null;
     const split = new Partition(matched, parts.matched);
     const node = source.node;
-    const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, new Question(parts.matched, true, null)));
+    const test = rows.expression(
+        node,
+        types.existingPrimitive(kindBoolean),
+        new Tested(id, split, known, new Question(parts.matched, true, null)),
+    );
     return new Presence(test, matched, known);
 }
 
-export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, request: Request,
-    reports: mut<Reports>): Coalesce | null {
+export function coalesce(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    id: ExpressionId,
+    request: Request,
+    reports: mut<Reports>,
+): Coalesce | null {
     const answer = presence(context, rows, id, reports);
-    if (answer === null) {return null;}
+    if (answer === null) {
+        return null;
+    }
     const known = answer.known;
     const matched = answer.matched;
     const source = rows.expressions.at(id);

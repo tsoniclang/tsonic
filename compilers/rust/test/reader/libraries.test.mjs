@@ -83,14 +83,19 @@ function fixture(enabled = false) {
     mkdirSync(join(folder, "src"));
     mkdirSync(join(folder, "math/src"), { recursive: true });
     writeFileSync(join(folder, "src/main.rs"), "fn main() {}");
-    writeFileSync(join(folder, "Cargo.toml"), `[package]
+    writeFileSync(
+        join(folder, "Cargo.toml"),
+        `[package]
 name="app"
 version="0.1.0"
 edition="2024"
 [dependencies]
-calc={path="math",package="reader-math",features=${enabled ? '["extra"]' : '[]'}}
-`);
-    writeFileSync(join(folder, "Cargo.lock"), `version=4
+calc={path="math",package="reader-math",features=${enabled ? '["extra"]' : "[]"}}
+`,
+    );
+    writeFileSync(
+        join(folder, "Cargo.lock"),
+        `version=4
 [[package]]
 name="app"
 version="0.1.0"
@@ -98,14 +103,18 @@ dependencies=["reader-math"]
 [[package]]
 name="reader-math"
 version="1.0.0"
-`);
-    writeFileSync(join(folder, "math/Cargo.toml"), `[package]
+`,
+    );
+    writeFileSync(
+        join(folder, "math/Cargo.toml"),
+        `[package]
 name="reader-math"
 version="1.0.0"
 edition="2024"
 [features]
 extra=[]
-`);
+`,
+    );
     writeFileSync(join(folder, "math/src/lib.rs"), source);
     writeFileSync(join(folder, "math/src/extra.rs"), "pub fn available() {}");
     return folder;
@@ -130,8 +139,10 @@ test("the invoking workspace member supplies Cargo configuration to each signatu
     for (const name of ["app", "dep"]) {
         mkdirSync(join(root, name, "src"), { recursive: true });
         const manifest = '[package]\nname="' + name + '"\nversion="1.0.0"\nedition="2024"\n';
-        writeFileSync(join(root, name, "Cargo.toml"), manifest +
-            (name === "app" ? '[dependencies]\ndep={path="../dep"}\n' : ""));
+        writeFileSync(
+            join(root, name, "Cargo.toml"),
+            manifest + (name === "app" ? '[dependencies]\ndep={path="../dep"}\n' : ""),
+        );
     }
     writeFileSync(join(app, "src/lib.rs"), "");
     writeFileSync(join(root, "dep/src/lib.rs"), "#[cfg(test_mode)] pub fn switched() {}\npub fn original() {}");
@@ -529,13 +540,20 @@ test("one Cargo command covers the missing features of the reached modules", () 
     const folder = fixture();
     const manifest = join(folder, "math/Cargo.toml");
     writeFileSync(manifest, readFileSync(manifest, "utf8") + "network=[]\nunused=[]\n");
-    writeFileSync(join(folder, "math/src/lib.rs"), source + `
+    writeFileSync(
+        join(folder, "math/src/lib.rs"),
+        source +
+            `
 #[cfg(feature = "network")] #[path = "net.rs"] pub mod net;
 #[cfg(feature = "unused")] #[path = "unused.rs"] pub mod unused;
-`);
+`,
+    );
     const [reason, site] = feature(folder, "calc", ["child", "net", "extra", "net"]);
     assert.equal(site, "net");
-    assert.equal(reason, "Missing features extra, network of reader-math. Run cargo add --path math --rename calc --features extra,network");
+    assert.equal(
+        reason,
+        "Missing features extra, network of reader-math. Run cargo add --path math --rename calc --features extra,network",
+    );
 });
 
 test("a linked project keeps the same Cargo identity and repair paths", () => {
@@ -548,12 +566,15 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
     assert.equal(linked[0], "");
     assert.equal(linked[1], direct[1]);
     assert.deepEqual(dependency(link, join(folder, "math")), ["", "calc"]);
-    assert.equal(feature(link, "calc", "extra")[0],
-        "Missing feature extra of reader-math. Run cargo add --path math --rename calc --features extra");
+    assert.equal(
+        feature(link, "calc", "extra")[0],
+        "Missing feature extra of reader-math. Run cargo add --path math --rename calc --features extra",
+    );
     mkdirSync(join(folder, "other"));
     writeFileSync(join(folder, "other/Cargo.toml"), '[package]\nname="other"\nversion="1.0.0"\n');
-    assert.deepEqual(dependency(link, join(folder, "other")),
-        ["Add a distinct direct dependency using cargo add --path 'other'"]);
+    assert.deepEqual(dependency(link, join(folder, "other")), [
+        "Add a distinct direct dependency using cargo add --path 'other'",
+    ]);
 });
 
 test("standard imports require matching sources and target libraries", () => {
@@ -562,11 +583,27 @@ test("standard imports require matching sources and target libraries", () => {
     const installed = join(folder, "toolchains/stable-test-host");
     const bin = join(bare, "bin");
     const tool = new URL("../../reader/tool.mjs", import.meta.url).href;
-    const env = { ...process.env, PATH: bin + ":" + process.env.PATH, RUSTUP_HOME: folder,
-        RUSTC: join(bin, "rustc"), CARGO_BUILD_TARGET: "test-host" };
-    const read = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
-        'import { documentation } from ' + JSON.stringify(tool) + ';console.log(JSON.stringify(documentation(".", "core")));'
-    ], { cwd: folder, env, encoding: "utf8" }));
+    const env = {
+        ...process.env,
+        PATH: bin + ":" + process.env.PATH,
+        RUSTUP_HOME: folder,
+        RUSTC: join(bin, "rustc"),
+        CARGO_BUILD_TARGET: "test-host",
+    };
+    const read = () =>
+        JSON.parse(
+            execFileSync(
+                process.execPath,
+                [
+                    "--input-type=module",
+                    "-e",
+                    "import { documentation } from " +
+                        JSON.stringify(tool) +
+                        ';console.log(JSON.stringify(documentation(".", "core")));',
+                ],
+                { cwd: folder, env, encoding: "utf8" },
+            ),
+        );
     const version = '#!/bin/sh\nif [ "$1" = -vV ]; then echo "release: 1.98.1"; echo "host: test-host"; exit 0; fi\n';
     mkdirSync(bin, { recursive: true });
     writeFileSync(env.RUSTC, version + 'echo "$PWD/bare"\n', { mode: 0o755 });
@@ -580,14 +617,17 @@ test("standard imports require matching sources and target libraries", () => {
     mkdirSync(join(installed, "bin"));
     writeFileSync(join(source, "lib.rs"), "");
     symlinkSync(env.RUSTC, join(installed, "bin/rustc"));
-    writeFileSync(join(installed, "bin/rustdoc"), version +
-        'for out do :; done\necho "{}" > "$out/core.json"\n', { mode: 0o755 });
+    writeFileSync(join(installed, "bin/rustdoc"), version + 'for out do :; done\necho "{}" > "$out/core.json"\n', {
+        mode: 0o755,
+    });
     assert.match(read()[0], /Missing Rust target libraries/);
     mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
     assert.equal(read()[0], "");
     const standalone = join(folder, "standalone");
     mkdirSync(standalone);
-    for (const item of ["bin", "lib"]) {symlinkSync(join(installed, item), join(standalone, item), "dir");}
+    for (const item of ["bin", "lib"]) {
+        symlinkSync(join(installed, item), join(standalone, item), "dir");
+    }
     env.RUSTUP_HOME = join(folder, "empty");
     writeFileSync(env.RUSTC, version + 'echo "$PWD/standalone"\n');
     assert.equal(read()[0], "");

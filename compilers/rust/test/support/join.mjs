@@ -78,14 +78,27 @@ function client(folder, row) {
         assert.ok(path.startsWith(folder + sep) && path.endsWith(".rs"));
         mkdirSync(dirname(path), { recursive: true });
         let text = file.text;
-        if (file.path === "lib.rs" && row.output.support) {text += "\n#[allow(dead_code)]\nmod boundary {\n" + row.output.support + "\n}\n";}
+        if (file.path === "lib.rs" && row.output.support) {
+            text += "\n#[allow(dead_code)]\nmod boundary {\n" + row.output.support + "\n}\n";
+        }
         if (file.path === "lib.rs" && row.calls.length) {
-            const warm = row.output.files.flatMap(file => file.statics)
+            const warm = row.output.files
+                .flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&crate::${name});`);
-            if (row.output.support) {warm.push("    crate::boundary::prepare();");}
+            if (row.output.support) {
+                warm.push("    crate::boundary::prepare();");
+            }
             const finish = row.output.support ? "\n        crate::boundary::finish();" : "";
-            const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + finish + "\n    });");
-            text += "\npub mod ts0_client {\n" + support + resultAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n}\n";
+            const calls = row.calls.map(
+                call => "    measure(|| {\n" + invocation(row.output, call) + finish + "\n    });",
+            );
+            text +=
+                "\npub mod ts0_client {\n" +
+                support +
+                resultAnswers(row.output) +
+                "\npub fn client(measure: fn(fn())) {\n" +
+                [...warm, ...calls].join("\n") +
+                "\n}\n}\n";
         }
         writeFileSync(path, text);
     }
@@ -101,17 +114,27 @@ function batch(rows, release) {
         const path = join(folder, name);
         client(path, row);
         const manifest = `[package]\nname = "${name}"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "lib.rs"\n`;
-        writeFileSync(join(path, "Cargo.toml"), manifest + `[dependencies]\ntsonic_runtime = { path = ${JSON.stringify(runtime)} }\n`);
+        writeFileSync(
+            join(path, "Cargo.toml"),
+            manifest + `[dependencies]\ntsonic_runtime = { path = ${JSON.stringify(runtime)} }\n`,
+        );
         dependencies.push(`${name} = { path = "${name}" }`);
-        if (row.calls.length) {lines.push(name + "::ts0_client::client(heap::measure);");}
+        if (row.calls.length) {
+            lines.push(name + "::ts0_client::client(heap::measure);");
+        }
     }
     if (checkOnly) {
         const members = rows.map((_, index) => "case_" + index);
-        writeFileSync(join(folder, "Cargo.toml"), `[workspace]\nresolver = "3"\nmembers = ${JSON.stringify(members)}\n`);
+        writeFileSync(
+            join(folder, "Cargo.toml"),
+            `[workspace]\nresolver = "3"\nmembers = ${JSON.stringify(members)}\n`,
+        );
         const { rejected } = buildCalls(folder, release, true);
         return rejected ? { rejected } : { answers: rows.map(() => []) };
     }
-    writeFileSync(join(folder, "Cargo.toml"), `[package]
+    writeFileSync(
+        join(folder, "Cargo.toml"),
+        `[package]
 name = "calls"
 version = "0.0.0"
 edition = "2024"
@@ -120,23 +143,37 @@ name = "calls"
 path = "main.rs"
 [dependencies]
 ${dependencies.join("\n")}
-`);
-    writeFileSync(join(folder, "main.rs"), `#[path = ${JSON.stringify(heap)}] mod heap;
+`,
+    );
+    writeFileSync(
+        join(folder, "main.rs"),
+        `#[path = ${JSON.stringify(heap)}] mod heap;
 fn main() {
     drop(std::io::stdout().lock());
     let _owner = std::thread::current();
     ${lines.join("\n    ")}
 }
-`);
+`,
+    );
     const built = buildCalls(folder, release, false);
-    if (built.rejected) {return built;}
+    if (built.rejected) {
+        return built;
+    }
     const model = process.env.TSONIC_RUST_CASE_MIRI;
-    if (model) {assert.ok(["stacked", "tree"].includes(model), model);}
+    if (model) {
+        assert.ok(["stacked", "tree"].includes(model), model);
+    }
     const run = model ? miri(folder, model === "tree") : execute(folder, built.executable, []);
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stderr, "");
-    const answers = run.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
-    assert.equal(answers.length, rows.reduce((count, row) => count + row.calls.length, 0));
+    const answers = run.stdout
+        .trimEnd()
+        .split("\n")
+        .map(line => JSON.parse(line));
+    assert.equal(
+        answers.length,
+        rows.reduce((count, row) => count + row.calls.length, 0),
+    );
     return { answers: rows.map(row => answers.splice(0, row.calls.length)) };
 }
 
@@ -151,7 +188,9 @@ export function groups(rows, compile) {
             const { answers, rejected } = compile(pending.map(item => item.row));
             if (!rejected) {
                 assert.equal(answers.length, pending.length);
-                pending.forEach(({ index }, i) => { results[index] = answers[i]; });
+                pending.forEach(({ index }, i) => {
+                    results[index] = answers[i];
+                });
                 break;
             }
             assert.ok(rejected.size > 0);

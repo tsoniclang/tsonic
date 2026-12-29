@@ -10,14 +10,39 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, HiddenStorage, Identity, NativeError, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
+import {
+    Category,
+    categoryHandle,
+    categoryOwner,
+    categoryValue,
+    Crossing,
+    DeviceFact,
+    Equality,
+    HiddenStorage,
+    Identity,
+    NativeError,
+    ofClass,
+    Released,
+    RuntimeRole,
+    subjectType,
+} from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import { Constructor, Contract, Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindArray, kindBoolean, kindNominal, kindString, kindUInt32, kindUnion, kindVariable, numeric } from "../../types/domains/domains.js";
+import {
+    kindAbsence,
+    kindArray,
+    kindBoolean,
+    kindNominal,
+    kindString,
+    kindUInt32,
+    kindUnion,
+    kindVariable,
+    numeric,
+} from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { children } from "../../types/relations/substitution.js";
 import { Signature, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -47,12 +72,18 @@ export class ClassRule implements ImplicitlyCopyable {
     }
 
     // One name for something of the platform, or a copy of all of it.
-    handle(): boolean { return this.category.same(categoryHandle); }
-    copied(): boolean { return this.category.same(categoryHandle) || this.category.same(categoryValue); }
+    handle(): boolean {
+        return this.category.same(categoryHandle);
+    }
+    copied(): boolean {
+        return this.category.same(categoryHandle) || this.category.same(categoryValue);
+    }
 }
 
 // Nothing is stated about a file for all targets that is not in force.
-function stated(syntax: Syntax, node: NodeId): boolean { return !syntax.outlined(node) && externalClass(syntax.production(node)); }
+function stated(syntax: Syntax, node: NodeId): boolean {
+    return !syntax.outlined(node) && externalClass(syntax.production(node));
+}
 
 // What is stated about the class as a whole.
 class Stated {
@@ -79,32 +110,52 @@ class Stated {
         for (let position: uint32 = 0; position < item.count(); position += 1) {
             const fact = item.at(position).fact;
             if (is<DeviceFact>(fact)) {
-                if (fact.name === "device") {this.device = fact.value === "yes";}
-                if (fact.name === "deviceFeature") {this.feature = fact.value;}
-                if (fact.name === "encoded") {this.encoded = fact.value === "yes";}
+                if (fact.name === "device") {
+                    this.device = fact.value === "yes";
+                }
+                if (fact.name === "deviceFeature") {
+                    this.feature = fact.value;
+                }
+                if (fact.name === "encoded") {
+                    this.encoded = fact.value === "yes";
+                }
+            } else if (is<NativeError>(fact)) {
+                this.nativeError = true;
+            } else if (is<RuntimeRole>(fact)) {
+                this.runtime = fact.key;
+            } else if (is<Category>(fact)) {
+                this.category = fact;
+            } else if (is<Identity>(fact)) {
+                this.identity = fact.possible;
+            } else if (is<Equality>(fact)) {
+                this.equality = fact.possible;
+            } else if (is<Released>(fact)) {
+                this.release = fact;
             }
-            else if (is<NativeError>(fact)) {this.nativeError = true;}
-            else if (is<RuntimeRole>(fact)) {this.runtime = fact.key;}
-            else if (is<Category>(fact)) {this.category = fact;}
-            else if (is<Identity>(fact)) {this.identity = fact.possible;}
-            else if (is<Equality>(fact)) {this.equality = fact.possible;}
-            else if (is<Released>(fact)) {this.release = fact;}
         }
     }
 }
 
-export function itemOf(syntax: Syntax, node: NodeId): uint32 | null { return syntax.items.placed(node.position); }
+export function itemOf(syntax: Syntax, node: NodeId): uint32 | null {
+    return syntax.items.placed(node.position);
+}
 
 // Null for a class of the program, and for one without a category.
 export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | null {
     const syntax: borrow<Syntax> = bindings.syntax();
     const node = bindings.definition(owner);
-    if (!stated(syntax, node)) {return null;}
+    if (!stated(syntax, node)) {
+        return null;
+    }
     const position = itemOf(syntax, node);
-    if (position === null) {return null;}
+    if (position === null) {
+        return null;
+    }
     const facts = new Stated(syntax.items.at(position));
     const category = facts.category;
-    if (category === null) {return null;}
+    if (category === null) {
+        return null;
+    }
     return new ClassRule(category, facts);
 }
 
@@ -113,51 +164,91 @@ function classFacts(item: Item, count: uint32): boolean {
         const row = item.at(slot);
         const fact = row.fact;
         if (is<DeviceFact>(fact)) {
-            if (!fact.forType()) {return false;}
+            if (!fact.forType()) {
+                return false;
+            }
         } else if (is<RuntimeRole>(fact)) {
-            if (!fact.type) {return false;}
+            if (!fact.type) {
+                return false;
+            }
         } else if (row.subject.same(subjectType)) {
             // Hidden storage is checked with the visible fields after annotation.
-            if (!is<HiddenStorage>(fact) && row.position >= count) {return false;}
-        } else if (!ofClass(fact)) {return false;}
+            if (!is<HiddenStorage>(fact) && row.position >= count) {
+                return false;
+            }
+        } else if (!ofClass(fact)) {
+            return false;
+        }
     }
     return true;
 }
 
 function withoutConstructor(syntax: Syntax, node: NodeId): boolean {
     const form = syntax.production(node);
-    if (!is<Contract>(form)) {return false;}
+    if (!is<Contract>(form)) {
+        return false;
+    }
     for (let i: uint32 = 0; i < form.members.count; i += 1) {
-        if (is<Constructor>(syntax.production(syntax.child(node, form.members.first + i)))) {return false;}
+        if (is<Constructor>(syntax.production(syntax.child(node, form.members.first + i)))) {
+            return false;
+        }
     }
     return true;
 }
 
 // The statements about the class and its head agree. Its members have rules of their own.
-export function checkClass(bindings: Bindings, owner: DeclarationId, types: Types, type: TypeId, reports: mut<Reports>): boolean {
+export function checkClass(
+    bindings: Bindings,
+    owner: DeclarationId,
+    types: Types,
+    type: TypeId,
+    reports: mut<Reports>,
+): boolean {
     const syntax: borrow<Syntax> = bindings.syntax();
     const node = bindings.definition(owner);
-    if (!stated(syntax, node)) {return true;}
+    if (!stated(syntax, node)) {
+        return true;
+    }
     const position = itemOf(syntax, node);
     const site = syntax.span(node);
-    if (position === null) {return reports.report(Finding.plain(issueEXTERNAL01, site, null));}
+    if (position === null) {
+        return reports.report(Finding.plain(issueEXTERNAL01, site, null));
+    }
     const item = syntax.items.at(position);
-    if (!reports.admitWork(chargeHeaders, item.count(), site)) {return false;}
+    if (!reports.admitWork(chargeHeaders, item.count(), site)) {
+        return false;
+    }
     let fits = true;
     const count = typeParameterCount(syntax, node);
-    if (!classFacts(item, count)) {fits = false;}
+    if (!classFacts(item, count)) {
+        fits = false;
+    }
     const facts = new Stated(item);
     const category = facts.category;
-    if (facts.nativeError && (!syntax.fileOf(node).parsed.unit().described() || facts.device
-        || facts.runtime !== null || (facts.release !== null && facts.release.finish))) {fits = false;}
-    if ((facts.encoded || facts.feature !== null) && !facts.device) {fits = false;}
-    if (category === null) {fits = false;}
-    else {
+    if (
+        facts.nativeError &&
+        (!syntax.fileOf(node).parsed.unit().described() ||
+            facts.device ||
+            facts.runtime !== null ||
+            (facts.release !== null && facts.release.finish))
+    ) {
+        fits = false;
+    }
+    if ((facts.encoded || facts.feature !== null) && !facts.device) {
+        fits = false;
+    }
+    if (category === null) {
+        fits = false;
+    } else {
         if (types.bounds.plainBound(owner, null)) {
             const reader = syntax.fileOf(node).parsed.unit().described();
-            if (!category.same(categoryValue) || (!facts.device && !reader) || facts.encoded) {fits = false;}
+            if (!category.same(categoryValue) || (!facts.device && !reader) || facts.encoded) {
+                fits = false;
+            }
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) {fits = false;}
+                if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) {
+                    fits = false;
+                }
             }
         }
         const grant = types.nominalCapability(type);
@@ -165,24 +256,59 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         const handle = category.same(categoryHandle);
         const key = facts.runtime ?? "";
         if (key === "gpu.at") {
-            if (count !== 0 || !category.same(categoryValue) || !facts.device || facts.encoded
-                || bindings.fieldCount(owner) !== 6 || !withoutConstructor(syntax, node)) {fits = false;}
+            if (
+                count !== 0 ||
+                !category.same(categoryValue) ||
+                !facts.device ||
+                facts.encoded ||
+                bindings.fieldCount(owner) !== 6 ||
+                !withoutConstructor(syntax, node)
+            ) {
+                fits = false;
+            }
         } else if (key === "pointer.Pointer") {
             for (let i: uint32 = 0; i < item.count(); i += 1) {
                 const fact = item.at(i).fact;
-                if (is<Crossing>(fact) && (fact.possible ?? true)) {fits = false;}
+                if (is<Crossing>(fact) && (fact.possible ?? true)) {
+                    fits = false;
+                }
             }
-            if (count !== 1 || !handle || !facts.identity || !types.bounds.plainBound(owner, 0)
-                || bindings.fieldCount(owner) !== 0 || facts.device) {fits = false;}
+            if (
+                count !== 1 ||
+                !handle ||
+                !facts.identity ||
+                !types.bounds.plainBound(owner, 0) ||
+                bindings.fieldCount(owner) !== 0 ||
+                facts.device
+            ) {
+                fits = false;
+            }
         } else if (key === "simd.Packed") {
             const extent = types.bounds.binderDomain(owner, 1);
-            if (count !== 2 || !category.same(categoryValue) || !types.bounds.plainBound(owner, null)
-                || !facts.device || facts.encoded || bindings.fieldCount(owner) !== 0 || facts.equality
-                || types.bounds.numbers(owner, 0) === null || extent === null || !types.kind(extent).same(kindUInt32)) {fits = false;}
+            if (
+                count !== 2 ||
+                !category.same(categoryValue) ||
+                !types.bounds.plainBound(owner, null) ||
+                !facts.device ||
+                facts.encoded ||
+                bindings.fieldCount(owner) !== 0 ||
+                facts.equality ||
+                types.bounds.numbers(owner, 0) === null ||
+                extent === null ||
+                !types.kind(extent).same(kindUInt32)
+            ) {
+                fits = false;
+            }
         }
-        if ((grant !== null && grant.implicit()) === owned || (facts.release !== null) !== owned) {fits = false;}
-        if (handle ? bindings.fieldCount(owner) !== 0 : facts.identity) {fits = false;}
-        if (facts.equality && !category.same(categoryValue)) {fits = false;}
+        if ((grant !== null && grant.implicit()) === owned || (facts.release !== null) !== owned) {
+            fits = false;
+        }
+        if (handle ? bindings.fieldCount(owner) !== 0 : facts.identity) {
+            fits = false;
+        }
+        if (facts.equality && !category.same(categoryValue)) {
+            fits = false;
+        }
     }
     return fits || reports.report(Finding.plain(issueEXTERNAL02, site, null));
 }
@@ -192,7 +318,9 @@ export function plain(bindings: Bindings, types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     if (kind.same(kindUnion)) {
         for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
-            if (!plain(bindings, types, types.alternative(type, arm))) {return false;}
+            if (!plain(bindings, types, types.alternative(type, arm))) {
+                return false;
+            }
         }
         return true;
     }
@@ -212,23 +340,37 @@ function used(types: Types, field: TypeId, owner: DeclarationId, found: mut<Pair
         const shape = types.at(type).shape;
         if (types.kind(type).same(kindVariable)) {
             const variable = types.variable(type);
-            if (variable.declaration.same(owner)) {found.insert(variable.position, 0, 0);}
+            if (variable.declaration.same(owner)) {
+                found.insert(variable.position, 0, 0);
+            }
         }
-        if (is<Signature>(shape)) {pending.append(shape.result);}
+        if (is<Signature>(shape)) {
+            pending.append(shape.result);
+        }
         const parts = children(shape);
-        if (parts === null) {continue;}
-        for (let slot: uint32 = 0; slot < parts.count; slot += 1) {pending.append(types.argument(parts, slot));}
+        if (parts === null) {
+            continue;
+        }
+        for (let slot: uint32 = 0; slot < parts.count; slot += 1) {
+            pending.append(types.argument(parts, slot));
+        }
     }
 }
 
 // A readonly device field may promise equality across a group. A native type cannot mark a writable field this way.
 export function uniformField(syntax: Syntax, node: NodeId): boolean {
     const field = syntax.production(node);
-    if (!is<Field>(field) || !field.frozen) {return false;}
+    if (!is<Field>(field) || !field.frozen) {
+        return false;
+    }
     const place = itemOf(syntax, node);
-    if (place === null) {return false;}
+    if (place === null) {
+        return false;
+    }
     const item = syntax.items.at(place);
-    if (item.count() !== 1) {return false;}
+    if (item.count() !== 1) {
+        return false;
+    }
     const fact = item.at(0).fact;
     return is<DeviceFact>(fact) && fact.name === "deviceRole" && fact.value === "uniform";
 }
@@ -237,7 +379,9 @@ export function uniformField(syntax: Syntax, node: NodeId): boolean {
 // The platform copies the complete inline array. Check its storage once per dimension.
 export function fieldElement(types: Types, field: TypeId): TypeId {
     let element = field;
-    while (types.kind(element).same(kindArray)) {element = types.argument(element, 0);}
+    while (types.kind(element).same(kindArray)) {
+        element = types.argument(element, 0);
+    }
     return element;
 }
 
@@ -245,20 +389,30 @@ export function fieldElement(types: Types, field: TypeId): TypeId {
 export function addressField(bindings: Bindings, types: Types, element: TypeId): boolean {
     let address = element;
     if (types.kind(element).same(kindUnion)) {
-        if (types.alternativeCount(element) !== 2) {return false;}
+        if (types.alternativeCount(element) !== 2) {
+            return false;
+        }
         const first = types.alternative(element, 0);
         const second = types.alternative(element, 1);
-        if (types.kind(first).same(kindAbsence)) {address = second;}
-        else if (types.kind(second).same(kindAbsence)) {address = first;}
-        else {return false;}
+        if (types.kind(first).same(kindAbsence)) {
+            address = second;
+        } else if (types.kind(second).same(kindAbsence)) {
+            address = first;
+        } else {
+            return false;
+        }
     }
-    if (!types.kind(address).same(kindNominal)) {return false;}
+    if (!types.kind(address).same(kindNominal)) {
+        return false;
+    }
     const rule = ruleOf(bindings, types.nominalOwner(address));
     return rule !== null && (rule.runtime ?? "") === "pointer.Pointer";
 }
 
 function copiedField(types: Types, type: TypeId): boolean {
-    if (!types.kind(type).same(kindNominal)) {return false;}
+    if (!types.kind(type).same(kindNominal)) {
+        return false;
+    }
     const grant = types.nominalCapability(type);
     return grant !== null && grant.implicit() && types.bounds.plainBound(types.nominalOwner(type), null);
 }
@@ -267,67 +421,107 @@ function storage(bindings: Bindings, types: mut<Types>, owner: DeclarationId, fo
     const syntax: borrow<Syntax> = bindings.syntax();
     const node = bindings.definition(owner);
     const place = itemOf(syntax, node);
-    if (place === null) {return false;}
+    if (place === null) {
+        return false;
+    }
     const item = syntax.items.at(place);
     const count = typeParameterCount(syntax, node);
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
-        if (!is<HiddenStorage>(row.fact)) {continue;}
+        if (!is<HiddenStorage>(row.fact)) {
+            continue;
+        }
         const slot = row.position;
-        if (slot >= count || types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) {return false;}
-        if (!types.bounds.declareStorage(owner, slot, row.fact)) {return false;}
+        if (slot >= count || types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) {
+            return false;
+        }
+        if (!types.bounds.declareStorage(owner, slot, row.fact)) {
+            return false;
+        }
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        if (types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) {continue;}
-        if (types.bounds.storage(owner, slot) === null) {return false;}
+        if (types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) {
+            continue;
+        }
+        if (types.bounds.storage(owner, slot) === null) {
+            return false;
+        }
     }
     return true;
 }
 
 // A copy of a value is made field by field, so each field has to be one that the platform can
 // copy too. Account for every remaining argument through the description.
-function checkFields(bindings: Bindings, types: mut<Types>, annotations: Annotations, owner: DeclarationId,
-    reports: mut<Reports>): boolean {
+function checkFields(
+    bindings: Bindings,
+    types: mut<Types>,
+    annotations: Annotations,
+    owner: DeclarationId,
+    reports: mut<Reports>,
+): boolean {
     const rule = ruleOf(bindings, owner);
-    if (rule === null) {return true;}
+    if (rule === null) {
+        return true;
+    }
     const syntax: borrow<Syntax> = bindings.syntax();
     const name = syntax.span(bindings.nameNode(owner));
     let found = new PairIndex();
     for (let at: uint32 = 0; at < bindings.fieldCount(owner); at += 1) {
         const node = bindings.definition(bindings.fieldAt(owner, at));
         const type = annotations.get(node);
-        if (type === null) {return true;}
+        if (type === null) {
+            return true;
+        }
         used(types, type, owner, found);
         const place = itemOf(syntax, node);
         const said: uint32 = place === null ? 0 : syntax.items.at(place).count();
         const element = fieldElement(types, type);
         const variable = types.kind(element).same(kindVariable) && types.variable(element).declaration.same(owner);
         if (said === 0 || (rule.device !== null && uniformField(syntax, node))) {
-            if (!rule.copied() || variable || plain(bindings, types, element) || copiedField(types, element)) {continue;}
+            if (!rule.copied() || variable || plain(bindings, types, element) || copiedField(types, element)) {
+                continue;
+            }
         }
-        if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) {return false;}
+        if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) {
+            return false;
+        }
     }
-    return storage(bindings, types, owner, found)
-        || reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(owner)), null));
+    return (
+        storage(bindings, types, owner, found) ||
+        reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(owner)), null))
+    );
 }
 
-export function checkContents(bindings: Bindings, types: mut<Types>, annotations: Annotations, reports: mut<Reports>): boolean {
+export function checkContents(
+    bindings: Bindings,
+    types: mut<Types>,
+    annotations: Annotations,
+    reports: mut<Reports>,
+): boolean {
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
-        if (!checkFields(bindings, types, annotations, id, reports)) {return false;}
+        if (!checkFields(bindings, types, annotations, id, reports)) {
+            return false;
+        }
     }
     return true;
 }
 
 // Whether a value of the class can go to another thread, or be read there. Null if what it has decides, as for a class of the program.
 export function crosses(syntax: Syntax, node: NodeId, capability: ThreadCapability): boolean | null {
-    if (!stated(syntax, node)) {return null;}
+    if (!stated(syntax, node)) {
+        return null;
+    }
     const position = itemOf(syntax, node);
-    if (position === null) {return false;}
+    if (position === null) {
+        return false;
+    }
     const item = syntax.items.at(position);
     for (let slot: uint32 = 0; slot < item.count(); slot += 1) {
         const fact = item.at(slot).fact;
-        if (is<Crossing>(fact) && fact.sends === capability.send) {return fact.possible;}
+        if (is<Crossing>(fact) && fact.sends === capability.send) {
+            return fact.possible;
+        }
     }
     return false;
 }

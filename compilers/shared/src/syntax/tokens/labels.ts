@@ -28,8 +28,12 @@ export class Labels {
         this.floor = 0;
     }
 
-    open(this: mut<Labels>, label: Label | null): void { appendRow<Label | null>(this.rows, label); }
-    close(this: mut<Labels>): void { popRow(this.rows); }
+    open(this: mut<Labels>, label: Label | null): void {
+        appendRow<Label | null>(this.rows, label);
+    }
+    close(this: mut<Labels>): void {
+        popRow(this.rows);
+    }
 
     // The body of an arrow has loops of its own.
     begin(this: mut<Labels>): uint32 {
@@ -38,13 +42,17 @@ export class Labels {
         return outside;
     }
 
-    end(this: mut<Labels>, outside: uint32): void { this.floor = outside; }
+    end(this: mut<Labels>, outside: uint32): void {
+        this.floor = outside;
+    }
 
     // How many loops a jump to this label passes.
     passed(name: string): uint32 | null {
         for (let i = rowCount(this.rows); i > this.floor; i -= 1) {
             const row = rowAt(this.rows, i - 1);
-            if (row !== null && row.name === name) {return rowCount(this.rows) - i;}
+            if (row !== null && row.name === name) {
+                return rowCount(this.rows) - i;
+            }
         }
         return null;
     }

@@ -30,28 +30,52 @@ export class InterfaceUse {
     }
 
     // What a call through each position of an interface promises.
-    members(headers: mut<Headers>, layouts: mut<Layouts>, promises: mut<Promises>, published: ProgramRows | null,
-        reports: mut<Reports>): boolean {
+    members(
+        headers: mut<Headers>,
+        layouts: mut<Layouts>,
+        promises: mut<Promises>,
+        published: ProgramRows | null,
+        reports: mut<Reports>,
+    ): boolean {
         const site = this.site;
         const type = this.type;
         const members = requirements(this.bindings, headers.types().nominalOwner(type));
         for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
             const member = members.at(slot);
-            const applied = appliedHeader(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
-            if (applied === null) {return false;}
+            const applied = appliedHeader(
+                this.bindings,
+                headers,
+                new InstanceKey(member, type, noArguments, null),
+                site,
+                reports,
+            );
+            if (applied === null) {
+                return false;
+            }
             layouts.signature(headers, applied.signature);
-            if (!layouts.components(headers, site, published, reports)) {return false;}
+            if (!layouts.components(headers, site, published, reports)) {
+                return false;
+            }
             const header = headers.resultContract(applied, null, site, reports);
-            if (header === null) {return false;}
+            if (header === null) {
+                return false;
+            }
             const target = new Selected(member, type, noArguments, header, null);
-            if (!promises.slot(this.bindings, headers, target, slot, reports)) {return false;}
+            if (!promises.slot(this.bindings, headers, target, slot, reports)) {
+                return false;
+            }
         }
         return true;
     }
 }
 
-export function publishInterface(bindings: Bindings, promises: Promises, headers: Headers, type: TypeId,
-    rows: mut<ProgramRows>): void {
+export function publishInterface(
+    bindings: Bindings,
+    promises: Promises,
+    headers: Headers,
+    type: TypeId,
+    rows: mut<ProgramRows>,
+): void {
     const owner = headers.types().nominalOwner(type);
     const name = bindings.nameNode(owner);
     const text = spelling(bindings.syntax(), name);
@@ -60,7 +84,9 @@ export function publishInterface(bindings: Bindings, promises: Promises, headers
     for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
         const member = members.at(slot);
         const access = headers.receiverAccess(member);
-        if (access === null) {throw new Error("Missing interface receiver");}
+        if (access === null) {
+            throw new Error("Missing interface receiver");
+        }
         const contract = declaredSignature(headers, promises.signatureOfSlot(type, slot), type, access, rows);
         functions.append(rows.requirements.add(new Requirement(externalId(bindings, member), contract)));
     }

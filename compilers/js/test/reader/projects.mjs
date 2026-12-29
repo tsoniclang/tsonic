@@ -33,7 +33,15 @@ export function project(context, packages) {
     for (const [place, { name, version, types }] of Object.entries(packages)) {
         const at = join(made, place);
         mkdirSync(at, { recursive: true });
-        writeFileSync(join(at, "package.json"), JSON.stringify({ name, version, type: "module", exports: { types: "./index.d.ts", default: "./index.js" } }));
+        writeFileSync(
+            join(at, "package.json"),
+            JSON.stringify({
+                name,
+                version,
+                type: "module",
+                exports: { types: "./index.d.ts", default: "./index.js" },
+            }),
+        );
         writeFileSync(join(at, "index.d.ts"), types);
         writeFileSync(join(at, "index.js"), "");
     }
@@ -46,15 +54,44 @@ export function installed(context) {
     return made;
 }
 export const one = (types, version = "1.0.0") => ({ "node_modules/sample": { name: "sample", version, types } });
-export const wanted = (from, uses, members = []) => describe(from, uses.map(([name, names]) => ({ library: find(name, from), names })), members);
-export const sample = (context, types, names, members) => wanted(project(context, one(types)), [["sample", names]], members)[0];
+export const wanted = (from, uses, members = []) =>
+    describe(
+        from,
+        uses.map(([name, names]) => ({ library: find(name, from), names })),
+        members,
+    );
+export const sample = (context, types, names, members) =>
+    wanted(project(context, one(types)), [["sample", names]], members)[0];
 
 // Calls in the reader fixtures. Test declarations include uses beyond the provider itself.
 export const needed = {
     fs: ["writeFileSync", "readFileSync", "mkdirSync", "rmSync", "readdirSync"],
-    "fs/promises": ["stat", "readFile"], path: ["join"], process: ["cwd", "argv"],
-    crypto: ["hash", "randomBytes"], "timers/promises": ["setTimeout"], child_process: ["spawnSync"],
+    "fs/promises": ["stat", "readFile"],
+    path: ["join"],
+    process: ["cwd", "argv"],
+    crypto: ["hash", "randomBytes"],
+    "timers/promises": ["setTimeout"],
+    child_process: ["spawnSync"],
 };
 export const members = ["recursive", "force", "mode", "encoding", "size", "isDirectory", "status", "stdout"];
-export const packages = [["texts", ["count", "version", "increase", "map", "longest", "later", "failing", "sum", "waiting", "split", "show", "rule", "check"]]];
+export const packages = [
+    [
+        "texts",
+        [
+            "count",
+            "version",
+            "increase",
+            "map",
+            "longest",
+            "later",
+            "failing",
+            "sum",
+            "waiting",
+            "split",
+            "show",
+            "rule",
+            "check",
+        ],
+    ],
+];
 export const fields = ["kind", "text", "at", "name", "upper", "limit", "accept"];

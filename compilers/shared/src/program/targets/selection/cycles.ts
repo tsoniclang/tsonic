@@ -35,7 +35,9 @@ export class Requests {
     }
 
     missing(this: mut<Requests>, slot: string, site: UseSite): void {
-        if (this.reason !== null) {return;}
+        if (this.reason !== null) {
+            return;
+        }
         this.site = site;
         let message = createText();
         appendText(message, "Missing driver ");
@@ -43,9 +45,17 @@ export class Requests {
         this.reason = finishText(message);
     }
 
-    start(this: mut<Requests>, program: Program, bodies: BodyList, executor: Reached, site: UseSite): InstanceId | null {
+    start(
+        this: mut<Requests>,
+        program: Program,
+        bodies: BodyList,
+        executor: Reached,
+        site: UseSite,
+    ): InstanceId | null {
         const main = program.main;
-        if (main === null) {return null;}
+        if (main === null) {
+            return null;
+        }
         const running = this.started;
         if (running !== null) {
             if (executor.body(bodies.instance(running))) {
@@ -55,9 +65,13 @@ export class Requests {
             return null;
         }
         const result = program.instance(main).signature.result;
-        if (!program.types.kind(result).same(kindTask) && !executor.body(bodies.instance(main))) {return null;}
+        if (!program.types.kind(result).same(kindTask) && !executor.body(bodies.instance(main))) {
+            return null;
+        }
         const start = program.driverRoots.start;
-        if (start === null) {this.missing("start", site);}
+        if (start === null) {
+            this.missing("start", site);
+        }
         this.started = start;
         return start;
     }

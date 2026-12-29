@@ -2,7 +2,9 @@ import { executor, slot } from "../threads";
 import { stack } from "platform:diagnostics";
 import { ConsoleState } from "./state";
 
-function create(): ConsoleState { return new ConsoleState(); }
+function create(): ConsoleState {
+    return new ConsoleState();
+}
 
 export function defaultState(): ConsoleState {
     const state = slot<ConsoleState>(executor, create);

@@ -2,7 +2,15 @@ import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Intrinsic } from "./intrinsic.js";
-import type { FloatLiteral, IntegerLiteral, Keyword, PatternLiteral, TextLiteral, TruthLiteral, WideLiteral } from "./literal.js";
+import type {
+    FloatLiteral,
+    IntegerLiteral,
+    Keyword,
+    PatternLiteral,
+    TextLiteral,
+    TruthLiteral,
+    WideLiteral,
+} from "./literal.js";
 import type { BinaryOperator, UnaryOperator } from "./operator.js";
 import type { Routine, RoutineForm } from "./routine.js";
 import type { Run } from "./run.js";
@@ -10,7 +18,9 @@ import type { Run } from "./run.js";
 export class Reference implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
 
-    constructor(binding: Id<Binding>) { this.binding = binding; }
+    constructor(binding: Id<Binding>) {
+        this.binding = binding;
+    }
 }
 
 export class Member implements ImplicitlyCopyable {
@@ -101,13 +111,17 @@ export class Assign implements ImplicitlyCopyable {
 export class Sequence implements ImplicitlyCopyable {
     readonly items: Run<Expression>;
 
-    constructor(items: Run<Expression>) { this.items = items; }
+    constructor(items: Run<Expression>) {
+        this.items = items;
+    }
 }
 
 export class ArrayBuild implements ImplicitlyCopyable {
     readonly items: Run<Expression>;
 
-    constructor(items: Run<Expression>) { this.items = items; }
+    constructor(items: Run<Expression>) {
+        this.items = items;
+    }
 }
 
 export class FieldValue implements ImplicitlyCopyable {
@@ -159,16 +173,42 @@ export class Anonymous implements ImplicitlyCopyable {
 export class YieldValue implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
 
-    constructor(value: Id<Expression> | null) { this.value = value; }
+    constructor(value: Id<Expression> | null) {
+        this.value = value;
+    }
 }
 
 // The elements of an array as inputs of a call.
 export class Spread implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
 
-    constructor(value: Id<Expression>) { this.value = value; }
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
 }
 
-export type Expression = Reference | Intrinsic | Keyword | TextLiteral | TruthLiteral | IntegerLiteral | WideLiteral
-    | FloatLiteral | PatternLiteral | Member | Element | Invoke | Create | Unary | Binary | Choice | Assign | Sequence | ArrayBuild
-    | ObjectBuild | Arrow | Anonymous | YieldValue | Spread;
+export type Expression =
+    | Reference
+    | Intrinsic
+    | Keyword
+    | TextLiteral
+    | TruthLiteral
+    | IntegerLiteral
+    | WideLiteral
+    | FloatLiteral
+    | PatternLiteral
+    | Member
+    | Element
+    | Invoke
+    | Create
+    | Unary
+    | Binary
+    | Choice
+    | Assign
+    | Sequence
+    | ArrayBuild
+    | ObjectBuild
+    | Arrow
+    | Anonymous
+    | YieldValue
+    | Spread;

@@ -9,7 +9,9 @@ export class Service implements ImplicitlyCopyable {
     readonly executor: boolean;
 
     constructor(name: string, executor: boolean) {
-        if (name.isEmpty) {throw new Error("Missing selected service");}
+        if (name.isEmpty) {
+            throw new Error("Missing selected service");
+        }
         this.name = name;
         this.executor = executor;
     }
@@ -18,14 +20,22 @@ export class Service implements ImplicitlyCopyable {
     // Action<Executor>. The other two paths take an ordinary Action.
     callback(rules: ExternalRules, operand: uint32, caller: string): string {
         const context = rules.input(operand).executor;
-        if (context === null) {return this.executor ? "() => " + this.call(caller, []) : this.name;}
-        if (!context.fresh) {return this.executor ? this.name : "_ => " + this.call("", []);}
-        if (this.executor) {throw new Error("Fresh supplier requires an outside executor");}
+        if (context === null) {
+            return this.executor ? "() => " + this.call(caller, []) : this.name;
+        }
+        if (!context.fresh) {
+            return this.executor ? this.name : "_ => " + this.call("", []);
+        }
+        if (this.executor) {
+            throw new Error("Fresh supplier requires an outside executor");
+        }
         return this.name;
     }
 
     call(caller: string, operands: string[]): string {
-        if (this.executor && caller.isEmpty) {throw new Error("Missing caller executor");}
+        if (this.executor && caller.isEmpty) {
+            throw new Error("Missing caller executor");
+        }
         const prefix = this.executor ? caller + (operands.count === 0 ? "" : ", ") : "";
         return this.name + "(" + prefix + operands.join(", ") + ")";
     }
@@ -41,7 +51,9 @@ export interface SelectedServices {
 }
 
 function link(services: SelectedServices, id: ExternalId | null): Service | null {
-    if (id === null) {return null;}
+    if (id === null) {
+        return null;
+    }
     return services.external(id);
 }
 
@@ -52,7 +64,9 @@ export class DriverCalls {
     readonly claim: Service | null;
 
     constructor(driver: Driver, instances: uint32, externals: uint32, types: uint32, services: SelectedServices) {
-        if (!validDriverIds(driver, instances, externals, types)) {throw new Error("Invalid selected driver");}
+        if (!validDriverIds(driver, instances, externals, types)) {
+            throw new Error("Invalid selected driver");
+        }
         const start = driver.start;
         this.start = start === null ? null : services.instance(start);
         this.uncaught = link(services, driver.uncaught);
@@ -66,19 +80,25 @@ export class DriverCalls {
 
     report(caller: string, failure: string): string {
         const service = this.uncaught;
-        if (service === null) {throw new Error("Missing uncaught route");}
+        if (service === null) {
+            throw new Error("Missing uncaught route");
+        }
         return service.call(caller, [failure]);
     }
 
     preserve(caller: string, payload: string): string {
         const service = this.host;
-        if (service === null) {throw new Error("Missing host failure route");}
+        if (service === null) {
+            throw new Error("Missing host failure route");
+        }
         return service.call(caller, [payload]);
     }
 
     offer(caller: string, error: string): string {
         const service = this.claim;
-        if (service === null) {throw new Error("Missing exclusive failure claim");}
+        if (service === null) {
+            throw new Error("Missing exclusive failure claim");
+        }
         return service.call(caller, ["ref " + error]);
     }
 }

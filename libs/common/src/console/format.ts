@@ -16,9 +16,11 @@ export function duration(nanos: int64, rounded: boolean): string {
     const total = rounded && nanos % int64(1000) >= 500 ? micros + int64(1) : micros;
     const whole = total / int64(1000);
     const rest = total % int64(1000);
-    if (!rounded && rest === 0) {return `${whole}ms`;}
+    if (!rounded && rest === 0) {
+        return `${whole}ms`;
+    }
     const hundreds = rest / int64(100);
-    const tens = rest / int64(10) % int64(10);
+    const tens = (rest / int64(10)) % int64(10);
     const units = rest % int64(10);
     return `${whole}.${hundreds}${tens}${units}ms`;
 }
@@ -52,14 +54,23 @@ function chooseQuote(value: string): string {
     let doubleQuote: boolean = false;
     while (true) {
         const code = pos.code();
-        if (code === null) {break;}
+        if (code === null) {
+            break;
+        }
         const next = pos.next() ?? end;
-        if (code === 39) {single = true;}
-        else if (code === 34) {doubleQuote = true;}
+        if (code === 39) {
+            single = true;
+        } else if (code === 34) {
+            doubleQuote = true;
+        }
         pos = next;
     }
-    if (single && !doubleQuote) {return "\"";}
-    if (single && doubleQuote && value.find("`") === null && value.find("${") === null) {return "`";}
+    if (single && !doubleQuote) {
+        return '"';
+    }
+    if (single && doubleQuote && value.find("`") === null && value.find("${") === null) {
+        return "`";
+    }
     return "'";
 }
 
@@ -67,19 +78,28 @@ function escapeText(value: string, quote: string): string {
     const end: Position = value.textEnd();
     let pos: Position = value.start();
     let out: string[] = [];
-    const quoteCode: uint32 = quote === "'" ? 39 : quote === "\"" ? 34 : 96;
+    const quoteCode: uint32 = quote === "'" ? 39 : quote === '"' ? 34 : 96;
     while (true) {
         const code = pos.code();
-        if (code === null) {break;}
+        if (code === null) {
+            break;
+        }
         const next = pos.next() ?? end;
-        if (code === 92) {out.push("\\\\");}
-        else if (code === quoteCode) {out.push("\\" + quote);}
-        else if (code === 8) {out.push("\\b");}
-        else if (code === 9) {out.push("\\t");}
-        else if (code === 10) {out.push("\\n");}
-        else if (code === 12) {out.push("\\f");}
-        else if (code === 13) {out.push("\\r");}
-        else if (code < 32 || (code >= 127 && code <= 159)) {
+        if (code === 92) {
+            out.push("\\\\");
+        } else if (code === quoteCode) {
+            out.push("\\" + quote);
+        } else if (code === 8) {
+            out.push("\\b");
+        } else if (code === 9) {
+            out.push("\\t");
+        } else if (code === 10) {
+            out.push("\\n");
+        } else if (code === 12) {
+            out.push("\\f");
+        } else if (code === 13) {
+            out.push("\\r");
+        } else if (code < 32 || (code >= 127 && code <= 159)) {
             out.push("\\x" + hexDigit((code >> 4) & 15) + hexDigit(code & 15));
         } else {
             out.push(value.slice(pos, next));

@@ -22,7 +22,9 @@ export class Begin implements ImplicitlyCopyable {
 export class Complete implements ImplicitlyCopyable {
     readonly object: SlotId;
 
-    constructor(object: SlotId) { this.object = object; }
+    constructor(object: SlotId) {
+        this.object = object;
+    }
 }
 
 export class ArrayBuild implements ImplicitlyCopyable {

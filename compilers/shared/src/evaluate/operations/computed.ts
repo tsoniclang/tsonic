@@ -22,17 +22,29 @@ export class ComputedText {
 function fieldOf(machine: Machine, types: Types, result: Produced, name: string): Value {
     const object = result.value.value;
     const position = result.type === null ? null : types.fieldPosition(result.type, name);
-    if (position === null || !is<Id<ObjectMark>>(object)) {throw new Error("Expected the record of a text");}
+    if (position === null || !is<Id<ObjectMark>>(object)) {
+        throw new Error("Expected the record of a text");
+    }
     const value = machine.memory.read(object, position).value;
-    if (value === null) {throw new Error("Expected the record of a text");}
+    if (value === null) {
+        throw new Error("Expected the record of a text");
+    }
     return value;
 }
 
 // Reads the record out of the memory of the finished computation. Neither the text nor a reference becomes a constant.
-export function computedText(machine: Machine, types: Types, result: Produced, text: string, list: string): ComputedText {
+export function computedText(
+    machine: Machine,
+    types: Types,
+    result: Produced,
+    text: string,
+    list: string,
+): ComputedText {
     const written = fieldOf(machine, types, result, text);
     const references = fieldOf(machine, types, result, list);
-    if (!is<TextValue>(written) || !is<Id<ObjectMark>>(references)) {throw new Error("Expected a text and a list of types");}
+    if (!is<TextValue>(written) || !is<Id<ObjectMark>>(references)) {
+        throw new Error("Expected a text and a list of types");
+    }
     let found = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < machine.memory.count(references); i += 1) {
         found.append(referenced(machine, machine.memory.read(references, i).value));

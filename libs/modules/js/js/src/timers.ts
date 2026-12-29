@@ -7,7 +7,7 @@ import {
     nativeSetImmediate,
     nativeSetInterval as jsNativeSetInterval,
     nativeSetTimeout as jsNativeSetTimeout,
-    nativeUnref
+    nativeUnref,
 } from "./timers/host.js";
 // Owns the timer API and its native declarations.
 import type { NativeTimer } from "./timers/handles";
@@ -46,7 +46,9 @@ export class Timer implements Clone {
         nativeUnref(this.handle);
     }
 
-    isClosed(): boolean { return this.handle.isClosed(); }
+    isClosed(): boolean {
+        return this.handle.isClosed();
+    }
 
     cancelled(): boolean {
         return this.handle.cancelled();

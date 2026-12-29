@@ -25,16 +25,16 @@ export class FormatOptions {
 }
 
 export type ResolvedOptions = {
-    colors: boolean | null,
-    depth: int32 | null,
-    showHidden: boolean | null,
-    compact: boolean | null,
-    breakLength: int32 | null,
-    maxArrayLength: int32 | null,
-    maxStringLength: int32 | null,
-    sorted: boolean | null,
-    getters: boolean | null,
-    numericSeparator: boolean | null
+    colors: boolean | null;
+    depth: int32 | null;
+    showHidden: boolean | null;
+    compact: boolean | null;
+    breakLength: int32 | null;
+    maxArrayLength: int32 | null;
+    maxStringLength: int32 | null;
+    sorted: boolean | null;
+    getters: boolean | null;
+    numericSeparator: boolean | null;
 };
 
 export function resolveOptions(options: FormatOptions): ResolvedOptions {
@@ -48,6 +48,6 @@ export function resolveOptions(options: FormatOptions): ResolvedOptions {
         maxStringLength: options.maxStringLength,
         sorted: options.sorted,
         getters: options.getters,
-        numericSeparator: options.numericSeparator
+        numericSeparator: options.numericSeparator,
     };
 }

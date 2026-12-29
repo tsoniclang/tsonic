@@ -3,14 +3,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compile, exercise, text } from "../../../support/project.mjs";
 
-const project = compile({ "main.ts": (await examples("ownership/places/exchange-through-places"))["replace-and-exchange-place-values"].source }, { names: ["run"] });
+const project = compile(
+    {
+        "main.ts": (await examples("ownership/places/exchange-through-places"))["replace-and-exchange-place-values"]
+            .source,
+    },
+    { names: ["run"] },
+);
 const output = project.modules.map(file => text(project, file)).join("\n");
 
 // The lines of a function of the output.
 function body(name) {
     const start = output.indexOf("function " + name + "(");
     assert.notEqual(start, -1, name);
-    return output.slice(output.indexOf("\n", start) + 1, output.indexOf("\n}", start)).split("\n").map(line => line.trim());
+    return output
+        .slice(output.indexOf("\n", start) + 1, output.indexOf("\n}", start))
+        .split("\n")
+        .map(line => line.trim());
 }
 
 test("replace writes the place itself, without a pair for its loan", () => {
@@ -32,7 +41,10 @@ test("replace writes the place itself, without a pair for its loan", () => {
 });
 
 test("a result that nobody uses is not read", () => {
-    for (const [name, place] of [["unused", "xs[xs_key][$1]"], ["unusedField", "x[x_key].n"]]) {
+    for (const [name, place] of [
+        ["unused", "xs[xs_key][$1]"],
+        ["unusedField", "x[x_key].n"],
+    ]) {
         const access = body(name).filter(line => line.includes(place));
         assert.equal(access.length, 1, name);
         assert.ok(access[0].startsWith(place + " = "), access[0]);

@@ -9,8 +9,12 @@ import type { WritableStream } from "./writable";
 import { retain } from "./pipe";
 import { PipeToOptions, ReadableStreamSource, StreamStrategy } from "./model";
 import {
-    NativeReadableStream, NativeReadableStreamDefaultController, NativeReadableStreamDefaultReader,
-    ReadableStreamDefaultReader, StreamLifetime, cancelRead
+    NativeReadableStream,
+    NativeReadableStreamDefaultController,
+    NativeReadableStreamDefaultReader,
+    ReadableStreamDefaultReader,
+    StreamLifetime,
+    cancelRead,
 } from "./read";
 import { bytes, readable, sequence } from "./source";
 
@@ -25,17 +29,29 @@ class Iteration {
 
     @drop
     stop(this: mut<Iteration>): void {
-        try { this.handle.stop(""); } catch (error) { reportError(move(error)); }
-        try { this.handle.release(); } catch (error) { reportError(move(error)); }
+        try {
+            this.handle.stop("");
+        } catch (error) {
+            reportError(move(error));
+        }
+        try {
+            this.handle.release();
+        } catch (error) {
+            reportError(move(error));
+        }
     }
 }
 
 async function* iterate(iteration: owned<Iteration>): AsyncSequence<uint8[]> {
     while (true) {
         const item = await iteration.reader.read();
-        if (item.done) {return;}
+        if (item.done) {
+            return;
+        }
         const { done, value } = move(item);
-        if (value !== null) {yield move(value);}
+        if (value !== null) {
+            yield move(value);
+        }
     }
 }
 
@@ -92,8 +108,12 @@ export class ReadableStream implements Clone {
         return new ReadableStreamDefaultReader(handle, this.lease.clone());
     }
 
-    locked(): boolean { return this.handle.locked(); }
-    cancel(reason: string): Task<void> { return cancelRead(this.handle.clone(), 0, reason); }
+    locked(): boolean {
+        return this.handle.locked();
+    }
+    cancel(reason: string): Task<void> {
+        return cancelRead(this.handle.clone(), 0, reason);
+    }
 
     pipeTo(destination: WritableStream): Task<void> {
         return this.pipeTo(destination, new PipeToOptions());

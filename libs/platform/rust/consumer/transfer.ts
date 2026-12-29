@@ -9,7 +9,7 @@ export type { Packet } from "./bridge/rights";
 export { WatchState, watchNext } from "./bridge/watch";
 export type { WatchRecord } from "./bridge/watch";
 
-export type WatchTransfer = { state: WatchState, port: int32 };
+export type WatchTransfer = { state: WatchState; port: int32 };
 
 export function watchOpen(path: string, name: string, recursive: boolean): WatchTransfer {
     const state = register(path, name, recursive);
@@ -20,8 +20,12 @@ export function watchOpen(path: string, name: string, recursive: boolean): Watch
 export { Handle, signalChild, reapChild } from "./bridge/child";
 export type Plan = Request;
 export type Launch = {
-    handle: Handle, pid: int32, exit: int32,
-    input: int32 | null, output: int32 | null, error: int32 | null
+    handle: Handle;
+    pid: int32;
+    exit: int32;
+    input: int32 | null;
+    output: int32 | null;
+    error: int32 | null;
 };
 
 export function startChild(plan: owned<Plan>): Launch {

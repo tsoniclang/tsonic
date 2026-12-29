@@ -30,8 +30,12 @@ import { preparePrimitives } from "../../../src/typing/context/context.js";
 function named(bindings: Bindings, name: string): DeclarationId | null {
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
-        if (bindings.syntax().computed(bindings.definition(id))) {break;}
-        if (!bindings.isPattern(id) && spelling(bindings.syntax(), bindings.nameNode(id)) === name) {return id;}
+        if (bindings.syntax().computed(bindings.definition(id))) {
+            break;
+        }
+        if (!bindings.isPattern(id) && spelling(bindings.syntax(), bindings.nameNode(id)) === name) {
+            return id;
+        }
     }
     return null;
 }
@@ -47,10 +51,16 @@ function numbered(name: string, number: string): string {
 function closedType(bindings: Bindings, tasks: mut<HeaderTasks>, name: string): TypeId | null {
     const id = named(bindings, name);
     const header = id === null ? null : tasks.at(id);
-    if (is<AliasHeader>(header)) {return header.target;}
-    if (id === null || !is<ClassHeader>(header)) {return null;}
+    if (is<AliasHeader>(header)) {
+        return header.target;
+    }
+    if (id === null || !is<ClassHeader>(header)) {
+        return null;
+    }
     const shape = tasks.types().at(header.type).shape;
-    if (!is<ClassType>(shape)) {throw new Error("Expected a class");}
+    if (!is<ClassType>(shape)) {
+        throw new Error("Expected a class");
+    }
     return tasks.editTypes().constructorType(id, shape.actuals.count, header.type);
 }
 
@@ -60,26 +70,49 @@ function closedTypes(bindings: Bindings, tasks: mut<HeaderTasks>, name: string, 
     appendRow(numbers, "2");
     for (let i: uint32 = 0; i < rowCount(numbers); i += 1) {
         const type = closedType(bindings, tasks, numbered(name, rowAt(numbers, i)));
-        if (type !== null) {types.append(type);}
+        if (type !== null) {
+            types.append(type);
+        }
     }
 }
 
 // Everything that a project does before its texts. False after a finding.
-function prepare(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>, reports: mut<Reports>): boolean {
+function prepare(
+    bindings: Bindings,
+    tasks: mut<HeaderTasks>,
+    bodies: mut<Bodies>,
+    constants: mut<Constants>,
+    reports: mut<Reports>,
+): boolean {
     constants.requests.number(bindings, tasks);
     let order = new Order(constants.evaluations, bodies, constants.requests);
-    if (!order.headers(bindings, tasks, reports) || !tasks.settle(bindings, reports)
-        || !order.types(bindings, tasks, null, reports)) {return false;}
-    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports) || reports.hasErrors()) {return false;}
+    if (
+        !order.headers(bindings, tasks, reports) ||
+        !tasks.settle(bindings, reports) ||
+        !order.types(bindings, tasks, null, reports)
+    ) {
+        return false;
+    }
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports) || reports.hasErrors()) {
+        return false;
+    }
     const headers = tasks.view();
     return checkConstructors(bindings, headers, reports);
 }
 
 // Adds one text and gives its declaration. Null after a finding.
-function add(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, order: mut<Order>, text: string, reports: mut<Reports>): DeclarationId | null {
+function add(
+    bindings: mut<Bindings>,
+    tasks: mut<HeaderTasks>,
+    order: mut<Order>,
+    text: string,
+    reports: mut<Reports>,
+): DeclarationId | null {
     const place = named(bindings, "place");
     const form = closedType(bindings, tasks, "Form");
-    if (place === null || form === null) {throw new Error("Missing declarations of a text");}
+    if (place === null || form === null) {
+        throw new Error("Missing declarations of a text");
+    }
     let closed = new IdList<TypeRow>();
     closedTypes(bindings, tasks, "Own", closed);
     const own = closed.count();
@@ -87,38 +120,67 @@ function add(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, order: mut<Order>
     const surroundings = Surroundings.of(bindings, place);
     const unit = bindings.nextText(surroundings.home, new SourceText(text, unitLength(text)));
     const number = unit.key().text();
-    if (number === null) {throw new Error("Expected a text");}
-    reports.addText(number, new MadeText(bindings.syntax().span(bindings.nameNode(place)), text, createList<Application>()));
+    if (number === null) {
+        throw new Error("Expected a text");
+    }
+    reports.addText(
+        number,
+        new MadeText(bindings.syntax().span(bindings.nameNode(place)), text, createList<Application>()),
+    );
     const file = parseComputed(move(unit), surroundings.names(bindings), reports);
-    if (file === null) {return null;}
+    if (file === null) {
+        return null;
+    }
     const task = tasks.taskCount();
     const id = surroundings.append(bindings, move(file), own, reports);
-    if (id === null || !tasks.append(bindings, id, closed, form, reports) || !order.further(bindings, tasks, task, reports)
-        || !tasks.settle(bindings, reports)) {return null;}
+    if (
+        id === null ||
+        !tasks.append(bindings, id, closed, form, reports) ||
+        !order.further(bindings, tasks, task, reports) ||
+        !tasks.settle(bindings, reports)
+    ) {
+        return null;
+    }
     return reports.hasErrors() ? null : id;
 }
 
 function run(bindings: mut<Bindings>, texts: List<string>, reports: mut<Reports>): uint32 | null {
     const resolved = resolveHeaders(bindings, reports);
-    if (resolved === null) {return null;}
+    if (resolved === null) {
+        return null;
+    }
     let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
     let bodies = new Bodies();
     let constants = new Constants(new Evaluations(reports.evaluation()));
-    if (!prepare(bindings, tasks, bodies, constants, reports)) {return null;}
+    if (!prepare(bindings, tasks, bodies, constants, reports)) {
+        return null;
+    }
     let roots = new IdList<Declaration>();
     let order = new Order(constants.evaluations, bodies, constants.requests);
     for (let position: uint32 = 0; position < rowCount(texts); position += 1) {
         const id = add(bindings, tasks, order, rowAt(texts, position), reports);
-        if (id !== null) {roots.append(id);}
+        if (id !== null) {
+            roots.append(id);
+        }
     }
-    if (reports.hasErrors() || !order.follow(bindings, tasks, roots, reports) || reports.hasErrors()) {return null;}
+    if (reports.hasErrors() || !order.follow(bindings, tasks, roots, reports) || reports.hasErrors()) {
+        return null;
+    }
     let headers = tasks.publish(reports);
     let demand = new Demand(bindings, demandCode);
-    for (let position: uint32 = 0; position < roots.count(); position += 1) {demand.reserveDefinition(headers, roots.at(position), reports);}
+    for (let position: uint32 = 0; position < roots.count(); position += 1) {
+        demand.reserveDefinition(headers, roots.at(position), reports);
+    }
     let rows = new ProgramRows();
-    if (!bodies.prove(bindings, headers, reports) || !constants.finish(demand, headers, bodies, rows, reports)
-        || !bodies.collect(bindings, headers, demand, rows, reports) || !demand.contracts(headers, reports)) {return null;}
+    if (
+        !bodies.prove(bindings, headers, reports) ||
+        !constants.finish(demand, headers, bodies, rows, reports) ||
+        !bodies.collect(bindings, headers, demand, rows, reports) ||
+        !demand.contracts(headers, reports)
+    ) {
+        return null;
+    }
     bodies.finish(0, headers, demand, rows, reports);
     return reports.hasErrors() ? null : rows.instances.count();
 }
@@ -137,20 +199,36 @@ export class TextCheck {
 export class Texts {
     rows: List<string>;
 
-    constructor() { this.rows = createList<string>(); }
+    constructor() {
+        this.rows = createList<string>();
+    }
 }
 
-export function noTexts(): Texts { return new Texts(); }
-export function addText(texts: mut<Texts>, text: string): void { appendRow(texts.rows, text); }
+export function noTexts(): Texts {
+    return new Texts();
+}
+export function addText(texts: mut<Texts>, text: string): void {
+    appendRow(texts.rows, text);
+}
 
 function collected(collection: mut<Collection>, texts: List<string>, given: owned<Reports>): TextCheck {
     let reports = move(given);
     let closure = new Closure();
     const items = collection.admitted.take();
-    const syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items), reports);
-    if (syntax === null) {return new TextCheck(move(reports), null);}
+    const syntax = collection.discovery.close(
+        collection.admitted.catalog,
+        collection.admitted.paths,
+        closure,
+        move(items),
+        reports,
+    );
+    if (syntax === null) {
+        return new TextCheck(move(reports), null);
+    }
     let bindings = bindProject(move(syntax), closure, reports);
-    if (!is<Bindings>(bindings)) {return new TextCheck(move(reports), null);}
+    if (!is<Bindings>(bindings)) {
+        return new TextCheck(move(reports), null);
+    }
     const instances = run(bindings, texts, reports);
     return new TextCheck(move(reports), instances);
 }
@@ -158,21 +236,39 @@ function collected(collection: mut<Collection>, texts: List<string>, given: owne
 function progressed(progress: owned<Progress>, texts: List<string>): TextCheck {
     const reports = move(progress.reports);
     progress.reports = null;
-    if (reports === null) {throw new Error("Missing reports");}
+    if (reports === null) {
+        throw new Error("Missing reports");
+    }
     return collected(progress.collection, texts, move(reports));
 }
 
 export function checkTexts(project: mut<SourceProject>, texts: Texts): TextCheck {
     const progress = project.finish();
-    if (progress === null) {throw new Error("Finished project");}
+    if (progress === null) {
+        throw new Error("Finished project");
+    }
     return progressed(move(progress), texts.rows);
 }
 
-export function instances(check: TextCheck): uint32 | null { return check.instances; }
-export function findings(check: TextCheck): uint32 { return check.reports.findingCount(); }
-export function stopped(check: TextCheck): boolean { return check.reports.stopped(); }
-export function code(check: TextCheck, position: uint32): string { return check.reports.codeAt(position).name; }
+export function instances(check: TextCheck): uint32 | null {
+    return check.instances;
+}
+export function findings(check: TextCheck): uint32 {
+    return check.reports.findingCount();
+}
+export function stopped(check: TextCheck): boolean {
+    return check.reports.stopped();
+}
+export function code(check: TextCheck, position: uint32): string {
+    return check.reports.codeAt(position).name;
+}
 // The number of the text with the finding, or null for a module.
-export function text(check: TextCheck, position: uint32): uint32 | null { return check.reports.spanAt(position).key().text(); }
-export function start(check: TextCheck, position: uint32): uint32 { return check.reports.spanAt(position).start(); }
-export function end(check: TextCheck, position: uint32): uint32 { return check.reports.spanAt(position).end(); }
+export function text(check: TextCheck, position: uint32): uint32 | null {
+    return check.reports.spanAt(position).key().text();
+}
+export function start(check: TextCheck, position: uint32): uint32 {
+    return check.reports.spanAt(position).start();
+}
+export function end(check: TextCheck, position: uint32): uint32 {
+    return check.reports.spanAt(position).end();
+}

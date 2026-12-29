@@ -46,5 +46,7 @@ export class RustOptions {
         appendRow<Choice>(this.entries, new ByName(new Id<ModuleKey>(root), name));
     }
 
-    select(this: mut<RustOptions>, entry: uint32): void { appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry))); }
+    select(this: mut<RustOptions>, entry: uint32): void {
+        appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry)));
+    }
 }

@@ -33,7 +33,12 @@ export async function libraries() {
         const content = await example(name);
         projects.set(name, () => {
             const calls = [...domain()];
-            recorded(name, calls.map(row => [row.with, row.gives]), count, digest);
+            recorded(
+                name,
+                calls.map(row => [row.with, row.gives]),
+                count,
+                digest,
+            );
             return observed({ ...content, calls: [...content.calls, ...calls] });
         });
     }
@@ -41,7 +46,12 @@ export async function libraries() {
         const content = await example(name);
         projects.set(name, () => {
             const inputs = [...domain()];
-            recorded(name, inputs.map(row => [row.args, row.items]), count, digest);
+            recorded(
+                name,
+                inputs.map(row => [row.args, row.items]),
+                count,
+                digest,
+            );
             return observed(content, { "sequence.mjs": sequenceClient(content.accepted[0], inputs) });
         });
     }

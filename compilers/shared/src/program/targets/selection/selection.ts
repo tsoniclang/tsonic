@@ -24,14 +24,15 @@ import { Failures } from "./failures.js";
 import { Context } from "./cycles.js";
 import { Discovery, SelectedKernels } from "./demand.js";
 
-
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
 export type { SelectedKernels } from "./demand.js";
 
 export class ById implements ImplicitlyCopyable {
     readonly entry: Id<Entry>;
-    constructor(entry: Id<Entry>) { this.entry = entry; }
+    constructor(entry: Id<Entry>) {
+        this.entry = entry;
+    }
 }
 
 export class ByName implements ImplicitlyCopyable {
@@ -57,22 +58,38 @@ export class SelectionIssue implements ImplicitlyCopyable {
 
 // A hidden payload contributes only at a selected construction. A value that
 // can also arrive from outside has no such closed list of constructions.
-function duties(program: Program, bodies: BodyList, contents: TypeContents, index: DemandIndex, outside: Outside): Uint32Vector {
+function duties(
+    program: Program,
+    bodies: BodyList,
+    contents: TypeContents,
+    index: DemandIndex,
+    outside: Outside,
+): Uint32Vector {
     const count = program.types.count();
     let marks = zeros(count);
     let owners = new Graph(count);
     for (let i: uint32 = 0; i < count; i += 1) {
         const type = new Id<TypeRow>(i);
-        if (program.types.open(type)) {continue;}
+        if (program.types.open(type)) {
+            continue;
+        }
         const kind = program.types.kind(type);
         const hidden = kind.same(kindCallable) || kind.same(kindInterface);
-        if (hidden ? outside.gives(type) : contents.directDuty(type)) {marks.replace(i, 1);}
+        if (hidden ? outside.gives(type) : contents.directDuty(type)) {
+            marks.replace(i, 1);
+        }
         for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
             const edge = contents.edge(cursor);
             const path = edge.path;
-            if (!edge.owned && !is<DeliveryPart>(path)) {continue;}
-            if (is<CapturePart>(path) && !index.body(bodies.closure(path.closure))) {continue;}
-            if (is<ImplementationPart>(path) && !index.ownsDelivery(path.delivery)) {continue;}
+            if (!edge.owned && !is<DeliveryPart>(path)) {
+                continue;
+            }
+            if (is<CapturePart>(path) && !index.body(bodies.closure(path.closure))) {
+                continue;
+            }
+            if (is<ImplementationPart>(path) && !index.ownsDelivery(path.delivery)) {
+                continue;
+            }
             owners.connect(edge.type.position, i);
         }
     }
@@ -86,9 +103,13 @@ function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId
 
 function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
     const start = roots.start;
-    return new Driver(start !== null && index.body(bodies.instance(start)) ? start : null,
-        executor.any() ? roots.executor : null, selectedExternal(index, roots.uncaught),
-        selectedExternal(index, roots.host), selectedExternal(index, roots.claim));
+    return new Driver(
+        start !== null && index.body(bodies.instance(start)) ? start : null,
+        executor.any() ? roots.executor : null,
+        selectedExternal(index, roots.uncaught),
+        selectedExternal(index, roots.host),
+        selectedExternal(index, roots.claim),
+    );
 }
 
 export class Selection {
@@ -135,8 +156,12 @@ export class Selection {
             executor = calls.executorDemand();
             const first = discovery.jobs.count();
             discovery.jobs.close(context, index, dispatch, executor);
-            if (discovery.admit(context, first)) {continue;}
-            if (!discovery.driver(context, entries, executor)) {break;}
+            if (discovery.admit(context, first)) {
+                continue;
+            }
+            if (!discovery.driver(context, entries, executor)) {
+                break;
+            }
         }
         discovery.attributes(program, attributes);
         const reason = discovery.jobs.issue ?? discovery.requests.reason;
@@ -161,31 +186,59 @@ export class Selection {
         this.entries = move(entries);
     }
 
-    needsExecutor(body: uint32): boolean { return this.executor.body(body); }
-    needsExecutorValue(type: TypeId): boolean { return this.executor.value(type); }
-    needsExecutorRequirement(id: Id<Requirement>): boolean { return this.executor.requirement(id); }
-    needsExecutorRelease(type: TypeId): boolean { return this.executor.release(type); }
-    indirectCaller(body: uint32): boolean { return this.dispatch.indirectCaller(body); }
-    endWork(type: TypeId): boolean { return this.ends.visible(type); }
-    environmentFree(type: TypeId): boolean { return this.ends.environmentFree(type); }
-    hasDuty(type: TypeId): boolean { return this.obligations.at(type.position) !== 0; }
+    needsExecutor(body: uint32): boolean {
+        return this.executor.body(body);
+    }
+    needsExecutorValue(type: TypeId): boolean {
+        return this.executor.value(type);
+    }
+    needsExecutorRequirement(id: Id<Requirement>): boolean {
+        return this.executor.requirement(id);
+    }
+    needsExecutorRelease(type: TypeId): boolean {
+        return this.executor.release(type);
+    }
+    indirectCaller(body: uint32): boolean {
+        return this.dispatch.indirectCaller(body);
+    }
+    endWork(type: TypeId): boolean {
+        return this.ends.visible(type);
+    }
+    environmentFree(type: TypeId): boolean {
+        return this.ends.environmentFree(type);
+    }
+    hasDuty(type: TypeId): boolean {
+        return this.obligations.at(type.position) !== 0;
+    }
 }
 
 function resolve(program: Program, choice: Choice, position: uint32): Entry | SelectionIssue {
     if (is<ById>(choice)) {
-        if (choice.entry.position >= program.entries()) {return new SelectionIssue(position, "InvalidId");}
+        if (choice.entry.position >= program.entries()) {
+            return new SelectionIssue(position, "InvalidId");
+        }
         return program.entry(choice.entry.position);
     }
-    if (!program.libraryRoot(choice.root)) {return new SelectionIssue(position, "InvalidRoot");}
+    if (!program.libraryRoot(choice.root)) {
+        return new SelectionIssue(position, "InvalidRoot");
+    }
     let found: Entry | null = null;
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
         const row = program.entry(i);
-        if (!row.root.same(choice.root)) {continue;}
-        if (row.name !== choice.name) {continue;}
-        if (found !== null && !found.instance.same(row.instance)) {return new SelectionIssue(position, "Ambiguous");}
+        if (!row.root.same(choice.root)) {
+            continue;
+        }
+        if (row.name !== choice.name) {
+            continue;
+        }
+        if (found !== null && !found.instance.same(row.instance)) {
+            return new SelectionIssue(position, "Ambiguous");
+        }
         found = row;
     }
-    if (found !== null) {return found;}
+    if (found !== null) {
+        return found;
+    }
     return new SelectionIssue(position, "Missing");
 }
 
@@ -193,17 +246,25 @@ function entriesOf(program: Program, choices: List<Choice>): List<Entry> | Selec
     let entries = createList<Entry>();
     const main = program.main;
     if (main !== null) {
-        if (rowCount(choices) !== 0) {return new SelectionIssue(null, "ApplicationChoices");}
+        if (rowCount(choices) !== 0) {
+            return new SelectionIssue(null, "ApplicationChoices");
+        }
         const instance = program.instance(main);
         appendRow(entries, new Entry(instance.module, instance.name, main, instance.origin));
     } else {
-        if (rowCount(choices) === 0) {return new SelectionIssue(null, "NoLibraryEntry");}
+        if (rowCount(choices) === 0) {
+            return new SelectionIssue(null, "NoLibraryEntry");
+        }
         for (let i: uint32 = 0; i < rowCount(choices); i += 1) {
             const entry = resolve(program, rowAt(choices, i), i);
-            if (is<SelectionIssue>(entry)) {return entry;}
+            if (is<SelectionIssue>(entry)) {
+                return entry;
+            }
             for (let j: uint32 = 0; j < i; j += 1) {
                 const prior = rowAt(entries, j);
-                if (prior.root.same(entry.root) && prior.name === entry.name) {return new SelectionIssue(i, "Repeated");}
+                if (prior.root.same(entry.root) && prior.name === entry.name) {
+                    return new SelectionIssue(i, "Repeated");
+                }
             }
             appendRow(entries, entry);
         }
@@ -213,7 +274,9 @@ function entriesOf(program: Program, choices: List<Choice>): List<Entry> | Selec
 
 export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
     const entries = entriesOf(program, choices);
-    if (is<SelectionIssue>(entries)) {return entries;}
+    if (is<SelectionIssue>(entries)) {
+        return entries;
+    }
     const result = new Selection(program, move(entries));
     const issue = result.issue;
     return issue === null ? move(result) : issue;

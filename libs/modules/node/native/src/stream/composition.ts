@@ -33,24 +33,43 @@ class Stages implements Transfers {
         this.status = new Mutex<Status>(new Status());
     }
 
-    links(): uint32 { return this.items.len() - 1; }
-    read(link: uint32): Task<uint8[] | null> { return this.items[link].read(); }
-    write(link: uint32, data: owned<uint8[]>): Task<void> { return this.items[link + 1].write(move(data)); }
-    end(link: uint32): Task<void> { return this.items[link + 1].end(); }
+    links(): uint32 {
+        return this.items.len() - 1;
+    }
+    read(link: uint32): Task<uint8[] | null> {
+        return this.items[link].read();
+    }
+    write(link: uint32, data: owned<uint8[]>): Task<void> {
+        return this.items[link + 1].write(move(data));
+    }
+    end(link: uint32): Task<void> {
+        return this.items[link + 1].end();
+    }
 
-    writeFirst(data: owned<uint8[]>): Task<void> { return this.items[0].write(move(data)); }
-    endFirst(): Task<void> { return this.items[0].end(); }
+    writeFirst(data: owned<uint8[]>): Task<void> {
+        return this.items[0].write(move(data));
+    }
+    endFirst(): Task<void> {
+        return this.items[0].end();
+    }
 
     check(): void {
         let guard = this.status.lock();
-        if (guard.value.error !== null) {throw new Error(guard.value.error.clone());}
-        if (guard.value.closed) {throw new Error(prematureCloseMessage());}
+        if (guard.value.error !== null) {
+            throw new Error(guard.value.error.clone());
+        }
+        if (guard.value.closed) {
+            throw new Error(prematureCloseMessage());
+        }
     }
 
     complete(reading: boolean): boolean {
         let guard = this.status.lock();
-        if (reading) {guard.value.readDone = true;}
-        else {guard.value.writeDone = true;}
+        if (reading) {
+            guard.value.readDone = true;
+        } else {
+            guard.value.writeDone = true;
+        }
         return guard.value.readDone && guard.value.writeDone;
     }
 
@@ -61,7 +80,9 @@ class Stages implements Transfers {
     close(cause: string | null): void {
         {
             let guard = this.status.lock();
-            if (guard.value.closed) {return;}
+            if (guard.value.closed) {
+                return;
+            }
             guard.value.closed = true;
             guard.value.error = cause.clone();
         }
@@ -82,7 +103,9 @@ class Stages implements Transfers {
                 guard.value.error = failure.clone();
             }
             this.completion.fail(failure);
-            if (cause === null) {throw new Error(move(failure));}
+            if (cause === null) {
+                throw new Error(move(failure));
+            }
         }
     }
 }
@@ -100,7 +123,9 @@ class Pending {
 
     constructor(stages: owned<Rc<Stages>>) {
         this.task = null;
-        if (stages.value.links() > 0) {this.task = pump(move(stages));}
+        if (stages.value.links() > 0) {
+            this.task = pump(move(stages));
+        }
     }
 }
 
@@ -139,7 +164,9 @@ class Port implements ReadableSource, WritableSink {
         try {
             const data = await stages.value.read(stages.value.links());
             stages.value.check();
-            if (data === null && stages.value.complete(true)) {owner.value.close();}
+            if (data === null && stages.value.complete(true)) {
+                owner.value.close();
+            }
             return move(data);
         } catch (error) {
             stages.value.fail(error.message);
@@ -168,7 +195,9 @@ class Port implements ReadableSource, WritableSink {
         try {
             await stages.value.endFirst();
             stages.value.check();
-            if (stages.value.complete(false)) {owner.value.close();}
+            if (stages.value.complete(false)) {
+                owner.value.close();
+            }
         } catch (error) {
             stages.value.fail(error.message);
             stages.value.check();
@@ -176,7 +205,9 @@ class Port implements ReadableSource, WritableSink {
         }
     }
 
-    close(): void { this.owner.value.close(); }
+    close(): void {
+        this.owner.value.close();
+    }
 }
 
 export function compose(first: owned<StreamStage>, ...others: owned<StreamStage[]>): Duplex {

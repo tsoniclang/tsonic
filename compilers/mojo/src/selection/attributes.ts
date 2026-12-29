@@ -28,13 +28,26 @@ function scalar(program: Program, type: TypeId): boolean {
 
 function callable(program: Program, layout: Layout, names: OutputNames, id: InstanceId): boolean {
     const body = layout.bodies.instance(id);
-    if (names.frames.has(body) || layout.looped(body) || raises(program.instance(id).code) || names.variants.at(body, 0) !== null) {return false;}
+    if (
+        names.frames.has(body) ||
+        layout.looped(body) ||
+        raises(program.instance(id).code) ||
+        names.variants.at(body, 0) !== null
+    ) {
+        return false;
+    }
     const signature = program.instance(id).signature;
-    if (signature.receiver || !signature.content.owned()) {return false;}
-    if (!program.types.kind(signature.result).same(kindVoid) && !scalar(program, signature.result)) {return false;}
+    if (signature.receiver || !signature.content.owned()) {
+        return false;
+    }
+    if (!program.types.kind(signature.result).same(kindVoid) && !scalar(program, signature.result)) {
+        return false;
+    }
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
-        if (input.content.mutable() || !scalar(program, input.type)) {return false;}
+        if (input.content.mutable() || !scalar(program, input.type)) {
+            return false;
+        }
     }
     return true;
 }
@@ -44,9 +57,13 @@ function placements(program: Program, names: OutputNames): Refusal | null {
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const type = names.structs.row(i).type;
         const plan = program.packed(type);
-        if (plan === null) {continue;}
+        if (plan === null) {
+            continue;
+        }
         const layout = program.classLayout(type);
-        if (layout === null) {continue;}
+        if (layout === null) {
+            continue;
+        }
         const site = siteOf(program, layout.origin);
         const size = plan.size();
         if (size === null || size.word2 > 0x7fff_ffff) {
@@ -70,9 +87,13 @@ function symbols(program: Program, layout: Layout, names: OutputNames, selected:
     let emitted = new PairIndex();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
-        if (!names.reached(id)) {continue;}
+        if (!names.reached(id)) {
+            continue;
+        }
         const row = program.attributes.find(program.instance(id).origin, attrCname);
-        if (row === null) {continue;}
+        if (row === null) {
+            continue;
+        }
         if (emitted.insert(row.subject.node.position, 0, i) !== null || !callable(program, layout, names, id)) {
             return refuse(program, row, "Use a single non-failing host function with a scalar C signature.");
         }
@@ -80,33 +101,56 @@ function symbols(program: Program, layout: Layout, names: OutputNames, selected:
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const row = program.attributes.at(rowAt(selected, i));
         const marker = row.core;
-        if (marker === null || !marker.same(attrCname)) {continue;}
-        if (program.attributes.text(row) === "main") {return refuse(program, row, "The symbol main belongs to the launcher.");}
-        if (emitted.lookup(row.subject.node.position, 0) === null) {return refuse(program, row, "This function has no emitted host entry.");}
+        if (marker === null || !marker.same(attrCname)) {
+            continue;
+        }
+        if (program.attributes.text(row) === "main") {
+            return refuse(program, row, "The symbol main belongs to the launcher.");
+        }
+        if (emitted.lookup(row.subject.node.position, 0) === null) {
+            return refuse(program, row, "This function has no emitted host entry.");
+        }
     }
     return null;
 }
 
-export function checkAttributes(program: Program, layout: Layout, names: OutputNames, selected: List<uint32>): Refusal | null {
+export function checkAttributes(
+    program: Program,
+    layout: Layout,
+    names: OutputNames,
+    selected: List<uint32>,
+): Refusal | null {
     let exports = false;
     let packed = false;
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const row = program.attributes.at(rowAt(selected, i));
         const marker = row.core;
-        if (marker === null) {return refuse(program, row, "This library marker has no Mojo implementation.");}
-        if (marker.same(attrPacked)) {packed = true;}
-        if (marker.same(attrCname)) {exports = true;}
+        if (marker === null) {
+            return refuse(program, row, "This library marker has no Mojo implementation.");
+        }
+        if (marker.same(attrPacked)) {
+            packed = true;
+        }
+        if (marker.same(attrCname)) {
+            exports = true;
+        }
         if (marker.same(attrAlign)) {
-            if (!row.place.same(attrClass)) {return refuse(program, row, "A structural record alias has no distinct layout.");}
+            if (!row.place.same(attrClass)) {
+                return refuse(program, row, "A structural record alias has no distinct layout.");
+            }
         }
     }
     if (packed) {
         const problem = placements(program, names);
-        if (problem !== null) {return problem;}
+        if (problem !== null) {
+            return problem;
+        }
     }
     if (exports) {
         const problem = symbols(program, layout, names, selected);
-        if (problem !== null) {return problem;}
+        if (problem !== null) {
+            return problem;
+        }
     }
     return null;
 }

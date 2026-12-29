@@ -45,7 +45,9 @@ export class FileTree {
     // The children are the offsets from `first` to the end of the list.
     append(this: mut<FileTree>, span: Span, width: uint32, first: uint32, production: Production): void {
         const index = this.count();
-        if (is<ModulePath>(production)) {this.paths.append(index);}
+        if (is<ModulePath>(production)) {
+            this.paths.append(index);
+        }
         this.starts.append(span.start());
         this.ends.append(span.end());
         this.widths.append(width);
@@ -54,14 +56,24 @@ export class FileTree {
         this.productions.append(production);
     }
 
-    count(): uint32 { return this.widths.count(); }
-    width(index: uint32): uint32 { return this.widths.at(index); }
-    childCount(index: uint32): uint32 { return this.childCounts.at(index); }
-    span(index: uint32): Span { return new Span(this.source.key(), this.starts.at(index), this.ends.at(index)); }
+    count(): uint32 {
+        return this.widths.count();
+    }
+    width(index: uint32): uint32 {
+        return this.widths.at(index);
+    }
+    childCount(index: uint32): uint32 {
+        return this.childCounts.at(index);
+    }
+    span(index: uint32): Span {
+        return new Span(this.source.key(), this.starts.at(index), this.ends.at(index));
+    }
 
     // The position of a child in this file.
     child(index: uint32, slot: uint32): uint32 {
-        if (slot >= this.childCount(index)) {invalidRange("Invalid child position");}
+        if (slot >= this.childCount(index)) {
+            invalidRange("Invalid child position");
+        }
         return index + this.offsets.at(this.firsts.at(index) + slot);
     }
 
@@ -74,7 +86,9 @@ export class FileTree {
         const end = index + this.width(index);
         this.productions.exchange(new Id<Node>(index), data);
         this.childCounts.replace(index, child === null ? 0 : 1);
-        if (child !== null) {this.firsts.replace(index, first + child);}
+        if (child !== null) {
+            this.firsts.replace(index, first + child);
+        }
         for (let at = index + 1; at < end; at += 1) {
             if (at >= begin && at < after) {
                 at = after - 1;
@@ -92,8 +106,12 @@ export class FileTree {
 
     text(index: uint32): string {
         const data = this.production(index);
-        if (is<ModulePath>(data)) {return data.text;}
-        if (is<TextLiteral>(data)) {return data.text;}
+        if (is<ModulePath>(data)) {
+            return data.text;
+        }
+        if (is<TextLiteral>(data)) {
+            return data.text;
+        }
         throw new Error("Expected a quoted literal or module path");
     }
 }

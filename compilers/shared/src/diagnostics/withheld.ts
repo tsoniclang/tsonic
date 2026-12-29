@@ -7,9 +7,13 @@ import type { Reports } from "./reports.js";
 export class Withheld {
     private findings: List<Finding>;
 
-    constructor() { this.findings = createList<Finding>(); }
+    constructor() {
+        this.findings = createList<Finding>();
+    }
 
-    none(): boolean { return rowCount(this.findings) === 0; }
+    none(): boolean {
+        return rowCount(this.findings) === 0;
+    }
 
     // At the end of a check that began with `before` findings. In a trial its findings are kept here. Outside of one, all that
     // are kept are reported. False if the work is refused.
@@ -18,7 +22,11 @@ export class Withheld {
             reports.withdraw(before, this.findings);
             return true;
         }
-        while (rowCount(this.findings) !== 0) {if (!reports.report(popRow(this.findings))) {return false;}}
+        while (rowCount(this.findings) !== 0) {
+            if (!reports.report(popRow(this.findings))) {
+                return false;
+            }
+        }
         return true;
     }
 }

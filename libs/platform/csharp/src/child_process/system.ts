@@ -5,12 +5,24 @@ import { install } from "../transfer";
 
 export { Handle, signalChild, reapChild } from "service:transfer";
 export type Plan = {
-    file: string, args: string[], cwd: string | null, path: string, environment: string[] | null,
-    stdin: string, stdout: string, stderr: string, detached: boolean, channel: Endpoint | null
+    file: string;
+    args: string[];
+    cwd: string | null;
+    path: string;
+    environment: string[] | null;
+    stdin: string;
+    stdout: string;
+    stderr: string;
+    detached: boolean;
+    channel: Endpoint | null;
 };
 export type Launch = {
-    handle: Handle, pid: int32, exit: Endpoint,
-    input: Endpoint | null, output: Endpoint | null, error: Endpoint | null
+    handle: Handle;
+    pid: int32;
+    exit: Endpoint;
+    input: Endpoint | null;
+    output: Endpoint | null;
+    error: Endpoint | null;
 };
 
 function channelLease(channel: Endpoint | null): Lease | null {
@@ -26,18 +38,35 @@ export function startChild(plan: owned<Plan>): Launch {
     files.reserve(4);
     ports.reserve(4);
     const { handle, pid, exit, input, output, error } = start({
-        file, args: move(args), cwd, path, environment: move(environment),
-        stdin, stdout, stderr, detached, channel
+        file,
+        args: move(args),
+        cwd,
+        path,
+        environment: move(environment),
+        stdin,
+        stdout,
+        stderr,
+        detached,
+        channel,
     });
     files.push(new SafeFileHandle(int64(exit), true));
-    if (input !== null) {files.push(new SafeFileHandle(int64(input), true));}
-    if (output !== null) {files.push(new SafeFileHandle(int64(output), true));}
-    if (error !== null) {files.push(new SafeFileHandle(int64(error), true));}
+    if (input !== null) {
+        files.push(new SafeFileHandle(int64(input), true));
+    }
+    if (output !== null) {
+        files.push(new SafeFileHandle(int64(output), true));
+    }
+    if (error !== null) {
+        files.push(new SafeFileHandle(int64(error), true));
+    }
     install(files, ports);
     const afterInput: uint32 = input === null ? 1 : 2;
     return {
-        handle: move(handle), pid, exit: ports[0], input: input === null ? null : ports[1],
+        handle: move(handle),
+        pid,
+        exit: ports[0],
+        input: input === null ? null : ports[1],
         output: output === null ? null : ports[afterInput],
-        error: error === null ? null : ports[output === null ? afterInput : afterInput + 1]
+        error: error === null ? null : ports[output === null ? afterInput : afterInput + 1],
     };
 }

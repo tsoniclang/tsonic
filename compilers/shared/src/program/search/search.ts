@@ -40,7 +40,9 @@ export class Search {
         this.bonds.claimed = claimed;
     }
 
-    claimed(): uint32 { return this.bonds.claimed; }
+    claimed(): uint32 {
+        return this.bonds.claimed;
+    }
 
     leave(this: owned<Search>): Followed {
         const empty = new Followed();
@@ -57,15 +59,21 @@ export class Search {
             this.demand.asker = position;
             const key = this.demand.key(position);
             if (key.made()) {
-                if (!components(headers, this.demand, position, reports)) {return null;}
+                if (!components(headers, this.demand, position, reports)) {
+                    return null;
+                }
                 continue;
             }
             if (!generic(this.bindings, headers, key.declaration())) {
                 templates.sources.translate(headers, this.demand, key.declaration(), this.constants, reports);
                 continue;
             }
-            if (!templates.require(this.bindings, headers, key.declaration(), reports)) {continue;}
-            if (!symbolic(this.bindings, headers, key)) {return position;}
+            if (!templates.require(this.bindings, headers, key.declaration(), reports)) {
+                continue;
+            }
+            if (!symbolic(this.bindings, headers, key)) {
+                return position;
+            }
             this.bonds.define(headers, this.demand, templates.at(key.declaration()), position, reports);
         }
         return null;
@@ -74,21 +82,35 @@ export class Search {
     // Answers the claims of threads that are new. They can ask for a method that nothing calls. False if the search is over.
     answer(this: mut<Search>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         this.demand.asker = null;
-        return !reports.stopped() && this.bonds.collect(headers, this.demand, reports) && this.visited !== this.demand.count();
+        return (
+            !reports.stopped() &&
+            this.bonds.collect(headers, this.demand, reports) &&
+            this.visited !== this.demand.count()
+        );
     }
 
     // Reserves what one application needs, or what its required value at this node needs, and gives the requests in it. Null
     // after a finding, or if the work is refused.
-    requests(this: mut<Search>, headers: mut<Headers>, templates: Templates, application: Applied, node: NodeId | null,
-        reports: mut<Reports>): List<EvaluationTarget> | null {
+    requests(
+        this: mut<Search>,
+        headers: mut<Headers>,
+        templates: Templates,
+        application: Applied,
+        node: NodeId | null,
+        reports: mut<Reports>,
+    ): List<EvaluationTarget> | null {
         const key: InstanceKey = application.key;
         const proof = templates.at(key.declaration());
         const template: borrow<Template> = node === null ? proof.template(key.declaration()) : proof.operand(node);
         let expansion = new Expansion(template, proof.shared, application.site);
-        if (expansion.reach(headers, key, this.demand, reports) === null) {return null;}
+        if (expansion.reach(headers, key, this.demand, reports) === null) {
+            return null;
+        }
         const found = expansion.requests();
         let result = createList<EvaluationTarget>();
-        for (let i: uint32 = 0; i < rowCount(found); i += 1) {appendRow(result, rowAt(found, i));}
+        for (let i: uint32 = 0; i < rowCount(found); i += 1) {
+            appendRow(result, rowAt(found, i));
+        }
         return move(result);
     }
 }

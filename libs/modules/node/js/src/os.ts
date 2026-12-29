@@ -5,7 +5,7 @@ import {
     HostNetworkAddressSnapshot_Object,
     HostNetworkInterfaceSnapshot_Object,
     constantsSnapshot as jsConstantsSnapshot,
-    networkInterfacesSnapshot as jsNetworkInterfacesSnapshot
+    networkInterfacesSnapshot as jsNetworkInterfacesSnapshot,
 } from "./os/host.js";
 import {
     EOL as nodeEOL,
@@ -26,44 +26,32 @@ import {
     type as nodeType,
     uptime as nodeUptime,
     userInfo as nodeUserInfo,
-    version as nodeVersion
+    version as nodeVersion,
 } from "os";
-import {
-    CpuInfo,
-    NetworkAddress,
-    NetworkInterface,
-    OsConstants,
-    UserInfo
-} from "./os/values";
+import { CpuInfo, NetworkAddress, NetworkInterface, OsConstants, UserInfo } from "./os/values";
 
-export {
-    CpuInfo,
-    NetworkAddress,
-    NetworkInterface,
-    OsConstants,
-    UserInfo
-} from "./os/values";
+export { CpuInfo, NetworkAddress, NetworkInterface, OsConstants, UserInfo } from "./os/values";
 
-type ConstantEntry = { name: string, value: float64 };
+type ConstantEntry = { name: string; value: float64 };
 
 type ConstantsSnapshot = {
-    signals: ConstantEntry[],
-    errno: ConstantEntry[],
-    priority: ConstantEntry[]
+    signals: ConstantEntry[];
+    errno: ConstantEntry[];
+    priority: ConstantEntry[];
 };
 
 type NetworkAddressSnapshot = {
-    address: string,
-    netmask: string,
-    family: string,
-    mac: string,
-    internal: boolean,
-    scopeId: float64 | null
+    address: string;
+    netmask: string;
+    family: string;
+    mac: string;
+    internal: boolean;
+    scopeId: float64 | null;
 };
 
 type NetworkInterfaceSnapshot = {
-    name: string,
-    addresses: NetworkAddressSnapshot[]
+    name: string;
+    addresses: NetworkAddressSnapshot[];
 };
 
 function networkInterfacesSnapshot(): NetworkInterfaceSnapshot[] {
@@ -73,12 +61,14 @@ function constantsSnapshot(): ConstantsSnapshot {
     return readConstantsSnapshot(jsConstantsSnapshot());
 }
 
-export function EOL(): string { return nodeEOL(); }
+export function EOL(): string {
+    return nodeEOL();
+}
 
 export function availableParallelism(): uint32 {
     return toUint32(
         nodeAvailableParallelism(),
-        "ERR_OUT_OF_RANGE: The available parallelism must be between 0 and 4294967295"
+        "ERR_OUT_OF_RANGE: The available parallelism must be between 0 and 4294967295",
     );
 }
 
@@ -87,7 +77,7 @@ export function constants(): OsConstants {
     return new OsConstants(
         toConstantMap(snapshot.signals),
         toConstantMap(snapshot.errno),
-        toConstantMap(snapshot.priority)
+        toConstantMap(snapshot.priority),
     );
 }
 
@@ -95,51 +85,62 @@ export function cpus(): CpuInfo[] {
     let result: CpuInfo[] = [];
     for (const info of nodeCpus()) {
         const times = info.times();
-        result.push(new CpuInfo(
-            info.model(),
-            toUint32(info.speed(), "ERR_OUT_OF_RANGE: The CPU speed in MHz must be between 0 and 4294967295"),
-            times.user(),
-            times.nice(),
-            times.sys(),
-            times.idle(),
-            times.irq()
-        ));
+        result.push(
+            new CpuInfo(
+                info.model(),
+                toUint32(info.speed(), "ERR_OUT_OF_RANGE: The CPU speed in MHz must be between 0 and 4294967295"),
+                times.user(),
+                times.nice(),
+                times.sys(),
+                times.idle(),
+                times.irq(),
+            ),
+        );
     }
     return move(result);
 }
 
-export function devNull(): string { return nodeDevNull(); }
+export function devNull(): string {
+    return nodeDevNull();
+}
 
-export function endianness(): string { return nodeEndianness(); }
+export function endianness(): string {
+    return nodeEndianness();
+}
 
 export function freemem(): int64 {
     return toInt64Bytes(
         nodeFreemem(),
-        "ERR_OUT_OF_RANGE: The free memory must be between 0 and 9007199254740991 bytes"
+        "ERR_OUT_OF_RANGE: The free memory must be between 0 and 9007199254740991 bytes",
     );
 }
 
 export function getPriority(): int32 {
-    return toInt32(
-        nodeGetPriority(),
-        "ERR_OUT_OF_RANGE: The priority must be between -2147483648 and 2147483647"
-    );
+    return toInt32(nodeGetPriority(), "ERR_OUT_OF_RANGE: The priority must be between -2147483648 and 2147483647");
 }
 
 export function getPriority(pid: int32): int32 {
     return toInt32(
         nodeGetPriority(float64(pid)),
-        "ERR_OUT_OF_RANGE: The priority must be between -2147483648 and 2147483647"
+        "ERR_OUT_OF_RANGE: The priority must be between -2147483648 and 2147483647",
     );
 }
 
-export function homedir(): string { return nodeHomedir(); }
+export function homedir(): string {
+    return nodeHomedir();
+}
 
-export function hostname(): string { return nodeHostname(); }
+export function hostname(): string {
+    return nodeHostname();
+}
 
-export function loadavg(): float64[] { return nodeLoadavg(); }
+export function loadavg(): float64[] {
+    return nodeLoadavg();
+}
 
-export function machine(): string { return nodeMachine(); }
+export function machine(): string {
+    return nodeMachine();
+}
 
 export function networkInterfaces(): NetworkInterface[] {
     const entries = networkInterfacesSnapshot();
@@ -151,24 +152,28 @@ export function networkInterfaces(): NetworkInterface[] {
             if (address.scopeId !== null) {
                 scopeId = toUint32(
                     address.scopeId,
-                    "ERR_OUT_OF_RANGE: The network scope ID must be between 0 and 4294967295"
+                    "ERR_OUT_OF_RANGE: The network scope ID must be between 0 and 4294967295",
                 );
             }
-            addresses.push(new NetworkAddress(
-                address.address,
-                address.netmask,
-                address.family,
-                address.mac,
-                address.internal,
-                scopeId
-            ));
+            addresses.push(
+                new NetworkAddress(
+                    address.address,
+                    address.netmask,
+                    address.family,
+                    address.mac,
+                    address.internal,
+                    scopeId,
+                ),
+            );
         }
         result.push(new NetworkInterface(entry.name, move(addresses)));
     }
     return move(result);
 }
 
-export function release(): string { return nodeRelease(); }
+export function release(): string {
+    return nodeRelease();
+}
 
 export function setPriority(priority: int32): void {
     validatePriority(priority);
@@ -180,37 +185,39 @@ export function setPriority(pid: int32, priority: int32): void {
     nodeSetPriority(float64(pid), float64(priority));
 }
 
-export function tmpdir(): string { return nodeTmpdir(); }
+export function tmpdir(): string {
+    return nodeTmpdir();
+}
 
 export function totalmem(): int64 {
     return toInt64Bytes(
         nodeTotalmem(),
-        "ERR_OUT_OF_RANGE: The total memory must be between 0 and 9007199254740991 bytes"
+        "ERR_OUT_OF_RANGE: The total memory must be between 0 and 9007199254740991 bytes",
     );
 }
 
-export function type(): string { return nodeType(); }
+export function type(): string {
+    return nodeType();
+}
 
-export function uptime(): float64 { return nodeUptime(); }
+export function uptime(): float64 {
+    return nodeUptime();
+}
 
 export function userInfo(): UserInfo {
     const info = nodeUserInfo();
     return new UserInfo(
         info.username(),
-        toInt32(
-            info.uid(),
-            "ERR_OUT_OF_RANGE: The user ID must be between -2147483648 and 2147483647"
-        ),
-        toInt32(
-            info.gid(),
-            "ERR_OUT_OF_RANGE: The group ID must be between -2147483648 and 2147483647"
-        ),
+        toInt32(info.uid(), "ERR_OUT_OF_RANGE: The user ID must be between -2147483648 and 2147483647"),
+        toInt32(info.gid(), "ERR_OUT_OF_RANGE: The group ID must be between -2147483648 and 2147483647"),
         info.shell(),
-        info.homedir()
+        info.homedir(),
     );
 }
 
-export function version(): string { return nodeVersion(); }
+export function version(): string {
+    return nodeVersion();
+}
 
 function toConstantMap(entries: ConstantEntry[]): Map<string, int32> {
     let result = new Map<string, int32>();
@@ -254,42 +261,48 @@ function readNetworkAddressSnapshot(item: HostNetworkAddressSnapshot_Object): Ne
         family: item.family(),
         mac: item.mac(),
         internal: item.internal(),
-        scopeId: item.scopeId()
+        scopeId: item.scopeId(),
     };
 }
 
 function readNetworkAddressSnapshotList(items: HostNetworkAddressSnapshot_Object[]): NetworkAddressSnapshot[] {
     let result: NetworkAddressSnapshot[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readNetworkAddressSnapshot(item));}
+    for (const item of items) {
+        result.push(readNetworkAddressSnapshot(item));
+    }
     return move(result);
 }
 
 function readNetworkInterfaceSnapshot(item: HostNetworkInterfaceSnapshot_Object): NetworkInterfaceSnapshot {
     return {
         name: item.name(),
-        addresses: readNetworkAddressSnapshotList(item.addresses())
+        addresses: readNetworkAddressSnapshotList(item.addresses()),
     };
 }
 
 function readNetworkInterfaceSnapshotList(items: HostNetworkInterfaceSnapshot_Object[]): NetworkInterfaceSnapshot[] {
     let result: NetworkInterfaceSnapshot[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readNetworkInterfaceSnapshot(item));}
+    for (const item of items) {
+        result.push(readNetworkInterfaceSnapshot(item));
+    }
     return move(result);
 }
 
 function readConstantEntry(item: HostConstantEntry_Object): ConstantEntry {
     return {
         name: item.name(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readConstantEntryList(items: HostConstantEntry_Object[]): ConstantEntry[] {
     let result: ConstantEntry[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readConstantEntry(item));}
+    for (const item of items) {
+        result.push(readConstantEntry(item));
+    }
     return move(result);
 }
 
@@ -297,6 +310,6 @@ function readConstantsSnapshot(item: HostConstantsSnapshot_Object): ConstantsSna
     return {
         signals: readConstantEntryList(item.signals()),
         errno: readConstantEntryList(item.errno()),
-        priority: readConstantEntryList(item.priority())
+        priority: readConstantEntryList(item.priority()),
     };
 }

@@ -6,12 +6,24 @@ import { type Symbols, typeName } from "../types.js";
 // to the selected functions and the type of the retained wake handle.
 export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, broker: BrokerCalls): string | null {
     let methods = new Set<uint32>();
-    for (const row of tree.methods) {methods.add(row.method);}
-    if (!methods.has(trigger)) {return "";}
-    if (!methods.has(broker.wait) || !methods.has(broker.wake) ||
-        !methods.has(broker.cancel) || !methods.has(broker.shutdown)) {return null;}
     for (const row of tree.methods) {
-        if (row.method !== broker.handle) {continue;}
+        methods.add(row.method);
+    }
+    if (!methods.has(trigger)) {
+        return "";
+    }
+    if (
+        !methods.has(broker.wait) ||
+        !methods.has(broker.wake) ||
+        !methods.has(broker.cancel) ||
+        !methods.has(broker.shutdown)
+    ) {
+        return null;
+    }
+    for (const row of tree.methods) {
+        if (row.method !== broker.handle) {
+            continue;
+        }
         const handle = symbols.method(broker.handle);
         const result = typeName(row.result);
         const owner = symbols.fields.has(result) ? "global::Tsonic.Generated." + result : result;
@@ -39,16 +51,20 @@ export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, b
             `        try { global::Tsonic.Generated.M0.${shutdown}(); }`,
             `        finally { ${release} }`,
             "    }",
-            "}"
+            "}",
         ];
         for (const site of tree.adapters) {
-            if (site.access !== "runtime" || site.name !== "io.acquire") {continue;}
+            if (site.access !== "runtime" || site.name !== "io.acquire") {
+                continue;
+            }
             lines.add("internal sealed partial class LocalEndpoint");
             lines.add("{");
             lines.add("    partial void OnClose(ref global::System.Action? notify)");
             lines.add("    {");
             lines.add("        if (global::System.Threading.SynchronizationContext.Current is Loop loop)");
-            lines.add(`            notify = () => loop.Events.Post(() => global::Tsonic.Generated.M0.${cancel}(Managed.Wrap(this)));`);
+            lines.add(
+                `            notify = () => loop.Events.Post(() => global::Tsonic.Generated.M0.${cancel}(Managed.Wrap(this)));`,
+            );
             lines.add("    }");
             lines.add("}");
             break;
@@ -62,11 +78,19 @@ export function installedOffer(symbols: Symbols, tree: Tree, owner: uint32, offe
     let active = false;
     let bound = false;
     for (const row of tree.methods) {
-        if (row.method === owner) {active = true;}
-        if (row.method === offer) {bound = true;}
+        if (row.method === owner) {
+            active = true;
+        }
+        if (row.method === offer) {
+            bound = true;
+        }
     }
-    if (!active) {return "";}
-    if (!bound) {return null;}
+    if (!active) {
+        return "";
+    }
+    if (!bound) {
+        return null;
+    }
     const lines: string[] = [
         "#nullable enable",
         "namespace Tsonic.Runtime;",
@@ -77,7 +101,7 @@ export function installedOffer(symbols: Symbols, tree: Tree, owner: uint32, offe
         `        global::Tsonic.Generated.M0.${symbols.method(offer)}(error, task);`,
         "        accepted = true;",
         "    }",
-        "}"
+        "}",
     ];
     return lines.join("\n") + "\n";
 }

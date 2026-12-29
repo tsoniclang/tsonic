@@ -41,7 +41,9 @@ export class Alternative {
 // The block that ends here: its statements and its open expressions.
 export function ended(frame: mut<Frame>): Part {
     let values = new IdList<Expression>();
-    while (frame.pending() !== 0) {values.append(frame.pop());}
+    while (frame.pending() !== 0) {
+        values.append(frame.pop());
+    }
     values.reverse();
     const statements = frame.leave();
     return new Part(move(statements), move(values));
@@ -97,10 +99,16 @@ export function merge(frame: mut<Frame>, test: ExpressionId, yes: mut<Part>, no:
     let results = new IdList<Expression>();
     for (let position: uint32 = 0; position < count || position < other; position += 1) {
         const target = variable(frame);
-        if (position < count) {yes.statements.append(store(frame.link.tree, target, yes.values.at(position)));}
-        if (position < other) {no.statements.append(store(frame.link.tree, target, no.values.at(position)));}
+        if (position < count) {
+            yes.statements.append(store(frame.link.tree, target, yes.values.at(position)));
+        }
+        if (position < other) {
+            no.statements.append(store(frame.link.tree, target, no.values.at(position)));
+        }
         results.append(target);
     }
     branch(frame, test, yes.statements, no.statements, cases);
-    for (let position: uint32 = 0; position < results.count(); position += 1) {frame.push(results.at(position));}
+    for (let position: uint32 = 0; position < results.count(); position += 1) {
+        frame.push(results.at(position));
+    }
 }

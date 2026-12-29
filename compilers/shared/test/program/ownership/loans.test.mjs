@@ -15,12 +15,25 @@ function compile(text, native = null) {
     const imports = 'import { finish, drop, reference } from "lang:classes";';
     api.addModule(project, "app", "entry.ts", Buffer.from(imports + "\n" + text));
     if (native !== null) {
-        const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
-        api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, [{ id: "native#pass", name: "pass", facts }])));
+        const facts = {
+            fails: false,
+            thread: "any",
+            requires: "nothing",
+            inputs: [{ keeps: false, escapes: "result" }],
+        };
+        api.addModule(
+            project,
+            "app",
+            "native.ts",
+            Buffer.from(inlineDeclarations(native, [{ id: "native#pass", name: "pass", facts }])),
+        );
     }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
-    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
+    assert.deepEqual(
+        [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]),
+        [],
+    );
     assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
     return result.program;
 }
@@ -30,13 +43,15 @@ test("closed classes report their own mandatory finish independently of drop", (
 class Work { @finish end(this: owned<Work>): void {} }
 class File { @drop close(this: mut<File>): void {} }
 export function run(w: owned<Work>, f: owned<File>): void { move(w).end(); }`);
-    const rows = range(api.classCount(program)).map(i => [api.className(program,i),api.requiresFinish(program,i)]);
-    assert.deepEqual(Object.fromEntries(rows), {Work:true, File:false});
+    const rows = range(api.classCount(program)).map(i => [api.className(program, i), api.requiresFinish(program, i)]);
+    assert.deepEqual(Object.fromEntries(rows), { Work: true, File: false });
 });
 
 // The named nodes of a program: `f.x` a slot, `f` a result, `arrow 1` the first arrow, `Class#x` a field.
 function flowOf(text, native = null) {
-    const program = compile(text, native), flow = api.loanFlow(program), nodes = new Map();
+    const program = compile(text, native),
+        flow = api.loanFlow(program),
+        nodes = new Map();
     assert.equal(api.sound(program, flow), true);
     let arrows = 0;
     for (const body of range(api.bodyCount(program))) {
@@ -44,26 +59,43 @@ function flowOf(text, native = null) {
         nodes.set(name, api.resultNode(program, flow, body));
         for (const slot of range(api.slotCount(program, body))) {
             const text = api.slotText(program, body, slot);
-            if (text !== null) {nodes.set(name + "." + text, api.slotNode(flow, body, slot));}
+            if (text !== null) {
+                nodes.set(name + "." + text, api.slotNode(flow, body, slot));
+            }
         }
     }
     for (const row of range(api.classCount(program))) {
         for (const field of range(api.fieldCount(program, row))) {
-            nodes.set(api.className(program, row) + "#" + api.fieldName(program, row, field), api.fieldNode(program, flow, row, field));
+            nodes.set(
+                api.className(program, row) + "#" + api.fieldName(program, row, field),
+                api.fieldNode(program, flow, row, field),
+            );
         }
     }
     for (const type of range(api.typeCount(program))) {
         const text = api.typeText(program, type);
-        for (const [kind, node] of [["view", api.viewNode(flow, type)], ["released", api.releasedNode(flow, type)]]) {
-            if (text !== null && node !== null) {nodes.set(kind + " " + text, node);}
+        for (const [kind, node] of [
+            ["view", api.viewNode(flow, type)],
+            ["released", api.releasedNode(flow, type)],
+        ]) {
+            if (text !== null && node !== null) {
+                nodes.set(kind + " " + text, node);
+            }
         }
         const count = text === null ? null : api.parameterCount(program, type);
-        if (count === null) {continue;}
-        if (count > 0) {nodes.set("input " + text, api.functionNode(flow, type, 0));}
+        if (count === null) {
+            continue;
+        }
+        if (count > 0) {
+            nodes.set("input " + text, api.functionNode(flow, type, 0));
+        }
         nodes.set("result " + text, api.functionNode(flow, type, count));
     }
     nodes.set("outside", api.outsideNode(flow));
-    const at = name => { assert.ok(nodes.has(name), name + " in " + [...nodes.keys()].join("; ")); return nodes.get(name); };
+    const at = name => {
+        assert.ok(nodes.has(name), name + " in " + [...nodes.keys()].join("; "));
+        return nodes.get(name);
+    };
     const list = (name, origins, crossing) => {
         const marks = api.reached(flow, at(name), origins, crossing);
         if (!origins) {
@@ -72,17 +104,34 @@ function flowOf(text, native = null) {
                 assert.equal(api.marked(marks, node), api.marked(sources, at(name)), name + " to " + other);
             }
         }
-        return [...nodes].filter(([other, node]) => other !== name && api.marked(marks, node)).map(([other]) => other).sort();
+        return [...nodes]
+            .filter(([other, node]) => other !== name && api.marked(marks, node))
+            .map(([other]) => other)
+            .sort();
     };
-    const edges = node => { const found = api.edgesTo(flow, node); return range(api.size(found)).map(i => api.value(found, i)).map(edge => ({ kind: api.kindOf(flow, edge), from: api.beginning(flow, edge) })); };
+    const edges = node => {
+        const found = api.edgesTo(flow, node);
+        return range(api.size(found))
+            .map(i => api.value(found, i))
+            .map(edge => ({ kind: api.kindOf(flow, edge), from: api.beginning(flow, edge) }));
+    };
     return {
-        origins: (name, crossing = true) => list(name, true, crossing), uses: (name, crossing = true) => list(name, false, crossing),
-        steps: name => { const v = api.lentSteps(flow, at(name)); return range(api.size(v)).map(i => api.value(v, i)); },
+        origins: (name, crossing = true) => list(name, true, crossing),
+        uses: (name, crossing = true) => list(name, false, crossing),
+        steps: name => {
+            const v = api.lentSteps(flow, at(name));
+            return range(api.size(v)).map(i => api.value(v, i));
+        },
         facts: name => ["replaced", "changed"].filter(key => api[key](flow, at(name))),
-        into: name => edges(at(name)).filter(row => row.kind !== "lends").map(row => `${row.kind} ${[...nodes].find(([, node]) => node === row.from)?.[0] ?? "a temporary"}`).sort(),
+        into: name =>
+            edges(at(name))
+                .filter(row => row.kind !== "lends")
+                .map(row => `${row.kind} ${[...nodes].find(([, node]) => node === row.from)?.[0] ?? "a temporary"}`)
+                .sort(),
         // How an element or a part is reached: through temporaries, up to the first node with a name.
         through: name => {
-            const kinds = [], named = new Set(nodes.values());
+            const kinds = [],
+                named = new Set(nodes.values());
             for (let next = [at(name)]; next.length > 0;) {
                 const rows = edges(next.pop());
                 kinds.push(...rows.map(row => row.kind));
@@ -90,15 +139,18 @@ function flowOf(text, native = null) {
             }
             return kinds.filter(kind => kind !== "lends" && kind !== "same");
         },
-                owned: name => api.owned(flow, at(name)),
-        compared: name => api.comparedLater(flow, at(name)), changed: name => api.changedLater(flow, at(name)),
+        owned: name => api.owned(flow, at(name)),
+        compared: name => api.comparedLater(flow, at(name)),
+        changed: name => api.changedLater(flow, at(name)),
     };
 }
 
 const point = "class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }\n";
 
 test("a loan goes through a result, a copy and a call to what is done with it", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 function pick(a: mut<Point>): mut<Point> { return a; }
 function part(b: mut<Point>): mut<int32> { return b.x; }
 function set(n: mut<int32>): void { n = 3; }
@@ -111,7 +163,8 @@ export function run(): int32 {
     put(two);
     return look(one) + look(two);
 }
-`);
+`,
+    );
     assert.deepEqual(flow.steps("part.b"), [1]);
     assert.deepEqual(flow.origins("set.n"), ["part", "part.b", "pick", "pick.a", "run.one"]);
     assert.deepEqual(flow.origins("put.p"), ["run.two"]);
@@ -121,18 +174,23 @@ export function run(): int32 {
 });
 
 test("a write to a part is no write to the whole", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 class Pair { a: Point; b: Point; constructor() { this.a = new Point(1, 2); this.b = new Point(3, 4); } }
 function part(p: mut<Pair>): void { p.a.x = 2; }
 function whole(p: mut<Pair>): void { p = new Pair(); }
 function element(v: mut<int32[4]>): void { v[1] = 2; }
 export function run(): void { let pair = new Pair(); part(pair); whole(pair); let v: int32[4] = [1, 2, 3, 4]; element(v); }
-`);
+`,
+    );
     assert.deepEqual(["part.p", "whole.p", "element.v"].map(flow.facts), [["changed"], ["replaced"], ["changed"]]);
 });
 
 test("the way into another object is marked", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 @reference class Node { at: Point; constructor() { this.at = new Point(1, 2); } }
 class Row { at: Point; constructor() { this.at = new Point(1, 2); } }
 function set(p: mut<Point>): void { p.x = 1; }
@@ -142,13 +200,16 @@ export function run(): void {
     let list: Point[] = [new Point(1, 2)]; set(list[0]);
     let fixed: Point[2] = [new Point(1, 2), new Point(1, 2)]; set(fixed[1]);
 }
-`);
+`,
+    );
     assert.deepEqual(flow.origins("set.p"), ["run.fixed", "run.list", "run.node", "run.row"]);
     assert.deepEqual(flow.origins("set.p", false), ["run.fixed", "run.row"]);
 });
 
 test("a loan in a field has the field as its node", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 class View { readonly text: borrow<Point, text>; constructor(text: Point) { this.text = text; } }
 class Editor { p: mut<Point, p>; constructor(p: mut<Point>) { this.p = p; } set(this: mut<Editor>): void { this.p.x = 2; } }
 function read(p: Point): int32 { return p.x; }
@@ -159,14 +220,20 @@ export function run(): int32 {
     const view = new View(two);
     return read(view.text);
 }
-`);
+`,
+    );
     assert.deepEqual(flow.origins("read.p"), ["View#text", "View.constructor.text", "run.two"]);
     assert.deepEqual(flow.origins("Editor#p"), ["Editor.constructor.p", "run.one"]);
-    assert.deepEqual([flow.facts("Editor#p"), flow.facts("View#text"), flow.facts("Editor.set.this")], [["changed"], [], []]);
+    assert.deepEqual(
+        [flow.facts("Editor#p"), flow.facts("View#text"), flow.facts("Editor.set.this")],
+        [["changed"], [], []],
+    );
 });
 
 test("a function type joins every function that becomes a value of it", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 function named(p: mut<Point>): void { p.x = 1; }
 function direct(p: mut<Point>): void { p.x = 1; }
 function apply(use: (p: mut<Point>) => void, q: mut<Point>): void { use(q); }
@@ -177,7 +244,8 @@ export function run(): void {
     apply(r => { r.y = 2; }, one);
     direct(two);
 }
-`);
+`,
+    );
     const type = "input (mut<Point>) => void";
     assert.deepEqual(flow.origins("named.p"), ["apply.q", "arrow 1.r", type, "run.one"]);
     assert.deepEqual(flow.origins("arrow 1.r"), ["apply.q", type, "named.p", "run.one"]);
@@ -185,15 +253,20 @@ export function run(): void {
 });
 
 test("a capture is a loan of the variable", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 function call(use: () => int32): int32 { return use(); }
 export function run(): int32 { const kept = new Point(1, 2); return call(() => kept.x); }
-`);
+`,
+    );
     assert.deepEqual(flow.origins("arrow 1.kept"), ["run.kept"]);
 });
 
 test("an interface joins the functions of its classes", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 interface Sink { put(this: mut<this>, p: mut<Point>): void; }
 class Left implements Sink { n: int32; constructor() { this.n = 1; } put(this: mut<Left>, p: mut<Point>): void { p.x = 1; this.n = 2; } }
 class Right implements Sink { constructor() {} put(this: mut<Right>, p: mut<Point>): void {} }
@@ -203,7 +276,8 @@ export function run(): void {
     let left: Sink = new Left(); use(left, one);
     let right: Sink = new Right(); use(right, one);
 }
-`);
+`,
+    );
     assert.deepEqual(flow.origins("Left.put.p"), ["Right.put.p", "run.one", "use.q"]);
     assert.ok(flow.uses("view Sink").includes("Left.put.this"));
     assert.ok(flow.uses("view Sink").includes("Right.put.this"));
@@ -217,9 +291,16 @@ class Box { readonly file: File; constructor() { this.file = new File(); } }
 @reference class Far { readonly file: File; constructor() { this.file = new File(); } }
 export function run(): void { const direct = new File(); const box = new Box(); const far = new Far(); let list: File[] = [new File()]; list.clear(); }
 `);
-    assert.ok(["run.direct", "run.box", "run.far", "run.list", "released File"].every(name => flow.origins("File.drop.this").includes(name)));
+    assert.ok(
+        ["run.direct", "run.box", "run.far", "run.list", "released File"].every(name =>
+            flow.origins("File.drop.this").includes(name),
+        ),
+    );
     const near = flow.origins("File.drop.this", false);
-    assert.deepEqual(near.filter(name => name.startsWith("run.")), ["run.box", "run.direct"]);
+    assert.deepEqual(
+        near.filter(name => name.startsWith("run.")),
+        ["run.box", "run.direct"],
+    );
 });
 
 test("objects that are compared for identity", () => {
@@ -241,20 +322,22 @@ export function run(): uint32 { let list: int32[] = []; grow(list); return count
     assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
 });
 
-for (const [name, module, input, mode, source] of projections) {test(name + " projects from its first input and follows its storage", () => {
-    const carrier = module === "storage" ? "Block" : "UnsafeCell";
-    const flow = flowOf(`
+for (const [name, module, input, mode, source] of projections) {
+    test(name + " projects from its first input and follows its storage", () => {
+        const carrier = module === "storage" ? "Block" : "UnsafeCell";
+        const flow = flowOf(`
 import { ${carrier}, ${name} } from "lang:${module}";
 import { unsafe } from "lang:unsafe";
 export function run(owner: ${input}): int32 {
     let part: ${mode}<int32> = ${source};
     return part;
 }`);
-    const separate = module === "storage";
-    assert.deepEqual(flow.through("run.part"), [separate ? "crossing part" : "part"]);
-    assert.deepEqual(flow.origins("run.part"), ["run.owner"]);
-    assert.deepEqual(flow.origins("run.part", false), separate ? [] : ["run.owner"]);
-});}
+        const separate = module === "storage";
+        assert.deepEqual(flow.through("run.part"), [separate ? "crossing part" : "part"]);
+        assert.deepEqual(flow.origins("run.part"), ["run.owner"]);
+        assert.deepEqual(flow.origins("run.part", false), separate ? [] : ["run.owner"]);
+    });
+}
 
 test("ending a block slot lends its allocated value directly to the element cleanup", () => {
     const flow = flowOf(`
@@ -307,35 +390,51 @@ export function run(): int32 {
     assert.ok(!flow.origins("Item.close.this", false).includes("forget.items"));
 });
 
-for (const [name, text, expected] of edges) {test("an edge without a place: " + name, () => {
-    const flow = flowOf(point + text);
-    assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.into(to)])), expected);
-});}
+for (const [name, text, expected] of edges) {
+    test("an edge without a place: " + name, () => {
+        const flow = flowOf(point + text);
+        assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.into(to)])), expected);
+    });
+}
 
-for (const [name, text, expected] of parts) {test("an operation that lends a part: " + name, () => {
-    const flow = flowOf(text);
-    assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.through(to)])), expected);
-});}
+for (const [name, text, expected] of parts) {
+    test("an operation that lends a part: " + name, () => {
+        const flow = flowOf(text);
+        assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.through(to)])), expected);
+    });
+}
 
 test("code outside gets and gives the same loan", () => {
-    const flow = flowOf("import { pass } from \"./native.js\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
-        "export declare function pass(n: mut<int32>): mut<int32>;");
+    const flow = flowOf(
+        'import { pass } from "./native.js";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }',
+        "export declare function pass(n: mut<int32>): mut<int32>;",
+    );
     assert.deepEqual(flow.into("outside"), ["same a temporary"]);
     assert.ok(flow.origins("set.n").includes("outside"));
 });
 
 test("a value of an interface that has its object itself has a mark and no edge", () => {
-    const owner = flowOf(point + file + sink.replace("class Left implements Sink {", "class Left implements Sink { readonly file: File;").replace("constructor() {}", "constructor() { this.file = new File(); }")
-        + "export function run(q: mut<Point>): void { const s: Sink = new Left(); s.put(q).x = 1; }");
+    const owner = flowOf(
+        point +
+            file +
+            sink
+                .replace("class Left implements Sink {", "class Left implements Sink { readonly file: File;")
+                .replace("constructor() {}", "constructor() { this.file = new File(); }") +
+            "export function run(q: mut<Point>): void { const s: Sink = new Left(); s.put(q).x = 1; }",
+    );
     assert.equal(owner.owned("view Sink"), true);
     assert.deepEqual(owner.origins("view Sink"), []);
     assert.deepEqual(owner.into("released Left"), ["crossing part released Sink"]);
-    const lent = flowOf(point + sink + "function use(s: Sink): void {} export function run(left: Left): void { use(left); }");
+    const lent = flowOf(
+        point + sink + "function use(s: Sink): void {} export function run(left: Left): void { use(left); }",
+    );
     assert.equal(lent.owned("view Sink"), false);
 });
 
 test("a view has the mark and an edge if one value lends its object and another one has it", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 interface Pick { pick(p: mut<Point>): mut<int32, p>; }
 class Reader implements Pick { constructor() {} pick(p: mut<Point>): mut<int32, p> { return p.y; } }
 function put(n: mut<int32>, v: int32): void { n = v; }
@@ -346,32 +445,51 @@ export function run(): int32 {
     send(d, p); send(other, q);
     return p.y * 10 + q.y;
 }
-`);
+`,
+    );
     assert.equal(flow.owned("view Pick"), true);
     assert.deepEqual(flow.origins("view Pick"), ["run.d"]);
-    assert.deepEqual(flow.origins("put.n").filter(name => name.startsWith("run.")), ["run.p", "run.q"]);
+    assert.deepEqual(
+        flow.origins("put.n").filter(name => name.startsWith("run.")),
+        ["run.p", "run.q"],
+    );
 });
 
 // `run` is looked at. Slots have their names, and a slot without one is left out.
 function sourcesOf(text) {
     const program = compile(text);
     const body = range(api.bodyCount(program)).find(i => api.bodyText(program, i) === "run");
-    const sources = api.loanSources(program, body), slots = new Map();
+    const sources = api.loanSources(program, body),
+        slots = new Map();
     for (const slot of range(api.slotCount(program, body))) {
         const name = api.slotText(program, body, slot);
-        if (name !== null) {slots.set(name, slot);}
+        if (name !== null) {
+            slots.set(name, slot);
+        }
     }
     const last = api.lastUses(program, sources, body);
     return {
-        of: name => [...slots].filter(([, slot]) => api.refers(sources, slots.get(name), slot)).map(([other]) => other).sort(),
-        last: name => { assert.ok(slots.has(name), name); return api.value(last, slots.get(name)); },
-        finalCopy: name => { assert.ok(slots.has(name), name); return api.finalCopy(program, sources, body, slots.get(name)); },
+        of: name =>
+            [...slots]
+                .filter(([, slot]) => api.refers(sources, slots.get(name), slot))
+                .map(([other]) => other)
+                .sort(),
+        last: name => {
+            assert.ok(slots.has(name), name);
+            return api.value(last, slots.get(name));
+        },
+        finalCopy: name => {
+            assert.ok(slots.has(name), name);
+            return api.finalCopy(program, sources, body, slots.get(name));
+        },
         size: name => api.blockSize(program, body, slots.get(name)),
     };
 }
 
 test("a loan in a slot refers to the storage of every loan that can be in it", () => {
-    const run = sourcesOf(point + `
+    const run = sourcesOf(
+        point +
+            `
 class View { readonly text: borrow<Point, text>; constructor(text: Point) { this.text = text; } }
 function first(a: Point, b: Point): borrow<Point, a> { return a; }
 function either(a: Point, b: Point): borrow<Point, a | b> { return a; }
@@ -386,8 +504,17 @@ export function run(given: Point): int32 {
     const f = one.x;
     return a.x + b.x + d.x + e.x + f;
 }
-`);
-    assert.deepEqual(["a", "b", "c", "d", "e", "one", "f"].map(run.of), [["one"], ["one", "two"], ["two"], ["two"], ["given"], [], []]);
+`,
+    );
+    assert.deepEqual(["a", "b", "c", "d", "e", "one", "f"].map(run.of), [
+        ["one"],
+        ["one", "two"],
+        ["two"],
+        ["two"],
+        ["given"],
+        [],
+        [],
+    ]);
 });
 
 test("a call can put a loan into what it may change", () => {
@@ -423,26 +550,39 @@ export function run(): void {
 }
 `;
 const aliases = {
-    "a named loan of a list": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.push(new View(two)); } look(kept[1].text);",
-    "a loan of a loan": "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.push(new View(two)); } look(kept[1].text);",
-    "a named loan of a variable": "let kept = new View(one); { let loan: mut<View> = kept; loan = new View(two); } look(kept.text);",
-    "a named loan of an arm": "let kept: View | null = new View(one); if (kept !== null) { let loan: mut<View> = kept; loan = new View(two); } look(kept === null ? \"\" : kept.text);",
+    "a named loan of a list":
+        "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.push(new View(two)); } look(kept[1].text);",
+    "a loan of a loan":
+        "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.push(new View(two)); } look(kept[1].text);",
+    "a named loan of a variable":
+        "let kept = new View(one); { let loan: mut<View> = kept; loan = new View(two); } look(kept.text);",
+    "a named loan of an arm":
+        'let kept: View | null = new View(one); if (kept !== null) { let loan: mut<View> = kept; loan = new View(two); } look(kept === null ? "" : kept.text);',
     "the result of a call": "let kept: View[] = [new View(one)]; same(kept).push(new View(two)); look(kept[1].text);",
-    "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.push(new View(two)); } look(kept[1].text);",
-    "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.push(new View(two)); } look(kept[1].text);",
+    "a named result of a call":
+        "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.push(new View(two)); } look(kept[1].text);",
+    "a field of an object":
+        "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.push(new View(two)); } look(kept[1].text);",
 };
-for (const [name, body] of Object.entries(aliases)) {test("what is put in through a loan for change: " + name, () => {
-    const run = sourcesOf(alias(body));
-    const found = run.of("kept");
-    assert.deepEqual(found.filter(slot => slot === "one" || slot === "two" || slot === "other"), ["one", "two"]);
-    // Both are used by the last read of `kept`, and `other` is not used after its own loan.
-    assert.equal(run.last("one"), run.last("kept"));
-    assert.equal(run.last("two"), run.last("kept"));
-    assert.ok(run.last("other") < run.last("two"));
-});}
+for (const [name, body] of Object.entries(aliases)) {
+    test("what is put in through a loan for change: " + name, () => {
+        const run = sourcesOf(alias(body));
+        const found = run.of("kept");
+        assert.deepEqual(
+            found.filter(slot => slot === "one" || slot === "two" || slot === "other"),
+            ["one", "two"],
+        );
+        // Both are used by the last read of `kept`, and `other` is not used after its own loan.
+        assert.equal(run.last("one"), run.last("kept"));
+        assert.equal(run.last("two"), run.last("kept"));
+        assert.ok(run.last("other") < run.last("two"));
+    });
+}
 
 test("the last use of a slot is the last use of a loan of it", () => {
-    const run = sourcesOf(point + `
+    const run = sourcesOf(
+        point +
+            `
 function first(a: Point): borrow<Point> { return a; }
 function look(n: int32): void {}
 export function run(count: int32): void {
@@ -456,9 +596,13 @@ export function run(count: int32): void {
     look(loan.x);
     look(1);
 }
-`);
+`,
+    );
     const [early, late, loop] = ["early", "late", "loop"].map(run.last);
-    assert.ok(early > 0 && early < loop && loop < late && late < run.size("late"), String([early, late, loop, run.size("late")]));
+    assert.ok(
+        early > 0 && early < loop && loop < late && late < run.size("late"),
+        String([early, late, loop, run.size("late")]),
+    );
     assert.equal(run.last("loan"), late);
     assert.ok(run.last("never") < early);
 });
@@ -486,32 +630,48 @@ export function own(input: string): string | null { return input; }
 });
 
 test("an interface supplied only by the entry has its loan inputs and results outside", () => {
-    const flow = flowOf(point + `
+    const flow = flowOf(
+        point +
+            `
 interface Sink { put(p: mut<Point>): mut<Point, p>; }
 function use(p: mut<Point>): void { p.y = 2; }
-export function run(s: Sink, p: mut<Point>): void { use(s.put(p)); }`);
+export function run(s: Sink, p: mut<Point>): void { use(s.put(p)); }`,
+    );
     assert.ok(flow.origins("outside").includes("run.p"));
     assert.ok(flow.origins("use.p").includes("outside"));
 });
 
 test("a call through a local or supplied interface has both sources", () => {
-    const flow = flowOf(point + sink + `
+    const flow = flowOf(
+        point +
+            sink +
+            `
 function use(p: mut<Point>): void { p.y = 2; }
 function send(s: Sink, p: mut<Point>): void { use(s.put(p)); }
-export function run(s: Sink, p: mut<Point>): void { send(s, p); send(new Left(), p); }`);
+export function run(s: Sink, p: mut<Point>): void { send(s, p); send(new Left(), p); }`,
+    );
     assert.ok(flow.origins("outside").includes("send.p"));
     assert.ok(flow.origins("use.p").includes("outside"));
     assert.ok(flow.origins("use.p").includes("Left.put"));
 });
 
 test("a function in an incoming or outgoing value has the outside loan convention", () => {
-    const take = flowOf(point + `
-export function run(f: (p: mut<Point>) => mut<Point>): void {}`);
-    const give = flowOf(point + `
+    const take = flowOf(
+        point +
+            `
+export function run(f: (p: mut<Point>) => mut<Point>): void {}`,
+    );
+    const give = flowOf(
+        point +
+            `
 function named(p: mut<Point>): mut<Point> { return p; }
-export function run(): (p: mut<Point>) => mut<Point> { return named; }`);
-    const nested = flowOf(point + `
-export function run(call: (f: (p: mut<Point>) => mut<Point>) => void): void {}`);
+export function run(): (p: mut<Point>) => mut<Point> { return named; }`,
+    );
+    const nested = flowOf(
+        point +
+            `
+export function run(call: (f: (p: mut<Point>) => mut<Point>) => void): void {}`,
+    );
     for (const flow of [take, give, nested]) {
         for (const side of ["input", "result"]) {
             const node = side + " (mut<Point>) => mut<Point>";

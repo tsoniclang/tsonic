@@ -12,7 +12,9 @@ export function placesOf(count: uint32, contents: TypeContents): Graph {
         const type = new Id<TypeRow>(position);
         for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
             const edge = contents.edge(cursor);
-            if (edge.inline) {graph.connect(edge.type.position, position);}
+            if (edge.inline) {
+                graph.connect(edge.type.position, position);
+            }
         }
     }
     return move(graph);
@@ -22,8 +24,12 @@ export function placesOf(count: uint32, contents: TypeContents): Graph {
 export class Boxes {
     private readonly circles: Circles;
 
-    constructor(places: Graph) { this.circles = new Circles(places); }
+    constructor(places: Graph) {
+        this.circles = new Circles(places);
+    }
 
     // Whether an arm of this type is in a block of its own.
-    has(arm: TypeId): boolean { return this.circles.of(arm.position) !== null; }
+    has(arm: TypeId): boolean {
+        return this.circles.of(arm.position) !== null;
+    }
 }

@@ -4,10 +4,15 @@ import { power } from "./bits";
 import { encode } from "./encode";
 
 function begin(out: mut<Writer>, width: uint32): void {
-    if (width === 16) {out.put(0, 1);}
-    else if (width === 17) {out.put(1, 7);}
-    else if (width < 16) {out.put(1 + ((width - 8) << 4), 7);}
-    else {out.put(1 + ((width - 17) << 1), 4);}
+    if (width === 16) {
+        out.put(0, 1);
+    } else if (width === 17) {
+        out.put(1, 7);
+    } else if (width < 16) {
+        out.put(1 + ((width - 8) << 4), 7);
+    } else {
+        out.put(1 + ((width - 17) << 1), 4);
+    }
 }
 
 export class BrotliWriter {
@@ -47,7 +52,9 @@ export class BrotliWriter {
             this.out.put(count - 1, 16);
             this.out.put(1, 1);
             this.out.align();
-            for (const byte of this.raw) {this.out.put(uint32(byte), 8);}
+            for (const byte of this.raw) {
+                this.out.put(uint32(byte), 8);
+            }
         }
         this.raw.clear();
     }
@@ -60,14 +67,18 @@ export class BrotliWriter {
                 input.drain(this.ended);
                 break;
             }
-            while (this.raw.len() < this.size && input.left() > 0) {this.raw.push(input.byte());}
+            while (this.raw.len() < this.size && input.left() > 0) {
+                this.raw.push(input.byte());
+            }
             const complete = input.left() === 0;
             const final = complete && input.final();
             if (this.raw.len() < this.size && !final && flush === 0) {
                 input.drain(false);
                 break;
             }
-            if (this.raw.len() > 0) {this.block();}
+            if (this.raw.len() > 0) {
+                this.block();
+            }
             if (final) {
                 this.out.put(3, 2);
                 this.out.align();

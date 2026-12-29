@@ -1,5 +1,13 @@
 import { type NodeList, type NodeId, type Node } from "../../syntax/nodes/node.js";
-import { is, type borrow, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import {
+    is,
+    type borrow,
+    Error,
+    invalidRange,
+    type ImplicitlyCopyable,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { type Syntax } from "../../syntax/tree/tree.js";
 import { sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
 import { TypeSequence, TypeApplication, GroupedType, FunctionType } from "../../syntax/nodes/type-syntax.js";
@@ -25,10 +33,18 @@ import { Annotations } from "../inputs/type-syntax.js";
 export class AnnotationRole implements ImplicitlyCopyable {
     readonly label: AnnotationUse;
 
-    constructor(label: AnnotationUse) { this.label = label; }
-    same(other: AnnotationRole): boolean { return this.label === other.label; }
-    local(): boolean { return this.same(localRole); }
-    pattern(): boolean { return this.same(patternRole); }
+    constructor(label: AnnotationUse) {
+        this.label = label;
+    }
+    same(other: AnnotationRole): boolean {
+        return this.label === other.label;
+    }
+    local(): boolean {
+        return this.same(localRole);
+    }
+    pattern(): boolean {
+        return this.same(patternRole);
+    }
 }
 
 export const localRole = new AnnotationRole("Local");
@@ -42,7 +58,13 @@ export class WrittenRange implements ImplicitlyCopyable {
     readonly direct: NodeId | null;
     readonly role: AnnotationRole | null;
 
-    static argument(syntax: Syntax, node: NodeId, self: TypeId | null, pattern: boolean, constructing: boolean): WrittenRange {
+    static argument(
+        syntax: Syntax,
+        node: NodeId,
+        self: TypeId | null,
+        pattern: boolean,
+        constructing: boolean,
+    ): WrittenRange {
         let direct = node;
         let data = syntax.production(direct);
         while (is<GroupedType>(data)) {
@@ -50,8 +72,13 @@ export class WrittenRange implements ImplicitlyCopyable {
             data = syntax.production(direct);
         }
         const available = !constructing && !pattern && (node.same(direct) || !isStaticLiteral(syntax, direct));
-        return new WrittenRange(node.position, syntax.subtreeEnd(node), self, available ? direct : null,
-            pattern ? patternRole : argumentRole);
+        return new WrittenRange(
+            node.position,
+            syntax.subtreeEnd(node),
+            self,
+            available ? direct : null,
+            pattern ? patternRole : argumentRole,
+        );
     }
 
     constructor(start: uint32, end: uint32, self: TypeId | null, direct: NodeId | null, role: AnnotationRole | null) {
@@ -98,9 +125,13 @@ export class Requests {
     }
 
     delay(this: mut<Requests>, written: WrittenRange, first: uint32, count: uint32): void {
-        if (written.role === null) {throw new Error("Missing delayed annotation role");}
+        if (written.role === null) {
+            throw new Error("Missing delayed annotation role");
+        }
         const position = rowCount(this.delayed);
-        if (this.byRoot.insert(written.root.position, 0, position) !== null) {throw new Error("Duplicate delayed annotation");}
+        if (this.byRoot.insert(written.root.position, 0, position) !== null) {
+            throw new Error("Duplicate delayed annotation");
+        }
         appendRow(this.delayed, new BodyAnnotation(position, written, first, count));
     }
 
@@ -110,14 +141,20 @@ export class Requests {
     }
 
     input(range: BodyAnnotation, slot: uint32): NodeId {
-        if (slot >= range.count) {invalidRange("Invalid annotation input");}
+        if (slot >= range.count) {
+            invalidRange("Invalid annotation input");
+        }
         return this.inputs.at(range.first + slot);
     }
 
-    mark(): uint32 { return this.active.count(); }
+    mark(): uint32 {
+        return this.active.count();
+    }
 
     rewind(this: mut<Requests>, mark: uint32, annotations: mut<Annotations>, types: mut<Types>): void {
-        if (mark > this.active.count()) {throw new Error("Missing annotation mark");}
+        if (mark > this.active.count()) {
+            throw new Error("Missing annotation mark");
+        }
         while (this.active.count() > mark) {
             const range = rowAt(this.delayed, this.active.pop()).written;
             annotations.forget(range.root.position, range.end);
@@ -125,7 +162,9 @@ export class Requests {
         }
     }
 
-    open(this: mut<Requests>, range: BodyAnnotation): void { this.active.append(range.position); }
+    open(this: mut<Requests>, range: BodyAnnotation): void {
+        this.active.append(range.position);
+    }
 }
 
 export class Preparation {
@@ -139,23 +178,40 @@ export class Preparation {
         this.kinds = kinds;
     }
 
-    prepare(this: mut<Preparation>, written: WrittenRange, types: Types, inputs: mut<NodeList>, reports: mut<Reports>): boolean {
+    prepare(
+        this: mut<Preparation>,
+        written: WrittenRange,
+        types: Types,
+        inputs: mut<NodeList>,
+        reports: mut<Reports>,
+    ): boolean {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const start = written.root.position;
         const end = written.end;
         const role = written.role;
-        if (role !== null && role.local()) {this.annotations.loans.authorize(bindings, written.root, false);}
+        if (role !== null && role.local()) {
+            this.annotations.loans.authorize(bindings, written.root, false);
+        }
         const pattern = written.pattern(syntax);
         for (let index = start; index < end; index += 1) {
-            if (pattern !== null && pattern.position === index) {index = syntax.subtreeEnd(pattern);}
+            if (pattern !== null && pattern.position === index) {
+                index = syntax.subtreeEnd(pattern);
+            }
             const input = new Id<Node>(index);
-            if (bindings.originTerm(input)) {continue;}
+            if (bindings.originTerm(input)) {
+                continue;
+            }
             const form = syntax.production(input);
             if (role !== null && bindings.computedExtent(input)) {
                 inputs.append(input);
                 index = syntax.subtreeEnd(input) - 1;
-            } else if (role !== null && (is<Identifier>(form) && form.role.same(typeNameRole)) && bindings.staticInput(input) !== null) {
+            } else if (
+                role !== null &&
+                is<Identifier>(form) &&
+                form.role.same(typeNameRole) &&
+                bindings.staticInput(input) !== null
+            ) {
                 inputs.append(input);
             } else if (is<Parameter>(form)) {
                 this.annotations.authorize(bindings, input);
@@ -165,13 +221,18 @@ export class Preparation {
                 this.annotations.loans.authorize(bindings, form.result.of(input), true);
             } else if (is<TypeApplication>(form)) {
                 const family = bindings.sourceType(form.head.of(input));
-                if (is<DeclaredType>(family)
-                    && !this.kinds.expect(syntax, types, input, family.owner, reports)) {return false;}
+                if (is<DeclaredType>(family) && !this.kinds.expect(syntax, types, input, family.owner, reports)) {
+                    return false;
+                }
                 const constructor = is<TypeBinder>(family) ? this.annotations.get(family.declaration.site) : null;
-                if (!is<TypeBinder>(family) || constructor === null) {continue;}
+                if (!is<TypeBinder>(family) || constructor === null) {
+                    continue;
+                }
                 const parameter = new Variable(family.declaration.owner, family.position, false);
                 const use = new ConstructorUse(input, family.declaration.site, parameter);
-                if (!this.kinds.apply(syntax, types, use, constructor, reports)) {return false;}
+                if (!this.kinds.apply(syntax, types, use, constructor, reports)) {
+                    return false;
+                }
             }
         }
         return true;

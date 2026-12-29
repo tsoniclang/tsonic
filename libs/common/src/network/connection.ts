@@ -7,7 +7,17 @@ import { drop } from "lang:classes";
 
 import { Address, lookup } from "./address";
 import {
-    Port, connectTo, openSocket, socketIdle, closeSocket, retireSocket, bindSocket, endWriting, discard, readFrom, writeTo
+    Port,
+    connectTo,
+    openSocket,
+    socketIdle,
+    closeSocket,
+    retireSocket,
+    bindSocket,
+    endWriting,
+    discard,
+    readFrom,
+    writeTo,
 } from "./socket";
 import { uncaught } from "../tasks";
 import { Waiters } from "../streams/wait";
@@ -50,13 +60,17 @@ class Channel {
     }
 
     check(): void {
-        if (this.closed.value.load()) {throw new Error("ABORT_ERR: Connection aborted");}
+        if (this.closed.value.load()) {
+            throw new Error("ABORT_ERR: Connection aborted");
+        }
     }
 
     start(): void {
         let guard = this.state.lock();
         this.check();
-        if (guard.value.opening) {throw new Error("ERR_SOCKET_ALREADY_BOUND: Connection already started");}
+        if (guard.value.opening) {
+            throw new Error("ERR_SOCKET_ALREADY_BOUND: Connection already started");
+        }
         guard.value.opening = true;
     }
 
@@ -86,19 +100,27 @@ class Channel {
         let guard = this.state.lock();
         this.check();
         const socket = guard.value.socket;
-        if (!guard.value.ready || socket === null) {throw new Error("ENOTCONN: Connection is not ready");}
+        if (!guard.value.ready || socket === null) {
+            throw new Error("ENOTCONN: Connection is not ready");
+        }
         return socket;
     }
 
     idle(): boolean {
-        if (this.closed.value.load() || this.retired.value.load() || !this.connected()) {return false;}
-        if (!this.reader.idle() || !this.writer.idle()) {return false;}
+        if (this.closed.value.load() || this.retired.value.load() || !this.connected()) {
+            return false;
+        }
+        if (!this.reader.idle() || !this.writer.idle()) {
+            return false;
+        }
         return socketIdle(this.transport());
     }
 
     forget(socket: Port): boolean {
         let guard = this.state.lock();
-        if (!socket.matches(guard.value.socket)) {return false;}
+        if (!socket.matches(guard.value.socket)) {
+            return false;
+        }
         guard.value.socket = null;
         return true;
     }
@@ -107,13 +129,16 @@ class Channel {
         let socket: Port | null = null;
         {
             let guard = this.state.lock();
-            if (this.closed.value.load()) {return null;}
+            if (this.closed.value.load()) {
+                return null;
+            }
             this.closed.value.store(true);
             guard.value.ready = false;
             socket = replace(guard.value.socket, null);
         }
-        try { this.changed.wake(); }
-        catch (error) {
+        try {
+            this.changed.wake();
+        } catch (error) {
             retireSocket(socket);
             throw move(error);
         }
@@ -122,18 +147,26 @@ class Channel {
 
     abort(): void {
         const socket = this.release();
-        if (socket !== null) {closeSocket(socket);}
+        if (socket !== null) {
+            closeSocket(socket);
+        }
     }
 
     @drop
     dispose(this: mut<Channel>): void {
-        try { this.abort(); }
-        catch (error) { uncaught(move(error)); }
+        try {
+            this.abort();
+        } catch (error) {
+            uncaught(move(error));
+        }
     }
 }
 
 async function attempt(
-    channel: owned<Rc<Channel>>, address: Address, limit: uint32 | null, local: Address | null
+    channel: owned<Rc<Channel>>,
+    address: Address,
+    limit: uint32 | null,
+    local: Address | null,
 ): Task<Port | null> {
     const socket = openSocket(address.family, false);
     let connected = false;
@@ -141,25 +174,38 @@ async function attempt(
     try {
         channel.value.attach(socket);
         attached = true;
-        if (local !== null) {bindSocket(socket, local);}
+        if (local !== null) {
+            bindSocket(socket, local);
+        }
         const pending = connectTo(socket, address);
-        if (limit === null) {await move(pending);}
-        else if (!await within(move(pending), limit)) {return null;}
+        if (limit === null) {
+            await move(pending);
+        } else if (!(await within(move(pending), limit))) {
+            return null;
+        }
         connected = true;
         return socket;
     } finally {
-        if (!connected && (!attached || channel.value.forget(socket))) {closeSocket(socket);}
+        if (!connected && (!attached || channel.value.forget(socket))) {
+            closeSocket(socket);
+        }
     }
 }
 
 async function open(
-    channel: owned<Rc<Channel>>, found: owned<Task<Address[]>>,
-    limit: uint32, local: Address | null
+    channel: owned<Rc<Channel>>,
+    found: owned<Task<Address[]>>,
+    limit: uint32,
+    local: Address | null,
 ): Task<void> {
     channel.value.start();
     let ready = false;
     try {
-        const addresses = await interruptible<Address[]>(move(found), channel.value.changed.clone(), channel.value.closed.clone());
+        const addresses = await interruptible<Address[]>(
+            move(found),
+            channel.value.changed.clone(),
+            channel.value.closed.clone(),
+        );
         let index: uint32 = 0;
         while (index < addresses.len()) {
             channel.value.check();
@@ -170,17 +216,23 @@ async function open(
             try {
                 socket = await attempt(channel.clone(), address, last ? null : limit, local);
             } catch (error) {
-                if (last) {throw move(error);}
+                if (last) {
+                    throw move(error);
+                }
                 continue;
             }
-            if (socket === null) {continue;}
+            if (socket === null) {
+                continue;
+            }
             channel.value.ready();
             ready = true;
             return;
         }
         throw new Error("ENOTFOUND: No address for this host");
     } finally {
-        if (!ready) {channel.value.abort();}
+        if (!ready) {
+            channel.value.abort();
+        }
     }
 }
 
@@ -192,7 +244,9 @@ async function accept(channel: owned<Rc<Channel>>, socket: Port): Task<void> {
         channel.value.ready();
         ready = true;
     } finally {
-        if (!ready) {channel.value.abort();}
+        if (!ready) {
+            channel.value.abort();
+        }
     }
 }
 
@@ -200,10 +254,14 @@ async function read(channel: owned<Rc<Channel>>, count: uint32): Task<uint8[] | 
     const ticket = channel.value.reader.join();
     try {
         const wait = channel.value.reader.wait(ticket);
-        if (wait !== null) {await move(wait);}
+        if (wait !== null) {
+            await move(wait);
+        }
         const socket = channel.value.transport();
         const data = await readFrom(socket, count);
-        if (data !== null) {channel.value.received(data.len());}
+        if (data !== null) {
+            channel.value.received(data.len());
+        }
         return move(data);
     } finally {
         channel.value.reader.leave(ticket);
@@ -220,17 +278,24 @@ async function write(channel: owned<Rc<Channel>>, bytes: owned<uint8[]>, keepInp
     let done = false;
     try {
         const wait = channel.value.writer.wait(ticket);
-        if (wait !== null) {await move(wait);}
+        if (wait !== null) {
+            await move(wait);
+        }
         const socket = channel.value.transport();
-        if (channel.value.retired.value.load()) {throw new Error("EPIPE: Output is closed");}
+        if (channel.value.retired.value.load()) {
+            throw new Error("EPIPE: Output is closed");
+        }
         started = true;
         await writeTo(socket, move(bytes));
         done = true;
     } finally {
         channel.value.writer.leave(ticket);
         if (started && !done) {
-            if (keepInput) {channel.value.retired.value.store(true);}
-            else {channel.value.abort();}
+            if (keepInput) {
+                channel.value.retired.value.store(true);
+            } else {
+                channel.value.abort();
+            }
         }
     }
 }
@@ -245,22 +310,32 @@ async function end(channel: owned<Rc<Channel>>): Task<void> {
     let done = false;
     try {
         const wait = channel.value.writer.wait(ticket);
-        if (wait !== null) {await move(wait);}
-        if (!channel.value.retired.value.load()) {shutdown(channel);}
+        if (wait !== null) {
+            await move(wait);
+        }
+        if (!channel.value.retired.value.load()) {
+            shutdown(channel);
+        }
         done = true;
     } finally {
         channel.value.writer.leave(ticket);
-        if (!done) {channel.value.abort();}
+        if (!done) {
+            channel.value.abort();
+        }
     }
 }
 
 async function drain(channel: owned<Rc<Channel>>): Task<void> {
     const socket = channel.value.transport();
-    if (!channel.value.retired.value.load()) {shutdown(channel);}
+    if (!channel.value.retired.value.load()) {
+        shutdown(channel);
+    }
     const ticket = channel.value.reader.join();
     try {
         const wait = channel.value.reader.wait(ticket);
-        if (wait !== null) {await move(wait);}
+        if (wait !== null) {
+            await move(wait);
+        }
         await discard(socket);
     } finally {
         channel.value.reader.leave(ticket);
@@ -268,13 +343,21 @@ async function drain(channel: owned<Rc<Channel>>): Task<void> {
 }
 
 async function close(channel: owned<Rc<Channel>>): Task<void> {
-    if (channel.value.closed.value.load()) {return;}
+    if (channel.value.closed.value.load()) {
+        return;
+    }
     const ticket = channel.value.writer.join();
     try {
         const wait = channel.value.writer.wait(ticket);
-        if (wait !== null) {await move(wait);}
-        if (channel.value.closed.value.load()) {return;}
-        if (channel.value.connected()) {await within(drain(channel.clone()), closeLimit);}
+        if (wait !== null) {
+            await move(wait);
+        }
+        if (channel.value.closed.value.load()) {
+            return;
+        }
+        if (channel.value.connected()) {
+            await within(drain(channel.clone()), closeLimit);
+        }
     } finally {
         channel.value.writer.leave(ticket);
         channel.value.abort();
@@ -284,7 +367,9 @@ async function close(channel: owned<Rc<Channel>>): Task<void> {
 export class Connection implements Clone {
     private readonly channel: Rc<Channel>;
 
-    constructor() { this.channel = new Rc<Channel>(new Channel()); }
+    constructor() {
+        this.channel = new Rc<Channel>(new Channel());
+    }
 
     connect(host: string, port: uint16): Task<void> {
         return this.connect(lookup(host, port, 0, false, 0), defaultAttemptLimit);
@@ -294,9 +379,7 @@ export class Connection implements Clone {
         return this.connect(move(found), limit, null);
     }
 
-    connect(
-        found: owned<Task<Address[]>>, limit: uint32, local: Address | null
-    ): Task<void> {
+    connect(found: owned<Task<Address[]>>, limit: uint32, local: Address | null): Task<void> {
         return open(this.channel.clone(), move(found), limit, local);
     }
 
@@ -314,7 +397,9 @@ export class Connection implements Clone {
         return guard.value.written;
     }
 
-    idle(): boolean { return this.channel.value.idle(); }
+    idle(): boolean {
+        return this.channel.value.idle();
+    }
 
     detach(): Port | null {
         if (!this.idle()) {
@@ -332,14 +417,32 @@ export class Connection implements Clone {
         return move(result);
     }
 
-    socket(): Port { return this.channel.value.transport(); }
+    socket(): Port {
+        return this.channel.value.transport();
+    }
 
-    read(count: uint32): Task<uint8[] | null> { return read(this.channel.clone(), count); }
-    write(data: owned<uint8[]>): Task<void> { return write(this.channel.clone(), move(data), false); }
-    upload(data: owned<uint8[]>): Task<void> { return write(this.channel.clone(), move(data), true); }
-    retire(): void { this.channel.value.retired.value.store(true); }
-    end(): Task<void> { return end(this.channel.clone()); }
-    close(): Task<void> { return close(this.channel.clone()); }
-    abort(): void { this.channel.value.abort(); }
-    closed(): boolean { return this.channel.value.closed.value.load(); }
+    read(count: uint32): Task<uint8[] | null> {
+        return read(this.channel.clone(), count);
+    }
+    write(data: owned<uint8[]>): Task<void> {
+        return write(this.channel.clone(), move(data), false);
+    }
+    upload(data: owned<uint8[]>): Task<void> {
+        return write(this.channel.clone(), move(data), true);
+    }
+    retire(): void {
+        this.channel.value.retired.value.store(true);
+    }
+    end(): Task<void> {
+        return end(this.channel.clone());
+    }
+    close(): Task<void> {
+        return close(this.channel.clone());
+    }
+    abort(): void {
+        this.channel.value.abort();
+    }
+    closed(): boolean {
+        return this.channel.value.closed.value.load();
+    }
 }

@@ -28,7 +28,8 @@ import { Apply } from "../calls/application.js";
 import { domainFloat64, type NumericDomain } from "../../names/declarations/standard.js";
 import { elementNode, sourceElement, spreadAt, spreadIn, SpreadList, spreads } from "../collections/spread.js";
 
-const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
+const emptyList =
+    "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
 
 // The element that has been evaluated before the others.
 class Known implements ImplicitlyCopyable {
@@ -58,8 +59,12 @@ function projected(context: Context, base: NodeId): boolean {
     let node = base;
     while (true) {
         const data = syntax.production(node);
-        if (!is<Member>(data)) {return is<Index>(data);}
-        if (spelling(syntax, data.name.of(node)) === "value") {return true;}
+        if (!is<Member>(data)) {
+            return is<Index>(data);
+        }
+        if (spelling(syntax, data.name.of(node)) === "value") {
+            return true;
+        }
         node = ungroup(syntax, data.receiver.of(node));
     }
 }
@@ -76,21 +81,34 @@ function changes(context: Context, header: CallableHeader, extension: boolean): 
 // Null only for a family that needs the actual arguments to settle the mode.
 function mode(context: Context, rows: TypedRows, call: Invocation, target: Selection | null): boolean | null {
     const extension = call.base !== null;
-    if (is<ResourceUse>(target)) {return target.changesReceiver();}
-    if (is<DeclaredCall>(target)) {return changes(context, target.target.header, extension);}
-    if (is<PartialCall>(target)) {return changes(context, target.pattern.header, extension);}
+    if (is<ResourceUse>(target)) {
+        return target.changesReceiver();
+    }
+    if (is<DeclaredCall>(target)) {
+        return changes(context, target.target.header, extension);
+    }
+    if (is<PartialCall>(target)) {
+        return changes(context, target.pattern.header, extension);
+    }
     if (is<OpenCall>(target)) {
         const header = context.headers.at(target.declaration);
         return is<CallableHeader>(header) && changes(context, header, extension);
     }
-    if (!is<Overloads>(target)) {return false;}
+    if (!is<Overloads>(target)) {
+        return false;
+    }
     let reads = false;
     let writes = false;
     for (let i: uint32 = 0; i < target.count(); i += 1) {
         const header = context.headers.at(target.choice(context.bindings, rows, i).declaration);
-        if (is<CallableHeader>(header) && changes(context, header, extension)) {writes = true;}
-        else {reads = true;}
-        if (reads && writes) {return null;}
+        if (is<CallableHeader>(header) && changes(context, header, extension)) {
+            writes = true;
+        } else {
+            reads = true;
+        }
+        if (reads && writes) {
+            return null;
+        }
     }
     return writes;
 }
@@ -114,9 +132,15 @@ export class Stack {
         this.base = null;
     }
 
-    push(this: mut<Stack>, task: Task): void { appendRow(this.pending, task); }
-    empty(): boolean { return rowCount(this.pending) === 0; }
-    next(this: mut<Stack>): Task { return popRow(this.pending); }
+    push(this: mut<Stack>, task: Task): void {
+        appendRow(this.pending, task);
+    }
+    empty(): boolean {
+        return rowCount(this.pending) === 0;
+    }
+    next(this: mut<Stack>): Task {
+        return popRow(this.pending);
+    }
 
     probe(this: mut<Stack>, context: mut<Context>, rows: TypedRows, reports: mut<Reports>): void {
         appendRow(this.probes, new Preview(context, rows, this.failing, reports));
@@ -129,24 +153,42 @@ export class Stack {
     }
 
     stop(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
-        while (rowCount(this.probes) !== 0) {this.discard(context, rows, reports);}
+        while (rowCount(this.probes) !== 0) {
+            this.discard(context, rows, reports);
+        }
     }
 
-    method(this: mut<Stack>, context: mut<Context>, rows: TypedRows, method: Method, receiver: NodeId,
-        reports: mut<Reports>): void {
+    method(
+        this: mut<Stack>,
+        context: mut<Context>,
+        rows: TypedRows,
+        method: Method,
+        receiver: NodeId,
+        reports: mut<Reports>,
+    ): void {
         const root = ungroup(context.bindings.syntax(), receiver);
         this.base = root;
         const preview = projected(context, root);
-        if (preview) {this.probe(context, rows, reports);}
+        if (preview) {
+            this.probe(context, rows, reports);
+        }
         this.push(preview ? new Method(method.invocation, method.callee, method.name, receiver) : method);
         this.push(new Request(receiver, null, false));
     }
 
     // Select by the type of the read form. Only the selected place enters the body.
-    replay(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, method: Method,
-        apply: Apply | null, reports: mut<Reports>): boolean {
+    replay(
+        this: mut<Stack>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        method: Method,
+        apply: Apply | null,
+        reports: mut<Reports>,
+    ): boolean {
         const receiver = method.preview;
-        if (receiver === null) {return false;}
+        if (receiver === null) {
+            return false;
+        }
         const writing = apply === null ? false : mode(context, rows, apply.invocation, apply.target);
         this.discard(context, rows, reports);
         const actual = new Method(method.invocation, method.callee, method.name, null);
@@ -161,7 +203,13 @@ export class Stack {
         return true;
     }
 
-    chosen(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, task: ReceiverChoice, reports: mut<Reports>): void {
+    chosen(
+        this: mut<Stack>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: ReceiverChoice,
+        reports: mut<Reports>,
+    ): void {
         const result = rows.expressions.at(this.results.pop()).meaning;
         const exclusive = is<DirectCall>(result) && changes(context, result.target.header, task.extension);
         this.discard(context, rows, reports);
@@ -174,14 +222,21 @@ export class Stack {
     last(this: mut<Stack>, count: uint32): IdList<TypedExpression> {
         const rest = this.results.count() - count;
         let taken = new IdList<TypedExpression>();
-        for (let position: uint32 = 0; position < count; position += 1) {taken.append(this.results.at(rest + position));}
+        for (let position: uint32 = 0; position < count; position += 1) {
+            taken.append(this.results.at(rest + position));
+        }
         this.results.truncate(rest);
         return move(taken);
     }
 
     // `[a, b]`. Without a type from its place, the first element that is no bare number gives the type of all.
-    literal(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed,
-        reports: mut<Reports>): void {
+    literal(
+        this: mut<Stack>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        listed: Listed,
+        reports: mut<Reports>,
+    ): void {
         const syntax = context.bindings.syntax();
         const request = listed.request;
         const data = listed.data;
@@ -191,8 +246,11 @@ export class Stack {
         const several = spreads(syntax, node, data);
         if (array !== null) {
             const list = several ? spreadIn(context, node, array, reports) : null;
-            if (several) {this.elements(context, rows, listed, list, null);}
-            else {this.elements(context, rows, listed, placed(context, node, array, count, reports), null);}
+            if (several) {
+                this.elements(context, rows, listed, list, null);
+            } else {
+                this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
+            }
             return;
         }
         const lent = lentElement(context.headers.types(), request.expected);
@@ -204,13 +262,17 @@ export class Stack {
         for (let i: uint32 = 0; i < count; i += 1) {
             const element = syntax.child(node, data.elements.first + i);
             const number = spreadAt(syntax, element) ? null : this.peers.inspect(syntax, element, reports);
-            if (reports.stopped()) {return;}
+            if (reports.stopped()) {
+                return;
+            }
             if (number === null) {
                 this.push(new FirstElement(listed, i));
                 this.push(request.child(elementNode(syntax, element), null));
                 return;
             }
-            if (domain === null || number.same(domainFloat64)) {domain = number;}
+            if (domain === null || number.same(domainFloat64)) {
+                domain = number;
+            }
         }
         if (domain === null) {
             reports.report(Finding.hinted(issueCALL06, syntax.span(node), null, emptyList));
@@ -222,35 +284,61 @@ export class Stack {
         this.elements(context, rows, listed, target, null);
     }
 
-    alike(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, first: FirstElement, reports: mut<Reports>): void {
+    alike(
+        this: mut<Stack>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        first: FirstElement,
+        reports: mut<Reports>,
+    ): void {
         const id = this.results.pop();
         const value: TypedExpression = rows.expressions.at(id);
         const nothing = context.headers.types().kind(value.type).same(kindVoid);
-        if (nothing) {reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));}
+        if (nothing) {
+            reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
+        }
         const node = first.array.request.node;
         const data = first.array.data;
         const syntax = context.bindings.syntax();
         const source = spreadAt(syntax, syntax.child(node, data.elements.first + first.position));
-        const element = nothing || is<Faulty>(value.meaning) ? null : source ? sourceElement(context, value, reports) : value.type;
+        const element =
+            nothing || is<Faulty>(value.meaning) ? null : source ? sourceElement(context, value, reports) : value.type;
         const known = new Known(id, first.position);
-        if (element === null) {this.elements(context, rows, first.array, null, known);}
-        else {this.formed(context, rows, first.array, element, known);}
+        if (element === null) {
+            this.elements(context, rows, first.array, null, known);
+        } else {
+            this.formed(context, rows, first.array, element, known);
+        }
     }
 
     // The elements have this type, and the place asks for nothing more.
-    private formed(this: mut<Stack>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed, element: TypeId, known: Known | null): void {
+    private formed(
+        this: mut<Stack>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        listed: Listed,
+        element: TypeId,
+        known: Known | null,
+    ): void {
         const data = listed.data;
         const several = spreads(context.bindings.syntax(), listed.request.node, data);
         const list = several ? SpreadList.of(context, element) : null;
-        if (list !== null) {this.elements(context, rows, listed, list, known);}
-        else {
+        if (list !== null) {
+            this.elements(context, rows, listed, list, known);
+        } else {
             const target = measured(context, element, data.elements.count);
             this.elements(context, rows, listed, target, known);
         }
     }
 
-    private elements(this: mut<Stack>, context: Context, rows: mut<TypedRows>, listed: Listed,
-        target: Collection | SpreadList | null, known: Known | null): void {
+    private elements(
+        this: mut<Stack>,
+        context: Context,
+        rows: mut<TypedRows>,
+        listed: Listed,
+        target: Collection | SpreadList | null,
+        known: Known | null,
+    ): void {
         const request = listed.request;
         const data = listed.data;
         const node = request.node;
@@ -263,8 +351,9 @@ export class Stack {
         const lent = is<SpreadList>(target) ? target.lent : null;
         const inside = is<SpreadList>(target) ? target.input.type : target.input.type;
         for (let i = data.elements.count; i > 0; i -= 1) {
-            if (known !== null && known.position === i - 1) {this.push(new Ready(known.id));}
-            else {
+            if (known !== null && known.position === i - 1) {
+                this.push(new Ready(known.id));
+            } else {
                 const syntax = context.bindings.syntax();
                 const written = syntax.child(node, data.elements.first + i - 1);
                 const type = lent !== null && spreadAt(syntax, written) ? lent : inside;

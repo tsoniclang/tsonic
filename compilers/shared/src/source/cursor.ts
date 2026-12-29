@@ -32,7 +32,9 @@ export class SourceCursor {
         this.lines = new Lines();
     }
 
-    position(): uint32 { return this.units; }
+    position(): uint32 {
+        return this.units;
+    }
 
     mark(): CursorMark {
         return new CursorMark(this.units, this.bytes, this.lines.count());
@@ -46,7 +48,9 @@ export class SourceCursor {
 
     read(this: mut<SourceCursor>): uint32 | null {
         const scalar = this.source.scalarAt(this.units);
-        if (scalar === null) {return null;}
+        if (scalar === null) {
+            return null;
+        }
         this.units += unitWidth(scalar);
         this.bytes += width8(scalar);
         // Record CRLF once, after the LF.
@@ -57,9 +61,13 @@ export class SourceCursor {
     }
 
     lineAt(offset: uint32): LineLookup {
-        if (offset > this.units) {return new BeyondScan(this.units);}
+        if (offset > this.units) {
+            return new BeyondScan(this.units);
+        }
         return this.lines.at(offset);
     }
 
-    outsideLines(units: Units): Lines { return this.lines.outside(units); }
+    outsideLines(units: Units): Lines {
+        return this.lines.outside(units);
+    }
 }

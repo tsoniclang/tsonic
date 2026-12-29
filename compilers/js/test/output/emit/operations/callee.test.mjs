@@ -21,14 +21,40 @@ test("a computed function is evaluated before its inputs", async () => {
             return pick()(next());
         }`);
     const trace = [];
-    const seen = api.f(() => { trace.push("pick"); return n => { trace.push("call"); return n * 2; }; }, () => { trace.push("next"); return 4; });
+    const seen = api.f(
+        () => {
+            trace.push("pick");
+            return n => {
+                trace.push("call");
+                return n * 2;
+            };
+        },
+        () => {
+            trace.push("next");
+            return 4;
+        },
+    );
     assert.equal(seen, 8);
     assert.deepEqual(trace, ["pick", "next", "call"]);
     // The selected function can own captures. Retain it through evaluation of the argument.
     assert.equal((text.match(/\bpick\(\)/g) ?? []).length, 1);
     const events = [];
-    const owned = Object.assign(n => n, { release() { events.push("end"); } });
-    assert.throws(() => api.f(() => owned, () => { events.push("next"); throw new Error("next"); }), /next/);
+    const owned = Object.assign(n => n, {
+        release() {
+            events.push("end");
+        },
+    });
+    assert.throws(
+        () =>
+            api.f(
+                () => owned,
+                () => {
+                    events.push("next");
+                    throw new Error("next");
+                },
+            ),
+        /next/,
+    );
     assert.deepEqual(events, ["next", "end"]);
 });
 
@@ -89,7 +115,8 @@ test("a captured object is moved out and replaced in each call", async () => {
             let swap = move((n: int32): Box => replace(it, new Box(n)));
             return [swap(2), swap(3), swap(4)];
         }`);
-    const first = { n: 1 }, seen = api.swaps(first);
+    const first = { n: 1 },
+        seen = api.swaps(first);
     assert.equal(seen[0], first);
     assert.deepEqual(seen, [{ n: 1 }, { n: 2 }, { n: 3 }]);
 });

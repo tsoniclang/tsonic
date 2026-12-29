@@ -11,16 +11,25 @@ const api = await import(pathToFileURL(join(writer, "dist/index.js")));
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const producer = json(new URL("../../../service/producer/package.json", import.meta.url));
 const { symbols } = configuration({
-    identity: producer.name, version: producer.version, prefix: "service", instance: "project",
-    systems: ["linux"], consumers: ["csharp", "mojo"], provider: "service:", consumerPackage: "@tsonic/service"
+    identity: producer.name,
+    version: producer.version,
+    prefix: "service",
+    instance: "project",
+    systems: ["linux"],
+    consumers: ["csharp", "mojo"],
+    provider: "service:",
+    consumerPackage: "@tsonic/service",
 });
 
 function compare() {
-    const remaining = new Map(Object.entries(bindings.threads).map(([key, thread]) =>
-        [symbols.entry(key.split(".")), thread]));
+    const remaining = new Map(
+        Object.entries(bindings.threads).map(([key, thread]) => [symbols.entry(key.split(".")), thread]),
+    );
     const restricted = new Set();
     for (const file of readdirSync(join(root, "wire"))) {
-        if (!file.endsWith(".ts")) {continue;}
+        if (!file.endsWith(".ts")) {
+            continue;
+        }
         const text = readFileSync(join(root, "wire", file), "utf8");
         const markers = [...text.matchAll(/^attr\(native\((\{.*\})\)(?:, \{|\);)$/gm)];
         assert.equal(markers.length, [...text.matchAll(/^export declare function /gm)].length, file);
@@ -34,20 +43,37 @@ function compare() {
             assert(remaining.has(symbol), symbol);
             assert.equal(rule.thread, remaining.get(symbol), symbol);
             remaining.delete(symbol);
-            if (rule.thread === "program") {restricted.add(symbol);}
+            if (rule.thread === "program") {
+                restricted.add(symbol);
+            }
         }
     }
     assert.deepEqual([...remaining], []);
-    for (const key of ["process.changeDirectory", "bridge.rights.channelPair", "bridge.rights.receiveHandles",
-        "worker_threads.native.channelPair", "worker_threads.native.receiveHandles", "worker_threads.native.sendHandles",
-        "bridge.rights.sendHandles", "bridge.transfer.adoptParent", "system.context.adoptParent",
-        "process.native.terminalState", "process.native.updateRawMode", "process.native.retireTerminal",
-        "process.fileMask", "process.signalSource", "bridge.signal.signalSource", "process.releaseSignal"]) {
+    for (const key of [
+        "process.changeDirectory",
+        "bridge.rights.channelPair",
+        "bridge.rights.receiveHandles",
+        "worker_threads.native.channelPair",
+        "worker_threads.native.receiveHandles",
+        "worker_threads.native.sendHandles",
+        "bridge.rights.sendHandles",
+        "bridge.transfer.adoptParent",
+        "system.context.adoptParent",
+        "process.native.terminalState",
+        "process.native.updateRawMode",
+        "process.native.retireTerminal",
+        "process.fileMask",
+        "process.signalSource",
+        "bridge.signal.signalSource",
+        "process.releaseSignal",
+    ]) {
         assert(restricted.has(symbols.entry(key.split("."))), key);
     }
     const options = Object.keys(bindings.threads).filter(key => key.startsWith("bridge.options."));
     assert.equal(options.length, 10);
-    for (const key of options) {assert(restricted.has(symbols.entry(key.split("."))), key);}
+    for (const key of options) {
+        assert(restricted.has(symbols.entry(key.split("."))), key);
+    }
 }
 
 function check(call, expected) {
@@ -56,11 +82,21 @@ function check(call, expected) {
     api.limitAnalysis(project, 2000, 4000000, 1000);
     api.limitEvaluation(project, 100000, 100, 500000);
     for (const module of readdirSync(root, { recursive: true })) {
-        if (!module.endsWith(".ts")) {continue;}
+        if (!module.endsWith(".ts")) {
+            continue;
+        }
         const text = readFileSync(join(root, module), "utf8");
         api.addModule(project, "service", module, Buffer.from(text));
-        if (["fs/watch.ts", "transfer.ts", "system/context.ts", "child_process/system.ts",
-            "process/native.ts", "worker_threads/native.ts"].includes(module)) {
+        if (
+            [
+                "fs/watch.ts",
+                "transfer.ts",
+                "system/context.ts",
+                "child_process/system.ts",
+                "process/native.ts",
+                "worker_threads/native.ts",
+            ].includes(module)
+        ) {
             api.addRoot(project, "service", module);
         }
     }
@@ -74,7 +110,11 @@ export function main(): void { dispatch(new Work()); }`;
     api.addRoot(project, "app", "main.ts");
     const result = api.checkSource(project);
     const detail = JSON.stringify(result.diagnostics[0] ?? result.issue ?? result.limit);
-    assert.deepEqual([...result.diagnostics].map(row => row.code), expected, detail);
+    assert.deepEqual(
+        [...result.diagnostics].map(row => row.code),
+        expected,
+        detail,
+    );
     assert.equal(result.program === null, expected.length !== 0, detail);
 }
 

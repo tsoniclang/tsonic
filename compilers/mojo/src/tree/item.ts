@@ -118,7 +118,13 @@ export class StructForm implements ImplicitlyCopyable {
     // The runtime trait of a frame or the native trait of a callback wrapper.
     readonly trait: Id<Binding> | ElementTrait | null;
 
-    constructor(reads: boolean, changes: boolean, copies: CopyForm, end: StructEnd | null, trait: Id<Binding> | ElementTrait | null) {
+    constructor(
+        reads: boolean,
+        changes: boolean,
+        copies: CopyForm,
+        end: StructEnd | null,
+        trait: Id<Binding> | ElementTrait | null,
+    ) {
         this.readOrigins = reads ? 1 : 0;
         this.changes = changes;
         this.copies = copies;
@@ -163,7 +169,13 @@ export class StructItem implements ImplicitlyCopyable {
     readonly methods: Run<Method>;
     readonly labels: StructLabels | null;
 
-    constructor(binding: Id<Binding>, form: StructForm, fields: Run<StructField>, methods: Run<Method>, labels: StructLabels | null) {
+    constructor(
+        binding: Id<Binding>,
+        form: StructForm,
+        fields: Run<StructField>,
+        methods: Run<Method>,
+        labels: StructLabels | null,
+    ) {
         this.labels = labels;
         this.binding = binding;
         this.form = form;

@@ -1,5 +1,6 @@
-
-function latest(source: Shared<Atomic<int32>>): int32 { return source.value.load(); }
+function latest(source: Shared<Atomic<int32>>): int32 {
+    return source.value.load();
+}
 
 function reader(source: owned<Shared<Atomic<int32>>>): () => int32 {
     return move(() => latest(source));

@@ -13,20 +13,28 @@ export class Mark implements ImplicitlyCopyable {
         this.column = column;
     }
 
-    same(other: Mark): boolean { return this.source === other.source && this.line === other.line && this.column === other.column; }
+    same(other: Mark): boolean {
+        return this.source === other.source && this.line === other.line && this.column === other.column;
+    }
 }
 
 // The number of the mark of each row of one table. Rows are only added, so a number counts for all rows up to the next change.
 export class RowMarks {
     private numbers: Uint32Vector;
 
-    constructor() { this.numbers = new Uint32Vector(0xffff_ffff); }
+    constructor() {
+        this.numbers = new Uint32Vector(0xffff_ffff);
+    }
 
     // The rows that were added since the last call have this number.
     fill(this: mut<RowMarks>, rows: uint32, number: uint32): void {
-        while (this.numbers.count() < rows) {this.numbers.append(number);}
+        while (this.numbers.count() < rows) {
+            this.numbers.append(number);
+        }
     }
 
     // `current` is the number for the rows that came after the last call.
-    at(row: uint32, current: uint32): uint32 { return row < this.numbers.count() ? this.numbers.at(row) : current; }
+    at(row: uint32, current: uint32): uint32 {
+        return row < this.numbers.count() ? this.numbers.at(row) : current;
+    }
 }

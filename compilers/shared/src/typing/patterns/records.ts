@@ -19,7 +19,9 @@ export class Gathering {
         this.values = createList<ExpressionId>();
     }
 
-    count(): uint32 { return this.fields.count(); }
+    count(): uint32 {
+        return this.fields.count();
+    }
 
     add(this: mut<Gathering>, rows: mut<TypedRows>, name: string, node: NodeId, local: LocalId): void {
         const type = rows.locals.at(local).type;
@@ -32,13 +34,20 @@ export class Gathering {
     record(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): ExpressionId | null {
         const site = context.bindings.syntax().span(node);
         const type = context.headers.editTypes().record(this.fields, reports, site);
-        if (type === null) {return null;}
+        if (type === null) {
+            return null;
+        }
         let parts = createList<RecordPart>();
         for (let position: uint32 = 0; position < rowCount(this.values); position += 1) {
             const slot = context.headers.types().fieldPosition(type, this.fields.names.at(position));
-            if (slot === null) {throw new Error("The record has no such field");}
+            if (slot === null) {
+                throw new Error("The record has no such field");
+            }
             const value: ExpressionId = rowAt(this.values, position);
-            appendRow(parts, new RecordPart(value, slot, this.fields.type(position), this.fields.names.access(position)));
+            appendRow(
+                parts,
+                new RecordPart(value, slot, this.fields.type(position), this.fields.names.access(position)),
+            );
         }
         const literal = rows.record(parts);
         return rows.expression(node, type, literal);

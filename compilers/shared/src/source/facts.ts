@@ -17,9 +17,15 @@ class Write implements ImplicitlyCopyable {
         this.replaces = replaces;
     }
 
-    called(name: string): boolean { return this.name === name; }
-    changes(): boolean { return this.modifies; }
-    whole(): boolean { return this.replaces; }
+    called(name: string): boolean {
+        return this.name === name;
+    }
+    changes(): boolean {
+        return this.modifies;
+    }
+    whole(): boolean {
+        return this.replaces;
+    }
 }
 
 export type { Write };
@@ -28,16 +34,26 @@ export const writesContents = new Write("contents", true, false);
 export const writesWhole = new Write("replace", true, true);
 
 function writeNamed(name: string): Write | null {
-    if (writesNothing.called(name)) {return writesNothing;}
-    if (writesContents.called(name)) {return writesContents;}
+    if (writesNothing.called(name)) {
+        return writesNothing;
+    }
+    if (writesContents.called(name)) {
+        return writesContents;
+    }
     return writesWhole.called(name) ? writesWhole : null;
 }
 
 export class Subject implements ImplicitlyCopyable {
     private readonly name: string;
-    constructor(name: string) { this.name = name; }
-    called(name: string): boolean { return this.name === name; }
-    same(other: Subject): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    called(name: string): boolean {
+        return this.name === name;
+    }
+    same(other: Subject): boolean {
+        return this.name === other.name;
+    }
 }
 
 export const subjectWhole = new Subject("whole");
@@ -50,10 +66,18 @@ export const subjectResult = new Subject("result");
 
 // Null for a subject about which nothing can be stated yet.
 export function subjectNamed(name: string): Subject | null {
-    if (subjectWhole.called(name)) {return subjectWhole;}
-    if (subjectReceiver.called(name)) {return subjectReceiver;}
-    if (subjectInput.called(name)) {return subjectInput;}
-    if (subjectType.called(name)) {return subjectType;}
+    if (subjectWhole.called(name)) {
+        return subjectWhole;
+    }
+    if (subjectReceiver.called(name)) {
+        return subjectReceiver;
+    }
+    if (subjectInput.called(name)) {
+        return subjectInput;
+    }
+    if (subjectType.called(name)) {
+        return subjectType;
+    }
     return subjectResult.called(name) ? subjectResult : null;
 }
 
@@ -69,23 +93,31 @@ export class Fails implements ImplicitlyCopyable {
 
 export class Ends implements ImplicitlyCopyable {
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+    constructor(possible: boolean) {
+        this.possible = possible;
+    }
 }
 
 export class Reenters implements ImplicitlyCopyable {
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+    constructor(possible: boolean) {
+        this.possible = possible;
+    }
 }
 
 export class Keeps implements ImplicitlyCopyable {
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+    constructor(possible: boolean) {
+        this.possible = possible;
+    }
 }
 
 // The loan of an input ends with the call, or is a part of the result.
 export class Escapes implements ImplicitlyCopyable {
     readonly result: boolean;
-    constructor(result: boolean) { this.result = result; }
+    constructor(result: boolean) {
+        this.result = result;
+    }
 }
 
 // What happens to an error of a function that is passed.
@@ -116,9 +148,15 @@ export class Writes implements ImplicitlyCopyable {
 // When and where a function that is passed is called. A place has one row for each time, or only the row `calledNever`.
 export class CallTime implements ImplicitlyCopyable {
     private readonly name: string;
-    constructor(name: string) { this.name = name; }
-    called(name: string): boolean { return this.name === name; }
-    same(other: CallTime): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    called(name: string): boolean {
+        return this.name === name;
+    }
+    same(other: CallTime): boolean {
+        return this.name === other.name;
+    }
 }
 
 export const calledNever = new CallTime("never");
@@ -129,23 +167,37 @@ export const calledForeign = new CallTime("foreign");
 export const calledOverlapping = new CallTime("overlapping");
 
 export function callTimeNamed(name: string): CallTime | null {
-    if (calledNever.called(name)) {return calledNever;}
-    if (calledDuring.called(name)) {return calledDuring;}
-    if (calledLater.called(name)) {return calledLater;}
-    if (calledRepeated.called(name)) {return calledRepeated;}
-    if (calledForeign.called(name)) {return calledForeign;}
+    if (calledNever.called(name)) {
+        return calledNever;
+    }
+    if (calledDuring.called(name)) {
+        return calledDuring;
+    }
+    if (calledLater.called(name)) {
+        return calledLater;
+    }
+    if (calledRepeated.called(name)) {
+        return calledRepeated;
+    }
+    if (calledForeign.called(name)) {
+        return calledForeign;
+    }
     return calledOverlapping.called(name) ? calledOverlapping : null;
 }
 
 export class Requires implements ImplicitlyCopyable {
     readonly evidence: None | Required | Stated;
 
-    constructor(evidence: None | Required | Stated) { this.evidence = evidence; }
+    constructor(evidence: None | Required | Stated) {
+        this.evidence = evidence;
+    }
 
     // A direct raw call has an unchecked premise even if the reader supplied no prose.
     premise(): Condition {
         const evidence = this.evidence;
-        if (is<Required>(evidence)) {return new Residual("Check the native preconditions");}
+        if (is<Required>(evidence)) {
+            return new Residual("Check the native preconditions");
+        }
         return is<Stated>(evidence) ? evidence.condition : null;
     }
 }
@@ -155,7 +207,9 @@ export class ProgramThread implements ImplicitlyCopyable {}
 
 export class InputThread implements ImplicitlyCopyable {
     readonly position: uint32;
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export type ThreadFact = AnyThread | ProgramThread | InputThread;
@@ -163,9 +217,15 @@ export type ThreadFact = AnyThread | ProgramThread | InputThread;
 // What a class of a library is. The rules are in the design of the descriptions.
 export class Category implements ImplicitlyCopyable {
     private readonly name: string;
-    constructor(name: string) { this.name = name; }
-    called(name: string): boolean { return this.name === name; }
-    same(other: Category): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    called(name: string): boolean {
+        return this.name === name;
+    }
+    same(other: Category): boolean {
+        return this.name === other.name;
+    }
 }
 
 export const categoryValue = new Category("value");
@@ -173,21 +233,29 @@ export const categoryOwner = new Category("owner");
 export const categoryHandle = new Category("handle");
 
 function categoryNamed(name: string): Category | null {
-    if (categoryValue.called(name)) {return categoryValue;}
-    if (categoryOwner.called(name)) {return categoryOwner;}
+    if (categoryValue.called(name)) {
+        return categoryValue;
+    }
+    if (categoryOwner.called(name)) {
+        return categoryOwner;
+    }
     return categoryHandle.called(name) ? categoryHandle : null;
 }
 
 // Every copy of the handle names the same object.
 export class Identity implements ImplicitlyCopyable {
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+    constructor(possible: boolean) {
+        this.possible = possible;
+    }
 }
 
 // The platform supplies total native equality of two values of this exact type.
 export class Equality implements ImplicitlyCopyable {
     readonly possible: boolean;
-    constructor(possible: boolean) { this.possible = possible; }
+    constructor(possible: boolean) {
+        this.possible = possible;
+    }
 }
 
 // Whether it can go to another thread, or be read there. Null if this depends on a type parameter.
@@ -204,13 +272,17 @@ export class Crossing implements ImplicitlyCopyable {
 // Who ends a value of an owner: the platform, or the program with an operation that takes it.
 export class Released implements ImplicitlyCopyable {
     readonly finish: boolean;
-    constructor(finish: boolean) { this.finish = finish; }
+    constructor(finish: boolean) {
+        this.finish = finish;
+    }
 }
 
 // Which types a type parameter can be: every one, or only what the platform can copy too.
 export class Takes implements ImplicitlyCopyable {
     readonly any: boolean;
-    constructor(any: boolean) { this.any = any; }
+    constructor(any: boolean) {
+        this.any = any;
+    }
 }
 
 // Evidence for one type argument that has no visible field.
@@ -221,10 +293,18 @@ type Storage = StoredArgument | PendingArgument | AbsentArgument;
 
 export class HiddenStorage implements ImplicitlyCopyable {
     private readonly kind: Storage;
-    constructor(kind: Storage) { this.kind = kind; }
-    present(): boolean { return !is<AbsentArgument>(this.kind); }
-    pending(): boolean { return is<PendingArgument>(this.kind); }
-    same(other: HiddenStorage): boolean { return this.present() === other.present() && this.pending() === other.pending(); }
+    constructor(kind: Storage) {
+        this.kind = kind;
+    }
+    present(): boolean {
+        return !is<AbsentArgument>(this.kind);
+    }
+    pending(): boolean {
+        return is<PendingArgument>(this.kind);
+    }
+    same(other: HiddenStorage): boolean {
+        return this.present() === other.present() && this.pending() === other.pending();
+    }
 }
 
 // Only a type head supplied by the platform reader can carry this evidence.
@@ -237,21 +317,29 @@ export type ClassFact = Category | Identity | Equality | Crossing | Released | N
 // One of the values that an input can have. An input without such a row takes every value.
 export class AllowedText implements ImplicitlyCopyable {
     readonly text: string;
-    constructor(text: string) { this.text = text; }
+    constructor(text: string) {
+        this.text = text;
+    }
 }
 
 export class AllowedNumber implements ImplicitlyCopyable {
     readonly value: string;
-    private constructor(value: string) { this.value = value; }
+    private constructor(value: string) {
+        this.value = value;
+    }
 
     static read(value: string): AllowedNumber | null {
         const text = new SourceText(value, 0);
         const begin: uint32 = text.hasScalar(0, 0x2d) ? 1 : 0;
         const end = numberEnd(text, begin, true);
-        if (end === null || end !== text.length) {return null;}
+        if (end === null || end !== text.length) {
+            return null;
+        }
         if (text.hasScalar(begin, 0x30)) {
             const next = text.scalarAt(begin + 1);
-            if (next !== null && next >= 0x30 && next <= 0x39) {return null;}
+            if (next !== null && next >= 0x30 && next <= 0x39) {
+                return null;
+            }
         }
         return new AllowedNumber(value);
     }
@@ -259,7 +347,9 @@ export class AllowedNumber implements ImplicitlyCopyable {
 
 export class AllowedTruth implements ImplicitlyCopyable {
     readonly value: boolean;
-    constructor(value: boolean) { this.value = value; }
+    constructor(value: boolean) {
+        this.value = value;
+    }
 }
 
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
@@ -275,13 +365,32 @@ export class RuntimeRole implements ImplicitlyCopyable {
     }
 
     static named(key: string): RuntimeRole | null {
-        if (key === "gpu.at" || key === "pointer.Pointer" || key === "simd.Packed") {return new RuntimeRole(key, true);}
-        if (key === "gpu.launch" || key === "target.linux" || key === "task.suspend" || key === "task.uncaught"
-            || key === "failure.host" || key === "failure.claim" || key === "memory.list" || key === "memory.array"
-            || key === "pointer.address" || key === "pointer.copyPrefix" || key === "pointer.cast"
-            || key === "pointer.read" || key === "pointer.write" || key === "pointer.offset"
-            || key === "simd.pack" || key === "simd.lanes" || key === "simd.load" || key === "simd.store"
-            || key === "simd.gather") {return new RuntimeRole(key, false);}
+        if (key === "gpu.at" || key === "pointer.Pointer" || key === "simd.Packed") {
+            return new RuntimeRole(key, true);
+        }
+        if (
+            key === "gpu.launch" ||
+            key === "target.linux" ||
+            key === "task.suspend" ||
+            key === "task.uncaught" ||
+            key === "failure.host" ||
+            key === "failure.claim" ||
+            key === "memory.list" ||
+            key === "memory.array" ||
+            key === "pointer.address" ||
+            key === "pointer.copyPrefix" ||
+            key === "pointer.cast" ||
+            key === "pointer.read" ||
+            key === "pointer.write" ||
+            key === "pointer.offset" ||
+            key === "simd.pack" ||
+            key === "simd.lanes" ||
+            key === "simd.load" ||
+            key === "simd.store" ||
+            key === "simd.gather"
+        ) {
+            return new RuntimeRole(key, false);
+        }
         return null;
     }
 }
@@ -289,29 +398,42 @@ export class RuntimeRole implements ImplicitlyCopyable {
 export class ForeignFact implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: string;
-    constructor(name: string, value: string) { this.name = name; this.value = value; }
+    constructor(name: string, value: string) {
+        this.name = name;
+        this.value = value;
+    }
 }
 
 // A symbol is a C identifier. An archive key is a label local to its declaring package.
 function symbolName(text: SourceText): boolean {
     for (let index: uint32 = 0; index < text.length; index += 1) {
         const c = text.scalarAt(index);
-        if (c === null || !(c === 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-            || (index !== 0 && c >= 48 && c <= 57))) {return false;}
+        if (
+            c === null ||
+            !(c === 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (index !== 0 && c >= 48 && c <= 57))
+        ) {
+            return false;
+        }
     }
     return text.length !== 0;
 }
 
 export class ByteCount implements ImplicitlyCopyable {
     readonly position: uint32;
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 
     static read(text: SourceText): ByteCount | null {
-        if (text.length === 0 || (text.length > 1 && text.hasScalar(0, 48))) {return null;}
+        if (text.length === 0 || (text.length > 1 && text.hasScalar(0, 48))) {
+            return null;
+        }
         let slot: uint32 = 0;
         for (let i: uint32 = 0; i < text.length; i += 1) {
             const c = text.scalarAt(i);
-            if (c === null || c < 48 || c > 57 || slot > 429496729 || (slot === 429496729 && c > 53)) {return null;}
+            if (c === null || c < 48 || c > 57 || slot > 429496729 || (slot === 429496729 && c > 53)) {
+                return null;
+            }
             slot = slot * 10 + (c - 48);
         }
         return new ByteCount(slot);
@@ -320,8 +442,12 @@ export class ByteCount implements ImplicitlyCopyable {
 
 export class BoundedInput implements ImplicitlyCopyable {
     private readonly name: string;
-    constructor(name: string) { this.name = name; }
-    same(other: BoundedInput): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: BoundedInput): boolean {
+        return this.name === other.name;
+    }
 }
 
 export const boundFresh = new BoundedInput("fresh");
@@ -333,7 +459,9 @@ export class CallerExecutor implements ImplicitlyCopyable {}
 // A callback whose caller supplies its execution context.
 export class CallbackExecutor implements ImplicitlyCopyable {
     readonly fresh: boolean;
-    constructor(fresh: boolean) { this.fresh = fresh; }
+    constructor(fresh: boolean) {
+        this.fresh = fresh;
+    }
 }
 
 // A reader-supplied static value of its declaring type.
@@ -349,15 +477,23 @@ export class DeviceFact implements ImplicitlyCopyable {
         this.value = value;
     }
 
-    forType(): boolean { return this.name === "device" || this.name === "encoded" || this.name === "deviceFeature"; }
-    forOperation(): boolean { return this.name !== "encoded"; }
+    forType(): boolean {
+        return this.name === "device" || this.name === "encoded" || this.name === "deviceFeature";
+    }
+    forOperation(): boolean {
+        return this.name !== "encoded";
+    }
 }
 
 class AttributePlace implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) { this.name = name; }
-    same(other: AttributePlace): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: AttributePlace): boolean {
+        return this.name === other.name;
+    }
 }
 
 export type { AttributePlace };
@@ -370,12 +506,24 @@ export const attrConstructor = new AttributePlace("constructor");
 export const attrParameter = new AttributePlace("parameter");
 
 function destination(value: string): AttributePlace | null {
-    if (value === attrFunction.name) {return attrFunction;}
-    if (value === attrClass.name) {return attrClass;}
-    if (value === attrRecord.name) {return attrRecord;}
-    if (value === attrMethod.name) {return attrMethod;}
-    if (value === attrField.name) {return attrField;}
-    if (value === attrConstructor.name) {return attrConstructor;}
+    if (value === attrFunction.name) {
+        return attrFunction;
+    }
+    if (value === attrClass.name) {
+        return attrClass;
+    }
+    if (value === attrRecord.name) {
+        return attrRecord;
+    }
+    if (value === attrMethod.name) {
+        return attrMethod;
+    }
+    if (value === attrField.name) {
+        return attrField;
+    }
+    if (value === attrConstructor.name) {
+        return attrConstructor;
+    }
     return value === attrParameter.name ? attrParameter : null;
 }
 
@@ -394,22 +542,74 @@ export class MarkerFact implements ImplicitlyCopyable {
 }
 
 function markerFact(name: string, value: string): MarkerFact | null {
-    if (name === "markerRepeatable") {return truthNamed(value) === null ? null : new MarkerFact(name, value, "");}
-    if (name === "markerSite") {return destination(value) === null ? null : new MarkerFact(name, value, "");}
+    if (name === "markerRepeatable") {
+        return truthNamed(value) === null ? null : new MarkerFact(name, value, "");
+    }
+    if (name === "markerSite") {
+        return destination(value) === null ? null : new MarkerFact(name, value, "");
+    }
     const colon = findUnits(value, ":", 0);
-    if (colon === null || colon === 0) {return null;}
+    if (colon === null || colon === 0) {
+        return null;
+    }
     const field = sliceUnits(value, 0, colon);
     // The suffix is a type name from the input protocol. Reject unknown spellings at admission.
     const typeName = sliceUnits(value, colon + 1, unitLength(value));
-    if (field === null || typeName === null || !validLabel(field)) {return null;}
-    if (typeName === "string" || typeName === "boolean" || typeName === "int8" || typeName === "int16" || typeName === "int32" || typeName === "int64" || typeName === "int128"
-        || typeName === "uint8" || typeName === "uint16" || typeName === "uint32" || typeName === "uint64" || typeName === "uint128" || typeName === "float16" || typeName === "bfloat16"
-        || typeName === "float32" || typeName === "float64") {return new MarkerFact(name, typeName, field);}
+    if (field === null || typeName === null || !validLabel(field)) {
+        return null;
+    }
+    if (
+        typeName === "string" ||
+        typeName === "boolean" ||
+        typeName === "int8" ||
+        typeName === "int16" ||
+        typeName === "int32" ||
+        typeName === "int64" ||
+        typeName === "int128" ||
+        typeName === "uint8" ||
+        typeName === "uint16" ||
+        typeName === "uint32" ||
+        typeName === "uint64" ||
+        typeName === "uint128" ||
+        typeName === "float16" ||
+        typeName === "bfloat16" ||
+        typeName === "float32" ||
+        typeName === "float64"
+    ) {
+        return new MarkerFact(name, typeName, field);
+    }
     return null;
 }
 
-export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | CallerExecutor | CallbackExecutor | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
-    | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | HiddenStorage | ClassFact;
+export type Fact =
+    | BoundedInput
+    | ForeignFact
+    | ByteCount
+    | RuntimeRole
+    | CallerExecutor
+    | CallbackExecutor
+    | NoResultCalls
+    | FixedValue
+    | MarkerFact
+    | DeviceFact
+    | Fails
+    | Ends
+    | Reenters
+    | Keeps
+    | Escapes
+    | Accepts
+    | Writes
+    | CallTime
+    | Requires
+    | AnyThread
+    | ProgramThread
+    | InputThread
+    | AllowedText
+    | AllowedNumber
+    | AllowedTruth
+    | Takes
+    | HiddenStorage
+    | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
     return is<ClassFact>(fact);
@@ -429,75 +629,165 @@ export class Statement implements ImplicitlyCopyable {
 }
 
 function truthNamed(value: string): boolean | null {
-    if (value === "yes") {return true;}
+    if (value === "yes") {
+        return true;
+    }
     return value === "no" ? false : null;
 }
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<BoundedInput | CallbackExecutor>(fact)) {return subject.same(subjectInput);}
-    if (is<ForeignFact | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) {return subject.same(subjectWhole);}
-    if (is<Accepts>(fact) && fact.kernel) {return subject.same(subjectInput);}
-    if (is<Accepts | CallTime>(fact)) {return subject.same(subjectInput) || subject.same(subjectResult);}
-    if (subject.same(subjectType)) {return is<Takes | HiddenStorage>(fact);}
-    if (is<Takes | HiddenStorage>(fact)) {return false;}
-    if (subject.same(subjectResult)) {return false;}
-    if (is<Requires>(fact)) {return true;}
-    if (ofClass(fact)) {return subject.same(subjectWhole);}
-    if (is<Escapes | Writes>(fact)) {return !subject.same(subjectWhole);}
-    return subject.same(is<Fails | Ends | Reenters | AnyThread | ProgramThread | InputThread>(fact) ? subjectWhole : subjectInput);
+    if (is<BoundedInput | CallbackExecutor>(fact)) {
+        return subject.same(subjectInput);
+    }
+    if (is<ForeignFact | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) {
+        return subject.same(subjectWhole);
+    }
+    if (is<Accepts>(fact) && fact.kernel) {
+        return subject.same(subjectInput);
+    }
+    if (is<Accepts | CallTime>(fact)) {
+        return subject.same(subjectInput) || subject.same(subjectResult);
+    }
+    if (subject.same(subjectType)) {
+        return is<Takes | HiddenStorage>(fact);
+    }
+    if (is<Takes | HiddenStorage>(fact)) {
+        return false;
+    }
+    if (subject.same(subjectResult)) {
+        return false;
+    }
+    if (is<Requires>(fact)) {
+        return true;
+    }
+    if (ofClass(fact)) {
+        return subject.same(subjectWhole);
+    }
+    if (is<Escapes | Writes>(fact)) {
+        return !subject.same(subjectWhole);
+    }
+    return subject.same(
+        is<Fails | Ends | Reenters | AnyThread | ProgramThread | InputThread>(fact) ? subjectWhole : subjectInput,
+    );
 }
 
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
-    if (name === "region") {return value === "fresh" ? boundFresh : value === "receiver" ? boundReceiver : null;}
-    if (name === "foreignSymbol") {return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;}
-    if (name === "foreignArchive") {return validLabel(value) ? new ForeignFact(name, value) : null;}
-    if (name === "byteCount") {return ByteCount.read(new SourceText(value, 0));}
-    if (name === "nativeError") {return value === "yes" ? new NativeError() : null;}
-    if (name === "runtime") {return RuntimeRole.named(value);}
+    if (name === "region") {
+        return value === "fresh" ? boundFresh : value === "receiver" ? boundReceiver : null;
+    }
+    if (name === "foreignSymbol") {
+        return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
+    }
+    if (name === "foreignArchive") {
+        return validLabel(value) ? new ForeignFact(name, value) : null;
+    }
+    if (name === "byteCount") {
+        return ByteCount.read(new SourceText(value, 0));
+    }
+    if (name === "nativeError") {
+        return value === "yes" ? new NativeError() : null;
+    }
+    if (name === "runtime") {
+        return RuntimeRole.named(value);
+    }
     if (name === "executor") {
-        if (value === "caller") {return new CallerExecutor();}
-        if (value === "receiver" || value === "fresh") {return new CallbackExecutor(value === "fresh");}
+        if (value === "caller") {
+            return new CallerExecutor();
+        }
+        if (value === "receiver" || value === "fresh") {
+            return new CallbackExecutor(value === "fresh");
+        }
         return null;
     }
-    if (name === "fixed") {return value === "yes" ? new FixedValue() : null;}
-    if (name === "callsThroughResult") {return value === "none" ? new NoResultCalls() : null;}
-    if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") {return markerFact(name, value);}
+    if (name === "fixed") {
+        return value === "yes" ? new FixedValue() : null;
+    }
+    if (name === "callsThroughResult") {
+        return value === "none" ? new NoResultCalls() : null;
+    }
+    if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") {
+        return markerFact(name, value);
+    }
     if (name === "device" || name === "encoded" || name === "devicePlace") {
         return truthNamed(value) === null ? null : new DeviceFact(name, value);
     }
     if (name === "deviceRole") {
-        if (value === "read" || value === "write" || value === "cells" || value === "shared" || value === "atomic" || value === "atomicBits" || value === "has"
-            || value === "barrier" || value === "uniform" || value === "fail") {return new DeviceFact(name, value);}
+        if (
+            value === "read" ||
+            value === "write" ||
+            value === "cells" ||
+            value === "shared" ||
+            value === "atomic" ||
+            value === "atomicBits" ||
+            value === "has" ||
+            value === "barrier" ||
+            value === "uniform" ||
+            value === "fail"
+        ) {
+            return new DeviceFact(name, value);
+        }
         return null;
     }
-    if (name === "deviceFeature" || name === "deviceBody") {return validLabel(value) ? new DeviceFact(name, value) : null;}
+    if (name === "deviceFeature" || name === "deviceBody") {
+        return validLabel(value) ? new DeviceFact(name, value) : null;
+    }
     if (name === "accepts") {
-        if (value === "kernel") {return new Accepts(false, false, true);}
-        if (value === "native") {return new Accepts(true, false, false);}
-        if (value === "passes") {return new Accepts(true, true, false);}
+        if (value === "kernel") {
+            return new Accepts(false, false, true);
+        }
+        if (value === "native") {
+            return new Accepts(true, false, false);
+        }
+        if (value === "passes") {
+            return new Accepts(true, true, false);
+        }
         return value === "no" ? new Accepts(false, false, false) : null;
     }
-    if (name === "escapes") {return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;}
-    if (name === "category") {return categoryNamed(value);}
-    if (name === "release") {return value === "finish" ? new Released(true) : value === "platform" ? new Released(false) : null;}
+    if (name === "escapes") {
+        return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;
+    }
+    if (name === "category") {
+        return categoryNamed(value);
+    }
+    if (name === "release") {
+        return value === "finish" ? new Released(true) : value === "platform" ? new Released(false) : null;
+    }
     if (name === "storage") {
-        if (value === "stored") {return new HiddenStorage(new StoredArgument());}
-        if (value === "pending") {return new HiddenStorage(new PendingArgument());}
+        if (value === "stored") {
+            return new HiddenStorage(new StoredArgument());
+        }
+        if (value === "pending") {
+            return new HiddenStorage(new PendingArgument());
+        }
         return value === "absent" ? new HiddenStorage(new AbsentArgument()) : null;
     }
-    if (name === "takes") {return value === "any" ? new Takes(true) : value === "plain" ? new Takes(false) : null;}
+    if (name === "takes") {
+        return value === "any" ? new Takes(true) : value === "plain" ? new Takes(false) : null;
+    }
     const possible = truthNamed(value);
     if (name === "sendable" || name === "shareable") {
         return possible === null && value !== "if" ? null : new Crossing(name === "sendable", possible);
     }
-    if (possible === null) {return null;}
-    if (name === "identity") {return new Identity(possible);}
-    if (name === "equality") {return new Equality(possible);}
-    if (name === "fails" || name === "failslater" || name === "failsclose") {return new Fails(name, possible);}
-    if (name === "ends") {return new Ends(possible);}
-    if (name === "reenters") {return new Reenters(possible);}
+    if (possible === null) {
+        return null;
+    }
+    if (name === "identity") {
+        return new Identity(possible);
+    }
+    if (name === "equality") {
+        return new Equality(possible);
+    }
+    if (name === "fails" || name === "failslater" || name === "failsclose") {
+        return new Fails(name, possible);
+    }
+    if (name === "ends") {
+        return new Ends(possible);
+    }
+    if (name === "reenters") {
+        return new Reenters(possible);
+    }
     return name === "keeps" ? new Keeps(possible) : null;
 }
 
@@ -509,56 +799,128 @@ export function writesNamed(success: string, error: string): Writes | null {
 
 export function requiresNamed(condition: string, text: string | null): Requires | null {
     if (condition === "text") {
-        if (text === null) {return null;}
+        if (text === null) {
+            return null;
+        }
         const stated = new Stated(new Residual(text));
         return validEvidence(stated) ? new Requires(stated) : null;
     }
-    if (text !== null) {return null;}
-    if (condition === "nothing") {return new Requires(new None());}
+    if (text !== null) {
+        return null;
+    }
+    if (condition === "nothing") {
+        return new Requires(new None());
+    }
     return condition === "minimum" ? new Requires(new Stated(new AboveMinimum())) : null;
 }
 
 export function threadNamed(place: string, position: uint32): ThreadFact | null {
-    if (place === "input") {return new InputThread(position);}
-    if (position !== 0) {return null;}
-    if (place === "any") {return new AnyThread();}
+    if (place === "input") {
+        return new InputThread(position);
+    }
+    if (position !== 0) {
+        return null;
+    }
+    if (place === "any") {
+        return new AnyThread();
+    }
     return place === "program" ? new ProgramThread() : null;
 }
 
 // Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
-    if (is<BoundedInput>(first)) {return is<BoundedInput>(second);}
-    if (is<ForeignFact>(first)) {return is<ForeignFact>(second) && first.name === second.name;}
-    if (is<ByteCount>(first)) {return is<ByteCount>(second);}
-    if (is<RuntimeRole>(first)) {return is<RuntimeRole>(second);}
-    if (is<FixedValue>(first)) {return is<FixedValue>(second);}
-    if (is<NoResultCalls>(first)) {return is<NoResultCalls>(second);}
-    if (is<CallerExecutor>(first)) {return is<CallerExecutor>(second);}
-    if (is<CallbackExecutor>(first)) {return is<CallbackExecutor>(second);}
+    if (is<BoundedInput>(first)) {
+        return is<BoundedInput>(second);
+    }
+    if (is<ForeignFact>(first)) {
+        return is<ForeignFact>(second) && first.name === second.name;
+    }
+    if (is<ByteCount>(first)) {
+        return is<ByteCount>(second);
+    }
+    if (is<RuntimeRole>(first)) {
+        return is<RuntimeRole>(second);
+    }
+    if (is<FixedValue>(first)) {
+        return is<FixedValue>(second);
+    }
+    if (is<NoResultCalls>(first)) {
+        return is<NoResultCalls>(second);
+    }
+    if (is<CallerExecutor>(first)) {
+        return is<CallerExecutor>(second);
+    }
+    if (is<CallbackExecutor>(first)) {
+        return is<CallbackExecutor>(second);
+    }
     if (is<MarkerFact>(first)) {
-        if (!is<MarkerFact>(second) || first.key !== second.key) {return false;}
+        if (!is<MarkerFact>(second) || first.key !== second.key) {
+            return false;
+        }
         return first.key === "markerSite" ? first.value === second.value : first.field === second.field;
     }
-    if (is<DeviceFact>(first)) {return is<DeviceFact>(second) && first.name === second.name;}
-    if (is<Fails>(first)) {return is<Fails>(second) && first.name === second.name;}
-    if (is<Ends>(first)) {return is<Ends>(second);}
-    if (is<Reenters>(first)) {return is<Reenters>(second);}
-    if (is<Keeps>(first)) {return is<Keeps>(second);}
-    if (is<Escapes>(first)) {return is<Escapes>(second);}
-    if (is<Accepts>(first)) {return is<Accepts>(second);}
-    if (is<Writes>(first)) {return is<Writes>(second);}
-    if (is<CallTime>(first)) {return is<CallTime>(second) && (first.same(second) || first.same(calledNever) || second.same(calledNever));}
-    if (is<Requires>(first)) {return is<Requires>(second);}
-    if (is<AnyThread | ProgramThread | InputThread>(first)) {return is<AnyThread | ProgramThread | InputThread>(second);}
-    if (is<NativeError>(first)) {return is<NativeError>(second);}
-    if (is<Category>(first)) {return is<Category>(second);}
-    if (is<Identity>(first)) {return is<Identity>(second);}
-    if (is<Equality>(first)) {return is<Equality>(second);}
-    if (is<Crossing>(first)) {return is<Crossing>(second) && first.sends === second.sends;}
-    if (is<Released>(first)) {return is<Released>(second);}
-    if (is<HiddenStorage>(first)) {return is<HiddenStorage>(second);}
-    if (is<Takes>(first)) {return is<Takes>(second);}
-    if (is<AllowedText>(first)) {return is<AllowedText>(second) && first.text === second.text;}
-    if (is<AllowedNumber>(first)) {return is<AllowedNumber>(second) && first.value === second.value;}
+    if (is<DeviceFact>(first)) {
+        return is<DeviceFact>(second) && first.name === second.name;
+    }
+    if (is<Fails>(first)) {
+        return is<Fails>(second) && first.name === second.name;
+    }
+    if (is<Ends>(first)) {
+        return is<Ends>(second);
+    }
+    if (is<Reenters>(first)) {
+        return is<Reenters>(second);
+    }
+    if (is<Keeps>(first)) {
+        return is<Keeps>(second);
+    }
+    if (is<Escapes>(first)) {
+        return is<Escapes>(second);
+    }
+    if (is<Accepts>(first)) {
+        return is<Accepts>(second);
+    }
+    if (is<Writes>(first)) {
+        return is<Writes>(second);
+    }
+    if (is<CallTime>(first)) {
+        return is<CallTime>(second) && (first.same(second) || first.same(calledNever) || second.same(calledNever));
+    }
+    if (is<Requires>(first)) {
+        return is<Requires>(second);
+    }
+    if (is<AnyThread | ProgramThread | InputThread>(first)) {
+        return is<AnyThread | ProgramThread | InputThread>(second);
+    }
+    if (is<NativeError>(first)) {
+        return is<NativeError>(second);
+    }
+    if (is<Category>(first)) {
+        return is<Category>(second);
+    }
+    if (is<Identity>(first)) {
+        return is<Identity>(second);
+    }
+    if (is<Equality>(first)) {
+        return is<Equality>(second);
+    }
+    if (is<Crossing>(first)) {
+        return is<Crossing>(second) && first.sends === second.sends;
+    }
+    if (is<Released>(first)) {
+        return is<Released>(second);
+    }
+    if (is<HiddenStorage>(first)) {
+        return is<HiddenStorage>(second);
+    }
+    if (is<Takes>(first)) {
+        return is<Takes>(second);
+    }
+    if (is<AllowedText>(first)) {
+        return is<AllowedText>(second) && first.text === second.text;
+    }
+    if (is<AllowedNumber>(first)) {
+        return is<AllowedNumber>(second) && first.value === second.value;
+    }
     return is<AllowedTruth>(second) && first.value === second.value;
 }

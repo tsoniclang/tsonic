@@ -29,7 +29,9 @@ function source(builder: mut<Builder>, input: SlotId, part: FieldStep | ArmStep 
     path.append(builder.rows.steps.add(new TargetStep(type)));
     if (part !== null) {
         path.append(builder.rows.steps.add(part));
-        if (lent) {path.append(builder.rows.steps.add(new TargetStep(stepType(part))));}
+        if (lent) {
+            path.append(builder.rows.steps.add(new TargetStep(stepType(part))));
+        }
     }
     const steps = builder.rows.pool.run(path);
     return builder.rows.places.add(new Place(input, steps, part === null ? type : stepType(part)));
@@ -48,7 +50,12 @@ class Construction {
         this.parts = parts;
     }
 
-    private component(builder: mut<Builder>, block: mut<IdList<OperationRow>>, place: PlaceId, position: uint32): SlotId {
+    private component(
+        builder: mut<Builder>,
+        block: mut<IdList<OperationRow>>,
+        place: PlaceId,
+        position: uint32,
+    ): SlotId {
         const lent = this.parts.lent(position);
         const target = this.parts.target(position);
         const origin = this.origin;
@@ -61,7 +68,9 @@ class Construction {
         }
         const loan = builder.loan(type, readPassing, scope);
         builder.append(block, origin, new Borrow(loan, place, readPassing, type));
-        if (target === null) {return loan;}
+        if (target === null) {
+            return loan;
+        }
         const result = builder.temporary(type, scope);
         const given = builder.rows.taken.add(loan);
         const args = builder.rows.pool.single(given);
@@ -111,7 +120,9 @@ class Construction {
             builder.append(branch, origin, new Widen(result, arm, type, value));
             builder.append(branch, origin, new Leave(new ReturnExit(result)));
             if (test === null) {
-                for (let j: uint32 = 0; j < branch.count(); j += 1) {block.append(branch.at(j));}
+                for (let j: uint32 = 0; j < branch.count(); j += 1) {
+                    block.append(branch.at(j));
+                }
             } else {
                 const condition = builder.place(test);
                 const yes = builder.rows.block(branch);
@@ -130,7 +141,9 @@ export function cloneBody(origin: Origin, type: TypeId, parts: Components, logic
     if (logical === null) {
         body.fields(builder, block);
         builder.append(block, origin, new Leave(new ReturnExit(result)));
-    } else {body.arms(builder, block, logical);}
+    } else {
+        body.arms(builder, block, logical);
+    }
     const root = builder.rows.block(block);
     return move(builder).finish(root, new Result(type, ownedPassing));
 }

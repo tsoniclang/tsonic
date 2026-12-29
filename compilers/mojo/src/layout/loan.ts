@@ -22,7 +22,9 @@ class LoanForm implements ImplicitlyCopyable {
         this.whole = whole;
     }
 
-    same(other: LoanForm): boolean { return this.label === other.label; }
+    same(other: LoanForm): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { LoanForm };
@@ -38,25 +40,41 @@ export const loanUnion = new LoanForm("union", true);
 export const loanWide = new LoanForm("wide", true);
 export const loanPointer = new LoanForm("pointer", false);
 
-function hidden(kind: Kind): boolean { return dispatched(kind) || kind.same(kindSlice); }
+function hidden(kind: Kind): boolean {
+    return dispatched(kind) || kind.same(kindSlice);
+}
 
 function wide(program: Program, type: TypeId): boolean {
     for (let position: uint32 = 0; position < program.types.memberCount(type); position += 1) {
-        if (hidden(program.types.kind(program.types.member(type, position)))) {return true;}
+        if (hidden(program.types.kind(program.types.member(type, position)))) {
+            return true;
+        }
     }
     return false;
 }
 
 export function loanForm(program: Program, type: TypeId, change: boolean): LoanForm {
     const kind = program.types.kind(type);
-    if (kind.same(kindSlice)) {return loanView;}
-    if (change) {return loanPointer;}
+    if (kind.same(kindSlice)) {
+        return loanView;
+    }
+    if (change) {
+        return loanPointer;
+    }
     // Absence alone has no place.
-    if (scalar(kind) || dispatched(kind) || absence(program, type)) {return loanValue;}
-    if (!kind.same(kindUnion)) {return loanPointer;}
-    if (scalarUnion(program, type)) {return loanValue;}
+    if (scalar(kind) || dispatched(kind) || absence(program, type)) {
+        return loanValue;
+    }
+    if (!kind.same(kindUnion)) {
+        return loanPointer;
+    }
+    if (scalarUnion(program, type)) {
+        return loanValue;
+    }
     const arm = onlyArm(program, type);
-    if (arm !== null) {return dispatched(program.types.kind(arm)) ? loanValue : loanMaybe;}
+    if (arm !== null) {
+        return dispatched(program.types.kind(arm)) ? loanValue : loanMaybe;
+    }
     return wide(program, type) ? loanWide : loanUnion;
 }
 
@@ -70,16 +88,26 @@ export class Loans {
         this.cells = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
             const type = rowAt(selection.demand, i).subject;
-            if (!is<Id<TypeRow>>(type)) {continue;}
+            if (!is<Id<TypeRow>>(type)) {
+                continue;
+            }
             const position = type.position;
             const carrier = program.types.carrier(type);
-            if (carrier !== null && (is<UnsafeCell>(carrier.kind) || is<Word>(carrier.kind))) {this.cells.replace(position, 1);}
-            if (foreignClassName(program, type) !== null) {this.kept.replace(position, 1);}
+            if (carrier !== null && (is<UnsafeCell>(carrier.kind) || is<Word>(carrier.kind))) {
+                this.cells.replace(position, 1);
+            }
+            if (foreignClassName(program, type) !== null) {
+                this.kept.replace(position, 1);
+            }
         }
         places.spread(this.kept);
         places.spread(this.cells);
     }
 
-    cell(type: TypeId): boolean { return this.cells.at(type.position) !== 0; }
-    keeps(type: TypeId): boolean { return this.kept.at(type.position) !== 0; }
+    cell(type: TypeId): boolean {
+        return this.cells.at(type.position) !== 0;
+    }
+    keeps(type: TypeId): boolean {
+        return this.kept.at(type.position) !== 0;
+    }
 }

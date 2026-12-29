@@ -10,8 +10,16 @@ import { ownStruct } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist,
-    runtimeReleasemaybe, runtimeValueas } from "../../runtime/catalog.js";
+import {
+    runtimeEndvalue,
+    runtimeFailure,
+    type RuntimeName,
+    runtimePlanned,
+    runtimeReleasearray,
+    runtimeReleaselist,
+    runtimeReleasemaybe,
+    runtimeValueas,
+} from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
@@ -20,13 +28,26 @@ import { absent } from "../../tree/literal.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, invoke, invoke1, invoke2, member, method0, method1, reference, take } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    invoke,
+    invoke1,
+    invoke2,
+    member,
+    method0,
+    method1,
+    reference,
+    take,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
 import { changesLoans, readsLoans, typeOf1, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
-export function stepRelease(number: uint32): string { return concat("release_", decimal(number)); }
+export function stepRelease(number: uint32): string {
+    return concat("release_", decimal(number));
+}
 
 // Whether a value of the type has a function `release` without inputs, as the containers of the runtime call it.
 export function planned(link: Link, type: TypeId): boolean {
@@ -36,8 +57,12 @@ export function planned(link: Link, type: TypeId): boolean {
 // Both callers have the element from insideOf. The third form is the optional.
 function container(link: Link, type: TypeId): RuntimeName {
     const kind = link.program.types.kind(type);
-    if (kind.same(kindList)) {return runtimeReleaselist;}
-    if (kind.same(kindArray)) {return runtimeReleasearray;}
+    if (kind.same(kindList)) {
+        return runtimeReleaselist;
+    }
+    if (kind.same(kindArray)) {
+        return runtimeReleasearray;
+    }
     return runtimeReleasemaybe;
 }
 
@@ -47,8 +72,16 @@ export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loo
 }
 
 // A field retains the origins of its struct through each take from an interior cell.
-function releaseCall(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null, field: boolean): ExpressionId {
-    if (link.layout.releasing.whole(type)) {return runtimeCall(link, runtimeEndvalue, value);}
+function releaseCall(
+    link: mut<Link>,
+    type: TypeId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+    field: boolean,
+): ExpressionId {
+    if (link.layout.releasing.whole(type)) {
+        return runtimeCall(link, runtimeEndvalue, value);
+    }
     const looped = link.layout.releaseLooped(type);
     const step = link.layout.steps.at(type);
     if (step !== null) {
@@ -63,37 +96,53 @@ function releaseCall(link: mut<Link>, type: TypeId, value: ExpressionId, loop: E
     }
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
-        if (!is<UnsafeCell>(carrier.kind)) {return runtimeCall(link, runtimeEndvalue, value);}
+        if (!is<UnsafeCell>(carrier.kind)) {
+            return runtimeCall(link, runtimeEndvalue, value);
+        }
         const item = method0(link.tree, value, "opencell");
-        if (!link.layout.releasing.has(carrier.element)) {return runtimeCall(link, runtimeEndvalue, item);}
+        if (!link.layout.releasing.has(carrier.element)) {
+            return runtimeCall(link, runtimeEndvalue, item);
+        }
         return releaseCall(link, carrier.element, item, loop, field);
     }
     const kind = link.program.types.kind(type);
     if (ownStruct(link.program, type) || dispatched(kind)) {
-        return loop !== null && looped ? method1(link.tree, value, "release", loop) : method0(link.tree, value, "release");
+        return loop !== null && looped
+            ? method1(link.tree, value, "release", loop)
+            : method0(link.tree, value, "release");
     }
-    if (produces(kind)) {return releaseProducer(link, value, loop);}
+    if (produces(kind)) {
+        return releaseProducer(link, value, loop);
+    }
     const inside = insideOf(link.program, type);
-    if (inside === null) {throw new Error("Expected a type with a release");}
+    if (inside === null) {
+        throw new Error("Expected a type with a release");
+    }
     return containerRelease(link, type, inside, value);
 }
 
 // A task or a sequence, whether released directly or as a step.
 export function releaseProducer(link: mut<Link>, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
-    if (loop === null) {throw new Error("Expected a body that has the loop");}
+    if (loop === null) {
+        throw new Error("Expected a body that has the loop");
+    }
     return method1(link.tree, value, "release", loop);
 }
 
 // The call of the runtime that releases the values in a container, for values with a function `release`.
 export function containerRelease(link: mut<Link>, type: TypeId, inside: TypeId, value: ExpressionId): ExpressionId {
-    if (!planned(link, inside)) {throw new Error("Expected a container of values with a release");}
+    if (!planned(link, inside)) {
+        throw new Error("Expected a container of values with a release");
+    }
     const name = container(link, type);
     return runtimeCall(link, name, value);
 }
 
 // The statement that ends an owner. What Mojo releases by itself is only taken out of its place.
 export function ending(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): Statement {
-    if (!link.layout.releasing.has(type)) {return new Evaluate(value, false);}
+    if (!link.layout.releasing.has(type)) {
+        return new Evaluate(value, false);
+    }
     return new Evaluate(released(link, type, value, loop), true);
 }
 
@@ -117,20 +166,28 @@ export class Endings {
         this.throwing.append(throws ? 1 : 0);
     }
 
-    count(): uint32 { return this.statements.count(); }
+    count(): uint32 {
+        return this.statements.count();
+    }
 
     // Whether something follows a step that can fail.
     private protects(routed: boolean): boolean {
         for (let position: uint32 = 0; position < this.throwing.count(); position += 1) {
-            if (this.throwing.at(position) !== 0) {return routed || position + 1 < this.throwing.count();}
+            if (this.throwing.at(position) !== 0) {
+                return routed || position + 1 < this.throwing.count();
+            }
         }
         return false;
     }
 
-    finish(link: mut<Link>): IdList<Statement> { return this.run(link, null, null); }
+    finish(link: mut<Link>): IdList<Statement> {
+        return this.run(link, null, null);
+    }
 
     // In a handler the incoming failure continues unless a later release fails.
-    failed(link: mut<Link>, failure: Id<Binding>): IdList<Statement> { return this.run(link, failure, null); }
+    failed(link: mut<Link>, failure: Id<Binding>): IdList<Statement> {
+        return this.run(link, failure, null);
+    }
 
     routed(link: mut<Link>, passing: IdList<Statement>): IdList<Statement> {
         return this.run(link, null, passing);
@@ -141,8 +198,12 @@ export class Endings {
         const caught = failure === null ? null : reference(link.tree, failure);
         const incoming = caught === null ? null : take(link.tree, caught);
         if (!this.protects(passing !== null && passing.count() !== 0)) {
-            for (let position: uint32 = 0; position < this.statements.count(); position += 1) {result.append(this.statements.at(position));}
-            if (incoming !== null) {result.append(link.tree.addStatement(new Raise(incoming)));}
+            for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
+                result.append(this.statements.at(position));
+            }
+            if (incoming !== null) {
+                result.append(link.tree.addStatement(new Raise(incoming)));
+            }
             return move(result);
         }
         const pending = link.tree.bindings.add(new Binding("pending"));
@@ -167,7 +228,9 @@ export class Endings {
         const last = method0(link.tree, again, "take");
         let raise = new IdList<Statement>();
         if (passing !== null) {
-            for (let i: uint32 = 0; i < passing.count(); i += 1) {raise.append(passing.at(i));}
+            for (let i: uint32 = 0; i < passing.count(); i += 1) {
+                raise.append(passing.at(i));
+            }
         }
         raise.append(link.tree.addStatement(new Raise(last)));
         const yes = link.tree.block(raise);
@@ -193,7 +256,13 @@ function kept(link: mut<Link>, step: Id<Statement>, pending: Id<Binding>): Id<St
 }
 
 // The end of a field with a planned release.
-export function endField(link: mut<Link>, endings: mut<Endings>, name: string, type: TypeId, loop: ExpressionId | null): void {
+export function endField(
+    link: mut<Link>,
+    endings: mut<Endings>,
+    name: string,
+    type: TypeId,
+    loop: ExpressionId | null,
+): void {
     const self = link.tree.expressions.add(receiver);
     const place = member(link.tree, self, name);
     const moved = movedOut(link, type, place);
@@ -204,12 +273,19 @@ export function endField(link: mut<Link>, endings: mut<Endings>, name: string, t
 }
 
 // The call of a hook.
-export function hooked(link: mut<Link>, hook: InstanceId, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
+export function hooked(
+    link: mut<Link>,
+    hook: InstanceId,
+    value: ExpressionId,
+    loop: ExpressionId | null,
+): ExpressionId {
     const binding = link.instance(hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
     if (link.layout.looped(link.layout.bodies.instance(hook))) {
-        if (loop === null) {throw new Error("Expected a body that has the loop");}
+        if (loop === null) {
+            throw new Error("Expected a body that has the loop");
+        }
         inputs.append(loop);
     }
     inputs.append(value);
@@ -226,6 +302,8 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
         end = new StructEnd(trait, error);
     }
     // A sequence has only the address of its frame.
-    if (link.program.types.kind(type).same(kindSequence)) {return new StructForm(false, false, copies, end, null);}
+    if (link.program.types.kind(type).same(kindSequence)) {
+        return new StructForm(false, false, copies, end, null);
+    }
     return new StructForm(readsLoans(link, type), changesLoans(link, type), copies, end, null);
 }

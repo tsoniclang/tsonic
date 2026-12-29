@@ -16,7 +16,11 @@ export async function checkDriver(at, command, write) {
         "node_modules/diagnostics/package.json": JSON.stringify({ name: "diagnostics", version: "2.0.0" }),
         "node_modules/diagnostics/tsonic.json": JSON.stringify({ name: "reports:", targets: ["x"] }),
         "node_modules/diagnostics/src/driver.ts": "wrong installation",
-        [wrapper + "/package.json"]: JSON.stringify({ name: "compiler", version: "1.0.0", dependencies: { diagnostics: "1.0.0" } }),
+        [wrapper + "/package.json"]: JSON.stringify({
+            name: "compiler",
+            version: "1.0.0",
+            dependencies: { diagnostics: "1.0.0" },
+        }),
         [runtime + "/package.json"]: JSON.stringify({ name: "diagnostics", version: "1.0.0" }),
         [runtime + "/tsonic.json"]: JSON.stringify({ name: "reports:", targets: ["x"] }),
         [module]: alias,
@@ -24,9 +28,12 @@ export async function checkDriver(at, command, write) {
             import { once } from "lang:ownership";
             export function run(job: owned<once<() => void>>): void { job(); }
             export function run(job: owned<once<() => Task<void>>>): void {}
-        `
+        `,
     });
-    for (const [keyword, result, expected] of [["", "void", "unused"], ["async ", "Task<void>", "selected"]]) {
+    for (const [keyword, result, expected] of [
+        ["", "void", "unused"],
+        ["async ", "Task<void>", "selected"],
+    ]) {
         await write(at, { "src/main.ts": `export ${keyword}function main(): ${result} {}` });
         const built = await command(at, ["build"]);
         assert.equal(built.code, 0, built.errors);

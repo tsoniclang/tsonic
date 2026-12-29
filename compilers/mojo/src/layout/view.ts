@@ -11,7 +11,9 @@ import { concat, decimal } from "../platform/format.js";
 export const releaseName = "release";
 
 // The function of a requirement in the table of an interface.
-export function memberName(position: uint32): string { return concat("call_", decimal(position)); }
+export function memberName(position: uint32): string {
+    return concat("call_", decimal(position));
+}
 
 // The interface types.
 export class Views {
@@ -22,11 +24,17 @@ export class Views {
         this.counted = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
             const id = new Id<DeliveryKey>(position);
-            if (!selection.index.delivery(id)) {continue;}
+            if (!selection.index.delivery(id)) {
+                continue;
+            }
             const delivery = program.delivery(id);
-            if (program.types.kind(delivery.concrete).same(kindSlice)) {this.counted.replace(delivery.seen.position, 1);}
+            if (program.types.kind(delivery.concrete).same(kindSlice)) {
+                this.counted.replace(delivery.seen.position, 1);
+            }
         }
     }
 
-    counts(type: TypeId): boolean { return this.counted.at(type.position) !== 0; }
+    counts(type: TypeId): boolean {
+        return this.counted.at(type.position) !== 0;
+    }
 }

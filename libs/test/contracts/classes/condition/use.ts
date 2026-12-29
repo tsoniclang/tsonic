@@ -12,16 +12,23 @@ export function main(): void {
             writer.value = 2;
             set.notifyOne();
         });
-        while (g.value === 1) {set.wait(g);}
+        while (g.value === 1) {
+            set.wait(g);
+        }
     });
     let other = second.lock();
     set.notifyOne();
     set.notifyAll();
-    try { set.wait(other); }
-    catch (e) {
-        if (e.message !== "The condition belongs to another mutex") {throw move(e);}
+    try {
+        set.wait(other);
+    } catch (e) {
+        if (e.message !== "The condition belongs to another mutex") {
+            throw move(e);
+        }
         other.value += 1;
-        if (other.value !== 3) {throw new Error("Grant lost");}
+        if (other.value !== 3) {
+            throw new Error("Grant lost");
+        }
         return;
     }
     throw new Error("Foreign lock accepted");

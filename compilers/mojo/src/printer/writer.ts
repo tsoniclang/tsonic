@@ -11,12 +11,18 @@ export class Writer {
         this.depth = 0;
     }
 
-    text(this: mut<Writer>, part: string): void { appendText(this.pieces, part); }
+    text(this: mut<Writer>, part: string): void {
+        appendText(this.pieces, part);
+    }
 
     line(this: mut<Writer>): void {
         this.text("\n");
-        for (let level: uint32 = 0; level < this.depth; level += 1) {this.text("    ");}
+        for (let level: uint32 = 0; level < this.depth; level += 1) {
+            this.text("    ");
+        }
     }
 
-    finish(): string { return finishText(this.pieces); }
+    finish(): string {
+        return finishText(this.pieces);
+    }
 }

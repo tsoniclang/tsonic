@@ -6,18 +6,64 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed } from "../../../src/core/bodies/edge.js";
 import { Application, Instance, ordinaryForm } from "../../../src/core/bodies/function.js";
-import { Action, type ActionId, always, type FlagChange, type LivePlace, Release, RunEnd, ScopeExit, type Support, type Answer,
-    Caller, CallerError, Closer, Completed, Context, Finalizer, EnterBody, FailedEnd, First, Impossible, Possible, Route, Start,
-    type StartId, type Waiting } from "../../../src/core/bodies/release.js";
-import { Facts, None, OperationFacts, Outcome, type Prefix, releaseFailureOnly, type Subject, Use, type UseAction, UseDetails,
-    useEnd, usePut, Verified } from "../../../src/core/bodies/verified.js";
+import {
+    Action,
+    type ActionId,
+    always,
+    type FlagChange,
+    type LivePlace,
+    Release,
+    RunEnd,
+    ScopeExit,
+    type Support,
+    type Answer,
+    Caller,
+    CallerError,
+    Closer,
+    Completed,
+    Context,
+    Finalizer,
+    EnterBody,
+    FailedEnd,
+    First,
+    Impossible,
+    Possible,
+    Route,
+    Start,
+    type StartId,
+    type Waiting,
+} from "../../../src/core/bodies/release.js";
+import {
+    Facts,
+    None,
+    OperationFacts,
+    Outcome,
+    type Prefix,
+    releaseFailureOnly,
+    type Subject,
+    Use,
+    type UseAction,
+    UseDetails,
+    useEnd,
+    usePut,
+    Verified,
+} from "../../../src/core/bodies/verified.js";
 import { ClosingBody, Normal, Raising, ResolvedEffect, Void } from "../../../src/core/bodies/ways.js";
 import { blockOccurrences } from "../../../src/core/bodies/walk.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Block } from "../../../src/core/storage/block.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
-import { ClassForm, ClassLayout, PlatformClass, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart } from "../../../src/core/storage/layout.js";
+import {
+    ClassForm,
+    ClassLayout,
+    PlatformClass,
+    Cleanup,
+    type CleanupPart,
+    Field,
+    FieldDeclaration,
+    FieldPart,
+} from "../../../src/core/storage/layout.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
@@ -29,7 +75,16 @@ import { createList } from "../../../src/platform/list.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { External, Overload } from "../../../src/program/rows/boundary.js";
 import type { Program, ProgramRows } from "../../../src/program/rows/program.js";
-import { ExternalRules, Failures, InputRules, OperationRule, OperationPlatform, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
+import {
+    ExternalRules,
+    Failures,
+    InputRules,
+    OperationRule,
+    OperationPlatform,
+    OperationSupport,
+    type ParameterRule,
+    type PlaceRule,
+} from "../../../src/source/external.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
 import { categoryOwner } from "../../../src/source/facts.js";
 import type { ModuleKey } from "../../../src/source/project.js";
@@ -41,9 +96,15 @@ import { addRun, ticketBody, ticketFacts, ticketImports, ticketSites, TicketType
 
 // The hook calls endTicket(): Sequence<int32> synchronously. No error can
 // escape that call. It is the release of the unstarted sequence that fails.
-function site(index: uint32): Origin { return new Origin(new Id<Node>(index), roleWritten); }
-function slot(index: uint32): Id<Slot> { return new Id<Slot>(index); }
-function op(index: uint32): Id<OperationRow> { return new Id<OperationRow>(index); }
+function site(index: uint32): Origin {
+    return new Origin(new Id<Node>(index), roleWritten);
+}
+function slot(index: uint32): Id<Slot> {
+    return new Id<Slot>(index);
+}
+function op(index: uint32): Id<OperationRow> {
+    return new Id<OperationRow>(index);
+}
 
 function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     let args = new IdList<TypeRow>();
@@ -51,7 +112,13 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     const sequence = types.library(kindSequence, args);
     rows.addEvidence(sequence, false, false);
     rows.addCleanup(new Cleanup(sequence, null, new Run<CleanupPart>(0, 0)));
-    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, false));
+    const effects = new OperationRule(
+        new Failures(false, false, true),
+        true,
+        false,
+        new OperationSupport(null, null, null, false),
+        new OperationPlatform(null, null, false, false),
+    );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("endTicket", true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, sequence, ownedPassing, types.ownedBinding());
@@ -77,8 +144,11 @@ function boundary(f: mut<Facts>, row: Start, answer: Answer, work: ActionId | nu
     f.answers.append(answer);
     f.replaced.append(null);
     // The failed end has consumed the last owner but still crosses the root.
-    if (work === null && !is<FailedEnd>(row.site)) {f.spans.append(new Run<ScopeExit>(0, 0));}
-    else {f.spans.append(f.pool.single(f.exits.add(new ScopeExit(rootScope(), id, work, null))));}
+    if (work === null && !is<FailedEnd>(row.site)) {
+        f.spans.append(new Run<ScopeExit>(0, 0));
+    } else {
+        f.spans.append(f.pool.single(f.exits.add(new ScopeExit(rootScope(), id, work, null))));
+    }
     return id;
 }
 
@@ -111,8 +181,12 @@ function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramR
     rows.addClass(new ClassLayout(site(20), ticket, "Ticket", native, new Run<Field>(0, 0)));
     rows.addEvidence(ticket, false, false);
     rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart>(0, 0)));
-    const field = rows.fields.add(new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing));
-    const form = damaged ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "HeldTicket") : new ClassForm(false, null, false, null);
+    const field = rows.fields.add(
+        new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing),
+    );
+    const form = damaged
+        ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "HeldTicket")
+        : new ClassForm(false, null, false, null);
     const fields = rows.pool.single(field);
     rows.addClass(new ClassLayout(site(1), t.ticket, "HeldTicket", form, fields));
     rows.addEvidence(t.ticket, false, false);
@@ -143,7 +217,9 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     const normal = path(f, new Route(new Normal(), work, new Caller(new Void())));
     let exits = new IdList<Start>();
     exits.append(boundary(f, new Start(new EnterBody(), null, null), enter, null));
-    if (!damaged) {exits.append(boundary(f, new Start(new FailedEnd(work), null, null), fail, null));}
+    if (!damaged) {
+        exits.append(boundary(f, new Start(new FailedEnd(work), null, null), fail, null));
+    }
     f.boundaries.append(f.pool.run(exits));
     let starts = new IdList<Start>();
     starts.append(boundary(f, new Start(new Edge(op(0), wayCompleted), null, null), normal, work));
@@ -151,7 +227,9 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     starts.append(boundary(f, new Start(new Edge(op(0), wayFailed), null, null), no, null));
     const put = use(f, op(0), usePut, slot(1));
     const outcome = new Outcome(true, false, true);
-    f.operations.append(new OperationFacts(outcome, f.pool.run(starts), new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), put));
+    f.operations.append(
+        new OperationFacts(outcome, f.pool.run(starts), new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), put),
+    );
     f.conversion.append(null);
     f.prefix.append(new Run<Prefix>(0, 0));
     return new Verified(move(body), move(f));
@@ -159,7 +237,13 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
 
 function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId, name: string): void {
     const receiver = rows.inputs.add(new Input(t.ticket, mutablePassing));
-    const signature = new CallSignature(rows.pool.single(receiver), true, t.nothing, ownedPassing, types.ownedBinding());
+    const signature = new CallSignature(
+        rows.pool.single(receiver),
+        true,
+        t.nothing,
+        ownedPassing,
+        types.ownedBinding(),
+    );
     const application = new Application(t.ticket, new Run<TypeRow>(0, 0));
     const source = new Definition(site(17), new Id<ModuleKey>(0), name);
     rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence, false)));
@@ -186,7 +270,9 @@ function splitEnd(f: mut<Facts>): ActionId {
             f.answers.exchange(id, row.closing === null ? fail : duringClose);
             const rest = f.exits.add(new ScopeExit(rootScope(), id, null, null));
             f.spans.exchange(id, f.pool.single(rest));
-        } else {starts.add(row);}
+        } else {
+            starts.add(row);
+        }
     }
     f.starts = move(starts);
     return close;
@@ -198,8 +284,11 @@ function failingFacts(): Facts {
     let routes = new Arena<Route>();
     for (let i: uint32 = 0; i < f.routes.count(); i += 1) {
         const route: Route = f.routes.at(new Id<Route>(i));
-        if (is<Closer>(route.to) && route.first !== null) {routes.add(new Route(route.reason, close, route.to));}
-        else {routes.add(route);}
+        if (is<Closer>(route.to) && route.first !== null) {
+            routes.add(new Route(route.reason, close, route.to));
+        } else {
+            routes.add(route);
+        }
     }
     f.routes = move(routes);
     let exits = new Arena<ScopeExit>();
@@ -207,7 +296,9 @@ function failingFacts(): Facts {
         const exit: ScopeExit = f.exits.at(new Id<ScopeExit>(i));
         if (exit.first !== null && exit.scope.same(rootScope()) && f.starts.at(exit.start).closing !== null) {
             exits.add(new ScopeExit(rootScope(), exit.start, close, exit.after));
-        } else {exits.add(exit);}
+        } else {
+            exits.add(exit);
+        }
     }
     f.exits = move(exits);
     return move(f);
@@ -224,11 +315,15 @@ function candidate(damaged: boolean): Program {
     return ticketSites(move(types), move(rows));
 }
 
-export function acceptsExternalHook(): boolean { return validateProgram(candidate(true)); }
+export function acceptsExternalHook(): boolean {
+    return validateProgram(candidate(true));
+}
 
 export function failingTicketProgram(): Program {
     const program = candidate(false);
-    if (!validateProgram(program)) {throw new Error("Invalid failing Ticket program");}
+    if (!validateProgram(program)) {
+        throw new Error("Invalid failing Ticket program");
+    }
     return move(program);
 }
 
@@ -240,7 +335,9 @@ function edge(code: Verified, index: uint32, way: EdgeWay): Route {
         const site = code.start(id).site;
         if (is<Edge>(site) && site.way.same(way)) {
             const answer = code.answer(id);
-            if (is<Possible>(answer)) {return code.route(answer.route);}
+            if (is<Possible>(answer)) {
+                return code.route(answer.route);
+            }
         }
     }
     throw new Error("Expected an executable edge");
@@ -248,46 +345,78 @@ function edge(code: Verified, index: uint32, way: EdgeWay): Route {
 
 function called(program: Program, code: Verified, index: uint32): string {
     const call = code.body.row(op(index)).operation;
-    if (!is<Call>(call)) {throw new Error("Expected a call");}
+    if (!is<Call>(call)) {
+        throw new Error("Expected a call");
+    }
     const target = call.target;
-    if (!is<Id<ExternalKey>>(target)) {throw new Error("Expected an imported function");}
+    if (!is<Id<ExternalKey>>(target)) {
+        throw new Error("Expected an imported function");
+    }
     return program.external(target).name;
 }
 
 function ended(code: Verified, id: ActionId): Route {
     const action = code.action(id);
-    if (!is<RunEnd>(action.work) || action.then !== null) {throw new Error("Expected one final end");}
+    if (!is<RunEnd>(action.work) || action.then !== null) {
+        throw new Error("Expected one final end");
+    }
     const failure = action.failure;
-    if (!is<Possible>(failure)) {throw new Error("Expected a possible end error");}
+    if (!is<Possible>(failure)) {
+        throw new Error("Expected a possible end error");
+    }
     const route = code.route(failure.route);
-    if (route.first !== null) {throw new Error("The end was already consumed");}
+    if (route.first !== null) {
+        throw new Error("The end was already consumed");
+    }
     return route;
 }
 
 function hookTrace(program: Program, code: Verified, id: ActionId): string {
     const work = code.action(id).work;
-    if (!is<RunEnd>(work)) {throw new Error("Missing Ticket end");}
+    if (!is<RunEnd>(work)) {
+        throw new Error("Missing Ticket end");
+    }
     const cleanup = program.cleanup(code.release(work.step).type);
-    if (!is<Cleanup>(cleanup)) {throw new Error("Missing cleanup");}
+    if (!is<Cleanup>(cleanup)) {
+        throw new Error("Missing cleanup");
+    }
     const target = cleanup.hook;
-    if (target === null) {throw new Error("Missing Ticket hook");}
+    if (target === null) {
+        throw new Error("Missing Ticket hook");
+    }
     const drop: borrow<Verified> = program.instance(target).code;
     const first = edge(drop, 0, wayCompleted).first;
-    if (first === null || !is<CallerError>(ended(drop, first).to)) {throw new Error("Missing sequence release failure");}
-    if (!drop.effect().same(releaseFailureOnly)) {throw new Error("Unexpected written failure of drop");}
+    if (first === null || !is<CallerError>(ended(drop, first).to)) {
+        throw new Error("Missing sequence release failure");
+    }
+    if (!drop.effect().same(releaseFailureOnly)) {
+        throw new Error("Unexpected written failure of drop");
+    }
     let output = createText();
     appendText(output, called(program, drop, 0));
     appendText(output, " closeSequence");
-    if (cleanup.parts.count !== 1) {throw new Error("Expected one native field");}
+    if (cleanup.parts.count !== 1) {
+        throw new Error("Expected one native field");
+    }
     const part = program.part(program.at(cleanup.parts, 0));
-    if (!is<FieldPart>(part) || part.position !== 0) {throw new Error("Expected the Ticket field");}
+    if (!is<FieldPart>(part) || part.position !== 0) {
+        throw new Error("Expected the Ticket field");
+    }
     const layout: borrow<ClassLayout | null> = program.classLayout(part.type);
-    if (layout === null) {throw new Error("Expected the native layout");}
+    if (layout === null) {
+        throw new Error("Expected the native layout");
+    }
     const name = layout.form.external;
-    if (name === null || name !== "Ticket") {throw new Error("Expected the native Ticket");}
+    if (name === null || name !== "Ticket") {
+        throw new Error("Expected the native Ticket");
+    }
     const end = program.cleanup(part.type);
-    if (!is<Cleanup>(end)) {throw new Error("Expected a native end");}
-    if (end.hook !== null || end.parts.count !== 0) {throw new Error("Expected the platform end alone");}
+    if (!is<Cleanup>(end)) {
+        throw new Error("Expected a native end");
+    }
+    if (end.hook !== null || end.parts.count !== 0) {
+        throw new Error("Expected the platform end alone");
+    }
     appendText(output, " end");
     return finishText(output);
 }
@@ -296,10 +425,14 @@ function resultOfEnd(code: Verified, action: ActionId): string {
     const error = ended(code, action).to;
     if (is<Closer>(error)) {
         const given = error.error;
-        if (given === null || !given.same(slot(1))) {throw new Error("Lost close error");}
+        if (given === null || !given.same(slot(1))) {
+            throw new Error("Lost close error");
+        }
         return " closer-end-error";
     }
-    if (!is<CallerError>(error) || !error.error.same(slot(1))) {throw new Error("Lost end error");}
+    if (!is<CallerError>(error) || !error.error.same(slot(1))) {
+        throw new Error("Lost end error");
+    }
     return " caller-end-error";
 }
 
@@ -315,22 +448,33 @@ export function endingTrace(scenario: string): string {
     } else if (scenario === "close") {
         route = edge(code, 11, wayClosed);
         const first = route.first;
-        if (first === null || !is<RunEnd>(code.action(first).work)) {throw new Error("Unclosed task");}
+        if (first === null || !is<RunEnd>(code.action(first).work)) {
+            throw new Error("Unclosed task");
+        }
         appendText(trace, "closeTask ");
     }
     const to = route.to;
-    if (!is<Finalizer>(to)) {throw new Error("Missing finalizer");}
+    if (!is<Finalizer>(to)) {
+        throw new Error("Missing finalizer");
+    }
     appendText(trace, called(program, code, 13));
     appendText(trace, " ");
     const waiting = code.waiting(to.waiting);
     let resumed: Route = code.route(waiting.resume);
-    if (is<Completed>(resumed.to)) {resumed = edge(code, 0, wayCompleted);}
+    if (is<Completed>(resumed.to)) {
+        resumed = edge(code, 0, wayCompleted);
+    }
     const action = resumed.first;
-    if (action === null) {throw new Error("Missing Ticket release");}
+    if (action === null) {
+        throw new Error("Missing Ticket release");
+    }
     appendText(trace, hookTrace(program, code, action));
-    if (scenario !== "success") {appendText(trace, resultOfEnd(code, action));}
-    else {
-        if (!is<Caller>(resumed.to)) {throw new Error("Expected normal return");}
+    if (scenario !== "success") {
+        appendText(trace, resultOfEnd(code, action));
+    } else {
+        if (!is<Caller>(resumed.to)) {
+            throw new Error("Expected normal return");
+        }
         appendText(trace, " return");
     }
     return finishText(trace);

@@ -2,11 +2,26 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
 import { machineFree } from "../../runtime/catalog.js";
-import { libraryBlock, libraryUnsafeCell, libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
+import {
+    libraryBlock,
+    libraryUnsafeCell,
+    libraryAsyncSequence,
+    librarySequence,
+    libraryTask,
+} from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { ArrayShape, FunctionShape, ListShape, HandleShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
+import {
+    ArrayShape,
+    FunctionShape,
+    ListShape,
+    HandleShape,
+    ObjectShape,
+    ResourceShape,
+    UnionShape,
+    ViewShape,
+} from "../../layout/model/shape.js";
 import { stepName } from "../../layout/model/view.js";
 import { runtimeCutList, runtimeUnwind } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -71,7 +86,9 @@ export class Parts {
     }
 
     // Whether something goes into the list.
-    waits(): boolean { return rowCount(this.pending) !== 0; }
+    waits(): boolean {
+        return rowCount(this.pending) !== 0;
+    }
 
     add(this: mut<Parts>, link: mut<Link>, type: TypeId, value: ExpressionId): void {
         if (this.waits() || returns(this.types, this.owner, type)) {
@@ -86,8 +103,11 @@ export class Parts {
     finish(this: mut<Parts>, link: mut<Link>, work: ExpressionId | null): IdList<Statement> {
         for (let position = rowCount(this.pending); position > 0; position -= 1) {
             const part = rowAt(this.pending, position - 1);
-            if (work === null) {throw new Error("A part that comes back needs the list");}
-            const step = returns(this.types, this.owner, part.type) ? stepOf(link, part.type)
+            if (work === null) {
+                throw new Error("A part that comes back needs the list");
+            }
+            const step = returns(this.types, this.owner, part.type)
+                ? stepOf(link, part.type)
                 : releaser(link, this.types.program, this.types.layout, part.type);
             const call = later(link, step, part.value, work);
             this.chain.add(link.tree, new Evaluate(call), false);
@@ -121,7 +141,9 @@ function boxed(link: mut<Link>, chain: mut<Chain>, value: ExpressionId): Express
 // Calls the hook. The result is the object that has the parts afterwards.
 function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId, value: ExpressionId): ExpressionId {
     const hook = cleanupOf(types.program, type).hook;
-    if (hook === null) {return value;}
+    if (hook === null) {
+        return value;
+    }
     const binding = link.instance(types.program, hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
@@ -142,14 +164,22 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
 }
 
 // The hook, then the fields in the order of the cleanup.
-function releaseClass(link: mut<Link>, types: Closed, whole: Part, shape: ObjectShape, work: ExpressionId | null): IdList<Statement> {
+function releaseClass(
+    link: mut<Link>,
+    types: Closed,
+    whole: Part,
+    shape: ObjectShape,
+    work: ExpressionId | null,
+): IdList<Statement> {
     const type = whole.type;
     const cleanup = cleanupOf(types.program, type);
     let parts = new Parts(types, type);
     const object = hooked(link, types, parts.chain, type, whole.value);
     for (let position: uint32 = 0; position < cleanup.parts.count; position += 1) {
         const part = types.program.part(types.program.at(cleanup.parts, position));
-        if (!is<FieldPart>(part) || !types.layout.releasing.has(part.type)) {continue;}
+        if (!is<FieldPart>(part) || !types.layout.releasing.has(part.type)) {
+            continue;
+        }
         const field = types.program.field(types.program.at(shape.fields, part.position));
         const inside = member(link.tree, object, field.name);
         parts.add(link, part.type, inside);
@@ -157,11 +187,19 @@ function releaseClass(link: mut<Link>, types: Closed, whole: Part, shape: Object
     return parts.finish(link, work);
 }
 
-function releaseUnion(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
+function releaseUnion(
+    link: mut<Link>,
+    types: Closed,
+    type: TypeId,
+    value: ExpressionId,
+    work: ExpressionId | null,
+): IdList<Statement> {
     let result = new IdList<Statement>();
     for (let position: uint32 = 0; position < types.program.types.alternativeCount(type); position += 1) {
         const arm = types.program.types.alternative(type, position);
-        if (!types.layout.releasing.has(arm)) {continue;}
+        if (!types.layout.releasing.has(arm)) {
+            continue;
+        }
         const test = active(link.tree, types.layout, type, value, arm);
         const inside = types.layout.shapes.tagged(type) ? member(link.tree, value, "value") : value;
         const call = releaseArm(link, types, type, new Part(arm, inside), work);
@@ -173,7 +211,9 @@ function releaseUnion(link: mut<Link>, types: Closed, type: TypeId, value: Expre
 
 // An arm that comes back is no union, so its step puts what it owns into the list.
 function releaseArm(link: mut<Link>, types: Closed, union: TypeId, arm: Part, work: ExpressionId | null): ExpressionId {
-    if (work === null || !returns(types, union, arm.type)) {return released(link, types.program, types.layout, arm.type, arm.value);}
+    if (work === null || !returns(types, union, arm.type)) {
+        return released(link, types.program, types.layout, arm.type, arm.value);
+    }
     const step = stepOf(link, arm.type);
     let inputs = new IdList<Expression>();
     inputs.append(arm.value);
@@ -204,7 +244,13 @@ function releaseElements(link: mut<Link>, types: Closed, element: TypeId, value:
 }
 
 // The array or the list goes into the list again, and above it its last element.
-function stepElements(link: mut<Link>, type: TypeId, element: TypeId, value: ExpressionId, work: ExpressionId): IdList<Statement> {
+function stepElements(
+    link: mut<Link>,
+    type: TypeId,
+    element: TypeId,
+    value: ExpressionId,
+    work: ExpressionId,
+): IdList<Statement> {
     const count = member(link.tree, value, "length");
     const zero = integer(link.tree, 0);
     const test = binary(link.tree, operatorNotEqual, count, zero);
@@ -219,65 +265,127 @@ function stepElements(link: mut<Link>, type: TypeId, element: TypeId, value: Exp
     return one(link.tree, new If(test, body, null));
 }
 
-function releaseSequence(link: mut<Link>, types: Closed, whole: Part, element: TypeId, work: ExpressionId | null): IdList<Statement> {
-    return work === null ? releaseElements(link, types, element, whole.value) : stepElements(link, whole.type, element, whole.value, work);
+function releaseSequence(
+    link: mut<Link>,
+    types: Closed,
+    whole: Part,
+    element: TypeId,
+    work: ExpressionId | null,
+): IdList<Statement> {
+    return work === null
+        ? releaseElements(link, types, element, whole.value)
+        : stepElements(link, whole.type, element, whole.value, work);
 }
 
-function releaseResource(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
+function releaseResource(
+    link: mut<Link>,
+    types: Closed,
+    type: TypeId,
+    value: ExpressionId,
+    work: ExpressionId | null,
+): IdList<Statement> {
     const shape = types.layout.shapes.at(type);
-    if (!is<ResourceShape>(shape)) {throw new Error("Expected a resource");}
+    if (!is<ResourceShape>(shape)) {
+        throw new Error("Expected a resource");
+    }
     const payload = shape.payload;
     if (shape.library.same(libraryBlock)) {
         const free = link.invoke1(machineFree, value);
         return one(link.tree, new Evaluate(free));
     }
     if (shape.library.same(libraryUnsafeCell) && payload !== null) {
-        if (!types.layout.releasing.has(payload)) {return new IdList<Statement>();}
+        if (!types.layout.releasing.has(payload)) {
+            return new IdList<Statement>();
+        }
         const call = releaseInside(link, types, type, new Part(payload, value), work);
         return one(link.tree, new Evaluate(call));
     }
-    if (shape.library.same(librarySequence) || shape.library.same(libraryAsyncSequence) || shape.library.same(libraryTask)) {
+    if (
+        shape.library.same(librarySequence) ||
+        shape.library.same(libraryAsyncSequence) ||
+        shape.library.same(libraryTask)
+    ) {
         const call = released(link, types.program, types.layout, type, value);
         return one(link.tree, new Evaluate(call));
     }
     throw new Error("A resource without a release");
 }
 
-function releaseInside(link: mut<Link>, types: Closed, owner: TypeId, part: Part, work: ExpressionId | null): ExpressionId {
-    if (work === null || !returns(types, owner, part.type)) {return released(link, types.program, types.layout, part.type, part.value);}
+function releaseInside(
+    link: mut<Link>,
+    types: Closed,
+    owner: TypeId,
+    part: Part,
+    work: ExpressionId | null,
+): ExpressionId {
+    if (work === null || !returns(types, owner, part.type)) {
+        return released(link, types.program, types.layout, part.type, part.value);
+    }
     const step = stepOf(link, part.type);
     return later(link, step, part.value, work);
 }
 
 // A closure has the function only if it owns something, an interface value only if its class does.
-function releaseHidden(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
+function releaseHidden(
+    link: mut<Link>,
+    types: Closed,
+    type: TypeId,
+    value: ExpressionId,
+    work: ExpressionId | null,
+): IdList<Statement> {
     const view = is<ViewShape>(types.layout.shapes.at(type));
-    if (view && types.layout.classes.delivery(type) !== null) {return new IdList<Statement>();}
+    if (view && types.layout.classes.delivery(type) !== null) {
+        return new IdList<Statement>();
+    }
     const callee = member(link.tree, value, work === null ? "release" : stepName);
     const missing = view ? link.tree.expressions.add(keywordNull) : link.tree.expressions.add(keywordEmpty);
     const test = binary(link.tree, operatorNotEqual, callee, missing);
     let inputs = new IdList<Expression>();
-    if (view) {inputs.append(viewed(link.tree, value));}
-    if (work !== null) {inputs.append(work);}
+    if (view) {
+        inputs.append(viewed(link.tree, value));
+    }
+    if (work !== null) {
+        inputs.append(work);
+    }
     const call = invoke(link.tree, callee, inputs);
     const row = when(link.tree, test, call);
     return one(link.tree, row);
 }
 
 // What releases one value. `work` is the list of the pending work in a step, and null in the release of a type without a group.
-function statementsOf(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
+function statementsOf(
+    link: mut<Link>,
+    types: Closed,
+    type: TypeId,
+    value: ExpressionId,
+    work: ExpressionId | null,
+): IdList<Statement> {
     const shape = types.layout.shapes.at(type);
     if (is<HandleShape>(shape)) {
         const row = types.program.classLayout(type);
-        if (row === null) {throw new Error("Missing native owner layout");}
+        if (row === null) {
+            throw new Error("Missing native owner layout");
+        }
         return releaseClass(link, types, new Part(type, value), new ObjectShape(row.fields, row.form), work);
     }
-    if (is<ObjectShape>(shape)) {return releaseClass(link, types, new Part(type, value), shape, work);}
-    if (is<UnionShape>(shape)) {return releaseUnion(link, types, type, value, work);}
-    if (is<ArrayShape>(shape)) {return releaseSequence(link, types, new Part(type, value), shape.element, work);}
-    if (is<ListShape>(shape)) {return releaseSequence(link, types, new Part(type, value), shape.element, work);}
-    if (is<ResourceShape>(shape)) {return releaseResource(link, types, type, value, work);}
-    if (!is<ViewShape>(shape) && !is<FunctionShape>(shape)) {throw new Error("A type without a release");}
+    if (is<ObjectShape>(shape)) {
+        return releaseClass(link, types, new Part(type, value), shape, work);
+    }
+    if (is<UnionShape>(shape)) {
+        return releaseUnion(link, types, type, value, work);
+    }
+    if (is<ArrayShape>(shape)) {
+        return releaseSequence(link, types, new Part(type, value), shape.element, work);
+    }
+    if (is<ListShape>(shape)) {
+        return releaseSequence(link, types, new Part(type, value), shape.element, work);
+    }
+    if (is<ResourceShape>(shape)) {
+        return releaseResource(link, types, type, value, work);
+    }
+    if (!is<ViewShape>(shape) && !is<FunctionShape>(shape)) {
+        throw new Error("A type without a release");
+    }
     return releaseHidden(link, types, type, value, work);
 }
 

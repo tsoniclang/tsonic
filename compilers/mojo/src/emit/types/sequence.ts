@@ -4,9 +4,21 @@ import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAddress, runtimeEndnative, runtimeEndsequence, runtimeEndsequencelooped, runtimeFailure, runtimeHeadat,
-    runtimeNextnative, runtimeNextitem, runtimeNextitemlooped, runtimeRequestframe, runtimeRequests, runtimeUnreached,
-    runtimeWalking } from "../../runtime/catalog.js";
+import {
+    runtimeAddress,
+    runtimeEndnative,
+    runtimeEndsequence,
+    runtimeEndsequencelooped,
+    runtimeFailure,
+    runtimeHeadat,
+    runtimeNextnative,
+    runtimeNextitem,
+    runtimeNextitemlooped,
+    runtimeRequestframe,
+    runtimeRequests,
+    runtimeUnreached,
+    runtimeWalking,
+} from "../../runtime/catalog.js";
 import { receiver } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { copyNever, ElementTrait, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
@@ -28,7 +40,13 @@ function address(link: mut<Link>): ExpressionId {
     return member(link.tree, self, addressName);
 }
 
-function branch(link: mut<Link>, statements: mut<IdList<Statement>>, call: ExpressionId, ends: boolean, tag: uint32 | null): void {
+function branch(
+    link: mut<Link>,
+    statements: mut<IdList<Statement>>,
+    call: ExpressionId,
+    ends: boolean,
+    tag: uint32 | null,
+): void {
     const action = link.tree.addStatement(ends ? new Evaluate(call, true) : new Return(call));
     if (tag === null) {
         statements.append(action);
@@ -36,7 +54,9 @@ function branch(link: mut<Link>, statements: mut<IdList<Statement>>, call: Expre
     }
     let inside = new IdList<Statement>();
     inside.append(action);
-    if (ends) {inside.append(link.tree.addStatement(new Return(null)));}
+    if (ends) {
+        inside.append(link.tree.addStatement(new Return(null)));
+    }
     const from = address(link);
     const head = runtimeCall(link, runtimeHeadat, from);
     const number = member(link.tree, head, "number");
@@ -64,8 +84,11 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
             at = applied2(link, runtimeRequestframe, pending, at, loop);
         }
         let call = at;
-        if (link.layout.looped(row.body)) {call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);}
-        else {call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);}
+        if (link.layout.looped(row.body)) {
+            call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);
+        } else {
+            call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);
+        }
         const last = position + 1 === rowCount(rows) && !native;
         branch(link, statements, call, result === null, last ? null : index + 1);
     }
@@ -84,7 +107,12 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
     const error = link.runtimeType(runtimeFailure);
     const parameters = link.tree.parameters.run(inputs);
     const direct = result !== null && rowCount(rows) === 1 && !native;
-    return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(result, error), link.tree.block(statements), direct, null));
+    return new Method(
+        name,
+        conventionEnd,
+        null,
+        new Routine(parameters, new Outcome(result, error), link.tree.block(statements), direct, null),
+    );
 }
 
 // Hand the frame to a waiting caller, consuming the sequence handle.

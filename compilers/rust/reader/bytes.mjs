@@ -1,1 +1,3 @@
-export function input(content) { return content; }
+export function input(content) {
+    return content;
+}

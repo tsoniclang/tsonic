@@ -8,9 +8,11 @@ export {
     nativeRequestClone,
     nativeRequestReplaceHeaders,
     nativeRequestReadAll,
-    nativeRequestTakeSequence
+    nativeRequestTakeSequence,
 } from "./host.js";
 
 export class HostHeaders {
-    constructor(entries) { this.entries = entries; }
+    constructor(entries) {
+        this.entries = entries;
+    }
 }

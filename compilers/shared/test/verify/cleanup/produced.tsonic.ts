@@ -35,32 +35,58 @@ import { verify } from "../../../src/verify/checks/verify.js";
 // Check a single body with the declared completion of its direct callees.
 function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, reports: mut<Reports>): boolean {
     const instance = demand.reserveDefinition(context.headers, context.declaration, reports);
-    if (instance === null || !demand.calls(context.headers, context.declaration, body, reports) || !demand.contracts(context.headers, reports)) {throw new Error("Stopped reserving a function");}
+    if (
+        instance === null ||
+        !demand.calls(context.headers, context.declaration, body, reports) ||
+        !demand.contracts(context.headers, reports)
+    ) {
+        throw new Error("Stopped reserving a function");
+    }
     let constants = new Arena<Constant>();
     const arrows = arrowsOf(body.rows, 0);
     let bodies = lower(body, arrows, new ResolvedTargets(context.headers, demand), constants, reports);
-    if (bodies === null) {throw new Error("Stopped lowering a function");}
-    if (rowCount(bodies) !== 1) {throw new Error("Unexpected arrow");}
-    if (!demand.stores(context.headers, context.declaration, bodies, reports) || !demand.contracts(context.headers, reports)) {throw new Error("No storage");}
+    if (bodies === null) {
+        throw new Error("Stopped lowering a function");
+    }
+    if (rowCount(bodies) !== 1) {
+        throw new Error("Unexpected arrow");
+    }
+    if (
+        !demand.stores(context.headers, context.declaration, bodies, reports) ||
+        !demand.contracts(context.headers, reports)
+    ) {
+        throw new Error("No storage");
+    }
     const count = demand.close();
     const lowered = popRow(bodies);
     let effects = new Effects(count);
     for (let i: uint32 = 0; i < count; i += 1) {
         const header = demand.selected(i).header;
-        effects.declare(!context.headers.types().kind(header.bodyResult).same(kindNever), !formOf(header.suspension).same(ordinaryForm));
+        effects.declare(
+            !context.headers.types().kind(header.bodyResult).same(kindNever),
+            !formOf(header.suspension).same(ordinaryForm),
+        );
     }
     const evidence = new BodyEvidence(constants, demand, context.headers, instance);
     const row = effects.row(instance);
     const escaped = scan(new Course(lowered, effects, evidence, askEffects), reports);
-    if (escaped === null) {throw new Error("Stopped collecting effects");}
+    if (escaped === null) {
+        throw new Error("Stopped collecting effects");
+    }
     effects.fail(row, escaped);
     let demands = new Demands();
     let threads = new Threads();
     let handover = new Handover(instanceOwner(instance), demands, threads, null);
     const checked = verify(move(lowered), effects, evidence, handover, reports);
-    if (reports.stopped()) {throw new Error("Stopped during verification");}
-    if (checked === null) {return false;}
-    if (!validateBody(checked, null)) {throw new Error("Invalid publication");}
+    if (reports.stopped()) {
+        throw new Error("Stopped during verification");
+    }
+    if (checked === null) {
+        return false;
+    }
+    if (!validateBody(checked, null)) {
+        throw new Error("Invalid publication");
+    }
     return true;
 }
 
@@ -68,8 +94,12 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
 function check(bindings: Bindings, reports: mut<Reports>): string {
     const syntax = bindings.syntax();
     let tasks = resolveHeaders(bindings, reports);
-    if (tasks === null || reports.stopped()) {throw new Error("Stopped at signatures");}
-    if (reports.hasErrors()) {return reports.latestCode().name;}
+    if (tasks === null || reports.stopped()) {
+        throw new Error("Stopped at signatures");
+    }
+    if (reports.hasErrors()) {
+        return reports.latestCode().name;
+    }
     preparePrimitives(tasks.editTypes());
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) {
         throw new Error("Header publication failed");
@@ -77,16 +107,24 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     let headers = tasks.publish(reports);
     const declaration = bindings.declarationAt(bindings.count() - 1);
     const result = headers.bodyResult(declaration);
-    if (result === null) {throw new Error("No result");}
+    if (result === null) {
+        throw new Error("No result");
+    }
     const arrows = new ArrowBodies();
     let trials = new Trials();
     let context = new Context(bindings, headers, arrows, trials, new Unit(declaration, null, result));
     const body = checkBody(context, reports);
-    if (reports.hasErrors()) {return reports.latestCode().name;}
-    if (body === null || is<Unresolved>(body)) {throw new Error("Stopped during typing");}
+    if (reports.hasErrors()) {
+        return reports.latestCode().name;
+    }
+    if (body === null || is<Unresolved>(body)) {
+        throw new Error("Stopped during typing");
+    }
     let demand = new Demand(bindings, demandCode);
     if (!verified(context, body, demand, reports)) {
-        if (reports.findingCount() === 2) {return "two findings";}
+        if (reports.findingCount() === 2) {
+            return "two findings";
+        }
         return reports.latestCode().name;
     }
     return "ok";
@@ -110,26 +148,41 @@ function readSource(bytes: owned<InputBytes>): Input {
     project.input.module(new ModuleKey("app", "entry.ts", 0), move(bytes), false);
     project.input.root(new ModuleKey("app", "entry.ts", 0));
     const progress = project.finish();
-    if (progress === null) {throw new Error("Finished project");}
+    if (progress === null) {
+        throw new Error("Finished project");
+    }
     return bindInput(move(progress));
 }
 
 function bindInput(progress: owned<Progress>): Input {
     let reports = move(progress.reports);
     progress.reports = null;
-    if (reports === null) {throw new Error("Admission failed");}
+    if (reports === null) {
+        throw new Error("Admission failed");
+    }
     let closure = new Closure();
     const items = progress.collection.admitted.take();
-    const syntax = progress.collection.discovery.close(progress.collection.admitted.catalog,
-        progress.collection.admitted.paths, closure, move(items), reports);
-    if (syntax === null) {throw new Error("Discovery failed");}
+    const syntax = progress.collection.discovery.close(
+        progress.collection.admitted.catalog,
+        progress.collection.admitted.paths,
+        closure,
+        move(items),
+        reports,
+    );
+    if (syntax === null) {
+        throw new Error("Discovery failed");
+    }
     const bindings = bindProject(move(syntax), closure, reports);
-    if (!is<Bindings>(bindings)) {throw new Error("Binding failed");}
+    if (!is<Bindings>(bindings)) {
+        throw new Error("Binding failed");
+    }
     return new Input(move(bindings), move(reports));
 }
 
 export function publish(bytes: owned<InputBytes>): string {
     let source = readSource(move(bytes));
-    if (source.reports.hasErrors()) {return source.reports.latestCode().name;}
+    if (source.reports.hasErrors()) {
+        return source.reports.latestCode().name;
+    }
     return check(source.bindings, source.reports);
 }

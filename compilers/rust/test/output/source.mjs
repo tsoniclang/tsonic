@@ -11,12 +11,16 @@ export function emit(text, application = false, testBuild = false) {
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     options.test = testBuild;
-    if (!application) {api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));}
+    if (!application) {
+        api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
+    }
     return api.emitRust(checked.program, options);
 }
 
 export function checkClient(project, body) {
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     #[allow(unused_imports)]
     use tsonic_runtime::Text;
@@ -24,5 +28,6 @@ fn main() {
         ${body}
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 }

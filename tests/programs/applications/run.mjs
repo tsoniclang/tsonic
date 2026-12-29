@@ -6,7 +6,13 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("./", import.meta.url));
 export const printing = readFileSync(join(root, "console.tsonic.ts"), "utf8");
 export const applications = ["background", "deep", "foreign", "holes", "lent", "mixed", "nulls", "primes", "weak"];
-assert.deepEqual(readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort(), applications);
+assert.deepEqual(
+    readdirSync(root, { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => entry.name)
+        .sort(),
+    applications,
+);
 
 // Each entry names an accepted case of the rule exercised by the application.
 export const applicationRules = new Map([
@@ -18,7 +24,9 @@ export function applicationFiles(name) {
     const folder = join(root, name);
     const files = { "console.ts": printing };
     for (const path of readdirSync(folder).sort()) {
-        if (path.endsWith(".tsonic.ts")) {files[path.replace(/\.tsonic\.ts$/, ".ts")] = readFileSync(join(folder, path), "utf8");}
+        if (path.endsWith(".tsonic.ts")) {
+            files[path.replace(/\.tsonic\.ts$/, ".ts")] = readFileSync(join(folder, path), "utf8");
+        }
     }
     return files;
 }

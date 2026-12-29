@@ -19,8 +19,16 @@ export function sound(context: Context, left: TypedExpression, right: TypedExpre
     const first = types.kind(left.type).same(kindString);
     const other = first ? right : left;
     const kind = types.kind(other.type);
-    if (kind.same(kindString) || kind.same(kindChar) || kind.same(kindNever)) {return true;}
-    invalidOperand(context, other, term(context, types.existingPrimitive(kindString)), first ? left.node : right.node, reports);
+    if (kind.same(kindString) || kind.same(kindChar) || kind.same(kindNever)) {
+        return true;
+    }
+    invalidOperand(
+        context,
+        other,
+        term(context, types.existingPrimitive(kindString)),
+        first ? left.node : right.node,
+        reports,
+    );
     return false;
 }
 
@@ -30,7 +38,13 @@ function joined(context: Context, rows: mut<TypedRows>, node: NodeId, parts: IdL
 }
 
 // `a + b`. One text and another text or a single character.
-export function join(context: Context, rows: mut<TypedRows>, node: NodeId, left: ExpressionId, right: ExpressionId): ExpressionId {
+export function join(
+    context: Context,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId {
     let parts = new IdList<TypedExpression>();
     parts.append(left);
     parts.append(right);
@@ -38,15 +52,27 @@ export function join(context: Context, rows: mut<TypedRows>, node: NodeId, left:
 }
 
 // The parts of a template, in their order.
-export function woven(context: Context, rows: mut<TypedRows>, node: NodeId, parts: IdList<TypedExpression>,
-    reports: mut<Reports>): ExpressionId | null {
+export function woven(
+    context: Context,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    parts: IdList<TypedExpression>,
+    reports: mut<Reports>,
+): ExpressionId | null {
     const types = context.headers.types();
     let valid = true;
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value: TypedExpression = rows.expressions.at(parts.at(position));
         const kind = types.kind(value.type);
-        if (is<Faulty>(value.meaning)) {valid = false;}
-        else if (!kind.numeric() && !kind.same(kindString) && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindNever)) {
+        if (is<Faulty>(value.meaning)) {
+            valid = false;
+        } else if (
+            !kind.numeric() &&
+            !kind.same(kindString) &&
+            !kind.same(kindBoolean) &&
+            !kind.same(kindChar) &&
+            !kind.same(kindNever)
+        ) {
             invalidOperand(context, value, "Scalar", null, reports);
             valid = false;
         }

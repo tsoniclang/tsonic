@@ -25,7 +25,10 @@ function emit(api, program) {
     }
     const { project, diagnostic } = api.emitRust(program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    assert.deepEqual(project.manifest.exports.map(row => row.name), ["run"]);
+    assert.deepEqual(
+        project.manifest.exports.map(row => row.name),
+        ["run"],
+    );
     return project;
 }
 
@@ -51,7 +54,9 @@ fn exercise(limit: u32, mode: &'static str, error: Option<&str>, expected: &[&st
 }
 
 `;
-const client = exercise + `
+const client =
+    exercise +
+    `
 fn main() {
     exercise(0, "empty", None, &["more", "record", "end"]);
     exercise(1, "ready", None, &["more", "check", "tick", "deliver", "more", "record", "end"]);
@@ -66,7 +71,9 @@ fn main() {
 }
 `;
 
-const failing = exercise + `
+const failing =
+    exercise +
+    `
 fn main() {
     exercise(0, "empty", None, &["more", "record", "endTicket", "E", "end"]);
     exercise(0, "end", Some("E_error"), &["more", "record", "endTicket", "E", "end"]);
@@ -100,8 +107,9 @@ test("the published Ticket body runs every observable departure on Rust", async 
 
 async function run(project, client, input) {
     const provider = await readFile(new URL("ticket.rs", import.meta.url), "utf8");
-    const files = project.files.map(file => file.path === "lib.rs"
-        ? { ...file, text: file.text + "\npub mod provider;\n" } : file);
+    const files = project.files.map(file =>
+        file.path === "lib.rs" ? { ...file, text: file.text + "\npub mod provider;\n" } : file,
+    );
     files.push({ path: "provider.rs", text: provider + input });
     runClient({ ...project, files }, client, process.env.TSONIC_RUST_CASE_RELEASE === "1");
 }

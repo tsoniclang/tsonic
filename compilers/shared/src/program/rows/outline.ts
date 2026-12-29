@@ -49,12 +49,20 @@ export class Outline {
         this.counts = new Uint32Vector(0xffff_ffff);
         this.lasts = new Uint32Vector(0xffff_ffff);
         let walk = new BlockWalk(body);
-        while (walk.more()) {this.number(body, walk.next(body));}
+        while (walk.more()) {
+            this.number(body, walk.next(body));
+        }
     }
 
-    count(): uint32 { return this.owners.count(); }
-    size(block: uint32): uint32 { return this.counts.at(block); }
-    spot(operation: OperationId): Spot { return new Spot(this.blocks.at(operation.position), this.positions.at(operation.position)); }
+    count(): uint32 {
+        return this.owners.count();
+    }
+    size(block: uint32): uint32 {
+        return this.counts.at(block);
+    }
+    spot(operation: OperationId): Spot {
+        return new Spot(this.blocks.at(operation.position), this.positions.at(operation.position));
+    }
 
     // The operation at a position of a block.
     operation(body: Body, spot: Spot): OperationId {
@@ -62,14 +70,22 @@ export class Outline {
     }
 
     // The number of the first block that belongs to the operation.
-    inside(operation: OperationId): uint32 { return this.contents.at(operation.position); }
+    inside(operation: OperationId): uint32 {
+        return this.contents.at(operation.position);
+    }
 
     // One more than the position of the operation that contains the block, or zero for the root.
-    owner(block: uint32): uint32 { return this.owners.at(block); }
-    scope(scope: ScopeId): uint32 { return this.scopes.at(scope.position); }
+    owner(block: uint32): uint32 {
+        return this.owners.at(block);
+    }
+    scope(scope: ScopeId): uint32 {
+        return this.scopes.at(scope.position);
+    }
 
     // Whether the block is the last one of its operation. In a `Protect` with a finalizer that is the finalizer.
-    last(block: uint32): boolean { return this.lasts.at(block) !== 0; }
+    last(block: uint32): boolean {
+        return this.lasts.at(block) !== 0;
+    }
 
     // The scope whose body is this block, or null.
     scopeOf(block: uint32): ScopeId | null {
@@ -80,7 +96,9 @@ export class Outline {
     // The position in the block of the operation that contains this one.
     inBlock(operation: OperationId, block: uint32): uint32 {
         let spot = this.spot(operation);
-        while (spot.block !== block) {spot = this.spot(new Id<OperationRow>(this.owner(spot.block) - 1));}
+        while (spot.block !== block) {
+            spot = this.spot(new Id<OperationRow>(this.owner(spot.block) - 1));
+        }
         return spot.position;
     }
 
@@ -89,7 +107,9 @@ export class Outline {
         let block = this.spot(operation).block;
         while (block !== 0) {
             const owner = this.owner(block) - 1;
-            if (owner === outer.position) {return true;}
+            if (owner === outer.position) {
+                return true;
+            }
             block = this.blocks.at(owner);
         }
         return false;
@@ -98,7 +118,9 @@ export class Outline {
     // Whether the operation is in the block, at any depth.
     within(block: uint32, operation: OperationId): boolean {
         let around = this.spot(operation).block;
-        while (around > block) {around = this.blocks.at(this.owner(around) - 1);}
+        while (around > block) {
+            around = this.blocks.at(this.owner(around) - 1);
+        }
         return around === block;
     }
 
@@ -109,8 +131,9 @@ export class Outline {
         this.firsts.append(item.block.first);
         this.counts.append(item.block.count);
         this.lasts.append(item.last ? 1 : 0);
-        if (item.owner === 0) {this.marks.replace(block, rootScope().position + 1);}
-        else if (item.ordinal === 0) {
+        if (item.owner === 0) {
+            this.marks.replace(block, rootScope().position + 1);
+        } else if (item.ordinal === 0) {
             this.contents.replace(item.owner - 1, block);
             const operation = body.row(new Id<OperationRow>(item.owner - 1)).operation;
             if (is<Scope>(operation)) {
@@ -135,16 +158,22 @@ export class StartChanges {
         this.starts = new PairIndex();
         for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
             const at = code.change(new Id<FlagChange>(i)).at;
-            if (is<Id<Start>>(at)) {this.starts.insert(at.position, 0, 1);}
+            if (is<Id<Start>>(at)) {
+                this.starts.insert(at.position, 0, 1);
+            }
         }
     }
 
-    at(start: StartId): boolean { return this.starts.lookup(start.position, 0) !== null; }
+    at(start: StartId): boolean {
+        return this.starts.lookup(start.position, 0) !== null;
+    }
 
     // A straight transfer carries no end, installation or flag write
     // and does not enter or leave a pending handler or close.
     quiet(code: Verified, start: StartId, route: RouteId): boolean {
-        if (code.route(route).first !== null || this.at(start)) {return false;}
+        if (code.route(route).first !== null || this.at(start)) {
+            return false;
+        }
         return this.sameContext(code, start, route);
     }
 
@@ -155,8 +184,12 @@ export class StartChanges {
         const closing = before.closing;
         const nextWaiting = after.waiting;
         const nextClosing = after.closing;
-        if (waiting === null ? nextWaiting !== null : nextWaiting === null || !waiting.same(nextWaiting)) {return false;}
-        if (closing === null ? nextClosing !== null : nextClosing === null || !closing.same(nextClosing)) {return false;}
+        if (waiting === null ? nextWaiting !== null : nextWaiting === null || !waiting.same(nextWaiting)) {
+            return false;
+        }
+        if (closing === null ? nextClosing !== null : nextClosing === null || !closing.same(nextClosing)) {
+            return false;
+        }
         return true;
     }
 }

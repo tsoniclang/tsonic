@@ -25,7 +25,11 @@ async function task(work) {
 
 function lookupOptions(family, hints, verbatim, order, all) {
     return {
-        all, family, hints: hints ?? undefined, verbatim: verbatim ?? undefined, order: order ?? undefined,
+        all,
+        family,
+        hints: hints ?? undefined,
+        verbatim: verbatim ?? undefined,
+        order: order ?? undefined,
     };
 }
 
@@ -107,7 +111,7 @@ export function setServersNative(servers) {
 }
 
 export function createResolverNative(timeout, tries) {
-    return sync(() => timeout === null ? new dns.Resolver() : new dns.Resolver({ timeout, tries }));
+    return sync(() => (timeout === null ? new dns.Resolver() : new dns.Resolver({ timeout, tries })));
 }
 
 export function resolverSetLocalAddressNative(resolver, ipv4, ipv6) {
@@ -129,7 +133,9 @@ function anyRecords(records) {
 }
 
 export function anyRecordType(record) {
-    if (record.type === undefined && record.certUsage !== undefined) {return "TLSA";}
+    if (record.type === undefined && record.certUsage !== undefined) {
+        return "TLSA";
+    }
     return record.type;
 }
 
@@ -150,7 +156,7 @@ export function readAnyNaptrRecord(record) {
         regexp: record.regexp,
         replacement: record.replacement,
         order: record.order,
-        preference: record.preference
+        preference: record.preference,
     };
 }
 
@@ -169,7 +175,7 @@ export function readAnySoaRecord(record) {
         refresh: record.refresh,
         retry: record.retry,
         expire: record.expire,
-        minttl: record.minttl
+        minttl: record.minttl,
     };
 }
 
@@ -178,7 +184,7 @@ export function readAnySrvRecord(record) {
         name: record.name,
         port: record.port,
         priority: record.priority,
-        weight: record.weight
+        weight: record.weight,
     };
 }
 
@@ -198,7 +204,7 @@ function tlsaFields(record) {
         certUsage: record.certUsage,
         selector: record.selector,
         match: record.match,
-        data: new Uint8Array(record.data)
+        data: new Uint8Array(record.data),
     };
 }
 

@@ -14,14 +14,20 @@ class Table {
     constructor(owner: Package) {
         this.folder = owner.folder;
         this.entries = new Map<string, Archive>();
-        for (const row of owner.settings.uses.archives) {this.entries.set(row.key, row.value);}
+        for (const row of owner.settings.uses.archives) {
+            this.entries.set(row.key, row.value);
+        }
     }
 
     path(key: string, system: string): string {
         const row = this.entries.get(key);
-        if (row === null) {throw new Error(`No archive named ${key}.`);}
+        if (row === null) {
+            throw new Error(`No archive named ${key}.`);
+        }
         const path = system === "linux" ? row.linux : system === "macos" ? row.macos : null;
-        if (path === null) {throw new Error(`The archive ${key} has no file for ${system}.`);}
+        if (path === null) {
+            throw new Error(`The archive ${key} has no file for ${system}.`);
+        }
         return join(this.folder, path);
     }
 }
@@ -40,14 +46,22 @@ class Selected {
         if (!this.files.has(real)) {
             const entries = definitions(readFileSync(real), linux);
             for (const previous of this.requested) {
-                if (entries.defines(previous.key)) {throw new Error(`The symbol ${previous.key} has conflicting definitions.`);}
+                if (entries.defines(previous.key)) {
+                    throw new Error(`The symbol ${previous.key} has conflicting definitions.`);
+                }
             }
             this.files.set(real, move(entries));
         }
-        if (!this.files[real].callable(symbol)) {throw new Error(`No unique external function ${symbol} in ${real}.`);}
-        if (this.requested.has(symbol) && this.requested[symbol] === real) {return;}
+        if (!this.files[real].callable(symbol)) {
+            throw new Error(`No unique external function ${symbol} in ${real}.`);
+        }
+        if (this.requested.has(symbol) && this.requested[symbol] === real) {
+            return;
+        }
         for (const file of this.files) {
-            if (file.key !== real && file.value.defines(symbol)) {throw new Error(`The symbol ${symbol} has conflicting definitions.`);}
+            if (file.key !== real && file.value.defines(symbol)) {
+                throw new Error(`The symbol ${symbol} has conflicting definitions.`);
+            }
         }
         this.requested.set(symbol, real);
     }
@@ -65,20 +79,38 @@ export class Archives {
     }
 
     register(this: mut<Archives>, owner: Package): void {
-        if (owner.settings.uses.archives.count !== 0) {this.tables.set(owner.instance, new Table(owner));}
+        if (owner.settings.uses.archives.count !== 0) {
+            this.tables.set(owner.instance, new Table(owner));
+        }
     }
 
-    resolve(this: mut<Archives>, instance: string, key: string, system: string, symbol: string, used: mut<Set<string>>): string {
-        if (!this.tables.has(instance)) {throw new Error(`The package ${instance} has no archive table.`);}
+    resolve(
+        this: mut<Archives>,
+        instance: string,
+        key: string,
+        system: string,
+        symbol: string,
+        used: mut<Set<string>>,
+    ): string {
+        if (!this.tables.has(instance)) {
+            throw new Error(`The package ${instance} has no archive table.`);
+        }
         const path = this.tables[instance].path(key, system);
-        if (!isFile(path)) {throw new Error(`Missing archive ${path}.`);}
+        if (!isFile(path)) {
+            throw new Error(`Missing archive ${path}.`);
+        }
         const real = realpathSync(path);
         const folder = realpathSync(this.tables[instance].folder);
-        if (!staysInside(forward(relative(folder, real)))) {throw new Error(`The archive ${path} leaves its package.`);}
+        if (!staysInside(forward(relative(folder, real)))) {
+            throw new Error(`The archive ${path} leaves its package.`);
+        }
         used.add(path);
         used.add(real);
-        if (system === "linux") {this.linux.require(real, symbol, true);}
-        else {this.macos.require(real, symbol, false);}
+        if (system === "linux") {
+            this.linux.require(real, symbol, true);
+        } else {
+            this.macos.require(real, symbol, false);
+        }
         return real;
     }
 }

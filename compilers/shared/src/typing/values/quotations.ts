@@ -3,7 +3,15 @@ import { issueAST04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { NumericDomain } from "../../names/declarations/standard.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { Field } from "../../syntax/nodes/declaration.js";
 import { Binary, Call } from "../../syntax/nodes/expression.js";
@@ -11,22 +19,66 @@ import { falseLiteral, Literal, nullLiteral, trueLiteral } from "../../syntax/to
 import { TextLiteral } from "../../syntax/nodes/production.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { binaryCoalesce, binaryStrictEqual, binaryStrictNotEqual } from "../../syntax/tokens/operation-roles.js";
-import { type NumericOperator, opAdd, opDivide, opMultiply, opNegate, opRemainder, opSubtract } from "../../syntax/tokens/operators.js";
+import {
+    type NumericOperator,
+    opAdd,
+    opDivide,
+    opMultiply,
+    opNegate,
+    opRemainder,
+    opSubtract,
+} from "../../syntax/tokens/operators.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber, type OpenOperation } from "../../types/builtins/open-numbers.js";
-import { compareTruth, compareText, Relation, relationEqual, relationGreater, relationGreaterEqual,
-    relationLess, relationLessEqual } from "../../types/domains/operators.js";
-import { Named, type QuotationId, type Quotations, ReadField, ReadInput, type Term, Written } from "../../types/formation/quotations.js";
+import {
+    compareTruth,
+    compareText,
+    Relation,
+    relationEqual,
+    relationGreater,
+    relationGreaterEqual,
+    relationLess,
+    relationLessEqual,
+} from "../../types/domains/operators.js";
+import {
+    Named,
+    type QuotationId,
+    type Quotations,
+    ReadField,
+    ReadInput,
+    type Term,
+    Written,
+} from "../../types/formation/quotations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedBody, TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Calculation, Choice, Comparison, Conversion, type ExpressionId, Joining, ModuleRead, Negation, OpenCalculation, Projection,
-    QuotedRead, Read, ShortCircuit, StaticRead, Tested, Transfer, type TypedExpression, UnaryCalculation, View } from "../rows/expressions.js";
+import {
+    Calculation,
+    Choice,
+    Comparison,
+    Conversion,
+    type ExpressionId,
+    Joining,
+    ModuleRead,
+    Negation,
+    OpenCalculation,
+    Projection,
+    QuotedRead,
+    Read,
+    ShortCircuit,
+    StaticRead,
+    Tested,
+    Transfer,
+    type TypedExpression,
+    UnaryCalculation,
+    View,
+} from "../rows/expressions.js";
 import { writtenNumber } from "./literals.js";
 import { Return, Sequence, type TypedStatement } from "../rows/statements.js";
 
-export const outsideName = "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function.";
+export const outsideName =
+    "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function.";
 const otherForm = "An AST does not have this form. The handbook lists the operations that it has.";
 const privateField = "An AST does not show a private field.";
 const noValue = "The arrow has to give a value.";
@@ -77,26 +129,46 @@ class Nothing implements ImplicitlyCopyable {
 type Task = Visit | Finish | Nothing;
 
 function relationName(relation: Relation): string {
-    if (relation.same(relationEqual)) {return "equal";}
-    if (relation.same(relationLess)) {return "less";}
-    if (relation.same(relationLessEqual)) {return "lessOrEqual";}
-    if (relation.same(relationGreater)) {return "greater";}
+    if (relation.same(relationEqual)) {
+        return "equal";
+    }
+    if (relation.same(relationLess)) {
+        return "less";
+    }
+    if (relation.same(relationLessEqual)) {
+        return "lessOrEqual";
+    }
+    if (relation.same(relationGreater)) {
+        return "greater";
+    }
     return relation.same(relationGreaterEqual) ? "greaterOrEqual" : "different";
 }
 
 // Null for an operator that no AST has.
 function operatorName(operator: NumericOperator): string | null {
-    if (operator.same(opAdd)) {return "add";}
-    if (operator.same(opSubtract)) {return "subtract";}
-    if (operator.same(opMultiply)) {return "multiply";}
-    if (operator.same(opDivide)) {return "divide";}
-    if (operator.same(opRemainder)) {return "remainder";}
+    if (operator.same(opAdd)) {
+        return "add";
+    }
+    if (operator.same(opSubtract)) {
+        return "subtract";
+    }
+    if (operator.same(opMultiply)) {
+        return "multiply";
+    }
+    if (operator.same(opDivide)) {
+        return "divide";
+    }
+    if (operator.same(opRemainder)) {
+        return "remainder";
+    }
     return operator.same(opNegate) ? "negate" : null;
 }
 
 function openName(operation: OpenOperation): string | null {
     const form = operation.form;
-    if (is<Relation>(form)) {return relationName(form);}
+    if (is<Relation>(form)) {
+        return relationName(form);
+    }
     return is<NumericDomain>(form) ? "convert" : operatorName(form);
 }
 
@@ -110,8 +182,12 @@ function comparisonName(form: Comparison): string | null {
 function literal(context: Context, node: NodeId): boolean {
     const syntax = context.bindings.syntax();
     const data = syntax.production(node);
-    if (is<TextLiteral>(data) || writtenNumber(syntax, node) !== null) {return true;}
-    if (is<Literal>(data)) {return data.same(trueLiteral) || data.same(falseLiteral) || data.same(nullLiteral);}
+    if (is<TextLiteral>(data) || writtenNumber(syntax, node) !== null) {
+        return true;
+    }
+    if (is<Literal>(data)) {
+        return data.same(trueLiteral) || data.same(falseLiteral) || data.same(nullLiteral);
+    }
     return false;
 }
 
@@ -127,13 +203,25 @@ class Walk {
         this.terms = new IdList<Term>();
     }
 
-    private visit(this: mut<Walk>, id: ExpressionId): void { appendRow<Task>(this.tasks, new Visit(id, this.rows.expressions.at(id).type)); }
+    private visit(this: mut<Walk>, id: ExpressionId): void {
+        appendRow<Task>(this.tasks, new Visit(id, this.rows.expressions.at(id).type));
+    }
 
     // The first input is on top, so its terms are written first.
-    private operation(this: mut<Walk>, name: string | null, type: TypeId, first: ExpressionId, second: ExpressionId | null): string | null {
-        if (name === null) {return otherForm;}
+    private operation(
+        this: mut<Walk>,
+        name: string | null,
+        type: TypeId,
+        first: ExpressionId,
+        second: ExpressionId | null,
+    ): string | null {
+        if (name === null) {
+            return otherForm;
+        }
         appendRow<Task>(this.tasks, new Finish(name, type, false, second !== null));
-        if (second !== null) {this.visit(second);}
+        if (second !== null) {
+            this.visit(second);
+        }
         this.visit(first);
         return null;
     }
@@ -148,8 +236,12 @@ class Walk {
     private field(this: mut<Walk>, context: Context, form: Projection, type: TypeId): string | null {
         const field = form.field;
         const data = field === null ? null : context.bindings.syntax().production(context.bindings.definition(field));
-        if (form.shared !== null) {return otherForm;}
-        if (is<Field>(data) && data.restricted) {return privateField;}
+        if (form.shared !== null) {
+            return otherForm;
+        }
+        if (is<Field>(data) && data.restricted) {
+            return privateField;
+        }
         appendRow<Task>(this.tasks, new Finish(this.rows.places.nameOf(form.name), type, true, false));
         this.visit(form.base);
         return null;
@@ -159,13 +251,25 @@ class Walk {
     private absence(this: mut<Walk>, context: Context, form: Tested, row: TypedExpression): string | null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(row.node);
-        if (!is<Binary>(data) || (!data.operator.same(binaryStrictEqual) && !data.operator.same(binaryStrictNotEqual))) {return otherForm;}
-        appendRow<Task>(this.tasks, new Finish(data.operator.same(binaryStrictEqual) ? "equal" : "different", row.type, false, true));
+        if (
+            !is<Binary>(data) ||
+            (!data.operator.same(binaryStrictEqual) && !data.operator.same(binaryStrictNotEqual))
+        ) {
+            return otherForm;
+        }
+        appendRow<Task>(
+            this.tasks,
+            new Finish(data.operator.same(binaryStrictEqual) ? "equal" : "different", row.type, false, true),
+        );
         const subject = this.rows.expressions.at(form.subject).node;
         const last = subject.position >= data.right.of(row.node).position;
-        if (last) {this.visit(form.subject);}
+        if (last) {
+            this.visit(form.subject);
+        }
         appendRow<Task>(this.tasks, new Nothing());
-        if (!last) {this.visit(form.subject);}
+        if (!last) {
+            this.visit(form.subject);
+        }
         return null;
     }
 
@@ -173,14 +277,18 @@ class Walk {
         const operand = this.rows.expressions.at(form.operand);
         const test = operand.meaning;
         // `!==` with null is one operation of the source.
-        if (is<Tested>(test) && operand.node.same(row.node)) {return this.absence(context, test, row);}
+        if (is<Tested>(test) && operand.node.same(row.node)) {
+            return this.absence(context, test, row);
+        }
         return this.operation("not", row.type, form.operand, null);
     }
 
     private choice(this: mut<Walk>, context: Context, form: Choice, row: TypedExpression): string | null {
         const data = context.bindings.syntax().production(row.node);
         const test = this.rows.expressions.at(form.test).meaning;
-        if (!is<Binary>(data) || !data.operator.same(binaryCoalesce) || !is<Tested>(test)) {return otherForm;}
+        if (!is<Binary>(data) || !data.operator.same(binaryCoalesce) || !is<Tested>(test)) {
+            return otherForm;
+        }
         return this.operation("coalesce", row.type, test.subject, form.no);
     }
 
@@ -188,12 +296,16 @@ class Walk {
         const row: TypedExpression = this.rows.expressions.at(task.id);
         const form = row.meaning;
         if (is<Scalar | OpenNumber | string>(form)) {
-            if (!literal(context, row.node)) {return otherForm;}
+            if (!literal(context, row.node)) {
+                return otherForm;
+            }
             this.terms.append(output.write(new Written(form, task.type)));
             return null;
         }
         if (is<Read>(form)) {
-            if (!this.rows.locals.isParameter(form.local)) {return otherForm;}
+            if (!this.rows.locals.isParameter(form.local)) {
+                return otherForm;
+            }
             this.terms.append(output.write(new ReadInput(form.local.position, task.type)));
             return null;
         }
@@ -203,26 +315,48 @@ class Walk {
         }
         if (is<Transfer>(form)) {
             // The value of a place, and not `value.clone()` or `move(…)`.
-            if (form.moving || !this.rows.expressions.at(form.operand).node.same(row.node)) {return otherForm;}
+            if (form.moving || !this.rows.expressions.at(form.operand).node.same(row.node)) {
+                return otherForm;
+            }
             appendRow<Task>(this.tasks, new Visit(form.operand, task.type));
             return null;
         }
-        if (is<Projection>(form)) {return this.field(context, form, task.type);}
-        if (is<Tested>(form)) {return this.absence(context, form, row);}
-        if (is<Negation>(form)) {return this.inverted(context, form, row);}
-        if (is<Choice>(form)) {return this.choice(context, form, row);}
-        if (is<ShortCircuit>(form)) {return this.operation(form.decisive ? "or" : "and", row.type, form.left, form.right);}
-        if (is<Comparison>(form)) {return this.operation(comparisonName(form), row.type, form.left, form.right);}
-        if (is<Calculation>(form)) {return this.operation(operatorName(form.operation.operator), row.type, form.left, form.right);}
-        if (is<UnaryCalculation>(form)) {return this.operation(operatorName(form.operation.operator), row.type, form.operand, null);}
-        if (is<OpenCalculation>(form)) {return this.operation(openName(form.operation), row.type, form.left, form.right);}
+        if (is<Projection>(form)) {
+            return this.field(context, form, task.type);
+        }
+        if (is<Tested>(form)) {
+            return this.absence(context, form, row);
+        }
+        if (is<Negation>(form)) {
+            return this.inverted(context, form, row);
+        }
+        if (is<Choice>(form)) {
+            return this.choice(context, form, row);
+        }
+        if (is<ShortCircuit>(form)) {
+            return this.operation(form.decisive ? "or" : "and", row.type, form.left, form.right);
+        }
+        if (is<Comparison>(form)) {
+            return this.operation(comparisonName(form), row.type, form.left, form.right);
+        }
+        if (is<Calculation>(form)) {
+            return this.operation(operatorName(form.operation.operator), row.type, form.left, form.right);
+        }
+        if (is<UnaryCalculation>(form)) {
+            return this.operation(operatorName(form.operation.operator), row.type, form.operand, null);
+        }
+        if (is<OpenCalculation>(form)) {
+            return this.operation(openName(form.operation), row.type, form.left, form.right);
+        }
         const data = context.bindings.syntax().production(row.node);
         if (is<Conversion>(form)) {
             const plain = is<Call>(data);
             return this.operation(plain ? "convert" : null, row.type, form.operand, null);
         }
         if (is<Joining>(form)) {
-            if (!is<Binary>(data) || form.count !== 2) {return otherForm;}
+            if (!is<Binary>(data) || form.count !== 2) {
+                return otherForm;
+            }
             return this.pair("join", row.type, form.first);
         }
         return is<ModuleRead | StaticRead | QuotedRead>(form) ? outsideName : otherForm;
@@ -231,21 +365,36 @@ class Walk {
     private finish(this: mut<Walk>, task: Finish, output: mut<Quotations>): void {
         const second = task.pair ? this.terms.pop() : null;
         const first = this.terms.pop();
-        this.terms.append(output.write(task.field ? new ReadField(first, task.name, task.type) : new Named(task.name, first, second, task.type)));
+        this.terms.append(
+            output.write(
+                task.field
+                    ? new ReadField(first, task.name, task.type)
+                    : new Named(task.name, first, second, task.type),
+            ),
+        );
     }
 
     // False after a finding.
-    follow(this: mut<Walk>, context: Context, root: ExpressionId, output: mut<Quotations>, reports: mut<Reports>): boolean {
+    follow(
+        this: mut<Walk>,
+        context: Context,
+        root: ExpressionId,
+        output: mut<Quotations>,
+        reports: mut<Reports>,
+    ): boolean {
         this.visit(root);
         while (rowCount(this.tasks) !== 0) {
             const task = popRow(this.tasks);
-            if (is<Finish>(task)) {this.finish(task, output);}
-            else if (is<Nothing>(task)) {
+            if (is<Finish>(task)) {
+                this.finish(task, output);
+            } else if (is<Nothing>(task)) {
                 const type = context.headers.types().existingPrimitive(kindAbsence);
                 this.terms.append(output.write(new Written(Scalar.absent(), type)));
             } else {
                 const reason = this.open(context, task, output);
-                if (reason === null) {continue;}
+                if (reason === null) {
+                    continue;
+                }
                 const node = this.rows.expressions.at(task.id).node;
                 reports.report(Finding.hinted(issueAST04, context.bindings.syntax().span(node), null, reason));
                 return false;
@@ -256,7 +405,13 @@ class Walk {
 }
 
 // The rows of one arrow. Null after a finding.
-export function quotation(context: Context, arrow: CheckedArrow, place: NodeId, output: mut<Quotations>, reports: mut<Reports>): QuotationId | null {
+export function quotation(
+    context: Context,
+    arrow: CheckedArrow,
+    place: NodeId,
+    output: mut<Quotations>,
+    reports: mut<Reports>,
+): QuotationId | null {
     const body: borrow<TypedBody> = arrow.body;
     let root: TypedStatement = body.rows.statements.at(body.root);
     let action = root.action;
@@ -272,9 +427,13 @@ export function quotation(context: Context, arrow: CheckedArrow, place: NodeId, 
     }
     const first = output.termCount();
     let walk = new Walk(body.rows);
-    if (!walk.follow(context, value, output, reports)) {return null;}
+    if (!walk.follow(context, value, output, reports)) {
+        return null;
+    }
     const types = context.headers.types();
     let inputs = new IdList<TypeRow>();
-    for (let position: uint32 = 0; position < types.parameterCount(arrow.type); position += 1) {inputs.append(types.parameterType(arrow.type, position));}
+    for (let position: uint32 = 0; position < types.parameterCount(arrow.type); position += 1) {
+        inputs.append(types.parameterType(arrow.type, position));
+    }
     return output.add(place, inputs, first);
 }

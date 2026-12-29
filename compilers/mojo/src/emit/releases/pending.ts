@@ -18,8 +18,21 @@ import { Evaluate, If, Inferred, type Statement, While } from "../../tree/statem
 import { conventionChange, conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { damaged } from "../adapters/runtime.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, member, method0, method1, reference,
-    take, text, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    member,
+    method0,
+    method1,
+    reference,
+    take,
+    text,
+    typeValue,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { loopParameter, typeOf1, valueType } from "../types/typing.js";
 import { takeName } from "../values/fields.js";
@@ -55,13 +68,22 @@ function consumeEmpty(link: mut<Link>, type: TypeId, stack: ExpressionId): Expre
 
 function stackOf(types: IdList<TypeRow>, type: TypeId): uint32 {
     for (let i: uint32 = 0; i < types.count(); i += 1) {
-        if (types.at(i).same(type)) {return i;}
+        if (types.at(i).same(type)) {
+            return i;
+        }
     }
     throw new Error("An owner outside its recursive group");
 }
 
-function push(link: mut<Link>, body: mut<IdList<Statement>>, types: IdList<TypeRow>, stacks: IdList<Expression>,
-    order: ExpressionId, type: TypeId, value: ExpressionId): void {
+function push(
+    link: mut<Link>,
+    body: mut<IdList<Statement>>,
+    types: IdList<TypeRow>,
+    stacks: IdList<Expression>,
+    order: ExpressionId,
+    type: TypeId,
+    value: ExpressionId,
+): void {
     const index = stackOf(types, type);
     const form = optional(link, type);
     const make = typeValue(link.tree, form);
@@ -103,7 +125,9 @@ export function pendingFields(link: mut<Link>, type: TypeId): Method {
     const fields = fieldRun(link.program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(link.program, type, i);
-        if (!field.content.owned() || !link.layout.releasing.requiresPlan(field.type)) {continue;}
+        if (!field.content.owned() || !link.layout.releasing.requiresPlan(field.type)) {
+            continue;
+        }
         const name = fieldName(link.program, type, field.name);
         const part = member(link.tree, value, name);
         const moved = take(link.tree, part);
@@ -115,8 +139,15 @@ export function pendingFields(link: mut<Link>, type: TypeId): Method {
     return new Method("release", conventionEnd, null, routine);
 }
 
-function pendingArm(link: mut<Link>, body: mut<IdList<Statement>>, types: IdList<TypeRow>, stacks: IdList<Expression>,
-    order: ExpressionId, type: TypeId, value: ExpressionId): void {
+function pendingArm(
+    link: mut<Link>,
+    body: mut<IdList<Statement>>,
+    types: IdList<TypeRow>,
+    stacks: IdList<Expression>,
+    order: ExpressionId,
+    type: TypeId,
+    value: ExpressionId,
+): void {
     const tag = member(link.tree, value, "tag");
     let rest = new IdList<Statement>();
     const reason = text(link.tree, "Invalid recursive union tag");
@@ -131,8 +162,11 @@ function pendingArm(link: mut<Link>, body: mut<IdList<Statement>>, types: IdList
         const owner = take(link.tree, value);
         const item = method0(link.tree, owner, takeName(arm));
         let branch = new IdList<Statement>();
-        if (link.layout.releasing.requiresPlan(arm)) {push(link, branch, types, stacks, order, arm, item);}
-        else {add(link, branch, new Evaluate(item, false));}
+        if (link.layout.releasing.requiresPlan(arm)) {
+            push(link, branch, types, stacks, order, arm, item);
+        } else {
+            add(link, branch, new Evaluate(item, false));
+        }
         const yes = link.tree.block(branch);
         let rows = new IdList<Statement>();
         add(link, rows, new If(test, yes, next));
@@ -142,8 +176,14 @@ function pendingArm(link: mut<Link>, body: mut<IdList<Statement>>, types: IdList
     add(link, body, dispatch);
 }
 
-function consume(link: mut<Link>, types: IdList<TypeRow>, stacks: IdList<Expression>, order: ExpressionId,
-    loop: ExpressionId | null, body: mut<IdList<Statement>>): void {
+function consume(
+    link: mut<Link>,
+    types: IdList<TypeRow>,
+    stacks: IdList<Expression>,
+    order: ExpressionId,
+    loop: ExpressionId | null,
+    body: mut<IdList<Statement>>,
+): void {
     const head = link.tree.bindings.add(new Binding("kind"));
     const pop = method0(link.tree, order, "pop");
     add(link, body, new Inferred(head, pop, false));
@@ -157,12 +197,17 @@ function consume(link: mut<Link>, types: IdList<TypeRow>, stacks: IdList<Express
         const binding = link.tree.bindings.add(new Binding("current"));
         add(link, one, new Inferred(binding, owner, false));
         const value = reference(link.tree, binding);
-        if (tagged(link.program, type)) {pendingArm(link, one, types, stacks, order, type, value);}
-        else {
+        if (tagged(link.program, type)) {
+            pendingArm(link, one, types, stacks, order, type, value);
+        } else {
             let inputs = new IdList<Expression>();
             inputs.append(order);
-            for (let j: uint32 = 0; j < stacks.count(); j += 1) {inputs.append(stacks.at(j));}
-            if (loop !== null) {inputs.append(loop);}
+            for (let j: uint32 = 0; j < stacks.count(); j += 1) {
+                inputs.append(stacks.at(j));
+            }
+            if (loop !== null) {
+                inputs.append(loop);
+            }
             const current = take(link.tree, value);
             const release = member(link.tree, current, "release");
             const end = invoke(link.tree, release, inputs);
@@ -218,7 +263,9 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
     const root = stackOf(types, type);
     const name = concat("end_group_", decimal(types.at(0).position));
     const looped = link.layout.releaseLooped(type);
-    if (root === 0) {driver(link, types, name, looped);}
+    if (root === 0) {
+        driver(link, types, name, looped);
+    }
     const input = link.tree.bindings.add(new Binding("value"));
     const form = valueType(link, type);
     let inputs = new IdList<Parameter>();
@@ -229,8 +276,9 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
     for (let i: uint32 = 0; i < types.count(); i += 1) {
         const stack = stackType(link, types.at(i));
         const list = typeValue(link.tree, stack);
-        if (i !== root) {args.append(invoke0(link.tree, list));}
-        else {
+        if (i !== root) {
+            args.append(invoke0(link.tree, list));
+        } else {
             const item = optional(link, type);
             const make = typeValue(link.tree, item);
             const value = reference(link.tree, input);
@@ -245,7 +293,9 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
             args.append(take(link.tree, initial));
         }
     }
-    if (looped) {args.append(loopParameter(link, inputs));}
+    if (looped) {
+        args.append(loopParameter(link, inputs));
+    }
     const runner = link.common(name);
     const callee = reference(link.tree, runner);
     const run = invoke(link.tree, callee, args);

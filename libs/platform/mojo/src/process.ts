@@ -7,9 +7,23 @@ export function signalSource(number: int32, nativeCode: (error: Error) => int32 
 }
 
 export {
-    programArguments, changeDirectory, abortProgram, finishProgram, identityNumber,
-    processNumber, groupNumbers, executablePath, signalProcess, fileMask, accountNumber,
-    setNumber, setSupplementary, initializeGroups, resourceNumbers, addressLimit, releaseSignal,
-    taskSnapshot
+    programArguments,
+    changeDirectory,
+    abortProgram,
+    finishProgram,
+    identityNumber,
+    processNumber,
+    groupNumbers,
+    executablePath,
+    signalProcess,
+    fileMask,
+    accountNumber,
+    setNumber,
+    setSupplementary,
+    initializeGroups,
+    resourceNumbers,
+    addressLimit,
+    releaseSignal,
+    taskSnapshot,
 } from "service:process";
 export type { Resources, TaskInfo } from "service:process";

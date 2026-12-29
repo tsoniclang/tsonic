@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
-import { closeSync, fstatSync, existsSync, linkSync, lstatSync, readFileSync, statfsSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+    closeSync,
+    fstatSync,
+    existsSync,
+    linkSync,
+    lstatSync,
+    readFileSync,
+    statfsSync,
+    statSync,
+    symlinkSync,
+    writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const span = ["buffer", "uint64"];
@@ -14,7 +25,7 @@ export const fileEntries = [
     ["fs", "changeOwner", [...span, "int32", "int32", "uint8", ...span]],
     ["fs", "accessPath", [...span, "uint32", ...span]],
     ["fs", "changeTimes", [...span, ...span, "uint8", ...span]],
-    ["fs", "fileSystemNumbers", [...span, ...span]]
+    ["fs", "fileSystemNumbers", [...span, ...span]],
 ];
 
 function text(value) {
@@ -27,9 +38,20 @@ function metadata(call, path, follow) {
     assert.equal(call(...text(path), Number(follow), output, 64n), 0);
     const info = (follow ? statSync : lstatSync)(path, { bigint: true });
     const scale = 1000000000n;
-    const expected = [info.mode, info.size, info.mtimeNs / scale, info.mtimeNs % scale,
-        info.dev, info.ino, info.atimeNs / scale, info.atimeNs % scale];
-    assert.deepEqual(Array.from({ length: 8 }, (_, i) => output.readBigInt64LE(i * 8)), expected);
+    const expected = [
+        info.mode,
+        info.size,
+        info.mtimeNs / scale,
+        info.mtimeNs % scale,
+        info.dev,
+        info.ino,
+        info.atimeNs / scale,
+        info.atimeNs % scale,
+    ];
+    assert.deepEqual(
+        Array.from({ length: 8 }, (_, i) => output.readBigInt64LE(i * 8)),
+        expected,
+    );
 }
 
 function properties(calls, path) {
@@ -60,7 +82,9 @@ export const directoryEntry = ["fs", "directoryEntries", [...span, ...span]];
 function entries(call, path, claim) {
     const reply = Buffer.alloc(24);
     const status = call(...text(path), reply, 24n);
-    if (status === 2) {throw Error("directoryEntries failed " + JSON.stringify(claim(reply).toString()));}
+    if (status === 2) {
+        throw Error("directoryEntries failed " + JSON.stringify(claim(reply).toString()));
+    }
     assert.equal(status, 1);
     const data = claim(reply);
     assert.equal(data.readBigUInt64LE(0), 3n);
@@ -75,12 +99,17 @@ function entries(call, path, claim) {
         offset += count;
     }
     assert.equal(offset, data.length);
-    assert.deepEqual(found.sort(), [["link", 10], ["renamed", 8], ["ü-猫", 8]]);
+    assert.deepEqual(found.sort(), [
+        ["link", 10],
+        ["renamed", 8],
+        ["ü-猫", 8],
+    ]);
 }
 
 export function checkFiles(handle, names, claim, fresh, directory) {
-    const calls = Object.fromEntries(fileEntries.map(([module, name]) =>
-        [name, handle.functions[names.entry([module, name])]]));
+    const calls = Object.fromEntries(
+        fileEntries.map(([module, name]) => [name, handle.functions[names.entry([module, name])]]),
+    );
     const reply = Buffer.alloc(24, 61);
     assert.equal(calls.createDirectory(...text(fresh), 0o700, reply, 24n), 0);
     assert.deepEqual(reply, Buffer.alloc(24));
@@ -109,7 +138,9 @@ export function checkFiles(handle, names, claim, fresh, directory) {
         assert.equal(claim(reply).readInt32LE(8), 2);
     }
     properties(calls, source);
-    if (directory) {entries(handle.functions[names.entry(["fs", "directoryEntries"])], fresh, claim);}
+    if (directory) {
+        entries(handle.functions[names.entry(["fs", "directoryEntries"])], fresh, claim);
+    }
 }
 
 export const transferEntry = ["bridge/transfer", "open", [...span, "uint32", "uint32", ...span]];

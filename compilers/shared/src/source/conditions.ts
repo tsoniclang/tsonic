@@ -8,7 +8,9 @@ export class AboveMinimum implements ImplicitlyCopyable {}
 // A condition that only the author of the program can check.
 export class Residual implements ImplicitlyCopyable {
     readonly text: string;
-    constructor(text: string) { this.text = text; }
+    constructor(text: string) {
+        this.text = text;
+    }
 }
 
 export type Condition = AboveMinimum | Residual | null;
@@ -29,9 +31,20 @@ export class Stated implements ImplicitlyCopyable {
 export type ConditionEvidence = Unknown | None | Required | Stated;
 
 function space(value: uint32): boolean {
-    return (value >= 9 && value <= 13) || value === 32 || value === 0x85 || value === 0xa0 || value === 0x1680
-        || (value >= 0x2000 && value <= 0x200a) || value === 0x2028 || value === 0x2029 || value === 0x202f
-        || value === 0x205f || value === 0x3000 || value === 0xfeff;
+    return (
+        (value >= 9 && value <= 13) ||
+        value === 32 ||
+        value === 0x85 ||
+        value === 0xa0 ||
+        value === 0x1680 ||
+        (value >= 0x2000 && value <= 0x200a) ||
+        value === 0x2028 ||
+        value === 0x2029 ||
+        value === 0x202f ||
+        value === 0x205f ||
+        value === 0x3000 ||
+        value === 0xfeff
+    );
 }
 
 function conditionText(text: string): boolean {
@@ -39,8 +52,12 @@ function conditionText(text: string): boolean {
     let at: uint32 = 0;
     while (at < length) {
         const value = scalarAt(text, at);
-        if (value === null) {return false;}
-        if (!space(value)) {return true;}
+        if (value === null) {
+            return false;
+        }
+        if (!space(value)) {
+            return true;
+        }
         at += unitWidth(value);
     }
     return false;
@@ -49,18 +66,30 @@ function conditionText(text: string): boolean {
 // Compare evidence before projecting a direct-call premise. In particular a
 // fallback message on a raw declaration is never reader-authored text.
 export function coversCondition(author: ConditionEvidence, reader: ConditionEvidence): boolean {
-    if (is<None>(reader)) {return true;}
-    if (is<Unknown>(reader)) {return is<Unknown>(author) || (is<Stated>(author) && is<Residual>(author.condition));}
-    if (!is<Stated>(author)) {return false;}
+    if (is<None>(reader)) {
+        return true;
+    }
+    if (is<Unknown>(reader)) {
+        return is<Unknown>(author) || (is<Stated>(author) && is<Residual>(author.condition));
+    }
+    if (!is<Stated>(author)) {
+        return false;
+    }
     const have = author.condition;
-    if (is<Required>(reader)) {return is<Residual>(have) && conditionText(have.text);}
+    if (is<Required>(reader)) {
+        return is<Residual>(have) && conditionText(have.text);
+    }
     const need = reader.condition;
-    if (is<AboveMinimum>(need)) {return is<AboveMinimum>(have);}
+    if (is<AboveMinimum>(need)) {
+        return is<AboveMinimum>(have);
+    }
     return is<Residual>(have) && have.text === need.text;
 }
 
 export function validEvidence(evidence: ConditionEvidence): boolean {
-    if (!is<Stated>(evidence)) {return true;}
+    if (!is<Stated>(evidence)) {
+        return true;
+    }
     const condition = evidence.condition;
     return is<AboveMinimum>(condition) || conditionText(condition.text);
 }

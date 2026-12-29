@@ -3,7 +3,15 @@ import type { Body } from "../../core/bodies/body.js";
 import { type Loop, type Protect, Scope } from "../../core/operations/control.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { after as afterwards, type Cursor, enterStep, last, loopBody, type LoopNext, type LoopPart } from "../../core/bodies/walk.js";
+import {
+    after as afterwards,
+    type Cursor,
+    enterStep,
+    last,
+    loopBody,
+    type LoopNext,
+    type LoopPart,
+} from "../../core/bodies/walk.js";
 import type { Facts } from "../../flow/facts.js";
 import { Delta } from "../../flow/deltas.js";
 import { type Merge, Paths, pathsOutside } from "../../flow/paths.js";
@@ -90,15 +98,21 @@ export class LoopFrame<K, V> {
     }
 
     cost(to: LoopNext, facts: Facts<K, V>): uint32 {
-        if (to.same(enterStep)) {return this.step.cost(facts);}
+        if (to.same(enterStep)) {
+            return this.step.cost(facts);
+        }
         return to.same(afterwards) ? this.after.cost(facts) : this.head.cost(facts);
     }
 
     // Control arrives from inside the loop.
     arrive<R extends Merge<K, V>>(this: mut<LoopFrame<K, V>>, to: LoopNext, facts: Facts<K, V>, rule: mut<R>): void {
-        if (to.same(enterStep)) {this.step.collect(facts, rule);}
-        else if (to.same(afterwards)) {this.after.collect(facts, rule);}
-        else if (this.head.collect(facts, rule)) {this.again = true;}
+        if (to.same(enterStep)) {
+            this.step.collect(facts, rule);
+        } else if (to.same(afterwards)) {
+            this.after.collect(facts, rule);
+        } else if (this.head.collect(facts, rule)) {
+            this.again = true;
+        }
     }
 
     restart(this: mut<LoopFrame<K, V>>): void {
@@ -124,8 +138,12 @@ export class Purpose implements ImplicitlyCopyable {
 class GuardPart implements ImplicitlyCopyable {
     private readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: GuardPart): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: GuardPart): boolean {
+        return this.label === other.label;
+    }
 }
 
 export const guardBody = new GuardPart("body");
@@ -184,7 +202,9 @@ export class GuardFrame<K, V> {
         this.group = 0;
     }
 
-    current(): Wait { return rowAt(this.waiting, this.group).wait; }
+    current(): Wait {
+        return rowAt(this.waiting, this.group).wait;
+    }
 
     closes(): boolean {
         return this.part.same(guardFinalizer) && this.current().departing.closing;
@@ -192,7 +212,9 @@ export class GuardFrame<K, V> {
 
     // Whether an edge ends here instead of going further out. `failing` is true if a handler can get its error.
     holds(failing: boolean): boolean {
-        if (this.part.same(guardFinalizer)) {return false;}
+        if (this.part.same(guardFinalizer)) {
+            return false;
+        }
         return this.protect.finalizer !== null || this.handles(failing);
     }
 
@@ -205,12 +227,16 @@ export class GuardFrame<K, V> {
         const handler = this.protect.handler;
         const operation = last(body, handler === null || this.part.same(guardBody) ? this.protect.body : handler.body);
         const row = operation === null ? null : body.rows.operations.at(operation).operation;
-        if (row === null || !is<Scope>(row)) {throw new Error("A protected region without a scope");}
+        if (row === null || !is<Scope>(row)) {
+            throw new Error("A protected region without a scope");
+        }
         return row.mark;
     }
 
     // How much the state of an edge that waits costs, if all changes in force are looked at.
-    whole(facts: Facts<K, V>): uint32 { return facts.mark() - this.mark; }
+    whole(facts: Facts<K, V>): uint32 {
+        return facts.mark() - this.mark;
+    }
 
     // The same if the log since the last such edge can tell that nothing has changed. Null if it is longer.
     since(facts: Facts<K, V>): uint32 | null {
@@ -221,7 +247,9 @@ export class GuardFrame<K, V> {
     // Whether the last edge had the state that the facts have now.
     again(this: mut<GuardFrame<K, V>>, facts: Facts<K, V>): boolean {
         const last = rowCount(this.states) - 1;
-        if (!rowAt(this.states, last).holds(facts, this.seen)) {return false;}
+        if (!rowAt(this.states, last).holds(facts, this.seen)) {
+            return false;
+        }
         this.seen = facts.logged();
         return true;
     }
@@ -231,10 +259,14 @@ export class GuardFrame<K, V> {
         const state = new Delta<K, V>(facts, this.mark, this.operation.position);
         const count = rowCount(this.states);
         this.seen = facts.logged();
-        if (count === 0 || !rowAt(this.states, count - 1).same(state)) {appendRow(this.states, move(state));}
+        if (count === 0 || !rowAt(this.states, count - 1).same(state)) {
+            appendRow(this.states, move(state));
+        }
     }
 
-    more(): boolean { return this.group < rowCount(this.waiting); }
+    more(): boolean {
+        return this.group < rowCount(this.waiting);
+    }
 }
 
 export type Frame<K, V> = ScopeFrame | ChooseFrame<K, V> | LoopFrame<K, V> | GuardFrame<K, V>;

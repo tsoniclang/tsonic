@@ -54,12 +54,17 @@ export function onBeforeExitNative(listener) {
 }
 
 export function onUncaughtNative(listener) {
-    return subscribe(process, "uncaughtException", listener, (call, error) => {
-        const code = error !== null && typeof error === "object" && typeof error.code === "string"
-            ? error.code
-            : "";
-        call(messageOf(error), code);
-    }, "exit");
+    return subscribe(
+        process,
+        "uncaughtException",
+        listener,
+        (call, error) => {
+            const code =
+                error !== null && typeof error === "object" && typeof error.code === "string" ? error.code : "";
+            call(messageOf(error), code);
+        },
+        "exit",
+    );
 }
 
 export function onUnhandledNative(listener) {
@@ -131,13 +136,17 @@ export function emitWarningNative(warning, isError, type, code, detail) {
 }
 
 export function onWarningNative(listener) {
-    return subscribe(process, "warning", listener, (call, warning) => {
-        const error = warning instanceof Error ? warning : new Error(messageOf(warning));
-        const type = typeof error.name === "string" && error.name.length > 0
-            ? error.name
-            : "Warning";
-        const code = typeof error.code === "string" ? error.code : null;
-        const detail = typeof error.detail === "string" ? error.detail : null;
-        call(error, type, code, detail);
-    }, "exit");
+    return subscribe(
+        process,
+        "warning",
+        listener,
+        (call, warning) => {
+            const error = warning instanceof Error ? warning : new Error(messageOf(warning));
+            const type = typeof error.name === "string" && error.name.length > 0 ? error.name : "Warning";
+            const code = typeof error.code === "string" ? error.code : null;
+            const detail = typeof error.detail === "string" ? error.detail : null;
+            call(error, type, code, detail);
+        },
+        "exit",
+    );
 }

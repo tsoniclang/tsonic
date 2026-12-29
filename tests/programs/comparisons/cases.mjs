@@ -17,10 +17,20 @@ for (const answer of results.calls) console.log(JSON.stringify(answer));
 // Every case is a project. Its calls are one run, and the functions that they name are exported. Without calls a library
 // exports what its root does.
 export function caseProject(content) {
-    const project = projectOf(content), calls = content.calls ?? [];
-    const names = calls.length > 0 ? [...new Set(calls.map(row => row.call))] : project.library ? { roots: project.roots.slice(0, 1) } : [];
+    const project = projectOf(content),
+        calls = content.calls ?? [];
+    const names =
+        calls.length > 0
+            ? [...new Set(calls.map(row => row.call))]
+            : project.library
+              ? { roots: project.roots.slice(0, 1) }
+              : [];
     return {
-        ...project, exports: names, worker: false, providers: [],
-        files: calls.length === 0 ? {} : { "calls.mjs": client(calls) }, runs: calls.length === 0 ? [] : [{ arguments: ["calls.mjs"] }],
+        ...project,
+        exports: names,
+        worker: false,
+        providers: [],
+        files: calls.length === 0 ? {} : { "calls.mjs": client(calls) },
+        runs: calls.length === 0 ? [] : [{ arguments: ["calls.mjs"] }],
     };
 }

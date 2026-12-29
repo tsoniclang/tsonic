@@ -32,8 +32,11 @@ export class GraphNames implements ImplicitlyCopyable {
     }
 
     same(other: GraphNames): boolean {
-        return this.result.owner.same(other.result.owner) && this.reference.owner.same(other.reference.owner)
-            && this.arrow.owner.same(other.arrow.owner);
+        return (
+            this.result.owner.same(other.result.owner) &&
+            this.reference.owner.same(other.reference.owner) &&
+            this.arrow.owner.same(other.arrow.owner)
+        );
     }
 }
 
@@ -67,27 +70,41 @@ export class Family implements ImplicitlyCopyable {
         this.width = width;
     }
 
-    static single(first: DeclarationId): Family { return new Family(first, null, 1); }
-    count(): uint32 { return this.width; }
+    static single(first: DeclarationId): Family {
+        return new Family(first, null, 1);
+    }
+    count(): uint32 {
+        return this.width;
+    }
 }
 
 export class Families {
     private tails: List<DeclarationList>;
 
-    constructor() { this.tails = createList<DeclarationList>(); }
+    constructor() {
+        this.tails = createList<DeclarationList>();
+    }
 
     at(family: Family, position: uint32): DeclarationId {
-        if (position === 0) {return family.first;}
+        if (position === 0) {
+            return family.first;
+        }
         const rest = family.rest;
-        if (rest === null || position >= family.count()) {invalidRange("Invalid overload");}
+        if (rest === null || position >= family.count()) {
+            invalidRange("Invalid overload");
+        }
         return rowAt(this.tails, rest.position).at(position - 1);
     }
 
     extend(this: mut<Families>, family: Family, id: DeclarationId): Family {
         const key = family.rest ?? new Id<DeclarationList>(rowCount(this.tails));
-        if (family.rest === null) {appendRow(this.tails, new IdList<Declaration>());}
+        if (family.rest === null) {
+            appendRow(this.tails, new IdList<Declaration>());
+        }
         let members = editRow(this.tails, key.position);
-        if (members.count() !== family.count() - 1) {throw new Error("Stale overload family");}
+        if (members.count() !== family.count() - 1) {
+            throw new Error("Stale overload family");
+        }
         members.append(id);
         return new Family(family.first, key, family.count() + 1);
     }
@@ -96,41 +113,52 @@ export class Families {
 export class ClassValue implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(owner: DeclarationId) {
+        this.owner = owner;
+    }
 }
 
 export class ConstantValue implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(owner: DeclarationId) {
+        this.owner = owner;
+    }
 }
 
 export class LocalValue implements ImplicitlyCopyable {
     readonly site: NodeId;
 
-    constructor(site: NodeId) { this.site = site; }
+    constructor(site: NodeId) {
+        this.site = site;
+    }
 }
 
 // `slot` is the position in the signature.
 export class ParameterValue implements ImplicitlyCopyable {
     readonly slot: uint32;
 
-    constructor(slot: uint32) { this.slot = slot; }
+    constructor(slot: uint32) {
+        this.slot = slot;
+    }
 }
 
 // An `ast` parameter, by its position among those of the function. It is no local and is never captured.
 export class QuotedValue implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class BinderValue implements ImplicitlyCopyable {
     readonly site: NodeId;
 
-    constructor(site: NodeId) { this.site = site; }
+    constructor(site: NodeId) {
+        this.site = site;
+    }
 }
-
 
 // `import * as n`: a name for a module, not a value.
 export class NamespaceValue implements ImplicitlyCopyable {
@@ -146,25 +174,37 @@ export class NamespaceValue implements ImplicitlyCopyable {
 }
 
 export type SourceValue = Family | ClassValue | ConstantValue;
-export type ValueBinding = SourceValue | CoreDeclaration | LocalValue | ParameterValue | QuotedValue | BinderValue
-    | NamespaceValue;
+export type ValueBinding =
+    SourceValue | CoreDeclaration | LocalValue | ParameterValue | QuotedValue | BinderValue | NamespaceValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {
-    if (is<Family>(value)) {return value.first;}
-    if (is<ClassValue>(value)) {return value.owner;}
-    if (is<ConstantValue>(value)) {return value.owner;}
+    if (is<Family>(value)) {
+        return value.first;
+    }
+    if (is<ClassValue>(value)) {
+        return value.owner;
+    }
+    if (is<ConstantValue>(value)) {
+        return value.owner;
+    }
     return null;
 }
 
 // Whether two names that are exported mean the same declaration.
 export function sameType(left: TypeTarget | null, right: TypeTarget | null): boolean {
-    if (is<DeclaredType>(left)) {return is<DeclaredType>(right) && left.site.same(right.site);}
+    if (is<DeclaredType>(left)) {
+        return is<DeclaredType>(right) && left.site.same(right.site);
+    }
     return is<CoreDeclaration>(left) && is<CoreDeclaration>(right) && left.id.same(right.id);
 }
 
 export function sameValue(left: ValueBinding | null, right: ValueBinding | null): boolean {
-    if (is<CoreDeclaration>(left)) {return is<CoreDeclaration>(right) && left.id.same(right.id);}
-    if (is<Family>(left) && is<Family>(right) && left.count() !== right.count()) {return false;}
+    if (is<CoreDeclaration>(left)) {
+        return is<CoreDeclaration>(right) && left.id.same(right.id);
+    }
+    if (is<Family>(left) && is<Family>(right) && left.count() !== right.count()) {
+        return false;
+    }
     const first = firstSource(left);
     const second = firstSource(right);
     return first !== null && second !== null && first.same(second);
@@ -185,7 +225,9 @@ export class NamedLink implements ImplicitlyCopyable {
     readonly value: ValueBinding | null;
 
     constructor(type: TypeTarget | null, value: ValueBinding | null) {
-        if (type === null && value === null) {throw new Error("Empty named binding");}
+        if (type === null && value === null) {
+            throw new Error("Empty named binding");
+        }
         this.type = type;
         this.value = value;
     }
@@ -196,7 +238,9 @@ export type InputSource = LocalValue | ConstantValue | ParameterValue;
 export class StaticInput implements ImplicitlyCopyable {
     readonly binder: NodeId | null;
 
-    constructor(binder: NodeId | null) { this.binder = binder; }
+    constructor(binder: NodeId | null) {
+        this.binder = binder;
+    }
 }
 
 export const extentInput = new StaticInput(null);

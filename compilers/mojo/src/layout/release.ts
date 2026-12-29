@@ -22,13 +22,21 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
     let own = zeros(program.types.count());
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (program.types.at(type).open) {continue;}
+        if (program.types.at(type).open) {
+            continue;
+        }
         const kind = program.types.kind(type);
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const category = layout === null ? null : layout.form.category;
-        if (category !== null && category.same(categoryOwner)) {own.replace(position, 1);}
-        if (kind.same(kindCallable) && selection.outside.gives(type)) {own.replace(position, 1);}
-        if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) {own.replace(position, 1);}
+        if (category !== null && category.same(categoryOwner)) {
+            own.replace(position, 1);
+        }
+        if (kind.same(kindCallable) && selection.outside.gives(type)) {
+            own.replace(position, 1);
+        }
+        if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) {
+            own.replace(position, 1);
+        }
     }
     return move(own);
 }
@@ -48,20 +56,32 @@ export class Releasing {
         const first = new Owners(program, selection, own);
         let deep = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-            if (first.group(new Id<TypeRow>(position)) !== null) {deep.replace(position, 1);}
+            if (first.group(new Id<TypeRow>(position)) !== null) {
+                deep.replace(position, 1);
+            }
         }
         selection.contents.owned().spread(deep);
-        for (let position: uint32 = 0; position < deep.count(); position += 1) {if (deep.at(position) !== 0) {own.replace(position, 1);}}
+        for (let position: uint32 = 0; position < deep.count(); position += 1) {
+            if (deep.at(position) !== 0) {
+                own.replace(position, 1);
+            }
+        }
         // These roots need ordered work. Remaining foreign values can
         // require storage to live until an end without imposing an order.
         for (let position: uint32 = 0; position < deep.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (first.has(type)) {deep.replace(position, 1);}
+            if (first.has(type)) {
+                deep.replace(position, 1);
+            }
         }
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
-            if (layout === null) {continue;}
-            if (layout.form.external !== null) {own.replace(layout.type.position, 1);}
+            if (layout === null) {
+                continue;
+            }
+            if (layout.form.external !== null) {
+                own.replace(layout.type.position, 1);
+            }
         }
         const owners = new Owners(program, selection, own);
         let ended = zeros(program.types.count());
@@ -70,21 +90,35 @@ export class Releasing {
             // An aggregate whose only work is native storage has Mojo's own
             // destructor. Consume it once at the checked end of the whole.
             const native = owners.has(type) && deep.at(position) === 0;
-            if (native || foreignClassName(program, type) !== null) {ended.replace(position, 1);}
+            if (native || foreignClassName(program, type) !== null) {
+                ended.replace(position, 1);
+            }
         }
         this.needsPlan = move(deep);
         this.own = move(ended);
         this.owners = move(owners);
     }
 
-    has(type: TypeId): boolean { return this.owners.has(type); }
-    requiresPlan(type: TypeId): boolean { return this.needsPlan.at(type.position) !== 0 && !this.whole(type); }
+    has(type: TypeId): boolean {
+        return this.owners.has(type);
+    }
+    requiresPlan(type: TypeId): boolean {
+        return this.needsPlan.at(type.position) !== 0 && !this.whole(type);
+    }
     // Whether the destructor of Mojo does the release, at the moment that the plan says.
-    whole(type: TypeId): boolean { return this.own.at(type.position) !== 0; }
+    whole(type: TypeId): boolean {
+        return this.own.at(type.position) !== 0;
+    }
     // Whether it can end with an error. Then what follows it has to be protected.
-    throws(type: TypeId): boolean { return this.owners.throws(type); }
+    throws(type: TypeId): boolean {
+        return this.owners.throws(type);
+    }
     // Whether the hook of the type can, without what the parts do.
-    hookThrows(type: TypeId): boolean { return this.owners.hookThrows(type); }
+    hookThrows(type: TypeId): boolean {
+        return this.owners.hookThrows(type);
+    }
     // The types that can own each other at any depth have one number. Null for all others.
-    group(type: TypeId): uint32 | null { return this.owners.group(type); }
+    group(type: TypeId): uint32 | null {
+        return this.owners.group(type);
+    }
 }

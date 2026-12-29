@@ -22,7 +22,9 @@ export class Type implements ImplicitlyCopyable {
     nestedBinding: boolean;
     policy: uint32 | null;
     retainedElement: boolean;
-    ownsElements(): boolean { return this.retainedElement; }
+    ownsElements(): boolean {
+        return this.retainedElement;
+    }
     // PlainItems has no end. A collection
     // can require an addressable home without a release at scope exit.
     plainCollection(): boolean {
@@ -31,20 +33,36 @@ export class Type implements ImplicitlyCopyable {
     smallElement: boolean;
     retained: boolean;
     moveOnly: boolean;
-    copyMethod(): boolean { return this.borrowed || this.address || (!this.moveOnly && !this.indirect && !this.block && this.keyword !== "global::Tsonic.Runtime.Binding"); }
-    storage(): boolean { if (this.address || this.borrowed || !this.listForm.isEmpty) {return false;} return this.retained || this.indirect || this.block; }
+    copyMethod(): boolean {
+        return (
+            this.borrowed ||
+            this.address ||
+            (!this.moveOnly && !this.indirect && !this.block && this.keyword !== "global::Tsonic.Runtime.Binding")
+        );
+    }
+    storage(): boolean {
+        if (this.address || this.borrowed || !this.listForm.isEmpty) {
+            return false;
+        }
+        return this.retained || this.indirect || this.block;
+    }
     indirect: boolean;
     separate: boolean;
     address: boolean;
-    wideInteger(): boolean { return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128"; }
-    small(): boolean { return this.keyword === "global::Tsonic.Runtime.BFloat" || this.keyword === "global::System.Half"; }
+    wideInteger(): boolean {
+        return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128";
+    }
+    small(): boolean {
+        return this.keyword === "global::Tsonic.Runtime.BFloat" || this.keyword === "global::System.Half";
+    }
     // Carry the dependencies of the entire argument even when the only
     // occurrence is in a field of another closed type.
     include(this: mut<Type>, part: Type): void {
         this.nestedBlock = this.nestedBlock || part.nestedBlock || part.block || part.view;
         this.nestedTask = this.nestedTask || part.nestedTask || part.runner !== "";
         this.nestedSequence = this.nestedSequence || part.nestedSequence || part.item !== "";
-        this.nestedBinding = this.nestedBinding || part.nestedBinding || part.keyword === "global::Tsonic.Runtime.Binding";
+        this.nestedBinding =
+            this.nestedBinding || part.nestedBinding || part.keyword === "global::Tsonic.Runtime.Binding";
         this.smallElement = this.smallElement || part.smallElement || part.small();
     }
 

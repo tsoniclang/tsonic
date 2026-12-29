@@ -1,9 +1,17 @@
 // The address of a field or indexed place consists of its owner and key.
 // Local words and UnsafeCell are inline. A standalone home supplies key 0.
-export function inline(value) { return value; }
-export function projectPlace(owner, key) { return owner; }
-export function loadPlace(owner, key) { return owner[key]; }
-export function storePlace(owner, key, value) { owner[key] = value; }
+export function inline(value) {
+    return value;
+}
+export function projectPlace(owner, key) {
+    return owner;
+}
+export function loadPlace(owner, key) {
+    return owner[key];
+}
+export function storePlace(owner, key, value) {
+    owner[key] = value;
+}
 
 export function replacePlace(owner, key, value) {
     const old = owner[key];
@@ -13,13 +21,15 @@ export function replacePlace(owner, key, value) {
 
 export function comparePlace(owner, key, expected, replacement) {
     const old = owner[key];
-    if (old === expected) {owner[key] = replacement;}
+    if (old === expected) {
+        owner[key] = replacement;
+    }
     return old;
 }
 
 export function addI8(owner, key, value) {
     const old = owner[key];
-    owner[key] = (old + value) << 24 >> 24;
+    owner[key] = ((old + value) << 24) >> 24;
     return old;
 }
 
@@ -31,7 +41,7 @@ export function addU8(owner, key, value) {
 
 export function addI16(owner, key, value) {
     const old = owner[key];
-    owner[key] = (old + value) << 16 >> 16;
+    owner[key] = ((old + value) << 16) >> 16;
     return old;
 }
 

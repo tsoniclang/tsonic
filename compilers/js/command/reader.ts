@@ -3,7 +3,9 @@ import { attr, native } from "lang:attributes";
 import type { Copy } from "lang:capabilities";
 import type { InputBytes } from "@platform/input";
 
-attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), { content: native({ keeps: true }) });
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
+    content: native({ keeps: true }),
+});
 export declare function input(content: owned<uint8[]>): InputBytes;
 // The program and its version.
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
@@ -30,7 +32,7 @@ attr(native({ category: "handle", identity: true }), {
     maybe: native({ fails: true, reenters: false, thread: "program", requires: "nothing" }),
     number: native({ fails: true, reenters: false, thread: "program", requires: "nothing" }),
     truth: native({ fails: true, reenters: false, thread: "program", requires: "nothing" }),
-    form: native({ fails: true, reenters: false, thread: "program", requires: "nothing" })
+    form: native({ fails: true, reenters: false, thread: "program", requires: "nothing" }),
 });
 export declare class Reader implements Copy {
     constructor();

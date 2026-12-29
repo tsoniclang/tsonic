@@ -1,5 +1,11 @@
 import {
-    ParameterList, Types, kindBoolean, kindString, kindVoid, mutablePassing, readPassing,
+    ParameterList,
+    Types,
+    kindBoolean,
+    kindString,
+    kindVoid,
+    mutablePassing,
+    readPassing,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";

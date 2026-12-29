@@ -38,14 +38,18 @@ export function trackCompletion(stream, outgoing = false, abort = null) {
     const result = finished(stream, outgoing ? { cleanup: true, readable: false } : { cleanup: true });
     stream[completion] = result.then(
         () => null,
-        error => abort && stream.aborted ? abort() : coded(error)
+        error => (abort && stream.aborted ? abort() : coded(error)),
     );
 }
 
 export async function waitCompletion(stream, outgoing = false) {
-    if (!stream[completion]) {trackCompletion(stream, outgoing);}
+    if (!stream[completion]) {
+        trackCompletion(stream, outgoing);
+    }
     const failure = await stream[completion];
-    if (failure) {throw failure;}
+    if (failure) {
+        throw failure;
+    }
 }
 
 const registrations = Symbol("registrations");
@@ -57,22 +61,30 @@ export class ListenerGroup {
     errors = new Set();
 
     end() {
-        if (--this.owners !== 0) {return;}
+        if (--this.owners !== 0) {
+            return;
+        }
         if (this.listeners) {
-            for (const detach of this.listeners) {detach();}
+            for (const detach of this.listeners) {
+                detach();
+            }
             this.listeners.clear();
         }
         this.finish();
     }
 
     finish() {
-        if (this.owners || this.active) {return;}
-        for (const detach of this.errors) {detach();}
+        if (this.owners || this.active) {
+            return;
+        }
+        for (const detach of this.errors) {
+            detach();
+        }
     }
 }
 
 function listenerGroup(target) {
-    const group = target[registrations] ??= new ListenerGroup();
+    const group = (target[registrations] ??= new ListenerGroup());
     if (!group.listeners) {
         group.listeners = new Set();
         group.owners = 0;
@@ -91,7 +103,9 @@ export function onLastRelease(target, action) {
 }
 
 function errorGroup(target) {
-    if (target[registrations]) {return target[registrations];}
+    if (target[registrations]) {
+        return target[registrations];
+    }
     const group = new ListenerGroup();
     target[registrations] = group;
     target.once("close", () => group.end());
@@ -100,11 +114,20 @@ function errorGroup(target) {
 
 export function subscribeFailure(target, listener) {
     const group = errorGroup(target);
-    const remove = subscribe(target, "error", listener, (call, error) => {
-        // A synchronous listener failure is distinct from the observed task.
-        try { call(coded(error)); }
-        catch (failure) { reportError(failure); }
-    }, group.errors);
+    const remove = subscribe(
+        target,
+        "error",
+        listener,
+        (call, error) => {
+            // A synchronous listener failure is distinct from the observed task.
+            try {
+                call(coded(error));
+            } catch (failure) {
+                reportError(failure);
+            }
+        },
+        group.errors,
+    );
     group.finish();
     return remove;
 }
@@ -112,30 +135,48 @@ export function subscribeFailure(target, listener) {
 export function subscribe(target, event, listener, adapt, last = target[registrations]?.listeners ?? "close") {
     const grouped = typeof last !== "string";
     // A MessagePort also supports on(), which discards the transferred ports.
-    const events = typeof target.on !== "function" ||
-        (event === "message" && typeof target.addEventListener === "function");
+    const events =
+        typeof target.on !== "function" || (event === "message" && typeof target.addEventListener === "function");
     const kept = keep(listener);
     function invoke(...args) {
         try {
-            if (adapt) {return adapt(kept, ...args);}
+            if (adapt) {
+                return adapt(kept, ...args);
+            }
             return kept.apply(this, args);
         } finally {
-            if (event === last) {detach();}
+            if (event === last) {
+                detach();
+            }
         }
     }
     function detach() {
-        if (kept.ended) {return;}
-        if (events) {target.removeEventListener(event, invoke);}
-        else {target.removeListener(event, invoke);}
-        if (grouped) {last.delete(detach);}
-        else if (event !== last) {target.removeListener(last, detach);}
+        if (kept.ended) {
+            return;
+        }
+        if (events) {
+            target.removeEventListener(event, invoke);
+        } else {
+            target.removeListener(event, invoke);
+        }
+        if (grouped) {
+            last.delete(detach);
+        } else if (event !== last) {
+            target.removeListener(last, detach);
+        }
         kept.end();
     }
     try {
-        if (events) {target.addEventListener(event, invoke);}
-        else {target.on(event, invoke);}
-        if (grouped) {last.add(detach);}
-        else if (event !== last) {target.once(last, detach);}
+        if (events) {
+            target.addEventListener(event, invoke);
+        } else {
+            target.on(event, invoke);
+        }
+        if (grouped) {
+            last.add(detach);
+        } else if (event !== last) {
+            target.once(last, detach);
+        }
         return detach;
     } catch (error) {
         detach();
@@ -147,11 +188,16 @@ export function subscribe(target, event, listener, adapt, last = target[registra
 export function finishOnce(resolve, reject, cleanup) {
     let settled = false;
     return error => {
-        if (settled) {return;}
+        if (settled) {
+            return;
+        }
         settled = true;
         cleanup();
-        if (error === undefined) {resolve();}
-        else {reject(error);}
+        if (error === undefined) {
+            resolve();
+        } else {
+            reject(error);
+        }
     };
 }
 
@@ -176,7 +222,11 @@ function observe(task, onFailure, group) {
         }
     }
     task.then(finish, error => {
-        try { kept(coded(error)); } catch {}
-        finally { finish(); }
+        try {
+            kept(coded(error));
+        } catch {
+        } finally {
+            finish();
+        }
     });
 }

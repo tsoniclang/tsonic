@@ -11,7 +11,9 @@ test("unused returned places preserve direct and indirect calls and failures", (
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 class Box {
     calls: int32;
     value: int32;
@@ -58,7 +60,8 @@ export function main(): void {
     if (chain() !== 17) throw new Error("chain");
     if (failed() !== 1) throw new Error("failure");
 }
-`);
+`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
 });
@@ -68,7 +71,9 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `export function main(): void {
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `export function main(): void {
     let table = new Map<string, int32>();
     table.set("one", 1);
     table.set("two", 2);
@@ -101,7 +106,8 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     if (total !== 11 || last !== 128512) throw new Error("traversal");
     if (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) throw new Error("wrong order or value");
 }
-`);
+`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const code = moduleSource(cwd);
     assert.match(code, /!Text\.Equal\(/);
@@ -119,7 +125,9 @@ test("a loan forwarded out of a nested try keeps the scope of its initializer", 
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 class Box { readonly value: int32; constructor() { this.value = 1; } }
 function later(input: int32): int32 {
     if (input === 0) throw new Error("later");
@@ -135,7 +143,8 @@ function nested(input: int32): int32 {
 export function main(): void {
     if (nested(0) !== 100 || nested(2) !== 3) throw new Error("forwarded loan");
 }
-`);
+`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
 });
@@ -145,7 +154,9 @@ test("a selected prefix extends only on its own arm and keeps failed suffixes se
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 function part(i: int32): string {
     if (i === 2) throw new Error("stop");
     return "x";
@@ -165,12 +176,13 @@ export function main(): void {
     }
     if (wrapped === null || wrapped !== "0xxx" || s !== "b." || xs.count !== 4 || xs[0] !== "first" || xs[3] !== "x") throw new Error("prefix");
 }
-`);
+`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
     assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
 });
 
 test("scalar inputs distinguish prepared values, mutable places and result origins", () => {
@@ -178,7 +190,9 @@ test("scalar inputs distinguish prepared values, mutable places and result origi
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 function fib(n: int32): int32 { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
 function pair(old: int32, now: mut<int32>): int32 { now += 1; return old; }
 function source(other: int32, n: int32): borrow<int32, n> { return n; }
@@ -187,7 +201,8 @@ export function main(): void {
     if (pair(n, n) !== 7 || n !== 8) throw new Error("argument order");
     const kept: borrow<int32> = source(0, n);
     if (fib(kept) !== 21) throw new Error("recursion");
-}`);
+}`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
     assert.match(code, /int F\d+\(int v\d+\)/);
@@ -218,14 +233,20 @@ export function main(): void {
     if (xs[0] !== "prefix" || xs[1] !== "new") throw new Error("offset");`;
     const compile = (extra, flags) => {
         writeFileSync(join(cwd, "src/main.ts"), source + extra + "\n}");
-        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", ...flags], { cwd, timeout: 60000 });
+        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", ...flags], {
+            cwd,
+            timeout: 60000,
+        });
         execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj"], { cwd, timeout: 60000 });
         return moduleSource(cwd).split("Bounds.Below(").length - 1;
     };
     const release = compile("", []);
     assert.equal(compile("", ["--test"]), release + 1);
-    compile(`
-    if (update(xs.slice(2), indices, 0, words, 0)) throw new Error("empty slice");`, ["--test"]);
+    compile(
+        `
+    if (update(xs.slice(2), indices, 0, words, 0)) throw new Error("empty slice");`,
+        ["--test"],
+    );
 });
 
 test("a final scalar choice returns in each arm and only a short self-call earns a hint", () => {
@@ -233,7 +254,9 @@ test("a final scalar choice returns in each arm and only a short self-call earns
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 function steps(n: int32): int32 { return n === 0 ? 1 : steps(n - 1) + 1; }
 function plain(n: int32, m: int32): int32 { return n > m ? n : m; }
 attr(inline);
@@ -248,13 +271,18 @@ export function main(): void {
     let mark: int32 = 0;
     if (guarded(4,mark) !== 5 || guarded(0,mark) !== 0 || mark !== 2) throw new Error("guard");
     if (plain(4,1) !== 4 || plain(1,4) !== 4 || explicit(4,3,2) !== 14) throw new Error("choice");
-}`);
+}`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const methods = moduleSource(cwd).match(/^[^\n]*internal static int @?\w+\([^)]*\)\n[^]*?^    \}/gm);
     assert.equal(methods.length, 4);
     const find = parameters => methods.find(method => method.includes("(" + parameters + ")"));
     const hint = /MethodImplOptions\.AggressiveInlining/g;
-    for (const [signature, hints] of [["int n",1], ["int n, int m",0], ["int n, int m, int a",1]]) {
+    for (const [signature, hints] of [
+        ["int n", 1],
+        ["int n, int m", 0],
+        ["int n, int m, int a", 1],
+    ]) {
         const code = find(signature);
         assert.equal((code.match(hint) ?? []).length, hints, code);
         assert.match(code, /return v\d+;\s*\} else \{[^]*return v\d+;\s*\}/, code);
@@ -268,7 +296,9 @@ test("a labelled break skips empty release intervals and still ends the outer ow
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 class Counted {
     ends: Shared<Atomic<int32>>;
     constructor(ends: owned<Shared<Atomic<int32>>>) { this.ends = move(ends); }
@@ -290,7 +320,8 @@ export function main(): void {
     const ends = new Shared<Atomic<int32>>(new Atomic<int32>(0));
     if (run(2,ends) !== 2 || ends.value.load() !== 1) throw new Error("early release");
     if (run(9,ends) !== 26 || ends.value.load() !== 3) throw new Error("normal release");
-}`);
+}`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     assert.doesNotMatch(moduleSource(cwd), /if \(case\d+ == \d+\) \{\s*\}/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
@@ -300,8 +331,10 @@ test("a plain local Shared copy needs no end across a labelled break and a faile
     const cwd = mkdtempSync(join(tmpdir(), "csharp shared claim "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 function sum(index: uint32, stop: int32): int32 {
     const items = [new Shared<int32>(2), new Shared<int32>(3)];
     let n: int32 = 0;
@@ -318,23 +351,26 @@ function sum(index: uint32, stop: int32): int32 {
 }
 export function main(): void {
     if (sum(0, 4) !== 4 || sum(1, 0) !== 18 || sum(2, 1) !== -1) throw new Error("sum");
-}`);
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout:60000});
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const method = moduleSource(cwd).match(/internal static int sum\(uint index, int stop\)[^]*?^    \}/m)[0];
     assert.match(method, /Shared<int> [^;]*\bpart\b/);
     assert.match(method, /items\.Data\[\(int\)\w+\]/);
     assert.match(method, /part\.Data/);
     assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}/);
     assert.equal(method.split("Bounds.Below(").length - 1, 1);
-    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 
 test("hooks, fields, guarded moves, pending results and frames retain their own cleanup", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp shared exits "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 class Tick {
     log: Shared<Atomic<int32>>;
     constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }
@@ -381,9 +417,10 @@ export async function main(): Task<void> {
     log.value.store(0);
     await hold(copy(log));
     if (log.value.load() !== 1) throw new Error("end");
-}`);
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd,timeout:60000});
-    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 
 test("a walking consumer reaches each leaf once and closes forwarding frames inside out", () => {
@@ -460,7 +497,9 @@ test("async moves use direct answers, native waits and protected ownership gates
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 async function tick(): Task<int32> { return 6; }
 async function* plain(): AsyncSequence<int32> { yield 1; yield 2; }
 async function* wait(n: owned<int32>): AsyncSequence<int32> {
@@ -490,7 +529,8 @@ export async function main(): Task<void> {
         if (s !== "a") throw new Error("owner");
         break;
     }
-}`);
+}`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
     assert.match(code, /IEnumerator<int> Items\d+\(/);
@@ -508,7 +548,9 @@ test("one lent root stays stable across a branch or yield without moving unrelat
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
 class Box { n: int32; constructor(n: int32) { this.n = n; } }
 function join(box: Box, n: int32): int32 { return box.n + n; }
 async function tick(): Task<int32> { return 2; }
@@ -535,13 +577,19 @@ export async function main(): Task<void> {
     if (total !== 14) throw new Error("held");
     if (await count(32) !== 42) throw new Error("mixed");
     if (await branch(true) !== 42 || await branch(false) !== 41) throw new Error("branch");
-}`);
+}`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
-    const frames = code.match(/private sealed class A\d+ : [^{]+\{[^}]*?(?=        (?:internal async|protected override))/g) ?? [];
+    const frames =
+        code.match(/private sealed class A\d+ : [^{]+\{[^}]*?(?=        (?:internal async|protected override))/g) ?? [];
     const roots = frames.filter(text => text.includes("Loan.Of("));
     assert.equal(roots.length, 3);
-    for (const [type, field] of [["Box", "box"], ["int", "n"], ["int", "i"]]) {
+    for (const [type, field] of [
+        ["Box", "box"],
+        ["int", "n"],
+        ["int", "i"],
+    ]) {
         const frame = roots.find(text => text.includes(`internal ${type} ${field};`));
         assert.ok(frame?.includes(`Loan<${type}> `) && frame.includes(`Loan.Of(() => ref ${field})`));
         assert.equal(frame.match(/Loan\.Of\(/g)?.length, 1);
@@ -557,7 +605,9 @@ test("owned interface payloads use distinct local cells, one stable site per loo
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), `interface Sized { size(): int32; }
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `interface Sized { size(): int32; }
 class Box implements Sized {
     n: int32;
     log: Shared<Atomic<int32>>;
@@ -590,7 +640,8 @@ export async function main(): Task<void> {
         if (read(item) !== i) throw new Error("loop");
     }
     if (log.value.load() !== 321456) throw new Error("ends");
-}`);
+}`,
+    );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
     assert.equal(code.match(/Binding\.Box</g)?.length, 1);

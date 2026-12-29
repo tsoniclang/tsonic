@@ -30,14 +30,20 @@ export function run(x: mut<Root>): void {
 
 test("a mutable grant through a.left and b.value keeps both parent rights", () => {
     const result = check(nested);
-    assert.deepEqual(result.diagnostics.map(row => row.code), []);
+    assert.deepEqual(
+        result.diagnostics.map(row => row.code),
+        [],
+    );
     const depth = api.depth(result.program);
     assert.ok(depth >= 3, "required support chain length " + depth);
 });
 
 test("a use of the original owner invalidates the nested editor", () => {
     const result = check(nested.replace("use(c);", 'x.left.value = "new"; use(c);'));
-    assert.deepEqual(result.diagnostics.map(row => row.code), ["LOAN02"]);
+    assert.deepEqual(
+        result.diagnostics.map(row => row.code),
+        ["LOAN02"],
+    );
 });
 
 test("inclusive last uses follow the two real arms and only the matching finalizer return", () => {

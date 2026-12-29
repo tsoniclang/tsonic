@@ -7,19 +7,23 @@ import { Mutex } from "../mutex";
 import { replace } from "../ownership";
 
 type Job<T> = once<() => T> & Send;
-type Work<T> = { run: Job<void>, finish: Job<T> };
+type Work<T> = { run: Job<void>; finish: Job<T> };
 
 class Completion {
     failure: Error | null;
-    constructor() { this.failure = null; }
+    constructor() {
+        this.failure = null;
+    }
 
     check(this: mut<Completion>): void {
         const error = replace(this.failure, null);
-        if (error !== null) {throw move(error);}
+        if (error !== null) {
+            throw move(error);
+        }
     }
 }
 
-type Result<T> = { status: Completion, slot: { value: T } | null };
+type Result<T> = { status: Completion; slot: { value: T } | null };
 
 // The job runs without a guard. Only its publication and the one
 // extraction hold the grant. The native worker never sees a payload.
@@ -38,7 +42,9 @@ function extract<T extends Send>(owner: Arc<Mutex<Result<T>>>): T {
     let guard = owner.value.lock();
     guard.value.status.check();
     const slot = replace(guard.value.slot, null);
-    if (slot === null) {throw new Error("The job did not publish a result");}
+    if (slot === null) {
+        throw new Error("The job did not publish a result");
+    }
     const { value } = move(slot);
     return move(value);
 }
@@ -47,8 +53,10 @@ function returning<T extends Send>(job: owned<Job<T>>): Work<T> {
     const owner = new Arc<Mutex<Result<T>>>(new Mutex<Result<T>>({ status: new Completion(), slot: null }));
     const worker = owner.clone();
     return {
-        run: move((): void => { execute<T>(worker, move(job)); }),
-        finish: move((): T => extract<T>(owner))
+        run: move((): void => {
+            execute<T>(worker, move(job));
+        }),
+        finish: move((): T => extract<T>(owner)),
     };
 }
 
@@ -57,8 +65,9 @@ function action(job: owned<Job<void>>): Work<void> {
     const worker = owner.clone();
     return {
         run: move((): void => {
-            try { job(); }
-            catch (error) {
+            try {
+                job();
+            } catch (error) {
                 let guard = worker.value.lock();
                 guard.value.failure = move(error);
             }
@@ -66,7 +75,7 @@ function action(job: owned<Job<void>>): Work<void> {
         finish: move((): void => {
             let guard = owner.value.lock();
             guard.value.check();
-        })
+        }),
     };
 }
 

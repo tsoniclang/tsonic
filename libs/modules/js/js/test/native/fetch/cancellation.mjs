@@ -1,20 +1,31 @@
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
-import { beginBody, bodyIterable, cancelWrapper, readChunkFrom, wrapRequest, wrapResponse } from "../../../src/fetch/platform.mjs";
+import {
+    beginBody,
+    bodyIterable,
+    cancelWrapper,
+    readChunkFrom,
+    wrapRequest,
+    wrapResponse,
+} from "../../../src/fetch/platform.mjs";
 
 import { nativeFetch, nativeFetchGuardCancel, nativeFetchGuardCreate } from "../../../src/fetch/host.js";
 
 for (const takeReader of [false, true]) {
     let cancelled = 0;
     const source = new ReadableStream({
-        start(controller) { controller.enqueue(Uint8Array.of(7)); },
+        start(controller) {
+            controller.enqueue(Uint8Array.of(7));
+        },
         cancel() {
             cancelled++;
             throw new Error("late host cancellation error");
-        }
+        },
     });
     const body = wrapResponse(new Response(source));
-    if (takeReader) {assert.equal((await readChunkFrom(body)).value[0], 7);}
+    if (takeReader) {
+        assert.equal((await readChunkFrom(body)).value[0], 7);
+    }
     assert.equal(source.locked, takeReader);
     cancelWrapper(body, "first cancellation");
     cancelWrapper(body, "repeated cancellation");
@@ -44,7 +55,15 @@ for (const takeReader of [false, true]) {
 
 for (const result of ["ready", "error"]) {
     let source;
-    const wrapper = wrapResponse(new Response(new ReadableStream({ start(c) { source = c; } })));
+    const wrapper = wrapResponse(
+        new Response(
+            new ReadableStream({
+                start(c) {
+                    source = c;
+                },
+            }),
+        ),
+    );
     beginBody(wrapper, "stream");
     const iterator = bodyIterable(wrapper);
     const pending = iterator.next();
@@ -67,10 +86,20 @@ for (const result of ["ready", "error"]) {
 
 for (const canceled of [false, true]) {
     let source;
-    const wrapper = wrapResponse(new Response(new ReadableStream({ start(c) { source = c; } })));
+    const wrapper = wrapResponse(
+        new Response(
+            new ReadableStream({
+                start(c) {
+                    source = c;
+                },
+            }),
+        ),
+    );
     const reading = readChunkFrom(wrapper);
     source.error(canceled ? "read error" : null);
-    if (canceled) {cancelWrapper(wrapper, "abort requested");}
+    if (canceled) {
+        cancelWrapper(wrapper, "abort requested");
+    }
     await assert.rejects(reading, canceled ? /^Error: abort requested$/ : /^Error: Body read failed$/);
 }
 

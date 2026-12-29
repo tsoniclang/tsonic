@@ -12,9 +12,13 @@ import { type ExpressionId, integer, invoke, invoke2, member, reference } from "
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
-export function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void { statements.append(link.tree.addStatement(statement)); }
+export function add(link: mut<Link>, statements: mut<IdList<Statement>>, statement: Statement): void {
+    statements.append(link.tree.addStatement(statement));
+}
 
-export function call(link: mut<Link>, statements: mut<IdList<Statement>>, value: ExpressionId): void { add(link, statements, new Evaluate(value, true)); }
+export function call(link: mut<Link>, statements: mut<IdList<Statement>>, value: ExpressionId): void {
+    add(link, statements, new Evaluate(value, true));
+}
 
 // The step of one type: `releases` in it, and the value whose step it is.
 export class Step {
@@ -31,7 +35,9 @@ export class Step {
         this.loop = loop;
     }
 
-    list(this: mut<Step>): ExpressionId { return reference(this.link.tree, this.releases); }
+    list(this: mut<Step>): ExpressionId {
+        return reference(this.link.tree, this.releases);
+    }
 
     // placeat[T](releases.at)
     place(this: mut<Step>): ExpressionId {
@@ -41,7 +47,9 @@ export class Step {
         return applied(this.link, runtimePlaceat, form, at);
     }
 
-    call(this: mut<Step>, statements: mut<IdList<Statement>>, value: ExpressionId): void { call(this.link, statements, value); }
+    call(this: mut<Step>, statements: mut<IdList<Statement>>, value: ExpressionId): void {
+        call(this.link, statements, value);
+    }
 
     // The end of a part in this place: the next entry of the list, or a call.
     end(this: mut<Step>, statements: mut<IdList<Statement>>, type: TypeId, place: ExpressionId): void {
@@ -60,7 +68,13 @@ export class Step {
     }
 
     // stepmaybe(place, releases, 2)
-    each(this: mut<Step>, statements: mut<IdList<Statement>>, name: RuntimeName, place: ExpressionId, inside: TypeId): void {
+    each(
+        this: mut<Step>,
+        statements: mut<IdList<Statement>>,
+        name: RuntimeName,
+        place: ExpressionId,
+        inside: TypeId,
+    ): void {
         const number = this.link.layout.steps.at(inside);
         if (number === null) {
             throw new Error("Expected a type that is released by steps");

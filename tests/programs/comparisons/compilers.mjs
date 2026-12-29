@@ -51,35 +51,61 @@ if (${combined}) {
 
 // The functions of the platform, as the backend was built with them.
 async function platform(backend) {
-    const folder = join(backend, "dist/compiler"), files = { "out/platform.mjs": await readFile(join(folder, "platform.mjs")) };
-    for (const name of await readdir(join(folder, "platform"))) {files["out/platform/" + name] = await readFile(join(folder, "platform", name));}
+    const folder = join(backend, "dist/compiler"),
+        files = { "out/platform.mjs": await readFile(join(folder, "platform.mjs")) };
+    for (const name of await readdir(join(folder, "platform"))) {
+        files["out/platform/" + name] = await readFile(join(folder, "platform", name));
+    }
     return files;
 }
 
 function moduleOf(instance, module, bytes, external) {
-    return { instance, module, logical: module, path: module, bytes: external ? Buffer.from(inlineDeclarations(external).text) : bytes };
+    return {
+        instance,
+        module,
+        logical: module,
+        path: module,
+        bytes: external ? Buffer.from(inlineDeclarations(external).text) : bytes,
+    };
 }
 
 async function compiler(backend, combined) {
-    const { files, spec } = await frontend(undefined, undefined, false), { modules: declared } = spec, maps = [];
+    const { files, spec } = await frontend(undefined, undefined, false),
+        { modules: declared } = spec,
+        maps = [];
     const modules = files.map(({ path, bytes, external }) => moduleOf(host, path, bytes, external));
-    const provided = [...declared], roots = [[host, "index.ts"]];
+    const provided = [...declared],
+        roots = [[host, "index.ts"]];
     if (combined) {
         const { target } = await import(pathToFileURL(join(backend, "scripts/target.mjs")));
         const { extend, contracts } = target.today;
-        await extend((path, bytes, external) => modules.push(moduleOf(target.instance, path, bytes, external)),
-            (specifier, path) => maps.push([target.instance, specifier, [host, path]]));
+        await extend(
+            (path, bytes, external) => modules.push(moduleOf(target.instance, path, bytes, external)),
+            (specifier, path) => maps.push([target.instance, specifier, [host, path]]),
+        );
         provided.push(...contracts);
         roots.push([target.instance, target.target]);
     }
     return {
-        modules, roots: modules.map(row => [row.instance, row.module]), library: true, maps,
-        limits, exports: { roots }, worker: false, providers: provided.flatMap(row => namesOf(row).named.map(({ name }) => ({ source: row.source, symbol: name, specifier: "./platform.mjs" }))),
-        files: { ...await platform(backend), "client.mjs": client(backend, combined) }, runs: [{ arguments: ["client.mjs"] }],
+        modules,
+        roots: modules.map(row => [row.instance, row.module]),
+        library: true,
+        maps,
+        limits,
+        exports: { roots },
+        worker: false,
+        providers: provided.flatMap(row =>
+            namesOf(row).named.map(({ name }) => ({ source: row.source, symbol: name, specifier: "./platform.mjs" })),
+        ),
+        files: { ...(await platform(backend)), "client.mjs": client(backend, combined) },
+        runs: [{ arguments: ["client.mjs"] }],
     };
 }
 
 // The compilers themselves. The backend includes the frontend.
 export function compilers(backend) {
-    return new Map([["compilers/frontend", () => compiler(backend, false)], ["compilers/backend", () => compiler(backend, true)]]);
+    return new Map([
+        ["compilers/frontend", () => compiler(backend, false)],
+        ["compilers/backend", () => compiler(backend, true)],
+    ]);
 }

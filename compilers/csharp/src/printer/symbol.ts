@@ -8,9 +8,13 @@ export function nativeSymbols(symbols: Symbols, rows: Routine[]): string {
     let lines: string[] = [];
     for (const row of rows) {
         const name = row.symbol;
-        if (name !== null) {nativeSymbol(symbols, lines, row, name);}
+        if (name !== null) {
+            nativeSymbol(symbols, lines, row, name);
+        }
     }
-    if (lines.count === 0) {return "";}
+    if (lines.count === 0) {
+        return "";
+    }
     return "namespace Tsonic.Generated;\ninternal static partial class M0\n{\n" + lines.join("\n") + "\n}\n";
 }
 
@@ -27,5 +31,7 @@ function nativeSymbol(symbols: Symbols, lines: mut<string[]>, row: Routine, name
     lines.add("        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]");
     const truth = row.result.keyword === "bool";
     const convert = truth ? " ? (byte)1 : (byte)0" : "";
-    lines.add(`    public static ${truth ? "byte" : typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => M0.${symbols.method(row.method)}(${args.join(", ")})${convert};`);
+    lines.add(
+        `    public static ${truth ? "byte" : typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => M0.${symbols.method(row.method)}(${args.join(", ")})${convert};`,
+    );
 }

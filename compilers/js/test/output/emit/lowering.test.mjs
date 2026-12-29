@@ -25,7 +25,8 @@ test("private construction, independent copies and a method named then", async (
 });
 
 test("an exposed class accepts plain and cloned data in a worker profile", async () => {
-    const { text, api } = await run(`
+    const { text, api } = await run(
+        `
         class Point {
             x:int32
             constructor(n:int32) { this.x=n }
@@ -33,7 +34,9 @@ test("an exposed class accepts plain and cloned data in a worker profile", async
         }
         export function make(n:int32):Point { return new Point(n) }
         export function read(p:Point):int32 { return p.read() }
-    `, { worker: true });
+    `,
+        { worker: true },
+    );
     assert.doesNotMatch(text, /class Point\b/);
     assert.equal(api.read({ x: 7 }), 7);
     assert.equal(api.read(structuredClone(api.make(5))), 5);
@@ -146,7 +149,9 @@ test("indexed loops keep the binding of a round and continue to the step", async
         }
     `);
     const xs = [1, -2, 4];
-    xs[Symbol.iterator] = () => { throw Error("unexpected iterator"); };
+    xs[Symbol.iterator] = () => {
+        throw Error("unexpected iterator");
+    };
     assert.equal(api.sum(xs), 5);
     assert.match(text, /for \(let index = 0; index < xs\.length; index\+\+\)/);
     assert.match(text, /xs\[index\]/);
@@ -235,10 +240,10 @@ test("presence of a text match preserves a checked starting place", async () => 
         export function lacks(s:string,t:string):boolean { return s.findLast(t)===null }
         export function after(s:string,t:string):boolean { return s.find("x",t.end)!==null }
     `);
-    assert.equal(api.has("abc",""), true);
-    assert.equal(api.lacks("abc","ab"), false);
-    assert.equal(api.after("x","x"), false);
-    assert.throws(() => api.after("x","y"));
+    assert.equal(api.has("abc", ""), true);
+    assert.equal(api.lacks("abc", "ab"), false);
+    assert.equal(api.after("x", "x"), false);
+    assert.throws(() => api.after("x", "y"));
     assert.doesNotMatch(text, /findText|findLast/);
     assert.match(text, /s\.includes\(t\)/);
 });
@@ -247,7 +252,7 @@ test("a native pattern test resets its cursor on every call", async () => {
     const { api, text } = await run(`
         export function check(s:string):boolean { return /x/.test(s) }
     `);
-    assert.deepEqual(["x","x","a","x"].map(api.check), [true,true,false,true]);
+    assert.deepEqual(["x", "x", "a", "x"].map(api.check), [true, true, false, true]);
     assert.match(text, /\.lastIndex = 0;\s+return \w+\.test\(s\)/);
 });
 
@@ -353,7 +358,9 @@ test("an external array spread keeps indexed reads and ignores a custom iterator
         }
     `);
     const xs = [12];
-    xs[Symbol.iterator] = () => { throw Error("custom iterator"); };
+    xs[Symbol.iterator] = () => {
+        throw Error("custom iterator");
+    };
     assert.equal(api.copyItems(xs), 12);
 });
 
@@ -428,7 +435,9 @@ test("union tests keep only ambiguous payloads tagged", async () => {
     assert.match(text, /typeof x === "number"/);
     assert.match(text, /x\.tag ===/);
     assert.match(text, /return "zero";/);
-    for (const f of [api.which, api.number]) {assert.deepEqual([f(1), f(5)], [0, 5]);}
+    for (const f of [api.which, api.number]) {
+        assert.deepEqual([f(1), f(5)], [0, 5]);
+    }
 });
 
 test("nested modular arithmetic reduces before observation and retains checked faults", async () => {
@@ -443,10 +452,16 @@ test("nested modular arithmetic reduces before observation and retains checked f
     const max = (1n << 63n) - 1n;
     assert.equal(api.wide(max, 2n), max - 2n);
     assert.equal(api.chain(max, max), BigInt.asUintN(64, 2n * max - max * max));
-    assert.equal(api.divide(max, 2n), (-max) / 2n);
+    assert.equal(api.divide(max, 2n), -max / 2n);
     assert.doesNotMatch(text, /throw (overflow|divisor)\(/);
-    assert.throws(() => api.check(max, 2n), e => e.category === "Overflow" && e.operation === "Multiply" && e.end > e.start);
-    assert.throws(() => api.divide(max, 0n), e => e.category === "ZeroDivisor" && e.operation === "Divide");
+    assert.throws(
+        () => api.check(max, 2n),
+        e => e.category === "Overflow" && e.operation === "Multiply" && e.end > e.start,
+    );
+    assert.throws(
+        () => api.divide(max, 0n),
+        e => e.category === "ZeroDivisor" && e.operation === "Divide",
+    );
 });
 
 test("compareExchange evaluates both inputs before the local read and returns the old value", async () => {
@@ -467,14 +482,23 @@ test("compareExchange evaluates both inputs before the local read and returns th
 
 test("compareExchange uses one strong operation in every shared atomic domain", async () => {
     const types = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"];
-    const { api, text } = await run('import { Atomic } from "lang:threads";\n' + types.map(t => `
+    const { api, text } = await run(
+        'import { Atomic } from "lang:threads";\n' +
+            types
+                .map(
+                    t => `
         export function make_${t}(v:${t}):Atomic<${t}> {return new Atomic<${t}>(v)}
         export function swap_${t}(a:Atomic<${t}>, x:${t}, y:${t}):${t} {return a.compareExchange(x,y)}
-    `).join("\n"), { worker: true });
+    `,
+                )
+                .join("\n"),
+        { worker: true },
+    );
     assert.equal(text.match(/Atomics\.compareExchange\(/g)?.length, types.length);
     for (const t of types) {
         const [x, y] = t === "boolean" ? [false, true] : t.endsWith("64") ? [3n, 1n << 60n] : [3, 7];
-        const cell = api["make_" + t](x), swap = api["swap_" + t];
+        const cell = api["make_" + t](x),
+            swap = api["swap_" + t];
         assert.ok(cell.buffer instanceof SharedArrayBuffer);
         assert.equal(swap(cell, y, y), x);
         assert.equal(swap(cell, x, y), x);
@@ -503,7 +527,7 @@ test("exhaustive synchronous pulls use for of and failing close keeps priority",
     assert.match(text, /for \(const \w+ of /);
     assert.match(text, /\.next\(\)/);
     assert.equal(api.sum(4), 6);
-    assert.throws(api.fail, {message:"close"});
+    assert.throws(api.fail, { message: "close" });
 });
 
 test("the counted iterator persists across requests and closes before the first delivery", async () => {
@@ -522,18 +546,20 @@ test("the counted iterator persists across requests and closes before the first 
     `);
     assert.match(text, /\[Symbol\.iterator\]\(\)/);
     assert.match(text, /function\* products/);
-    const cold = api.numbers(4), a = api.numbers(4), b = api.numbers(2);
+    const cold = api.numbers(4),
+        a = api.numbers(4),
+        b = api.numbers(2);
     assert.equal(a[Symbol.iterator](), a);
-    assert.deepEqual(cold.return(19), {value:19,done:true});
-    assert.deepEqual(cold.next(), {value:undefined,done:true});
-    assert.deepEqual(cold.return(), {value:undefined,done:true});
-    assert.deepEqual(a.next(), {value:0,done:false});
-    assert.deepEqual(a.next(), {value:1,done:false});
+    assert.deepEqual(cold.return(19), { value: 19, done: true });
+    assert.deepEqual(cold.next(), { value: undefined, done: true });
+    assert.deepEqual(cold.return(), { value: undefined, done: true });
+    assert.deepEqual(a.next(), { value: 0, done: false });
+    assert.deepEqual(a.next(), { value: 1, done: false });
     assert.equal(api.consume(a), 5);
     assert.equal(a.next().done, true);
-    assert.deepEqual([...b], [0,1]);
+    assert.deepEqual([...b], [0, 1]);
     assert.deepEqual([...api.numbers(-3)], []);
-    assert.deepEqual([...api.products(4)], [0,1,4,9]);
+    assert.deepEqual([...api.products(4)], [0, 1, 4, 9]);
 });
 
 test("UTF-8 positions in emitted code reject bytes inside a scalar and beyond the end", async () => {
@@ -550,5 +576,8 @@ test("UTF-8 positions in emitted code reject bytes inside a scalar and beyond th
     `);
     assert.equal(api.before("a😀b", "b"), 5);
     assert.equal(api.last("a😀b"), 6);
-    assert.deepEqual(Array.from({ length: 8 }, (_, n) => api.byte("a😀b", n)), [0, 1, -1, -1, -1, 3, 4, -1]);
+    assert.deepEqual(
+        Array.from({ length: 8 }, (_, n) => api.byte("a😀b", n)),
+        [0, 1, -1, -1, -1, 3, 4, -1],
+    );
 });

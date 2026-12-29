@@ -29,7 +29,9 @@ class Groups<T> {
         editRow(this.rows, position).append(id);
     }
 
-    at(position: uint32): borrow<IdList<T>, this> { return rowAt(this.rows, this.index.at(position)); }
+    at(position: uint32): borrow<IdList<T>, this> {
+        return rowAt(this.rows, this.index.at(position));
+    }
 }
 
 // Arrival order tests presence. Change arrival bits before updating presence,
@@ -44,7 +46,9 @@ export class Flags {
         this.starts = new Groups<FlagChange>(code.facts.starts.count());
         this.steps = new Groups<FlagChange>(code.facts.actions.count());
         for (let i: uint32 = 0; i < code.facts.flags.count(); i += 1) {
-            if (!actions.reads(i)) {continue;}
+            if (!actions.reads(i)) {
+                continue;
+            }
             const id = new Id<Flag>(i);
             this.scopes.add(code.flag(id).scope.position, id);
         }
@@ -57,24 +61,36 @@ export class Flags {
             const id = new Id<FlagChange>(i);
             const change = code.change(id);
             const at = change.at;
-            if (!is<Id<Start>>(at) || !actions.reads(change.flag.position)) {continue;}
-            if ((change.unless !== null) === guarded) {this.starts.add(at.position, id);}
+            if (!is<Id<Start>>(at) || !actions.reads(change.flag.position)) {
+                continue;
+            }
+            if ((change.unless !== null) === guarded) {
+                this.starts.add(at.position, id);
+            }
         }
         for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {
             const run = code.action(new Id<Action>(i)).changes;
             for (let j: uint32 = 0; j < run.count; j += 1) {
                 const id = code.at(run, j);
                 const change = code.change(id);
-                if (!actions.reads(change.flag.position)) {continue;}
-                if ((change.unless !== null) === guarded) {this.steps.add(i, id);}
+                if (!actions.reads(change.flag.position)) {
+                    continue;
+                }
+                if ((change.unless !== null) === guarded) {
+                    this.steps.add(i, id);
+                }
             }
         }
     }
 
-    flags(scope: ScopeId): borrow<IdList<Flag>, this> { return this.scopes.at(scope.position); }
+    flags(scope: ScopeId): borrow<IdList<Flag>, this> {
+        return this.scopes.at(scope.position);
+    }
 
     changes(at: StartId | ActionId): borrow<IdList<FlagChange>, this> {
-        if (is<Id<Action>>(at)) {return this.steps.at(at.position);}
+        if (is<Id<Action>>(at)) {
+            return this.steps.at(at.position);
+        }
         return this.starts.at(at.position);
     }
 }

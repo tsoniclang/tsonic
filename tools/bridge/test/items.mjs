@@ -14,7 +14,7 @@ function open(file, symbols) {
         ...Object.fromEntries(rows),
         [symbols.entry(["ranges", "include"])]: call(...span, "int32", ...span),
         [symbols.take]: call(u, u, ...span),
-        [symbols.release]: call(u, u)
+        [symbols.release]: call(u, u),
     });
 }
 
@@ -33,7 +33,9 @@ function invoke(service, operation, input, status, extra = []) {
     const { symbols, functions, module } = service;
     const entry = functions[symbols.entry([module, operation])];
     assert.equal(entry(input, BigInt(input.length), ...extra, output, 24n), status, operation);
-    if (status !== 1 && status !== 2) {return output;}
+    if (status !== 1 && status !== 2) {
+        return output;
+    }
     const slot = output.readBigUInt64LE();
     const turn = output.readBigUInt64LE(8);
     const n = output.readBigUInt64LE(16);
@@ -61,12 +63,18 @@ function roundTrip(service) {
     const flags = counted(Buffer.from([1, 0, 1]));
     const matches = Buffer.from([0, 0, 0, 0, 2, 0, 0, 0]);
     assert.deepEqual(invoke(service, "selected", flags, 1), Buffer.concat([size(2), matches]));
-    for (let i = 0; i < two.length; i++) {invoke(service, "transfer", two.subarray(0, i), 3);}
+    for (let i = 0; i < two.length; i++) {
+        invoke(service, "transfer", two.subarray(0, i), 3);
+    }
     invoke(service, "transfer", Buffer.concat([two, size(0)]), 3);
     invoke(service, "transfer", size(0x100000000n), 3);
     invoke(service, "transfer", size(0xffffffff), 3);
     invoke(service, "selected", counted(Buffer.from([1, 2])), 3);
-    for (const [at, value] of [[0, 2], [4, 2], [13, 255]]) {
+    for (const [at, value] of [
+        [0, 2],
+        [4, 2],
+        [13, 255],
+    ]) {
         const invalid = Buffer.from(item);
         invalid[at] = value;
         invoke(service, "first", invalid, 3);
@@ -124,7 +132,11 @@ function intervals(service) {
         record.writeInt32LE(stop, 4);
         return record;
     };
-    for (const [value, start, stop] of [[-2147483648, -2147483648, 5], [3, 2, 5], [2147483647, 2, 2147483647]]) {
+    for (const [value, start, stop] of [
+        [-2147483648, -2147483648, 5],
+        [3, 2, 5],
+        [2147483647, 2, 2147483647],
+    ]) {
         const reply = invoke(service, "include", pair(2, 5), 0, [value]);
         assert.deepEqual(reply, Buffer.concat([pair(start, stop), Buffer.alloc(16)]));
     }
@@ -142,7 +154,15 @@ export function checkItems(file, symbols, graph) {
 
 if (import.meta.main) {
     const [, , file, graph, identity = "@example/vendor", version = "1.0.0"] = process.argv;
-    const { symbols } = configuration({ identity, version, prefix: "service", instance: "example",
-        systems: ["linux", "macos"], consumers: ["csharp", "mojo"], consumerPackage: "@example/client", provider: "sample:" });
+    const { symbols } = configuration({
+        identity,
+        version,
+        prefix: "service",
+        instance: "example",
+        systems: ["linux", "macos"],
+        consumers: ["csharp", "mojo"],
+        consumerPackage: "@example/client",
+        provider: "sample:",
+    });
     checkItems(file, symbols, JSON.parse(readFileSync(graph, "utf8")));
 }

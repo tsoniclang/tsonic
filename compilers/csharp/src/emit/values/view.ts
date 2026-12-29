@@ -11,7 +11,9 @@ export function view(plan: Plan, id: OperationId, row: InterfaceBuild, routine: 
     const result = row.result.position;
     const delivery = plan.program.delivery(row.delivery);
     const type = routine.slots[source].type;
-    if (row.access.mutable()) {return false;}
+    if (row.access.mutable()) {
+        return false;
+    }
     let value = new View(row.delivery.position, source, row.access.owned(), type, delivery.concrete.position);
     if (!type.view && plan.localCells.has(id.position)) {
         value.local = id.position;

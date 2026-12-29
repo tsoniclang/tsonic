@@ -1,11 +1,4 @@
-import {
-    Worker,
-    MessageChannel,
-    BroadcastChannel,
-    MessagePort,
-    parentPort,
-    workerData
-} from "worker_threads";
+import { Worker, MessageChannel, BroadcastChannel, MessagePort, parentPort, workerData } from "worker_threads";
 import { getEventListeners } from "events";
 import { keep } from "../events/kept.mjs";
 import { coded, holdListeners, subscribe } from "../events/transport.mjs";
@@ -19,19 +12,22 @@ function endpoint(port) {
     if (handle === undefined) {
         handle = { port, closed: false };
         port[endpointState] = handle;
-        port.once("close", () => { handle.closed = true; });
+        port.once("close", () => {
+            handle.closed = true;
+        });
     }
     return handle;
 }
 
 function checkOpen(handle) {
-    if (handle.closed) {throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");}
+    if (handle.closed) {
+        throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");
+    }
 }
 
 // Node clones the whole backing buffer, including any spare or pooled bytes.
 function cloneInput(data) {
-    return data instanceof Uint8Array && data.byteLength !== data.buffer.byteLength
-        ? new Uint8Array(data) : data;
+    return data instanceof Uint8Array && data.byteLength !== data.buffer.byteLength ? new Uint8Array(data) : data;
 }
 
 export class HostPayload {
@@ -59,25 +55,41 @@ function send(target, input, transfer) {
 }
 
 function message(target, data) {
-    if (typeof data === "string") {return new HostPayload(data);}
-    if (!(data instanceof Uint8Array)) {return null;}
+    if (typeof data === "string") {
+        return new HostPayload(data);
+    }
+    if (!(data instanceof Uint8Array)) {
+        return null;
+    }
     // Node already cloned the payload. A second owner needs independent storage.
-    const count = typeof target.listenerCount === "function"
-        ? target.listenerCount("message") : getEventListeners(target, "message").length;
+    const count =
+        typeof target.listenerCount === "function"
+            ? target.listenerCount("message")
+            : getEventListeners(target, "message").length;
     return new HostPayload(null, count === 1 ? data : new Uint8Array(data));
 }
 
 function optionsFor(options, execArgv, argv, workerData) {
     const result = {};
-    if (execArgv !== null) {result.execArgv = execArgv;}
-    if (argv !== null) {result.argv = argv;}
-    if (workerData !== null) {result.workerData = cloneInput(workerData);}
+    if (execArgv !== null) {
+        result.execArgv = execArgv;
+    }
+    if (argv !== null) {
+        result.argv = argv;
+    }
+    if (workerData !== null) {
+        result.workerData = cloneInput(workerData);
+    }
     if (options.env !== null) {
         result.env = Object.create(null);
-        for (const { name, value } of options.env.entries) {result.env[name] = value;}
+        for (const { name, value } of options.env.entries) {
+            result.env[name] = value;
+        }
     }
     for (const name of ["stdin", "stdout", "stderr", "name"]) {
-        if (options[name] !== null) {result[name] = options[name];}
+        if (options[name] !== null) {
+            result[name] = options[name];
+        }
     }
     for (const name of ["maxOldGenerationSizeMb", "maxYoungGenerationSizeMb", "codeRangeSizeMb", "stackSizeMb"]) {
         if (options[name] !== null) {
@@ -92,7 +104,9 @@ export function createWorker(filename, options, { execArgv, argv, data }) {
     try {
         const worker = new Worker(filename, optionsFor(options, execArgv, argv, data));
         const handle = { worker, terminating: false, terminated: false };
-        worker.once("exit", () => { handle.terminated = true; });
+        worker.once("exit", () => {
+            handle.terminated = true;
+        });
         return { handle, stdin: worker.stdin, stdout: worker.stdout, stderr: worker.stderr };
     } catch (error) {
         throw coded(error);
@@ -119,12 +133,20 @@ export function postWorkerMessage(handle, data, port) {
 }
 
 export function onWorkerMessage(handle, listener) {
-    return subscribe(handle.worker, "message", listener, (call, value) => {
-        const port = value?.port;
-        const attached = port instanceof MessagePort;
-        const data = message(handle.worker, attached ? value.data : value);
-        if (data !== null) {call(data, attached ? [endpoint(port)] : []);}
-    }, "exit");
+    return subscribe(
+        handle.worker,
+        "message",
+        listener,
+        (call, value) => {
+            const port = value?.port;
+            const attached = port instanceof MessagePort;
+            const data = message(handle.worker, attached ? value.data : value);
+            if (data !== null) {
+                call(data, attached ? [endpoint(port)] : []);
+            }
+        },
+        "exit",
+    );
 }
 
 export function onWorkerMessageError(handle, listener) {
@@ -143,7 +165,9 @@ export function onWorkerOnline(handle, listener) {
     return subscribe(handle.worker, "online", listener, undefined, "exit");
 }
 
-export function workerThreadName(handle) { return handle.worker.threadName ?? null; }
+export function workerThreadName(handle) {
+    return handle.worker.threadName ?? null;
+}
 
 export function workerResourceLimits(handle) {
     const limits = handle.worker.resourceLimits;
@@ -151,13 +175,17 @@ export function workerResourceLimits(handle) {
         maxOldGenerationSizeMb: limits?.maxOldGenerationSizeMb ?? null,
         maxYoungGenerationSizeMb: limits?.maxYoungGenerationSizeMb ?? null,
         codeRangeSizeMb: limits?.codeRangeSizeMb ?? null,
-        stackSizeMb: limits?.stackSizeMb ?? null
+        stackSizeMb: limits?.stackSizeMb ?? null,
     };
 }
 
-export function parentPortHandle() { return parentPort === null ? null : endpoint(parentPort); }
+export function parentPortHandle() {
+    return parentPort === null ? null : endpoint(parentPort);
+}
 export function workerDataPayload() {
-    if (typeof workerData === "string") {return new HostPayload(workerData);}
+    if (typeof workerData === "string") {
+        return new HostPayload(workerData);
+    }
     return workerData instanceof Uint8Array ? new HostPayload(null, new Uint8Array(workerData)) : null;
 }
 
@@ -172,29 +200,46 @@ export function portPostMessage(handle, data, port) {
 }
 
 export function portClose(handle) {
-    if (handle.closed) {return;}
+    if (handle.closed) {
+        return;
+    }
     handle.closed = true;
     handle.port.close();
 }
 
 export function onPortMessage(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     const remove = subscribe(handle.port, "message", listener, (call, event) => {
-        if (handle.closed) {return;}
+        if (handle.closed) {
+            return;
+        }
         const data = message(handle.port, event.data);
-        if (data !== null) {call(data, event.ports.map(endpoint));}
+        if (data !== null) {
+            call(data, event.ports.map(endpoint));
+        }
     });
-    if (handle.port === parentPort) {handle.port.start();}
+    if (handle.port === parentPort) {
+        handle.port.start();
+    }
     return remove;
 }
 
 export function onPortMessageError(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     return subscribe(handle.port, "messageerror", listener, (call, error) => call(coded(error)));
 }
 
 export function onPortClose(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     return subscribe(handle.port, "close", listener);
 }
 
@@ -209,35 +254,55 @@ export function channelPost(handle, data) {
 }
 
 export function channelClose(handle) {
-    if (handle.closed) {return;}
+    if (handle.closed) {
+        return;
+    }
     handle.channel.close();
     handle.closed = true;
     handle.group.end();
 }
 
 export function onChannelMessage(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     return subscribe(handle.channel, "message", listener, (call, event) => {
-        if (handle.closed) {return;}
+        if (handle.closed) {
+            return;
+        }
         const data = message(handle.channel, event.data);
-        if (data !== null) {call(data);}
+        if (data !== null) {
+            call(data);
+        }
     });
 }
 
 export function onChannelMessageError(handle, listener) {
-    if (handle.closed) { keep(listener).end(); return () => {}; }
+    if (handle.closed) {
+        keep(listener).end();
+        return () => {};
+    }
     return subscribe(handle.channel, "messageerror", listener, (call, event) => call(coded(event.error ?? event.data)));
 }
 
 export class HostEnvironment {
-    constructor(entries) { this.entries = entries; }
+    constructor(entries) {
+        this.entries = entries;
+    }
 }
 
 export class HostWorkerArguments {
     execArgv = null;
     argv = null;
     data = null;
-    setExecArgv(items) { this.execArgv = items; }
-    setArgv(items) { this.argv = items; }
-    setData(data) { this.data = data.text ?? data.bytes; }
+    setExecArgv(items) {
+        this.execArgv = items;
+    }
+    setArgv(items) {
+        this.argv = items;
+    }
+    setData(data) {
+        this.data = data.text ?? data.bytes;
+    }
 }

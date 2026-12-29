@@ -1,4 +1,3 @@
-
 export interface HostQueryRecord {
     name: string;
     value: string;

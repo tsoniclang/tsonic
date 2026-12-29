@@ -1,13 +1,7 @@
 import { Mutex } from "common:mutex";
 import { Rc } from "common:rc";
 import { Wake } from "common:tasks/completion";
-import {
-    appendWakes,
-    ByteQueue,
-    WriteQueue,
-    WaiterSet,
-    WaitTicket
-} from "../state";
+import { appendWakes, ByteQueue, WriteQueue, WaiterSet, WaitTicket } from "../state";
 
 type ChunkTransform = (chunk: owned<uint8[]>) => Task<uint8[]>;
 type FlushCallback = (() => Task<uint8[]>) | null;
@@ -16,10 +10,7 @@ export class TransformDefinition {
     private readonly transform: origins<ChunkTransform, transform>;
     private readonly flush: origins<FlushCallback, flush>;
 
-    constructor(
-        transform: owned<ChunkTransform>,
-        flush: owned<FlushCallback>
-    ) {
+    constructor(transform: owned<ChunkTransform>, flush: owned<FlushCallback>) {
         this.transform = move(transform);
         this.flush = move(flush);
     }
@@ -84,8 +75,12 @@ export async function waitForTurn(state: Rc<Mutex<TransformState>>, ticket: Wait
     while (true) {
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-            if (guard.value.queue.tickets.isFirst(id)) {return;}
+            if (guard.value.errorText !== null) {
+                throw new Error(guard.value.errorText.clone());
+            }
+            if (guard.value.queue.tickets.isFirst(id)) {
+                return;
+            }
         }
         await wake.wait();
     }
@@ -97,10 +92,16 @@ export async function waitWriteEnded(state: Rc<Mutex<TransformState>>): Task<voi
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
-            if (!guard.value.writeDone) {ticket = guard.value.writeWaiters.add();}
+            if (guard.value.errorText !== null) {
+                throw new Error(guard.value.errorText.clone());
+            }
+            if (!guard.value.writeDone) {
+                ticket = guard.value.writeWaiters.add();
+            }
         }
-        if (ticket === null) {return;}
+        if (ticket === null) {
+            return;
+        }
         const pending = ticket.clone();
         try {
             await pending.wake.wait();
@@ -111,20 +112,22 @@ export async function waitWriteEnded(state: Rc<Mutex<TransformState>>): Task<voi
     }
 }
 
-export async function waitForSpace(
-    state: Rc<Mutex<TransformState>>
-): Task<void> {
+export async function waitForSpace(state: Rc<Mutex<TransformState>>): Task<void> {
     const live = state.clone();
     while (true) {
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
+            if (guard.value.errorText !== null) {
+                throw new Error(guard.value.errorText.clone());
+            }
             if (guard.value.highWaterMark > 0 && guard.value.output.byteCount() >= uint64(guard.value.highWaterMark)) {
                 ticket = guard.value.spaceWaiters.add();
             }
         }
-        if (ticket === null) {return;}
+        if (ticket === null) {
+            return;
+        }
         const pending = ticket.clone();
         try {
             await pending.wake.wait();

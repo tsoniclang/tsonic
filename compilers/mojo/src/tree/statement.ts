@@ -43,13 +43,17 @@ export class Assign implements ImplicitlyCopyable {
 export class Return implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
 
-    constructor(value: Id<Expression> | null) { this.value = value; }
+    constructor(value: Id<Expression> | null) {
+        this.value = value;
+    }
 }
 
 export class Raise implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
 
-    constructor(value: Id<Expression>) { this.value = value; }
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
 }
 
 export class If implements ImplicitlyCopyable {
@@ -117,8 +121,12 @@ export class Protect implements ImplicitlyCopyable {
 class Jump implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) { this.text = text; }
-    same(other: Jump): boolean { return this.text === other.text; }
+    constructor(text: string) {
+        this.text = text;
+    }
+    same(other: Jump): boolean {
+        return this.text === other.text;
+    }
 }
 
 export type { Jump };
@@ -168,7 +176,10 @@ export class MatchCase implements ImplicitlyCopyable {
     readonly key: Id<Expression>;
     readonly body: Block;
 
-    constructor(key: Id<Expression>, body: Block) { this.key = key; this.body = body; }
+    constructor(key: Id<Expression>, body: Block) {
+        this.key = key;
+        this.body = body;
+    }
 }
 
 export class Match implements ImplicitlyCopyable {
@@ -183,4 +194,18 @@ export class Match implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Match | Capturing | Destructure | Inferred | Evaluate | Variable | Assign | Return | Raise | If | For | While | Protect | Jump;
+export type Statement =
+    | Match
+    | Capturing
+    | Destructure
+    | Inferred
+    | Evaluate
+    | Variable
+    | Assign
+    | Return
+    | Raise
+    | If
+    | For
+    | While
+    | Protect
+    | Jump;

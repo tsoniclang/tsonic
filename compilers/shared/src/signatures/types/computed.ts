@@ -15,7 +15,8 @@ import type { AnnotationRole } from "./requests.js";
 import type { Annotations } from "../inputs/type-syntax.js";
 
 const inputCount = "The arrow has another number of inputs than the function type of `code`.";
-const inputType = "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out.";
+const inputType =
+    "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out.";
 const resultType = "This result is another one than in the function type of `code`. Leave the type out.";
 
 // The parts of an arrow that can have a type.
@@ -27,7 +28,13 @@ export class ArrowInputs implements ImplicitlyCopyable {
     readonly self: TypeId | null;
     readonly role: AnnotationRole | null;
 
-    constructor(node: NodeId, parameters: Siblings, result: NodeId | null, self: TypeId | null, role: AnnotationRole | null) {
+    constructor(
+        node: NodeId,
+        parameters: Siblings,
+        result: NodeId | null,
+        self: TypeId | null,
+        role: AnnotationRole | null,
+    ) {
         this.node = node;
         this.parameters = parameters;
         this.result = result;
@@ -61,31 +68,54 @@ function refuse(bindings: Bindings, site: NodeId, reason: string, reports: mut<R
     reports.report(Finding.hinted(issueCODE07, bindings.syntax().span(site), null, reason));
 }
 
-function input(bindings: Bindings, parameter: NodeId, wanted: ExpectedInput, annotations: mut<Annotations>, reports: mut<Reports>): void {
+function input(
+    bindings: Bindings,
+    parameter: NodeId,
+    wanted: ExpectedInput,
+    annotations: mut<Annotations>,
+    reports: mut<Reports>,
+): void {
     const syntax = bindings.syntax();
     const data = syntax.production(parameter);
-    if (!is<Parameter>(data)) {throw new Error("Expected arrow parameter");}
+    if (!is<Parameter>(data)) {
+        throw new Error("Expected arrow parameter");
+    }
     if (data.annotation === null) {
         annotations.assign(parameter, wanted.type);
         const name = data.name.of(parameter);
-        if (!hasParts(syntax, name)) {annotations.assign(name, wanted.type);}
+        if (!hasParts(syntax, name)) {
+            annotations.assign(name, wanted.type);
+        }
         return;
     }
     const type = annotations.get(parameter);
-    if (type === null) {return;}
+    if (type === null) {
+        return;
+    }
     if (!sameTypeId(type, wanted.type) || !annotations.access(syntax, parameter).same(wanted.mode)) {
         refuse(bindings, data.annotation.of(parameter), inputType, reports);
     }
 }
 
 // Whether the written result is that of the signature, with the origin of what it borrows.
-function result(bindings: Bindings, header: ComputedHeader, types: mut<Types>, annotations: Annotations, reports: mut<Reports>): void {
+function result(
+    bindings: Bindings,
+    header: ComputedHeader,
+    types: mut<Types>,
+    annotations: Annotations,
+    reports: mut<Reports>,
+): void {
     const node = header.arrow.result;
     const type = node === null ? null : annotations.get(node);
-    if (node === null || type === null) {return;}
+    if (node === null || type === null) {
+        return;
+    }
     const expected = header.expected;
     const wanted = types.resultBindingId(expected);
-    if (!sameTypeId(type, types.resultType(expected)) || !annotations.loans.access(node).same(types.binding(wanted).access)) {
+    if (
+        !sameTypeId(type, types.resultType(expected)) ||
+        !annotations.loans.access(node).same(types.binding(wanted).access)
+    ) {
         refuse(bindings, node, resultType, reports);
         return;
     }
@@ -95,19 +125,28 @@ function result(bindings: Bindings, header: ComputedHeader, types: mut<Types>, a
     }
     const origins = new CallableOrigins(header.arrow.node, null, null, inputs, type);
     const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
-    if (binding !== null && !binding.same(wanted)) {refuse(bindings, node, resultType, reports);}
+    if (binding !== null && !binding.same(wanted)) {
+        refuse(bindings, node, resultType, reports);
+    }
 }
 
 // Gives each input without a type the one of the signature, and compares what is written. False after a finding.
-export function compareComputed(bindings: Bindings, header: ComputedHeader, types: mut<Types>, annotations: mut<Annotations>,
-    reports: mut<Reports>): boolean {
+export function compareComputed(
+    bindings: Bindings,
+    header: ComputedHeader,
+    types: mut<Types>,
+    annotations: mut<Annotations>,
+    reports: mut<Reports>,
+): boolean {
     const arrow = header.arrow;
     const expected = header.expected;
     const syntax = bindings.syntax();
     const before = reports.findingCount();
     const count = types.parameterCount(expected);
     const written = arrow.parameters.count;
-    if (!reports.admitWork(chargeHeaders, count + 1, syntax.span(arrow.node))) {return false;}
+    if (!reports.admitWork(chargeHeaders, count + 1, syntax.span(arrow.node))) {
+        return false;
+    }
     for (let slot: uint32 = 0; slot < written && slot < count; slot += 1) {
         const parameter = syntax.child(arrow.node, arrow.parameters.first + slot);
         const wanted = new ExpectedInput(types.parameterType(expected, slot), types.parameterAccess(expected, slot));
@@ -117,6 +156,8 @@ export function compareComputed(bindings: Bindings, header: ComputedHeader, type
         const site = written > count ? syntax.child(arrow.node, arrow.parameters.first + count) : arrow.node;
         refuse(bindings, site, inputCount, reports);
     }
-    if (reports.findingCount() === before) {result(bindings, header, types, annotations, reports);}
+    if (reports.findingCount() === before) {
+        result(bindings, header, types, annotations, reports);
+    }
     return reports.findingCount() === before;
 }

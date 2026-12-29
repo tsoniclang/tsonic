@@ -16,14 +16,28 @@ const declared: uint32 = 8;
 const building: uint32 = 16;
 const earlier: uint32 = 32;
 
-export function empty(): StateId { return new Id<State>(absent); }
-export function idle(): StateId { return new Id<State>(noDuty); }
-export function loose(): StateId { return new Id<State>(noFinish); }
-export function full(): StateId { return new Id<State>(declared); }
-export function maybe(): StateId { return new Id<State>(absent | declared); }
-export function unfinished(): StateId { return new Id<State>(building); }
+export function empty(): StateId {
+    return new Id<State>(absent);
+}
+export function idle(): StateId {
+    return new Id<State>(noDuty);
+}
+export function loose(): StateId {
+    return new Id<State>(noFinish);
+}
+export function full(): StateId {
+    return new Id<State>(declared);
+}
+export function maybe(): StateId {
+    return new Id<State>(absent | declared);
+}
+export function unfinished(): StateId {
+    return new Id<State>(building);
+}
 // Arrival subjects carry the comparison only when both arrivals were observed.
-export function possible(): StateId { return new Id<State>(earlier); }
+export function possible(): StateId {
+    return new Id<State>(earlier);
+}
 
 export function joined(one: StateId, two: StateId): StateId {
     return one.same(two) ? one : new Id<State>(one.position | two.position);
@@ -33,20 +47,36 @@ export function includes(state: StateId, part: StateId): boolean {
     return (state.position & part.position) === part.position;
 }
 
-export function whole(state: StateId): boolean { return (state.position & (absent | building | earlier)) === 0; }
-export function incomplete(state: StateId): boolean { return (state.position & building) !== 0; }
-export function settled(state: StateId): boolean { return (state.position & (declared | building | noFinish | earlier)) === 0; }
-export function lenient(state: StateId): boolean { return (state.position & (declared | building | earlier)) === 0; }
-export function present(state: StateId): boolean { return state.position !== absent; }
-export function unsure(state: StateId): boolean { return present(state) && (state.position & absent) !== 0; }
+export function whole(state: StateId): boolean {
+    return (state.position & (absent | building | earlier)) === 0;
+}
+export function incomplete(state: StateId): boolean {
+    return (state.position & building) !== 0;
+}
+export function settled(state: StateId): boolean {
+    return (state.position & (declared | building | noFinish | earlier)) === 0;
+}
+export function lenient(state: StateId): boolean {
+    return (state.position & (declared | building | earlier)) === 0;
+}
+export function present(state: StateId): boolean {
+    return state.position !== absent;
+}
+export function unsure(state: StateId): boolean {
+    return present(state) && (state.position & absent) !== 0;
+}
 
 // Bounds on the duty of an occupied arm for a type test. These are not joins.
 export function lesser(one: StateId, other: StateId): StateId {
-    if (settled(one) || settled(other)) {return idle();}
+    if (settled(one) || settled(other)) {
+        return idle();
+    }
     return lenient(one) || lenient(other) ? loose() : full();
 }
 
 export function greater(one: StateId, other: StateId): StateId {
-    if (settled(one) && settled(other)) {return idle();}
+    if (settled(one) && settled(other)) {
+        return idle();
+    }
     return lenient(one) && lenient(other) ? loose() : full();
 }

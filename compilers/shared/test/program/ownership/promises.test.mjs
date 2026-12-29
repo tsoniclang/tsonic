@@ -5,8 +5,8 @@ import { compileClient } from "../build.mjs";
 let inspect;
 before(async () => {
     const client = await compileClient("test/program/ownership/promises.tsonic.ts");
-    inspect = source => client.promises(Buffer.from(source))
-        .map(p => [p.result, p.input, p.source, p.mutable, p.cleanup, p.path]);
+    inspect = source =>
+        client.promises(Buffer.from(source)).map(p => [p.result, p.input, p.source, p.mutable, p.cleanup, p.path]);
 });
 
 const pair = `class Pair {
@@ -30,7 +30,8 @@ test("an owned input forwards only its matching carried loan to each result fiel
 });
 
 test("the receiver takes position zero and a result that is a loan has position zero", () => {
-    const source = "class Cell { n:int32; constructor(){this.n=1;} " +
+    const source =
+        "class Cell { n:int32; constructor(){this.n=1;} " +
         "select(this:mut<Cell>, x:mut<int32>):mut<int32,this|x>{return x;} }";
     assert.deepEqual(inspect(source), [
         [0, 0, null, true, false, []],
@@ -66,12 +67,18 @@ test("two read results retain distinct paths even with identical payload types",
         [0, 0, null, false, false, [0]],
         [1, 1, null, false, false, [1]],
     ]);
-    assert.deepEqual(inspect(views + `
+    assert.deepEqual(
+        inspect(
+            views +
+                `
         function forward(x: owned<Views>): origins<Views, x> { return move(x); }
-    `), [
-        [0, 0, 0, false, false, [0]],
-        [1, 0, 1, false, false, [1]],
-    ]);
+    `,
+        ),
+        [
+            [0, 0, 0, false, false, [0]],
+            [1, 0, 1, false, false, [1]],
+        ],
+    );
 });
 
 test("nested editor paths are numbered by stored position, independently of constructor order", () => {

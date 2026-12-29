@@ -7,8 +7,19 @@ import type { OperationRow } from "../../core/operations/operation.js";
 import { Begin } from "../../core/operations/build.js";
 import { isResult } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, ClosureSite, constructorForm, Instance,
-    ordinaryForm, sequenceForm, taskForm, terminalForm } from "../../core/bodies/function.js";
+import {
+    Application,
+    asyncSequenceForm,
+    type BodyForm,
+    Closure,
+    ClosureSite,
+    constructorForm,
+    Instance,
+    ordinaryForm,
+    sequenceForm,
+    taskForm,
+    terminalForm,
+} from "../../core/bodies/function.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -29,11 +40,14 @@ import { External, Overload } from "../rows/boundary.js";
 import { declarationForm, externalId } from "./layouts.js";
 import type { ProgramRows } from "../rows/program.js";
 
-
 // The form of a function or of an arrow.
 export function formOf(modifier: FunctionModifier | null): BodyForm {
-    if (modifier === null) {return ordinaryForm;}
-    if (!modifier.yields()) {return taskForm;}
+    if (modifier === null) {
+        return ordinaryForm;
+    }
+    if (!modifier.yields()) {
+        return taskForm;
+    }
     return modifier.waits() ? asyncSequenceForm : sequenceForm;
 }
 
@@ -42,17 +56,25 @@ export function settled(body: Body, early: boolean): void {
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
         const row = body.rows.operations.at(new Id<OperationRow>(i)).operation;
         const target = is<Call>(row) ? openTarget(row.target) : null;
-        if (target === null) {continue;}
-        if (!early || !is<EvaluationTarget>(target) || !target.made) {throw new Error("Open target in a closed body");}
+        if (target === null) {
+            continue;
+        }
+        if (!early || !is<EvaluationTarget>(target) || !target.made) {
+            throw new Error("Open target in a closed body");
+        }
     }
 }
 
 // The construction slot is fixed by the first Begin, including when
 // other expressions in the constructor also build temporary objects.
 export function construction(body: Body, owner: TypeId): BodyForm {
-    if (body.root.count === 0) {throw new Error("Missing constructor entry");}
+    if (body.root.count === 0) {
+        throw new Error("Missing constructor entry");
+    }
     const row = body.row(body.operation(body.root, 0)).operation;
-    if (!is<Begin>(row)) {throw new Error("Constructor must begin its receiver");}
+    if (!is<Begin>(row)) {
+        throw new Error("Constructor must begin its receiver");
+    }
     const slot = body.slot(row.result);
     if (!isResult(slot) || !row.type.same(owner) || !slot.type.same(owner) || !slot.content.owned()) {
         throw new Error("Constructor receiver disagrees with the applied owner");
@@ -74,7 +96,9 @@ function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, r
     const result = given === null ? types.resultType(type) : given.type;
     const mode = given === null ? new PassingMode(types.resultBinding(type).access) : given.content;
     const parameters = types.parameterCount(type);
-    if (count !== parameters && count !== parameters + 1) {throw new Error("Signature disagrees with lowered input count");}
+    if (count !== parameters && count !== parameters + 1) {
+        throw new Error("Signature disagrees with lowered input count");
+    }
     const receiver = count !== parameters;
     return new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
 }
@@ -84,22 +108,37 @@ export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const site = bindings.definition(id);
     const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(site).position));
     // A pattern of a module has no name. Only its evaluation comes here. Nor does the function of a text.
-    const name = bindings.isPattern(id) ? "" : is<ComputedFunction>(syntax.production(site)) ? codeName : spelling(syntax, bindings.nameNode(id));
+    const name = bindings.isPattern(id)
+        ? ""
+        : is<ComputedFunction>(syntax.production(site))
+          ? codeName
+          : spelling(syntax, bindings.nameNode(id));
     return new Definition(new Origin(site, roleWritten), module, name);
 }
 
 function applicationOf(headers: Headers, key: InstanceKey, rows: mut<ProgramRows>): Application {
     let actuals = new IdList<TypeRow>();
-    for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {actuals.append(headers.types().argument(key.actuals, slot));}
+    for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {
+        actuals.append(headers.types().argument(key.actuals, slot));
+    }
     return new Application(key.owner, rows.pool.run(actuals));
 }
 
-export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
-    rows: mut<ProgramRows>): void {
+export function publish(
+    bindings: Bindings,
+    headers: Headers,
+    target: Selected,
+    code: owned<Verified>,
+    rows: mut<ProgramRows>,
+): void {
     const source = definition(bindings, target.declaration);
     const owner = constructedType(target);
-    const form = owner !== null ? construction(code.body, owner)
-        : bindings.hasFinishDecorator(target.declaration) ? terminalForm : formOf(target.header.suspension);
+    const form =
+        owner !== null
+            ? construction(code.body, owner)
+            : bindings.hasFinishDecorator(target.declaration)
+              ? terminalForm
+              : formOf(target.header.suspension);
     const contract = signature(headers, target.header.signature, code.body, form, rows);
     const application = applicationOf(headers, selectedKey(target, null), rows);
     rows.instances.append(new Instance(source, application, form, contract, move(code)));
@@ -107,7 +146,9 @@ export function publish(bindings: Bindings, headers: Headers, target: Selected, 
 
 export function copyDefinition(bindings: Bindings, headers: Headers, key: InstanceKey, origin: Origin): Definition {
     const owner = key.owner;
-    if (owner === null) {throw new Error("Missing copy owner");}
+    if (owner === null) {
+        throw new Error("Missing copy owner");
+    }
     const types = headers.types();
     const syntax = bindings.syntax();
     const node = types.kind(owner).same(kindNominal) ? bindings.definition(types.nominalOwner(owner)) : origin.node;
@@ -115,8 +156,13 @@ export function copyDefinition(bindings: Bindings, headers: Headers, key: Instan
     return new Definition(origin, module, "");
 }
 
-export function publishCopy(source: Definition, headers: Headers, header: CallableHeader,
-    code: owned<Verified>, rows: mut<ProgramRows>): void {
+export function publishCopy(
+    source: Definition,
+    headers: Headers,
+    header: CallableHeader,
+    code: owned<Verified>,
+    rows: mut<ProgramRows>,
+): void {
     const contract = signature(headers, header.signature, code.body, ordinaryForm, rows);
     const application = new Application(header.bodyResult, rows.pool.run(new IdList<TypeRow>()));
     rows.instances.append(new Instance(source, application, ordinaryForm, contract, move(code)));
@@ -130,21 +176,36 @@ export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Ver
     const contract = signature(headers, row.type, code.body, form, rows);
     // The arrows follow their function.
     const owner = new Id<InstanceKey>(rows.instances.count() - 1);
-    rows.closures.append(new Closure(owner, new ClosureSite(new Origin(row.node, roleWritten), row.type), form, contract, move(code)));
+    rows.closures.append(
+        new Closure(owner, new ClosureSite(new Origin(row.node, roleWritten), row.type), form, contract, move(code)),
+    );
 }
 
 // A declaration without a body, including an interface requirement.
-export function declaredSignature(headers: Headers, type: TypeId, owner: TypeId | null, access: PassingMode | null,
-    rows: mut<ProgramRows>): CallSignature {
+export function declaredSignature(
+    headers: Headers,
+    type: TypeId,
+    owner: TypeId | null,
+    access: PassingMode | null,
+    rows: mut<ProgramRows>,
+): CallSignature {
     const types = headers.types();
     let inputs = new IdList<Input>();
-    if (access !== null && owner !== null) {inputs.append(rows.inputs.add(new Input(owner, access)));}
+    if (access !== null && owner !== null) {
+        inputs.append(rows.inputs.add(new Input(owner, access)));
+    }
     for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
         inputs.append(rows.inputs.add(new Input(types.parameterType(type, i), types.parameterAccess(type, i))));
     }
     const mode = new PassingMode(types.resultBinding(type).access);
     const result = access === null && owner !== null ? owner : types.resultType(type);
-    return new CallSignature(rows.pool.run(inputs), access !== null && owner !== null, result, mode, types.resultBindingId(type));
+    return new CallSignature(
+        rows.pool.run(inputs),
+        access !== null && owner !== null,
+        result,
+        mode,
+        types.resultBindingId(type),
+    );
 }
 
 // A nominal type has a declaration identity even when it needs no storage layout.
@@ -152,15 +213,24 @@ export function publishClassForms(bindings: Bindings, headers: Headers, rows: mu
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = new Id<Declaration>(i);
         const header = headers.at(id);
-        if (is<ClassHeader>(header)) {declarationForm(bindings, id, header, rows);}
+        if (is<ClassHeader>(header)) {
+            declarationForm(bindings, id, header, rows);
+        }
     }
 }
 
-export function publishExternal(bindings: Bindings, headers: Headers, target: Selected,
-    deviceBody: InstanceId | null, rows: mut<ProgramRows>): void {
+export function publishExternal(
+    bindings: Bindings,
+    headers: Headers,
+    target: Selected,
+    deviceBody: InstanceId | null,
+    rows: mut<ProgramRows>,
+): void {
     const key = selectedKey(target, null);
     const header = target.header;
-    if (header.external === null) {throw new Error("Missing contract of an external operation");}
+    if (header.external === null) {
+        throw new Error("Missing contract of an external operation");
+    }
     const contract = declaredSignature(headers, header.signature, key.owner, header.receiver, rows);
     const original = headers.rules(header.external);
     const rules = original.linked(externalId(bindings, key.declaration()) ?? original.id);
@@ -168,5 +238,7 @@ export function publishExternal(bindings: Bindings, headers: Headers, target: Se
     const declaringClass = bindings.parent(key.declaration());
     rows.nativeArguments(headers.types(), key.declaration(), key.actuals);
     const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration()), deviceBody);
-    rows.externals.append(new External(definition(bindings, key.declaration()), overload, application, contract, move(rules)));
+    rows.externals.append(
+        new External(definition(bindings, key.declaration()), overload, application, contract, move(rules)),
+    );
 }

@@ -14,16 +14,29 @@ import { packageFiles } from "../../bootstrap/tar.mjs";
 
 // Include every kind of npm dependency, even when npm omits it on this host.
 function checkDependencies(manifest, expected, file) {
-    const fields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies",
-        "bundleDependencies", "bundledDependencies", "overrides", "workspaces"];
-    const actual = Object.fromEntries(fields.filter(key => Object.hasOwn(manifest, key)).map(key => [key, manifest[key]]));
+    const fields = [
+        "dependencies",
+        "devDependencies",
+        "optionalDependencies",
+        "peerDependencies",
+        "bundleDependencies",
+        "bundledDependencies",
+        "overrides",
+        "workspaces",
+    ];
+    const actual = Object.fromEntries(
+        fields.filter(key => Object.hasOwn(manifest, key)).map(key => [key, manifest[key]]),
+    );
     assert.deepEqual(actual, expected, file);
 }
 
 function manifests(cwd) {
     return globSync("**/{package.json,package-lock.json,npm-shrinkwrap.json}", {
-        cwd, exclude: ["**/dist", "**/node_modules", "**/.temp", "**/.analysis"],
-    }).filter(file => !separateProject(file)).sort();
+        cwd,
+        exclude: ["**/dist", "**/node_modules", "**/.temp", "**/.analysis"],
+    })
+        .filter(file => !separateProject(file))
+        .sort();
 }
 
 test("only independent project roots leave the shared manifest inventory", async () => {
@@ -41,10 +54,20 @@ test("the shared compiler, launcher and build tools account for every npm depend
     const json = file => JSON.parse(readFileSync(file, "utf8"));
     const repository = join(import.meta.dirname, "../../../..");
     assert.deepEqual(manifests(repository), [
-        "cli/launcher/package.json", "compilers/shared/package-lock.json", "compilers/shared/package.json",
-        "package-lock.json", "package.json", "tools/bridge/examples/outside/package.json", "tools/bridge/package.json",
+        "cli/launcher/package.json",
+        "compilers/shared/package-lock.json",
+        "compilers/shared/package.json",
+        "package-lock.json",
+        "package.json",
+        "tools/bridge/examples/outside/package.json",
+        "tools/bridge/package.json",
     ]);
-    const format = { "@typescript-eslint/parser": "8.77.0", eslint: "10.17.0", prettier: "3.10.3", typescript: "6.0.3" };
+    const format = {
+        "@typescript-eslint/parser": "8.77.0",
+        eslint: "10.17.0",
+        prettier: "3.10.3",
+        typescript: "6.0.3",
+    };
     const rootLock = json("../../package-lock.json");
     assert.equal(rootLock.lockfileVersion, 3);
     checkDependencies(json("../../package.json"), { devDependencies: format }, "root");
@@ -53,11 +76,21 @@ test("the shared compiler, launcher and build tools account for every npm depend
         assert.equal(rootLock.packages["node_modules/" + name].version, version, name);
     }
     for (const [path, entry] of Object.entries(rootLock.packages)) {
-        if (path !== "") {assert.equal(entry.dev, true, path);}
+        if (path !== "") {
+            assert.equal(entry.dev, true, path);
+        }
     }
     checkDependencies(json("../../cli/launcher/package.json"), {}, "launcher");
-    checkDependencies(json("../../tools/bridge/package.json"), { devDependencies: { "@tsonic/host": "file:../../compilers/shared" } }, "bridge");
-    checkDependencies(json("../../tools/bridge/examples/outside/package.json"), { dependencies: { "@tsonic/rust": "0.3.0" } }, "bridge example");
+    checkDependencies(
+        json("../../tools/bridge/package.json"),
+        { devDependencies: { "@tsonic/host": "file:../../compilers/shared" } },
+        "bridge",
+    );
+    checkDependencies(
+        json("../../tools/bridge/examples/outside/package.json"),
+        { dependencies: { "@tsonic/rust": "0.3.0" } },
+        "bridge example",
+    );
     assert.equal(pin.package, "@tsonic/javascript");
     const archive = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);
     const files = packageFiles(gunzipSync(archive, { maxOutputLength: pin.tarBytes }), pin.modules, pin.files);
@@ -80,28 +113,40 @@ test("the shared compiler, launcher and build tools account for every npm depend
     }
 
     // A hoisted package can resolve even when it is absent from this project's lock.
-    for (const file of globSync("{compilers/shared/bootstrap,compilers/shared/scripts,cli/launcher,tools/release/src,tests/handbook,tests/release}/**/*.{js,mjs,cjs,ts,mts,cts}", { cwd: repository })) {
+    for (const file of globSync(
+        "{compilers/shared/bootstrap,compilers/shared/scripts,cli/launcher,tools/release/src,tests/handbook,tests/release}/**/*.{js,mjs,cjs,ts,mts,cts}",
+        { cwd: repository },
+    )) {
         const { importedFiles } = ts.preProcessFile(readFileSync(join(repository, file), "utf8"), true, true);
         for (const { fileName } of importedFiles) {
-            if (isBuiltin(fileName) || (/^\.\.?\//.test(fileName) && !fileName.split("/").includes("node_modules"))) {continue;}
-            assert.ok(file.startsWith("compilers/shared/scripts/") && fileName === "typescript", file + " imports " + fileName);
+            if (isBuiltin(fileName) || (/^\.\.?\//.test(fileName) && !fileName.split("/").includes("node_modules"))) {
+                continue;
+            }
+            assert.ok(
+                file.startsWith("compilers/shared/scripts/") && fileName === "typescript",
+                file + " imports " + fileName,
+            );
         }
     }
 });
 
 test("a bootstrap failure never extracts files or changes the acquisition source", async t => {
-    await mkdir(".temp", {recursive:true});
+    await mkdir(".temp", { recursive: true });
     const parent = await mkdtemp(".temp/bootstrap-refusal-");
-    const output = join(parent, "output"), copy = join(parent, "copy/compiler.tgz");
+    const output = join(parent, "output"),
+        copy = join(parent, "copy/compiler.tgz");
     const previous = process.env.TSONIC_BOOTSTRAP;
     delete process.env.TSONIC_BOOTSTRAP;
     t.after(() => {
-        if (previous === undefined) {delete process.env.TSONIC_BOOTSTRAP;}
-        else {process.env.TSONIC_BOOTSTRAP = previous;}
+        if (previous === undefined) {
+            delete process.env.TSONIC_BOOTSTRAP;
+        } else {
+            process.env.TSONIC_BOOTSTRAP = previous;
+        }
     });
     const requested = [];
     const responses = [
-        new Response(null, {status: 503}),
+        new Response(null, { status: 503 }),
         new Response(new Uint8Array(1)),
         new Response(new Uint8Array(pin.archiveBytes + 1)),
         new Response(new Uint8Array(pin.archiveBytes)),
@@ -115,19 +160,30 @@ test("a bootstrap failure never extracts files or changes the acquisition source
         assert.equal(existsSync(output) || existsSync(copy), false);
     }
     process.env.TSONIC_BOOTSTRAP = join(parent, "absent");
-    await assert.rejects(unpack(output), {code: "ENOENT"});
+    await assert.rejects(unpack(output), { code: "ENOENT" });
     assert.deepEqual(requested, Array(4).fill(pin.url));
     assert.equal(existsSync(output), false);
 });
 
 test("the compiler is downloaded once, and a damaged copy is refused", async t => {
-    await mkdir(".temp", {recursive:true});
-    const parent = await mkdtemp(".temp/bootstrap-copy-"), output = join(parent, "output"), copy = join(parent, "copy/compiler.tgz");
+    await mkdir(".temp", { recursive: true });
+    const parent = await mkdtemp(".temp/bootstrap-copy-"),
+        output = join(parent, "output"),
+        copy = join(parent, "copy/compiler.tgz");
     const bytes = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);
     const previous = process.env.TSONIC_BOOTSTRAP;
     delete process.env.TSONIC_BOOTSTRAP;
-    t.after(() => { if (previous !== undefined) {process.env.TSONIC_BOOTSTRAP = previous;} });
-    const answers = [() => { throw new TypeError("no network"); }, () => new Response(bytes)];
+    t.after(() => {
+        if (previous !== undefined) {
+            process.env.TSONIC_BOOTSTRAP = previous;
+        }
+    });
+    const answers = [
+        () => {
+            throw new TypeError("no network");
+        },
+        () => new Response(bytes),
+    ];
     const fetched = t.mock.method(globalThis, "fetch", async () => answers.shift()());
     await assert.rejects(unpack(output, undefined, copy), /TSONIC_BOOTSTRAP can name a copy/);
     await unpack(output, undefined, copy);
@@ -141,26 +197,32 @@ test("the compiler is downloaded once, and a damaged copy is refused", async t =
 });
 
 test("local npm failures preserve the previous distribution before any extraction", async () => {
-    await mkdir(".temp", {recursive:true});
+    await mkdir(".temp", { recursive: true });
     const cwd = await mkdtemp(".temp/bootstrap-build-");
-    await cp("bootstrap", join(cwd,"bootstrap"), {recursive:true});
-    await cp("scripts/build.mjs", join(cwd,"scripts/build.mjs"));
-    const dist = join(cwd,"dist");
+    await cp("bootstrap", join(cwd, "bootstrap"), { recursive: true });
+    await cp("scripts/build.mjs", join(cwd, "scripts/build.mjs"));
+    const dist = join(cwd, "dist");
     await mkdir(dist);
-    await writeFile(join(dist,"previous"), "known good");
-    const path = join(cwd,"compiler.tgz");
+    await writeFile(join(dist, "previous"), "known good");
+    const path = join(cwd, "compiler.tgz");
 
     async function refuse(reason) {
         const run = spawnSync(process.execPath, ["scripts/build.mjs"], {
-            cwd, env:{TSONIC_BOOTSTRAP:"compiler.tgz"}, encoding:"utf8", timeout:15000
+            cwd,
+            env: { TSONIC_BOOTSTRAP: "compiler.tgz" },
+            encoding: "utf8",
+            timeout: 15000,
         });
         assert.ifError(run.error);
         assert.equal(run.status, 1);
         assert.match(run.stderr, reason);
         assert.deepEqual(await readdir(dist), ["previous"]);
-        assert.equal(await readFile(join(dist,"previous"), "utf8"), "known good");
-        const work = await readdir(join(cwd,".temp"), {recursive:true});
-        assert.equal(work.some(name => name.includes("compiler-")), false);
+        assert.equal(await readFile(join(dist, "previous"), "utf8"), "known good");
+        const work = await readdir(join(cwd, ".temp"), { recursive: true });
+        assert.equal(
+            work.some(name => name.includes("compiler-")),
+            false,
+        );
     }
 
     await refuse(/ENOENT/);
@@ -169,14 +231,20 @@ test("local npm failures preserve the previous distribution before any extractio
 
     // Give the extra member a valid test-only pin so it reaches the path check.
     const extra = "package/dist/compiler/extra.mjs";
-    await mkdir(join(cwd,"package/dist/compiler"), {recursive:true});
-    await writeFile(join(cwd,extra), "unexpected");
-    const tar = execFileSync("tar", ["--format=ustar", "-cf", "-", extra], {cwd});
+    await mkdir(join(cwd, "package/dist/compiler"), { recursive: true });
+    await writeFile(join(cwd, extra), "unexpected");
+    const tar = execFileSync("tar", ["--format=ustar", "-cf", "-", extra], { cwd });
     const tgz = gzipSync(tar);
     await writeFile(path, tgz);
     const integrity = "sha512-" + createHash("sha512").update(tgz).digest("base64");
-    await writeFile(join(cwd,"bootstrap/lock.json"), JSON.stringify({
-        ...pin, integrity, archiveBytes:tgz.length, tarBytes:tar.length
-    }));
+    await writeFile(
+        join(cwd, "bootstrap/lock.json"),
+        JSON.stringify({
+            ...pin,
+            integrity,
+            archiveBytes: tgz.length,
+            tarBytes: tar.length,
+        }),
+    );
     await refuse(/Unexpected or duplicate npm path package\/dist\/compiler\/extra\.mjs/);
 });

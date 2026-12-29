@@ -14,11 +14,38 @@ import { intrinsicBool, intrinsicOptional, intrinsicUInt64 } from "../../tree/in
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, Handler, If, Protect, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
+import {
+    Assign,
+    Evaluate,
+    Handler,
+    If,
+    Protect,
+    Raise,
+    Return,
+    type Statement,
+    Variable,
+} from "../../tree/statement.js";
 import { conventionOwn, conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
 import { negated } from "../control/control.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member,
-    method0, method1, method2, reference, take, truth, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    invoke2,
+    invoke3,
+    load,
+    member,
+    method0,
+    method1,
+    method2,
+    reference,
+    take,
+    truth,
+    typeValue,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
@@ -26,26 +53,58 @@ import { callbackWithKey, driverNumber } from "../types/dispatch.js";
 import { frameType, loopParameter, typeOf1, typeOf2, valueType } from "../types/typing.js";
 import { writeWorkers } from "./publication.js";
 import { executorState } from "./executor.js";
-import { answerKey, answers, available, deliver, external, local, nextKey, optionalError, remember, remove,
-    stopWait, subscription, taskType, waitType, watch } from "./subscription.js";
+import {
+    answerKey,
+    answers,
+    available,
+    deliver,
+    external,
+    local,
+    nextKey,
+    optionalError,
+    remember,
+    remove,
+    stopWait,
+    subscription,
+    taskType,
+    waitType,
+    watch,
+} from "./subscription.js";
 
 export function driven(link: Link, index: uint32): boolean {
     const row = link.names.frames.row(index);
     const driver = link.names.driver;
-    if (driver !== null && driver.waiting && row.body === driver.main.position) {return false;}
+    if (driver !== null && driver.waiting && row.body === driver.main.position) {
+        return false;
+    }
     return link.names.functions.mixed && link.program.types.kind(row.result).same(kindTask);
 }
 
-export function adapterName(index: uint32): string { return concat("drive_task_", decimal(index)); }
+export function adapterName(index: uint32): string {
+    return concat("drive_task_", decimal(index));
+}
 
-export function inputsOf(link: mut<Link>, inputs: mut<IdList<Parameter>>, name: string, type: Id<Type>, owns: boolean): ExpressionId {
+export function inputsOf(
+    link: mut<Link>,
+    inputs: mut<IdList<Parameter>>,
+    name: string,
+    type: Id<Type>,
+    owns: boolean,
+): ExpressionId {
     const binding = link.tree.bindings.add(new Binding(name));
     const convention = owns ? conventionOwn : conventionRead;
     inputs.append(link.tree.parameters.add(new Parameter(convention, binding, type)));
     return reference(link.tree, binding);
 }
 
-export function routine(link: mut<Link>, name: string, inputs: IdList<Parameter>, body: IdList<Statement>, result: Id<Type>, fails: boolean): void {
+export function routine(
+    link: mut<Link>,
+    name: string,
+    inputs: IdList<Parameter>,
+    body: IdList<Statement>,
+    result: Id<Type>,
+    fails: boolean,
+): void {
     const parameters = link.tree.parameters.run(inputs);
     const error = fails ? link.runtimeType(runtimeFailure) : null;
     const block = link.tree.block(body);
@@ -54,7 +113,13 @@ export function routine(link: mut<Link>, name: string, inputs: IdList<Parameter>
     link.item(new FunctionItem(binding, action));
 }
 
-export function dictionary(link: mut<Link>, loop: ExpressionId, module: string, name: string, value: Id<Type>): ExpressionId {
+export function dictionary(
+    link: mut<Link>,
+    loop: ExpressionId,
+    module: string,
+    name: string,
+    value: Id<Type>,
+): ExpressionId {
     const slot = link.names.functions.state(module, name);
     const dict = link.library("std.collections", "Dict");
     const key = link.plain(intrinsicUInt64);
@@ -62,7 +127,13 @@ export function dictionary(link: mut<Link>, loop: ExpressionId, module: string, 
     return executorState(link, loop, slot, type);
 }
 
-export function put(link: mut<Link>, body: mut<IdList<Statement>>, table: ExpressionId, key: ExpressionId, value: ExpressionId): void {
+export function put(
+    link: mut<Link>,
+    body: mut<IdList<Statement>>,
+    table: ExpressionId,
+    key: ExpressionId,
+    value: ExpressionId,
+): void {
     const target = link.tree.expressions.add(new Subscript(table, key));
     add(link, body, new Assign(target, value));
 }
@@ -73,7 +144,12 @@ export function pop(link: mut<Link>, table: ExpressionId, key: ExpressionId, typ
     return method2(link.tree, table, "pop", key, initial);
 }
 
-export function when(link: mut<Link>, body: mut<IdList<Statement>>, test: ExpressionId, inside: IdList<Statement>): void {
+export function when(
+    link: mut<Link>,
+    body: mut<IdList<Statement>>,
+    test: ExpressionId,
+    inside: IdList<Statement>,
+): void {
     const block = link.tree.block(inside);
     add(link, body, new If(test, block, null));
 }
@@ -94,7 +170,14 @@ function values(link: mut<Link>, result: TypeId, loop: ExpressionId, type: Id<Ty
     return dictionary(link, loop, "@answer", decimal(result.position), type);
 }
 
-export function saveValue(link: mut<Link>, result: TypeId, loop: ExpressionId, key: ExpressionId, value: ExpressionId, body: mut<IdList<Statement>>): void {
+export function saveValue(
+    link: mut<Link>,
+    result: TypeId,
+    loop: ExpressionId,
+    key: ExpressionId,
+    value: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     const type = storage(link, result);
     const name = typeValue(link.tree, type);
     const initial = invoke0(link.tree, name);
@@ -106,7 +189,13 @@ export function saveValue(link: mut<Link>, result: TypeId, loop: ExpressionId, k
     put(link, body, table, key, moved);
 }
 
-export function takeValue(link: mut<Link>, result: TypeId, loop: ExpressionId, key: ExpressionId, body: mut<IdList<Statement>>): ExpressionId {
+export function takeValue(
+    link: mut<Link>,
+    result: TypeId,
+    loop: ExpressionId,
+    key: ExpressionId,
+    body: mut<IdList<Statement>>,
+): ExpressionId {
     const type = storage(link, result);
     const table = values(link, result, loop, type);
     const removed = pop(link, table, key, type);
@@ -122,9 +211,18 @@ export function takeValue(link: mut<Link>, result: TypeId, loop: ExpressionId, k
     return method0(link.tree, record, "take");
 }
 
-function discard(link: mut<Link>, result: TypeId, loop: ExpressionId, key: ExpressionId, kind: ExpressionId, body: mut<IdList<Statement>>): void {
+function discard(
+    link: mut<Link>,
+    result: TypeId,
+    loop: ExpressionId,
+    key: ExpressionId,
+    kind: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     const inner = link.program.types.argument(result, 0);
-    if (link.program.types.kind(inner).same(kindVoid)) {return;}
+    if (link.program.types.kind(inner).same(kindVoid)) {
+        return;
+    }
     const tag = integer(link.tree, result.position + 1);
     const test = binary(link.tree, operatorEqual, kind, tag);
     let drop = new IdList<Statement>();
@@ -134,23 +232,41 @@ function discard(link: mut<Link>, result: TypeId, loop: ExpressionId, key: Expre
     when(link, body, test, drop);
 }
 
-export function discardValue(link: mut<Link>, loop: ExpressionId, key: ExpressionId, kind: ExpressionId, body: mut<IdList<Statement>>): void {
+export function discardValue(
+    link: mut<Link>,
+    loop: ExpressionId,
+    key: ExpressionId,
+    kind: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     let seen = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < link.names.frames.count(); i += 1) {
-        if (driven(link, i)) {seen.append(link.names.frames.row(i).result);}
+        if (driven(link, i)) {
+            seen.append(link.names.frames.row(i).result);
+        }
     }
-    for (let i: uint32 = 0; i < link.names.functions.workers.count(); i += 1) {seen.append(link.names.functions.workers.at(i));}
+    for (let i: uint32 = 0; i < link.names.functions.workers.count(); i += 1) {
+        seen.append(link.names.functions.workers.at(i));
+    }
     for (let i: uint32 = 0; i < seen.count(); i += 1) {
         const result = seen.at(i);
         let first = true;
-        for (let j: uint32 = 0; j < i; j += 1) {if (seen.at(j).same(result)) {first = false;}}
-        if (first) {discard(link, result, loop, key, kind, body);}
+        for (let j: uint32 = 0; j < i; j += 1) {
+            if (seen.at(j).same(result)) {
+                first = false;
+            }
+        }
+        if (first) {
+            discard(link, result, loop, key, kind, body);
+        }
     }
 }
 
 export function enter(link: mut<Link>, loop: ExpressionId, key: ExpressionId, offset: uint32): ExpressionId {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("A coroutine needs the executor");}
+    if (plan === null) {
+        throw new Error("A coroutine needs the executor");
+    }
     const poll = plan.resumeType;
     const close = plan.endType;
     const id = plan.enter;
@@ -177,7 +293,13 @@ function parked(link: mut<Link>, loop: ExpressionId, index: uint32, type: Id<Typ
 
 // Only this coroutine's own checked end can observe a parked owner.
 // Move it out before calling anything that can initialize another slot.
-function unpark(link: mut<Link>, loop: ExpressionId, index: uint32, key: ExpressionId, body: mut<IdList<Statement>>): ExpressionId {
+function unpark(
+    link: mut<Link>,
+    loop: ExpressionId,
+    index: uint32,
+    key: ExpressionId,
+    body: mut<IdList<Statement>>,
+): ExpressionId {
     const source = link.names.frames.row(index).body;
     const form = frameType(link, source);
     const owner = ownerForm(link, form);
@@ -193,7 +315,14 @@ function unpark(link: mut<Link>, loop: ExpressionId, index: uint32, key: Express
     return local(link, body, "owner", entered);
 }
 
-function park(link: mut<Link>, loop: ExpressionId, index: uint32, key: ExpressionId, owner: ExpressionId, body: mut<IdList<Statement>>): void {
+function park(
+    link: mut<Link>,
+    loop: ExpressionId,
+    index: uint32,
+    key: ExpressionId,
+    owner: ExpressionId,
+    body: mut<IdList<Statement>>,
+): void {
     const source = link.names.frames.row(index).body;
     const form = frameType(link, source);
     const held = ownerForm(link, form);
@@ -239,7 +368,9 @@ function drive(link: mut<Link>, index: uint32): void {
     add(link, body, new Variable(failure, error, empty));
     const outcome = reference(link.tree, failure);
     let step = new IdList<Statement>();
-    const run = link.layout.looped(source) ? method1(link.tree, frame, "step", loop) : method0(link.tree, frame, "step");
+    const run = link.layout.looped(source)
+        ? method1(link.tree, frame, "step", loop)
+        : method0(link.tree, frame, "step");
     const finished = link.runtime(runtimeStepends);
     const terminal = reference(link.tree, finished);
     const full = binary(link.tree, operatorEqual, run, terminal);
@@ -257,7 +388,9 @@ function drive(link: mut<Link>, index: uint32): void {
     const again = negated(link.tree, first);
     let register = new IdList<Statement>();
     watch(link, loop, frame, register);
-    if (register.count() !== 0) {when(link, pause, again, register);}
+    if (register.count() !== 0) {
+        when(link, pause, again, register);
+    }
     park(link, loop, index, key, owner, pause);
     done(link, pause, false);
     const success = link.tree.block(complete);
@@ -281,7 +414,14 @@ function drive(link: mut<Link>, index: uint32): void {
     routine(link, adapterName(index), inputs, body, flag, true);
 }
 
-export function pollCall(link: mut<Link>, loop: ExpressionId, index: uint32, key: ExpressionId, closing: boolean, first: boolean): ExpressionId {
+export function pollCall(
+    link: mut<Link>,
+    loop: ExpressionId,
+    index: uint32,
+    key: ExpressionId,
+    closing: boolean,
+    first: boolean,
+): ExpressionId {
     const name = link.common(adapterName(index));
     const callee = reference(link.tree, name);
     let args = new IdList<Expression>();
@@ -292,7 +432,9 @@ export function pollCall(link: mut<Link>, loop: ExpressionId, index: uint32, key
     return invoke(link.tree, callee, args);
 }
 
-export function beginName(index: uint32): string { return concat("start_task_", decimal(index)); }
+export function beginName(index: uint32): string {
+    return concat("start_task_", decimal(index));
+}
 
 // Execute to the first unfinished wait before returning the handle.
 // The checked call itself never throws. Failed admission closes the
@@ -362,7 +504,9 @@ export function backgroundTask(link: mut<Link>, loop: ExpressionId, task: Expres
 // synchronous failure edge. Offer admission failures on this thread.
 export function transferBackground(link: mut<Link>, loop: ExpressionId, task: ExpressionId): Statement {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) {throw new Error("Missing background executor");}
+    if (plan === null) {
+        throw new Error("Missing background executor");
+    }
     const id = plan.uncaught;
     let body = new IdList<Statement>();
     const submit = backgroundTask(link, loop, task);
@@ -466,7 +610,9 @@ function driveBackground(link: mut<Link>): void {
 
 export function writeMixed(link: mut<Link>): void {
     for (let i: uint32 = 0; i < link.names.frames.count(); i += 1) {
-        if (!driven(link, i)) {continue;}
+        if (!driven(link, i)) {
+            continue;
+        }
         drive(link, i);
         start(link, i);
     }

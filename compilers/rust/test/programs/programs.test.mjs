@@ -35,7 +35,8 @@ export function main(): void {
 });
 
 test("empty cleanup still distinguishes break from continue", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(
+        `
 function rounds(stop: boolean): int32 {
     let i: int32 = 0;
     while (i < 3) {
@@ -47,7 +48,9 @@ function rounds(stop: boolean): int32 {
 }
 export function main(): void {
     if (rounds(true) !== 1 || rounds(false) !== 3) throw new Error("destination");
-}`, true);
+}`,
+        true,
+    );
     assert.equal(diagnostic, null);
     function run(input) {
         const folder = application(input);

@@ -5,5 +5,5 @@ export {
     performance,
     PerformanceObserverInit,
     PerformanceObserverEntryList,
-    PerformanceObserver
+    PerformanceObserver,
 } from "./performance/clock";

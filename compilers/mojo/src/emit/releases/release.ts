@@ -21,13 +21,17 @@ function owner(frame: mut<Frame>, source: Source, step: Release): ExpressionId {
     const root = place.root;
     if (place.steps.count === 0 && is<Id<Slot>>(root)) {
         const space = frame.space(root);
-        if (space !== null) {return method0(frame.link.tree, space, "take");}
+        if (space !== null) {
+            return method0(frame.link.tree, space, "take");
+        }
         const variable = frame.variable(root);
         return movedOut(frame.link, step.type, variable);
     }
     const spot = placeSpot(frame, source, step.place);
     const object = source.object;
-    if (object !== null && is<Id<Slot>>(root) && root.same(object) && followed(frame.link.tree, spot.value)) {return movedOut(frame.link, step.type, spot.value);}
+    if (object !== null && is<Id<Slot>>(root) && root.same(object) && followed(frame.link.tree, spot.value)) {
+        return movedOut(frame.link, step.type, spot.value);
+    }
     return runtimeCall(frame.link, runtimeTakefrom, spot.value);
 }
 
@@ -35,8 +39,12 @@ function owner(frame: mut<Frame>, source: Source, step: Release): ExpressionId {
 export function throwsNative(source: Source, step: Release | Lose): boolean {
     if (is<Lose>(step)) {
         const result = step.result;
-        return is<Value>(result) && result.mode.owned() && source.layout.releasing.throws(result.type)
-            && source.code.end(result.slot) === null;
+        return (
+            is<Value>(result) &&
+            result.mode.owned() &&
+            source.layout.releasing.throws(result.type) &&
+            source.code.end(result.slot) === null
+        );
     }
     return source.layout.releasing.throws(step.type) && source.code.end(step.place) === null;
 }
@@ -47,14 +55,18 @@ function disposal(frame: mut<Frame>, source: Source, step: Release, ready: Expre
     const slot = source.place(step.place).root;
     if (is<Id<Slot>>(slot)) {
         const outcome = frame.endAt(slot);
-        if (outcome !== null) {return new Evaluate(runtimeCall(frame.link, runtimeFinishround, outcome), true);}
+        if (outcome !== null) {
+            return new Evaluate(runtimeCall(frame.link, runtimeFinishround, outcome), true);
+        }
     }
     if (ready === null && step.plain && !source.layout.releasing.requiresPlan(step.type)) {
         const place = source.place(step.place);
         const root = place.root;
         if (place.steps.count === 0 && is<Id<Slot>>(root)) {
             const keeper = frame.trackedSpace(root);
-            if (keeper !== null) {return new Evaluate(method0(frame.link.tree, keeper, "empty"), true);}
+            if (keeper !== null) {
+                return new Evaluate(method0(frame.link.tree, keeper, "empty"), true);
+            }
         }
     }
     const value = ready === null ? owner(frame, source, step) : method0(frame.link.tree, ready, "take");
@@ -67,25 +79,34 @@ export function release(frame: mut<Frame>, source: Source, flags: Flags, id: Act
     if (is<Lose>(step)) {
         flags.apply(frame, id);
         const result = step.result;
-        if (!is<Value>(result) || !result.mode.owned()) {return;}
+        if (!is<Value>(result) || !result.mode.owned()) {
+            return;
+        }
         const value = whole(frame, source, result.slot);
         const known = frame.link.layout.releasing.throws(result.type) ? source.code.end(result.slot) : null;
         const loop = frame.loop;
-        const call = known === null ? ending(frame.link, result.type, value, loop) : endKnown(frame.link, known, value, loop);
+        const call =
+            known === null ? ending(frame.link, result.type, value, loop) : endKnown(frame.link, known, value, loop);
         return frame.statement(call);
     }
     const condition = step.when;
     let guard: ExpressionId | null = null;
     let ready: ExpressionId | null = null;
-    if (is<ByFlag>(condition)) {guard = flags.value(condition.flag);}
+    if (is<ByFlag>(condition)) {
+        guard = flags.value(condition.flag);
+    }
     if (is<IfReady>(condition)) {
         const home = frame.fields.frame;
-        if (home === null) {throw new Error("Expected an item home");}
+        if (home === null) {
+            throw new Error("Expected an item home");
+        }
         const base = member(frame.link.tree, home, "base");
         ready = member(frame.link.tree, base, "value");
         guard = method0(frame.link.tree, ready, "there");
     }
-    if (guard !== null) {frame.enter();}
+    if (guard !== null) {
+        frame.enter();
+    }
     flags.apply(frame, id);
     const call = disposal(frame, source, step, ready);
     frame.statement(call);
@@ -98,7 +119,9 @@ export function release(frame: mut<Frame>, source: Source, flags: Flags, id: Act
 
 // endframe has discharged the outstanding child while reversing the waiter links.
 export function outstanding(source: Source, step: Release, child: SlotId | null): boolean {
-    if (child === null) {return false;}
+    if (child === null) {
+        return false;
+    }
     const place = source.place(step.place);
     const slot = place.root;
     return is<Id<Slot>>(slot) && slot.same(child) && place.steps.count === 0;

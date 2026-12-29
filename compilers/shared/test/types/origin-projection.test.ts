@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { parsed } from "../fixtures/declarations.ts";
 
 test("no-value results have a closed empty origin layout", () => {
-    const {syntax, reports} = parsed("function main(): void {}");
+    const { syntax, reports } = parsed("function main(): void {}");
     const types = new Types();
     const site = syntax.span(syntax.file(0).root());
     for (const id of [types.primitive(kindNever), types.primitive(kindVoid)]) {
@@ -16,7 +16,9 @@ test("no-value results have a closed empty origin layout", () => {
 
 test("a discarded annotation frees its closed paths and keeps the previous range", () => {
     const layouts = new Types().layouts;
-    const before = new NodeId(8), first = new NodeId(4), last = new NodeId(7);
+    const before = new NodeId(8),
+        first = new NodeId(4),
+        last = new NodeId(7);
     layouts.close(before, createList<LoanPath>());
     const kept = layouts.closing(before);
     assert.notEqual(kept, null);

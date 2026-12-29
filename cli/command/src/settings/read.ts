@@ -15,28 +15,40 @@ class Cursor {
         this.units = 0;
     }
 
-    code(): uint32 | null { return this.at.code; }
-    offset(): uint32 { return this.units; }
+    code(): uint32 | null {
+        return this.at.code;
+    }
+    offset(): uint32 {
+        return this.units;
+    }
 
     stands(wanted: uint32): boolean {
         const code = this.at.code;
         return code !== null && code === wanted;
     }
 
-    position(): Position { return this.at; }
-    since(from: Position): string { return this.text.slice(from, this.at); }
+    position(): Position {
+        return this.at;
+    }
+    since(from: Position): string {
+        return this.text.slice(from, this.at);
+    }
 
     next(this: mut<Cursor>): void {
         const code = this.at.code;
         const after = this.at.next();
-        if (code === null || after === null) {return;}
+        if (code === null || after === null) {
+            return;
+        }
         this.units += width16(code);
         this.at = after;
     }
 
     take(this: mut<Cursor>, wanted: uint32): boolean {
         const code = this.at.code;
-        if (code === null || code !== wanted) {return false;}
+        if (code === null || code !== wanted) {
+            return false;
+        }
         this.next();
         return true;
     }
@@ -44,30 +56,56 @@ class Cursor {
     skipSpace(this: mut<Cursor>): void {
         while (true) {
             const code = this.at.code;
-            if (code === null || (code !== 32 && code !== 9 && code !== 10 && code !== 13)) {return;}
+            if (code === null || (code !== 32 && code !== 9 && code !== 10 && code !== 13)) {
+                return;
+            }
             this.next();
         }
     }
 }
 
-function isDigit(code: uint32 | null): boolean { return code !== null && code >= char("0").code && code <= char("9").code; }
+function isDigit(code: uint32 | null): boolean {
+    return code !== null && code >= char("0").code && code <= char("9").code;
+}
 
 function hexDigit(code: uint32): uint32 | null {
-    if (code >= char("0").code && code <= char("9").code) {return code - char("0").code;}
-    if (code >= char("A").code && code <= char("F").code) {return code - char("A").code + 10;}
-    if (code >= char("a").code && code <= char("f").code) {return code - char("a").code + 10;}
+    if (code >= char("0").code && code <= char("9").code) {
+        return code - char("0").code;
+    }
+    if (code >= char("A").code && code <= char("F").code) {
+        return code - char("A").code + 10;
+    }
+    if (code >= char("a").code && code <= char("f").code) {
+        return code - char("a").code + 10;
+    }
     return null;
 }
 
 function simpleEscape(code: uint32): string | null {
-    if (code === char("\"").code) {return "\"";}
-    if (code === char("\\").code) {return "\\";}
-    if (code === char("/").code) {return "/";}
-    if (code === char("b").code) {return "\b";}
-    if (code === char("f").code) {return "\f";}
-    if (code === char("n").code) {return "\n";}
-    if (code === char("r").code) {return "\r";}
-    if (code === char("t").code) {return "\t";}
+    if (code === char('"').code) {
+        return '"';
+    }
+    if (code === char("\\").code) {
+        return "\\";
+    }
+    if (code === char("/").code) {
+        return "/";
+    }
+    if (code === char("b").code) {
+        return "\b";
+    }
+    if (code === char("f").code) {
+        return "\f";
+    }
+    if (code === char("n").code) {
+        return "\n";
+    }
+    if (code === char("r").code) {
+        return "\r";
+    }
+    if (code === char("t").code) {
+        return "\t";
+    }
     return null;
 }
 
@@ -85,11 +123,17 @@ class Reader {
 
     whole(this: mut<Reader>): ObjectValue | null {
         this.cursor.skipSpace();
-        if (!this.cursor.stands(char("{").code)) {return this.refuse("The file has to contain one object.");}
+        if (!this.cursor.stands(char("{").code)) {
+            return this.refuse("The file has to contain one object.");
+        }
         const value = this.object();
-        if (value === null) {return null;}
+        if (value === null) {
+            return null;
+        }
         this.cursor.skipSpace();
-        if (this.cursor.code() !== null) {return this.refuse("Nothing can stand after the object.");}
+        if (this.cursor.code() !== null) {
+            return this.refuse("Nothing can stand after the object.");
+        }
         return move(value);
     }
 
@@ -107,25 +151,47 @@ class Reader {
     private value(this: mut<Reader>): Value | null {
         this.cursor.skipSpace();
         const code = this.cursor.code();
-        if (code === null) {return this.refuse("The text ends before the value.");}
-        if (code === char("{").code) {return this.object();}
-        if (code === char("[").code) {return this.list();}
-        if (code === char("\"").code) {return this.text();}
-        if (code === char("-").code || isDigit(code)) {return this.number();}
-        if (code === char("t").code) {return this.word("true", true);}
-        if (code === char("f").code) {return this.word("false", false);}
+        if (code === null) {
+            return this.refuse("The text ends before the value.");
+        }
+        if (code === char("{").code) {
+            return this.object();
+        }
+        if (code === char("[").code) {
+            return this.list();
+        }
+        if (code === char('"').code) {
+            return this.text();
+        }
+        if (code === char("-").code || isDigit(code)) {
+            return this.number();
+        }
+        if (code === char("t").code) {
+            return this.word("true", true);
+        }
+        if (code === char("f").code) {
+            return this.word("false", false);
+        }
         return this.refuse("A value is a text, true, false, a number, a list or an object.");
     }
 
     private word(this: mut<Reader>, word: string, value: boolean): TruthValue | null {
         const start = this.cursor.offset();
-        for (const character of word) {if (!this.cursor.take(character.code)) {return this.refuseFrom(start, "This word is not known.");}}
+        for (const character of word) {
+            if (!this.cursor.take(character.code)) {
+                return this.refuseFrom(start, "This word is not known.");
+            }
+        }
         return new TruthValue(value, new Span(start, this.cursor.offset()));
     }
 
     private digits(this: mut<Reader>): boolean {
-        if (!isDigit(this.cursor.code())) {return false;}
-        while (isDigit(this.cursor.code())) {this.cursor.next();}
+        if (!isDigit(this.cursor.code())) {
+            return false;
+        }
+        while (isDigit(this.cursor.code())) {
+            this.cursor.next();
+        }
         return true;
     }
 
@@ -135,12 +201,18 @@ class Reader {
         this.cursor.take(char("-").code);
         const zero = this.cursor.take(char("0").code);
         let right = zero ? !isDigit(this.cursor.code()) : this.digits();
-        if (right && this.cursor.take(char(".").code)) {right = this.digits();}
-        if (right && (this.cursor.take(char("e").code) || this.cursor.take(char("E").code))) {
-            if (!this.cursor.take(char("+").code)) {this.cursor.take(char("-").code);}
+        if (right && this.cursor.take(char(".").code)) {
             right = this.digits();
         }
-        if (!right) {return this.refuseFrom(start, "This is no number.");}
+        if (right && (this.cursor.take(char("e").code) || this.cursor.take(char("E").code))) {
+            if (!this.cursor.take(char("+").code)) {
+                this.cursor.take(char("-").code);
+            }
+            right = this.digits();
+        }
+        if (!right) {
+            return this.refuseFrom(start, "This is no number.");
+        }
         return new NumberValue(this.cursor.since(from), new Span(start, this.cursor.offset()));
     }
 
@@ -158,7 +230,9 @@ class Reader {
     // Whether another item follows after a comma.
     private follows(this: mut<Reader>, end: uint32): boolean {
         this.cursor.skipSpace();
-        if (this.cursor.take(end)) {return false;}
+        if (this.cursor.take(end)) {
+            return false;
+        }
         if (!this.cursor.take(char(",").code)) {
             this.refuse("A comma or the end is missing here.");
             return false;
@@ -169,42 +243,56 @@ class Reader {
 
     private list(this: mut<Reader>): ListValue | null {
         const start = this.cursor.offset();
-        if (!this.enter()) {return null;}
+        if (!this.enter()) {
+            return null;
+        }
         let items: Value[] = [];
         let more = !this.cursor.take(char("]").code);
         while (more) {
             const item = this.value();
-            if (item === null) {return null;}
+            if (item === null) {
+                return null;
+            }
             items.add(move(item));
             more = this.follows(char("]").code);
         }
-        if (this.wrong !== null) {return null;}
+        if (this.wrong !== null) {
+            return null;
+        }
         this.levels -= 1;
         return new ListValue(move(items), new Span(start, this.cursor.offset()));
     }
 
     private object(this: mut<Reader>): ObjectValue | null {
         const start = this.cursor.offset();
-        if (!this.enter()) {return null;}
+        if (!this.enter()) {
+            return null;
+        }
         let fields = new Map<string, Value>();
         let names = new Map<string, Span>();
         let more = !this.cursor.take(char("}").code);
         while (more) {
-            if (!this.field(fields, names)) {return null;}
+            if (!this.field(fields, names)) {
+                return null;
+            }
             more = this.follows(char("}").code);
         }
-        if (this.wrong !== null) {return null;}
+        if (this.wrong !== null) {
+            return null;
+        }
         this.levels -= 1;
         return new ObjectValue(move(fields), move(names), new Span(start, this.cursor.offset()));
     }
 
     private field(this: mut<Reader>, fields: mut<Map<string, Value>>, names: mut<Map<string, Span>>): boolean {
-        if (!this.cursor.stands(char("\"").code)) {
+        if (!this.cursor.stands(char('"').code)) {
             this.refuse("The name of a field is a text.");
             return false;
         }
         const name = this.text();
-        if (name === null) {return false;}
+        if (name === null) {
+            return false;
+        }
         if (fields.has(name.text)) {
             this.wrong = new Wrong("SET02", name.at, `The field ${name.text} is there twice.`, copy(names[name.text]));
             return false;
@@ -215,7 +303,9 @@ class Reader {
             return false;
         }
         const value = this.value();
-        if (value === null) {return false;}
+        if (value === null) {
+            return false;
+        }
         fields.set(name.text, move(value));
         names.set(name.text, name.at);
         return true;
@@ -228,16 +318,22 @@ class Reader {
         let from = this.cursor.position();
         while (true) {
             const code = this.cursor.code();
-            if (code === null || code < 32) {return this.refuseFrom(start, "The text is not closed on its line.");}
-            if (code !== char("\"").code && code !== char("\\").code) {
+            if (code === null || code < 32) {
+                return this.refuseFrom(start, "The text is not closed on its line.");
+            }
+            if (code !== char('"').code && code !== char("\\").code) {
                 this.cursor.next();
                 continue;
             }
             parts.add(this.cursor.since(from));
             this.cursor.next();
-            if (code === char("\"").code) {return new TextValue(parts.join(""), new Span(start, this.cursor.offset()));}
+            if (code === char('"').code) {
+                return new TextValue(parts.join(""), new Span(start, this.cursor.offset()));
+            }
             const escaped = this.escape();
-            if (escaped === null) {return null;}
+            if (escaped === null) {
+                return null;
+            }
             parts.add(escaped);
             from = this.cursor.position();
         }
@@ -246,11 +342,15 @@ class Reader {
     // What stands after a backslash.
     private escape(this: mut<Reader>): string | null {
         const start = this.cursor.offset() - 1;
-        if (this.cursor.take(char("u").code)) {return this.character(start);}
+        if (this.cursor.take(char("u").code)) {
+            return this.character(start);
+        }
         const code = this.cursor.code();
         this.cursor.next();
         const text = code === null ? null : simpleEscape(code);
-        if (text === null) {return this.refuseFrom(start, "This escape is not known.");}
+        if (text === null) {
+            return this.refuseFrom(start, "This escape is not known.");
+        }
         return text;
     }
 
@@ -259,10 +359,15 @@ class Reader {
         let code = first;
         if (first !== null && first >= 0xd800 && first <= 0xdbff) {
             const second = this.cursor.take(char("\\").code) && this.cursor.take(char("u").code) ? this.unit() : null;
-            code = second === null || second < 0xdc00 || second > 0xdfff ? null : 0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00);
+            code =
+                second === null || second < 0xdc00 || second > 0xdfff
+                    ? null
+                    : 0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00);
         }
         const text = code === null ? null : string.fromCode(code);
-        if (text === null) {return this.refuseFrom(start, "This is the number of no character.");}
+        if (text === null) {
+            return this.refuseFrom(start, "This is the number of no character.");
+        }
         return text;
     }
 
@@ -271,7 +376,9 @@ class Reader {
         for (let count: uint32 = 0; count < 4; count += 1) {
             const code = this.cursor.code();
             const digit = code === null ? null : hexDigit(code);
-            if (digit === null) {return null;}
+            if (digit === null) {
+                return null;
+            }
             value = (value << 4) | digit;
             this.cursor.next();
         }
@@ -282,8 +389,12 @@ class Reader {
 export function read(text: string): ObjectValue | Wrong {
     let reader = new Reader(text);
     const value = reader.whole();
-    if (value !== null) {return move(value);}
+    if (value !== null) {
+        return move(value);
+    }
     const wrong = replace(reader.wrong, null);
-    if (wrong === null) {throw new Error("A failed read has no finding");}
+    if (wrong === null) {
+        throw new Error("A failed read has no finding");
+    }
     return move(wrong);
 }

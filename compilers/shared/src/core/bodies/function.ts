@@ -26,7 +26,9 @@ class BodyForm implements ImplicitlyCopyable {
         this.yields = yields;
     }
 
-    same(other: BodyForm): boolean { return this.label === other.label; }
+    same(other: BodyForm): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { BodyForm };
@@ -62,7 +64,13 @@ export class Instance {
     readonly signature: CallSignature;
     readonly code: Verified;
 
-    constructor(definition: Definition, application: Application, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
+    constructor(
+        definition: Definition,
+        application: Application,
+        form: BodyForm,
+        signature: CallSignature,
+        code: owned<Verified>,
+    ) {
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;

@@ -16,7 +16,9 @@ import { dispatched, onlyArm } from "./union.js";
 // The type of the values in a container that the runtime releases one by one, or null.
 export function insideOf(program: Program, type: TypeId): TypeId | null {
     const arm = onlyArm(program, type);
-    if (arm !== null) {return arm;}
+    if (arm !== null) {
+        return arm;
+    }
     const kind = program.types.kind(type);
     return kind.same(kindList) || kind.same(kindArray) ? program.types.argument(type, 0) : null;
 }
@@ -34,12 +36,16 @@ export class Steps {
         let marks = zeros(program.types.count());
         for (let position: uint32 = 0; position < marks.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!program.types.at(type).open && releasing.has(type) && releasing.group(type) !== null) {marks.replace(position, 1);}
+            if (!program.types.at(type).open && releasing.has(type) && releasing.group(type) !== null) {
+                marks.replace(position, 1);
+            }
         }
         // Each of the two rules can give the other one something to do.
         while (around(program, releasing, demand, needs, marks) || beside(program, releasing, marks)) {}
         for (let position: uint32 = 0; position < marks.count(); position += 1) {
-            if (marks.at(position) === 0) {continue;}
+            if (marks.at(position) === 0) {
+                continue;
+            }
             this.last += 1;
             this.numbers.replace(position, this.last);
         }
@@ -51,21 +57,41 @@ export class Steps {
         return number === 0 ? null : number;
     }
 
-    any(): boolean { return this.last !== 0; }
+    any(): boolean {
+        return this.last !== 0;
+    }
 }
 
 // Marks the containers of values that the runtime cannot release by a call, and these values. Gives whether there was one.
-function around(program: Program, releasing: Releasing, demand: DemandIndex, needs: ExecutorDemand, marks: mut<Uint32Vector>): boolean {
+function around(
+    program: Program,
+    releasing: Releasing,
+    demand: DemandIndex,
+    needs: ExecutorDemand,
+    marks: mut<Uint32Vector>,
+): boolean {
     let found = false;
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (program.types.at(type).open || !releasing.requiresPlan(type)) {continue;}
+        if (program.types.at(type).open || !releasing.requiresPlan(type)) {
+            continue;
+        }
         const inside = insideOf(program, type);
-        if (inside === null || !releasing.has(inside)) {continue;}
+        if (inside === null || !releasing.has(inside)) {
+            continue;
+        }
         // A surrounding container or an environment can have marked only
         // the outer step. Its payload still needs a way to end.
-        if (marks.at(inside.position) !== 0 && marks.at(position) !== 0) {continue;}
-        if (marks.at(inside.position) === 0 && !needs.release(inside) && releaseMethod(program, releasing, demand, inside)) {continue;}
+        if (marks.at(inside.position) !== 0 && marks.at(position) !== 0) {
+            continue;
+        }
+        if (
+            marks.at(inside.position) === 0 &&
+            !needs.release(inside) &&
+            releaseMethod(program, releasing, demand, inside)
+        ) {
+            continue;
+        }
         marks.replace(position, 1);
         marks.replace(inside.position, 1);
         found = true;
@@ -86,7 +112,9 @@ function beside(program: Program, releasing: Releasing, marks: mut<Uint32Vector>
         }
         for (let place: uint32 = 0; some && place < body.captures.count; place += 1) {
             const slot = body.slot(body.at<Slot>(body.captures, place));
-            if (!slot.content.owned() || !releasing.has(slot.type) || marks.at(slot.type.position) !== 0) {continue;}
+            if (!slot.content.owned() || !releasing.has(slot.type) || marks.at(slot.type.position) !== 0) {
+                continue;
+            }
             marks.replace(slot.type.position, 1);
             found = true;
         }
@@ -96,8 +124,12 @@ function beside(program: Program, releasing: Releasing, marks: mut<Uint32Vector>
 
 // A struct whose fields end natively has no generated release method.
 export function releaseMethod(program: Program, releasing: Releasing, demand: DemandIndex, type: TypeId): boolean {
-    if (!releasing.requiresPlan(type) || releasing.group(type) !== null) {return false;}
-    if (ownStruct(program, type)) {return demand.release(type);}
+    if (!releasing.requiresPlan(type) || releasing.group(type) !== null) {
+        return false;
+    }
+    if (ownStruct(program, type)) {
+        return demand.release(type);
+    }
     const kind = program.types.kind(type);
     return dispatched(kind);
 }

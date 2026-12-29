@@ -16,7 +16,13 @@ export class Overload {
     // For each input whether it is changed.
     readonly changes: boolean[];
 
-    constructor(text: string, form: string, conversions: owned<string[]>, changes: owned<boolean[]>, resultKind: boolean) {
+    constructor(
+        text: string,
+        form: string,
+        conversions: owned<string[]>,
+        changes: owned<boolean[]>,
+        resultKind: boolean,
+    ) {
         this.text = text;
         this.form = form;
         this.resultKind = resultKind;
@@ -25,7 +31,11 @@ export class Overload {
     }
 
     converts(): boolean {
-        for (const conversion of this.conversions) {if (conversion !== "") {return true;}}
+        for (const conversion of this.conversions) {
+            if (conversion !== "") {
+                return true;
+            }
+        }
         return false;
     }
 }
@@ -44,23 +54,35 @@ export class CallForm {
 }
 
 function pathBound(parameter: DocParameter, standard: boolean): boolean {
-    if (parameter.bound === "PathLike") {return parameter.path === "/std/os/pathlike/PathLike";}
+    if (parameter.bound === "PathLike") {
+        return parameter.path === "/std/os/pathlike/PathLike";
+    }
     return standard && parameter.path.isEmpty && parameter.bound === "PathLike & Deinitable";
 }
 
 // All type parameters must be inferred from arguments actually present at this arity.
 function paths(row: DocFunction, standard: boolean, count: uint32): boolean {
-    if (row.parameters.count === 0 || row.signature.contains(" where ")) {return false;}
+    if (row.parameters.count === 0 || row.signature.contains(" where ")) {
+        return false;
+    }
     for (const parameter of row.parameters) {
-        if (!pathBound(parameter, standard)) {return false;}
+        if (!pathBound(parameter, standard)) {
+            return false;
+        }
         let seen = false;
         for (let i: uint32 = 0; i < count; i += 1) {
             const input: borrow<DocInput> = row.inputs[i];
-            if (input.type !== parameter.name) {continue;}
-            if (input.convention !== "imm") {return false;}
+            if (input.type !== parameter.name) {
+                continue;
+            }
+            if (input.convention !== "imm") {
+                return false;
+            }
             seen = true;
         }
-        if (!seen) {return false;}
+        if (!seen) {
+            return false;
+        }
     }
     return true;
 }
@@ -68,25 +90,55 @@ function paths(row: DocFunction, standard: boolean, count: uint32): boolean {
 // The types that `dtype` can be, or an empty name if there is no such parameter. Mojo finds an origin by itself.
 function numbersOf(row: DocFunction): string[] | Omission {
     let own = false;
-    for (const parameter of row.parameters) {if (!parameter.inferred || !parameter.bound.contains("Origin")) {own = true;}}
-    if (!own) {return [""];}
-    const vector = row.parameters.count === 2 && row.parameters[0].inferred && row.parameters[1].inferred && row.parameters[0].bound === "DType"
-        && row.parameters[1].bound === "SIMDLength";
-    if (!vector) {return new Omission("it has type parameters", false);}
+    for (const parameter of row.parameters) {
+        if (!parameter.inferred || !parameter.bound.contains("Origin")) {
+            own = true;
+        }
+    }
+    if (!own) {
+        return [""];
+    }
+    const vector =
+        row.parameters.count === 2 &&
+        row.parameters[0].inferred &&
+        row.parameters[1].inferred &&
+        row.parameters[0].bound === "DType" &&
+        row.parameters[1].bound === "SIMDLength";
+    if (!vector) {
+        return new Omission("it has type parameters", false);
+    }
     const parts = row.signature.split(" where ");
     const name = row.parameters[0].name;
     let result: string[] = [];
     const condition = parts.count > 1 ? parts[1].trim() : "";
-    if (condition !== "" && condition !== `${name}.is_floating_point()` && condition !== `${name}.is_integral()`) {return new Omission(`it has the condition ${condition}`, false);}
-    if (condition !== `${name}.is_floating_point()`) {for (const number of wholeNumbers) {result.add(number);}}
-    if (condition !== `${name}.is_integral()`) {for (const number of floats) {result.add(number);}}
+    if (condition !== "" && condition !== `${name}.is_floating_point()` && condition !== `${name}.is_integral()`) {
+        return new Omission(`it has the condition ${condition}`, false);
+    }
+    if (condition !== `${name}.is_floating_point()`) {
+        for (const number of wholeNumbers) {
+            result.add(number);
+        }
+    }
+    if (condition !== `${name}.is_integral()`) {
+        for (const number of floats) {
+            result.add(number);
+        }
+    }
     return move(result);
 }
 
 // The type of an input or a result, where a vector of one element is the number itself.
 function typeOf(row: DocFunction, text: string, number: string, path: boolean): TypeText | Omission {
-    if (path) {for (const parameter of row.parameters) {if (parameter.name === text) {return new TypeText("String", []);}}}
-    if (number !== "" && text === `SIMD[${row.parameters[0].name}, ${row.parameters[1].name}]`) {return new TypeText(number, []);}
+    if (path) {
+        for (const parameter of row.parameters) {
+            if (parameter.name === text) {
+                return new TypeText("String", []);
+            }
+        }
+    }
+    if (number !== "" && text === `SIMD[${row.parameters[0].name}, ${row.parameters[1].name}]`) {
+        return new TypeText(number, []);
+    }
     const type = typeText(text);
     return type === null ? new Omission(`the type ${text} has no form in Tsonic`, true) : move(type);
 }
@@ -113,9 +165,13 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
             continue;
         }
         const type = typeOf(row, input.type, number, path);
-        if (is<Omission>(type)) {return move(type);}
+        if (is<Omission>(type)) {
+            return move(type);
+        }
         const form = inputForm(type, input.convention, row.parameters);
-        if (is<Omission>(form)) {return move(form);}
+        if (is<Omission>(form)) {
+            return move(form);
+        }
         words.add(`${freeName(input.name)}: ${form.text}`);
         forms.add(form.text);
         conversions.add(form.conversion);
@@ -127,12 +183,18 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
         conversions.add("");
     } else if (row.result !== "") {
         const type = typeOf(row, row.result, number, path);
-        if (is<Omission>(type)) {return new Omission(type.reason, false);}
+        if (is<Omission>(type)) {
+            return new Omission(type.reason, false);
+        }
         const form = resultForm(type);
-        if (is<Omission>(form)) {return move(form);}
+        if (is<Omission>(form)) {
+            return move(form);
+        }
         end = form.text;
         conversions.add(form.conversion);
-    } else {conversions.add("");}
+    } else {
+        conversions.add("");
+    }
     return new Overload(`(${words.join(", ")}): ${end}`, forms.join(", "), move(conversions), move(changes), false);
 }
 
@@ -142,8 +204,16 @@ export function scalarCasts(): Overload[] {
     let result: Overload[] = [];
     for (const width of ["8", "16", "32", "64", "128"]) {
         let names: string[] = [];
-        for (const type of wholeNumbers) {if (type === `Int${width}` || type === `UInt${width}`) {names.add(type.lower());}}
-        for (const type of floats) {if (type.endsWith(width)) {names.add(type.lower());}}
+        for (const type of wholeNumbers) {
+            if (type === `Int${width}` || type === `UInt${width}`) {
+                names.add(type.lower());
+            }
+        }
+        for (const type of floats) {
+            if (type.endsWith(width)) {
+                names.add(type.lower());
+            }
+        }
         const choices = names.join(" | ");
         for (const name of names) {
             result.add(new Overload(`<T extends ${choices}>(val: ${name}): T`, name, ["", ""], [false], true));
@@ -165,27 +235,41 @@ export function scalarKeeps(): Overload[] {
 
 // The functions in Tsonic for a function of Mojo.
 export function overloadsOf(row: DocFunction, call: CallForm): Overload[] | Omission {
-    if (row.waits) {return new Omission("it is asynchronous", false);}
+    if (row.waits) {
+        return new Omission("it is asynchronous", false);
+    }
     const path = paths(row, call.standard, row.inputs.count);
     const numbers: string[] | Omission = path ? [""] : numbersOf(row);
-    if (is<Omission>(numbers)) {return move(numbers);}
+    if (is<Omission>(numbers)) {
+        return move(numbers);
+    }
     let needed: uint32 = 0;
     let count: uint32 = 0;
     for (const input of row.inputs) {
-        if (input.name.startsWith("*")) {return new Omission("it takes any number of inputs", false);}
+        if (input.name.startsWith("*")) {
+            return new Omission("it takes any number of inputs", false);
+        }
         if (input.passing === "kw") {
-            if (!input.given) {return new Omission(`the input ${input.name} has to be named`, false);}
+            if (!input.given) {
+                return new Omission(`the input ${input.name} has to be named`, false);
+            }
             continue;
         }
         count += 1;
-        if (!input.given) {needed = count;}
+        if (!input.given) {
+            needed = count;
+        }
     }
     let result: Overload[] = [];
     for (const number of numbers) {
         for (let size = needed; size <= count; size += 1) {
-            if (path && !paths(row, call.standard, size)) {continue;}
+            if (path && !paths(row, call.standard, size)) {
+                continue;
+            }
             const made = overload(row, number, call, size);
-            if (is<Omission>(made)) {return move(made);}
+            if (is<Omission>(made)) {
+                return move(made);
+            }
             result.add(move(made));
         }
     }

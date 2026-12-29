@@ -4,14 +4,18 @@ import type { ImplicitlyCopyable } from "@platform/core";
 class Intrinsic implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) { this.name = name; }
+    constructor(name: string) {
+        this.name = name;
+    }
 }
 
 // A kind of number as the input of a function of the runtime. It is written behind `DType.`.
 class NumberName implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) { this.name = name; }
+    constructor(name: string) {
+        this.name = name;
+    }
 }
 
 export type { Intrinsic, NumberName };
@@ -82,12 +86,49 @@ export const numberFloat64 = new NumberName("float64");
 
 // Whether a binding with this name hides the one of Mojo.
 export function intrinsicName(name: string): boolean {
-    return name === "Writable" || name === "conforms_to" || name === "print" || name === "AnyType" || name === "Bool" || name === "Int8" || name === "Int16" || name === "Int32" || name === "Int64" || name === "Int128" || name === "UInt8"
-        || name === "UInt16" || name === "UInt32" || name === "UInt64" || name === "UInt128"
-        || name === "Float16" || name === "BFloat16" || name === "Float32" || name === "Float64"
-        || name === "String" || name === "StaticString" || name === "Error" || name === "Never" || name === "DType"
-        || name === "Optional" || name === "List" || name === "Array" || name === "Span" || name === "type_of" || name === "Pointer" || name === "NoneType"
-        || name === "len" || name === "Int" || name === "ImmUnsafeAnyOrigin" || name === "MutUnsafeAnyOrigin" || name === "ImmStaticOrigin" || name === "MutUntrackedOrigin"
-        || name === "ImmOrigin" || name === "MutOrigin" || name === "Movable" || name === "Copyable" || name === "ImplicitlyCopyable"
-        || name === "Deinitable";
+    return (
+        name === "Writable" ||
+        name === "conforms_to" ||
+        name === "print" ||
+        name === "AnyType" ||
+        name === "Bool" ||
+        name === "Int8" ||
+        name === "Int16" ||
+        name === "Int32" ||
+        name === "Int64" ||
+        name === "Int128" ||
+        name === "UInt8" ||
+        name === "UInt16" ||
+        name === "UInt32" ||
+        name === "UInt64" ||
+        name === "UInt128" ||
+        name === "Float16" ||
+        name === "BFloat16" ||
+        name === "Float32" ||
+        name === "Float64" ||
+        name === "String" ||
+        name === "StaticString" ||
+        name === "Error" ||
+        name === "Never" ||
+        name === "DType" ||
+        name === "Optional" ||
+        name === "List" ||
+        name === "Array" ||
+        name === "Span" ||
+        name === "type_of" ||
+        name === "Pointer" ||
+        name === "NoneType" ||
+        name === "len" ||
+        name === "Int" ||
+        name === "ImmUnsafeAnyOrigin" ||
+        name === "MutUnsafeAnyOrigin" ||
+        name === "ImmStaticOrigin" ||
+        name === "MutUntrackedOrigin" ||
+        name === "ImmOrigin" ||
+        name === "MutOrigin" ||
+        name === "Movable" ||
+        name === "Copyable" ||
+        name === "ImplicitlyCopyable" ||
+        name === "Deinitable"
+    );
 }

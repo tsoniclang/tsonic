@@ -5,5 +5,5 @@ export {
     nativeBlobSize,
     nativeBlobReadBytes,
     nativeBlobStream,
-    nativeBlobSlice
+    nativeBlobSlice,
 } from "./host.js";

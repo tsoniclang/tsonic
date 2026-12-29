@@ -13,15 +13,23 @@ const exposed = "std::io::Error";
 
 export function ioError(lib: Library, doc: Document, owner: Home): boolean {
     const crate = lib.crate;
-    return crate !== null && crate.name === "core" && lib.instance.startsWith("core#") &&
-        doc.canonical(doc.json.field(owner.item, "id")) === canonical;
+    return (
+        crate !== null &&
+        crate.name === "core" &&
+        lib.instance.startsWith("core#") &&
+        doc.canonical(doc.json.field(owner.item, "id")) === canonical
+    );
 }
 
 // The blanket implementation is in alloc, outside the receiver's document.
 function display(lib: mut<Library>, doc: Document, owner: Home, type: string): void {
     const j: borrow<Json> = doc.json;
-    if (j.first(j.get(j.get(doc.inner(owner.item), "generics"), "params")) !== 0) {return;}
-    if (implementsTrait(doc, owner.item, "core::fmt::Display") !== "yes") {return;}
+    if (j.first(j.get(j.get(doc.inner(owner.item), "generics"), "params")) !== 0) {
+        return;
+    }
+    if (implementsTrait(doc, owner.item, "core::fmt::Display") !== "yes") {
+        return;
+    }
     let method = new Item(lib.instance, "to_string", owner.path + "::to_string", lib.instance + "::" + owner.path);
     method.link.path = "<" + owner.path + " as std::string::ToString>::to_string";
     method.link.result = "string";
@@ -37,17 +45,24 @@ function display(lib: mut<Library>, doc: Document, owner: Home, type: string): v
 }
 
 export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, type: string, seen: Set<string>): void {
-    if (!seen.has("to_string")) {display(lib, doc, owner, type);}
+    if (!seen.has("to_string")) {
+        display(lib, doc, owner, type);
+    }
     const crate = lib.crate;
-    if (crate === null || crate.version !== release || !ioError(lib, doc, owner)) {return;}
+    if (crate === null || crate.version !== release || !ioError(lib, doc, owner)) {
+        return;
+    }
     const target = doc.json.field(doc.json.get(doc.json.root, "target"), "triple");
-    if (target !== "x86_64-unknown-linux-gnu" && target !== "aarch64-apple-darwin") {return;}
+    if (target !== "x86_64-unknown-linux-gnu" && target !== "aarch64-apple-darwin") {
+        return;
+    }
     for (const signature of ["last_os_error()", "from_raw_os_error(i32)"]) {
         const parts = signature.split("(");
         const name = parts[0];
         if (seen.has(name)) {
             lib.code = "RUST_VERSION";
-            lib.error = "Rustdoc supplies " + canonical + "::" + name + ". Review and remove the supplemental declaration.";
+            lib.error =
+                "Rustdoc supplies " + canonical + "::" + name + ". Review and remove the supplemental declaration.";
             return;
         }
         let method = new Item(lib.instance, name, owner.path + "::" + name, lib.instance + "::" + owner.path);

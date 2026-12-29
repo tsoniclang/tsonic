@@ -22,17 +22,23 @@ import type { Lending } from "../state/supports.js";
 
 // Whether the release of a slot can use a loan. Only a function or an interface value itself knows what it owns.
 function cleans(slot: Slot, evidence: Evidence): boolean {
-    if (!slot.content.owned()) {return false;}
+    if (!slot.content.owned()) {
+        return false;
+    }
     for (let position: uint32 = 0; position < evidence.loanCount(slot.type); position += 1) {
         const loan = evidence.loan(slot.type, position);
-        if (loan.cleanup || loan.access.owned()) {return true;}
+        if (loan.cleanup || loan.access.owned()) {
+            return true;
+        }
     }
     return false;
 }
 
 function guards(body: Body): boolean {
     for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
-        if (is<Protect>(body.rows.operations.at(new Id<OperationRow>(row)).operation)) {return true;}
+        if (is<Protect>(body.rows.operations.at(new Id<OperationRow>(row)).operation)) {
+            return true;
+        }
     }
     return false;
 }
@@ -61,28 +67,38 @@ export class Closing {
             const count = scopes.count(scope);
             for (let rank: uint32 = 0; rank < count; rank += 1) {
                 const slot = new Id<Slot>(scopes.at(scope, rank).position);
-                if (cleans(body.rows.slots.at(slot), course.evidence)) {this.hooks.append(slot);}
+                if (cleans(body.rows.slots.at(slot), course.evidence)) {
+                    this.hooks.append(slot);
+                }
             }
             this.ends.append(this.hooks.count());
         }
     }
 
     // Whether an edge out of a scope can use a loan.
-    asked(): boolean { return this.guarded || this.hooks.count() !== 0; }
+    asked(): boolean {
+        return this.guarded || this.hooks.count() !== 0;
+    }
 
     // The slots end one after the other. The hook of an owner is the last use of its loans. False if no hook uses one.
     leave(ledger: mut<Ledger>, blame: mut<Blame>, held: Lending, scope: ScopeId, edge: Edge): boolean {
         // The caller owns this one.
         const result = givenBy(this.body, edge);
-        if (this.guarded && result !== null && scope.same(rootScope())) {blame.waited(ledger, held, result, edge.operation);}
-        if (this.hooks.count() === 0) {return false;}
+        if (this.guarded && result !== null && scope.same(rootScope())) {
+            blame.waited(ledger, held, result, edge.operation);
+        }
+        if (this.hooks.count() === 0) {
+            return false;
+        }
         blame.endings.leave(scope, edge, this.scopes.end(scope));
         const first: uint32 = scope.position === 0 ? 0 : this.ends.at(scope.position - 1);
         const end = this.ends.at(scope.position);
         ledger.work += end - first;
         for (let position = first; position < end; position += 1) {
             const slot = this.hooks.at(position);
-            if (result !== null && slot.same(result)) {continue;}
+            if (result !== null && slot.same(result)) {
+                continue;
+            }
             blame.endings.until(this.scopes.rank(slot));
             const region = ledger.storage.slot(slot);
             const cells = ledger.cleaned(held, region, this.body.rows.slots.at(slot).type);
@@ -94,12 +110,16 @@ export class Closing {
     }
 
     // The value of a return waits in the slot.
-    wait(this: mut<Closing>, slot: SlotId, source: OperationId): void { this.waiting.wait(slot, source); }
+    wait(this: mut<Closing>, slot: SlotId, source: OperationId): void {
+        this.waiting.wait(slot, source);
+    }
 
     // The result was needed up to this point. False if none waits.
     abandon(ledger: mut<Ledger>, blame: mut<Blame>, held: mut<Lending>, slot: SlotId): boolean {
         const returned = this.waiting.of(slot);
-        if (returned === null || this.scopes.builds) {return false;}
+        if (returned === null || this.scopes.builds) {
+            return false;
+        }
         blame.waited(ledger, held, slot, returned);
         const cells = ledger.storage.ofSlot(slot);
         endUses(ledger, held, slot, cells);
@@ -109,7 +129,9 @@ export class Closing {
 
     // The release of the result is the last use of its loans.
     lose(ledger: mut<Ledger>, blame: mut<Blame>, held: mut<Lending>, slot: SlotId, edge: Edge): void {
-        if (this.scopes.builds) {return;}
+        if (this.scopes.builds) {
+            return;
+        }
         const type = this.body.rows.slots.at(slot).type;
         const region = ledger.storage.slot(slot);
         const cells = ledger.cleaned(held, region, type);
@@ -125,7 +147,9 @@ export class Closing {
         let kept = noMembers<Region>();
         const exit = returnOf(this.body, operation);
         const result: SlotId | null = exit === null ? null : exit.value;
-        if (result === null) {return kept;}
+        if (result === null) {
+            return kept;
+        }
         const cells = ledger.storage.ofSlot(result);
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
             kept = ledger.supports.cells.add(kept, cells.at(position));

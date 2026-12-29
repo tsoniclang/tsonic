@@ -13,17 +13,23 @@ const site = ["machine", { packageInstance: "app", source: "fixture.ts" }, 9, 14
 
 before(async () => {
     client = await compileClient("test/support/machine.ts", {
-        contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
+        contracts: target.contracts,
+        roots: ["src/index.ts"],
+        hostRoots: ["src/index.ts"],
     });
     await mkdir(resolve(".temp"), { recursive: true });
     directory = await mkdtemp(resolve(".temp/machine-"));
-    for (const [name, file] of await runtimeFiles()) {await copyFile(file, join(directory, name));}
+    for (const [name, file] of await runtimeFiles()) {
+        await copyFile(file, join(directory, name));
+    }
     runtime = name => import(pathToFileURL(join(directory, name)));
     const files = new Map();
     for (let i = 0; i < 41; i++) {
         for (const specialized of [false, true]) {
             const file = client.fileFor(i, specialized, 0);
-            if (!files.has(file)) {files.set(file, await runtime(file));}
+            if (!files.has(file)) {
+                files.set(file, await runtime(file));
+            }
         }
     }
     invoke = (index, specialized = false, width = 0) => {
@@ -52,13 +58,17 @@ test("all closed actions select a linked helper and reject malformed calls", () 
 });
 
 test("block loans keep the real index, range moves preserve holes, end detaches before failure", () => {
-    const [allocate, capacity, put, read, edit, take, end, transfer, slide, free] =
-        Array.from({ length: 10 }, (_, i) => invoke(i));
+    const [allocate, capacity, put, read, edit, take, end, transfer, slide, free] = Array.from({ length: 10 }, (_, i) =>
+        invoke(i),
+    );
     const kind = client.blockKind(5);
-    const a = allocate(6, kind), b = allocate(6, kind);
+    const a = allocate(6, kind),
+        b = allocate(6, kind);
     assert.ok(a instanceof Int32Array);
     assert.equal(capacity(a), 6);
-    for (let i = 0; i < 4; i++) {put(a, i, i);}
+    for (let i = 0; i < 4; i++) {
+        put(a, i, i);
+    }
     assert.equal(read(a, 0), a);
     edit(a, 1)[1] = 9;
     assert.throws(() => put(a, 0, 0));
@@ -75,11 +85,15 @@ test("block loans keep the real index, range moves preserve holes, end detaches 
     assert.throws(() => free(b));
     assert.equal(take(b, 2), 9);
     const released = [];
-    assert.throws(() => end(b, 4, value => {
-        released.push(value);
-        assert.throws(() => take(b, 4));
-        throw Error("cleanup");
-    }), /cleanup/);
+    assert.throws(
+        () =>
+            end(b, 4, value => {
+                released.push(value);
+                assert.throws(() => take(b, 4));
+                throw Error("cleanup");
+            }),
+        /cleanup/,
+    );
     assert.deepEqual(released, [3]);
     end(b, 1, null);
     end(b, 3, null);
@@ -99,9 +113,12 @@ test("block loans keep the real index, range moves preserve holes, end detaches 
 });
 
 test("interior loans and replacement preserve backing and owner identity", () => {
-    const old = {}, next = {};
+    const old = {},
+        next = {};
     const owner = { item: invoke(10)(old) };
-    for (const index of [12, 13, 14]) {assert.equal(invoke(index)(owner, "item"), owner);}
+    for (const index of [12, 13, 14]) {
+        assert.equal(invoke(index)(owner, "item"), owner);
+    }
     assert.equal(invoke(40)(owner, "item", next), old);
     assert.equal(invoke(11)(owner.item), next);
 });
@@ -109,8 +126,9 @@ test("interior loans and replacement preserve backing and owner identity", () =>
 test("local and across-agent words update once at each width and preserve old values", () => {
     for (let width = 1; width <= 8; width++) {
         const bits = [0, 8, 8, 16, 16, 32, 32, 64, 64][width];
-        const signed = width % 2 === 1, wide = bits === 64;
-        const native = value => wide ? value : Number(value);
+        const signed = width % 2 === 1,
+            wide = bits === 64;
+        const native = value => (wide ? value : Number(value));
         const high = native((1n << BigInt(bits - Number(signed))) - 1n);
         const low = native(signed ? -(1n << BigInt(bits - 1)) : 0n);
         const one = native(1n);
@@ -150,17 +168,33 @@ test("list growth preserves a completed prefix and failure while cutting retires
     invoke(30)(list, 40);
     assert.equal(invoke(21)(list), 3);
     let calls = 0;
-    assert.throws(() => invoke(31)(list, 7, 5, x => {
-        if (++calls === 3) {throw Error("copy");}
-        return x;
-    }, null), /copy/);
+    assert.throws(
+        () =>
+            invoke(31)(
+                list,
+                7,
+                5,
+                x => {
+                    if (++calls === 3) {
+                        throw Error("copy");
+                    }
+                    return x;
+                },
+                null,
+            ),
+        /copy/,
+    );
     assert.deepEqual(list, [6, 3, 2, 5, 5]);
     const ended = [];
-    assert.throws(() => invoke(29)(list, item => {
-        assert.equal(list.length, 0);
-        ended.push(item);
-        throw Error("end " + item);
-    }), /end 6/);
+    assert.throws(
+        () =>
+            invoke(29)(list, item => {
+                assert.equal(list.length, 0);
+                ended.push(item);
+                throw Error("end " + item);
+            }),
+        /end 6/,
+    );
     assert.deepEqual(ended, [5, 5, 2, 3, 6]);
     assert.equal(invoke(26)(list), null);
     const bytes = { data: new Uint8Array([1, 2]), count: 2 };
@@ -182,7 +216,11 @@ test("subranges lend the original array, including nested and empty slices", () 
 
 test("scalar conversions preserve their original fault site", () => {
     assert.equal(invoke(34)(0x1f600), 0x1f600);
-    for (const [index, last, bad] of [[35, 127, 128], [36, 65535, 65536], [37, 0x10ffff, 0x110000]]) {
+    for (const [index, last, bad] of [
+        [35, 127, 128],
+        [36, 65535, 65536],
+        [37, 0x10ffff, 0x110000],
+    ]) {
         assert.equal(invoke(index)(last, ...site), last);
         assert.throws(() => invoke(index)(bad, ...site), { category: "ConversionRange", source: "fixture.ts" });
     }
@@ -214,7 +252,9 @@ function checked(text) {
     client.nameModule(project, "main.ts", "main.ts", "main.ts");
     client.addRoot(project, "app", "main.ts");
     const result = client.checkSource(project);
-    if (result.program === null) {throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));}
+    if (result.program === null) {
+        throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    }
     return result.program;
 }
 
@@ -227,7 +267,9 @@ async function runApplication(text, name) {
 }
 
 test("the selected driver enters once instead of main", async () => {
-    const program = checked('function pump(): void {} export function main(): void { pump(); throw new Error("main"); }');
+    const program = checked(
+        'function pump(): void {} export function main(): void { pump(); throw new Error("main"); }',
+    );
     const request = prepared(client, program, client.createChoices());
     request.selection.driver.start = client.otherBody(program);
     const project = emitted(client, request, client.createOptions(false));
@@ -239,7 +281,8 @@ test("the selected driver enters once instead of main", async () => {
 });
 
 test("scalar conversions and error delivery keep their failure routes", async () => {
-    await runApplication(`
+    await runApplication(
+        `
         function point(n: uint32): uint32 { return char(n).code; }
         function ascii(c: char): uint8 { return c.code8; }
         function unit(c: char): uint16 { return c.code16; }
@@ -255,11 +298,14 @@ test("scalar conversions and error delivery keep their failure routes", async ()
             try { unit(char(65536)); } catch (e) { count += 1; }
             try { fail("kept"); } catch (e) { if (e.message === "kept") count += 1; }
             if (count !== 6) throw new Error("wrong catch");
-        }`, "scalars");
+        }`,
+        "scalars",
+    );
 });
 
 test("list calls keep both spread modes and leave the list intact on a failed swap", async () => {
-    await runApplication(`
+    await runApplication(
+        `
         import { move } from "lang:ownership";
         function initial(): int32[] {
             let first: int32[] = [1, 2];
@@ -284,11 +330,14 @@ test("list calls keep both spread modes and leave the list intact on a failed sw
             if (xs.len() !== 2 || xs[1] !== 2) throw new Error("shrink");
             xs.clear();
             if (xs.len() !== 0 || xs.pop() !== null) throw new Error("empty");
-        }`, "list-actions");
+        }`,
+        "list-actions",
+    );
 });
 
 test("a writable part and both split results change the same storage", async () => {
-    await runApplication(`
+    await runApplication(
+        `
         import { mut } from "lang:ownership";
         import { Slice } from "lang:collections";
         function edit(xs: mut<int32[]>): void {
@@ -307,11 +356,14 @@ test("a writable part and both split results change the same storage", async () 
             const fixed: int32[3] = [1, 2, 3];
             if (fixed.len() !== 3 || xs.slice(1, 3).len() !== 2) throw new Error("length");
             if (xs[0] !== 2 || xs[1] !== 3 || xs[2] !== 2 || xs[3] !== 3) throw new Error("split");
-        }`, "slice-actions");
+        }`,
+        "slice-actions",
+    );
 });
 
 test("whole-place replacement returns the old value and installs the new one", async () => {
-    await runApplication(`
+    await runApplication(
+        `
         import { replace } from "lang:storage";
         import { mut } from "lang:ownership";
         class Item { value: int32; constructor() { this.value = 11; } }
@@ -326,11 +378,14 @@ test("whole-place replacement returns the old value and installs the new one", a
             if (old !== 5 || xs[0] !== 3 || xs[1] !== 7) throw new Error("element");
             const prior = replace(xs, [9]);
             if (prior.len() !== 2 || prior[1] !== 7 || xs.len() !== 1 || xs[0] !== 9) throw new Error("list");
-        }`, "replace-value");
+        }`,
+        "replace-value",
+    );
 });
 
 test("clear detaches the list and the last failure in reverse order wins", async () => {
-    await runApplication(`
+    await runApplication(
+        `
         import { drop } from "lang:classes";
         import { mut } from "lang:ownership";
         class Item {
@@ -344,11 +399,14 @@ test("clear detaches the list and the last failure in reverse order wins", async
             try { xs.clear(); } catch (e) { caught = e.message === "first"; }
             if (xs.len() !== 0 || !caught) throw new Error("ends");
             xs.clear();
-        }`, "clear-ends");
+        }`,
+        "clear-ends",
+    );
 });
 
 test("ordinary declarations own their fields even with library names", async () => {
-    await runApplication(`
+    await runApplication(
+        `
         class Map {
             count: int32;
             constructor(n: int32) { this.count = n; }
@@ -361,5 +419,7 @@ test("ordinary declarations own their fields even with library names", async () 
             let set = new Set();
             set.key.count += 2;
             if (set.key.count !== 9) throw new Error("field");
-        }`, "tables");
+        }`,
+        "tables",
+    );
 });

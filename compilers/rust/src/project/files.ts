@@ -36,7 +36,10 @@ export class RustFile {
         for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
             const item = tree.items.row(i);
             if (is<Enumeration>(item) || is<LoanEnum>(item)) {
-                const owner = published(root, concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name)));
+                const owner = published(
+                    root,
+                    concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name)),
+                );
                 const arms = is<Enumeration>(item) ? item.arms : item.arms;
                 for (let j: uint32 = 0; j < arms.count; j += 1) {
                     const arm = tree.variants.at(tree.variants.item(arms, j));
@@ -45,8 +48,11 @@ export class RustFile {
                     appendRow(variants, new RustVariant(owner, arm.name, writer.finish()));
                 }
             }
-            if (is<Pattern>(item)) {appendRow(statics, concat(prefix, concat("PATTERN_", decimal(item.index))));}
-            else if (is<StaticValue>(item) && item.lazy) {appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));}
+            if (is<Pattern>(item)) {
+                appendRow(statics, concat(prefix, concat("PATTERN_", decimal(item.index))));
+            } else if (is<StaticValue>(item) && item.lazy) {
+                appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
+            }
         }
         this.variants = move(variants);
         this.statics = move(statics);

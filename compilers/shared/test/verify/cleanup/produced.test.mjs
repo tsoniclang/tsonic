@@ -10,7 +10,8 @@ test("addition publishes a checked body from source", () => {
 });
 
 test("the producer publishes a loop with an error, suspension and finalizer", () => {
-    assert.equal(source(`
+    assert.equal(
+        source(`
 import { drop } from "lang:classes";
 class Ticket {
     n: int32;
@@ -30,11 +31,14 @@ export async function run(ticket: owned<Ticket>): Task<void> {
     } finally {
         record();
     }
-}`), "ok");
+}`),
+        "ok",
+    );
 });
 
 test("the backing of a loan stored in a record remains in the waiting frame", () => {
-    assert.equal(source(`
+    assert.equal(
+        source(`
 class View {
     n: borrow<int32,x>;
     constructor(x:int32) { this.n=x; }
@@ -44,26 +48,34 @@ export async function read(x:int32):Task<int32> {
     const v = new View(x);
     const n = await pause();
     return v.n + n;
-}`), "ok");
+}`),
+        "ok",
+    );
 });
 
 test("a shared inner finalizer resumes the caller that entered the outer finalizer", () => {
-    assert.equal(source(`
+    assert.equal(
+        source(`
 export function run(c: boolean): int32 {
     try { if (c) return 1; throw new Error("other"); }
     finally {
         try { if (c) return 2; }
         finally { let local = 3; }
     }
-}`), "ok");
+}`),
+        "ok",
+    );
 });
 
 test("a continue displaced by an unconditional break still names the update phase", () => {
-    assert.equal(source(`
+    assert.equal(
+        source(`
 export function run(): int32 {
     for (let i = 0; i < 3; i += 1) {
         try { continue; } finally { break; }
     }
     return 1;
-}`), "ok");
+}`),
+        "ok",
+    );
 });

@@ -14,7 +14,9 @@ const tokens = `
 `;
 
 test("a generator consumes its input before entry and releases it on every close path", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         export function* stream(t: owned<Token>, n: owned<int32>): Sequence<int32 | null> {
             note(1);
             const inner = new Token(2);
@@ -24,7 +26,9 @@ test("a generator consumes its input before entry and releases it on every close
                 yield 42 / n;
             } finally { note(3); }
         }
-    `, ["make","stream","end"], `
+    `,
+        ["make", "stream", "end"],
+        `
         const unopened = api.stream(api.make(5), 1);
         events();
         assert.deepEqual(unopened.return(), {done:true, value:undefined});
@@ -45,11 +49,14 @@ test("a generator consumes its input before entry and releases it on every close
             assert.deepEqual(iterator.next(), {done:true,value:undefined});
             iterator.return(); events(3,2,7);
         }
-    `);
+    `,
+    );
 });
 
 test("a native task awaits the child before its own finalizer and cleanup", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         async function child(t: owned<Token>): Task<Token> {
             note(1);
             return move(t);
@@ -63,7 +70,9 @@ test("a native task awaits the child before its own finalizer and cleanup", () =
             } finally { note(2); }
         }
         export async function take(v: owned<Token>): Task<Token> { return move(v); }
-    `, ["make","outer","take","end"], `
+    `,
+        ["make", "outer", "take", "end"],
+        `
         const pending = api.outer(api.make(7));
         events(1);
         assert.ok(pending instanceof Promise);
@@ -72,11 +81,14 @@ test("a native task awaits the child before its own finalizer and cleanup", () =
         const result = await api.take(api.make(10));
         events();
         api.end(result); events(10);
-    `);
+    `,
+    );
 });
 
 test("synchronous borrowed prefix, movable state and task failures survive nested await", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         async function compute(n: owned<int32>): Task<int32> { return 42 / n; }
         export async function read(t: Token, n: owned<int32>): Task<int32> {
             const id = t.id;
@@ -84,7 +96,9 @@ test("synchronous borrowed prefix, movable state and task failures survive neste
             const part = await compute(n);
             return id + part + held.id;
         }
-    `, ["make","read","end"], `
+    `,
+        ["make", "read", "end"],
+        `
         for (const n of [1,0]) {
             const input = api.make(3);
             const task = api.read(input,n);
@@ -93,11 +107,14 @@ test("synchronous borrowed prefix, movable state and task failures survive neste
             else await assert.rejects(task, {category:"ZeroDivisor", operation:"Divide", source:"main.ts"});
             events(2);
         }
-    `);
+    `,
+    );
 });
 
 test("a closed guard can precede a yield and the next advance can reacquire", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         export function* sequence():Sequence<int32> {
             const m = new Mutex<int32>(41);
             { using g = m.lock(); g.value += 1; }
@@ -106,13 +123,19 @@ test("a closed guard can precede a yield and the next advance can reacquire", ()
             { using g = m.lock(); n = g.value; }
             yield n;
         }
-    `, ["sequence"], `
+    `,
+        ["sequence"],
+        `
         assert.deepEqual(Array.from(api.sequence()), [1,42]);
-    `, {worker:true});
+    `,
+        { worker: true },
+    );
 });
 
 test("a moved closure carries transferable state in an async function until delivery", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         function read(t:Token):int32 { return t.id; }
         async function step():Task<int32> { return 2; }
         export async function run(t:owned<Token>):Task<int32> {
@@ -120,18 +143,23 @@ test("a moved closure carries transferable state in an async function until deli
             const n = await step();
             return cb()+n;
         }
-    `,["make","run","end"],`
+    `,
+        ["make", "run", "end"],
+        `
         const first=api.run(api.make(40));
         events();
         assert.equal(await first,42);
         events(40);
         assert.equal(await api.run(api.make(9)),11);
         events(9);
-    `);
+    `,
+    );
 });
 
 test("generator close unwinds only entered scopes, in order, at every yield", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         export function* rows(n: owned<int32>): Sequence<int32> {
             const outer = new Token(90);
             try {
@@ -144,7 +172,9 @@ test("generator close unwinds only entered scopes, in order, at every yield", ()
                 }
             } finally { note(80); }
         }
-    `, ["rows"], `
+    `,
+        ["rows"],
+        `
         for (let n = 0; n <= 8; n++) {
             for (let stop = 0; stop <= n; stop++) {
                 const rows = api.rows(n);
@@ -163,11 +193,14 @@ test("generator close unwinds only entered scopes, in order, at every yield", ()
                 else events();
             }
         }
-    `);
+    `,
+    );
 });
 
 test("an awaited failure unwinds the current iteration and every enclosing scope once", () => {
-    traced(tokens + `
+    traced(
+        tokens +
+            `
         async function quotient(divisor: owned<int32>): Task<int32> { return 12 / divisor; }
         export async function sum(n: owned<int32>, fail: owned<int32>): Task<int32> {
             const outer = new Token(90);
@@ -184,7 +217,9 @@ test("an awaited failure unwinds the current iteration and every enclosing scope
                 return total;
             } finally { note(80); }
         }
-    `, ["sum"], `
+    `,
+        ["sum"],
+        `
         for (let n = 0; n <= 8; n++) {
             for (let fail = 0; fail <= n; fail++) {
                 const task = api.sum(n, fail);
@@ -195,11 +230,13 @@ test("an awaited failure unwinds the current iteration and every enclosing scope
                 events(...trace.flat(), 80, 90);
             }
         }
-    `);
+    `,
+    );
 });
 
 test("waiting for a sequence item preserves the finalizer and handler even without reading the item", () => {
-    traced(`
+    traced(
+        `
         async function* stream(): AsyncSequence<int32> { yield 5; yield 6; }
         export async function count(): Task<int32> {
             let n: int32 = 0;
@@ -210,16 +247,20 @@ test("waiting for a sequence item preserves the finalizer and handler even witho
             } catch (error) { note(8); }
             return n;
         }
-    `, ["count"], `
+    `,
+        ["count"],
+        `
         assert.equal(await api.count(), 2);
         events(2, 8);
-    `);
+    `,
+    );
 });
 
 // A native promise has no caller close. Async iterator return is serialized with next,
 // including the await that precedes its next yield.
 test("Ticket ends once on return at yield and on return queued during await", () => {
-    traced(`
+    traced(
+        `
         class Ticket {
             id: int32;
             constructor(id: int32) { this.id = id; }
@@ -235,7 +276,9 @@ test("Ticket ends once on return at yield and on return queued during await", ()
                 yield ticket.id;
             } finally { note(4); }
         }
-    `, ["items"], `
+    `,
+        ["items"],
+        `
         const first = api.items(10);
         assert.deepEqual(await first.next(), { value: 1, done: false });
         events();
@@ -252,12 +295,15 @@ test("Ticket ends once on return at yield and on return queued during await", ()
         assert.equal((await closing).done, true);
         assert.equal((await waiting.next()).done, true);
         events(3, 4, 20);
-    `);
+    `,
+    );
 });
 
 for (const asynchronous of [false, true]) {
     test((asynchronous ? "async" : "sync") + " yield distinguishes return and next in a failing finally", () => {
-        traced(tokens + `
+        traced(
+            tokens +
+                `
             export ${asynchronous ? "async " : ""}function* stream(n: owned<int32>): ${asynchronous ? "AsyncSequence" : "Sequence"}<int32> {
                 const owner = new Token(1);
                 try {
@@ -268,7 +314,9 @@ for (const asynchronous of [false, true]) {
                 } catch (error) { note(3); }
                 note(4);
             }
-        `, ["stream"], `
+        `,
+            ["stream"],
+            `
             for (const mode of ["return", "next"]) {
                 const stream = api.stream(0);
                 assert.deepEqual(await stream.next(), {value:10, done:false});
@@ -283,12 +331,14 @@ for (const asynchronous of [false, true]) {
                 assert.equal((await stream.return()).done, true);
                 events();
             }
-        `);
+        `,
+        );
     });
 }
 
 test("a JavaScript caller hands off a rejected task before a later await or first request", () => {
-    traced(`
+    traced(
+        `
         export async function both(a: owned<Task<int32>>, b: owned<Task<int32>>): Task<int32> {
             await move(b);
             return await move(a);
@@ -296,7 +346,9 @@ test("a JavaScript caller hands off a rejected task before a later await or firs
         export async function* stream(value: owned<Task<int32>>): AsyncSequence<int32> {
             yield await move(value);
         }
-    `, ["both", "stream"], `
+    `,
+        ["both", "stream"],
+        `
         const eventsSeen = [];
         process.on("unhandledRejection", () => eventsSeen.push("unhandled"));
         process.on("rejectionHandled", () => eventsSeen.push("late handler"));
@@ -318,26 +370,38 @@ test("a JavaScript caller hands off a rejected task before a later await or firs
             await turn();
             assert.deepEqual(eventsSeen, []);
         }
-    `);
+    `,
+    );
 });
 
 test("a native callback transfers a rejected promise before the callback waits on its other input", () => {
-    const output = foreign(`
+    const output = foreign(
+        `
         import { use } from "./foreign.js";
         async function both(a: owned<Task<int32>>, b: owned<Task<int32>>): Task<int32> {
             await move(b);
             return await move(a);
         }
         export async function run(): Task<int32> { return await use(both); }
-    `, ["run"], [{
-        declaration: "use(run: owned<(a: owned<Task<int32>>, b: owned<Task<int32>>) => Task<int32>>): Task<int32>",
-        rules: { fails: true, reenters: true }, parameters: { run: { ...lent, keeps: true, calls: ["later", "repeated"], accepts: "native" } },
-    }], { native: `
+    `,
+        ["run"],
+        [
+            {
+                declaration:
+                    "use(run: owned<(a: owned<Task<int32>>, b: owned<Task<int32>>) => Task<int32>>): Task<int32>",
+                rules: { fails: true, reenters: true },
+                parameters: { run: { ...lent, keeps: true, calls: ["later", "repeated"], accepts: "native" } },
+            },
+        ],
+        {
+            native: `
         export function use(call) {
             const first = Promise.reject(new Error("first"));
             const second = new Promise(resolve => setImmediate(resolve, 2));
             return call(first, second);
         }
-    ` });
+    `,
+        },
+    );
     exercise(output, `await assert.rejects(api.run(), { message: "first" });`);
 });

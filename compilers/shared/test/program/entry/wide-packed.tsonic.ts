@@ -24,17 +24,29 @@ export function boundary128(): boolean {
     const last = new NumericBits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff);
     const one = new NumericBits(0, 0, 0, 1);
     const sum = calc.calculate(opAdd, domainUInt128, last, one);
-    if (sum === null || !sum.same(zeroBits)) {return false;}
+    if (sum === null || !sum.same(zeroBits)) {
+        return false;
+    }
     const quotient = calc.calculate(opDivide, domainInt128, least, last);
-    if (quotient === null || !quotient.same(least)) {return false;}
+    if (quotient === null || !quotient.same(least)) {
+        return false;
+    }
     const rest = calc.calculate(opRemainder, domainInt128, least, last);
-    if (rest === null || !rest.same(zeroBits)) {return false;}
+    if (rest === null || !rest.same(zeroBits)) {
+        return false;
+    }
     const shift = calc.calculate(opShiftRightUnsigned, domainInt128, least, zeroBits);
-    if (shift === null || !shift.same(least)) {return false;}
+    if (shift === null || !shift.same(least)) {
+        return false;
+    }
     const rounded = calc.convert(new NumericBits(0, 1, 0, 2049), domainUInt128, domainFloat64);
-    if (rounded === null || !rounded.same(new NumericBits(0, 0, 0x43f0_0000, 1))) {return false;}
+    if (rounded === null || !rounded.same(new NumericBits(0, 0, 0x43f0_0000, 1))) {
+        return false;
+    }
     const infinity = calc.convert(last, domainUInt128, domainFloat32);
-    if (infinity === null || !infinity.same(new NumericBits(0, 0, 0, 0x7f80_0000))) {return false;}
+    if (infinity === null || !infinity.same(new NumericBits(0, 0, 0, 0x7f80_0000))) {
+        return false;
+    }
     return calc.calculate(opDivide, domainInt128, least, zeroBits) === null;
 }
 
@@ -42,10 +54,14 @@ export function packedFacts(program: Program, input: uint32): List<uint32> {
     const inputs = program.instance(program.entry(0).instance).signature.inputs;
     const type = program.input(program.at(inputs, input)).type;
     const plan = program.packed(type);
-    if (plan === null) {throw new Error("Expected a packed placement");}
+    if (plan === null) {
+        throw new Error("Expected a packed placement");
+    }
     const size = plan.size();
     const stride = plan.stride();
-    if (size === null || stride === null) {throw new Error("Unrepresentable packed size");}
+    if (size === null || stride === null) {
+        throw new Error("Unrepresentable packed size");
+    }
     let facts = createList<uint32>();
     appendRow(facts, size.word3);
     appendRow(facts, stride.word3);
@@ -64,6 +80,8 @@ export function nestedProjection(): boolean {
     const at = new PackedProjection(8, one);
     const varying = at.index(three, null, byteLimit);
     const exact = at.index(three, one, byteLimit);
-    if (exact === null || !exact.aligned(4) || varying === null || varying.aligned(4)) {return false;}
+    if (exact === null || !exact.aligned(4) || varying === null || varying.aligned(4)) {
+        return false;
+    }
     return arrayBytes(byteLimit, three, byteLimit) === null && at.project(byteLimit, byteLimit) === null;
 }

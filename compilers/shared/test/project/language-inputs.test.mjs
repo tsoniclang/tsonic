@@ -24,50 +24,75 @@ function check(project, expected) {
     const result = api.checkSource(project);
     const codes = result.diagnostics.map(d => d.code);
     const details = JSON.stringify([result.issue, result.limit, result.diagnostics]);
-    if (!expected) {assert.ok(result.program, details);}
-    else {
+    if (!expected) {
+        assert.ok(result.program, details);
+    } else {
         assert.equal(result.program, null);
         if (expected === "invalid") {
             assert.equal(result.issue?.code, "IN10", details);
             assert.equal(result.issue.field, "EXTERNAL02", details);
-        } else if (expected === "refused") {assert.ok(codes.length, details);}
-        else {assert.ok(codes.includes(expected), details);}
+        } else if (expected === "refused") {
+            assert.ok(codes.length, details);
+        } else {
+            assert.ok(codes.includes(expected), details);
+        }
     }
 }
 
 test("language exports keep their identity through aliases, stars and namespaces", () => {
-    const source = 'import { uint32 as Word } from "lang:numbers"; import * as n from "./n"; '
-        + 'export function f(x: n.Word): n.uint32 { return Word(x + 1); }';
-    const project = begin(source, [], { "n.ts": 'export * from "lang:numbers"; export { uint32 as Word } from "lang:numbers";' });
+    const source =
+        'import { uint32 as Word } from "lang:numbers"; import * as n from "./n"; ' +
+        "export function f(x: n.Word): n.uint32 { return Word(x + 1); }";
+    const project = begin(source, [], {
+        "n.ts": 'export * from "lang:numbers"; export { uint32 as Word } from "lang:numbers";',
+    });
     assert.deepEqual(api.wantedModules(project).rows, []);
     check(project);
-    check(begin('import { Task as Job } from "lang:basics"; export function f(x: owned<Job<string>>): Task<string> { return move(x); }'));
+    check(
+        begin(
+            'import { Task as Job } from "lang:basics"; export function f(x: owned<Job<string>>): Task<string> { return move(x); }',
+        ),
+    );
     check(begin('import type { int32 as I } from "lang:numbers"; export function f(): I {return I(2);}', []), "LINK06");
     check(begin('import { Map } from "lang:missing";'), "LINK07");
     check(begin('import { checked } from "lang:arithmetic";'), "LINK03");
     check(begin('import { copy } from "lang:ownership";'), "LINK03");
     check(begin('import { Map } from "lang:collections";'), "LINK03");
-    check(begin('import { Slice as View } from "lang:collections"; export function f(x: View<string>): uint32 { return x.len(); }'));
+    check(
+        begin(
+            'import { Slice as View } from "lang:collections"; export function f(x: View<string>): uint32 { return x.len(); }',
+        ),
+    );
     check(begin('import { reference as ref } from "lang:classes"; @ref export class C { constructor() {} }'));
-    check(begin('export function f(x: Position): void {}'), "BIND02");
-    check(begin('export function f(x: Position): void {}', ["lang:text"]), "LINK07");
-    check(begin('export function f(): uint32 {return 1;}', []), "BIND02");
-    check(begin('export function f(x: string[]): string[] {return [];}', []));
-    check(begin('export function f(x: bfloat16): void {}'), "BIND02");
-    check(begin('export function f(x: bfloat16): void {}', ["lang:defaults", "lang:numbers"]));
-    check(begin('export function f(x: Unknown): void {}', ["lang:all"]), "BIND02");
-    check(begin('export function f(): void {}', ["lang:unsafe", "lang:unsafe"]), "LINK07");
-    check(begin('export function f(): void {}', ["lang:none"]), "LINK07");
+    check(begin("export function f(x: Position): void {}"), "BIND02");
+    check(begin("export function f(x: Position): void {}", ["lang:text"]), "LINK07");
+    check(begin("export function f(): uint32 {return 1;}", []), "BIND02");
+    check(begin("export function f(x: string[]): string[] {return [];}", []));
+    check(begin("export function f(x: bfloat16): void {}"), "BIND02");
+    check(begin("export function f(x: bfloat16): void {}", ["lang:defaults", "lang:numbers"]));
+    check(begin("export function f(x: Unknown): void {}", ["lang:all"]), "BIND02");
+    check(begin("export function f(): void {}", ["lang:unsafe", "lang:unsafe"]), "LINK07");
+    check(begin("export function f(): void {}", ["lang:none"]), "LINK07");
     assert.ok(api.reservedLibraryReason("lang:all"));
 });
 
 test("capabilities keep declaration identity across aliases and ordinary moves need no capability", () => {
-    check(begin('import type { D } from "./caps"; class Item implements D {} export function duplicate(x: Item): Item { return x; }',
-        ["lang:defaults"], { "caps.ts": 'export type { Copy as D } from "lang:capabilities";' }));
-    check(begin('export function take<T>(x: owned<T>): T { return move(x); }'));
-    for (const name of ["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"])
-        {check(begin(`import type { ${name} } from "lang:capabilities"; export function run():void {}`), "LINK03");}
-    check(begin('import { replace as swap } from "lang:storage"; export function take(x: mut<int32>):int32 { return swap(x, 0); }'));
+    check(
+        begin(
+            'import type { D } from "./caps"; class Item implements D {} export function duplicate(x: Item): Item { return x; }',
+            ["lang:defaults"],
+            { "caps.ts": 'export type { Copy as D } from "lang:capabilities";' },
+        ),
+    );
+    check(begin("export function take<T>(x: owned<T>): T { return move(x); }"));
+    for (const name of ["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"]) {
+        check(begin(`import type { ${name} } from "lang:capabilities"; export function run():void {}`), "LINK03");
+    }
+    check(
+        begin(
+            'import { replace as swap } from "lang:storage"; export function take(x: mut<int32>):int32 { return swap(x, 0); }',
+        ),
+    );
     check(begin('import { replace } from "lang:ownership";'), "LINK03");
 });
 
@@ -84,11 +109,12 @@ test("automatic imports compete only at use and an explicit import wins", () => 
     check(competing(use, other), "LINK02");
     check(competing('import { Slice } from "lang:collections"; ' + use, other));
     check(competing(use, 'export { Slice } from "lang:collections";'));
-    check(begin('import { Slice } from "./n"; ' + use, [], { "n.ts": 'export { Slice };' }), "LINK03");
+    check(begin('import { Slice } from "./n"; ' + use, [], { "n.ts": "export { Slice };" }), "LINK03");
 });
 
 const attrs = 'import { attr, inline, deprecated } from "lang:attributes"; ';
-const controller = "export class C { constructor(x: string) {} save(this: mut<C>, x: string): void {} load(x: string): void {} }";
+const controller =
+    "export class C { constructor(x: string) {} save(this: mut<C>, x: string): void {} load(x: string): void {} }";
 test("module calls require a subject and must name the attribute directive", () => {
     check(begin("function f(): void {} f();"), "ATTR01");
     check(begin("function f(x: int32): void {} f(1); export function g(): void {}", ["lang:defaults"]), "ATTR02");
@@ -97,20 +123,45 @@ test("module calls require a subject and must name the attribute directive", () 
 
 test("method and constructor parameter markers use the written signature", () => {
     const marker = 'deprecated("old")';
-    check(begin(attrs + `attr({constructor: {x: ${marker}}, save: [inline, {x: ${marker}}], load: {x: ${marker}}});` + controller));
-    check(begin('attr(inline); export function f(): void {}'), "ATTR02");
-    check(begin('attr(inline); export function f(): void {}', ["lang:attributes"]));
+    check(
+        begin(
+            attrs +
+                `attr({constructor: {x: ${marker}}, save: [inline, {x: ${marker}}], load: {x: ${marker}}});` +
+                controller,
+        ),
+    );
+    check(begin("attr(inline); export function f(): void {}"), "ATTR02");
+    check(begin("attr(inline); export function f(): void {}", ["lang:attributes"]));
     check(begin(attrs + "attr({save: {}});" + controller), "SYN03");
-    for (const part of ['{y: inline}', '{x: {y: inline}}', '[{x: deprecated("old")}, inline]',
-        '{x: inline}', '{x: deprecated("a"), x: deprecated("b")}']) {
+    for (const part of [
+        "{y: inline}",
+        "{x: {y: inline}}",
+        '[{x: deprecated("old")}, inline]',
+        "{x: inline}",
+        '{x: deprecated("a"), x: deprecated("b")}',
+    ]) {
         check(begin(attrs + `attr({save: ${part}});` + controller), "ATTR02");
     }
-    check(begin(attrs + 'attr({a: {x: deprecated("old")}}); class C { a: int32; constructor() { this.a = 1; } }'), "ATTR02");
+    check(
+        begin(attrs + 'attr({a: {x: deprecated("old")}}); class C { a: int32; constructor() { this.a = 1; } }'),
+        "ATTR02",
+    );
     const p = begin(attrs + 'import { Body } from "web"; attr({save: {x: Body()}});' + controller);
     api.mapModule(p, "app", "web", "lib", "web");
-    describe(api, p, { instance: "lib", module: "web", native: "web", content: "1", items: [
-        { id: "web.Body", name: "Body", text: "export declare function Body(): void;", facts: {markerSite: ["parameter"]} },
-    ] });
+    describe(api, p, {
+        instance: "lib",
+        module: "web",
+        native: "web",
+        content: "1",
+        items: [
+            {
+                id: "web.Body",
+                name: "Body",
+                text: "export declare function Body(): void;",
+                facts: { markerSite: ["parameter"] },
+            },
+        ],
+    });
     check(p);
 });
 
@@ -118,13 +169,24 @@ function mode(source, options = {}, text = "static Create(): Mode;") {
     const p = begin(source);
     api.mapModule(p, "app", "io", "lib", "m");
     const pure = { requires: "nothing", thread: "any", reenters: false, fails: false };
-    describe(api, p, { instance: "lib", module: "m", native: "io", content: "1", items: [{
-        id: "mode", name: "Mode", text: "export declare class Mode implements Copy",
-        facts: { category: "handle" }, members: [
-            { id: "mode.create", text, facts: { ...pure, fixed: true, ...options } },
-            { id: "mode.method", text: "static ordinary(): Mode;", facts: pure },
+    describe(api, p, {
+        instance: "lib",
+        module: "m",
+        native: "io",
+        content: "1",
+        items: [
+            {
+                id: "mode",
+                name: "Mode",
+                text: "export declare class Mode implements Copy",
+                facts: { category: "handle" },
+                members: [
+                    { id: "mode.create", text, facts: { ...pure, fixed: true, ...options } },
+                    { id: "mode.method", text: "static ordinary(): Mode;", facts: pure },
+                ],
+            },
         ],
-    }] });
+    });
     return p;
 }
 
@@ -138,7 +200,9 @@ test("a reader can expose only a fixed static value of its declaring type", () =
     check(mode(source + "export function f(): M {return M.Create();}"), "BODY05");
     check(mode(source + "export const c: M = M.Create;"), "refused");
     const unused = source + "export function f(x: M): void {}";
-    for (const effect of [{ fails: true }, { thread: "program" }, { reenters: true }]) {check(mode(unused, effect), "invalid");}
+    for (const effect of [{ fails: true }, { thread: "program" }, { reenters: true }]) {
+        check(mode(unused, effect), "invalid");
+    }
     for (const signature of ["static Create(): int32;", "static Create(x: int32): Mode;", "Create(): Mode;"]) {
         check(mode(unused, {}, signature), "invalid");
     }
@@ -151,11 +215,18 @@ test("only an explicit native file import asks for that file", () => {
     check(ordinary);
     const p = begin('import { value } from "./main.rs"; export function run(): int32 {return value;}');
     api.nativeEnding(p, ".rs");
-    assert.deepEqual(api.wantedModules(p).rows.map(r => r.specifier), ["./main.rs"]);
+    assert.deepEqual(
+        api.wantedModules(p).rows.map(r => r.specifier),
+        ["./main.rs"],
+    );
     api.mapModule(p, "app", "./main.rs", "native", "m");
-    describe(api, p, { instance: "native", module: "m", native: "main.rs", content: "1", items: [
-        { id: "val", name: "value", text: "export const value: int32 = 4;" },
-    ] });
+    describe(api, p, {
+        instance: "native",
+        module: "m",
+        native: "main.rs",
+        content: "1",
+        items: [{ id: "val", name: "value", text: "export const value: int32 = 4;" }],
+    });
     check(p);
 });
 
@@ -166,75 +237,90 @@ function characters(accepted, cases) {
 }
 
 characters(true, {
-  numeric:'export function a():char{return char(65);}',
-  literal:'export function a(): char { return char("😀"); }',
-  loop:'export function a(text: string): uint32 {let n:uint32=0;for (const c of text) n+=c.code;return n;}',
-  compare:'export function a(c: char, d: char): boolean {return c === d || c !== d || c < d || c > d || c <= d || c >= d;}',
-  label:'export function a(c: char): int32 { switch(c){case char(","):return 1; case char("😀"):return 2;default:return 0;} }',
-  bytes:'export function a(c: char): uint8 {return c.code8;}',
-  shorts:'export function a(c: char): uint16 {return c.code16;}',
-  charWord:'export function a(): uint16 {return char("é").code16;}',
-  narrowedCode:'export function a(): uint16 {return uint16(char("😀").code);}',
-  position:'class Position { c:char; constructor(c:char){this.c=c;} code():uint32|null{return this.c.code;} } export function a(p:Position):uint32|null{return p.code();}',
-  positionField:'class Position { code: uint32; constructor(c: char) { this.code = c.code; } } export function a(p: Position): uint32 {return p.code;}',
-  generic:'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
-  alone:'export function a(): string {return ",";}',
-  overload:'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
-  widths:'function check(): boolean { if (char("\\u007f").code8 !== 127 || char("\\uffff").code16 !== 65535 || char("😀").code !== 128512) throw new Error("width"); return true;} const ok=check(); export function a():boolean{return ok;}',
-  evalLoop:'function check(): boolean {let n:uint32=0;for(const c of "a😀,"){ if(c===char(",")) continue; n+=c.code; } if(n!==128609) throw new Error("sum"); return true; } const ok=check(); export function a():boolean{return ok;}',
-  evalCast:'function check(): boolean {if (uint16(char("😀").code) !== 62976) throw new Error("cast");return true;}const ok=check(); export function a():boolean{return ok;}',
-  evalLabel:'function which(c:char):int32 {switch(c){case char(","):return 1;case char("😀"):return 2;default:return 0;}} function check():boolean {if(which(char("😀"))!==2 || which(char("é"))!==0) throw new Error("label"); return true;} const ok = check(); export function a():boolean{return ok;}',
-  evalOrder:'function check():boolean {if(!(char("\\uFFFF")<char("😀")) || char("😀")===char("é")) throw new Error("order"); return true;} const ok = check(); export function a():boolean{return ok;}',
-  evalOverload:'function show(c:char):int32{return 1;} function show(s:string):int32{return 2;} function check():boolean {if(show(",")!==2 || show(char(","))!==1)throw new Error("choice"); return true;}const ok=check();export function a():boolean{return ok;}',
-  array:'export function a():char {const x:char[]=[char("😀")];return x[0];}',
-  zero:'export function a():char {const x=new char[2]();return x[0];}',
-  collection:'export function a(c:char):boolean {const letters: char[] = [c]; return letters[0] === c;}',
-  evalFixed:'const x=char("😀"); export function a():char{return x;}',
-  evalRange:'function check():boolean {for(const c of "😀"){try {const n=c.code16;} catch(e){return true;}}throw new Error("range");} const ok=check(); export function a():boolean{return ok;}',
-  evalShort:'function u(c:char):uint16{return c.code16;} function check():boolean {if(u(char("é"))!==233)throw new Error("range");try {const n=u(char("😀"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
-  evalByte:'function u(c:char):uint8{return c.code8;} function check():boolean {if(u(char("a"))!==97)throw new Error("range");try {const n=u(char("é"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
+    numeric: "export function a():char{return char(65);}",
+    literal: 'export function a(): char { return char("😀"); }',
+    loop: "export function a(text: string): uint32 {let n:uint32=0;for (const c of text) n+=c.code;return n;}",
+    compare:
+        "export function a(c: char, d: char): boolean {return c === d || c !== d || c < d || c > d || c <= d || c >= d;}",
+    label: 'export function a(c: char): int32 { switch(c){case char(","):return 1; case char("😀"):return 2;default:return 0;} }',
+    bytes: "export function a(c: char): uint8 {return c.code8;}",
+    shorts: "export function a(c: char): uint16 {return c.code16;}",
+    charWord: 'export function a(): uint16 {return char("é").code16;}',
+    narrowedCode: 'export function a(): uint16 {return uint16(char("😀").code);}',
+    position:
+        "class Position { c:char; constructor(c:char){this.c=c;} code():uint32|null{return this.c.code;} } export function a(p:Position):uint32|null{return p.code();}",
+    positionField:
+        "class Position { code: uint32; constructor(c: char) { this.code = c.code; } } export function a(p: Position): uint32 {return p.code;}",
+    generic:
+        'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
+    alone: 'export function a(): string {return ",";}',
+    overload:
+        'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
+    widths: 'function check(): boolean { if (char("\\u007f").code8 !== 127 || char("\\uffff").code16 !== 65535 || char("😀").code !== 128512) throw new Error("width"); return true;} const ok=check(); export function a():boolean{return ok;}',
+    evalLoop:
+        'function check(): boolean {let n:uint32=0;for(const c of "a😀,"){ if(c===char(",")) continue; n+=c.code; } if(n!==128609) throw new Error("sum"); return true; } const ok=check(); export function a():boolean{return ok;}',
+    evalCast:
+        'function check(): boolean {if (uint16(char("😀").code) !== 62976) throw new Error("cast");return true;}const ok=check(); export function a():boolean{return ok;}',
+    evalLabel:
+        'function which(c:char):int32 {switch(c){case char(","):return 1;case char("😀"):return 2;default:return 0;}} function check():boolean {if(which(char("😀"))!==2 || which(char("é"))!==0) throw new Error("label"); return true;} const ok = check(); export function a():boolean{return ok;}',
+    evalOrder:
+        'function check():boolean {if(!(char("\\uFFFF")<char("😀")) || char("😀")===char("é")) throw new Error("order"); return true;} const ok = check(); export function a():boolean{return ok;}',
+    evalOverload:
+        'function show(c:char):int32{return 1;} function show(s:string):int32{return 2;} function check():boolean {if(show(",")!==2 || show(char(","))!==1)throw new Error("choice"); return true;}const ok=check();export function a():boolean{return ok;}',
+    array: 'export function a():char {const x:char[]=[char("😀")];return x[0];}',
+    zero: "export function a():char {const x=new char[2]();return x[0];}",
+    collection: "export function a(c:char):boolean {const letters: char[] = [c]; return letters[0] === c;}",
+    evalFixed: 'const x=char("😀"); export function a():char{return x;}',
+    evalRange:
+        'function check():boolean {for(const c of "😀"){try {const n=c.code16;} catch(e){return true;}}throw new Error("range");} const ok=check(); export function a():boolean{return ok;}',
+    evalShort:
+        'function u(c:char):uint16{return c.code16;} function check():boolean {if(u(char("é"))!==233)throw new Error("range");try {const n=u(char("😀"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
+    evalByte:
+        'function u(c:char):uint8{return c.code8;} function check():boolean {if(u(char("a"))!==97)throw new Error("range");try {const n=u(char("é"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
 });
 characters(false, {
-  retiredPositionProperty:'class Position {} export function a(p: Position): uint32 | null {return p.code;}',
-  inferred:'export function a(): char {const c:char=",";return c;}',
-  comparison:'export function a(c:char):boolean{return c===",";}',
-  backwards:'export function a(c:char):boolean{return ","===c;}',
-  mixed:'export function a(c:char):boolean{return c===44;}',
-  math:'export function a(c:char):uint32{return c+1;}',
-  coerced:'export function a(c:char):uint32{return c;}',
-  cast:'export function a(c:char):uint32{return uint32(c);}',
-  empty:'export function a():char{return char("");}',
-  two:'export function a():char{return char("ab");}',
-  combined:'export function a():char{return char("e\\u0301");}',
-  nonliteral:'export function a(s:string):char{return char(s);}',
-  byteOverflow:'export function a():uint8{return char("é").code8;}',
-  shortOverflow:'export function a():uint16{return char("😀").code16;}',
-  fixedByte:'export function a():uint8{return char("\\u0080").code8;}',
-  fixedShort:'export function a():uint16{const c=char("😀"); return c.code16;}',
-  badLabel:'export function a(c:char):int32{switch(c){case ",":return 1;default:return 0;}}',
-  duplicate:'export function a(c:char):int32{switch(c){case char(","):return 1;case char("\\u002c"):return 2;default:return 0;}}',
-  charParameter:'function f(c:char):char{return c;} export function a():char{return f("x");}',
-  invalidBytes:'export function a():uint8{return char("").code8;}',
-  invalidShorts:'export function a():uint16{return char("ab").code16;}',
-  invalidRange:'export function a():char{return char("\\uD800");}',
-  wrongKind:'export function a(c:char):boolean{return c<char("a").code;}',
-  wrongLabel:'export function a(n:uint32):int32{switch(n){case char("a"):return 0;default:return 1;}}',
-  oldLoop:'export function a(text:string):uint32{let n:uint32=0;for(const c of text)n+=c;return n;}',
+    retiredPositionProperty: "class Position {} export function a(p: Position): uint32 | null {return p.code;}",
+    inferred: 'export function a(): char {const c:char=",";return c;}',
+    comparison: 'export function a(c:char):boolean{return c===",";}',
+    backwards: 'export function a(c:char):boolean{return ","===c;}',
+    mixed: "export function a(c:char):boolean{return c===44;}",
+    math: "export function a(c:char):uint32{return c+1;}",
+    coerced: "export function a(c:char):uint32{return c;}",
+    cast: "export function a(c:char):uint32{return uint32(c);}",
+    empty: 'export function a():char{return char("");}',
+    two: 'export function a():char{return char("ab");}',
+    combined: 'export function a():char{return char("e\\u0301");}',
+    nonliteral: "export function a(s:string):char{return char(s);}",
+    byteOverflow: 'export function a():uint8{return char("é").code8;}',
+    shortOverflow: 'export function a():uint16{return char("😀").code16;}',
+    fixedByte: 'export function a():uint8{return char("\\u0080").code8;}',
+    fixedShort: 'export function a():uint16{const c=char("😀"); return c.code16;}',
+    badLabel: 'export function a(c:char):int32{switch(c){case ",":return 1;default:return 0;}}',
+    duplicate:
+        'export function a(c:char):int32{switch(c){case char(","):return 1;case char("\\u002c"):return 2;default:return 0;}}',
+    charParameter: 'function f(c:char):char{return c;} export function a():char{return f("x");}',
+    invalidBytes: 'export function a():uint8{return char("").code8;}',
+    invalidShorts: 'export function a():uint16{return char("ab").code16;}',
+    invalidRange: 'export function a():char{return char("\\uD800");}',
+    wrongKind: 'export function a(c:char):boolean{return c<char("a").code;}',
+    wrongLabel: 'export function a(n:uint32):int32{switch(n){case char("a"):return 0;default:return 1;}}',
+    oldLoop: "export function a(text:string):uint32{let n:uint32=0;for(const c of text)n+=c;return n;}",
 });
 
 test("class thread claims use the imported declaration and check every legal application", () => {
-    const imports = 'import { Send as S, Sync as R } from "lang:capabilities"; import { Unsafe as Trust } from "lang:unsafe"; ';
-    const claim = (source, expected) => check(begin(imports + source + ' export function run(): void {}'), expected);
-    claim('class Job implements S, R { count:int32; constructor(){ this.count = 7; } }');
-    claim('class Local {} interface Unsafe<T> {} class Job implements Unsafe<Local> {}');
+    const imports =
+        'import { Send as S, Sync as R } from "lang:capabilities"; import { Unsafe as Trust } from "lang:unsafe"; ';
+    const claim = (source, expected) => check(begin(imports + source + " export function run(): void {}"), expected);
+    claim("class Job implements S, R { count:int32; constructor(){ this.count = 7; } }");
+    claim("class Local {} interface Unsafe<T> {} class Job implements Unsafe<Local> {}");
     for (const capability of ["S", "R"]) {
-        const fields = '{ value:T; constructor(value:owned<T>) { this.value = move(value); } }';
+        const fields = "{ value:T; constructor(value:owned<T>) { this.value = move(value); } }";
         claim(`class Box<T extends ${capability}> implements ${capability} ${fields}`);
         claim(`class Box<T> implements ${capability} ${fields}`, "CAP03");
         claim(`class Box<T> implements Trust<${capability}> ${fields}
             function need<T extends ${capability}>(x:T):void {}
             function local(x:Box<() => void>):void { need<Box<() => void>>(x); }`);
-        const view = '{ n:borrow<int32,x>; constructor(x:int32) { this.n=x; } }';
+        const view = "{ n:borrow<int32,x>; constructor(x:int32) { this.n=x; } }";
         claim(`class View implements ${capability} ${view}`, "CAP03");
         claim(`class View implements Trust<${capability}> ${view}`);
         claim(`class Job implements ${capability}, Trust<${capability}> {}`, "BIND01");
@@ -252,10 +338,20 @@ function checkTied(source, expected) {
     const project = begin(source, ["lang:all"]);
     api.nativeEnding(project, ".rs");
     api.mapModule(project, "app", "./x.rs", "native", "m");
-    describe(api, project, { instance: "native", module: "m", native: "x.rs", content: "1", items: [
-        { id: "tied", name: "tied", text: "export declare function tied(): void;",
-            facts: { requires: "nothing", thread: "program", fails: false } }
-    ] });
+    describe(api, project, {
+        instance: "native",
+        module: "m",
+        native: "x.rs",
+        content: "1",
+        items: [
+            {
+                id: "tied",
+                name: "tied",
+                text: "export declare function tied(): void;",
+                facts: { requires: "nothing", thread: "program", fails: false },
+            },
+        ],
+    });
     check(project, expected);
 }
 
@@ -272,23 +368,26 @@ test("a closure contributes the ends of owned captures at construction", () => {
 });
 
 test("trusted claims are independent and stop exactly the promised method proof", () => {
-    const checkClass = (source, expected) => checkTied(`import { tied } from "./x.rs"; ${source} export function run():void {}`, expected);
-    const read = '{ report(): void { tied(); } }';
-    const send = 'function need<T extends Send>(x:T):void {}';
-    const share = 'function need<T extends Sync>(x:T):void {}';
+    const checkClass = (source, expected) =>
+        checkTied(`import { tied } from "./x.rs"; ${source} export function run():void {}`, expected);
+    const read = "{ report(): void { tied(); } }";
+    const send = "function need<T extends Send>(x:T):void {}";
+    const share = "function need<T extends Sync>(x:T):void {}";
     for (const c of ["Send", "Sync"]) {
         checkClass(`class Job implements ${c} ${read}`, "SEND01");
         checkClass(`class Job<T> implements ${c} ${read}`, "SEND01");
         const trusted = `class Job implements Unsafe<${c}> ${read}`;
-        const use = 'function use(x:Job):void { need<Job>(x); }';
+        const use = "function use(x:Job):void { need<Job>(x); }";
         checkClass(trusted + (c === "Send" ? send : share) + use);
         checkClass(trusted + (c === "Send" ? share : send) + use, "SEND01");
         const generic = `class Item<T> implements Unsafe<${c}> ${read}`;
-        checkClass(generic + (c === "Send" ? send : share)
-            + 'function use<T>(x:Item<T>):void { need<Item<T>>(x); }');
+        checkClass(generic + (c === "Send" ? send : share) + "function use<T>(x:Item<T>):void { need<Item<T>>(x); }");
     }
-    checkClass(`class Job implements Unsafe<Send> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
-        ${share} function use(x:Job):void { need<Job>(x); }`, "SEND01");
+    checkClass(
+        `class Job implements Unsafe<Send> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
+        ${share} function use(x:Job):void { need<Job>(x); }`,
+        "SEND01",
+    );
 });
 
 test("the task type is exported and other names use ordinary lookup", () => {
@@ -329,7 +428,10 @@ test("each conditional promise requires all of its own arguments, including nest
         probe(`class Bad<T> implements Unsafe<Send, ${bad}> {} export function main():void {}`, "CAP01");
     }
     for (const bound of ["comptime<uint32>", "typefn<1>"]) {
-        probe(`class Bad<T extends ${bound}> implements Unsafe<Send, Send<T>> {} export function main():void {}`, "CAP01");
+        probe(
+            `class Bad<T extends ${bound}> implements Unsafe<Send, Send<T>> {} export function main():void {}`,
+            "CAP01",
+        );
     }
     probe("class Bad<T> implements Send<T> {} export function main():void {}", "SIG04");
 });
@@ -364,8 +466,11 @@ test("thread-bound claims conflict in either order and stop field derivation", (
     for (const clause of ["Send, ThreadBound", "ThreadBound, Unsafe<Sync>"]) {
         contract(`class A implements ${clause} {} export function run():void{}`, "CAP03");
     }
-    contract(`class A implements ThreadBound {} class Box implements Send {
-        a:A; constructor(){this.a=new A();} } export function run():void{}`, "CAP03");
+    contract(
+        `class A implements ThreadBound {} class Box implements Send {
+        a:A; constructor(){this.a=new A();} } export function run():void{}`,
+        "CAP03",
+    );
 });
 
 test("consuming calls take a receiver once and permit owning captures", () => {
@@ -403,14 +508,20 @@ test("native evidence uses the directive, marker, member and parameter identitie
     contract(select.replace("read( uint32 )", "read(int32)"), "ATTR02");
     contract(select.replace('"read( uint32 )"', "read"), "ATTR02");
     contract(select.replace("bytes: rules", "wrong: rules"), "ATTR02");
-    contract(select.replace("escapes:", "escapes: \"no\", escapes:"), "ATTR03");
-    contract(select.replace("category:", "sendable: \"yes\", category:"), "ATTR03");
-    contract('attr(native({requires:{text:"provided"}})); export function f():void {} export function run():void {f();}', "UNSAFE01");
+    contract(select.replace("escapes:", 'escapes: "no", escapes:'), "ATTR03");
+    contract(select.replace("category:", 'sendable: "yes", category:'), "ATTR03");
+    contract(
+        'attr(native({requires:{text:"provided"}})); export function f():void {} export function run():void {f();}',
+        "UNSAFE01",
+    );
     contract('attr(native({thread:"any"})); declare function f():void; export function run():void {f();}', "UNSAFE01");
     contract('attr(native({thread:"any",requires:"nothing"})); export function f():void {}', "EXTERNAL02");
     contract('attr(native({requires:"nothing"})); declare function f():void;', "EXTERNAL01");
     contract('attr(native({thread:"any",fails:1})); declare function f():void;', "ATTR03");
-    contract('attr(native({thread:"any",requires:"nothing"})); export declare function f(a: uint32[]):void;', "EXTERNAL02");
+    contract(
+        'attr(native({thread:"any",requires:"nothing"})); export declare function f(a: uint32[]):void;',
+        "EXTERNAL02",
+    );
 });
 
 test("a binding keeps the reader identity and checks the provider before use", () => {
@@ -422,47 +533,74 @@ test("a binding keeps the reader identity and checks the provider before use", (
         const project = begin(source, ["lang:all"]);
         api.nativeEnding(project, ".rs");
         api.mapModule(project, "app", "./x.rs", "native", "m");
-        describe(api, project, { instance:"native", module:"m", native:"x.rs", content:"1", items:[
-            {id:"native.size", name:"size", text:`export declare function size(): ${returns};`,
-                facts:{ requires:"nothing", thread:"any", ...facts }},
-        ] });
+        describe(api, project, {
+            instance: "native",
+            module: "m",
+            native: "x.rs",
+            content: "1",
+            items: [
+                {
+                    id: "native.size",
+                    name: "size",
+                    text: `export declare function size(): ${returns};`,
+                    facts: { requires: "nothing", thread: "any", ...facts },
+                },
+            ],
+        });
         return project;
     }
     check(input(count));
-    const unknown = {thread: undefined, requires: undefined};
+    const unknown = { thread: undefined, requires: undefined };
     check(input(count, unknown), "EXTERNAL02");
     check(input(count.replace("binds:", "fails:false, binds:"), unknown), "EXTERNAL02");
-    check(input(count.replace("binds:", "fails:false, binds:"), {thread:undefined}));
+    check(input(count.replace("binds:", "fails:false, binds:"), { thread: undefined }));
     const direct = `import { size as provider } from "./x.rs";
         export function read():uint32 { return provider(); }`;
     check(input(direct, unknown), "LINK10");
-    check(input(direct, {thread:undefined}), "LINK10");
-    check(input(direct, {requires:undefined}), "LINK10");
-    check(input(count, {thread:"program", requires:undefined}), "EXTERNAL02");
-    check(input(count, {thread:undefined, requires:{text:"Hold the lock"}}), "EXTERNAL02");
-    check(input(count.replace("binds:", "reenters:false, binds:"), {...unknown, reenters:true}), "EXTERNAL02");
+    check(input(direct, { thread: undefined }), "LINK10");
+    check(input(direct, { requires: undefined }), "LINK10");
+    check(input(count, { thread: "program", requires: undefined }), "EXTERNAL02");
+    check(input(count, { thread: undefined, requires: { text: "Hold the lock" } }), "EXTERNAL02");
+    check(input(count.replace("binds:", "reenters:false, binds:"), { ...unknown, reenters: true }), "EXTERNAL02");
     const executor = count.replace("binds:", 'executor:"caller",binds:');
-    check(input(executor, {executor:"caller"}));
+    check(input(executor, { executor: "caller" }));
     check(input(executor), "EXTERNAL02");
-    check(input(count, {executor:"caller"}), "EXTERNAL02");
+    check(input(count, { executor: "caller" }), "EXTERNAL02");
     check(input(count, {}, "int32"), "EXTERNAL02");
-    check(input(count, {thread:"program"}), "EXTERNAL02");
-    check(input(count.replace("binds:", 'fails:false, binds:'), {fails:true}), "EXTERNAL02");
+    check(input(count, { thread: "program" }), "EXTERNAL02");
+    check(input(count.replace("binds:", "fails:false, binds:"), { fails: true }), "EXTERNAL02");
     check(input(count.replace("binds:", 'runtime:"failure.host", binds:')), "EXTERNAL02");
     check(input(count.replace("binds:provider", 'binds:"provider"')), "ATTR03");
-    contract('function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;', "EXTERNAL02");
+    contract(
+        'function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;',
+        "EXTERNAL02",
+    );
 });
 
 test("raw reader evidence is distinct from absence, unknown facts and an exact condition", () => {
     function example(reader, authored, call = "") {
-        const binding = authored === null ? "" : `attr(native({binds:provider, thread:"any"${authored}}));
+        const binding =
+            authored === null
+                ? ""
+                : `attr(native({binds:provider, thread:"any"${authored}}));
             export declare function count():uint32;`;
         const project = begin(`import { size as provider } from "./x.rs"; ${binding} ${call}`, ["lang:all"]);
         api.nativeEnding(project, ".rs");
         api.mapModule(project, "app", "./x.rs", "native", "m");
-        describe(api, project, {instance:"native", module:"m", native:"x.rs", content:"1", items:[
-            {id:"size", name:"size", text:"export declare function size():uint32;", facts:{thread:"any",requires:reader}},
-        ]});
+        describe(api, project, {
+            instance: "native",
+            module: "m",
+            native: "x.rs",
+            content: "1",
+            items: [
+                {
+                    id: "size",
+                    name: "size",
+                    text: "export declare function size():uint32;",
+                    facts: { thread: "any", requires: reader },
+                },
+            ],
+        });
         return project;
     }
     const text = ',requires:{text:"Hold the lock"}';
@@ -478,45 +616,76 @@ test("raw reader evidence is distinct from absence, unknown facts and an exact c
     }
     check(example(undefined, nothing), "EXTERNAL02");
     check(example(undefined, "", use), "UNSAFE01");
-    check(example({text:"Hold the lock"}, text));
-    check(example({text:"Hold the lock"}, text.replace("lock", "key")), "EXTERNAL02");
-    check(example({text:"Hold the lock"}, ""), "EXTERNAL02");
-    assert.equal(api.checkSource(example({text:"  "}, text)).issue?.code, "IN10");
+    check(example({ text: "Hold the lock" }, text));
+    check(example({ text: "Hold the lock" }, text.replace("lock", "key")), "EXTERNAL02");
+    check(example({ text: "Hold the lock" }, ""), "EXTERNAL02");
+    assert.equal(api.checkSource(example({ text: "  " }, text)).issue?.code, "IN10");
 });
 
 test("only the matching input can discharge reader evidence, even in an unused binding", () => {
     function example(input, reader) {
-        const project = begin(`import { consume as provider } from "./x.rs";
+        const project = begin(
+            `import { consume as provider } from "./x.rs";
             attr(native({binds:provider,thread:"any",requires:"nothing"}),{${input}:native({requires:{text:"in range"}})});
-            export declare function put(a:int32,b:int32):void;`, ["lang:all"]);
+            export declare function put(a:int32,b:int32):void;`,
+            ["lang:all"],
+        );
         api.nativeEnding(project, ".rs");
         api.mapModule(project, "app", "./x.rs", "native", "m");
-        describe(api, project, {instance:"native", module:"m", native:"x.rs", content:"1", items:[
-            {id:"consume", name:"consume", text:"export declare function consume(a:int32,b:int32):void;",
-             facts:{thread:"any", requires:"nothing", inputs:[{}, {requires:reader}]}},
-        ]});
+        describe(api, project, {
+            instance: "native",
+            module: "m",
+            native: "x.rs",
+            content: "1",
+            items: [
+                {
+                    id: "consume",
+                    name: "consume",
+                    text: "export declare function consume(a:int32,b:int32):void;",
+                    facts: { thread: "any", requires: "nothing", inputs: [{}, { requires: reader }] },
+                },
+            ],
+        });
         return project;
     }
     check(example("b", "required"));
     check(example("a", "required"), "EXTERNAL02");
-    check(example("b", {text:"in range"}));
-    check(example("b", {text:"aligned"}), "EXTERNAL02");
+    check(example("b", { text: "in range" }));
+    check(example("b", { text: "aligned" }), "EXTERNAL02");
     check(example("b", "minimum"), "EXTERNAL02");
 });
 
 test("a free declaration may select a public static native provider", () => {
     function imported(selection, head = "static") {
-        const p = begin(`import { Host as Lib } from "./x.cs";
+        const p = begin(
+            `import { Host as Lib } from "./x.cs";
             attr(native({binds:${selection},thread:"any",requires:"nothing"}));
-            export declare function read():uint32;`, ["lang:all"]);
+            export declare function read():uint32;`,
+            ["lang:all"],
+        );
         api.nativeEnding(p, ".cs");
         api.mapModule(p, "app", "./x.cs", "native", "m");
-        describe(api, p, { instance: "native", module: "m", native: "x.cs", content: "1", items: [{
-            id: "host", name: "Host", text: "export declare class Host implements Copy",
-            facts: {category: "handle"}, members: [
-                {id: "host.size", text: `${head} size(): uint32;`.trim(), facts: {thread:"any",requires:"nothing"}},
+        describe(api, p, {
+            instance: "native",
+            module: "m",
+            native: "x.cs",
+            content: "1",
+            items: [
+                {
+                    id: "host",
+                    name: "Host",
+                    text: "export declare class Host implements Copy",
+                    facts: { category: "handle" },
+                    members: [
+                        {
+                            id: "host.size",
+                            text: `${head} size(): uint32;`.trim(),
+                            facts: { thread: "any", requires: "nothing" },
+                        },
+                    ],
+                },
             ],
-        }] });
+        });
         return p;
     }
     check(imported("Lib.size"));
@@ -528,12 +697,17 @@ test("a free declaration may select a public static native provider", () => {
 test("storage describes hidden class arguments only", () => {
     const source = `attr(native({category:"owner",release:"platform",types:[{takes:"any",storage:"pending"}]}));
         export declare class Box<T> {}`;
-    for (const mode of ["stored", "pending", "absent"]) {contract(source.replace("pending", mode));}
+    for (const mode of ["stored", "pending", "absent"]) {
+        contract(source.replace("pending", mode));
+    }
     contract(source.replace("pending", "unknown"), "ATTR03");
     contract(source.replace("Box<T> {}", "Box<T> { private value:T; }"), "EXTERNAL02");
     contract(source.replace("Box<T>", "Box<N extends comptime<uint32>>"), "EXTERNAL02");
-    contract(`attr(native({thread:"any",requires:"nothing",types:[{storage:"stored"}]}));
-        export declare function run<T>():void;`, "EXTERNAL02");
+    contract(
+        `attr(native({thread:"any",requires:"nothing",types:[{storage:"stored"}]}));
+        export declare function run<T>():void;`,
+        "EXTERNAL02",
+    );
 });
 
 test("a reader cannot assign conflicting storage to one type position", () => {
@@ -579,22 +753,31 @@ test("a failed thread proof points to the type of the matching overload", () => 
     const process = "function slot<T extends Send & Sync>(at:Process, make:owned<()=>T>):void {}";
     const thread = "function slot<T>(at:Thread, make:owned<()=>T>):void {}";
     const source = "class Process {} class Thread {} class Local implements ThreadBound {} class Free {} ";
-    for (const definitions of [[thread,process],[process,thread]]) {
+    for (const definitions of [
+        [thread, process],
+        [process, thread],
+    ]) {
         const prefix = source + definitions.join("\n") + " export function use():void {";
         const probe = body => begin(prefix + body + "}", ["lang:all"]);
         for (const [call, at] of [
             ["slot<Local>(new Process(),()=>new Local());", "Local"],
-            ["slot(new Process(),()=>new Local());", "()=>new Local()"]
+            ["slot(new Process(),()=>new Local());", "()=>new Local()"],
         ]) {
             const result = api.checkSource(probe(call));
             assert.equal(result.program, null);
-            assert.deepEqual(result.diagnostics.map(row => row.code), ["SEND01"]);
-            const {site, related} = result.diagnostics[0];
+            assert.deepEqual(
+                result.diagnostics.map(row => row.code),
+                ["SEND01"],
+            );
+            const { site, related } = result.diagnostics[0];
             assert.equal((prefix + call).slice(site.start, site.end), at);
             assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Send & Sync");
         }
         check(probe("slot<Local>(new Thread(),()=>new Local());"));
         check(probe("slot<Free>(new Process(),()=>new Free());"));
     }
-    check(begin("function take<T extends Plain>():void {} export function run():void {take<string>();}", ["lang:all"]), "BOUND01");
+    check(
+        begin("function take<T extends Plain>():void {} export function run():void {take<string>();}", ["lang:all"]),
+        "BOUND01",
+    );
 });

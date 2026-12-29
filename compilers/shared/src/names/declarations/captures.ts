@@ -33,19 +33,33 @@ export class Captures {
 
     at(arrow: NodeId, position: uint32): CaptureUse {
         const index = this.slots.lookup(arrow.position, 0);
-        if (index === null) {invalidRange("Missing capture");}
+        if (index === null) {
+            invalidRange("Missing capture");
+        }
         return rowAt(rowAt(this.rows, index), position);
     }
 
-    record(this: mut<Captures>, syntax: Syntax, arrows: NodeList, occurrence: NodeId,
-        root: NodeId, reports: mut<Reports>): boolean {
+    record(
+        this: mut<Captures>,
+        syntax: Syntax,
+        arrows: NodeList,
+        occurrence: NodeId,
+        root: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
         for (let depth = arrows.count(); depth > 0; depth -= 1) {
             const arrow = arrows.at(depth - 1);
-            if (root.position >= arrow.position && root.position < syntax.subtreeEnd(arrow)) {break;}
-            if (!reports.admitWork(chargeBinding, 1, syntax.span(occurrence))) {return false;}
+            if (root.position >= arrow.position && root.position < syntax.subtreeEnd(arrow)) {
+                break;
+            }
+            if (!reports.admitWork(chargeBinding, 1, syntax.span(occurrence))) {
+                return false;
+            }
             const next = rowCount(this.rows);
             const slot = this.slots.insert(arrow.position, 0, next);
-            if (slot === null) {appendRow(this.rows, createList<CaptureUse>());}
+            if (slot === null) {
+                appendRow(this.rows, createList<CaptureUse>());
+            }
             appendRow(editRow(this.rows, slot ?? next), new CaptureUse(occurrence, root));
         }
         return true;

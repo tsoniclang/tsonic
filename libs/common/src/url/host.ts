@@ -22,25 +22,39 @@ class Checks {
         while (left ? i !== 0 : i + 1 < label.len()) {
             i = left ? i - 1 : i + 1;
             const kind = lookup(this.joining, label[i], 0);
-            if (kind === char("T").code) {continue;}
+            if (kind === char("T").code) {
+                continue;
+            }
             return kind === char("D").code || kind === (left ? char("L").code : char("R").code);
         }
         return false;
     }
 
     valid(text: string): boolean {
-        if (text.isEmpty()) {return true;}
-        if (lookup(this.mark, text.textStart().code() ?? 0, 0) !== 0 || text.startsWith("xn--")) {return false;}
+        if (text.isEmpty()) {
+            return true;
+        }
+        if (lookup(this.mark, text.textStart().code() ?? 0, 0) !== 0 || text.startsWith("xn--")) {
+            return false;
+        }
         let label: uint32[] = [];
         for (const c of text) {
-            if (c.code === char(".").code || !this.normalization.valid(c.code)) {return false;}
+            if (c.code === char(".").code || !this.normalization.valid(c.code)) {
+                return false;
+            }
             label.push(c.code);
         }
         for (let i: uint32 = 0; i < label.len(); i += 1) {
             const c = label[i];
-            if (c !== 0x200c && c !== 0x200d) {continue;}
-            if (i !== 0 && this.normalization.order(label[i - 1]) === 9) {continue;}
-            if (c === 0x200d || !this.side(label, i, true) || !this.side(label, i, false)) {return false;}
+            if (c !== 0x200c && c !== 0x200d) {
+                continue;
+            }
+            if (i !== 0 && this.normalization.order(label[i - 1]) === 9) {
+                continue;
+            }
+            if (c === 0x200d || !this.side(label, i, true) || !this.side(label, i, false)) {
+                return false;
+            }
         }
         return true;
     }
@@ -49,27 +63,43 @@ class Checks {
     bidirectional(label: string): boolean {
         for (const c of label) {
             const kind = lookup(this.bidi, c.code, 0);
-            if (kind >= 1 && kind <= 3) {return true;}
+            if (kind >= 1 && kind <= 3) {
+                return true;
+            }
         }
         return false;
     }
 
     direction(label: string): boolean {
-        if (label.isEmpty()) {return true;}
+        if (label.isEmpty()) {
+            return true;
+        }
         const first = lookup(this.bidi, label.textStart().code() ?? 0, 0);
-        if (first > 2) {return false;}
+        if (first > 2) {
+            return false;
+        }
         const rtl = first !== 0;
         let european = false;
         let arabic = false;
         let last = first;
         for (const c of label) {
             const kind = lookup(this.bidi, c.code, 0);
-            if (kind > 10 || (rtl ? kind === 0 : kind >= 1 && kind <= 3)) {return false;}
-            if (kind === 3) {arabic = true;}
-            if (kind === 4) {european = true;}
-            if (kind !== 10) {last = kind;}
+            if (kind > 10 || (rtl ? kind === 0 : kind >= 1 && kind <= 3)) {
+                return false;
+            }
+            if (kind === 3) {
+                arabic = true;
+            }
+            if (kind === 4) {
+                european = true;
+            }
+            if (kind !== 10) {
+                last = kind;
+            }
         }
-        if (european && arabic) {return false;}
+        if (european && arabic) {
+            return false;
+        }
         return rtl ? last >= 1 && last <= 4 : last === 0 || last === 4;
     }
 }
@@ -77,7 +107,9 @@ class Checks {
 function convert(domain: string, ascii: boolean): string | null {
     const checks = new Checks();
     const mapped = checks.normalization.domain(domain);
-    if (mapped === null) {return null;}
+    if (mapped === null) {
+        return null;
+    }
     let labels: string[] = [];
     let bidi = false;
     for (const source of mapped.split(".")) {
@@ -85,22 +117,36 @@ function convert(domain: string, ascii: boolean): string | null {
         if (source.startsWith("xn--")) {
             const start = source.textStart().after("xn--") ?? source.end();
             const decoded = decode(source.slice(start, source.end()));
-            if (decoded === null) {return null;}
+            if (decoded === null) {
+                return null;
+            }
             const normalized = checks.normalization.domain(decoded);
-            if (normalized === null || normalized !== decoded) {return null;}
+            if (normalized === null || normalized !== decoded) {
+                return null;
+            }
             label = decoded;
         }
-        if (!checks.valid(label)) {return null;}
-        if (checks.bidirectional(label)) {bidi = true;}
+        if (!checks.valid(label)) {
+            return null;
+        }
+        if (checks.bidirectional(label)) {
+            bidi = true;
+        }
         labels.push(label);
     }
     let output: string[] = [];
     for (const label of labels) {
-        if (bidi && !checks.direction(label)) {return null;}
+        if (bidi && !checks.direction(label)) {
+            return null;
+        }
         output.push(ascii ? encode(label) : label);
     }
     return output.join(".");
 }
 
-export function nativeDomainToAscii(domain: string): string | null { return convert(domain, true); }
-export function nativeDomainToUnicode(domain: string): string | null { return convert(domain, false); }
+export function nativeDomainToAscii(domain: string): string | null {
+    return convert(domain, true);
+}
+export function nativeDomainToUnicode(domain: string): string | null {
+    return convert(domain, false);
+}

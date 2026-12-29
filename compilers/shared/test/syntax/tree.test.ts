@@ -3,10 +3,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
 
-function checkNode(tree: ReturnType<typeof syntaxFor>, node: ReturnType<typeof tree.child>, kind: string, position: number, span: [number, number]): void {
-    if (kind === "Block") {assert.ok(tree.isBlock(node));}
-    else if (kind === "VoidType") {assert.equal(tree.leaf(node), kind);}
-    else {assert.equal(tree.role(node), kind);}
+function checkNode(
+    tree: ReturnType<typeof syntaxFor>,
+    node: ReturnType<typeof tree.child>,
+    kind: string,
+    position: number,
+    span: [number, number],
+): void {
+    if (kind === "Block") {
+        assert.ok(tree.isBlock(node));
+    } else if (kind === "VoidType") {
+        assert.equal(tree.leaf(node), kind);
+    } else {
+        assert.equal(tree.role(node), kind);
+    }
     assert.equal(node.position, position);
     assert.equal(tree.childCount(node), 0);
     assert.deepEqual([tree.span(node).start(), tree.span(node).end()], span);
@@ -17,7 +27,9 @@ test("parses two functions with spans and roles", () => {
     const unit = unitOf(source);
     const reports = reportsFor(unit);
     const parsedFile = parseModule(unit, reports);
-    if (parsedFile === null) {assert.fail("module did not parse");}
+    if (parsedFile === null) {
+        assert.fail("module did not parse");
+    }
     const tree = syntaxFor(parsedFile);
     assert.equal(tree.file(0).parsed.complete(), true);
     assert.equal(reports.errorCount(), 0);
@@ -53,10 +65,14 @@ test("parses two functions with spans and roles", () => {
     assert.equal(tree.isExported(helper), false);
     assert.equal(tree.isExported(main), true);
     const helperId = tree.file(0).findName("helper");
-    if (helperId === null) {assert.fail("helper lookup");}
+    if (helperId === null) {
+        assert.fail("helper lookup");
+    }
     assert.equal(helperId.position, 0);
     const mainId = tree.file(0).findName("main");
-    if (mainId === null) {assert.fail("main lookup");}
+    if (mainId === null) {
+        assert.fail("main lookup");
+    }
     assert.notEqual(mainId.position, helperId.position);
     assert.equal(mainId.position, tree.nameId(mainName).position);
     assert.equal(tree.file(0).findName("missing"), null);
@@ -76,7 +92,9 @@ test("grows lookup tables for many functions", () => {
     const unit = unitOf(source);
     const reports = reportsFor(unit);
     const parsedFile = parseModule(unit, reports);
-    if (parsedFile === null) {assert.fail("large module did not parse");}
+    if (parsedFile === null) {
+        assert.fail("large module did not parse");
+    }
     const tree = syntaxFor(parsedFile);
     assert.equal(tree.file(0).parsed.complete(), true);
     assert.equal(reports.errorCount(), 0);
@@ -84,12 +102,19 @@ test("grows lookup tables for many functions", () => {
     const root = tree.file(0).root();
     assert.equal(tree.childCount(root), 4097);
     assert.equal(tree.isExported(tree.child(root, 4096)), true);
-    const targets: Array<[typeof root, string]> = [[tree.child(root, 0), "f0"], [tree.child(root, 2048), "f2048"], [tree.child(root, 4095), "f4095"], [tree.child(root, 4096), "main"]];
+    const targets: Array<[typeof root, string]> = [
+        [tree.child(root, 0), "f0"],
+        [tree.child(root, 2048), "f2048"],
+        [tree.child(root, 4095), "f4095"],
+        [tree.child(root, 4096), "main"],
+    ];
     for (const [node, name] of targets) {
         const binding = tree.child(node, 0);
         assert.equal(tree.spelling(binding), name);
         const id = tree.file(0).findName(name);
-        if (id === null) {assert.fail(name);}
+        if (id === null) {
+            assert.fail(name);
+        }
         assert.equal(id.position, tree.nameId(binding).position);
     }
 });
@@ -101,7 +126,9 @@ test("a named loop jump ends at its label or written semicolon", () => {
             const unit = unitOf(source);
             const reports = reportsFor(unit);
             const file = parseModule(unit, reports);
-            if (file === null) {assert.fail("module did not parse");}
+            if (file === null) {
+                assert.fail("module did not parse");
+            }
             assert.equal(reports.errorCount(), 0);
             const tree = syntaxFor(file);
             const start = source.indexOf(jump);
@@ -111,8 +138,12 @@ test("a named loop jump ends at its label or written semicolon", () => {
                 const node = pending.pop();
                 assert.ok(node);
                 const span = tree.span(node);
-                if (span.start() === start) {spans.push(source.slice(start, span.end()));}
-                for (let i = 0; i < tree.childCount(node); i++) {pending.push(tree.child(node, i));}
+                if (span.start() === start) {
+                    spans.push(source.slice(start, span.end()));
+                }
+                for (let i = 0; i < tree.childCount(node); i++) {
+                    pending.push(tree.child(node, i));
+                }
             }
             assert.deepEqual(spans, [suffix.startsWith(";") ? jump + ";" : jump]);
         }

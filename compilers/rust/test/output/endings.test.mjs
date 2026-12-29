@@ -28,11 +28,14 @@ export function run(count: int32, fail: boolean): int32 {
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => /tsonic_program\/m\d+\.rs$/.test(file.path));
     assert.match(module.text, /tsonic_runtime::Release::release\(/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     assert_eq!(library::run(50000, false).unwrap(), 7);
     assert_eq!(library::run(50000, true).unwrap_err().message().as_str(), "failed");
-}`);
+}`,
+    );
 });
 
 const pending = `
@@ -58,7 +61,11 @@ test("one release per owner on the common suffix of a fallible exit", context =>
         const ends = code.match(/TryRelease::try_release\(/g)?.length ?? 0;
         context.diagnostic(`${count} owners, ${ends} releases, ${code.split("\n").length} lines`);
         assert.equal(ends, count);
-        if (count === 40) {runClient(project, pending + `
+        if (count === 40) {
+            runClient(
+                project,
+                pending +
+                    `
 fn main() {
     tsonic_runtime::start::enter(|| {
         let ends = Rc::new(RefCell::new(Vec::new()));
@@ -67,7 +74,9 @@ fn main() {
         assert_eq!(*ends.borrow(), (0..40).rev().collect::<Vec<_>>());
         Ok(())
     }).unwrap();
-}`);}
+}`,
+            );
+        }
     }
 });
 
@@ -82,7 +91,10 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean)
     return "ok";
 }`);
     assert.equal(diagnostic, null);
-    runClient(project, pending + `
+    runClient(
+        project,
+        pending +
+            `
 fn main() {
     tsonic_runtime::start::enter(|| {
         let first = fault::bounds("first").message();
@@ -99,7 +111,8 @@ fn main() {
         }
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("union arms and outer records release recursive storage through plain fields", () => {
@@ -126,11 +139,14 @@ export function run(count: int32): int32 {
     return 8;
 }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     assert_eq!(library::run(0), 8);
     assert_eq!(library::run(50000), 8);
-}`);
+}`,
+    );
 });
 
 test("a conditionally moved plain owner needs only Rust's native drop flag", () => {
@@ -166,10 +182,13 @@ class Link {
 export function main(): void {
     const root = new Link(0, [new Link(1, []), new Link(2, [new Link(3, []), new Link(4, [])])]);
 }`;
-    const result = runProgram({
-        "console.ts": "export declare function print(text: string): void;",
-        "main.ts": code,
-    }, []);
+    const result = runProgram(
+        {
+            "console.ts": "export declare function print(text: string): void;",
+            "main.ts": code,
+        },
+        [],
+    );
     assert.deepEqual(result, { code: 0, output: "0\n2\n4\n3\n1\n", errors: "" });
 });
 
@@ -203,7 +222,10 @@ export function run(): void {
     list.clear();
 }`);
         assert.equal(diagnostic, null);
-        const text = project.files.filter(x => x.path.includes("tsonic_program/")).map(x => x.text).join("\n");
+        const text = project.files
+            .filter(x => x.path.includes("tsonic_program/"))
+            .map(x => x.text)
+            .join("\n");
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
         assert.equal(method[0].includes("Result<"), failing, method[0]);

@@ -1,1 +1,3 @@
-export function framed(text: string): string { return text; }
+export function framed(text: string): string {
+    return text;
+}

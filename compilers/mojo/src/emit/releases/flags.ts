@@ -45,19 +45,24 @@ export class Flags {
             const flag = this.code.flag(id);
             const value = frame.link.tree.expressions.add(new TruthLiteral(flag.start));
             const name = this.value(id);
-            if (!is<Reference>(frame.link.tree.expressions.at(name))) {frame.statement(new Assign(name, value));}
-            else {
+            if (!is<Reference>(frame.link.tree.expressions.at(name))) {
+                frame.statement(new Assign(name, value));
+            } else {
                 const type = frame.link.plain(intrinsicBool);
                 frame.statement(new Variable(this.bindings.at(id.position), type, value));
             }
         }
     }
 
-    value(flag: FlagId): ExpressionId { return this.names.at(flag.position); }
+    value(flag: FlagId): ExpressionId {
+        return this.names.at(flag.position);
+    }
 
     apply(frame: mut<Frame>, at: StartId | ActionId): void {
         const changes = this.projection.changes(at);
-        for (let i: uint32 = 0; i < changes.count(); i += 1) {this.set(frame, this.code.change(changes.at(i)));}
+        for (let i: uint32 = 0; i < changes.count(); i += 1) {
+            this.set(frame, this.code.change(changes.at(i)));
+        }
     }
 
     private set(frame: mut<Frame>, change: FlagChange): void {

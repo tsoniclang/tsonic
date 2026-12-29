@@ -13,8 +13,9 @@ function project(source, replace) {
     const packages = join(cwd, "node_modules/@tsonic");
     mkdirSync(packages, { recursive: true });
     const wrapper = join(packages, "javascript");
-    if (!replace) {symlinkSync(root, wrapper, "dir");}
-    else {
+    if (!replace) {
+        symlinkSync(root, wrapper, "dir");
+    } else {
         const metadata = manifest();
         replace(metadata);
         mkdirSync(wrapper);
@@ -41,8 +42,12 @@ test("an unused failure provider contributes no factory to the output", () => {
 
 test("the wrapper needs the installed version and the checked factory", () => {
     for (const replace of [
-        metadata => { metadata.dependencies["@tsonic/common"] = "0.0.0"; },
-        metadata => { metadata.tsonic.runtime.failure.factory = "missing"; },
+        metadata => {
+            metadata.dependencies["@tsonic/common"] = "0.0.0";
+        },
+        metadata => {
+            metadata.tsonic.runtime.failure.factory = "missing";
+        },
     ]) {
         const cwd = project(pure, replace);
         assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
@@ -74,11 +79,17 @@ export function main(): void {
     }
     throw new Error("missing failure");
 }`);
-    writeFileSync(join(cwd, "src/native.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/native.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({ fails: true, thread: "program", reenters: false, requires: "nothing" }));
-export declare function fail(): void;`);
-    writeFileSync(join(cwd, "src/native.mjs"), `import { readFileSync } from "node:fs";
-export function fail() { readFileSync(new URL("missing", import.meta.url)); }`);
+export declare function fail(): void;`,
+    );
+    writeFileSync(
+        join(cwd, "src/native.mjs"),
+        `import { readFileSync } from "node:fs";
+export function fail() { readFileSync(new URL("missing", import.meta.url)); }`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
@@ -105,10 +116,13 @@ export function main(): void {
 test("a reached foreign symbol has no JavaScript ABI", () => {
     const cwd = project(`import { value } from "./native";
 export function main(): void { unsafe(() => value()); }`);
-    writeFileSync(join(cwd, "src/native.ts"), `import { attr, native } from "lang:attributes";
+    writeFileSync(
+        join(cwd, "src/native.ts"),
+        `import { attr, native } from "lang:attributes";
 attr(native({ foreign: { archive: "math", symbol: "value" }, fails: false, thread: "any",
     reenters: false, requires: { text: "Run with the process ready." } }));
-export declare function value(): void;`);
+export declare function value(): void;`,
+    );
     const settings = { main: "src/main.ts", targets: ["js"], archives: { math: { linux: "lib/libmath.a" } } };
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);
@@ -121,8 +135,17 @@ test("native conversion captures code before text, uses the selected tags and pr
     const native = new Error();
     let code = "ENOENT";
     Object.defineProperties(native, {
-        code: { get() { return code; } },
-        message: { get() { code = "OTHER"; return "missing\ud800"; } },
+        code: {
+            get() {
+                return code;
+            },
+        },
+        message: {
+            get() {
+                code = "OTHER";
+                return "missing\ud800";
+            },
+        },
     });
     const failure = errorFrom(native, "main.ts:2:5");
     assert.equal(failure.message, "missing\ufffd");
@@ -139,19 +162,39 @@ test("native conversion captures code before text, uses the selected tags and pr
     assert.equal(first.kind.tag, 42);
     first.kind.tag = 3;
     assert.deepEqual(failureDetail(failure), { kind: { tag: 42, value: {} }, nativeCode: "ENOENT" });
-    const denied = new Proxy({}, { get() { throw new Error("unavailable"); } });
+    const denied = new Proxy(
+        {},
+        {
+            get() {
+                throw new Error("unavailable");
+            },
+        },
+    );
     assert.equal(failureDetail(errorFrom(denied)), null);
 });
 
-const { suspension } = await import(new URL("../../../cli/command/test/suspension.mjs", import.meta.resolve("@tsonic/host/build")));
+const { suspension } = await import(
+    new URL("../../../cli/command/test/suspension.mjs", import.meta.resolve("@tsonic/host/build"))
+);
 for (const { name, source, code, trace } of suspension) {
     test(name, () => {
         const cwd = project(source);
-        symlinkSync(realpathSync(join(root, "node_modules/@tsonic/node-js")), join(cwd, "node_modules/@tsonic/node-js"), "dir");
+        symlinkSync(
+            realpathSync(join(root, "node_modules/@tsonic/node-js")),
+            join(cwd, "node_modules/@tsonic/node-js"),
+            "dir",
+        );
         const dependencies = manifest().dependencies;
-        writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies: {
-            "@tsonic/common": dependencies["@tsonic/common"], "@tsonic/node-js": dependencies["@tsonic/node-js"]
-        } }));
+        writeFileSync(
+            join(cwd, "package.json"),
+            JSON.stringify({
+                type: "module",
+                dependencies: {
+                    "@tsonic/common": dependencies["@tsonic/common"],
+                    "@tsonic/node-js": dependencies["@tsonic/node-js"],
+                },
+            }),
+        );
         run(cwd, [command, "build"]);
         run(cwd, ["out/js/start.mjs"], { status: code });
         assert.equal(readFileSync(join(cwd, "trace"), "utf8"), trace);
@@ -161,7 +204,10 @@ for (const { name, source, code, trace } of suspension) {
 const operations = [
     ["thread.spawn", "const thread = spawn<int32>(() => 42); move(thread).join();"],
     ["task.spawn", "const answer = pooled<int32>(() => 42);"],
-    ["thread.join", "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) move(thread).join();"],
+    [
+        "thread.join",
+        "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) move(thread).join();",
+    ],
 ];
 const threads = 'import { Thread, spawn, pooled } from "common:threads";\n';
 
@@ -175,18 +221,22 @@ for (const [runtime, body] of operations) {
 }
 
 test("unreached thread operations do not demand a JavaScript provider", () => {
-    const cwd = project(threads + `
+    const cwd = project(
+        threads +
+            `
         function unused(): Task<int32> {
             const thread = spawn<int32>(() => 42);
             const result = move(thread).join();
             return pooled<int32>(() => result);
         }
-        export function main(): void {}`);
+        export function main(): void {}`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
 
-const bounded = 'import { scope, condition, Condition } from "common:threads";\nimport { Mutex } from "lang:threads";\n';
+const bounded =
+    'import { scope, condition, Condition } from "common:threads";\nimport { Mutex } from "lang:threads";\n';
 const existing = "let items: Condition<int32>[] = []; const c = items.pop(); if (c === null) return; ";
 
 for (const [name, body] of [
@@ -205,7 +255,9 @@ for (const [name, body] of [
 }
 
 test("unreached scope, wait and signal operations need no JavaScript provider", () => {
-    const cwd = project(bounded + `
+    const cwd = project(
+        bounded +
+            `
 function unused(): void {
     scope(group => { group.spawn(() => {}); });
     const mutex = new Mutex<int32>(0);
@@ -215,7 +267,8 @@ function unused(): void {
     changed.signalAll();
     changed.wait(guard);
 }
-export function main(): void {}`);
+export function main(): void {}`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
@@ -251,14 +304,20 @@ attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false 
     { word: native({ escapes: "no" }), value: native({ escapes: "no" }) });
 declare function writeVolatile(word: Word, value: uint32): void;
 `;
-for (const [name, use] of [["readVolatile", "const v = readVolatile(word);"], ["writeVolatile", "writeVolatile(word, 1);"]]) {
+for (const [name, use] of [
+    ["readVolatile", "const v = readVolatile(word);"],
+    ["writeVolatile", "writeVolatile(word, 1);"],
+]) {
     test("a demand for unbound " + name + " names the missing JavaScript provider", () => {
-        const cwd = project(unbound + `export function main(): void {
+        const cwd = project(
+            unbound +
+                `export function main(): void {
     let words: Word[] = [];
     const word = words.pop();
     if (word === null) return;
     ${use}
-}`);
+}`,
+        );
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
         assert.match(stderr, /^src\/main\.ts:13:\d+ JS_PROVIDER /);
         assert.ok(stderr.includes(name + " has no JavaScript provider"), stderr);
@@ -266,8 +325,11 @@ for (const [name, use] of [["readVolatile", "const v = readVolatile(word);"], ["
 }
 
 test("unselected volatile operations need no provider", () => {
-    const cwd = project(unbound + `function unused(word: Word): void { writeVolatile(word, readVolatile(word)); }
-export function main(): void {}`);
+    const cwd = project(
+        unbound +
+            `function unused(word: Word): void { writeVolatile(word, readVolatile(word)); }
+export function main(): void {}`,
+    );
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });

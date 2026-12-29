@@ -3,7 +3,8 @@
 // the last error is thrown.
 export function unwind(step, value) {
     const work = [];
-    let failed = false, last;
+    let failed = false,
+        last;
     for (;;) {
         try {
             step(value, work);
@@ -11,14 +12,22 @@ export function unwind(step, value) {
             failed = true;
             last = error;
         }
-        if (work.length === 0) {break;}
+        if (work.length === 0) {
+            break;
+        }
         value = work.pop();
         step = work.pop();
     }
-    if (failed) {throw last;}
+    if (failed) {
+        throw last;
+    }
 }
 
-function stepClosure(value, work) { value.step(work); }
+function stepClosure(value, work) {
+    value.step(work);
+}
 
 // The function `release` of a closure of such a type.
-export function unwindClosure() { unwind(stepClosure, this); }
+export function unwindClosure() {
+    unwind(stepClosure, this);
+}

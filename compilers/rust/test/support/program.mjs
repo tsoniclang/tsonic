@@ -32,7 +32,12 @@ const { limits } = await shared("read.mjs");
 
 export function runProgram(files, inputs) {
     const modules = Object.entries(files).map(([path, text]) => ({
-        instance: "app", module: path.slice(0, -3), path, logical: path, text, bytes: Buffer.from(text),
+        instance: "app",
+        module: path.slice(0, -3),
+        path,
+        logical: path,
+        text,
+        bytes: Buffer.from(text),
     }));
     const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{}] };
     modules.find(row => row.path === "console.ts").named = [{ id: "print", name: "print", facts }];
@@ -47,8 +52,10 @@ export function runProgram(files, inputs) {
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const folder = application(project);
-    appendFileSync(join(folder, "out/rust/main.rs"),
-        '\nfn print_line(text: &tsonic_runtime::Text) { println!("{}", text.as_str()); }\n');
+    appendFileSync(
+        join(folder, "out/rust/main.rs"),
+        '\nfn print_line(text: &tsonic_runtime::Text) { println!("{}", text.as_str()); }\n',
+    );
     const executable = build(folder, process.env.TSONIC_RUST_CASE_RELEASE === "1");
     const child = execute(folder, executable, inputs);
     return { code: child.status, output: child.stdout, errors: child.stderr };

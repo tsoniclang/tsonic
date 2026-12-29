@@ -14,8 +14,12 @@ import type { Input, PassingMode, TypeId } from "../../types/rows/type-rows.js";
 class Duty implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Duty): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Duty): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { Duty };
@@ -206,13 +210,21 @@ export interface ComparisonAnswers {
 }
 
 export function verifyComparisons(points: Points, answers: ComparisonAnswers): void {
-    if (!answers.complete()) {throw new Error("Incomplete comparison evidence");}
+    if (!answers.complete()) {
+        throw new Error("Incomplete comparison evidence");
+    }
     for (let i: uint32 = 0; i < answers.count(); i += 1) {
-        if (!answers.settledAt(i)) {throw new Error("Unsettled comparison");}
+        if (!answers.settledAt(i)) {
+            throw new Error("Unsettled comparison");
+        }
         const point = answers.pointAt(i);
-        if (point >= points.count()) {throw new Error("Comparison without a structural point");}
+        if (point >= points.count()) {
+            throw new Error("Comparison without a structural point");
+        }
         const count = points.incoming(point);
-        if (count === 0) {throw new Error("Comparison without an entry or predecessor");}
+        if (count === 0) {
+            throw new Error("Comparison without an entry or predecessor");
+        }
         for (let j: uint32 = 0; j < count; j += 1) {
             const edge = points.predecessor(point, j);
             if (points.to(edge) !== point || !answers.accounts(i, edge)) {

@@ -30,7 +30,10 @@ const endings = [
 const hostRoots = ["test/program/ownership/ticket.tsonic.ts", "test/program/ownership/ending.tsonic.ts"];
 
 test("Ticket exposes its failure channel without inventing a catch for its finalizer", async () => {
-    const api = await compileClient("test/programs/ticket/readers.tsonic.ts", { hostRoots, contracts: targetInputs(".").contracts });
+    const api = await compileClient("test/programs/ticket/readers.tsonic.ts", {
+        hostRoots,
+        contracts: targetInputs(".").contracts,
+    });
     assert.equal(api.effects(api.ticketProgram(), 2), true);
     assert.equal(api.effects(api.failingTicketProgram(), 3), true);
 });
@@ -71,7 +74,9 @@ function client(at, project, held) {
     const runtime = join(at, "tsonic_runtime");
     mkdirSync(runtime);
     for (const file of readdirSync("runtime", { recursive: true })) {
-        if (file.endsWith(".mojo")) {copyFileSync(join("runtime", file), join(runtime, basename(file)));}
+        if (file.endsWith(".mojo")) {
+            copyFileSync(join("runtime", file), join(runtime, basename(file)));
+        }
     }
     writeFileSync(join(runtime, "__init__.mojo"), "");
     copyFileSync(join(import.meta.dirname, "steps.mojo"), join(at, "steps.mojo"));

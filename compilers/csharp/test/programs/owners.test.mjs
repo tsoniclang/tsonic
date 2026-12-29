@@ -13,7 +13,11 @@ function run(source) {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj"], {
+        cwd,
+        timeout: 30000,
+        maxBuffer: 16 * 1024 * 1024,
+    });
     return cwd;
 }
 
@@ -414,9 +418,9 @@ export function main(): void {
 });
 
 test("separately backed records copy independently through a union", () => {
-    const names = Array.from({length:257},(_,i) => "field" + i);
+    const names = Array.from({ length: 257 }, (_, i) => "field" + i);
     const fields = names.map(key => key + ": int32").join("; ");
-    const values = names.map((key,i) => key + ": " + i).join(", ");
+    const values = names.map((key, i) => key + ": " + i).join(", ");
     run(`type Large = { ${fields} };
 function take(input: owned<Large | null>): int32 {
     if (input === null) return -1;
@@ -511,7 +515,8 @@ export async function main(): Task<void> {
 }`);
 });
 
-test("replace evaluates the incoming value before moving out the old place", () => run(`
+test("replace evaluates the incoming value before moving out the old place", () =>
+    run(`
 export function main(): void {
     let x: int32 = 3;
     const before = replace(x, x + 4);
@@ -521,7 +526,8 @@ export function main(): void {
     if (text !== "x!" || old !== "x") throw new Error("text");
 }`));
 
-test("Unknown keeps absence distinct and answers only exact questions", () => run(`
+test("Unknown keeps absence distinct and answers only exact questions", () =>
+    run(`
 export function main(): void {
     const text = Unknown.from("a");
     const decoded = text.asString();

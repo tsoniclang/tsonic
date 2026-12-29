@@ -13,23 +13,46 @@ import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
 import { whole } from "../slots/operand.js";
 import { Reference } from "../../tree/expression.js";
-import { type Statement, Storage, ReleaseValue, Guard, Park, IfEnded, RequestItem, Background as Detach, Try, Wait } from "../../tree/statement.js";
+import {
+    type Statement,
+    Storage,
+    ReleaseValue,
+    Guard,
+    Park,
+    IfEnded,
+    RequestItem,
+    Background as Detach,
+    Try,
+    Wait,
+} from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { edge } from "../releases/handler.js";
 
-export function suspend(frame: Frame, id: OperationId, operation: Await | Background | Start | Yield, routine: mut<Routine>): boolean {
+export function suspend(
+    frame: Frame,
+    id: OperationId,
+    operation: Await | Background | Start | Yield,
+    routine: mut<Routine>,
+): boolean {
     if (is<Background>(operation)) {
         routine.add(new Detach(operation.value.position));
         return true;
     }
     const closed = routine.child();
     if (is<Start>(operation) || is<Yield>(operation)) {
-        if (is<Start>(operation)) {routine.add(new Park(null, false, closed));}
-        else {
+        if (is<Start>(operation)) {
+            routine.add(new Park(null, false, closed));
+        } else {
             let item = whole(frame.plan.shapes, operation.value);
-            if (item === null) {return false;}
-            if (is<Reference>(item) && routine.slots[item.slot].type.storage()) {item.take = true;}
-            if (routine.catches !== 0) {routine.caughtYield = true;}
+            if (item === null) {
+                return false;
+            }
+            if (is<Reference>(item) && routine.slots[item.slot].type.storage()) {
+                item.take = true;
+            }
+            if (routine.catches !== 0) {
+                routine.caughtYield = true;
+            }
             routine.add(new Park(move(item), routine.relays.has(id.position), closed));
         }
         routine.enter(closed);
@@ -38,10 +61,19 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
         return true;
     }
     const input = operation.task;
-    if (!is<Id<Slot>>(input) || routine.outcome === null) {return false;}
+    if (!is<Id<Slot>>(input) || routine.outcome === null) {
+        return false;
+    }
     const target = operation.result;
-    routine.add(new Wait(id.position, input.position, target === null ? null : target.position,
-        target !== null && routine.slots[target.position].type.storage(), closed));
+    routine.add(
+        new Wait(
+            id.position,
+            input.position,
+            target === null ? null : target.position,
+            target !== null && routine.slots[target.position].type.storage(),
+            closed,
+        ),
+    );
     routine.enter(closed);
     edge(frame, id, wayClosed, routine);
     routine.leave();
@@ -50,9 +82,17 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
 
 export function request(frame: Frame, id: OperationId, op: Advance, routine: mut<Routine>, guarded: boolean): void {
     const item = op.item;
-    if (!is<Produce>(item)) {throw new Error("Only a producer makes a request");}
+    if (!is<Produce>(item)) {
+        throw new Error("Only a producer makes a request");
+    }
     const cursor = op.source.position;
-    let ask = new RequestItem(cursor, item.value.position, routine.slots[cursor].type.item, item.waits, routine.relays.has(id.position));
+    let ask = new RequestItem(
+        cursor,
+        item.value.position,
+        routine.slots[cursor].type.item,
+        item.waits,
+        routine.relays.has(id.position),
+    );
     let maker = routine.makers.get(id.position);
     if (maker !== null) {
         maker.request = routine.nodes.count;
@@ -65,27 +105,37 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
         routine.enter(closed);
         edge(frame, id, wayClosed, routine);
         routine.leave();
-    } else {routine.add(ask);}
+    } else {
+        routine.add(ask);
+    }
     routine.conditional(new IfEnded(item.value.position, guarded ? id.position : null, item.waits));
 }
 
 // Every path in one activation must name the same location, including a
 // path bypassing the suspension. A captured slot already has its context.
 function retain(row: mut<Routine>, slot: uint32): void {
-    if (!row.slots[slot].captured && !row.omitted.has(slot)) {row.nativeSlots.add(slot);}
+    if (!row.slots[slot].captured && !row.omitted.has(slot)) {
+        row.nativeSlots.add(slot);
+    }
 }
 
 function backing(code: Verified, place: PlaceId, row: mut<Routine>): void {
     const root = code.body.place(place).root;
-    if (is<Id<Slot>>(root)) {retain(row, root.position);}
+    if (is<Id<Slot>>(root)) {
+        retain(row, root.position);
+    }
 }
 
 function stable(code: Verified, live: LivePlace, sources: LoanSources, row: mut<Routine>): void {
     const root = code.body.place(live.place).root;
     if (is<Id<Slot>>(root)) {
-        if (live.stableAddress || row.slots[root.position].mode !== "") {retain(row, root.position);}
+        if (live.stableAddress || row.slots[root.position].mode !== "") {
+            retain(row, root.position);
+        }
         const origins = sources.of(root);
-        for (let i: uint32 = 0; i < origins.count(); i += 1) {retain(row, origins.at(i).position);}
+        for (let i: uint32 = 0; i < origins.count(); i += 1) {
+            retain(row, origins.at(i).position);
+        }
     }
     for (let i: uint32 = 0; i < live.supports.count; i += 1) {
         let next = code.at(live.supports, i);
@@ -94,7 +144,9 @@ function stable(code: Verified, live: LivePlace, sources: LoanSources, row: mut<
             backing(code, support.at, row);
             backing(code, support.backing, row);
             const parent = support.parent;
-            if (parent === null || !support.needsParent) {break;}
+            if (parent === null || !support.needsParent) {
+                break;
+            }
             next = parent;
         }
     }
@@ -104,17 +156,27 @@ function stable(code: Verified, live: LivePlace, sources: LoanSources, row: mut<
 // ref on, even before a suspension, can expose its backing to the ABI.
 function exposedRefs(code: Verified, row: Routine): Set<uint32> {
     let exposed = new Set<uint32>();
-    if (row.atBinding.count === 0) {return move(exposed);}
+    if (row.atBinding.count === 0) {
+        return move(exposed);
+    }
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
         const use = code.use(new Id<Use>(i));
         const slot = base(code.body, use.subject);
-        if (slot === null || !row.atBinding.has(slot.position)) {continue;}
+        if (slot === null || !row.atBinding.has(slot.position)) {
+            continue;
+        }
         const site = use.site;
         if (is<Id<OperationRow>>(site)) {
             const op = code.body.row(site).operation;
-            if (is<Borrow>(op) && op.result.same(slot) && use.action.same(usePut)) {continue;}
-            if (is<Copy>(op) && use.action.same(useRead)) {continue;}
-            if (is<Write>(op) && use.action.same(usePut)) {continue;}
+            if (is<Borrow>(op) && op.result.same(slot) && use.action.same(usePut)) {
+                continue;
+            }
+            if (is<Copy>(op) && use.action.same(useRead)) {
+                continue;
+            }
+            if (is<Write>(op) && use.action.same(usePut)) {
+                continue;
+            }
         }
         exposed.add(slot.position);
     }
@@ -129,15 +191,23 @@ function addresses(code: Verified, row: mut<Routine>): void {
         const uses = code.uses(id);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
-            if (!use.action.same(useLend)) {continue;}
+            if (!use.action.same(useLend)) {
+                continue;
+            }
             const recipient = use.recipient;
             if (is<Id<Slot>>(recipient) && row.slots[recipient.position].type.scalar) {
                 const slot = recipient.position;
-                if (row.slots[slot].mode === "") {continue;}
-                if (row.atBinding.has(slot) && !row.nativeSlots.has(slot) && !exposed.has(slot)) {continue;}
+                if (row.slots[slot].mode === "") {
+                    continue;
+                }
+                if (row.atBinding.has(slot) && !row.nativeSlots.has(slot) && !exposed.has(slot)) {
+                    continue;
+                }
             }
             const root = base(code.body, use.subject);
-            if (root !== null) {retain(row, root.position);}
+            if (root !== null) {
+                retain(row, root.position);
+            }
         }
     }
 }
@@ -146,35 +216,66 @@ export function frameSlots(shapes: Shapes, code: Verified, row: mut<Routine>): v
     const sources = new LoanSources(shapes.program, shapes.selected.contents, code);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (!is<Yield | Await>(op) && !(is<Advance>(op) && is<Produce>(op.item) && op.item.waits)) {continue;}
+        if (!is<Yield | Await>(op) && !(is<Advance>(op) && is<Produce>(op.item) && op.item.waits)) {
+            continue;
+        }
         const live = code.live(id);
-        for (let i: uint32 = 0; i < live.count; i += 1) {stable(code, code.livePlace(code.at(live, i)), sources, row);}
+        for (let i: uint32 = 0; i < live.count; i += 1) {
+            stable(code, code.livePlace(code.at(live, i)), sources, row);
+        }
     }
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         const slot = row.slots[i];
-        if (slot.captured || row.omitted.has(i)) {continue;}
+        if (slot.captured || row.omitted.has(i)) {
+            continue;
+        }
         const type = slot.type;
         const source = code.body.slot(new Id<Slot>(i));
-        if (type.address || type.borrowed || type.view || (slot.mode !== "" && !row.atBinding.has(i)) ||
-            (!type.scalar && type.runner === "" && type.keyword !== "global::Tsonic.Runtime.ErrorValue" &&
-                (!source.content.owned() || type.storage() || shapes.selected.hasDuty(source.type)))) {row.nativeSlots.add(i);}
+        if (
+            type.address ||
+            type.borrowed ||
+            type.view ||
+            (slot.mode !== "" && !row.atBinding.has(i)) ||
+            (!type.scalar &&
+                type.runner === "" &&
+                type.keyword !== "global::Tsonic.Runtime.ErrorValue" &&
+                (!source.content.owned() || type.storage() || shapes.selected.hasDuty(source.type)))
+        ) {
+            row.nativeSlots.add(i);
+        }
     }
     addresses(code, row);
 }
 
 export function directIterator(row: Routine): boolean {
-    if (!row.iterator || row.captures.count !== 0 || row.cells.count !== 0 || row.fallible) {return false;}
-    for (const id of row.inputs) {if (row.slots[id].mode !== "") {return false;}}
+    if (!row.iterator || row.captures.count !== 0 || row.cells.count !== 0 || row.fallible) {
+        return false;
+    }
+    for (const id of row.inputs) {
+        if (row.slots[id].mode !== "") {
+            return false;
+        }
+    }
     for (const slot of row.slots) {
-        if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) {return false;}
+        if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) {
+            return false;
+        }
     }
     let offered = false;
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         const item: borrow<Statement> = row.nodes[i];
-        if (is<Try | Guard | Storage | ReleaseValue | Wait | RequestItem>(item)) {return false;}
-        if (!is<Park>(item)) {continue;}
-        if (row.blocks[item.closed].work) {return false;}
-        if (item.item !== null) {offered = true;}
+        if (is<Try | Guard | Storage | ReleaseValue | Wait | RequestItem>(item)) {
+            return false;
+        }
+        if (!is<Park>(item)) {
+            continue;
+        }
+        if (row.blocks[item.closed].work) {
+            return false;
+        }
+        if (item.item !== null) {
+            offered = true;
+        }
     }
     return offered && !row.hasBlock();
 }
@@ -182,20 +283,41 @@ export function directIterator(row: Routine): boolean {
 // A native async move has no item occupancy beyond the plain CLR value.
 // Unopened disposal will not enter the iterator, even for a finally.
 export function nativeMoves(row: mut<Routine>): void {
-    if (row.hasBlock() || row.captures.count !== 0 || row.caughtYield) {return;}
-    for (const id of row.inputs) {if (!row.slots[id].type.scalar) {return;}}
+    if (row.hasBlock() || row.captures.count !== 0 || row.caughtYield) {
+        return;
+    }
+    for (const id of row.inputs) {
+        if (!row.slots[id].type.scalar) {
+            return;
+        }
+    }
     let waits = false;
     let offers = false;
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         const item: borrow<Statement> = row.nodes[i];
-        if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) {waits = true;}
-        if (is<Try>(item) && item.handler === null && row.blocks[item.other].replacesFailure &&
-            row.blocks[item.body].yieldsItem) {return;}
-        if (!is<Park>(item)) {continue;}
-        if (item.item !== null) {offers = true;}
-        else if (row.blocks[item.closed].work) {return;}
+        if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) {
+            waits = true;
+        }
+        if (
+            is<Try>(item) &&
+            item.handler === null &&
+            row.blocks[item.other].replacesFailure &&
+            row.blocks[item.body].yieldsItem
+        ) {
+            return;
+        }
+        if (!is<Park>(item)) {
+            continue;
+        }
+        if (item.item !== null) {
+            offers = true;
+        } else if (row.blocks[item.closed].work) {
+            return;
+        }
     }
-    if (!offers) {return;}
+    if (!offers) {
+        return;
+    }
     row.iterator = true;
     row.asyncIterator = waits;
 }

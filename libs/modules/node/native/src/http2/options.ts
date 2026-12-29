@@ -51,12 +51,12 @@ export class ClientSessionRequestOptions {
 }
 
 export type SettingsSnapshot = {
-    headerTableSize: uint32 | null,
-    enablePush: boolean | null,
-    maxConcurrentStreams: uint32 | null,
-    initialWindowSize: uint32 | null,
-    maxFrameSize: uint32 | null,
-    maxHeaderListSize: uint32 | null
+    headerTableSize: uint32 | null;
+    enablePush: boolean | null;
+    maxConcurrentStreams: uint32 | null;
+    initialWindowSize: uint32 | null;
+    maxFrameSize: uint32 | null;
+    maxHeaderListSize: uint32 | null;
 };
 
 export function settingsOf(input: SettingsSnapshot): Settings {
@@ -71,14 +71,16 @@ export function settingsOf(input: SettingsSnapshot): Settings {
 }
 
 export function snapshot(settings: Settings | null): SettingsSnapshot | null {
-    if (settings === null) {return null;}
+    if (settings === null) {
+        return null;
+    }
     return {
         headerTableSize: settings.headerTableSize,
         enablePush: settings.enablePush,
         maxConcurrentStreams: settings.maxConcurrentStreams,
         initialWindowSize: settings.initialWindowSize,
         maxFrameSize: settings.maxFrameSize,
-        maxHeaderListSize: settings.maxHeaderListSize
+        maxHeaderListSize: settings.maxHeaderListSize,
     };
 }
 

@@ -74,7 +74,9 @@ export class KernelBody {
 
 export function calleeBody(bodies: BodyList, call: Call): uint32 | null {
     const target = bodyOfTarget(call.target);
-    if (target === null) {return null;}
+    if (target === null) {
+        return null;
+    }
     return is<Id<InstanceKey>>(target) ? bodies.instance(target) : bodies.closure(target);
 }
 
@@ -99,7 +101,9 @@ export class Functions {
         const prior = this.pairs.insert(slot.position, fixed, next);
         const link = rowCount(kernels.bindings) + 1;
         const found = this.links.insert(prior === null ? next : prior, rest, link);
-        if (found !== null) {return found;}
+        if (found !== null) {
+            return found;
+        }
         appendRow(kernels.bindings, new KernelBinding(slot, fixed, rest));
         return link;
     }
@@ -107,37 +111,57 @@ export class Functions {
     private intern(this: mut<Functions>, kernels: mut<Kernels>, fn: FixedFunction): uint32 {
         const next = rowCount(kernels.functions);
         const prior = this.functions.insert(fn.body, fn.bindings, next);
-        if (prior !== null) {return prior;}
+        if (prior !== null) {
+            return prior;
+        }
         appendRow(kernels.functions, fn);
         return next;
     }
 
     // Resolve functions recursively in the environment where the arrow was built. Other captures stay as values.
-    resolve(this: mut<Functions>, here: KernelBody, work: mut<KernelWork>, value: Taken, site: Origin,
-        depth: uint32): uint32 | null {
+    resolve(
+        this: mut<Functions>,
+        here: KernelBody,
+        work: mut<KernelWork>,
+        value: Taken,
+        site: Origin,
+        depth: uint32,
+    ): uint32 | null {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
         const source = functionSource(here.source.program.rows, rows, here.fillers, value);
-        if (is<Id<InstanceKey>>(source)) {return this.intern(work.kernels, new FixedFunction(source.position, 0, source.position, null));}
+        if (is<Id<InstanceKey>>(source)) {
+            return this.intern(work.kernels, new FixedFunction(source.position, 0, source.position, null));
+        }
         if (is<Id<Slot>>(source)) {
             const fixed = work.kernels.fixed(here.environment, source);
-            if (fixed !== null) {return fixed;}
+            if (fixed !== null) {
+                return fixed;
+            }
         }
         if (!is<Id<OperationRow>>(source)) {
             dynamicFunction(here.source.bindings, site, work.reports);
             return null;
         }
         const span = here.source.bindings.syntax().span(site.node);
-        if (!work.reports.checkDepth(chargeSpecialization, depth, span)) {return null;}
+        if (!work.reports.checkDepth(chargeSpecialization, depth, span)) {
+            return null;
+        }
         const build = buildAt(rows, source);
         const body = here.source.bodies.closure(build.body);
         const closed = here.source.bodies.code(here.source.program, body);
-        if (!work.reports.admitWork(chargePublication, 1 + build.captures.count, span)) {return null;}
+        if (!work.reports.admitWork(chargePublication, 1 + build.captures.count, span)) {
+            return null;
+        }
         let captures: uint32 = 0;
         for (let i = build.captures.count; i > 0; i -= 1) {
             const capture = rows.captures.at(rows.pool.at(build.captures, i - 1));
-            if (!here.source.program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) {continue;}
+            if (!here.source.program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) {
+                continue;
+            }
             const fixed = this.resolve(here, work, capture.value, capture.use, depth + 1);
-            if (fixed === null) {return null;}
+            if (fixed === null) {
+                return null;
+            }
             const slot = closed.body.rows.pool.at<Slot>(closed.body.captures, i - 1);
             captures = this.bind(work.kernels, slot, fixed, captures);
         }
@@ -146,24 +170,38 @@ export class Functions {
 }
 
 // Flatten in build order, including repeated captures. They can have distinct values despite having the same function.
-export function collectCaptures(context: KernelSource, work: mut<KernelWork>, fixed: uint32, launch: mut<KernelLaunch>,
-    depth: uint32): boolean {
+export function collectCaptures(
+    context: KernelSource,
+    work: mut<KernelWork>,
+    fixed: uint32,
+    launch: mut<KernelLaunch>,
+    depth: uint32,
+): boolean {
     const fn: FixedFunction = rowAt(work.kernels.functions, fixed);
     const id = fn.build;
-    if (id === null) {return true;}
+    if (id === null) {
+        return true;
+    }
     const rows: borrow<BodyRows> = context.bodies.code(context.program, fn.owner).body.rows;
     const build = buildAt(rows, id);
     const span = context.bindings.syntax().span(rows.operations.at(id).origin.node);
-    if (!work.reports.checkDepth(chargeSpecialization, depth, span)) {return false;}
-    if (!work.reports.admitWork(chargePublication, 1 + build.captures.count, span)) {return false;}
+    if (!work.reports.checkDepth(chargeSpecialization, depth, span)) {
+        return false;
+    }
+    if (!work.reports.admitWork(chargePublication, 1 + build.captures.count, span)) {
+        return false;
+    }
     const code = context.bodies.code(context.program, fn.body);
     for (let i: uint32 = 0; i < build.captures.count; i += 1) {
         const capture = rows.captures.at(rows.pool.at(build.captures, i));
         const type = rows.slots.at(capture.value).type;
         const slot = code.body.rows.pool.at<Slot>(code.body.captures, i);
         const inner = work.kernels.fixed(fn.bindings, slot);
-        if (inner === null) {appendRow(launch.captures, new KernelCapture(fixed, i, capture.value, type, capture.use));}
-        else if (!collectCaptures(context, work, inner, launch, depth + 1)) {return false;}
+        if (inner === null) {
+            appendRow(launch.captures, new KernelCapture(fixed, i, capture.value, type, capture.use));
+        } else if (!collectCaptures(context, work, inner, launch, depth + 1)) {
+            return false;
+        }
     }
     return true;
 }
@@ -186,13 +224,19 @@ class HostUses {
     private use(this: mut<HostUses>, owner: uint32, consumer: uint32, value: Taken): void {
         if (is<Id<Slot>>(value)) {
             const rows: borrow<BodyRows> = this.context.bodies.code(this.context.program, owner).body.rows;
-            if (this.context.program.types.kind(rows.slots.at(value).type).same(kindCallable)) {this.edges.connect(consumer, this.space.at(owner, value));}
+            if (this.context.program.types.kind(rows.slots.at(value).type).same(kindCallable)) {
+                this.edges.connect(consumer, this.space.at(owner, value));
+            }
             return;
         }
         const constant = this.context.program.rows.constants.at(value);
-        if (!is<CallableConstant>(constant)) {return;}
+        if (!is<CallableConstant>(constant)) {
+            return;
+        }
         const target = constant.target;
-        if (is<Id<InstanceKey>>(target)) {this.edges.connect(consumer, this.space.count + target.position);}
+        if (is<Id<InstanceKey>>(target)) {
+            this.edges.connect(consumer, this.space.count + target.position);
+        }
     }
 
     private call(this: mut<HostUses>, owner: uint32, rows: BodyRows, call: Call): void {
@@ -200,11 +244,20 @@ class HostUses {
         const body = calleeBody(this.context.bodies, call);
         const external = externalOfTarget(call.target);
         const target = call.target;
-        if (body !== null) {this.edges.connect(caller, this.space.count + body);}
-        if (is<ValueTarget>(target)) {this.use(owner, caller, target.callee);}
+        if (body !== null) {
+            this.edges.connect(caller, this.space.count + body);
+        }
+        if (is<ValueTarget>(target)) {
+            this.use(owner, caller, target.callee);
+        }
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-            if (external !== null && this.context.native.lookup(external.position, i) !== null) {continue;}
-            const consumer = body !== null && this.kernels.kernelInput(body, i) ? this.space.listed(this.context.program, this.context.bodies, body, false, i) : caller;
+            if (external !== null && this.context.native.lookup(external.position, i) !== null) {
+                continue;
+            }
+            const consumer =
+                body !== null && this.kernels.kernelInput(body, i)
+                    ? this.space.listed(this.context.program, this.context.bodies, body, false, i)
+                    : caller;
             this.use(owner, consumer, argument(rows, call, i));
         }
     }
@@ -232,12 +285,18 @@ class HostUses {
                 continue;
             }
             const result = filled(rows, op);
-            const consumer = result !== null && this.context.program.types.kind(rows.slots.at(result).type).same(kindCallable)
-                ? this.space.at(owner, result) : caller;
+            const consumer =
+                result !== null && this.context.program.types.kind(rows.slots.at(result).type).same(kindCallable)
+                    ? this.space.at(owner, result)
+                    : caller;
             inputs.read(rows, op);
-            for (let i: uint32 = 0; i < inputs.count(); i += 1) {this.use(owner, consumer, inputs.at(i).slot);}
+            for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+                this.use(owner, consumer, inputs.at(i).slot);
+            }
             operands.read(rows, op);
-            for (let i: uint32 = 0; i < operands.values.count(); i += 1) {this.use(owner, consumer, operands.values.at(i));}
+            for (let i: uint32 = 0; i < operands.values.count(); i += 1) {
+                this.use(owner, consumer, operands.values.at(i));
+            }
             for (let i: uint32 = 0; i < operands.globals.count(); i += 1) {
                 const value = this.context.program.rows.moduleConstants.at(operands.globals.at(i)).value;
                 this.use(owner, consumer, value);
@@ -254,23 +313,35 @@ export function separateHosts(context: KernelSource, kernels: mut<Kernels>): voi
     const offset = hosts.space.count;
     let marks = zeros(offset + bodies.count);
     let candidates = new PairIndex();
-    for (let i: uint32 = 0; i < rowCount(kernels.devices); i += 1) {candidates.insert(rowAt(kernels.devices, i).body, 0, 0);}
-    for (let i: uint32 = 0; i < rowCount(kernels.functions); i += 1) {candidates.insert(rowAt(kernels.functions, i).body, 0, 0);}
+    for (let i: uint32 = 0; i < rowCount(kernels.devices); i += 1) {
+        candidates.insert(rowAt(kernels.devices, i).body, 0, 0);
+    }
+    for (let i: uint32 = 0; i < rowCount(kernels.functions); i += 1) {
+        candidates.insert(rowAt(kernels.functions, i).body, 0, 0);
+    }
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
-        if (candidates.lookup(body, 0) === null) {marks.replace(offset + body, 1);}
+        if (candidates.lookup(body, 0) === null) {
+            marks.replace(offset + body, 1);
+        }
         hosts.body(body, bodies.code(program, body));
     }
-    if (program.main !== null) {marks.replace(offset + program.main.position, 1);}
+    if (program.main !== null) {
+        marks.replace(offset + program.main.position, 1);
+    }
     for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {
         marks.replace(offset + program.rows.entries.at(new Id<Entry>(i)).instance.position, 1);
     }
     for (let i: uint32 = 0; i < program.rows.deliveries.count(); i += 1) {
         const methods = program.rows.deliveries.at(new Id<DeliveryKey>(i)).functions;
-        for (let j: uint32 = 0; j < methods.count; j += 1) {marks.replace(offset + program.rows.pool.at(methods, j).position, 1);}
+        for (let j: uint32 = 0; j < methods.count; j += 1) {
+            marks.replace(offset + program.rows.pool.at(methods, j).position, 1);
+        }
     }
     hosts.edges.spread(marks);
     for (let i: uint32 = 0; i < candidates.count(); i += 1) {
         const body = candidates.leftAt(i);
-        if (marks.at(offset + body) === 0) {kernels.exclusive.insert(body, 0, 0);}
+        if (marks.at(offset + body) === 0) {
+            kernels.exclusive.insert(body, 0, 0);
+        }
     }
 }

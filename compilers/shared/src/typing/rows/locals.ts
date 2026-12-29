@@ -69,7 +69,9 @@ export class Locals {
     }
 
     receiver(this: mut<Locals>, local: Local): void {
-        if (this.inputs !== 0) {throw new Error("Receiver must precede written parameters");}
+        if (this.inputs !== 0) {
+            throw new Error("Receiver must precede written parameters");
+        }
         this.input(local);
         this.receivers = 1;
     }
@@ -81,13 +83,17 @@ export class Locals {
     }
 
     self(): LocalId | null {
-        if (this.receivers !== 0) {return new Id<Local>(0);}
+        if (this.receivers !== 0) {
+            return new Id<Local>(0);
+        }
         const outer = this.declarations.lookup(0, keyReceiver);
         return outer === null ? null : new Id<Local>(outer);
     }
 
     input(this: mut<Locals>, local: Local): LocalId {
-        if (this.rows.count() !== this.inputs) {throw new Error("Parameter after a local");}
+        if (this.rows.count() !== this.inputs) {
+            throw new Error("Parameter after a local");
+        }
         this.inputs += 1;
         return this.rows.add(local);
     }
@@ -103,27 +109,43 @@ export class Locals {
         this.omitted += 1;
     }
 
-    isOmitted(id: LocalId): boolean { return id.position < this.inputs && id.position >= this.inputs - this.omitted; }
+    isOmitted(id: LocalId): boolean {
+        return id.position < this.inputs && id.position >= this.inputs - this.omitted;
+    }
 
-    keep(this: mut<Locals>, id: LocalId): void { this.own.append(id); }
-    kept(): borrow<IdList<Local>> { return this.own; }
+    keep(this: mut<Locals>, id: LocalId): void {
+        this.own.append(id);
+    }
+    kept(): borrow<IdList<Local>> {
+        return this.own;
+    }
 
     // Null stands for the receiver.
     enclose(this: mut<Locals>, value: LocalValue | ParameterValue | null, local: Local, outside: Outside): LocalId {
-        if (this.rows.count() !== this.inputs + rowCount(this.outsides)) {throw new Error("Outer name after a local");}
+        if (this.rows.count() !== this.inputs + rowCount(this.outsides)) {
+            throw new Error("Outer name after a local");
+        }
         const id = this.rows.add(local);
         appendRow(this.outsides, outside);
-        if (value === null) {this.declarations.insert(0, keyReceiver, id.position);}
-        else if (is<LocalValue>(value)) {this.declarations.insert(value.site.position, keyLocal, id.position);}
-        else {this.declarations.insert(value.slot, keyParameter, id.position);}
+        if (value === null) {
+            this.declarations.insert(0, keyReceiver, id.position);
+        } else if (is<LocalValue>(value)) {
+            this.declarations.insert(value.site.position, keyLocal, id.position);
+        } else {
+            this.declarations.insert(value.slot, keyParameter, id.position);
+        }
         return id;
     }
 
     // The input at this position in the source, behind the receiver.
-    written(slot: uint32): LocalId { return new Id<Local>(this.receivers + slot); }
+    written(slot: uint32): LocalId {
+        return new Id<Local>(this.receivers + slot);
+    }
 
     outside(id: LocalId): Outside | null {
-        if (id.position < this.inputs || id.position - this.inputs >= rowCount(this.outsides)) {return null;}
+        if (id.position < this.inputs || id.position - this.inputs >= rowCount(this.outsides)) {
+            return null;
+        }
         return rowAt(this.outsides, id.position - this.inputs);
     }
 
@@ -141,7 +163,9 @@ export class Locals {
     }
 
     // A local that nobody can use by name.
-    hide(this: mut<Locals>, local: Local): LocalId { return this.rows.add(local); }
+    hide(this: mut<Locals>, local: Local): LocalId {
+        return this.rows.add(local);
+    }
 
     refuse(this: mut<Locals>, statement: NodeId): void {
         this.declarations.insert(statement.position, keyRefused, 0);
@@ -149,18 +173,27 @@ export class Locals {
 
     // Whether a statement has declared the name or was refused.
     settled(site: NodeId): boolean {
-        return this.declarations.lookup(site.position, keyLocal) !== null || this.declarations.lookup(site.position, keyRefused) !== null;
+        return (
+            this.declarations.lookup(site.position, keyLocal) !== null ||
+            this.declarations.lookup(site.position, keyRefused) !== null
+        );
     }
 
     refused(value: LocalValue | ParameterValue): boolean {
         return is<LocalValue>(value) && this.declarations.lookup(value.site.position, keyRefused) !== null;
     }
 
-    mark(): uint32 { return this.declarations.count(); }
+    mark(): uint32 {
+        return this.declarations.count();
+    }
 
     discardFrom(this: mut<Locals>, count: uint32, mark: uint32): void {
-        while (this.declarations.count() > mark) {this.declarations.pop();}
-        while (this.rows.count() > count) {this.rows.pop();}
+        while (this.declarations.count() > mark) {
+            this.declarations.pop();
+        }
+        while (this.rows.count() > count) {
+            this.rows.pop();
+        }
     }
 
     resolve(value: LocalValue | ParameterValue): LocalId | null {
@@ -169,15 +202,25 @@ export class Locals {
             return position === null ? null : new Id<Local>(position);
         }
         const outer = this.declarations.lookup(value.slot, keyParameter);
-        if (outer !== null) {return new Id<Local>(outer);}
+        if (outer !== null) {
+            return new Id<Local>(outer);
+        }
         const index = value.slot + this.receivers;
         return index < this.inputs ? new Id<Local>(index) : null;
     }
 
-    parameterCount(): uint32 { return this.inputs; }
+    parameterCount(): uint32 {
+        return this.inputs;
+    }
     // The first input behind the receiver.
-    first(): uint32 { return this.receivers; }
+    first(): uint32 {
+        return this.receivers;
+    }
     // The names after these belong to the body itself.
-    count(): uint32 { return this.rows.count(); }
-    at(id: LocalId): borrow<Local, this> { return this.rows.at(id); }
+    count(): uint32 {
+        return this.rows.count();
+    }
+    at(id: LocalId): borrow<Local, this> {
+        return this.rows.at(id);
+    }
 }

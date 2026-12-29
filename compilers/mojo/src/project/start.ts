@@ -93,7 +93,9 @@ function makeLoop(tree: mut<Tree>, frames: boolean, loop: Id<Binding>): Statemen
 // program(), program(loop), or finish(program(loop), loop, "src/main.ts:1:1")
 function run(tree: mut<Tree>, entrance: Entrance, program: Id<Binding>, loop: Id<Binding> | null): Statement {
     const first = call(tree, program, loop, false);
-    if (!entrance.main.waits || loop === null || !is<Evaluate>(first)) {return first;}
+    if (!entrance.main.waits || loop === null || !is<Evaluate>(first)) {
+        return first;
+    }
     let inputs = new IdList<Expression>();
     inputs.append(first.value);
     inputs.append(tree.expressions.add(new Reference(loop)));
@@ -132,7 +134,9 @@ export function startModule(entrance: Entrance): MojoFile {
         const caught = failed(tree, loop, end, error);
         statements.append(tree.addStatement(new Protect(block, new Handler(error, caught), null)));
     } else {
-        for (let position: uint32 = 0; position < body.count(); position += 1) {statements.append(body.at(position));}
+        for (let position: uint32 = 0; position < body.count(); position += 1) {
+            statements.append(body.at(position));
+        }
     }
     const main = tree.bindings.add(new Binding("main"));
     const parameters = tree.parameters.run(new IdList<Parameter>());

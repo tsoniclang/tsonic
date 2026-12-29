@@ -5,7 +5,16 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { Await, BreakExit, Choose, Leave, Loop, Protect, ReturnExit, Scope } from "../../../src/core/operations/control.js";
+import {
+    Await,
+    BreakExit,
+    Choose,
+    Leave,
+    Loop,
+    Protect,
+    ReturnExit,
+    Scope,
+} from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -15,7 +24,20 @@ import type { InterfaceLayout, Requirement } from "../../../src/core/storage/lay
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
-import { type Action, RunEnd, AfterLoop, type FlagChange, type LivePlace, type SupportId, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
+import {
+    type Action,
+    RunEnd,
+    AfterLoop,
+    type FlagChange,
+    type LivePlace,
+    type SupportId,
+    LoopBody,
+    LoopStep,
+    Next,
+    Possible,
+    type Start,
+    type StartId,
+} from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import { Borrow } from "../../../src/core/operations/transfer.js";
@@ -23,7 +45,13 @@ import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
-import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import {
+    ById,
+    type Choice,
+    select,
+    type Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/selection/selection.js";
 import { storage, type StorageNeeds, type StorageUses } from "../../../src/program/targets/selection/storage.js";
 import { guard, type LoopGuard } from "../../../src/program/reads/guard.js";
 import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
@@ -41,12 +69,16 @@ import { Stays } from "../../../src/program/targets/control/stays.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 
-export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
+export function bodyCount(program: Program): uint32 {
+    return new BodyList(program).count;
+}
 // Null for an arrow.
 export function bodyText(program: Program, body: uint32): string | null {
     return body < program.rows.instances.count() ? textOfInstance(program, new Id<InstanceKey>(body)) : null;
 }
-export function typeCount(program: Program): uint32 { return program.types.count(); }
+export function typeCount(program: Program): uint32 {
+    return program.types.count();
+}
 // Null for a type that no value of a closed program has.
 export function typeText(program: Program, type: uint32): string | null {
     const id = new Id<TypeRow>(type);
@@ -54,67 +86,110 @@ export function typeText(program: Program, type: uint32): string | null {
 }
 
 export function refused(program: Program, body: uint32): Refusal {
-    return unsupported("MOJO", "a weak reference", siteOf(program, program.rows.instances.at(new Id<InstanceKey>(body)).origin));
+    return unsupported(
+        "MOJO",
+        "a weak reference",
+        siteOf(program, program.rows.instances.at(new Id<InstanceKey>(body)).origin),
+    );
 }
 
-export function callers(program: Program): Callers { return new Callers(program, new BodyList(program)); }
-export function nodeCount(program: Program): uint32 { return new Nodes(program, new BodyList(program)).count; }
-export function rowCounts(program: Program): uint32 { return program.rows.constants.count() + program.rows.externals.count(); }
-export function startsTask(callers: Callers): Reached { return callers.startsTask(); }
+export function callers(program: Program): Callers {
+    return new Callers(program, new BodyList(program));
+}
+export function nodeCount(program: Program): uint32 {
+    return new Nodes(program, new BodyList(program)).count;
+}
+export function rowCounts(program: Program): uint32 {
+    return program.rows.constants.count() + program.rows.externals.count();
+}
+export function startsTask(callers: Callers): Reached {
+    return callers.startsTask();
+}
 export function usesText(program: Program, callers: Callers, text: string): Reached {
     let marked = zeros(program.rows.constants.count());
     for (let position: uint32 = 0; position < marked.count(); position += 1) {
         const constant = program.rows.constants.at(new Id<Constant>(position));
-        if (is<TextConstant>(constant) && constant.value === text) {marked.replace(position, 1);}
+        if (is<TextConstant>(constant) && constant.value === text) {
+            marked.replace(position, 1);
+        }
     }
     return callers.uses(marked, zeros(program.rows.externals.count()));
 }
 export function usesExternal(program: Program, callers: Callers, name: string): Reached {
     let marked = zeros(program.rows.externals.count());
     for (let position: uint32 = 0; position < marked.count(); position += 1) {
-        if (program.rows.externals.at(new Id<ExternalKey>(position)).name === name) {marked.replace(position, 1);}
+        if (program.rows.externals.at(new Id<ExternalKey>(position)).name === name) {
+            marked.replace(position, 1);
+        }
     }
     return callers.uses(zeros(program.rows.constants.count()), marked);
 }
-export function bodyReaches(reached: Reached, body: uint32): boolean { return reached.body(body); }
-export function releaseReaches(reached: Reached, type: uint32): boolean { return reached.release(new Id<TypeRow>(type)); }
+export function bodyReaches(reached: Reached, body: uint32): boolean {
+    return reached.body(body);
+}
+export function releaseReaches(reached: Reached, type: uint32): boolean {
+    return reached.release(new Id<TypeRow>(type));
+}
 // Zero for another type.
 export function requirementsOf(program: Program, type: uint32): uint32 {
     const layout = program.rows.interfaceLayout(new Id<TypeRow>(type));
     return layout === null ? 0 : layout.requirements.count;
 }
-export function valueReaches(reached: Reached, type: uint32): boolean { return reached.value(new Id<TypeRow>(type)); }
+export function valueReaches(reached: Reached, type: uint32): boolean {
+    return reached.value(new Id<TypeRow>(type));
+}
 export function requirementReaches(program: Program, reached: Reached, type: uint32, slot: uint32): boolean {
     return reached.requirement(program.rows.requirementAt(new Id<TypeRow>(type), slot));
 }
 
-export function frames(program: Program): Frames { return new Frames(program, new BodyList(program)); }
-export function frameInside(frames: Frames, body: uint32, call: uint32): boolean { return frames.inside(body, new Id<OperationRow>(call)); }
-export function frameCircle(frames: Frames, body: uint32): uint32 | null { return frames.circle(body); }
+export function frames(program: Program): Frames {
+    return new Frames(program, new BodyList(program));
+}
+export function frameInside(frames: Frames, body: uint32, call: uint32): boolean {
+    return frames.inside(body, new Id<OperationRow>(call));
+}
+export function frameCircle(frames: Frames, body: uint32): uint32 | null {
+    return frames.circle(body);
+}
 
 export function savedError(program: Program, body: uint32): boolean {
     const code: borrow<Body> = new BodyList(program).code(program, body).body;
     const current = code.error;
-    if (current === null) {return false;}
+    if (current === null) {
+        return false;
+    }
     for (let i: uint32 = 0; i < code.operationCount(); i += 1) {
         const operation = code.row(new Id<OperationRow>(i)).operation;
-        if (!is<Protect>(operation) || operation.finalizer === null) {continue;}
+        if (!is<Protect>(operation) || operation.finalizer === null) {
+            continue;
+        }
         const saved = operation.finalizer.pending;
         const slot = code.slot(saved);
         const role = slot.role;
-        return !current.same(saved) && is<SlotUse>(role) && role.same(localSlot)
-            && slot.content.owned() && slot.type.same(code.slot(current).type);
+        return (
+            !current.same(saved) &&
+            is<SlotUse>(role) &&
+            role.same(localSlot) &&
+            slot.content.owned() &&
+            slot.type.same(code.slot(current).type)
+        );
     }
     return false;
 }
 
-export function operationCount(program: Program, body: uint32): uint32 { return new BodyList(program).code(program, body).body.rows.operations.count(); }
+export function operationCount(program: Program, body: uint32): uint32 {
+    return new BodyList(program).code(program, body).body.rows.operations.count();
+}
 // `arrow`, `interface` or `call` for an operation that can make something with storage of its own, and null for the others.
 export function makes(program: Program, body: uint32, operation: uint32): string | null {
     const code: borrow<Body> = new BodyList(program).code(program, body).body;
     const row = code.rows.operations.at(new Id<OperationRow>(operation)).operation;
-    if (is<ClosureBuild>(row)) {return "arrow";}
-    if (is<InterfaceBuild>(row)) {return row.access.owned() ? "interface" : null;}
+    if (is<ClosureBuild>(row)) {
+        return "arrow";
+    }
+    if (is<InterfaceBuild>(row)) {
+        return row.access.owned() ? "interface" : null;
+    }
     return is<Call>(row) && resultOf(row) !== null ? "call" : null;
 }
 // The type of what the operation makes.
@@ -128,11 +203,15 @@ export function stays(program: Program, body: uint32): Uint32Vector {
     const stays = new Stays(code);
     let marks = zeros(code.body.operationCount());
     for (let position: uint32 = 0; position < marks.count(); position += 1) {
-        if (stays.inside(program, new Id<OperationRow>(position))) {marks.replace(position, 1);}
+        if (stays.inside(program, new Id<OperationRow>(position))) {
+            marks.replace(position, 1);
+        }
     }
     return move(marks);
 }
-export function marked(marks: Uint32Vector, position: uint32): boolean { return marks.at(position) !== 0; }
+export function marked(marks: Uint32Vector, position: uint32): boolean {
+    return marks.at(position) !== 0;
+}
 
 function called(slot: Slot, name: string): boolean {
     const written = slot.name;
@@ -146,7 +225,9 @@ export function maker(program: Program, body: uint32, name: string): uint32 | nu
     const rows: borrow<BodyRows> = source.rows;
     for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
         const id = new Id<Slot>(position);
-        if (!called(rows.slots.at(id), name)) {continue;}
+        if (!called(rows.slots.at(id), name)) {
+            continue;
+        }
         const made = makerOf(source, new Fillers(source), id);
         return made === null ? null : made.position;
     }
@@ -161,7 +242,9 @@ function rootAt(code: Verified, live: Run<LivePlace>, position: uint32): SlotId 
 function lives(code: Verified, live: Run<LivePlace>, slot: SlotId): boolean {
     for (let position: uint32 = 0; position < live.count; position += 1) {
         const root = rootAt(code, live, position);
-        if (root !== null && root.same(slot)) {return true;}
+        if (root !== null && root.same(slot)) {
+            return true;
+        }
     }
     return false;
 }
@@ -173,7 +256,9 @@ function lost(code: Verified, live: Run<LivePlace>, loan: Borrow): uint32 {
     let count: uint32 = is<Id<Slot>>(root) && !lives(code, live, root) ? 1 : 0;
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
         const part = selector(code.body.rows.steps.at(code.body.rows.pool.at(place.steps, position)));
-        if (part !== null && !lives(code, live, part)) {count += 1;}
+        if (part !== null && !lives(code, live, part)) {
+            count += 1;
+        }
     }
     return count;
 }
@@ -188,55 +273,89 @@ function loansAcross(program: Program, body: uint32, missing: boolean): uint32 {
         for (let position: uint32 = 0; position < live.count; position += 1) {
             const root = rootAt(code, live, position);
             const loan = root === null ? null : fillers.loan(root);
-            if (loan === null) {continue;}
-            if (missing) {count += lost(code, live, loan);}
-            else {count += 1;}
+            if (loan === null) {
+                continue;
+            }
+            if (missing) {
+                count += lost(code, live, loan);
+            } else {
+                count += 1;
+            }
         }
     }
     return count;
 }
-export function livingLoans(program: Program, body: uint32): uint32 { return loansAcross(program, body, false); }
-export function lostPlaces(program: Program, body: uint32): uint32 { return loansAcross(program, body, true); }
+export function livingLoans(program: Program, body: uint32): uint32 {
+    return loansAcross(program, body, false);
+}
+export function lostPlaces(program: Program, body: uint32): uint32 {
+    return loansAcross(program, body, true);
+}
 
 export function outsideGives(program: Program, type: uint32): boolean {
     const outside = new Outside(program, new BodyList(program), new TypeContents(program), null);
     return outside.gives(new Id<TypeRow>(type));
 }
 
-export function entryCount(program: Program): uint32 { return program.entries(); }
+export function entryCount(program: Program): uint32 {
+    return program.entries();
+}
 
 export function selectedEntries(program: Program, only: uint32 | null): Selection | null {
     let choices = createList<Choice>();
-    if (only !== null) {appendRow<Choice>(choices, new ById(new Id<Entry>(only)));}
-    else if (program.main === null) {
-        for (let i: uint32 = 0; i < program.entries(); i += 1) {appendRow<Choice>(choices, new ById(new Id<Entry>(i)));}
+    if (only !== null) {
+        appendRow<Choice>(choices, new ById(new Id<Entry>(only)));
+    } else if (program.main === null) {
+        for (let i: uint32 = 0; i < program.entries(); i += 1) {
+            appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
+        }
     }
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) {
         if (program.main === null && only === null) {
-            if (program.entries() === 0 && selected.reason === "NoLibraryEntry") {return null;}
-            if (program.entries() > 1 && selected.reason === "Repeated") {return null;}
+            if (program.entries() === 0 && selected.reason === "NoLibraryEntry") {
+                return null;
+            }
+            if (program.entries() > 1 && selected.reason === "Repeated") {
+                return null;
+            }
         }
         throw new Error(selected.reason);
     }
     return move(selected);
 }
 
-export function owners(_program: Program, selected: Selection): borrow<Outside, selected> { return selected.outside; }
-export function cross(owners: Outside, type: uint32): boolean { return owners.crosses(new Id<TypeRow>(type)); }
+export function owners(_program: Program, selected: Selection): borrow<Outside, selected> {
+    return selected.outside;
+}
+export function cross(owners: Outside, type: uint32): boolean {
+    return owners.crosses(new Id<TypeRow>(type));
+}
 
 // No type has something of the platform.
 export function releases(program: Program, selected: Selection, type: uint32): boolean {
     const releasing = new Releasing(program, selected, zeros(program.types.count()));
     return releasing.has(new Id<TypeRow>(type));
 }
-export function throwing(selected: Selection, type: uint32): boolean { return selected.contents.throws(new Id<TypeRow>(type)); }
-export function hookThrowing(selected: Selection, type: uint32): boolean { return selected.contents.hookThrows(new Id<TypeRow>(type)); }
-export function releaseGroup(selected: Selection, type: uint32): uint32 | null { return selected.contents.group(new Id<TypeRow>(type)); }
+export function throwing(selected: Selection, type: uint32): boolean {
+    return selected.contents.throws(new Id<TypeRow>(type));
+}
+export function hookThrowing(selected: Selection, type: uint32): boolean {
+    return selected.contents.hookThrows(new Id<TypeRow>(type));
+}
+export function releaseGroup(selected: Selection, type: uint32): uint32 | null {
+    return selected.contents.group(new Id<TypeRow>(type));
+}
 
-export function interfaceCount(program: Program): uint32 { return program.rows.interfaces.count(); }
-export function interfaceName(program: Program, position: uint32): string { return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).name; }
-export function requirementCount(program: Program, position: uint32): uint32 { return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).requirements.count; }
+export function interfaceCount(program: Program): uint32 {
+    return program.rows.interfaces.count();
+}
+export function interfaceName(program: Program, position: uint32): string {
+    return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).name;
+}
+export function requirementCount(program: Program, position: uint32): uint32 {
+    return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).requirements.count;
+}
 export function requirement(program: Program, position: uint32, slot: uint32): string | null {
     const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(position));
     return program.rows.requirements.at(program.rows.pool.at<Requirement>(layout.requirements, slot)).external;
@@ -259,7 +378,9 @@ export function externalResult(program: Program, position: uint32): string {
     return textOfType(program, program.rows.externals.at(new Id<ExternalKey>(position)).signature.result);
 }
 
-export function classLayouts(program: Program): uint32 { return program.rows.classes.count(); }
+export function classLayouts(program: Program): uint32 {
+    return program.rows.classes.count();
+}
 
 export function slotResult(program: Program, type: uint32, slot: uint32): string {
     const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
@@ -270,7 +391,9 @@ export function slotResult(program: Program, type: uint32, slot: uint32): string
 export function slotInput(program: Program, type: uint32, slot: uint32, input: uint32): string {
     const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
     const signature = program.rows.requirements.at(id).signature;
-    if (!signature.receiver) {return "missing receiver";}
+    if (!signature.receiver) {
+        return "missing receiver";
+    }
     const row = program.rows.inputs.at(program.rows.pool.at(signature.inputs, input));
     return textOfType(program, row.type);
 }
@@ -284,7 +407,9 @@ export function mutableReceiver(program: Program, type: uint32, slot: uint32): b
 export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32 | null {
     const id = program.rows.requirementAt(new Id<TypeRow>(type), slot);
     const signature = program.rows.requirements.at(id).signature;
-    if (!signature.content.read()) {throw new Error("Expected a result loan");}
+    if (!signature.content.read()) {
+        throw new Error("Expected a result loan");
+    }
     return program.types.binding(signature.origins).at(0).parameter;
 }
 
@@ -292,11 +417,19 @@ export function listGroups(program: Program, selected: Selection): StorageUses {
     return storage(program, selected);
 }
 
-export function listGroup(program: Program, selected: Selection, uses: StorageUses, body: uint32, name: string): uint32 {
+export function listGroup(
+    program: Program,
+    selected: Selection,
+    uses: StorageUses,
+    body: uint32,
+    name: string,
+): uint32 {
     const code: borrow<Verified> = selected.bodies.code(program, body);
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
-        if (called(code.body.slot(slot), name)) {return uses.group(selected.loans.nodes.slot(body, slot));}
+        if (called(code.body.slot(slot), name)) {
+            return uses.group(selected.loans.nodes.slot(body, slot));
+        }
     }
     throw new Error("Expected a named slot");
 }
@@ -307,9 +440,15 @@ export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | nul
 
 export function driverState(program: Program): string {
     const result = select(program, createList<Choice>());
-    if (is<SelectionIssue>(result)) {return result.reason;}
-    if (program.driverRoots.start === null) {return "absent";}
-    if (result.driver.start === null) {return "unused";}
+    if (is<SelectionIssue>(result)) {
+        return result.reason;
+    }
+    if (program.driverRoots.start === null) {
+        return "absent";
+    }
+    if (result.driver.start === null) {
+        return "unused";
+    }
     const start = result.bodies.instance(result.driver.start);
     return result.needsExecutor(start) ? "cycle" : "selected";
 }
@@ -320,17 +459,28 @@ export function chainLength(program: Program, body: uint32, delayed: boolean): u
     // Follow the written order, independent of the numbering of nested blocks.
     for (let i: uint32 = 0; i < code.body.root.count; i += 1) {
         const id = code.body.operation(code.body.root, i);
-        if (!is<Choose>(code.body.row(id).operation)) {continue;}
+        if (!is<Choose>(code.body.row(id).operation)) {
+            continue;
+        }
         const found = chain(program, code, placement, id);
-        if (found === null) {return 0;}
+        if (found === null) {
+            return 0;
+        }
         let next = id;
         for (let j: uint32 = 0; j < found.count(); j += 1) {
             const row = found.at(j);
             const op = code.body.row(next).operation;
-            if (!is<Choose>(op) || !row.choice.same(next) || !code.reached(row.test)) {throw new Error("Wrong test");}
-            if (row.body.first !== op.yes.first || row.body.count !== op.yes.count) {throw new Error("Wrong arm");}
-            if (j + 1 < found.count()) {next = code.body.operation(op.no, op.no.count - 1);}
-            else if (found.otherwise.first !== op.no.first || found.otherwise.count !== op.no.count) {throw new Error("Wrong default");}
+            if (!is<Choose>(op) || !row.choice.same(next) || !code.reached(row.test)) {
+                throw new Error("Wrong test");
+            }
+            if (row.body.first !== op.yes.first || row.body.count !== op.yes.count) {
+                throw new Error("Wrong arm");
+            }
+            if (j + 1 < found.count()) {
+                next = code.body.operation(op.no, op.no.count - 1);
+            } else if (found.otherwise.first !== op.no.first || found.otherwise.count !== op.no.count) {
+                throw new Error("Wrong default");
+            }
         }
         return found.count();
     }
@@ -342,9 +492,13 @@ export function loopPhase(program: Program, body: uint32, delayed: boolean): str
     const placement = nesting(code, delayed ? late : ordered);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const loop = code.body.row(id).operation;
-        if (!is<Loop>(loop)) {continue;}
+        if (!is<Loop>(loop)) {
+            continue;
+        }
         const found = guard(code, placement, id);
-        if (found === null) {return null;}
+        if (found === null) {
+            return null;
+        }
         checkHeader(code, loop, found);
         return is<LoopBody>(found.phase) ? "body" : "step";
     }
@@ -360,12 +514,16 @@ export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32,
     let seen: uint32 = 0;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         if (!is<Await>(code.body.row(id).operation)) {
-            if (tasks.at(body, id) !== null) {throw new Error("Proof for a non-await");}
+            if (tasks.at(body, id) !== null) {
+                throw new Error("Proof for a non-await");
+            }
             continue;
         }
         if (seen === index) {
             const answer = tasks.at(body, id);
-            if (answer !== null && !is<Call>(code.body.row(answer.call).operation)) {throw new Error("Expected a task call");}
+            if (answer !== null && !is<Call>(code.body.row(answer.call).operation)) {
+                throw new Error("Expected a task call");
+            }
             return answer;
         }
         seen += 1;
@@ -377,47 +535,75 @@ export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32,
 // Scan the original flag writes directly, independently of the placement index.
 function silent(code: Verified, start: StartId): void {
     const answer = code.answer(start);
-    if (!is<Possible>(answer)) {return;}
+    if (!is<Possible>(answer)) {
+        return;
+    }
     const before = code.start(start);
     const site = before.site;
-    if (is<Edge>(site) && site.way.same(wayFailed)) {return;}
-    if (code.route(answer.route).first !== null) {throw new Error("A header lost cleanup");}
+    if (is<Edge>(site) && site.way.same(wayFailed)) {
+        return;
+    }
+    if (code.route(answer.route).first !== null) {
+        throw new Error("A header lost cleanup");
+    }
     for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
         const at = code.change(new Id<FlagChange>(i)).at;
-        if (is<Id<Start>>(at) && at.same(start)) {throw new Error("A header lost a flag write");}
+        if (is<Id<Start>>(at) && at.same(start)) {
+            throw new Error("A header lost a flag write");
+        }
     }
     const after = code.arrival(answer.route);
     const waiting = before.waiting;
     const closing = before.closing;
     const pending = after.waiting;
     const close = after.closing;
-    if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) {throw new Error("Changed pending exit");}
-    if (closing === null ? close !== null : close === null || !closing.same(close)) {throw new Error("Changed close");}
+    if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) {
+        throw new Error("Changed pending exit");
+    }
+    if (closing === null ? close !== null : close === null || !closing.same(close)) {
+        throw new Error("Changed close");
+    }
 }
 
 function checkHeader(code: Verified, loop: Loop, header: LoopGuard): void {
     const phase = header.phase;
-    if (is<LoopBody>(phase) && !phase.loop.same(loop.mark)) {throw new Error("Wrong body owner");}
-    if (is<LoopStep>(phase) && !phase.loop.same(loop.mark)) {throw new Error("Wrong step owner");}
+    if (is<LoopBody>(phase) && !phase.loop.same(loop.mark)) {
+        throw new Error("Wrong body owner");
+    }
+    if (is<LoopStep>(phase) && !phase.loop.same(loop.mark)) {
+        throw new Error("Wrong step owner");
+    }
     const before = is<LoopBody>(phase);
     const block = before ? loop.body : loop.step;
     const at: uint32 = before ? 0 : block.count - 1;
-    if (!code.body.operation(block, at).same(header.scope)) {throw new Error("Skipped body or step");}
+    if (!code.body.operation(block, at).same(header.scope)) {
+        throw new Error("Skipped body or step");
+    }
     const scope = code.body.row(header.scope).operation;
     const choice = code.body.row(header.choice).operation;
     const leave = code.body.row(header.exit).operation;
-    if (!is<Scope>(scope) || !is<Choose>(choice) || !is<Leave>(leave)) {throw new Error("Missing guard operations");}
-    if (!code.body.operation(scope.body, scope.body.count - 1).same(header.choice)) {throw new Error("Moved test");}
+    if (!is<Scope>(scope) || !is<Choose>(choice) || !is<Leave>(leave)) {
+        throw new Error("Missing guard operations");
+    }
+    if (!code.body.operation(scope.body, scope.body.count - 1).same(header.choice)) {
+        throw new Error("Moved test");
+    }
     if (choice.yes.count !== 0 || choice.no.count !== 1 || !code.body.operation(choice.no, 0).same(header.exit)) {
         throw new Error("A header discarded an arm");
     }
     const reason = leave.exit;
-    if (!is<BreakExit>(reason) || !reason.loop.same(loop.mark)) {throw new Error("Wrong break target");}
+    if (!is<BreakExit>(reason) || !reason.loop.same(loop.mark)) {
+        throw new Error("Wrong break target");
+    }
     const boundaries = code.boundaries(scope.mark);
-    for (let i: uint32 = 0; i < boundaries.count; i += 1) {silent(code, code.at(boundaries, i));}
+    for (let i: uint32 = 0; i < boundaries.count; i += 1) {
+        silent(code, code.at(boundaries, i));
+    }
     for (let i: uint32 = 0; i < scope.body.count; i += 1) {
         const starts = code.starts(code.body.operation(scope.body, i));
-        for (let j: uint32 = 0; j < starts.count; j += 1) {silent(code, code.at(starts, j));}
+        for (let j: uint32 = 0; j < starts.count; j += 1) {
+            silent(code, code.at(starts, j));
+        }
     }
     for (let arm: uint32 = 0; arm < 2; arm += 1) {
         const starts = code.starts(arm === 0 ? header.exit : header.scope);
@@ -425,15 +611,25 @@ function checkHeader(code: Verified, loop: Loop, header: LoopGuard): void {
             const start = code.at(starts, j);
             silent(code, start);
             const answer = code.answer(start);
-            if (!is<Possible>(answer)) {continue;}
+            if (!is<Possible>(answer)) {
+                continue;
+            }
             const to = code.route(answer.route).to;
             if (arm === 0) {
-                if (!is<AfterLoop>(to) || !to.loop.same(loop.mark)) {throw new Error("Wrong false exit");}
+                if (!is<AfterLoop>(to) || !to.loop.same(loop.mark)) {
+                    throw new Error("Wrong false exit");
+                }
             } else if (!before) {
-                if (!is<LoopBody>(to) || !to.loop.same(loop.mark)) {throw new Error("Step did not reach the next round");}
+                if (!is<LoopBody>(to) || !to.loop.same(loop.mark)) {
+                    throw new Error("Step did not reach the next round");
+                }
             } else if (block.count === 1) {
-                if (!is<LoopStep>(to) || !to.loop.same(loop.mark)) {throw new Error("Empty round skipped a step");}
-            } else if (!is<Next>(to) || !to.operation.same(code.body.operation(block, 1))) {throw new Error("Wrong true exit");}
+                if (!is<LoopStep>(to) || !to.loop.same(loop.mark)) {
+                    throw new Error("Empty round skipped a step");
+                }
+            } else if (!is<Next>(to) || !to.operation.same(code.body.operation(block, 1))) {
+                throw new Error("Wrong true exit");
+            }
         }
     }
 }
@@ -445,8 +641,12 @@ export function headerCount(program: Program, body: uint32, delayed: boolean): u
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
         const header = guard(code, placement, id);
-        if (header === null) {continue;}
-        if (!is<Loop>(op)) {throw new Error("Guard on a non-loop");}
+        if (header === null) {
+            continue;
+        }
+        if (!is<Loop>(op)) {
+            throw new Error("Guard on a non-loop");
+        }
         checkHeader(code, op, header);
         count += 1;
     }
@@ -461,14 +661,22 @@ export function endsOf(program: Program, body: uint32, name: string): string {
         const work = code.action(id).work;
         const slot = wholeEnd(code, id);
         if (!is<RunEnd>(work)) {
-            if (slot !== null) {throw new Error("Grant on a different action");}
+            if (slot !== null) {
+                throw new Error("Grant on a different action");
+            }
             continue;
         }
         const place = code.body.place(code.release(work.step).place);
-        if (!is<Id<Slot>>(place.root)) {continue;}
+        if (!is<Id<Slot>>(place.root)) {
+            continue;
+        }
         const shown = code.body.slot(place.root).name;
-        if (shown === null || shown.text === null || shown.text !== name) {continue;}
-        if (slot !== null && !slot.same(place.root)) {throw new Error("Wrong owner");}
+        if (shown === null || shown.text === null || shown.text !== name) {
+            continue;
+        }
+        if (slot !== null && !slot.same(place.root)) {
+            throw new Error("Wrong owner");
+        }
         appendText(result, slot === null ? "-" : "+");
     }
     return finishText(result);
@@ -481,11 +689,15 @@ function grants(code: Verified, id: SupportId, call: boolean): boolean {
         const at = right.grant;
         if (at !== null) {
             const producer = code.body.row(at).operation;
-            if (call && is<Call>(producer)) {return true;}
+            if (call && is<Call>(producer)) {
+                return true;
+            }
             if (!call && is<Borrow>(producer)) {
                 const path = code.body.place(producer.place).steps;
                 for (let i: uint32 = 0; i < path.count; i += 1) {
-                    if (selector(code.body.step(code.body.at(path, i))) !== null) {return true;}
+                    if (selector(code.body.step(code.body.at(path, i))) !== null) {
+                        return true;
+                    }
                 }
             }
         }
@@ -504,7 +716,9 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
             for (let j: uint32 = 0; j < live.count; j += 1) {
                 const supports = code.livePlace(code.at(live, j)).supports;
                 for (let k: uint32 = 0; k < supports.count; k += 1) {
-                    if (grants(code, code.at(supports, k), true)) {return true;}
+                    if (grants(code, code.at(supports, k), true)) {
+                        return true;
+                    }
                 }
             }
         } else if (!atWait && is<Leave>(op) && is<ReturnExit>(op.exit)) {
@@ -512,7 +726,9 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
             for (let j: uint32 = 0; j < uses.count; j += 1) {
                 const supports = code.use(code.at(uses, j)).support;
                 for (let k: uint32 = 0; k < supports.count; k += 1) {
-                    if (grants(code, code.at(supports, k), false)) {return true;}
+                    if (grants(code, code.at(supports, k), false)) {
+                        return true;
+                    }
                 }
             }
         }

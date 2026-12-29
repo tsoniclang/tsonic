@@ -21,19 +21,27 @@ export class ExportedNames {
     // False if the module exports something else under this name.
     take(this: mut<ExportedNames>, module: ModuleId, name: string): boolean {
         const word = this.words.intern(name);
-        if (word === null) {throw new Error("Too many exported names");}
+        if (word === null) {
+            throw new Error("Too many exported names");
+        }
         return this.taken.insert(module.position, word, 0) === null;
     }
 }
 
 // The promise of a dynamic import would call an export with this name.
-export function callable(name: string): boolean { return name === "then"; }
+export function callable(name: string): boolean {
+    return name === "then";
+}
 
 export function checkExportNames(program: Program, entries: List<Entry>): Refusal | null {
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const row = rowAt(entries, i);
         if (callable(row.name)) {
-            return new Refusal(codeExport, "Export then under a different name for safe dynamic import", siteOf(program, row.origin));
+            return new Refusal(
+                codeExport,
+                "Export then under a different name for safe dynamic import",
+                siteOf(program, row.origin),
+            );
         }
     }
     return null;

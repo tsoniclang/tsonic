@@ -18,8 +18,11 @@ import { Grant, writableInput } from "../places/transfers.js";
 // Whether `to` is a slice of the elements that an array or a list of the type `from` has.
 export function covers(types: Types, to: TypeId, from: TypeId): boolean {
     const kind = types.kind(from);
-    return types.kind(to).same(kindSlice) && (kind.same(kindArray) || kind.same(kindList))
-        && types.argument(to, 0).same(types.argument(from, 0));
+    return (
+        types.kind(to).same(kindSlice) &&
+        (kind.same(kindArray) || kind.same(kindList)) &&
+        types.argument(to, 0).same(types.argument(from, 0))
+    );
 }
 
 // The value from which the written parts are taken. The last part comes first in `parts`.
@@ -27,7 +30,9 @@ function sourceOf(rows: TypedRows, id: ExpressionId, parts: mut<IdList<TypedExpr
     let at = id;
     while (true) {
         const part = rows.expressions.at(at).meaning;
-        if (!is<ResourceCall>(part) || !(part.operation.same(builtPart) || part.operation.same(builtHalves))) {return at;}
+        if (!is<ResourceCall>(part) || !(part.operation.same(builtPart) || part.operation.same(builtHalves))) {
+            return at;
+        }
         parts.append(at);
         at = rows.argument(part.first, 0);
     }
@@ -50,63 +55,99 @@ function changing(rows: mut<TypedRows>, id: ExpressionId, part: ResourceCall, so
     const row: TypedExpression = rows.expressions.at(id);
     let inputs = new IdList<TypedExpression>();
     inputs.append(source);
-    for (let position: uint32 = 1; position < part.count; position += 1) {inputs.append(rows.argument(part.first, position));}
+    for (let position: uint32 = 1; position < part.count; position += 1) {
+        inputs.append(rows.argument(part.first, position));
+    }
     const operation = part.operation.same(builtHalves) ? builtHalvesToChange : builtPartToChange;
     const call = rows.resource(operation, part.type, inputs, part.input);
     return rows.expression(row.node, row.type, call);
 }
 
 // The value as a place holds it that asks for a slice. Every other place gets it as it is.
-export function viewed(context: mut<Context>, rows: mut<TypedRows>, grant: Grant, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+export function viewed(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    grant: Grant,
+    id: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId {
     const to = grant.type;
     const types = context.headers.types();
     const value: TypedExpression = rows.expressions.at(id);
-    if (grant.mode.owned() || !types.kind(to).same(kindSlice) || is<Faulty>(value.meaning)) {return id;}
+    if (grant.mode.owned() || !types.kind(to).same(kindSlice) || is<Faulty>(value.meaning)) {
+        return id;
+    }
     const whole = covers(types, to, value.type);
-    if (!whole && !value.type.same(to)) {return id;}
+    if (!whole && !value.type.same(to)) {
+        return id;
+    }
     let result = id;
     if (grant.mode.mutable()) {
         let parts = new IdList<TypedExpression>();
         const source = sourceOf(rows, id, parts);
-        if (!whole && parts.count() === 0) {return id;}
+        if (!whole && parts.count() === 0) {
+            return id;
+        }
         const row: TypedExpression = rows.expressions.at(source);
-        if (!Grant.argument(grant.mode, row.type, null).accepts(context, rows, row, reports)) {return faulty(context, rows, value.node);}
+        if (!Grant.argument(grant.mode, row.type, null).accepts(context, rows, row, reports)) {
+            return faulty(context, rows, value.node);
+        }
         const site = context.bindings.syntax().span(value.node);
         context.flow.exclusive(rows, source, site, reports);
         result = source;
         while (parts.count() !== 0) {
             const next = parts.pop();
             const part = rows.expressions.at(next).meaning;
-            if (is<ResourceCall>(part)) {result = changing(rows, next, part, result);}
+            if (is<ResourceCall>(part)) {
+                result = changing(rows, next, part, result);
+            }
         }
     }
     const failing = rows.fails(id);
     if (!whole) {
-        if (failing) {rows.fail(result);}
+        if (failing) {
+            rows.fail(result);
+        }
         return result;
     }
     let inputs = new IdList<TypedExpression>();
     inputs.append(result);
     const call = rows.resource(grant.mode.mutable() ? builtPartToChange : builtPart, value.type, inputs, null);
     const view = rows.expression(value.node, to, call);
-    if (failing) {rows.fail(view);}
+    if (failing) {
+        rows.fail(view);
+    }
     return view;
 }
 
 // Whether the known ends of a part are inside of an array with a known size. `inputs` starts with the source.
-export function inside(context: Context, rows: TypedRows, node: NodeId, inputs: IdList<TypedExpression>, reports: mut<Reports>): boolean {
+export function inside(
+    context: Context,
+    rows: TypedRows,
+    node: NodeId,
+    inputs: IdList<TypedExpression>,
+    reports: mut<Reports>,
+): boolean {
     const types = context.headers.types();
     const source: TypedExpression = rows.expressions.at(inputs.at(0));
-    if (!types.kind(source.type).same(kindArray)) {return true;}
+    if (!types.kind(source.type).same(kindArray)) {
+        return true;
+    }
     const size = types.size(types.extent(source.type));
-    if (size === null) {return true;}
+    if (size === null) {
+        return true;
+    }
     const syntax = context.bindings.syntax();
     for (let position: uint32 = 1; position < inputs.count(); position += 1) {
         const id = inputs.at(position);
         const value = rows.known.constant(rows.expressions, id);
-        if (!is<Scalar>(value) || value.bits.word3 <= size) {continue;}
+        if (!is<Scalar>(value) || value.bits.word3 <= size) {
+            continue;
+        }
         const site: TypedExpression = rows.expressions.at(id);
-        reports.report(Finding.difference(issueINDEX01, syntax.span(site.node), syntax.span(node), size, value.bits.word3));
+        reports.report(
+            Finding.difference(issueINDEX01, syntax.span(site.node), syntax.span(node), size, value.bits.word3),
+        );
         return false;
     }
     return true;

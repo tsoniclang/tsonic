@@ -25,8 +25,8 @@ test("SourceText content and slice", () => {
     assert.strictEqual(source.slice(7, 9), "😀");
     for (let start = 0; start <= sample.length; start++) {
         for (let end = 0; end <= sample.length; end++) {
-            const expected = start <= end && start !== splitSurrogate && end !== splitSurrogate
-                ? sample.slice(start, end) : null;
+            const expected =
+                start <= end && start !== splitSurrogate && end !== splitSurrogate ? sample.slice(start, end) : null;
             assert.strictEqual(source.slice(start, end), expected);
         }
     }

@@ -2,12 +2,19 @@ import { StringDecoder } from "string_decoder";
 import { constants as osConstants } from "os";
 import { coded, subscribe } from "../events/transport.mjs";
 export {
-    onOutputResize, stderrColumns, stderrIsTTY, stderrRows, stdinIsTTY,
-    stdoutColumns, stdoutIsTTY, stdoutRows, writeError, writeOut
+    onOutputResize,
+    stderrColumns,
+    stderrIsTTY,
+    stderrRows,
+    stdinIsTTY,
+    stdoutColumns,
+    stdoutIsTTY,
+    stdoutRows,
+    writeError,
+    writeOut,
 } from "./host.js";
 
-export class ProcessEnvHandle {
-}
+export class ProcessEnvHandle {}
 
 export class ReadStreamHandle {
     #decoder;
@@ -127,9 +134,15 @@ function credentialOperation(operation, name) {
 }
 
 function credentialFunction(kind) {
-    if (kind === 0) {return [process.getuid, process.setuid, "getuid", "setuid"];}
-    if (kind === 1) {return [process.geteuid, process.seteuid, "geteuid", "seteuid"];}
-    if (kind === 2) {return [process.getgid, process.setgid, "getgid", "setgid"];}
+    if (kind === 0) {
+        return [process.getuid, process.setuid, "getuid", "setuid"];
+    }
+    if (kind === 1) {
+        return [process.geteuid, process.seteuid, "geteuid", "seteuid"];
+    }
+    if (kind === 2) {
+        return [process.getgid, process.setgid, "getgid", "setgid"];
+    }
     return [process.getegid, process.setegid, "getegid", "setegid"];
 }
 
@@ -183,7 +196,9 @@ export function initGroups(user, uid, group, gid) {
     }
 }
 
-function output(error) { return error ? process.stderr : process.stdout; }
+function output(error) {
+    return error ? process.stderr : process.stdout;
+}
 
 export function colorDepth(error) {
     return output(error).getColorDepth();

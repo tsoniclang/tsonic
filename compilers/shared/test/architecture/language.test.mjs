@@ -7,23 +7,30 @@ const root = join(import.meta.dirname, "../..");
 const read = path => readFileSync(join(root, path), "utf8");
 
 function languageNames() {
-    const section = read("../../docs/language/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));
+    const section = read("../../docs/language/LANGUAGE.md")
+        .split("\n## ")
+        .find(part => part.startsWith("Names of the language\n"));
     const rows = section.split("| Kind and home module | Canonical spelling and meaning |\n")[1].split("\n\n")[0];
-    return rows.split("\n").slice(1).flatMap(line => {
-        const [, home, names] = line.split("|");
-        const module = /`(lang:[\w-]+)`/.exec(home)?.[1];
-        assert.ok(module, line);
-        const entries = [...names.matchAll(/`(\w+)`/g)];
-        assert.ok(entries.length, line);
-        return entries.map(([, name]) => [name, module]);
-    });
+    return rows
+        .split("\n")
+        .slice(1)
+        .flatMap(line => {
+            const [, home, names] = line.split("|");
+            const module = /`(lang:[\w-]+)`/.exec(home)?.[1];
+            assert.ok(module, line);
+            const entries = [...names.matchAll(/`(\w+)`/g)];
+            assert.ok(entries.length, line);
+            return entries.map(([, name]) => [name, module]);
+        });
 }
 
 function catalog() {
     const core = read("src/names/declarations/core.ts");
     const standard = read("src/names/declarations/standard.ts");
     const names = new Map();
-    for (const [, key, name] of standard.matchAll(/if \(\w+\.same\((\w+)\)\) return new (?:NumericSpelling|LibraryInfo)\("(\w+)"/g)) {
+    for (const [, key, name] of standard.matchAll(
+        /if \(\w+\.same\((\w+)\)\) return new (?:NumericSpelling|LibraryInfo)\("(\w+)"/g,
+    )) {
         names.set(key, name);
     }
     for (const [, key, name] of (core + standard).matchAll(/const (\w+) = new \w+\("(\w+)"/g)) {
@@ -41,12 +48,16 @@ function catalog() {
     const functions = [...language.matchAll(/export declare function (\w+)/g)].map(([, name]) => name);
     assert.deepEqual(functions, [ast, ast]);
     const home = /included\(specifier, "(lang:[\w-]+)", astName\)/.exec(language)[1];
-    assert.deepEqual(rows.filter(([name]) => name === ast), [[ast, home]]);
+    assert.deepEqual(
+        rows.filter(([name]) => name === ast),
+        [[ast, home]],
+    );
     return rows;
 }
 
 test("the language and compiler agree on every spelling and home module in both directions", () => {
-    const expected = languageNames(), declared = catalog();
+    const expected = languageNames(),
+        declared = catalog();
     for (const rows of [expected, declared]) {
         const names = rows.map(([name]) => name);
         assert.equal(new Set(names).size, names.length, "duplicate language name");

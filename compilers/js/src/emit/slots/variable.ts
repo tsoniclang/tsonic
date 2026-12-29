@@ -25,9 +25,13 @@ export class Declarations {
         this.outside = zeros(source.code.body.scopeCount());
         for (let position = slots; position > 0; position -= 1) {
             const slot = new Id<Slot>(position - 1);
-            if (!declared(source, homes, slot)) {continue;}
+            if (!declared(source, homes, slot)) {
+                continue;
+            }
             const home = homes.at(slot);
-            if (home === null || home.starts) {continue;}
+            if (home === null || home.starts) {
+                continue;
+            }
             this.add(levels, slot, home.spot);
         }
     }
@@ -44,8 +48,12 @@ export class Declarations {
         this.first.replace(operation.position, slot.position + 1);
     }
 
-    before(frame: mut<Frame>, source: Source, operation: OperationId): void { this.run(frame, source, this.first.at(operation.position)); }
-    beforeScope(frame: mut<Frame>, source: Source, scope: ScopeId): void { this.run(frame, source, this.outside.at(scope.position)); }
+    before(frame: mut<Frame>, source: Source, operation: OperationId): void {
+        this.run(frame, source, this.first.at(operation.position));
+    }
+    beforeScope(frame: mut<Frame>, source: Source, scope: ScopeId): void {
+        this.run(frame, source, this.outside.at(scope.position));
+    }
 
     private run(frame: mut<Frame>, source: Source, start: uint32): void {
         let link = start;
@@ -58,6 +66,14 @@ export class Declarations {
 
 // Whether the slot has a variable of its own.
 function declared(source: Source, homes: Homes, slot: SlotId): boolean {
-    if (!is<SlotUse>(source.slot(slot).role) || homes.caught(slot) || homes.returned(slot)) {return false;}
-    return !source.nested(slot) && !source.lent(slot) && source.named(slot) === null && !source.pin(slot) && homes.read(slot);
+    if (!is<SlotUse>(source.slot(slot).role) || homes.caught(slot) || homes.returned(slot)) {
+        return false;
+    }
+    return (
+        !source.nested(slot) &&
+        !source.lent(slot) &&
+        source.named(slot) === null &&
+        !source.pin(slot) &&
+        homes.read(slot)
+    );
 }

@@ -11,7 +11,9 @@ export function sourceProject(application) {
 
 export function emit(program, root, names) {
     const options = api.createOptions();
-    for (const name of names) {api.selectNamedEntry(options, root, name);}
+    for (const name of names) {
+        api.selectNamedEntry(options, root, name);
+    }
     const { project, diagnostic } = selected(program, options);
     return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
 }
@@ -22,4 +24,6 @@ export function selected(program, options) {
     return { diagnostic, project: support && project ? { ...project, support } : project };
 }
 
-export function engine() { return compiler(api, emit); }
+export function engine() {
+    return compiler(api, emit);
+}

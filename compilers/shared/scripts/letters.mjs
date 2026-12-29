@@ -7,16 +7,20 @@ const digits = (value, width) => value.toString(36).padStart(width, "0");
 
 // First character and count. A count has two digits, so a long range has several rows.
 function counted(ranges) {
-    const rows = [], most = 36 ** 2 - 1;
+    const rows = [],
+        most = 36 ** 2 - 1;
     for (const [first, last] of ranges) {
-        for (let start = first; start <= last; start += most) {rows.push(digits(start, 4) + digits(Math.min(most, last - start + 1), 2));}
+        for (let start = first; start <= last; start += most) {
+            rows.push(digits(start, 4) + digits(Math.min(most, last - start + 1), 2));
+        }
     }
     return rows;
 }
 
 const table = (comment, name, rows) => `// ${comment}\nexport const ${name}: string = "${rows.join("")}";\n`;
 
-const head = (what, unicode) => `// ${what} of Unicode ${unicode}, written by scripts/letters.mjs. Every row has the same width, and the numbers have the base 36.\n`;
+const head = (what, unicode) =>
+    `// ${what} of Unicode ${unicode}, written by scripts/letters.mjs. Every row has the same width, and the numbers have the base 36.\n`;
 
 // The characters behind ASCII that TypeScript accepts in a name.
 export function nameRows() {

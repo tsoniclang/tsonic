@@ -12,13 +12,14 @@ import { installProviders } from "../support/project.mjs";
 const workspace = process.env.TSONIC_WORKSPACE ?? resolve("../..");
 const providers = [
     ["node-csharp", process.env.TSONIC_NODE_CSHARP ?? join(workspace, "libs/modules/node/native")],
-    ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(workspace, "libs/modules/js/native")]
+    ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(workspace, "libs/modules/js/native")],
 ];
 const ours = new Map([
-    ["@tsonic/csharp", root], ["@tsonic/host", host],
+    ["@tsonic/csharp", root],
+    ["@tsonic/host", host],
     ["@tsonic/javascript", dependency("javascript", "compilers/js")],
     ["@tsonic/node-js", dependency("node-js", "libs/modules/node/js")],
-    ...providers.map(([name, path]) => ["@tsonic/" + name, path])
+    ...providers.map(([name, path]) => ["@tsonic/" + name, path]),
 ]);
 
 // These components belong to the selected .NET SDK. Match whole identities, never prefixes.
@@ -35,7 +36,9 @@ class Inventory {
     violations = new Set();
     add(line, allowed) {
         this.lines.add(line);
-        if (!allowed) {this.violations.add(line);}
+        if (!allowed) {
+            this.violations.add(line);
+        }
     }
 }
 
@@ -47,60 +50,88 @@ function assets(list, data, projects, cwd) {
         if (item.type === "project") {
             const path = resolve(cwd, item.msbuildProject);
             list.add("project " + identity, projects.has(realpathSync(path)) && basename(path) === id + ".csproj");
-        } else {list.add("NuGet " + identity, item.type === "package" && packages.has(id));}
+        } else {
+            list.add("NuGet " + identity, item.type === "package" && packages.has(id));
+        }
     }
     for (const [tfm, info] of Object.entries(data.project.frameworks)) {
-        for (const id of Object.keys(info.frameworkReferences ?? {}))
-            {list.add("framework " + id + "/" + tfm, id === "Microsoft.NETCore.App");}
-        for (const {name, version} of info.downloadDependencies ?? [])
-            {list.add("download " + name + "/" + version, packages.has(name));}
+        for (const id of Object.keys(info.frameworkReferences ?? {})) {
+            list.add("framework " + id + "/" + tfm, id === "Microsoft.NETCore.App");
+        }
+        for (const { name, version } of info.downloadDependencies ?? []) {
+            list.add("download " + name + "/" + version, packages.has(name));
+        }
     }
 }
 
 function npmPath(folder, name) {
     for (let at = folder; ; at = dirname(at)) {
         const path = join(at, "node_modules", name);
-        if (existsSync(join(path, "package.json"))) {return path;}
-        if (at === dirname(at)) {return null;}
+        if (existsSync(join(path, "package.json"))) {
+            return path;
+        }
+        if (at === dirname(at)) {
+            return null;
+        }
     }
 }
 
 function javascript(list) {
     const seen = new Set();
-    const queue = [...ours].map(([name, path]) => ({name, path, build: true}));
-    for (const {name, path, build} of queue) {
+    const queue = [...ours].map(([name, path]) => ({ name, path, build: true }));
+    for (const { name, path, build } of queue) {
         const folder = realpathSync(path);
         const info = json(join(folder, "package.json"));
-        list.add("npm " + info.name + "@" + info.version, info.name === name && ours.has(name)
-            && folder === realpathSync(ours.get(name)));
-        if (seen.has(folder)) {continue;}
+        list.add(
+            "npm " + info.name + "@" + info.version,
+            info.name === name && ours.has(name) && folder === realpathSync(ours.get(name)),
+        );
+        if (seen.has(folder)) {
+            continue;
+        }
         seen.add(folder);
-        const requests = {...info.dependencies, ...info.peerDependencies, ...info.optionalDependencies,
-            ...(build ? info.devDependencies : {})};
+        const requests = {
+            ...info.dependencies,
+            ...info.peerDependencies,
+            ...info.optionalDependencies,
+            ...(build ? info.devDependencies : {}),
+        };
         for (const child of Object.keys(requests)) {
-            const input = build ? ours.get(child) ?? npmPath(folder, child) : npmPath(folder, child);
-            if (input) {queue.push({name: child, path: input, build: false});}
-            else if (!info.optionalDependencies?.[child] && !info.peerDependenciesMeta?.[child]?.optional)
-                {list.add("missing " + name + " -> " + child, false);}
+            const input = build ? (ours.get(child) ?? npmPath(folder, child)) : npmPath(folder, child);
+            if (input) {
+                queue.push({ name: child, path: input, build: false });
+            } else if (!info.optionalDependencies?.[child] && !info.peerDependenciesMeta?.[child]?.optional) {
+                list.add("missing " + name + " -> " + child, false);
+            }
         }
     }
 }
 
 function native(list, folder) {
-    for (const row of readdirSync(folder, {recursive:true, withFileTypes:true})) {
-        if (!row.isFile()) {continue;}
+    for (const row of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+        if (!row.isFile()) {
+            continue;
+        }
         const path = join(row.parentPath, row.name);
         if (/\.(?:so(?:\.\d+)*|dylib|dll|a|lib)$/i.test(row.name)) {
             list.add("asset " + path.slice(folder.length + 1), false);
         }
-        if (!row.name.endsWith(".cs")) {continue;}
+        if (!row.name.endsWith(".cs")) {
+            continue;
+        }
         const source = readFileSync(path, "utf8");
-        for (const [, value] of source.matchAll(/\b(?:DllImport|LibraryImport)(?:Attribute)?\s*\(\s*("[^"]+"|[\w.]+)/g)) {
-            if (value.startsWith('"')) {list.add("native " + value, false);}
-            else {
+        for (const [, value] of source.matchAll(
+            /\b(?:DllImport|LibraryImport)(?:Attribute)?\s*\(\s*("[^"]+"|[\w.]+)/g,
+        )) {
+            if (value.startsWith('"')) {
+                list.add("native " + value, false);
+            } else {
                 const names = [...source.matchAll(/\bconst\s+string\s+(\w+)\s*=\s*("[^"]+")/g)]
-                    .filter(([, id]) => id === value).map(([, , text]) => text);
-                for (const lib of names.length ? names : [value]) {list.add("native " + lib, false);}
+                    .filter(([, id]) => id === value)
+                    .map(([, , text]) => text);
+                for (const lib of names.length ? names : [value]) {
+                    list.add("native " + lib, false);
+                }
             }
         }
     }
@@ -111,8 +142,11 @@ function restored(list, folder, allowed) {
     assets(list, data, allowed, folder);
     for (const file of readdirSync(folder).filter(name => /\.(csproj|props|targets)$/.test(name))) {
         const project = readFileSync(join(folder, file), "utf8");
-        for (const [, kind, value] of project.matchAll(/<(Reference|NativeReference|NativeLibrary|Analyzer|COMReference)\s+[^>]*?Include\s*=\s*["']([^"']+)["']/gi))
-            {list.add(kind + " " + value, false);}
+        for (const [, kind, value] of project.matchAll(
+            /<(Reference|NativeReference|NativeLibrary|Analyzer|COMReference)\s+[^>]*?Include\s*=\s*["']([^"']+)["']/gi,
+        )) {
+            list.add(kind + " " + value, false);
+        }
     }
 }
 
@@ -123,42 +157,73 @@ async function projects(list, folder) {
     const stage = join(app, "node_modules/@tsonic");
     const names = providers.map(([name]) => name);
     const allowed = new Set(names.map(name => realpathSync(join(stage, name, name + ".csproj"))));
-    for (const name of names) {native(list, join(stage, name));}
+    for (const name of names) {
+        native(list, join(stage, name));
+    }
     const command = join(folder, "command");
     await assemble(command, join(stage, "node-csharp"));
-    const roots = [[app, "Example"], [command, "Command"]];
+    const roots = [
+        [app, "Example"],
+        [command, "Command"],
+    ];
     for (const [cwd, name] of roots) {
-        execFileSync("dotnet", ["restore", name + ".csproj", "--disable-build-servers"],
-            {cwd, timeout:90_000, maxBuffer:1_000_000});
+        execFileSync("dotnet", ["restore", name + ".csproj", "--disable-build-servers"], {
+            cwd,
+            timeout: 90_000,
+            maxBuffer: 1_000_000,
+        });
         restored(list, cwd, allowed);
     }
-    for (const name of names) {restored(list, join(stage, name), allowed);}
+    for (const name of names) {
+        restored(list, join(stage, name), allowed);
+    }
 }
 
 test("the compiler, runtime and supplied projects use only approved dependencies", async t => {
     const list = new Inventory();
     javascript(list);
     list.add("Node " + process.version, true);
-    const sdk = execFileSync("dotnet", ["--version"], {encoding:"utf8", timeout:30_000}).trim();
+    const sdk = execFileSync("dotnet", ["--version"], { encoding: "utf8", timeout: 30_000 }).trim();
     list.add(".NET SDK " + sdk, sdk === "11.0.100");
-    const {compiler, references} = await inspectorReferences();
-    for (const file of compiler) {list.add("Roslyn " + file,
-        file === "Microsoft.CodeAnalysis.dll" || file === "Microsoft.CodeAnalysis.CSharp.dll");}
-    for (const file of references) {list.add("Microsoft.NETCore.App.Ref/11.0.0 " + file, true);}
-    for (const dir of ["src", "runtime", "host", "reader", "command"]) {native(list, join(root, dir));}
+    const { compiler, references } = await inspectorReferences();
+    for (const file of compiler) {
+        list.add(
+            "Roslyn " + file,
+            file === "Microsoft.CodeAnalysis.dll" || file === "Microsoft.CodeAnalysis.CSharp.dll",
+        );
+    }
+    for (const file of references) {
+        list.add("Microsoft.NETCore.App.Ref/11.0.0 " + file, true);
+    }
+    for (const dir of ["src", "runtime", "host", "reader", "command"]) {
+        native(list, join(root, dir));
+    }
     const folder = mkdtempDisposableSync(join(tmpdir(), "tsonic-csharp-deps-"));
-    try { await projects(list, folder.path); }
-    finally { folder.remove(); }
-    for (const line of [...list.lines].sort()) {t.diagnostic(line);}
+    try {
+        await projects(list, folder.path);
+    } finally {
+        folder.remove();
+    }
+    for (const line of [...list.lines].sort()) {
+        t.diagnostic(line);
+    }
     assert.deepEqual([...list.violations].sort(), []);
 });
 
 test("the resolved closure rejects an indirect package even with a Microsoft-like name", () => {
     const list = new Inventory();
-    const libraries = {"Microsoft.NET.ILLink.Tasks/11.0.0": {type:"package"},
-        "Microsoft.Other/1.0": {type:"package"}};
-    assets(list, {libraries, project:{frameworks:{net11:{downloadDependencies:[
-        {name:"Unexpected", version:"1.0"}
-    ]}}}}, new Set(), root);
+    const libraries = {
+        "Microsoft.NET.ILLink.Tasks/11.0.0": { type: "package" },
+        "Microsoft.Other/1.0": { type: "package" },
+    };
+    assets(
+        list,
+        {
+            libraries,
+            project: { frameworks: { net11: { downloadDependencies: [{ name: "Unexpected", version: "1.0" }] } } },
+        },
+        new Set(),
+        root,
+    );
     assert.deepEqual([...list.violations], ["NuGet Microsoft.Other/1.0", "download Unexpected/1.0"]);
 });

@@ -12,8 +12,19 @@ import { kindArray } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeEndgap, runtimeFirstpart, runtimeForget, runtimeSecondpart, runtimeSkippedfrom, runtimeSkippedof, runtimeSpentlist, runtimeSplitcheck,
-    runtimeTailof, runtimeTakeelement, runtimeTakefrom } from "../../runtime/catalog.js";
+import {
+    runtimeEndgap,
+    runtimeFirstpart,
+    runtimeForget,
+    runtimeSecondpart,
+    runtimeSkippedfrom,
+    runtimeSkippedof,
+    runtimeSpentlist,
+    runtimeSplitcheck,
+    runtimeTailof,
+    runtimeTakeelement,
+    runtimeTakefrom,
+} from "../../runtime/catalog.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { operatorGreater } from "../../tree/operator.js";
@@ -34,17 +45,29 @@ import type { Variables } from "../slots/variable.js";
 
 // The type of what the operation takes apart. No constant is taken apart.
 function typeOf(source: Source, value: Taken): TypeId {
-    if (is<Id<Constant>>(value)) {throw new Error("A constant is not taken apart");}
+    if (is<Id<Constant>>(value)) {
+        throw new Error("A constant is not taken apart");
+    }
     return source.slot(value).type;
 }
 
 // One call consumes the receiver. The tuple never becomes an addressable owner.
-function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Unpack, object: ExpressionId, name: string): void {
+function transfer(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    operation: Unpack,
+    object: ExpressionId,
+    name: string,
+): void {
     const call = method0(frame.link.tree, object, name);
     let outputs = new IdList<Binding>();
-    for (let i: uint32 = 0; i < operation.parts.count; i += 1) {outputs.append(frame.link.tree.bindings.add(new Binding(null)));}
-    if (outputs.count() === 1) {frame.statement(new Inferred(outputs.at(0), call, false));}
-    else {
+    for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
+        outputs.append(frame.link.tree.bindings.add(new Binding(null)));
+    }
+    if (outputs.count() === 1) {
+        frame.statement(new Inferred(outputs.at(0), call, false));
+    } else {
         const names = frame.link.tree.bindings.run(outputs);
         frame.statement(new Destructure(names, call));
     }
@@ -63,7 +86,9 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const form = valueType(frame.link, type);
     const value = taken(frame, source, operation.value);
     const name = frame.link.gpu.device === null ? frame.link.names.methods.transfer(type) : null;
-    if (name !== null) {return transfer(frame, source, variables, operation, value, name);}
+    if (name !== null) {
+        return transfer(frame, source, variables, operation, value, name);
+    }
     const object = frame.keep(value, form);
     // A register-passable callable is read by value. Its enclosing planned
     // record still has to be consumed once its parts have been handed off.
@@ -72,11 +97,15 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
         const slot = source.code.body.at(operation.parts, position);
         const spot = field(frame.link, source, new Spot(object, type, ownedPassing), position);
         const moves = spot.content.owned() && !still(source.program, spot.type);
-        if (moves) {empties = true;}
+        if (moves) {
+            empties = true;
+        }
         const part = moves ? runtimeCall(frame.link, runtimeTakefrom, spot.value) : spot.value;
         give(frame, source, variables, slot, new Result(part, false));
     }
-    if (!empties) {return;}
+    if (!empties) {
+        return;
+    }
     const gone = movedOut(frame.link, type, object);
     const end = runtimeCall(frame.link, runtimeForget, gone);
     frame.statement(new Evaluate(end, true));
@@ -100,7 +129,9 @@ class Elements implements ImplicitlyCopyable {
         this.plain = plainType(source.program, this.element);
     }
 
-    view(frame: mut<Frame>): ExpressionId { return viewed(frame.link, this.type, this.object); }
+    view(frame: mut<Frame>): ExpressionId {
+        return viewed(frame.link, this.type, this.object);
+    }
 
     // The element, or absence if a list does not have it. `to` is the type of what gets it.
     at(frame: mut<Frame>, source: Source, position: uint32, to: TypeId): ExpressionId {
@@ -112,7 +143,9 @@ class Elements implements ImplicitlyCopyable {
         }
         const place = frame.link.tree.expressions.add(new Subscript(this.object, index));
         const item = this.plain ? place : runtimeCall(frame.link, runtimeTakefrom, place);
-        if (!this.grows) {return item;}
+        if (!this.grows) {
+            return item;
+        }
         const count = counted(frame.link, this.object);
         const there = binary(frame.link.tree, operatorGreater, count, index);
         return maybeValue(frame, this.element, to, there, item);
@@ -120,7 +153,9 @@ class Elements implements ImplicitlyCopyable {
 
     // The object is empty now. Elements that are numbers are still in their places, and Mojo ends the object by itself.
     end(frame: mut<Frame>): void {
-        if (this.plain) {return;}
+        if (this.plain) {
+            return;
+        }
         const gone = movedOut(frame.link, this.type, this.object);
         const end = runtimeCall(frame.link, this.grows ? runtimeSpentlist : runtimeForget, gone);
         frame.statement(new Evaluate(end, true));
@@ -141,11 +176,19 @@ function others(frame: mut<Frame>, source: Source, variables: Variables, ranges:
         const after = row.after;
         if (target === null) {
             // A named slot or an explicit skipped owner has its own end.
-            if ((after !== null && after === row.first) || elements.plain || frame.link.layout.releasing.requiresPlan(elements.element)) {continue;}
+            if (
+                (after !== null && after === row.first) ||
+                elements.plain ||
+                frame.link.layout.releasing.requiresPlan(elements.element)
+            ) {
+                continue;
+            }
             let inputs = new IdList<Expression>();
             inputs.append(elements.view(frame));
             inputs.append(integer(frame.link.tree, row.first));
-            if (after !== null) {inputs.append(integer(frame.link.tree, after));}
+            if (after !== null) {
+                inputs.append(integer(frame.link.tree, after));
+            }
             const end = runtimeCalls(frame.link, runtimeEndgap, inputs);
             frame.statement(new Evaluate(end, true));
             continue;
@@ -156,7 +199,9 @@ function others(frame: mut<Frame>, source: Source, variables: Variables, ranges:
         }
         if (i + 1 < ranges.count()) {
             const next = ranges.at(i + 1).destination;
-            if (next !== null && next.same(target)) {continue;}
+            if (next !== null && next.same(target)) {
+                continue;
+            }
         }
         const view = elements.view(frame);
         const end = integer(frame.link.tree, row.first);
@@ -164,8 +209,9 @@ function others(frame: mut<Frame>, source: Source, variables: Variables, ranges:
         if (after !== null) {
             const gaps = list(frame.link.tree, bounds);
             value = runtimeCall2(frame.link, runtimeSkippedof, view, gaps);
-        } else if (bounds.count() === 0) {value = runtimeCall2(frame.link, runtimeTailof, view, end);}
-        else {
+        } else if (bounds.count() === 0) {
+            value = runtimeCall2(frame.link, runtimeTailof, view, end);
+        } else {
             let inputs = new IdList<Expression>();
             inputs.append(view);
             inputs.append(list(frame.link.tree, bounds));
@@ -225,9 +271,21 @@ function halves(frame: mut<Frame>, source: Source, variables: Variables, id: Ope
     give(frame, source, variables, operation.second, new Result(high, false));
 }
 
-export function takeApart(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Parts): void {
-    if (is<Unpack>(operation)) {return fields(frame, source, variables, operation);}
-    if (is<UnpackList>(operation)) {return elements(frame, source, variables, operation);}
-    if (operation.fails && frame.link.gpu.device !== null) {return deviceSplit(frame, source, variables, id, operation);}
+export function takeApart(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    id: OperationId,
+    operation: Parts,
+): void {
+    if (is<Unpack>(operation)) {
+        return fields(frame, source, variables, operation);
+    }
+    if (is<UnpackList>(operation)) {
+        return elements(frame, source, variables, operation);
+    }
+    if (operation.fails && frame.link.gpu.device !== null) {
+        return deviceSplit(frame, source, variables, id, operation);
+    }
     halves(frame, source, variables, id, operation);
 }

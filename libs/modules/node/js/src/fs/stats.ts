@@ -13,9 +13,15 @@ export class Stats {
         this.link = link;
     }
 
-    isFile(): boolean { return this.file; }
-    isDirectory(): boolean { return this.folder; }
-    isSymbolicLink(): boolean { return this.link; }
+    isFile(): boolean {
+        return this.file;
+    }
+    isDirectory(): boolean {
+        return this.folder;
+    }
+    isSymbolicLink(): boolean {
+        return this.link;
+    }
 }
 
 export class Dirent {
@@ -38,7 +44,7 @@ export class Dirent {
         fifo: boolean,
         socket: boolean,
         blockDevice: boolean,
-        characterDevice: boolean
+        characterDevice: boolean,
     ) {
         this.name = name;
         this.parentPath = parentPath;
@@ -51,13 +57,27 @@ export class Dirent {
         this.characterDevice = characterDevice;
     }
 
-    isFile(): boolean { return this.file; }
-    isDirectory(): boolean { return this.folder; }
-    isSymbolicLink(): boolean { return this.link; }
-    isFIFO(): boolean { return this.fifo; }
-    isSocket(): boolean { return this.socket; }
-    isBlockDevice(): boolean { return this.blockDevice; }
-    isCharacterDevice(): boolean { return this.characterDevice; }
+    isFile(): boolean {
+        return this.file;
+    }
+    isDirectory(): boolean {
+        return this.folder;
+    }
+    isSymbolicLink(): boolean {
+        return this.link;
+    }
+    isFIFO(): boolean {
+        return this.fifo;
+    }
+    isSocket(): boolean {
+        return this.socket;
+    }
+    isBlockDevice(): boolean {
+        return this.blockDevice;
+    }
+    isCharacterDevice(): boolean {
+        return this.characterDevice;
+    }
 }
 
 export class WatchEvent {
@@ -79,15 +99,7 @@ export class StatFs {
     readonly files: int64;
     readonly ffree: int64;
 
-    constructor(
-        type: int64,
-        bsize: int64,
-        blocks: int64,
-        bfree: int64,
-        bavail: int64,
-        files: int64,
-        ffree: int64
-    ) {
+    constructor(type: int64, bsize: int64, blocks: int64, bfree: int64, bavail: int64, files: int64, ffree: int64) {
         this.type = type;
         this.bsize = bsize;
         this.blocks = blocks;

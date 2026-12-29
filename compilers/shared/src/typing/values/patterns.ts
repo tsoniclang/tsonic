@@ -26,7 +26,13 @@ export class Pattern implements ImplicitlyCopyable {
         this.type = type;
     }
 
-    static select(context: mut<Context>, callee: NodeId, list: NodeId | null, shape: boolean, reports: mut<Reports>): Pattern | null {
+    static select(
+        context: mut<Context>,
+        callee: NodeId,
+        list: NodeId | null,
+        shape: boolean,
+        reports: mut<Reports>,
+    ): Pattern | null {
         const syntax = context.bindings.syntax();
         const site = syntax.span(callee);
         const count: uint32 = list === null ? 0 : syntax.childCount(list);
@@ -39,12 +45,24 @@ export class Pattern implements ImplicitlyCopyable {
     }
 
     // The pattern that stands in the source as this type.
-    static of(context: mut<Context>, callee: NodeId, annotation: NodeId, shape: boolean, reports: mut<Reports>): Pattern | null {
-        if (!resolve(context, annotation, reports)) {return null;}
+    static of(
+        context: mut<Context>,
+        callee: NodeId,
+        annotation: NodeId,
+        shape: boolean,
+        reports: mut<Reports>,
+    ): Pattern | null {
+        if (!resolve(context, annotation, reports)) {
+            return null;
+        }
         const type = context.headers.typeAt(annotation);
-        if (type === null) {throw new Error("Missing type of a pattern");}
+        if (type === null) {
+            throw new Error("Missing type of a pattern");
+        }
         const pattern = context.bindings.syntax().span(annotation);
-        if (!context.headers.requirePattern(type, pattern, reports)) {return null;}
+        if (!context.headers.requirePattern(type, pattern, reports)) {
+            return null;
+        }
         if (shape && !context.headers.types().kind(type).same(kindRecord)) {
             reports.report(Finding.plain(issueSHAPE02, pattern, null));
             return null;
@@ -53,38 +71,74 @@ export class Pattern implements ImplicitlyCopyable {
     }
 
     // The test for the fields of a record type.
-    private fields(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    private fields(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        node: NodeId,
+        id: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const shape = shapeTest(context, rows, id, new Asked(this.annotation, this.type), reports);
-        if (shape === null) {return null;}
+        if (shape === null) {
+            return null;
+        }
         const question = new Question(this.type, false, shape.test);
         const types = context.headers.types();
         const empty = types.existingPrimitive(kindNever);
-        return rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, shape.split, answer(shape.split, empty), question));
+        return rows.expression(
+            node,
+            types.existingPrimitive(kindBoolean),
+            new Tested(id, shape.split, answer(shape.split, empty), question),
+        );
     }
 
     // The test where an answer that is known is a mistake if it asks for fields. A `switch` has its own rule for this.
-    apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    apply(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        node: NodeId,
+        id: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const test = this.test(context, rows, node, id, reports);
-        if (test === null || !this.shape) {return test;}
+        if (test === null || !this.shape) {
+            return test;
+        }
         const meaning = rows.expressions.at(test).meaning;
-        if (!is<Tested>(meaning) || meaning.known === null) {return test;}
+        if (!is<Tested>(meaning) || meaning.known === null) {
+            return test;
+        }
         const site = context.bindings.syntax().span(this.annotation);
         reports.report(Finding.named(issueSHAPE01, site, meaning.known ? "Always" : "Never", null));
         return null;
     }
 
-    test(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    test(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        node: NodeId,
+        id: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const value = rows.expressions.at(id);
-        if (is<Faulty>(value.meaning)) {return null;}
+        if (is<Faulty>(value.meaning)) {
+            return null;
+        }
         const syntax = context.bindings.syntax();
         if (context.headers.types().kind(value.type).same(kindVoid)) {
-            reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee), "Value", "Void"));
+            reports.report(
+                Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee), "Value", "Void"),
+            );
             return null;
         }
         const site = syntax.span(this.annotation);
-        if (this.shape) {return this.fields(context, rows, node, id, reports);}
+        if (this.shape) {
+            return this.fields(context, rows, node, id, reports);
+        }
         const split = partition(context.headers.editTypes(), value.type, this.type, reports, site);
-        if (split === null) {return null;}
+        if (split === null) {
+            return null;
+        }
         const types = context.headers.types();
         const test = checked(id, split, this.type, types.existingPrimitive(kindNever));
         return rows.expression(node, types.existingPrimitive(kindBoolean), test);
@@ -100,12 +154,19 @@ function checked(id: ExpressionId, split: Partition, pattern: TypeId, empty: Typ
     return new Tested(id, split, answer(split, empty), new Question(pattern, false, null));
 }
 
-export function absenceTest(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, operand: ExpressionId,
-    reports: mut<Reports>): ExpressionId | null {
+export function absenceTest(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    operand: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId | null {
     const value = rows.expressions.at(operand);
     const site = context.bindings.syntax().span(node);
     const split = partitionAbsence(context.headers.editTypes(), value.type, reports, site);
-    if (split === null) {return null;}
+    if (split === null) {
+        return null;
+    }
     const types = context.headers.types();
     const test = checked(operand, split, types.existingPrimitive(kindAbsence), types.existingPrimitive(kindNever));
     return rows.expression(node, types.existingPrimitive(kindBoolean), test);

@@ -17,7 +17,12 @@ test("layout uses only physically stored slots and reports the exact expanding e
     assert.equal(issue?.related[0]?.start, bad.indexOf("Bad<T>"));
     const valid = start + "class Valid<T> {item:Pair<Valid<T>,Wrap<Wrap<T>>>;}";
     assert.equal(resolved(valid).reports.errorCount(), 0);
-    assert.equal(resolved(start + 'import { reference } from "lang:classes"; @reference class Link<T> {item:Wrap<Link<T>>;}').reports.errorCount(), 0);
+    assert.equal(
+        resolved(
+            start + 'import { reference } from "lang:classes"; @reference class Link<T> {item:Wrap<Link<T>>;}',
+        ).reports.errorCount(),
+        0,
+    );
 });
 
 test("class member and parameter namespaces are bound before any declaration requests a body", () => {
@@ -67,7 +72,9 @@ test("every storage work cut is sticky and separate from alias or signature admi
         assert.equal(reports.stopped(), true);
         assert.equal(resolveHeaders(bindings, reports), null);
         const issue = reports.limit(new Catalog());
-        if (issue.charge.operation() !== "storage") {continue;}
+        if (issue.charge.operation() !== "storage") {
+            continue;
+        }
         assert.equal(issue.usage.dimension.name, "work");
         stops.push(issue.charge.extent(0)?.start ?? -1);
     }

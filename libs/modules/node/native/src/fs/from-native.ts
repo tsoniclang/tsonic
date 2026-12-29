@@ -12,19 +12,36 @@ export function toStats(found: Slice<int64>): Stats {
 }
 
 export function dirent(name: string, parent: string, kind: uint8): Dirent {
-    return new Dirent(name, parent, kind === 8, kind === 4, kind === 10, kind === 1, kind === 12, kind === 6, kind === 2);
+    return new Dirent(
+        name,
+        parent,
+        kind === 8,
+        kind === 4,
+        kind === 10,
+        kind === 1,
+        kind === 12,
+        kind === 6,
+        kind === 2,
+    );
 }
 
 export function validateLength(length: int64): void {
-    if (length < 0) {throw new Error("ERR_OUT_OF_RANGE: The length cannot be negative");}
+    if (length < 0) {
+        throw new Error("ERR_OUT_OF_RANGE: The length cannot be negative");
+    }
 }
 
 export function validatePosition(position: int64 | null): void {
-    if (position !== null && position < 0) {throw new Error("ERR_OUT_OF_RANGE: The position cannot be negative");}
+    if (position !== null && position < 0) {
+        throw new Error("ERR_OUT_OF_RANGE: The position cannot be negative");
+    }
 }
 
 export function fileEncoding(encoding: string): string {
     validateTextEncoding(encoding);
-    try { return normalizeEncoding(encoding); }
-    catch { throw new Error("ERR_INVALID_ARG_VALUE: Unknown file encoding " + encoding); }
+    try {
+        return normalizeEncoding(encoding);
+    } catch {
+        throw new Error("ERR_INVALID_ARG_VALUE: Unknown file encoding " + encoding);
+    }
 }

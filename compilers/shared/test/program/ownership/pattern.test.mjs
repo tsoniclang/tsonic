@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/ownership/pattern.tsonic.ts"); });
+before(async () => {
+    api = await compileClient("test/program/ownership/pattern.tsonic.ts");
+});
 
 test("a skipped slot owns both the inner gap and the open suffix", () => {
     assert.equal(api.intervals(true, false, true), "0:0:4,1:2:4,3:*:4");

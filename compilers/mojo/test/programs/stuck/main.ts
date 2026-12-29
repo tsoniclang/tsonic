@@ -1,7 +1,9 @@
 import { never, print } from "./later.js";
 
 class Trace {
-    @drop end(this: mut<Trace>): void { print("released"); }
+    @drop end(this: mut<Trace>): void {
+        print("released");
+    }
 }
 
 async function part(): Task<void> {

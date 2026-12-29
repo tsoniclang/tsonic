@@ -1,10 +1,15 @@
 // Compiler selection owns the ordered vocabulary. Check that the detached ids
 // address that exact graph before using the plan to encode or restore a failure.
 export function failureLayout(selected) {
-    if (selected === null) {return null;}
+    if (selected === null) {
+        return null;
+    }
     const { plan, report, detail } = selected;
-    if (!Number.isSafeInteger(plan.factory) || plan.factory < 0 ||
-        !report.parts.some(part => part.type === detail.id && part.name === "detail")) {
+    if (
+        !Number.isSafeInteger(plan.factory) ||
+        plan.factory < 0 ||
+        !report.parts.some(part => part.type === detail.id && part.name === "detail")
+    ) {
         throw Error("Failure plan and report refer to different graphs");
     }
     const contents = detail.parts.filter(part => part.shape.family !== "null");
@@ -17,13 +22,19 @@ export function failureLayout(selected) {
         throw Error("Missing checked failure alternatives");
     }
     const names = plan.kinds.map((item, i) => {
-        if (members[i]?.id !== item.id || members[i].family !== "nominal" ||
-            typeof item.name !== "string" || !/^[\p{ID_Start}_]\p{ID_Continue}*$/u.test(item.name)) {
+        if (
+            members[i]?.id !== item.id ||
+            members[i].family !== "nominal" ||
+            typeof item.name !== "string" ||
+            !/^[\p{ID_Start}_]\p{ID_Continue}*$/u.test(item.name)
+        ) {
             throw Error("Inconsistent failure alternative " + i);
         }
         return item.name;
     });
-    if (new Set(names).size !== names.length) {throw Error("Ambiguous failure kind");}
+    if (new Set(names).size !== names.length) {
+        throw Error("Ambiguous failure kind");
+    }
     const cases = code?.shape.parts.map(part => part.shape.family) ?? [];
     if (cases.length !== 3 || !["int32", "string", "null"].every(family => cases.includes(family))) {
         throw Error("Incompatible native code domain");

@@ -10,11 +10,16 @@ function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, in
     while (true) {
         const scalar = source.scalarAt(cursor.position());
         const value = digit(scalar);
-        if (value !== null && value < radix) {previous = true;}
-        else if (scalar !== null && scalar === 0x5f) {
-            if (!previous) {valid = false;}
+        if (value !== null && value < radix) {
+            previous = true;
+        } else if (scalar !== null && scalar === 0x5f) {
+            if (!previous) {
+                valid = false;
+            }
             previous = false;
-        } else {return previous && valid;}
+        } else {
+            return previous && valid;
+        }
         cursor.read();
     }
 }
@@ -28,22 +33,32 @@ export function floatingToken(source: SourceText, cursor: mut<SourceCursor>, fir
         cursor.read();
         valid = digits(source, cursor, radix, false);
     } else {
-        if (first === 0x30 && next !== null && (decimal(next) || next === 0x5f)) {valid = false;}
-        if (!digits(source, cursor, 10, !floating)) {valid = false;}
+        if (first === 0x30 && next !== null && (decimal(next) || next === 0x5f)) {
+            valid = false;
+        }
+        if (!digits(source, cursor, 10, !floating)) {
+            valid = false;
+        }
         next = source.scalarAt(cursor.position());
         if (!floating && next !== null && next === 0x2e) {
             floating = true;
             cursor.read();
             next = source.scalarAt(cursor.position());
-            if (next !== null && (decimal(next) || next === 0x5f) && !digits(source, cursor, 10, false)) {valid = false;}
+            if (next !== null && (decimal(next) || next === 0x5f) && !digits(source, cursor, 10, false)) {
+                valid = false;
+            }
             next = source.scalarAt(cursor.position());
         }
         if (next !== null && (next === 0x65 || next === 0x45)) {
             floating = true;
             cursor.read();
             next = source.scalarAt(cursor.position());
-            if (next !== null && (next === 0x2b || next === 0x2d)) {cursor.read();}
-            if (!digits(source, cursor, 10, false)) {valid = false;}
+            if (next !== null && (next === 0x2b || next === 0x2d)) {
+                cursor.read();
+            }
+            if (!digits(source, cursor, 10, false)) {
+                valid = false;
+            }
         }
     }
     next = source.scalarAt(cursor.position());
@@ -52,6 +67,8 @@ export function floatingToken(source: SourceText, cursor: mut<SourceCursor>, fir
         cursor.read();
         next = source.scalarAt(cursor.position());
     }
-    if (!valid || (next !== null && next === 0x5c)) {return null;}
+    if (!valid || (next !== null && next === 0x5c)) {
+        return null;
+    }
     return floating;
 }

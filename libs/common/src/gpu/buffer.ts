@@ -13,7 +13,9 @@ export class Buffer<T extends Plain> implements Copy {
     }
 
     part(start: uint32, count: uint32): Buffer<T> {
-        if (start > this.count || count > this.count - start) {throw new Error("GPU part exceeds the buffer");}
+        if (start > this.count || count > this.count - start) {
+            throw new Error("GPU part exceeds the buffer");
+        }
         return new Buffer<T>(subview<T>(this.native, start, count));
     }
 

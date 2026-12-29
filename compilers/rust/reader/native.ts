@@ -19,17 +19,31 @@ function instantiate(text: string, link: Link, names: string[], types: boolean):
     let origin = false;
     for (const code of text + " ") {
         const ch = string.fromCode(code.code) ?? "";
-        if (!",<>[]()|;: ={}".contains(ch)) { token += ch; continue; }
+        if (!",<>[]()|;: ={}".contains(ch)) {
+            token += ch;
+            continue;
+        }
         if (ch === "<") {
             depth += 1;
-            if (token === "borrow" || token === "mut" || token === "origins") { loan = depth; }
+            if (token === "borrow" || token === "mut" || token === "origins") {
+                loan = depth;
+            }
         }
-        if (origin) { result += substitute(token, link.names, names); }
-        else if (!types || (ch === ":" && depth !== 0 && token.startsWith("arg"))) { result += token; }
-        else { result += substitute(token, link.parameters, link.arguments); }
-        if (ch === "," && depth === loan && loan !== 0) { origin = true; }
+        if (origin) {
+            result += substitute(token, link.names, names);
+        } else if (!types || (ch === ":" && depth !== 0 && token.startsWith("arg"))) {
+            result += token;
+        } else {
+            result += substitute(token, link.parameters, link.arguments);
+        }
+        if (ch === "," && depth === loan && loan !== 0) {
+            origin = true;
+        }
         if (ch === ">" && depth !== 0) {
-            if (depth === loan) { loan = 0; origin = false; }
+            if (depth === loan) {
+                loan = 0;
+                origin = false;
+            }
             depth -= 1;
         }
         result += ch;
@@ -40,16 +54,32 @@ function instantiate(text: string, link: Link, names: string[], types: boolean):
 
 function substitute(name: string, keys: string[], values: string[]): string {
     for (let i: uint32 = 0; i < keys.count; i += 1) {
-        if (name === keys[i]) { return values[i]; }
+        if (name === keys[i]) {
+            return values[i];
+        }
     }
     return name;
 }
 
 function scalarArgument(name: string): boolean {
-    return name === "char" || name === "boolean" || name === "int8" || name === "uint8" ||
-        name === "int16" || name === "uint16" || name === "int32" || name === "uint32" ||
-        name === "int128" || name === "uint128" || name === "int64" || name === "uint64" || name === "float16" || name === "bfloat16" ||
-        name === "float32" || name === "float64";
+    return (
+        name === "char" ||
+        name === "boolean" ||
+        name === "int8" ||
+        name === "uint8" ||
+        name === "int16" ||
+        name === "uint16" ||
+        name === "int32" ||
+        name === "uint32" ||
+        name === "int128" ||
+        name === "uint128" ||
+        name === "int64" ||
+        name === "uint64" ||
+        name === "float16" ||
+        name === "bfloat16" ||
+        name === "float32" ||
+        name === "float64"
+    );
 }
 
 // Substitution at a type leaf is independent of its container. A
@@ -61,21 +91,36 @@ function conversions(link: Link, closed: mut<Link>): string {
             const parameter = link.parameters[k];
             const text = closed.arguments[k] === "string";
             form = form.replaceAll("param(" + parameter + ")", text ? "string" : "direct");
-            if (!text || i === link.inputs.count) { continue; }
+            if (!text || i === link.inputs.count) {
+                continue;
+            }
             const spelling = link.inputs[i];
-            if (spelling === "owned<" + parameter + ">") { form = "string"; }
+            if (spelling === "owned<" + parameter + ">") {
+                form = "string";
+            }
             if (spelling === parameter && form === "&") {
-                if (link.result.contains("borrow<") || link.result.contains("origins<") || link.result.contains("mut<")) {
+                if (
+                    link.result.contains("borrow<") ||
+                    link.result.contains("origins<") ||
+                    link.result.contains("mut<")
+                ) {
                     return "returned loan could point into a temporary String";
                 }
                 form = "ref-string";
             }
-            if ((form === "&" && spelling.startsWith(parameter + "[")) ||
+            if (
+                (form === "&" && spelling.startsWith(parameter + "[")) ||
                 (form === "&mut" && spelling.startsWith("mut<" + parameter + "[")) ||
-                spelling === "mut<" + parameter + ">" || spelling === "Slice<" + parameter + ">" ||
-                spelling === "mut<Slice<" + parameter + ">>") { return "a loan would point into converted string storage"; }
+                spelling === "mut<" + parameter + ">" ||
+                spelling === "Slice<" + parameter + ">" ||
+                spelling === "mut<Slice<" + parameter + ">>"
+            ) {
+                return "a loan would point into converted string storage";
+            }
         }
-        if (form.contains("param(")) { return "unbound native conversion parameter"; }
+        if (form.contains("param(")) {
+            return "unbound native conversion parameter";
+        }
         closed.conversions[i] = form === "option(direct)" ? "direct" : form;
     }
     return "";
@@ -88,9 +133,15 @@ export function closeMember(link: Link, actuals: string[], owner: Link, argument
     }
     let combined = link.copy();
     let values: string[] = [];
-    for (const argument of actuals) {values.add(argument);}
-    for (const parameter of owner.parameters) {combined.parameters.add(parameter);}
-    for (const argument of argumentsOfOwner) {values.add(argument);}
+    for (const argument of actuals) {
+        values.add(argument);
+    }
+    for (const parameter of owner.parameters) {
+        combined.parameters.add(parameter);
+    }
+    for (const argument of argumentsOfOwner) {
+        values.add(argument);
+    }
     return closeLink(combined, values);
 }
 
@@ -101,47 +152,71 @@ export function closeLink(link: Link, actuals: string[]): Match {
     }
     let closed = link.copy();
     for (const actual of actuals) {
-        if (actual.trim().isEmpty) { return new Match(null, link.path + ": empty type argument"); }
+        if (actual.trim().isEmpty) {
+            return new Match(null, link.path + ": empty type argument");
+        }
         closed.arguments.add(actual);
     }
-    if (actuals.count === 0) { return new Match(move(closed), ""); }
+    if (actuals.count === 0) {
+        return new Match(move(closed), "");
+    }
     if (link.conversions.count !== link.inputs.count + 1) {
         return new Match(null, link.path + ": missing conversions");
     }
     const problem = conversions(link, closed);
-    if (!problem.isEmpty) { return new Match(null, link.path + ": " + problem); }
+    if (!problem.isEmpty) {
+        return new Match(null, link.path + ": " + problem);
+    }
     for (let i: uint32 = 0; i < link.inputs.count; i += 1) {
         let text = instantiate(link.inputs[i], closed, link.names, true);
         for (let k: uint32 = 0; k < actuals.count; k += 1) {
-            if (link.inputs[i] !== "owned<" + link.parameters[k] + ">") { continue; }
-            if (scalarArgument(actuals[k])) { text = actuals[k]; }
+            if (link.inputs[i] !== "owned<" + link.parameters[k] + ">") {
+                continue;
+            }
+            if (scalarArgument(actuals[k])) {
+                text = actuals[k];
+            }
         }
         closed.inputs[i] = text;
     }
     const result = instantiate(link.result, closed, link.names, true);
     closed.result = result;
-    if (result === "string" && link.result !== result) { closed.conversions[link.inputs.count] = "string"; }
+    if (result === "string" && link.result !== result) {
+        closed.conversions[link.inputs.count] = "string";
+    }
     closed.bounds = [];
     for (const constraint of link.bounds) {
         const bound = instantiate(constraint, closed, link.names, true);
-        if (!link.proven.has(bound)) {closed.bounds.add(bound);}
+        if (!link.proven.has(bound)) {
+            closed.bounds.add(bound);
+        }
     }
     return new Match(move(closed), "");
 }
 
-export function compareClass(link: Link, actuals: string[], fields: { name: string, type: string }[]): string {
-    if (fields.count === 0) {return "";}
-    if (link.parameters.count !== actuals.count) {return link.path + ": wrong type argument count";}
+export function compareClass(link: Link, actuals: string[], fields: { name: string; type: string }[]): string {
+    if (fields.count === 0) {
+        return "";
+    }
+    if (link.parameters.count !== actuals.count) {
+        return link.path + ": wrong type argument count";
+    }
     let closed = link.copy();
-    for (const actual of actuals) {closed.arguments.add(actual);}
+    for (const actual of actuals) {
+        closed.arguments.add(actual);
+    }
     let native = new Map<string, string>();
     for (const member of link.fields) {
-        if (native.has(member.source)) {return link.path + " repeats field " + member.source;}
+        if (native.has(member.source)) {
+            return link.path + " repeats field " + member.source;
+        }
         native.set(member.source, member.type);
     }
     for (const field of fields) {
         const template = native.get(field.name);
-        if (template === null) {return link.path + " lacks public field " + field.name;}
+        if (template === null) {
+            return link.path + " lacks public field " + field.name;
+        }
         const found = instantiate(template, closed, link.names, true);
         if (field.type !== found) {
             return link.path + " field " + field.name + " expects " + field.type + ", found " + found;

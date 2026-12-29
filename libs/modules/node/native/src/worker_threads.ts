@@ -1,25 +1,49 @@
 import { EventSubscription } from "./events";
 import { readableFromBorrowedNative, writableFromNative } from "./stream/platform";
 import type { Readable, Writable } from "./stream";
-import type {
-    BroadcastChannelHandle,
-    MessagePortHandle,
-    WorkerHandle,
-    WorkerStart
-} from "./worker_threads/native";
-import { prepareWorkerOptions, resourceLimitsFromValues, ResourceLimits, WorkerOptions } from "./worker_threads/options";
+import type { BroadcastChannelHandle, MessagePortHandle, WorkerHandle, WorkerStart } from "./worker_threads/native";
+import {
+    prepareWorkerOptions,
+    resourceLimitsFromValues,
+    ResourceLimits,
+    WorkerOptions,
+} from "./worker_threads/options";
 
 export { ResourceLimits, WorkerOptions } from "./worker_threads/options";
 
 import {
-    createWorker, terminateWorker, postWorkerMessage, onWorkerMessage,
-    onWorkerMessageError, onWorkerError, onWorkerExit, onWorkerOnline,
-    workerRef, workerUnref, workerThreadId, workerResourceLimits,
-    workerThreadName, mainThread, currentThreadId, parentPortHandle,
-    workerDataPayload, createMessageChannel, portPostMessage, portStart,
-    portClose, portIsClosed, onPortMessage, onPortMessageError,
-    onPortClose, createBroadcastChannel, channelPost, channelClose,
-    channelIsClosed, channelName, onChannelMessage, onChannelMessageError
+    createWorker,
+    terminateWorker,
+    postWorkerMessage,
+    onWorkerMessage,
+    onWorkerMessageError,
+    onWorkerError,
+    onWorkerExit,
+    onWorkerOnline,
+    workerRef,
+    workerUnref,
+    workerThreadId,
+    workerResourceLimits,
+    workerThreadName,
+    mainThread,
+    currentThreadId,
+    parentPortHandle,
+    workerDataPayload,
+    createMessageChannel,
+    portPostMessage,
+    portStart,
+    portClose,
+    portIsClosed,
+    onPortMessage,
+    onPortMessageError,
+    onPortClose,
+    createBroadcastChannel,
+    channelPost,
+    channelClose,
+    channelIsClosed,
+    channelName,
+    onChannelMessage,
+    onChannelMessageError,
 } from "./worker_threads/platform";
 
 function startWorker(filename: string, options: WorkerOptions): WorkerStart {
@@ -81,37 +105,29 @@ export class Worker {
     }
 
     onMessage(
-        listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>
+        listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>,
     ): origins<EventSubscription, listener> {
         const sink = messageSink(move(listener));
         const remove = onWorkerMessage(this.handle, move(sink));
         return new EventSubscription(move(remove));
     }
 
-    onMessageError(
-        listener: owned<(error: Error) => void>
-    ): origins<EventSubscription, listener> {
+    onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
         const remove = onWorkerMessageError(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
 
-    onError(
-        listener: owned<(error: Error) => void>
-    ): origins<EventSubscription, listener> {
+    onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
         const remove = onWorkerError(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
 
-    onExit(
-        listener: owned<(code: int32) => void>
-    ): origins<EventSubscription, listener> {
+    onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener> {
         const remove = onWorkerExit(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
 
-    onOnline(
-        listener: owned<() => void>
-    ): origins<EventSubscription, listener> {
+    onOnline(listener: owned<() => void>): origins<EventSubscription, listener> {
         const remove = onWorkerOnline(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
@@ -150,23 +166,19 @@ export class MessagePort {
     }
 
     onMessage(
-        listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>
+        listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>,
     ): origins<EventSubscription, listener> {
         const sink = messageSink(move(listener));
         const remove = onPortMessage(this.handle, move(sink));
         return new EventSubscription(move(remove));
     }
 
-    onMessageError(
-        listener: owned<(error: Error) => void>
-    ): origins<EventSubscription, listener> {
+    onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
         const remove = onPortMessageError(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
 
-    onClose(
-        listener: owned<() => void>
-    ): origins<EventSubscription, listener> {
+    onClose(listener: owned<() => void>): origins<EventSubscription, listener> {
         const remove = onPortClose(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
@@ -206,16 +218,12 @@ export class BroadcastChannel {
         return channelIsClosed(this.handle);
     }
 
-    onMessage(
-        listener: owned<(message: owned<string | uint8[]>) => void>
-    ): origins<EventSubscription, listener> {
+    onMessage(listener: owned<(message: owned<string | uint8[]>) => void>): origins<EventSubscription, listener> {
         const remove = onChannelMessage(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
 
-    onMessageError(
-        listener: owned<(error: Error) => void>
-    ): origins<EventSubscription, listener> {
+    onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
         const remove = onChannelMessageError(this.handle, move(listener));
         return new EventSubscription(move(remove));
     }
@@ -245,13 +253,13 @@ function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
     let ports: MessagePort[] = [];
     ports.reserve(handles.len());
     for (let i: uint32 = 0; i < handles.len(); i += 1) {
-        ports.push(new MessagePort((handles[i]).clone()));
+        ports.push(new MessagePort(handles[i].clone()));
     }
     return move(ports);
 }
 
 function messageSink(
-    handler: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>
+    handler: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>,
 ): origins<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void, handler> {
     const callback = move(handler);
     return move((message: owned<string | uint8[]>, handles: MessagePortHandle[]): void => {

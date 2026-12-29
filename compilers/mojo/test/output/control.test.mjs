@@ -14,7 +14,9 @@ function runOutput(files, label, program) {
         writeFileSync(path, file.text);
     }
     const main = join(dir, program === undefined ? "start.mojo" : "main.mojo");
-    if (program !== undefined) {writeFileSync(main, program);}
+    if (program !== undefined) {
+        writeFileSync(main, program);
+    }
     const result = runMojo(main, ["-I", resolve("dist/mojo")]);
     assert.equal(result.code, 0, result.errors);
     return result.out;
@@ -58,7 +60,10 @@ test("the shared guard and the ordered reads give native expressions", () => {
 });
 
 test("the first operand and pending result keep their old values through later changes", () => {
-    const out = runOutput(files, "control", `from tsonic_program.app.entry import add, order, count, choose, last, both
+    const out = runOutput(
+        files,
+        "control",
+        `from tsonic_program.app.entry import add, order, count, choose, last, both
 
 def main():
     print(add(2, 3, 4), count(0), count(3))
@@ -71,7 +76,8 @@ def main():
     var first = both(True, n)
     var second = both(False, n)
     print(first, second, n)
-`);
+`,
+    );
     assert.equal(out, "14 1 4\n42 7 0\n2 11\n11 12\n1 2 14\n");
 });
 
@@ -104,7 +110,10 @@ export function collect(n: int32): int32 {
     assert.match(entry, /struct generate_inputs\(Unopened\):/);
     assert.match(entry, /struct generate_frame\[origin_r: ImmOrigin\]\(Stepped\):/);
     assert.match(entry, /Keep\[Pointer\[List\[Int32\], Self.origin_r\]\]/);
-    const out = runOutput(files, "frame-fields", `from tsonic_program.app.entry import score, collect
+    const out = runOutput(
+        files,
+        "frame-fields",
+        `from tsonic_program.app.entry import score, collect
 from tsonic_runtime.frame import finish
 from tsonic_frames import newloop
 
@@ -120,7 +129,8 @@ def main():
         loop^.end()
     except failure:
         print("failed to end")
-`);
+`,
+    );
     assert.equal(out, "38\n19\n");
 });
 
@@ -205,7 +215,13 @@ export function main(): void {
 });
 
 test("two disjoint mutable elements keep one owner across modules and on failure", () => {
-    const moduleOf = (module, text) => ({ instance: "app", module, logical: module + ".ts", path: "src/" + module + ".ts", text });
+    const moduleOf = (module, text) => ({
+        instance: "app",
+        module,
+        logical: module + ".ts",
+        path: "src/" + module + ".ts",
+        text,
+    });
     const helpers = `
 export function pair(a: mut<int32>, b: mut<int32>): void { a += 1; b += a; }
 export function fail(a: mut<int32>, b: mut<int32>, n: mut<int32>): void {
@@ -431,29 +447,29 @@ export function main(): void {
 
 test("ordered text parts retain widths, spelling, aliasing and failure order", () => {
     const source = [
-        'class Label { text: string; constructor(text: string) { this.text = text; } }',
-        'function bump(n: mut<int32>): int32 { n += 1; return n; }',
+        "class Label { text: string; constructor(text: string) { this.text = text; } }",
+        "function bump(n: mut<int32>): int32 { n += 1; return n; }",
         'function stop(n: mut<int32>): string { n += 1; throw new Error("stop"); }',
-        'function display(lo: int64, hi: uint64, flag: boolean, zero: float64): string {',
-        '    return `π ${lo} ${hi} ${flag} ${!flag} ${zero}`;',
-        '}',
-        'export function main(): void {',
-        '    const lo: int64 = -9223372036854775808;',
-        '    const hi: uint64 = 18446744073709551615;',
-        '    const shown = display(lo, hi, true, -0.0);',
+        "function display(lo: int64, hi: uint64, flag: boolean, zero: float64): string {",
+        "    return `π ${lo} ${hi} ${flag} ${!flag} ${zero}`;",
+        "}",
+        "export function main(): void {",
+        "    const lo: int64 = -9223372036854775808;",
+        "    const hi: uint64 = 18446744073709551615;",
+        "    const shown = display(lo, hi, true, -0.0);",
         '    if (shown !== "π -9223372036854775808 18446744073709551615 true false -0") throw new Error(shown);',
-        '    let n: int32 = 1;',
-        '    let result = `${n}${bump(n)}${n}${bump(n)}`;',
+        "    let n: int32 = 1;",
+        "    let result = `${n}${bump(n)}${n}${bump(n)}`;",
         '    if (result !== "1223" || n !== 3) throw new Error("order");',
-        '    result += `:${result}${n}`;',
+        "    result += `:${result}${n}`;",
         '    if (result !== "1223:12233") throw new Error("append");',
         '    let box = new Label("x");',
-        '    box.text = `[${box.text}${n}]`;',
+        "    box.text = `[${box.text}${n}]`;",
         '    if (box.text !== "[x3]") throw new Error("field");',
-        '    try { result = `${bump(n)}${stop(n)}${bump(n)}`; }',
+        "    try { result = `${bump(n)}${stop(n)}${bump(n)}`; }",
         '    catch (error) { if (n === 5 && result === "1223:12233") return; }',
         '    throw new Error("failed part");',
-        '}',
+        "}",
     ].join("\n");
     const { files } = projectsOf({ source }).projects[0];
     const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
@@ -525,7 +541,13 @@ export function main(): void {
 });
 
 test("typed interface receivers keep the chosen read origin across modules", () => {
-    const moduleOf = (module, text) => ({ instance: "app", module, logical: module + ".ts", path: "src/" + module + ".ts", text });
+    const moduleOf = (module, text) => ({
+        instance: "app",
+        module,
+        logical: module + ".ts",
+        path: "src/" + module + ".ts",
+        text,
+    });
     const helpers = `
 export interface Source<T> { read(): T; }
 export function number(x: Source<int32>): int32 { return x.read(); }
@@ -812,7 +834,10 @@ export function main(): void {
     assert.match(code, /Optional\[OwnedPointer\[Node\]\]/);
     assert.match(code, /List\[Optional\[Node\]\]/);
     assert.match(code, /def root\(var x: \w+Read\[/);
-    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/);
+    assert.doesNotMatch(
+        code,
+        /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/,
+    );
     assert.equal(runOutput(files, "pending-owners"), "");
 });
 
@@ -934,12 +959,16 @@ export function main(): void {
     assert.match(code, /ArcPointer\[SharedCell_\d+\]/);
     assert.match(code, /\.compare_exchange\(expected, desired\)/);
     assert.match(code, /\.fetch_sub\(1\) == 1/);
-    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared|stepshared|startshared)\b/);
+    assert.doesNotMatch(
+        code,
+        /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared|stepshared|startshared)\b/,
+    );
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });
 
-for (const captures of [false, true]) {test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
-    const source = `
+for (const captures of [false, true]) {
+    test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
+        const source = `
 class Job {
     run: () => int32;
     constructor(run: owned<() => int32>) { this.run = move(run); }
@@ -962,13 +991,14 @@ export function main(): void {
     if (weak.upgrade() !== null) throw new Error("expired");
 }
 `;
-    const { files } = projectsOf({ source }).projects[0];
-    const code = files.map(f => f.text).join("\n");
-    const check = captures ? assert.match : assert.doesNotMatch;
-    check(code, /struct SharedCell_\d+\[origin_r:/);
-    check(code, /struct SharedOwner_\d+\[origin_r:/);
-    assert.equal(runOutput(files, "arc-callback"), "");
-});}
+        const { files } = projectsOf({ source }).projects[0];
+        const code = files.map(f => f.text).join("\n");
+        const check = captures ? assert.match : assert.doesNotMatch;
+        check(code, /struct SharedCell_\d+\[origin_r:/);
+        check(code, /struct SharedOwner_\d+\[origin_r:/);
+        assert.equal(runOutput(files, "arc-callback"), "");
+    });
+}
 
 test("a direct loan across a pending turn keeps its owner and the evaluated position", () => {
     const source = `

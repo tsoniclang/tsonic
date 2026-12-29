@@ -11,74 +11,126 @@ import { accepted, collect, compilerImports, emitted, prepared, providers, posit
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
 // As in the package that the command builds, so that both have the same modules.
-const program = "project", node = "@tsonic/node-js", common = "@tsonic/common";
+const program = "project",
+    node = "@tsonic/node-js",
+    common = "@tsonic/common";
 
 // The same installed package source is used for the first build and the reference clients.
 export function installedSources(packages, projectSource = () => null) {
-    const files = new Map(), settings = new Map();
+    const files = new Map(),
+        settings = new Map();
     function dependency(name, from) {
         const installed = createRequire(join(from, "package.json")).resolve(name + "/tsonic.json");
         packages.set(name, dirname(installed));
     }
     function settingsOf(name, folder) {
-        if (!settings.has(name)) {settings.set(name, JSON.parse(readFileSync(join(folder, "tsonic.json"), "utf8")));}
+        if (!settings.has(name)) {
+            settings.set(name, JSON.parse(readFileSync(join(folder, "tsonic.json"), "utf8")));
+        }
         return settings.get(name);
     }
     function source(instance, module) {
-        if (!packages.has(instance)) {return projectSource(instance, module);}
+        if (!packages.has(instance)) {
+            return projectSource(instance, module);
+        }
         const path = join(packages.get(instance), "src", module);
-        if (files.has(path)) {return files.get(path);}
+        if (files.has(path)) {
+            return files.get(path);
+        }
         const variant = path.replace(/\.ts$/, ".js.ts");
         const selected = existsSync(variant) ? variant : path;
-        if (!existsSync(selected)) {return null;}
-        files.set(path, { instance, module, bytes: readFileSync(selected), named: null, autoImport: settingsOf(instance, packages.get(instance)).autoImport });
+        if (!existsSync(selected)) {
+            return null;
+        }
+        files.set(path, {
+            instance,
+            module,
+            bytes: readFileSync(selected),
+            named: null,
+            autoImport: settingsOf(instance, packages.get(instance)).autoImport,
+        });
         return files.get(path);
     }
     function selected(instance, specifier) {
         const folder = packages.get(instance);
-        if (!folder || !specifier.startsWith("./") || !specifier.endsWith(".js")) {return undefined;}
-        const base = realpathSync(join(folder, "src")), file = realpathSync(join(base, specifier));
+        if (!folder || !specifier.startsWith("./") || !specifier.endsWith(".js")) {
+            return undefined;
+        }
+        const base = realpathSync(join(folder, "src")),
+            file = realpathSync(join(base, specifier));
         const path = relative(base, file);
-        if (isAbsolute(path) || path === ".." || path.startsWith(".." + sep)) {throw new Error("Outside source folder " + specifier);}
+        if (isAbsolute(path) || path === ".." || path.startsWith(".." + sep)) {
+            throw new Error("Outside source folder " + specifier);
+        }
         return file;
     }
     function library(instance, specifier) {
         if (specifier.startsWith("./") && specifier.endsWith(".js")) {
             const alias = source(instance, specifier.slice(2, -3) + ".ts");
             const folder = packages.get(instance);
-            if (!folder || !existsSync(join(folder, "src", specifier))) {return alias;}
-            if (alias) {throw new Error("Ambiguous JavaScript source " + specifier);}
+            if (!folder || !existsSync(join(folder, "src", specifier))) {
+                return alias;
+            }
+            if (alias) {
+                throw new Error("Ambiguous JavaScript source " + specifier);
+            }
             return null;
         }
-        if (specifier.startsWith("common:") && !packages.has(common)) {dependency(common, root);}
+        if (specifier.startsWith("common:") && !packages.has(common)) {
+            dependency(common, root);
+        }
         if (specifier.startsWith("platform:") && !packages.has("@tsonic/platform-js")) {
             dependency("@tsonic/platform-js", packages.get(common) ?? root);
         }
         for (const [name, folder] of packages) {
             const prefix = settingsOf(name, folder).name;
-            if (specifier === prefix) {return source(name, "index.ts");}
-            if (prefix.endsWith(":") && specifier.startsWith(prefix)) {return source(name, specifier.slice(prefix.length) + ".ts");}
+            if (specifier === prefix) {
+                return source(name, "index.ts");
+            }
+            if (prefix.endsWith(":") && specifier.startsWith(prefix)) {
+                return source(name, specifier.slice(prefix.length) + ".ts");
+            }
         }
         return null;
     }
-    const requests = rows => rows.map(({ instance, specifier, names }) => ({
-        instance, specifier, names, folder: packages.get(instance) ?? root,
-        source: selected(instance, specifier),
-    }));
+    const requests = rows =>
+        rows.map(({ instance, specifier, names }) => ({
+            instance,
+            specifier,
+            names,
+            folder: packages.get(instance) ?? root,
+            source: selected(instance, specifier),
+        }));
     return { source, library, requests };
 }
 
 export function described(api, project, requests) {
     const { modules, found } = readLibraries(root, requests, api.spelledMembers(project), new Set());
-    for (const library of found) {if (!library.found) {throw new Error(library.reason);}}
+    for (const library of found) {
+        if (!library.found) {
+            throw new Error(library.reason);
+        }
+    }
     for (const row of modules) {
         api.describeModule(project, row.instance, row.module, row.native, row.content);
         for (const item of row.items) {
-            api[item.members === undefined ? "declareItem" : "declareType"](project, item.id, item.name, item.native, item.text);
-            for (const member of item.members ?? []) {api.declareMember(project, member.id, member.native, member.text);}
+            api[item.members === undefined ? "declareItem" : "declareType"](
+                project,
+                item.id,
+                item.name,
+                item.native,
+                item.text,
+            );
+            for (const member of item.members ?? []) {
+                api.declareMember(project, member.id, member.native, member.text);
+            }
         }
-        for (const { name, id } of row.refers) {api.referTo(project, name, id);}
-        for (const { name, id } of row.passes) {api.passOn(project, name, id);}
+        for (const { name, id } of row.refers) {
+            api.referTo(project, name, id);
+        }
+        for (const { name, id } of row.passes) {
+            api.passOn(project, name, id);
+        }
         state(api, project, row.facts);
     }
     for (const [position, { instance, specifier }] of requests.entries()) {
@@ -88,23 +140,40 @@ export function described(api, project, requests) {
     return modules;
 }
 
-const calls = { function: "linkFunction", static: "linkStatic", value: "linkValue", object: "linkObject", field: "linkField" };
+const calls = {
+    function: "linkFunction",
+    static: "linkStatic",
+    value: "linkValue",
+    object: "linkObject",
+    field: "linkField",
+};
 const fixed = { string: "linkText", number: "linkNumber", boolean: "linkTruth" };
 
 function step(api, options, [name, ...values]) {
-    if (name === "refuse") {throw new Error(values[0]);}
-    if (name !== "fixed") {api[calls[name]](options, ...values);}
-    else if (values[1] === null) {api.linkNothing(options, values[0]);}
-    else {api[fixed[typeof values[1]]](options, ...values);}
+    if (name === "refuse") {
+        throw new Error(values[0]);
+    }
+    if (name !== "fixed") {
+        api[calls[name]](options, ...values);
+    } else if (values[1] === null) {
+        api.linkNothing(options, values[0]);
+    } else {
+        api[fixed[typeof values[1]]](options, ...values);
+    }
 }
 
 // Command sources and ordinary packages have the same logical module names.
 function linkHosts(api, options, project, sites, supplied) {
-    const { sources, place } = project, hosts = new Map();
+    const { sources, place } = project,
+        hosts = new Map();
     for (const site of sites) {
-        if (site.runtime !== null || supplied.has(site.id) || site.instance !== program) {continue;}
+        if (site.runtime !== null || supplied.has(site.id) || site.instance !== program) {
+            continue;
+        }
         const row = sources.get(site.source);
-        if (!row?.native) {continue;}
+        if (!row?.native) {
+            continue;
+        }
         const role = hostRole(row);
         if (!hosts.has(site.source)) {
             const fingerprint = hostFingerprint(row.text);
@@ -114,7 +183,9 @@ function linkHosts(api, options, project, sites, supplied) {
         const operation = { id, name, declaringClass, constructs, method, plain };
         hosts.get(site.source).operations.push(operation);
         const from = role === "platform" ? planned(place, row.native) : pathTo(place, row.native);
-        for (const action of hostSteps(operation, from)) {step(api, options, action);}
+        for (const action of hostSteps(operation, from)) {
+            step(api, options, action);
+        }
     }
     return hosts;
 }
@@ -129,24 +200,60 @@ main();
 
 // Writes the program into the new folder `directory` and gives its exports. `place` is where this folder will be, `further` has
 // files that are not in `command`, and `installed` is the folder of `@tsonic/node-js`.
-export async function firstCommand(api, directory, place, { exports, further = [], installed = join(root, "node_modules", node) } = {}) {
-    const sources = await commandSources(further), selected = Object.entries(exports ?? await commandExports());
+export async function firstCommand(
+    api,
+    directory,
+    place,
+    { exports, further = [], installed = join(root, "node_modules", node) } = {},
+) {
+    const sources = await commandSources(further),
+        selected = Object.entries(exports ?? (await commandExports()));
     const packages = new Map([[node, installed]]);
-    const { source, library: imported, requests } = installedSources(packages, (instance, module) => {
+    const {
+        source,
+        library: imported,
+        requests,
+    } = installedSources(packages, (instance, module) => {
         const row = sources.get(module);
-        return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: null };
+        return row === undefined
+            ? null
+            : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: null };
     });
-    let modules = [], uses = [];
-    const project = await collect(api, false, selected.map(([path]) => source(program, path)), {
-        source, library: imported,
-        others: (project, rows) => { uses = requests(rows); modules = described(api, project, uses); },
-    });
-    const checked = accepted(api, project), choices = api.createChoices(), options = api.createOptions(false);
-    for (const [path, names] of selected) {for (const name of names) {api.selectName(choices, position(api, checked, program, path), name);}}
-    const request = prepared(api, checked, choices), sites = providers(api, request);
+    let modules = [],
+        uses = [];
+    const project = await collect(
+        api,
+        false,
+        selected.map(([path]) => source(program, path)),
+        {
+            source,
+            library: imported,
+            others: (project, rows) => {
+                uses = requests(rows);
+                modules = described(api, project, uses);
+            },
+        },
+    );
+    const checked = accepted(api, project),
+        choices = api.createChoices(),
+        options = api.createOptions(false);
+    for (const [path, names] of selected) {
+        for (const name of names) {
+            api.selectName(choices, position(api, checked, program, path), name);
+        }
+    }
+    const request = prepared(api, checked, choices),
+        sites = providers(api, request);
     const supplied = new Set();
-    for (const row of libraryLinks(place, uses, sites.map(site => ({ ...site, module: site.source })), modules)) {
-        if (row[0] === "function") {supplied.add(row[1]);}
+    for (const row of libraryLinks(
+        place,
+        uses,
+        sites.map(site => ({ ...site, module: site.source })),
+        modules,
+    )) {
+        if (row[0] === "function") {
+            supplied.add(row[1]);
+        }
         step(api, options, row);
     }
     const hosts = linkHosts(api, options, { sources, place }, sites, supplied);

@@ -19,9 +19,13 @@ export class Unicode {
         while (first < end) {
             const i = first + (end - first) / 2;
             const key = this.entries[2 * i];
-            if (c < key) {end = i;}
-            else if (c > key) {first = i + 1;}
-            else {return this.entries[2 * i + 1];}
+            if (c < key) {
+                end = i;
+            } else if (c > key) {
+                first = i + 1;
+            } else {
+                return this.entries[2 * i + 1];
+            }
         }
         return null;
     }
@@ -31,7 +35,9 @@ export class Unicode {
         return index === null ? c : this.groups[index + 1];
     }
 
-    contains(offset: uint32, c: uint32): boolean { return includes(ranges, offset, c); }
+    contains(offset: uint32, c: uint32): boolean {
+        return includes(ranges, offset, c);
+    }
 }
 
 export const unicode = new Unicode();

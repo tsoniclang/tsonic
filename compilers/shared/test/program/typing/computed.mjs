@@ -8,8 +8,12 @@ export function checkTexts(files, ...texts) {
     const project = api.createProject(false);
     addSchema(api, project);
     // A generated text runs after the graph of its enclosing request was bound.
-    api.addModule(project, "app", "request.ts", Buffer.from(graphImports +
-        "function inspect<T>(): TypeAst { return ast<T>(); }"));
+    api.addModule(
+        project,
+        "app",
+        "request.ts",
+        Buffer.from(graphImports + "function inspect<T>(): TypeAst { return ast<T>(); }"),
+    );
     api.limitSource(project, 20, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
@@ -19,7 +23,9 @@ export function checkTexts(files, ...texts) {
     api.addRoot(project, "app", "entry.ts");
     api.addRoot(project, "app", "request.ts");
     const list = api.noTexts();
-    for (const text of texts) {api.addText(list, text);}
+    for (const text of texts) {
+        api.addText(list, text);
+    }
     const result = api.checkTexts(project, list);
     const found = [];
     for (let i = 0; i < api.findings(result); i += 1) {

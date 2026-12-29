@@ -81,7 +81,10 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /Some\(payload\) => payload/);
-    assert.match(text, /Some\(crate::tsonic_types::Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => crate::tsonic_types::Union_/);
+    assert.match(
+        text,
+        /Some\(crate::tsonic_types::Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => crate::tsonic_types::Union_/,
+    );
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -154,7 +157,10 @@ test("zero-length fields preserve a reference class's address stride", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /ts0_stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/);
+    assert.match(
+        project.files.find(file => file.path === "tsonic_types.rs").text,
+        /ts0_stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/,
+    );
 });
 
 for (const [operation, body, call] of [
@@ -170,7 +176,10 @@ for (const [operation, body, call] of [
         assert.equal(diagnostic, null);
         const source = project.files.find(file => file.text.includes(call)).text;
         assert.match(source, /None => None/);
-        assert.match(source, /Some\(crate::tsonic_types::Union_\d+::(?:Int32_1adaaabc|String_1027a409)\(payload\)\) => Some\(/);
+        assert.match(
+            source,
+            /Some\(crate::tsonic_types::Union_\d+::(?:Int32_1adaaabc|String_1027a409)\(payload\)\) => Some\(/,
+        );
     });
 }
 
@@ -197,8 +206,11 @@ export function run(): Task<int32> {
         assert.match(text, /pub async unsafe fn closure_\d+\(.*\*mut /);
         assert.match(text, /task::begin\(closure_\d+\(_env\.cast\(\)\)/);
         assert.match(text, /\(\*environment\d+\)\.field0[\s\S]*task::local\([\s\S]*\.wait\(\)\.await/);
-        checkClient(project, `let task = unsafe { library::run()?.transfer() };
-        assert!(matches!(task.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`);
+        checkClient(
+            project,
+            `let task = unsafe { library::run()?.transfer() };
+        assert!(matches!(task.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`,
+        );
     });
 }
 
@@ -228,7 +240,7 @@ test("an async function taken by name starts when called through a function valu
 });
 
 test("a single formatted float does not allocate a second text", () => {
-    const { project, diagnostic } = emit('export function show(x: float64): string { return `${x}`; }');
+    const { project, diagnostic } = emit("export function show(x: float64): string { return `${x}`; }");
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /number_text::show/);
@@ -285,11 +297,16 @@ ${sliced ? "export function slice(items: Slice<string>): borrow<string, items> {
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         if (sliced) {
-            assert.match(text, /pub enum View_\d+_Read \{ Object\(\*const dyn View_\d+\), Slice\(\*const \[tsonic_runtime::Text\]\)/);
+            assert.match(
+                text,
+                /pub enum View_\d+_Read \{ Object\(\*const dyn View_\d+\), Slice\(\*const \[tsonic_runtime::Text\]\)/,
+            );
             assert.match(text, /impl View_\d+ for \[tsonic_runtime::Text\]/);
             assert.match(text, /Self::Slice\(p\) => View_\d+::call_\d+\(unsafe \{ &\*p \}/);
             assert.doesNotMatch(text, /::Slice\(Box::new/);
-        } else {assert.doesNotMatch(text, /View_\d+_Read/);}
+        } else {
+            assert.doesNotMatch(text, /View_\d+_Read/);
+        }
     });
 }
 
@@ -317,15 +334,21 @@ class Value implements Clone {
 export function duplicate(value: Value): Value { return copy(value); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        if (scalar) {assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct Value/);}
-        else {assert.match(text, /#\[derive\(Clone\)\]\s+pub struct Value/);}
+        if (scalar) {
+            assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct Value/);
+        } else {
+            assert.match(text, /#\[derive\(Clone\)\]\s+pub struct Value/);
+        }
     });
 }
 
 test("a synchronous main returning Task waits for its owned task", () => {
-    const { project, diagnostic } = emit(`
+    const { project, diagnostic } = emit(
+        `
 async function work(): Task<void> {}
-export function main(): Task<void> { return work(); }`, true);
+export function main(): Task<void> { return work(); }`,
+        true,
+    );
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(text, /start::run_task\(async \{ \w+::\w+\(\)\??\.wait\(\)\.await \}\)/);
@@ -462,7 +485,7 @@ test("the program rejects duplicate exported symbols across library roots", () =
     const source = sourceProject(false);
     for (const name of ["one", "two"]) {
         const file = name + ".ts";
-        const declaration = 'attr(cname("shared_name")); export function ' + name + '(): int32 { return 1; }';
+        const declaration = 'attr(cname("shared_name")); export function ' + name + "(): int32 { return 1; }";
         api.addModule(source, name, file, Buffer.from(declaration));
         api.addRoot(source, name, file);
     }
@@ -506,7 +529,9 @@ test("a single integer and the byte count of a temporary slice use direct runtim
     assert.match(code, /Text::integer\(/);
     assert.match(code, /position::slice_byte_count\(.*"main.ts:6:50"/);
     assert.match(code, /position::slice\(.*"main.ts:12:50"/);
-    runClient(project, `${heap}
+    runClient(
+        project,
+        `${heap}
 fn main() {
     use tsonic_runtime::Text;
     let value = Text::from(format!("{{{}}}", "λ".repeat(4096)).as_str());
@@ -521,7 +546,8 @@ fn main() {
         assert_eq!((x.place(),y.place()), ("main.ts:6:50","main.ts:12:50"));
         assert_eq!(x.message().as_str(), y.message().as_str());
     }
-}`);
+}`,
+    );
 });
 
 test("two stored loans tie their providers but leave a third read independent", () => {
@@ -531,7 +557,10 @@ test("two stored loans tie their providers but leave a third read independent", 
         export function pair(a: string, b: string, c: string): origins<Pair, a | b> { return new Pair(a, b); }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.find(file => file.path === "lib.rs").text, /a0: &'a tsonic_runtime::Text, a1: &'a tsonic_runtime::Text, a2: &\s*tsonic_runtime::Text.*Borrowed<'a,/);
+    assert.match(
+        project.files.find(file => file.path === "lib.rs").text,
+        /a0: &'a tsonic_runtime::Text, a1: &'a tsonic_runtime::Text, a2: &\s*tsonic_runtime::Text.*Borrowed<'a,/,
+    );
 });
 
 test("contained calls retain pinned frames through moves, close and a loop", async () => {
@@ -555,7 +584,9 @@ export async function run(): Task<int32> {
     assert.doesNotMatch(text, /task::ready/);
     assert.equal(text.match(/task::local\(/g)?.length, 3, text);
     assert.equal(text.match(/task::begin\(/g)?.length, 1, text);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     let answer = tsonic_runtime::start::finish(async {
         match library::run()?.wait().await {
@@ -564,7 +595,8 @@ fn main() {
         }
     }).unwrap();
     assert_eq!(answer, 7);
-}`);
+}`,
+    );
 });
 
 test("a fully initialized constructor ends its separate fields if the next call fails", () => {
@@ -586,12 +618,15 @@ export function branch(fail: boolean): boolean {
     return branch.weak.upgrade() !== null;
 }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::enter(|| {
         assert!(library::branch(false)?);
         assert_eq!(library::branch(true).unwrap_err().message().as_str(), "after");
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });

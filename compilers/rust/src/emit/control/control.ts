@@ -3,7 +3,18 @@ import type { Branch } from "@program/reads/chain";
 import type { TypeRow } from "@types/rows/type-rows";
 import { TextConstant } from "@core/storage/constant";
 import type { Outline } from "@program/rows/outline";
-import { type ActionId, type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/release";
+import {
+    type ActionId,
+    type Context,
+    Empty,
+    EnterBody,
+    FailedEnd,
+    Possible,
+    Replace,
+    type StartId,
+    Start,
+    Suspend,
+} from "@core/bodies/release";
 import { Advance, Element, Entry, Loop, Produce, Scalar, Scope } from "@core/operations/control";
 import type { Program } from "@program/rows/program";
 import { pointer } from "../../layout/loan.js";
@@ -27,8 +38,12 @@ export function starts(code: Verified, op: OperationId, way: EdgeWay | null): Id
     for (let i: uint32 = 0; i < run.count; i += 1) {
         const id = code.at(run, i);
         const site = code.start(id).site;
-        if (way === null ? !is<Suspend>(site) : !is<Edge>(site) || !site.way.same(way)) {continue;}
-        if (is<Possible>(code.answer(id))) {ids.append(id);}
+        if (way === null ? !is<Suspend>(site) : !is<Edge>(site) || !site.way.same(way)) {
+            continue;
+        }
+        if (is<Possible>(code.answer(id))) {
+            ids.append(id);
+        }
     }
     return move(ids);
 }
@@ -40,9 +55,13 @@ export function replacements(code: Verified, op: OperationId): IdList<Start> {
     const run = code.starts(op);
     for (let i: uint32 = 0; i < run.count; i += 1) {
         const id = code.at(run, i);
-        if (is<Replace>(code.start(id).site) && is<Possible>(code.answer(id))) {ids.append(id);}
+        if (is<Replace>(code.start(id).site) && is<Possible>(code.answer(id))) {
+            ids.append(id);
+        }
     }
-    if (ids.count() === 0) {throw new Error("Missing checked Replace");}
+    if (ids.count() === 0) {
+        throw new Error("Missing checked Replace");
+    }
     return move(ids);
 }
 
@@ -52,8 +71,12 @@ export function boundary(code: Verified, scope: ScopeId, block: uint32 | null): 
     for (let i: uint32 = 0; i < run.count; i += 1) {
         const id = code.at(run, i);
         const site = code.start(id).site;
-        if (block === null ? !is<EnterBody>(site) : !is<Empty>(site) || site.block.position !== block) {continue;}
-        if (is<Possible>(code.answer(id))) {ids.append(id);}
+        if (block === null ? !is<EnterBody>(site) : !is<Empty>(site) || site.block.position !== block) {
+            continue;
+        }
+        if (is<Possible>(code.answer(id))) {
+            ids.append(id);
+        }
     }
     return move(ids);
 }
@@ -67,19 +90,29 @@ export function failedEnd(code: Verified, action: ActionId, context: Start | Con
         const id = code.at(run, i);
         const start = code.start(id);
         const site = start.site;
-        if (!is<FailedEnd>(site) || !site.action.same(action)) {continue;}
+        if (!is<FailedEnd>(site) || !site.action.same(action)) {
+            continue;
+        }
         const w = start.waiting;
         let c = start.closing;
-        if (waiting === null ? w !== null : w === null || !waiting.same(w)) {continue;}
+        if (waiting === null ? w !== null : w === null || !waiting.same(w)) {
+            continue;
+        }
         // The closed edge enters a new extent before it ends outstanding
         // work. FailedEnd names that active extent, including on a later end.
         if (is<Edge>(edge) && edge.way.same(wayClosed)) {
-            if (c === null) {continue;}
+            if (c === null) {
+                continue;
+            }
             const active = code.closing(c);
-            if (!active.point.same(edge.operation)) {continue;}
+            if (!active.point.same(edge.operation)) {
+                continue;
+            }
             c = active.outer;
         }
-        if (closing === null ? c !== null : c === null || !closing.same(c)) {continue;}
+        if (closing === null ? c !== null : c === null || !closing.same(c)) {
+            continue;
+        }
         return id;
     }
     throw new Error("Missing checked FailedEnd context");
@@ -87,32 +120,53 @@ export function failedEnd(code: Verified, action: ActionId, context: Start | Con
 
 // The request identifies the operation, including for nested loops. Keep
 // the iterator separate from the visible position used by place reads.
-export function traversal(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, loop: OperationId): Traversal | null {
+export function traversal(
+    tree: mut<Tree>,
+    frame: Frame,
+    program: Program,
+    code: Verified,
+    loop: OperationId,
+): Traversal | null {
     const request = code.request(loop);
-    if (request === null) {return null;}
+    if (request === null) {
+        return null;
+    }
     const row = code.body.row(request).operation;
-    if (!is<Advance>(row)) {throw new Error("Expected checked Advance");}
+    if (!is<Advance>(row)) {
+        throw new Error("Expected checked Advance");
+    }
     const item = row.item;
-    if (is<Produce>(item)) {return null;}
+    if (is<Produce>(item)) {
+        return null;
+    }
     const slot = code.body.slot(row.source);
     const name = frame.name(row.source);
     let source = tree.read(name);
-    if (tree.bindings.at(name).manual) {source = tree.dereference(source);}
+    if (tree.bindings.at(name).manual) {
+        source = tree.dereference(source);
+    }
     if (!tree.isReference(source)) {
-        if (pointer(program, slot.type, slot.content, frame.layout)) {source = tree.dereference(source);}
+        if (pointer(program, slot.type, slot.content, frame.layout)) {
+            source = tree.dereference(source);
+        }
         source = tree.expressions.add(new Address(source, false, true));
     }
     if (is<Entry>(item)) {
         let args = new IdList<Expression>();
         args.append(source);
         const run = tree.expressions.run(args);
-        return new Traversal(request.position, tree.expressions.add(new Builtin("tsonic_runtime::map::entries", run, false)));
+        return new Traversal(
+            request.position,
+            tree.expressions.add(new Builtin("tsonic_runtime::map::entries", run, false)),
+        );
     }
     if (is<Scalar>(item)) {
         const text = tree.expressions.add(new Method(source, "as_str"));
         return new Traversal(request.position, tree.expressions.add(new Method(text, "chars")));
     }
-    if (!is<Element>(item)) {throw new Error("Expected checked element traversal");}
+    if (!is<Element>(item)) {
+        throw new Error("Expected checked element traversal");
+    }
     const items = tree.expressions.add(new Method(source, "iter"));
     return new Traversal(request.position, tree.expressions.add(new Method(items, "enumerate")));
 }
@@ -120,33 +174,58 @@ export function traversal(tree: mut<Tree>, frame: Frame, program: Program, code:
 // The checked actions still run. Only a destination at the natural end
 // of this body needs no jump. An intervening arm may have a rejoin.
 export function fallsThrough(code: Verified, frame: Frame, start: Start | Context | null, label: uint32): boolean {
-    if (start === null || !is<Start>(start)) {return false;}
+    if (start === null || !is<Start>(start)) {
+        return false;
+    }
     const site = start.site;
     const outline: borrow<Outline> = frame.uses.stays.outline;
     let block: uint32 = 0;
-    if (is<Empty>(site)) {block = site.block.position;}
-    else if (is<Edge>(site) && (site.way.same(wayCompleted) || site.way.same(wayLeft))) {
+    if (is<Empty>(site)) {
+        block = site.block.position;
+    } else if (is<Edge>(site) && (site.way.same(wayCompleted) || site.way.same(wayLeft))) {
         const spot = outline.spot(site.operation);
-        if (spot.position + 1 !== outline.size(spot.block)) {return false;}
+        if (spot.position + 1 !== outline.size(spot.block)) {
+            return false;
+        }
         block = spot.block;
-    } else {return false;}
+    } else {
+        return false;
+    }
     while (block !== 0) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
         const op = code.body.row(owner).operation;
-        if (is<Loop>(op)) {return op.mark.position === label && outline.inside(owner) === block && code.request(owner) === null;}
-        if (!is<Scope>(op)) {return false;}
+        if (is<Loop>(op)) {
+            return op.mark.position === label && outline.inside(owner) === block && code.request(owner) === null;
+        }
+        if (!is<Scope>(op)) {
+            return false;
+        }
         const spot = outline.spot(owner);
-        if (spot.position + 1 !== outline.size(spot.block)) {return false;}
+        if (spot.position + 1 !== outline.size(spot.block)) {
+            return false;
+        }
         block = spot.block;
     }
     return false;
 }
 
-export function subject(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, arm: Branch): Id<Expression> | null {
+export function subject(
+    tree: mut<Tree>,
+    frame: Frame,
+    program: Program,
+    code: Verified,
+    arm: Branch,
+): Id<Expression> | null {
     const value = place(tree, frame, program, code, new Access(arm.value, false, false));
-    if (value === null) {return null;}
+    if (value === null) {
+        return null;
+    }
     const key = arm.key;
-    if (is<Id<TypeRow>>(key)) {return tree.expressions.add(new Address(value, false, true));}
-    if (is<TextConstant>(program.value(key))) {return tree.expressions.add(new Method(value, "as_str"));}
+    if (is<Id<TypeRow>>(key)) {
+        return tree.expressions.add(new Address(value, false, true));
+    }
+    if (is<TextConstant>(program.value(key))) {
+        return tree.expressions.add(new Method(value, "as_str"));
+    }
     return value;
 }

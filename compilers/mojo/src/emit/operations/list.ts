@@ -1,14 +1,43 @@
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
-import { Append, AppendOwned, Clear, Insert, Len, type ListAction, Pop, Push, Remove, Reserve, Resize } from "@core/operations/machine";
+import {
+    Append,
+    AppendOwned,
+    Clear,
+    Insert,
+    Len,
+    type ListAction,
+    Pop,
+    Push,
+    Remove,
+    Reserve,
+    Resize,
+} from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindArray } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAppendarray, runtimeBeginsuffix, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist,
-    runtimeDrainlist, runtimeExchangeat, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
-    runtimeDetachafter, runtimeDuplicate, runtimeEnddetached, runtimeReserveadditional, runtimeRemoveat, runtimeResizelist } from "../../runtime/catalog.js";
+import {
+    runtimeAppendarray,
+    runtimeBeginsuffix,
+    runtimeAppendone,
+    runtimeInsertone,
+    runtimeAppendcopied,
+    runtimeAppendlist,
+    runtimeDrainlist,
+    runtimeExchangeat,
+    type RuntimeName,
+    runtimePartfrom,
+    runtimePartof,
+    runtimePoplast,
+    runtimeDetachafter,
+    runtimeDuplicate,
+    runtimeEnddetached,
+    runtimeReserveadditional,
+    runtimeRemoveat,
+    runtimeResizelist,
+} from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicLen, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { operatorLess, operatorNotEqual } from "../../tree/operator.js";
@@ -35,10 +64,14 @@ function pop(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
     const element = source.program.types.argument(inputType(source, operation, 0), 0);
     const place = input(frame, source, operation, 0);
     const result = operation.result;
-    if (result === null) {throw new Error("Expected a result for pop");}
+    if (result === null) {
+        throw new Error("Expected a result for pop");
+    }
     const to = source.slot(result).type;
     const only = onlyArm(source.program, to);
-    if (only !== null && only.same(element) && !frame.link.layout.boxes.has(element)) {return runtimeCall(frame.link, runtimePoplast, place);}
+    if (only !== null && only.same(element) && !frame.link.layout.boxes.has(element)) {
+        return runtimeCall(frame.link, runtimePoplast, place);
+    }
     const length = plainInvoke(frame.link, intrinsicLen, place);
     const zero = integer(frame.link.tree, 0);
     const there = binary(frame.link.tree, operatorNotEqual, length, zero);
@@ -49,17 +82,27 @@ function pop(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
 // The runtime function with the inputs in their order.
 function called(frame: mut<Frame>, source: Source, operation: Call, name: RuntimeName): ExpressionId {
     let inputs = new IdList<Expression>();
-    for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {inputs.append(input(frame, source, operation, position));}
+    for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
+        inputs.append(input(frame, source, operation, position));
+    }
     return runtimeCalls(frame.link, name, inputs);
 }
 
 // The same with the first input as a slice. The place in the source comes last if the function can fail.
-function viewCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, name: RuntimeName): ExpressionId {
+function viewCall(
+    frame: mut<Frame>,
+    source: Source,
+    id: OperationId,
+    operation: Call,
+    name: RuntimeName,
+): ExpressionId {
     let inputs = new IdList<Expression>();
     const type = inputType(source, operation, 0);
     const place = input(frame, source, operation, 0);
     inputs.append(viewed(frame.link, type, place));
-    for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {inputs.append(input(frame, source, operation, position));}
+    for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {
+        inputs.append(input(frame, source, operation, position));
+    }
     inputs.append(frame.link.place(source.code.body.row(id).origin));
     return runtimeCalls(frame.link, name, inputs);
 }
@@ -67,8 +110,12 @@ function viewCall(frame: mut<Frame>, source: Source, id: OperationId, operation:
 // `partof(view, start, end, place)`, `partfrom(view, start, place)`, or all elements.
 export function part(frame: mut<Frame>, source: Source, id: OperationId, operation: Call): ExpressionId {
     const type = inputType(source, operation, 0);
-    if (operation.inputs.count > 1 && frame.link.gpu.device !== null) {return devicePart(frame, source, id, operation);}
-    if (operation.inputs.count > 1) {return viewCall(frame, source, id, operation, operation.inputs.count === 2 ? runtimePartfrom : runtimePartof);}
+    if (operation.inputs.count > 1 && frame.link.gpu.device !== null) {
+        return devicePart(frame, source, id, operation);
+    }
+    if (operation.inputs.count > 1) {
+        return viewCall(frame, source, id, operation, operation.inputs.count === 2 ? runtimePartfrom : runtimePartof);
+    }
     const place = input(frame, source, operation, 0);
     return viewed(frame.link, type, place);
 }
@@ -76,9 +123,18 @@ export function part(frame: mut<Frame>, source: Source, id: OperationId, operati
 // The elements of the last input go behind the others: copies of a slice, or the elements of an owner.
 function append(frame: mut<Frame>, source: Source, operation: Call, owned: boolean): ExpressionId {
     const type = inputType(source, operation, 2);
-    if (owned) {return called(frame, source, operation, source.program.types.kind(type).same(kindArray) ? runtimeAppendarray : runtimeAppendlist);}
+    if (owned) {
+        return called(
+            frame,
+            source,
+            operation,
+            source.program.types.kind(type).same(kindArray) ? runtimeAppendarray : runtimeAppendlist,
+        );
+    }
     let inputs = new IdList<Expression>();
-    for (let position: uint32 = 0; position < 2; position += 1) {inputs.append(input(frame, source, operation, position));}
+    for (let position: uint32 = 0; position < 2; position += 1) {
+        inputs.append(input(frame, source, operation, position));
+    }
     const other = input(frame, source, operation, 2);
     inputs.append(viewed(frame.link, type, other));
     return runtimeCalls(frame.link, runtimeAppendcopied, inputs);
@@ -98,19 +154,25 @@ export function beginSuffix(frame: mut<Frame>, source: Source, operation: Call):
 // A throwing call has not produced an argument for appendone yet.
 function nextElement(frame: mut<Frame>, action: ListAction, fill: ExpressionId): ExpressionId {
     const clone = action.clone;
-    if (clone === null) {return runtimeCall(frame.link, runtimeDuplicate, fill);}
+    if (clone === null) {
+        return runtimeCall(frame.link, runtimeDuplicate, fill);
+    }
     const binding = frame.link.instance(clone);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
     const body = frame.link.layout.bodies.instance(clone);
     const loop = callerExecutor(frame.link.layout.selected.needsExecutor(body), frame.loop);
-    if (loop !== null) {inputs.append(loop);}
+    if (loop !== null) {
+        inputs.append(loop);
+    }
     inputs.append(fill);
     return invoke(frame.link.tree, callee, inputs);
 }
 
 function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): ExpressionId {
-    if (frame.link.layout.releasing.has(type)) {return released(frame.link, type, rest, frame.loop);}
+    if (frame.link.layout.releasing.has(type)) {
+        return released(frame.link, type, rest, frame.loop);
+    }
     return runtimeCall(frame.link, runtimeEnddetached, rest);
 }
 
@@ -120,10 +182,14 @@ function changeLength(frame: mut<Frame>, source: Source, call: Call, action: Lis
     const type = inputType(source, call, 0);
     const element = source.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
-    if (plain && action.clone === null && is<Resize>(action.action)) {return called(frame, source, call, runtimeResizelist);}
+    if (plain && action.clone === null && is<Resize>(action.action)) {
+        return called(frame, source, call, runtimeResizelist);
+    }
     const list = input(frame, source, call, 0);
     if (is<Clear>(action.action)) {
-        if (plain) {return method0(frame.link.tree, list, "clear");}
+        if (plain) {
+            return method0(frame.link.tree, list, "clear");
+        }
         const old = runtimeCall(frame.link, runtimeDrainlist, list);
         return endDetached(frame, type, old);
     }
@@ -143,18 +209,36 @@ function changeLength(frame: mut<Frame>, source: Source, call: Call, action: Lis
     return endDetached(frame, type, rest);
 }
 
-export function machineList(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ListAction): ExpressionId {
+export function machineList(
+    frame: mut<Frame>,
+    source: Source,
+    id: OperationId,
+    call: Call,
+    row: ListAction,
+): ExpressionId {
     const action = row.action;
     if (is<Len>(action)) {
         const value = input(frame, source, call, 0);
         return counted(frame.link, value);
     }
-    if (is<Pop>(action)) {return pop(frame, source, call);}
-    if (is<Remove>(action)) {return plainCall(frame, source, id, call, runtimeRemoveat);}
-    if (is<Append>(action) || is<AppendOwned>(action)) {return append(frame, source, call, is<AppendOwned>(action));}
-    if (is<Clear>(action) || is<Resize>(action)) {return changeLength(frame, source, call, row);}
-    if (is<Reserve>(action)) {return plainCall(frame, source, id, call, runtimeReserveadditional);}
-    if (is<Push>(action)) {return plainCall(frame, source, id, call, runtimeAppendone);}
+    if (is<Pop>(action)) {
+        return pop(frame, source, call);
+    }
+    if (is<Remove>(action)) {
+        return plainCall(frame, source, id, call, runtimeRemoveat);
+    }
+    if (is<Append>(action) || is<AppendOwned>(action)) {
+        return append(frame, source, call, is<AppendOwned>(action));
+    }
+    if (is<Clear>(action) || is<Resize>(action)) {
+        return changeLength(frame, source, call, row);
+    }
+    if (is<Reserve>(action)) {
+        return plainCall(frame, source, id, call, runtimeReserveadditional);
+    }
+    if (is<Push>(action)) {
+        return plainCall(frame, source, id, call, runtimeAppendone);
+    }
     if (is<Insert>(action)) {
         const place = input(frame, source, call, 0);
         const at = size(frame, source, call, 1);

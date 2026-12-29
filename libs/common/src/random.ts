@@ -5,7 +5,9 @@ import { close, waitReady } from "platform:io";
 import { read } from "./io";
 
 export function fillRandom(bytes: mut<Slice<uint8>>): void {
-    if (bytes.len() === 0) {return;}
+    if (bytes.len() === 0) {
+        return;
+    }
     const port = open("/dev/random", 1, 0);
     try {
         let offset: uint32 = 0;
@@ -17,7 +19,9 @@ export function fillRandom(bytes: mut<Slice<uint8>>): void {
                 waitReady([port], [false], -1);
                 continue;
             }
-            if (part === 0) {throw new Error("Incomplete system random read");}
+            if (part === 0) {
+                throw new Error("Incomplete system random read");
+            }
             offset += part;
         }
     } finally {
@@ -43,7 +47,9 @@ function create(): Samples {
     let bytes: uint8[8] = [0, 0, 0, 0, 0, 0, 0, 0];
     fillRandom(bytes);
     let seed: uint64 = 0;
-    for (const byte of bytes) {seed = (seed << 8) | uint64(byte);}
+    for (const byte of bytes) {
+        seed = (seed << 8) | uint64(byte);
+    }
     return new Samples(seed);
 }
 

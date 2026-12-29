@@ -2,11 +2,25 @@
 import { Rc, Weak } from "common:rc";
 import { print } from "./console.js";
 
-class Name { text: string; constructor(text: string) { this.text = text; } }
-class Holder { name: Rc<Name>; constructor(name: owned<Rc<Name>>) { this.name = move(name); } }
+class Name {
+    text: string;
+    constructor(text: string) {
+        this.text = text;
+    }
+}
+class Holder {
+    name: Rc<Name>;
+    constructor(name: owned<Rc<Name>>) {
+        this.name = move(name);
+    }
+}
 
-function first(rows: Name[]): borrow<Name, rows> { return rows[0]; }
-function there(weak: Weak<Name>): string { return weak.upgrade() === null ? "gone" : "there"; }
+function first(rows: Name[]): borrow<Name, rows> {
+    return rows[0];
+}
+function there(weak: Weak<Name>): string {
+    return weak.upgrade() === null ? "gone" : "there";
+}
 
 export function main(): void {
     const rows: Name[] = [new Name("one"), new Name("two")];

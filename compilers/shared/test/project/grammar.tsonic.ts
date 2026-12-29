@@ -1,5 +1,5 @@
-type Rejection = { flags: boolean, offset: uint32, reason: string };
-type Width = { value: uint32, error: null } | { value: null, error: Rejection };
+type Rejection = { flags: boolean; offset: uint32; reason: string };
+type Width = { value: uint32; error: null } | { value: null; error: Rejection };
 
 // /+++/p denotes three. A bad character reports its offset in the pattern.
 export function literal(pattern: string, flags: string): Width {
@@ -10,6 +10,8 @@ export function literal(pattern: string, flags: string): Width {
         }
         count += 1;
     }
-    if (flags === "p") {return { value: count, error: null };}
+    if (flags === "p") {
+        return { value: count, error: null };
+    }
     return { value: null, error: { flags: true, offset: 0, reason: "Expected p" } };
 }

@@ -14,7 +14,9 @@ function layout<T extends Plain>(bytes: uint64, alignment: uint64): void {
         const second = unsafe(() => start.offset(1));
         const firstByte = start.cast<uint8>();
         const expected = unsafe(() => firstByte.offset(int64(bytes)));
-        if (second.cast<uint8>() !== expected) {throw new Error("wrong packed array stride");}
+        if (second.cast<uint8>() !== expected) {
+            throw new Error("wrong packed array stride");
+        }
     } finally {
         unsafe(() => heap.release(start, 2));
     }

@@ -13,21 +13,29 @@ import { selectProgram } from "./selection/modules.js";
 import { emitProject, CSharpEmission } from "./project/emission.js";
 import { CSharpOptions } from "./selection/options.js";
 
-export function createOptions(): CSharpOptions { return new CSharpOptions(); }
+export function createOptions(): CSharpOptions {
+    return new CSharpOptions();
+}
 
 export function selectEntry(options: mut<CSharpOptions>, entry: uint32): void {
-    if (!isUint32(entry)) {invalidRange("Invalid position");}
+    if (!isUint32(entry)) {
+        invalidRange("Invalid position");
+    }
     appendRow<Choice>(options.entries, new ById(new Id<Entry>(entry)));
 }
 
 export function selectNamed(options: mut<CSharpOptions>, root: uint32, name: string): void {
-    if (!isUint32(root)) {invalidRange("Invalid module");}
+    if (!isUint32(root)) {
+        invalidRange("Invalid module");
+    }
     appendRow<Choice>(options.entries, new ByName(new Id<ModuleKey>(root), name));
 }
 
 export function emitCSharp(program: Program, options: owned<CSharpOptions>): CSharpEmission {
     const selected = selectProgram(program, options);
-    if (is<Refusal>(selected)) {return new CSharpEmission(null, selected);}
+    if (is<Refusal>(selected)) {
+        return new CSharpEmission(null, selected);
+    }
     return emitProject(program, options, selected);
 }
 
@@ -38,19 +46,31 @@ export function externalIds(program: Program): string[] {
     let seen = new Set<string>();
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const row = program.external(new Id<ExternalKey>(i));
-        if (seen.add(row.rules.id)) {result.add(row.rules.id);}
+        if (seen.add(row.rules.id)) {
+            result.add(row.rules.id);
+        }
     }
     return move(result);
 }
 
 // This embedding contract requires callbacks on the current program
 // thread only. It is not evidence for any other file or assembly.
-export function supplySerialSource(program: Program, options: mut<CSharpOptions>, key: string, owner: string, member: string): void {
+export function supplySerialSource(
+    program: Program,
+    options: mut<CSharpOptions>,
+    key: string,
+    owner: string,
+    member: string,
+): void {
     const path = qualified(owner);
-    if (path === null || !identifier(member)) {invalidRange("Invalid source binding");}
+    if (path === null || !identifier(member)) {
+        invalidRange("Invalid source binding");
+    }
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const row = program.external(new Id<ExternalKey>(i));
-        if (row.rules.id !== key) {continue;}
+        if (row.rules.id !== key) {
+            continue;
+        }
         const index = options.names.suppliers.count;
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;

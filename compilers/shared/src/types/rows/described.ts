@@ -1,6 +1,14 @@
 // What an evaluation can ask about a type. The kinds without a row here are shown by the table of the types alone.
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "./type-rows.js";
 
@@ -106,10 +114,16 @@ export class Descriptions {
         this.callRows = createList<DescribedCall>();
     }
 
-    show(this: mut<Descriptions>, type: TypeId): void { this.shown.insert(type.position, 0, 1); }
-    shows(type: TypeId): boolean { return this.shown.lookup(type.position, 0) !== null; }
+    show(this: mut<Descriptions>, type: TypeId): void {
+        this.shown.insert(type.position, 0, 1);
+    }
+    shows(type: TypeId): boolean {
+        return this.shown.lookup(type.position, 0) !== null;
+    }
 
-    hasClass(type: TypeId): boolean { return this.classes.lookup(type.position, 0) !== null; }
+    hasClass(type: TypeId): boolean {
+        return this.classes.lookup(type.position, 0) !== null;
+    }
 
     addClass(this: mut<Descriptions>, type: TypeId, row: owned<DescribedClass>): void {
         this.classes.insert(type.position, 0, rowCount(this.classRows));
@@ -118,11 +132,15 @@ export class Descriptions {
 
     classOf(type: TypeId): borrow<DescribedClass, this> {
         const position = this.classes.lookup(type.position, 0);
-        if (position === null) {throw new Error("The class was not followed");}
+        if (position === null) {
+            throw new Error("The class was not followed");
+        }
         return rowAt(this.classRows, position);
     }
 
-    hasUnion(type: TypeId): boolean { return this.unions.lookup(type.position, 0) !== null; }
+    hasUnion(type: TypeId): boolean {
+        return this.unions.lookup(type.position, 0) !== null;
+    }
 
     addUnion(this: mut<Descriptions>, type: TypeId, row: owned<DescribedUnion>): void {
         this.unions.insert(type.position, 0, rowCount(this.unionRows));
@@ -131,7 +149,9 @@ export class Descriptions {
 
     unionOf(type: TypeId): borrow<DescribedUnion, this> {
         const position = this.unions.lookup(type.position, 0);
-        if (position === null) {throw new Error("The union was not followed");}
+        if (position === null) {
+            throw new Error("The union was not followed");
+        }
         return rowAt(this.unionRows, position);
     }
 

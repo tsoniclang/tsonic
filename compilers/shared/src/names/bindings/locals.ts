@@ -27,8 +27,12 @@ class Shadow {
 // The block of a function. That of a text can be an expression.
 export function bodyOf(syntax: Syntax, definition: NodeId): NodeId | null {
     const data = syntax.production(definition);
-    if (is<Constructor>(data) && data.body !== null) {return data.body.of(definition);}
-    if (is<Routine>(data) && data.body !== null) {return data.body.of(definition);}
+    if (is<Constructor>(data) && data.body !== null) {
+        return data.body.of(definition);
+    }
+    if (is<Routine>(data) && data.body !== null) {
+        return data.body.of(definition);
+    }
     return is<ComputedFunction>(data) ? data.body.of(definition) : null;
 }
 
@@ -68,8 +72,14 @@ export class LexicalNames {
         return name.position < this.visible.count() ? this.visible.at(name) : null;
     }
 
-    enter(this: mut<LexicalNames>, syntax: Syntax, inputs: Inputs, region: Region, block: NodeId,
-        reports: mut<Reports>): boolean {
+    enter(
+        this: mut<LexicalNames>,
+        syntax: Syntax,
+        inputs: Inputs,
+        region: Region,
+        block: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
         const owner = region.owner;
         const definition = syntax.definition(owner.position);
         const body = bodyOf(syntax, definition);
@@ -92,7 +102,9 @@ export class LexicalNames {
                 const original = syntax.child(prior, 0);
                 const later = name.position > original.position;
                 const repeated = syntax.span(later ? name : original);
-                if (!reports.report(Finding.plain(issueBIND01, repeated, syntax.span(later ? original : name)))) {return false;}
+                if (!reports.report(Finding.plain(issueBIND01, repeated, syntax.span(later ? original : name)))) {
+                    return false;
+                }
                 continue;
             }
             this.declare(end, key, item);
@@ -103,14 +115,18 @@ export class LexicalNames {
     private declare(this: mut<LexicalNames>, end: uint32, name: NameId, item: NodeId): void {
         const previous = this.resolve(name);
         appendRow(this.stack, new Shadow(end, name, previous));
-        while (this.visible.count() <= name.position) {this.visible.append(null);}
+        while (this.visible.count() <= name.position) {
+            this.visible.append(null);
+        }
         this.visible.exchange(name, item);
     }
 
     // The names of a pattern of a module, for the defaults in it. The module has the findings.
     pattern(this: mut<LexicalNames>, syntax: Syntax, root: NodeId): void {
         let names = new IdList<Node>();
-        for (let index: uint32 = 0; index < syntax.childCount(root); index += 1) {declaredNames(syntax, syntax.child(root, index), names);}
+        for (let index: uint32 = 0; index < syntax.childCount(root); index += 1) {
+            declaredNames(syntax, syntax.child(root, index), names);
+        }
         for (let index: uint32 = 0; index < names.count(); index += 1) {
             this.declare(syntax.subtreeEnd(root), nameId(syntax, syntax.child(names.at(index), 0)), names.at(index));
         }

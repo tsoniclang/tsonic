@@ -15,7 +15,9 @@ await checkContract((cwd, words, options) => launch(process.execPath, [invented]
 const { checkPackages } = await shared("packages.mjs");
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 checkPackages(folder, {
-    name: "mojo", version, handbook: "mojo",
+    name: "mojo",
+    version,
+    handbook: "mojo",
     next: "mojo build -I out/mojo out/mojo/start.mojo -o app",
     prepare: cwd => environment(cwd),
     command: (cwd, words) => launch(command[0], command.slice(1), cwd, words),
@@ -26,13 +28,20 @@ checkPackages(folder, {
 });
 
 const { shutdown } = await shared("shutdown.mjs");
-for (const row of shutdown) {test("shutdown " + row.name, async () => {
-    const at = join(folder, row.name);
-    mkdirSync(join(at, "src"), { recursive: true });
-    writeFileSync(join(at, "src/main.ts"), row.source);
-    const result = await runClient(at, resolve(process.env.TSONIC_NODE_MOJO_ROOT ?? "../../libs/modules/node/native"));
-    assert.ok(result.ok, result.errors);
-    assert.equal(result.code, row.code, result.errors);
-    assert.equal(readFileSync(join(at, "trace"), "utf8"), row.trace);
-    if (row.error) {assert.ok(result.errors.includes(row.error), result.errors);}
-});}
+for (const row of shutdown) {
+    test("shutdown " + row.name, async () => {
+        const at = join(folder, row.name);
+        mkdirSync(join(at, "src"), { recursive: true });
+        writeFileSync(join(at, "src/main.ts"), row.source);
+        const result = await runClient(
+            at,
+            resolve(process.env.TSONIC_NODE_MOJO_ROOT ?? "../../libs/modules/node/native"),
+        );
+        assert.ok(result.ok, result.errors);
+        assert.equal(result.code, row.code, result.errors);
+        assert.equal(readFileSync(join(at, "trace"), "utf8"), row.trace);
+        if (row.error) {
+            assert.ok(result.errors.includes(row.error), result.errors);
+        }
+    });
+}

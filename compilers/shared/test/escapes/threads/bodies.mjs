@@ -10,8 +10,10 @@ const lines = [
     'import { Send } from "lang:capabilities";',
     'import { Sequence } from "lang:sequences";',
     'import { replace } from "lang:storage";',
-    items, owner, rewrite,
-    "import { apply, free, keep, tied } from \"native\";",
+    items,
+    owner,
+    rewrite,
+    'import { apply, free, keep, tied } from "native";',
     "class K { n: int32; constructor() { this.n = 1; } look(): void {} @drop close(this: mut<K>): void { act(); } }",
     "interface Shown { go(): void; }",
     "class Real implements Shown { constructor() {} go(): void { act(); } }",
@@ -20,12 +22,18 @@ const lines = [
 const bodies = [
     ["call", "", "act();"],
     ["function", "", "one();", "function one(): void { two(); }", "function two(): void { act(); }"],
-    ["functions in a cycle", "", "even(3);", "function even(n: int32): void { if (n > 0) odd(n - 1); }", "function odd(n: int32): void { if (n > 0) even(n - 1); act(); }"],
+    [
+        "functions in a cycle",
+        "",
+        "even(3);",
+        "function even(n: int32): void { if (n > 0) odd(n - 1); }",
+        "function odd(n: int32): void { if (n > 0) even(n - 1); act(); }",
+    ],
     ["static method", "", "Help.go();", "class Help { static go(): void { act(); } }"],
     ["constructor", "", "const h = new Help();", "class Help { n: int32; constructor() { this.n = 1; act(); } }"],
     ["branch", "c: boolean", "if (c) act();"],
     ["finally", "", "try { look(); } finally { act(); }", "function look(): void {}"],
-    ["catch", "", "try { fails(); } catch { act(); }", "function fails(): void { throw new Error(\"a\"); }"],
+    ["catch", "", "try { fails(); } catch { act(); }", 'function fails(): void { throw new Error("a"); }'],
     ["arrow that is called", "", "const f = () => { act(); }; f();"],
     ["function as a value", "", "const f = act; f();"],
     ["arrow for the library", "", "apply(() => { act(); });"],
@@ -40,7 +48,12 @@ const bodies = [
     ["generic function with a hook", "", "const k = new K(); each<K>([]);", "function each<T>(t: T[]): void {}"],
     ["bound", "r: Real", "begin(r);", "function begin<T extends Shown>(t: T): void { t.go(); }"],
     ["sequence", "", "for (const x of steps()) {}", "function* steps(): Sequence<int32> { yield 1; act(); }"],
-    ["sequence that is not read", "", "steps();", "function* steps(): Sequence<int32> { try { yield 1; } finally { act(); } }"],
+    [
+        "sequence that is not read",
+        "",
+        "steps();",
+        "function* steps(): Sequence<int32> { try { yield 1; } finally { act(); } }",
+    ],
     ["end of a local", "", "const k = new K(); k.look();"],
     ["temporary", "", "new K().look();"],
     ["result that nobody wants", "", "make();", "function make(): K { return new K(); }"],
@@ -66,18 +79,44 @@ const bodies = [
     ["optional owner that is taken", "w: mut<Owner<K> | null>", "replace(w, null);"],
     ["end of a captured value", "", "const k = new K(); const f = move(() => { k.look(); });"],
     ["pattern", "r: owned<{ a: K, b: int32 }>", "const { b } = r;"],
-    ["error on the way", "", "const k = new K(); throw new Error(\"a\");"],
+    ["error on the way", "", 'const k = new K(); throw new Error("a");'],
 ];
 // A caller's value is judged where it is made. Calling or releasing it
 // introduces no thread edge. The two choices naming tied do have that edge.
 const unknown = [
     ["function of the caller", "f: () => void", "f();", "", "free();"],
     ["function of the caller for the library", "f: () => void", "apply(f);", "", "apply(free);"],
-    ["function of the caller for the library in a variable", "f: () => void", "const g = apply; g(f);", "", "const g = apply; g(free);"],
-    ["function of the caller for a replaced text", "f: (s: string) => string", 'rewrite("a", f);', "", 'rewrite("a", m => { free(); return m; });'],
+    [
+        "function of the caller for the library in a variable",
+        "f: () => void",
+        "const g = apply; g(f);",
+        "",
+        "const g = apply; g(free);",
+    ],
+    [
+        "function of the caller for a replaced text",
+        "f: (s: string) => string",
+        'rewrite("a", f);',
+        "",
+        'rewrite("a", m => { free(); return m; });',
+    ],
     ["function of the caller that the library keeps", "f: owned<() => void>", "keep(move(f));", "", "keep(free);"],
-    ["one of two functions", "c: boolean", "const f: () => void = c ? free : tied; f();", "c: boolean", "const f: () => void = free; f();", true],
-    ["function that changes", "", "let f: () => void = free; f = tied; f();", "", "let f: () => void = free; f();", true],
+    [
+        "one of two functions",
+        "c: boolean",
+        "const f: () => void = c ? free : tied; f();",
+        "c: boolean",
+        "const f: () => void = free; f();",
+        true,
+    ],
+    [
+        "function that changes",
+        "",
+        "let f: () => void = free; f = tied; f();",
+        "",
+        "let f: () => void = free; f();",
+        true,
+    ],
     ["function in a record", "r: { f: () => void }", "r.f();", "r: { f: () => void }", "free();"],
     ["function in a list", "r: (() => void)[]", "r[0]();", "r: (() => void)[]", "free();"],
     ["interface value", "s: Shown", "s.go();", "s: Real", "free();"],
@@ -85,9 +124,9 @@ const unknown = [
     ["end of an interface value", "s: owned<Shown>", "", "s: Shown", ""],
     ["cleared list of functions", "l: mut<(() => void)[]>", "l.clear();", "l: mut<string[]>", "l.clear();"],
     ["cleared list of interface values", "l: mut<Shown[]>", "l.clear();", "l: mut<string[]>", "l.clear();"],
-    ["overwritten function", "f: mut<() => void>", "f = free;", "f: mut<string>", "f = \"a\";"],
-    ["overwritten interface value", "f: mut<Shown>", "f = new Real();", "f: mut<string>", "f = \"a\";"],
-    ["set of functions", "m: mut<Items<() => void>>", "m.set(1, free);", "m: mut<Items<string>>", "m.set(1, \"a\");"],
+    ["overwritten function", "f: mut<() => void>", "f = free;", "f: mut<string>", 'f = "a";'],
+    ["overwritten interface value", "f: mut<Shown>", "f = new Real();", "f: mut<string>", 'f = "a";'],
+    ["set of functions", "m: mut<Items<() => void>>", "m.set(1, free);", "m: mut<Items<string>>", 'm.set(1, "a");'],
 ];
 
 const send = "function send<T extends Send>(t: T): void {}";
@@ -97,27 +136,67 @@ const head = "class A { n: int32; constructor() { this.n = 1; }";
 // Where the statements are. `i` are the inputs.
 const places = [
     ["method", (i, s) => [`${head} go(${i}): void { ${s} } }`, run]],
-    ["function of a method", (i, s, names) => [`function work(${i}): void { ${s} }`, `${head} go(${i}): void { work(${names}); } }`, run]],
-    ["method of a part", (i, s) => [`class Part { constructor() {} go(${i}): void { ${s} } }`, "class A { all: Items<Part[]>; constructor() { this.all = new Items<Part[]>(); } }", run]],
-    ["method of a generic class", (i, s) => [`${generic} go(${i}): void { ${s} } }`, "export function run(a: A<string>): void { send(a); }"]],
-    ["definition of a generic class", (i, s) => [`${generic} go(${i}): void { ${s} } }`, "function pass<T extends Send>(a: A<T>): void { send(a); }", "export function run(a: A<string>): void { pass(a); }"]],
+    [
+        "function of a method",
+        (i, s, names) => [`function work(${i}): void { ${s} }`, `${head} go(${i}): void { work(${names}); } }`, run],
+    ],
+    [
+        "method of a part",
+        (i, s) => [
+            `class Part { constructor() {} go(${i}): void { ${s} } }`,
+            "class A { all: Items<Part[]>; constructor() { this.all = new Items<Part[]>(); } }",
+            run,
+        ],
+    ],
+    [
+        "method of a generic class",
+        (i, s) => [`${generic} go(${i}): void { ${s} } }`, "export function run(a: A<string>): void { send(a); }"],
+    ],
+    [
+        "definition of a generic class",
+        (i, s) => [
+            `${generic} go(${i}): void { ${s} } }`,
+            "function pass<T extends Send>(a: A<T>): void { send(a); }",
+            "export function run(a: A<string>): void { pass(a); }",
+        ],
+    ],
     ["generic method", (i, s) => [`${head} go<U>(${i}): void { ${s} } }`, run]],
-    ["bound of a class", (i, s) => [`${head} go(${i}): void { ${s} } }`, "class Channel<T extends Send> { all: T[]; constructor() { this.all = []; } }", "export function run(c: Channel<A>): void {}"]],
+    [
+        "bound of a class",
+        (i, s) => [
+            `${head} go(${i}): void { ${s} } }`,
+            "class Channel<T extends Send> { all: T[]; constructor() { this.all = []; } }",
+            "export function run(c: Channel<A>): void {}",
+        ],
+    ],
 ];
 
-const names = inputs => inputs === "" ? "" : `${inputs.includes("owned<") ? "move(" : ""}${inputs.slice(0, inputs.indexOf(":"))}${inputs.includes("owned<") ? ")" : ""}`;
-const text = (act, needs, parts) => [...lines, `function act(): void { ${act}(); }`, ...needs, send, ...parts].join("\n");
+const names = inputs =>
+    inputs === ""
+        ? ""
+        : `${inputs.includes("owned<") ? "move(" : ""}${inputs.slice(0, inputs.indexOf(":"))}${inputs.includes("owned<") ? ")" : ""}`;
+const text = (act, needs, parts) =>
+    [...lines, `function act(): void { ${act}(); }`, ...needs, send, ...parts].join("\n");
 
 export function* programs() {
     for (const [place, make] of places) {
         for (const [id, inputs, statements, ...needs] of bodies) {
             const parts = make(inputs, statements, names(inputs));
-            yield { name: `${id} / ${place}`, code: "SEND01", wrong: text("tied", needs, parts), right: text("free", needs, parts) };
+            yield {
+                name: `${id} / ${place}`,
+                code: "SEND01",
+                wrong: text("tied", needs, parts),
+                right: text("free", needs, parts),
+            };
         }
         for (const [id, inputs, statements, others, known, tied] of unknown) {
             const first = text("free", [], make(inputs, statements, names(inputs)));
             const right = text("free", [], make(others, known, names(others)));
-            yield { name: `${id} / ${place}`, right, ...tied ? { code: "SEND01", wrong: first } : { control: first } };
+            yield {
+                name: `${id} / ${place}`,
+                right,
+                ...(tied ? { code: "SEND01", wrong: first } : { control: first }),
+            };
         }
     }
 }

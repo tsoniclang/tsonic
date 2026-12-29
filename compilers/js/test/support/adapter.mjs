@@ -19,7 +19,14 @@ export function links(request, options) {
         const make = operation.endsWith(".constructor");
         const name = make ? operation.split(".")[0] : operation.split(".").at(-1);
         const symbol = name === "abs(int32)" ? "magnitude" : name === "abs(boolean)" ? "truth" : name;
-        api.linkFunction(options, id, make ? "native new" : "native", "./boundary.mjs", method && !make ? "object" : "named", symbol);
+        api.linkFunction(
+            options,
+            id,
+            make ? "native new" : "native",
+            "./boundary.mjs",
+            method && !make ? "object" : "named",
+            symbol,
+        );
     }
     return native.length !== 0;
 }
@@ -27,14 +34,20 @@ export function links(request, options) {
 export async function emit(program, root, names) {
     const options = api.createOptions(false);
     const choices = api.createChoices();
-    for (const name of names) {api.selectName(choices, root, name);}
+    for (const name of names) {
+        api.selectName(choices, root, name);
+    }
     const request = prepared(api, program, choices);
     const native = links(request, options);
     const { project, diagnostic, internal } = api.emitJavaScript(request, options);
-    if (diagnostic !== null) {return { failed: diagnostic.code + " " + diagnostic.message + (internal ? ": " + internal.cause.message : "") };}
+    if (diagnostic !== null) {
+        return { failed: diagnostic.code + " " + diagnostic.message + (internal ? ": " + internal.cause.message : "") };
+    }
     const folder = join(await caseFolder(), "out");
     const extra = new Map();
-    if (native) {extra.set("boundary.mjs", await readFile(new URL("./boundary.mjs", import.meta.url)));}
+    if (native) {
+        extra.set("boundary.mjs", await readFile(new URL("./boundary.mjs", import.meta.url)));
+    }
     await write(folder, project, { runtime: "dist/runtime", extra });
     return { folder, exports: project.exports };
 }

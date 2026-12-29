@@ -7,4 +7,6 @@ export function transcodeBytes(source, from, to) {
         throw new Error(error.code + ": " + error.message);
     }
 }
-export function maxLengthNative() { return String(constants.MAX_LENGTH); }
+export function maxLengthNative() {
+    return String(constants.MAX_LENGTH);
+}

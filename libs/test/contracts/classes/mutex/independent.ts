@@ -8,13 +8,18 @@ import { unsafe } from "lang:unsafe";
 class Storage {
     readonly held: Word<boolean>;
     readonly slot: UnsafeCell<uint32>;
-    constructor() { this.held = init<boolean>(false); this.slot = enclose<uint32>(0); }
+    constructor() {
+        this.held = init<boolean>(false);
+        this.slot = enclose<uint32>(0);
+    }
 }
 
 class Grant implements MustNotSuspend, ThreadBound {
     private readonly data: borrow<Storage, data>;
     constructor(data: Storage) {
-        if (compareExchange<boolean, 1, 0>(data.held, false, true)) {throw new Error("Busy");}
+        if (compareExchange<boolean, 1, 0>(data.held, false, true)) {
+            throw new Error("Busy");
+        }
         this.data = data;
     }
     [operators.deref](this: Grant): borrow<uint32, this> {
@@ -23,11 +28,18 @@ class Grant implements MustNotSuspend, ThreadBound {
     [operators.derefMut](this: mut<Grant>): mut<uint32, this> {
         return unsafe(() => access(this.data.slot));
     }
-    @drop unlock(this: mut<Grant>): void { store<boolean, 2>(this.data.held, false); }
+    @drop unlock(this: mut<Grant>): void {
+        store<boolean, 2>(this.data.held, false);
+    }
 }
 export function main(): void {
     const state = new Storage();
-    { let grant = new Grant(state); grant.value += 1; }
+    {
+        let grant = new Grant(state);
+        grant.value += 1;
+    }
     const again = new Grant(state);
-    if (again.value !== 1) {throw new Error("Lease");}
+    if (again.value !== 1) {
+        throw new Error("Lease");
+    }
 }

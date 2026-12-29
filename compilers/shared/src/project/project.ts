@@ -22,23 +22,34 @@ export class Progress {
     }
 
     advance(this: mut<Progress>, input: mut<ProjectInput>, last: boolean): void {
-        if (this.problems === null || this.problems.stopped()) {return;}
+        if (this.problems === null || this.problems.stopped()) {
+            return;
+        }
         if (this.reports === null) {
             const limits = admitLimits(input, this.problems);
-            if (limits === null) {return;}
+            if (limits === null) {
+                return;
+            }
             this.reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
         }
         this.collection.advance(input, this.problems, last, this.reports);
     }
 
     select(this: mut<Progress>, input: mut<ProjectInput>, linux: boolean): void {
-        if (this.failed() || this.reports === null) {return;}
+        if (this.failed() || this.reports === null) {
+            return;
+        }
         this.collection.select(input, linux, this.reports);
     }
 
     failed(): boolean {
-        return this.problems === null || this.problems.stopped() || this.reports === null
-            || this.reports.stopped() || this.reports.hasErrors();
+        return (
+            this.problems === null ||
+            this.problems.stopped() ||
+            this.reports === null ||
+            this.reports.stopped() ||
+            this.reports.hasErrors()
+        );
     }
 }
 
@@ -54,26 +65,39 @@ export class SourceProject {
     }
 
     wanted(this: mut<SourceProject>): Wanted {
-        if (rowCount(this.progress) === 0) {return new Wanted(true, createList<WantedModule>());}
+        if (rowCount(this.progress) === 0) {
+            return new Wanted(true, createList<WantedModule>());
+        }
         let progress = editRow(this.progress, 0);
         this.input.source("wanted");
         progress.advance(this.input, false);
-        if (progress.failed()) {return new Wanted(true, createList<WantedModule>());}
-        return new Wanted(false, progress.collection.complete() ? createList<WantedModule>() : progress.collection.open());
+        if (progress.failed()) {
+            return new Wanted(true, createList<WantedModule>());
+        }
+        return new Wanted(
+            false,
+            progress.collection.complete() ? createList<WantedModule>() : progress.collection.open(),
+        );
     }
 
     active(this: mut<SourceProject>, linux: boolean): Wanted {
-        if (rowCount(this.progress) === 0) {return new Wanted(true, createList<WantedModule>());}
+        if (rowCount(this.progress) === 0) {
+            return new Wanted(true, createList<WantedModule>());
+        }
         let progress = editRow(this.progress, 0);
         this.input.source("wanted");
         progress.advance(this.input, false);
         progress.select(this.input, linux);
-        if (progress.failed() || this.input.late !== null) {return new Wanted(true, createList<WantedModule>());}
+        if (progress.failed() || this.input.late !== null) {
+            return new Wanted(true, createList<WantedModule>());
+        }
         return new Wanted(false, progress.collection.open());
     }
 
     spelled(this: mut<SourceProject>): List<string> {
-        if (rowCount(this.progress) === 0) {return createList<string>();}
+        if (rowCount(this.progress) === 0) {
+            return createList<string>();
+        }
         let progress = editRow(this.progress, 0);
         this.input.source("wanted");
         progress.advance(this.input, false);
@@ -82,7 +106,9 @@ export class SourceProject {
 
     // Null if the project was finished before.
     finish(this: mut<SourceProject>): Progress | null {
-        if (rowCount(this.progress) === 0) {return null;}
+        if (rowCount(this.progress) === 0) {
+            return null;
+        }
         let progress = popRow(this.progress);
         progress.advance(this.input, true);
         return move(progress);

@@ -11,10 +11,16 @@ const empty = { point: 0, values: initial, stack: [] };
 function observations() {
     const points = new Map();
     function visit({ point, values }) {
-        if (!points.has(point)) {points.set(point, { facts: new Set(), pairs: new Set() });}
+        if (!points.has(point)) {
+            points.set(point, { facts: new Set(), pairs: new Set() });
+        }
         const { facts, pairs } = points.get(point);
         values.forEach((value, slot) => facts.add(key(slot, value)));
-        for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        for (const [a, b] of [
+            [0, 1],
+            [1, 2],
+            [2, 0],
+        ]) {
             pairs.add([key(a, values[a]), key(b, values[b])].join(","));
         }
     }
@@ -22,15 +28,21 @@ function observations() {
 }
 
 function execute(step, reverse = false) {
-    const result = observations(), visited = new Set(), work = [empty];
+    const result = observations(),
+        visited = new Set(),
+        work = [empty];
     while (work.length) {
         const state = reverse ? work.pop() : work.shift();
         const seen = JSON.stringify(state);
-        if (visited.has(seen)) {continue;}
+        if (visited.has(seen)) {
+            continue;
+        }
         visited.add(seen);
         result.visit(state);
         for (const next of step(state)) {
-            if (next.end !== undefined) {result.ends.add([state.point, next.end].join(","));}
+            if (next.end !== undefined) {
+                result.ends.add([state.point, next.end].join(","));
+            }
             if (next.recipient !== undefined) {
                 result.recipients.add([next.recipient, ...next.values].join(","));
             } else {
@@ -97,7 +109,9 @@ test("two simultaneous grants keep their order on entry, back edges and matching
         }
         assert.deepEqual(result.ends, new Set(["1,3"]));
         const expected = ["caller,1,2,3", "caller,2,1,3", "handler,1,2,0", "handler,2,1,0"];
-        if (duplicate) {expected.push("caller,2,2,3", "handler,2,2,0");}
+        if (duplicate) {
+            expected.push("caller,2,2,3", "handler,2,2,0");
+        }
         assert.deepEqual(result.recipients, new Set(expected));
     }
 });
@@ -110,7 +124,9 @@ function ticket(word) {
     try {
         for (const event of word) {
             events.push("check");
-            if (event === "call failure") {throw Error("caller error");}
+            if (event === "call failure") {
+                throw Error("caller error");
+            }
             events.push("take request");
             if (event === "close") {
                 events.push("end request");
@@ -118,7 +134,9 @@ function ticket(word) {
                 break;
             }
             events.push("deliver");
-            if (event === "failed delivery") {throw Error("caller error");}
+            if (event === "failed delivery") {
+                throw Error("caller error");
+            }
         }
     } catch (error) {
         recipient = error.message;
@@ -150,39 +168,59 @@ function dispose(events, arrivals, failures) {
     while (arrivals.length) {
         const name = arrivals.pop();
         events.push(name);
-        if (failures.has(name)) {failure = name;}
+        if (failures.has(name)) {
+            failure = name;
+        }
     }
     return failure;
 }
 
 test("reverse acquisition and committed replacement survive failures of ends", () => {
-    for (const [first, last] of [["x", "y"], ["y", "x"]]) {
+    for (const [first, last] of [
+        ["x", "y"],
+        ["y", "x"],
+    ]) {
         for (let mask = 0; mask < 8; mask++) {
-            const events = [], arrivals = [first, last];
+            const events = [],
+                arrivals = [first, last];
             const failures = new Set(["old", "x", "y"].filter((_, i) => mask & (1 << i)));
             const old = dispose(events, ["old"], failures);
             events.push("install " + first);
             const result = dispose(events, arrivals, failures) ?? old;
             assert.deepEqual(events, ["old", "install " + first, last, first]);
-            assert.equal(result, [first, last, "old"].find(name => failures.has(name)));
+            assert.equal(
+                result,
+                [first, last, "old"].find(name => failures.has(name)),
+            );
         }
     }
 });
 
 test("unread items, displaced returns and nested entries have a single recipient or end", () => {
     for (const claimed of [false, true]) {
-        const owners = ["input"], events = [];
+        const owners = ["input"],
+            events = [];
         owners.push("offered");
-        if (claimed) {events.push("caller takes " + owners.pop());}
+        if (claimed) {
+            events.push("caller takes " + owners.pop());
+        }
         dispose(events, owners, new Set(["offered"]));
         assert.deepEqual(events, [claimed ? "caller takes offered" : "offered", "input"]);
     }
     for (const pending of ["result", "receiver"]) {
         const events = [];
-        const failed = dispose(events, ["old key", "old value", "key", "value", "child"], new Set(["value", "old key"]));
-        if (failed && pending === "result") {events.push("lose result");}
+        const failed = dispose(
+            events,
+            ["old key", "old value", "key", "value", "child"],
+            new Set(["value", "old key"]),
+        );
+        if (failed && pending === "result") {
+            events.push("lose result");
+        }
         events.push("handler " + failed);
-        if (pending === "receiver") {events.push("finish receiver");}
+        if (pending === "receiver") {
+            events.push("finish receiver");
+        }
         const tail = pending === "result" ? ["lose result", "handler old key"] : ["handler old key", "finish receiver"];
         assert.deepEqual(events, ["child", "value", "key", "old value", "old key", ...tail]);
     }
@@ -193,14 +231,16 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 const client = compileClient("test/verify/random/observations.tsonic.ts");
 
 function readPoint(api, table, point) {
-    const facts = new Set(), pairs = new Set();
+    const facts = new Set(),
+        pairs = new Set();
     for (let i = 0; i < api.singles(table, point); i++) {
         const value = api.single(table, point, i);
         assert.ok(api.observed(table, point, value));
         facts.add(value);
     }
     for (let i = 0; i < api.pairs(table, point); i++) {
-        const a = api.left(table, point, i), b = api.right(table, point, i);
+        const a = api.left(table, point, i),
+            b = api.right(table, point, i);
         assert.ok(api.paired(table, point, a, b));
         pairs.add([a, b].join(","));
     }
@@ -212,13 +252,22 @@ function readPoint(api, table, point) {
 // Propagate one requested pair at a time. Every other comparison at this
 // point is independent. The concrete interpreter above has no such split.
 function solve(api, duplicate, lifo) {
-    const data = api.observations(), work = [];
+    const data = api.observations(),
+        work = [];
     const send = (p, a, b) => {
-        if (api.together(data, p, a, b)) {work.push([p, a, b]);}
+        if (api.together(data, p, a, b)) {
+            work.push([p, a, b]);
+        }
     };
-    for (const [a, b] of [[1, 6], [6, 11], [11, 1]]) {send(0, a, b);}
-    const swap = v => v < 4 ? v + 4 : v < 8 ? v - 4 : v;
-    const lose = v => v === 11 ? 8 : v;
+    for (const [a, b] of [
+        [1, 6],
+        [6, 11],
+        [11, 1],
+    ]) {
+        send(0, a, b);
+    }
+    const swap = v => (v < 4 ? v + 4 : v < 8 ? v - 4 : v);
+    const lose = v => (v === 11 ? 8 : v);
     while (work.length) {
         const [p, a, b] = lifo ? work.pop() : work.shift();
         switch (p) {
@@ -228,20 +277,34 @@ function solve(api, duplicate, lifo) {
                     send(1, 2, 6);
                     send(1, 6, 11);
                     send(1, 11, 2);
-                } else {send(1, swap(b), swap(a));}
+                } else {
+                    send(1, swap(b), swap(a));
+                }
                 break;
             case 1:
                 send(2, swap(b), swap(a));
                 send(3, a, b);
                 send(3, lose(a), lose(b));
                 break;
-            case 2: send(1, a, b); break;
-            case 3: send(4, a, b); break;
-            case 4: send(5, swap(b), swap(a)); break;
-            case 5: send(6, a, b); break;
+            case 2:
+                send(1, a, b);
+                break;
+            case 3:
+                send(4, a, b);
+                break;
+            case 4:
+                send(5, swap(b), swap(a));
+                break;
+            case 5:
+                send(6, a, b);
+                break;
             case 6:
-                if (a !== 8 && b !== 8) {send(7, a, b);}
-                if (a !== 11 && b !== 11) {send(8, a, b);}
+                if (a !== 8 && b !== 8) {
+                    send(7, a, b);
+                }
+                if (a !== 11 && b !== 11) {
+                    send(8, a, b);
+                }
                 break;
         }
     }
@@ -249,7 +312,8 @@ function solve(api, duplicate, lifo) {
 }
 
 test("out-of-order comparison answers leave the intervening points unreached", async () => {
-    const api = await client, table = api.observations();
+    const api = await client,
+        table = api.observations();
     assert.equal(api.together(table, 257, 0, 7), true);
     assert.equal(api.reached(table, 0), false);
     assert.equal(api.reached(table, 256), false);
@@ -291,7 +355,9 @@ test("a finalizer joins the same caller edges in either discovery order and reje
     const api = await client;
     for (const reverse of [false, true]) {
         assert.equal(api.returnEdges(reverse, 0), true);
-        for (const wrong of [1, 2]) {assert.throws(() => api.returnEdges(reverse, wrong), /Unmatched finalizer return/);}
+        for (const wrong of [1, 2]) {
+            assert.throws(() => api.returnEdges(reverse, wrong), /Unmatched finalizer return/);
+        }
     }
 });
 
@@ -312,8 +378,8 @@ test("independent occupancy remains linear at the final join", async () => {
 
 test("replacement invalidates equivalent projections and leaves disjoint siblings", async () => {
     const api = await client;
-    const changed = (write, contents = false) => Array.from({ length: 8 }, (_, i) => i)
-        .filter(read => api.affected(write, read, contents));
+    const changed = (write, contents = false) =>
+        Array.from({ length: 8 }, (_, i) => i).filter(read => api.affected(write, read, contents));
     assert.deepEqual(changed(0), [0, 1, 2, 3, 4, 5, 6, 7]);
     assert.deepEqual(changed(0, true), [1, 2, 3, 4, 5, 6, 7]);
     for (const same of [1, 2]) {
@@ -343,7 +409,9 @@ test("joins retain the actual occupancy cases and their duties on re-entry", asy
         for (let b = 0; b < 5; b++) {
             for (let c = 0; c < 5; c++) {
                 const visits = [a, b, c];
-                for (let k = 0; k < 5; k++) {assert.equal(api.may(a, b, c, k), visits.includes(k));}
+                for (let k = 0; k < 5; k++) {
+                    assert.equal(api.may(a, b, c, k), visits.includes(k));
+                }
                 assert.equal(api.mustRead(a, b, c), !visits.includes(0) && !visits.includes(4));
             }
         }
@@ -358,7 +426,11 @@ test("a reachable empty point can have distinct matching caller edges", async ()
 test("a missing caller, stale demand or empty proof withholds the result", async () => {
     const api = await client;
     assert.equal(api.evidenced(true, true, true), true);
-    for (const controls of [[false, true, true], [true, false, true], [true, true, false]]) {
+    for (const controls of [
+        [false, true, true],
+        [true, false, true],
+        [true, true, false],
+    ]) {
         assert.throws(() => api.evidenced(...controls), /comparison|predecessor/i);
     }
 });
@@ -374,13 +446,17 @@ test("a recursive supplier wakes its callers when a cleanup first reaches a catc
 test("entry, later execution and close are independent", async () => {
     const api = await client;
     for (const execute of [false, true]) {
-        for (const close of [false, true]) {assert.equal(api.delayedEffects(execute, close), true);}
+        for (const close of [false, true]) {
+            assert.equal(api.delayedEffects(execute, close), true);
+        }
     }
 });
 
 test("a first store is unique only in a local with no incoming callable", async () => {
     const api = await client;
-    for (const kind of [0, 1, 2]) {assert.equal(api.uniqueFunction(kind), kind === 0);}
+    for (const kind of [0, 1, 2]) {
+        assert.equal(api.uniqueFunction(kind), kind === 0);
+    }
     assert.equal(api.circularFunction(), true);
 });
 
@@ -398,7 +474,9 @@ test("a local jump restores the waiting return and preserves the outer close", a
     const api = await client;
     assert.equal(api.closeInsideReturn(), true);
     assert.equal(api.closeContexts(), true);
-    for (const reason of [0, 1, 2, 3]) {assert.equal(api.closingJump(reason), true);}
+    for (const reason of [0, 1, 2, 3]) {
+        assert.equal(api.closingJump(reason), true);
+    }
 });
 
 test("a sibling assignment keeps the tested arm, a parent or the same field resets it", async () => {
@@ -427,7 +505,9 @@ test("only a vacant field of a building receiver acquires a new rank", async () 
 
 test("a closed operation can remove ways but cannot add an earlier failing exit or a new completion", async () => {
     const api = await client;
-    for (const change of [0, 1, 2, 3, 4]) {assert.equal(api.closedWay(change), change < 2);}
+    for (const change of [0, 1, 2, 3, 4]) {
+        assert.equal(api.closedWay(change), change < 2);
+    }
 });
 
 test("a real Protect with a pending return has one loss on replacement and none on ordinary resume", async () => {

@@ -16,19 +16,36 @@ import { type Entry } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
-import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import {
+    ById,
+    type Choice,
+    select,
+    type Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/selection/selection.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindInt32, kindList, kindNominal } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
-import { addRun, ticketBody, ticketFacts, ticketProgram, ticketImports, ticketRows, ticketSites, TicketTypes } from "./ticket.tsonic.js";
+import {
+    addRun,
+    ticketBody,
+    ticketFacts,
+    ticketProgram,
+    ticketImports,
+    ticketRows,
+    ticketSites,
+    TicketTypes,
+} from "./ticket.tsonic.js";
 
 function choose(program: Program): Selection {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const result = select(program, choices);
-    if (is<SelectionIssue>(result)) {throw new Error(result.reason);}
+    if (is<SelectionIssue>(result)) {
+        throw new Error(result.reason);
+    }
     return move(result);
 }
 
@@ -37,14 +54,22 @@ function ending(program: owned<Program>): string {
     const code = selected.bodies.code(program, 0);
     const ticket = code.body.slot(code.body.at(code.body.inputs, 0)).type;
     const end = new Releasing(program, selected, zeros(program.types.count()));
-    if (end.group(ticket) !== null) {return "unexpected group";}
-    if (!end.has(ticket)) {return "inactive";}
-    if (end.throws(ticket) !== end.hookThrows(ticket)) {return "wrong hook effect";}
+    if (end.group(ticket) !== null) {
+        return "unexpected group";
+    }
+    if (!end.has(ticket)) {
+        return "inactive";
+    }
+    if (end.throws(ticket) !== end.hookThrows(ticket)) {
+        return "wrong hook effect";
+    }
     return end.throws(ticket) ? "throws" : "active";
 }
 
 export function ticketEnd(fails: boolean): string {
-    if (fails) {return ending(failingTicketProgram());}
+    if (fails) {
+        return ending(failingTicketProgram());
+    }
     return ending(ticketProgram());
 }
 
@@ -70,10 +95,14 @@ export function nativeEnds(): boolean {
     const selected = choose(program);
     let own = zeros(program.types.count());
     const empty = new Releasing(program, selected, own);
-    if (empty.has(plain) || empty.has(tickets) || empty.has(list)) {return false;}
+    if (empty.has(plain) || empty.has(tickets) || empty.has(list)) {
+        return false;
+    }
     own.replace(t.ticket.position, 1);
     const native = new Releasing(program, selected, own);
-    if (!native.has(t.ticket) || !native.has(tickets) || native.has(plain) || native.has(list)) {return false;}
+    if (!native.has(t.ticket) || !native.has(tickets) || native.has(plain) || native.has(list)) {
+        return false;
+    }
     own.replace(plain.position, 1);
     const stored = new Releasing(program, selected, own);
     return stored.has(plain) && stored.has(list) && stored.has(tickets);
@@ -116,7 +145,9 @@ function graph(expose: boolean, storage: boolean): boolean {
     rows.addEvidence(matrix, false, false);
     rows.addEvidence(list, false, false);
     rows.addName(new Id<Declaration>(0), "Ticket", source);
-    const parts = expose ? rows.pool.single(rows.fields.add(new Field(null, "values", matrix, ownedPassing))) : new Run<Field>(0, 0);
+    const parts = expose
+        ? rows.pool.single(rows.fields.add(new Field(null, "values", matrix, ownedPassing)))
+        : new Run<Field>(0, 0);
     rows.addClass(new ClassLayout(source, t.ticket, "Ticket", form, parts));
     rows.addEvidence(t.ticket, false, false);
     rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart>(0, 0)));
@@ -129,7 +160,14 @@ function graph(expose: boolean, storage: boolean): boolean {
         const end = new Releasing(program, selected, needs);
         const group = end.group(node);
         const listGroup = end.group(list);
-        return !end.has(spare) && group !== null && listGroup !== null && listGroup === group && end.has(node) && needs.at(node.position) === 0;
+        return (
+            !end.has(spare) &&
+            group !== null &&
+            listGroup !== null &&
+            listGroup === group &&
+            end.has(node) &&
+            needs.at(node.position) === 0
+        );
     }
     const owners: borrow<Outside> = selected.outside;
     if (owners.crosses(matrix) !== owners.crosses(list) || owners.crosses(node) !== owners.crosses(matrix)) {
@@ -138,8 +176,12 @@ function graph(expose: boolean, storage: boolean): boolean {
     return owners.crosses(node);
 }
 
-export function recursiveStorage(): boolean { return graph(false, true); }
-export function crosses(expose: boolean): boolean { return graph(expose, false); }
+export function recursiveStorage(): boolean {
+    return graph(false, true);
+}
+export function crosses(expose: boolean): boolean {
+    return graph(expose, false);
+}
 
 export function uncomputedLoans(readPositions: boolean): boolean {
     const loans = new Loans();

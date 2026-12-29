@@ -7,12 +7,18 @@ const reader = new Reader();
 
 function answer([question, file, rows]) {
     for (const [method, ...args] of rows) {
-        if (!["use", "name", "member", "site"].includes(method)) {throw new Error("Unknown reader method " + method);}
+        if (!["use", "name", "member", "site"].includes(method)) {
+            throw new Error("Unknown reader method " + method);
+        }
         reader[method](...args);
     }
-    if (question === "read") {reader.read(file);}
-    else if (question === "link") {reader.link(file);}
-    else {throw new Error("Unknown reader question " + question);}
+    if (question === "read") {
+        reader.read(file);
+    } else if (question === "link") {
+        reader.link(file);
+    } else {
+        throw new Error("Unknown reader question " + question);
+    }
     return { steps: reader.steps() };
 }
 
@@ -20,10 +26,16 @@ const channel = new Socket({ fd: Number(process.argv[2]), readable: true, writab
 const lines = createInterface({ input: channel, crlfDelay: Infinity });
 for await (const line of lines) {
     let result;
-    try { result = answer(JSON.parse(line)); }
-    catch (error) {
+    try {
+        result = answer(JSON.parse(line));
+    } catch (error) {
         const missing = error.code === "MODULE_NOT_FOUND" || error.code === "ERR_MODULE_NOT_FOUND";
-        result = { error: missing && error.message.includes("typescript") ? "cannot load TypeScript to read JavaScript" : error.message };
+        result = {
+            error:
+                missing && error.message.includes("typescript")
+                    ? "cannot load TypeScript to read JavaScript"
+                    : error.message,
+        };
     }
     channel.write(JSON.stringify(result) + "\n");
 }

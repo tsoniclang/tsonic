@@ -16,7 +16,16 @@ export declare function nativeWebSocketBufferedAmount(socket: NativeWebSocket): 
 export declare function nativeWebSocketSendText(socket: NativeWebSocket, text: string): void;
 export declare function nativeWebSocketSendBytes(socket: NativeWebSocket, data: Uint8Array): void;
 export declare function nativeWebSocketOnOpen(socket: NativeWebSocket, listener: () => void): NativeWebSocketListener;
-export declare function nativeWebSocketOnMessage(socket: NativeWebSocket, listener: (isText: boolean, text: string, bytes: Uint8Array) => void): NativeWebSocketListener;
-export declare function nativeWebSocketOnError(socket: NativeWebSocket, listener: (message: string) => void): NativeWebSocketListener;
-export declare function nativeWebSocketOnClose(socket: NativeWebSocket, listener: (code: number, reason: string, wasClean: boolean) => void): NativeWebSocketListener;
+export declare function nativeWebSocketOnMessage(
+    socket: NativeWebSocket,
+    listener: (isText: boolean, text: string, bytes: Uint8Array) => void,
+): NativeWebSocketListener;
+export declare function nativeWebSocketOnError(
+    socket: NativeWebSocket,
+    listener: (message: string) => void,
+): NativeWebSocketListener;
+export declare function nativeWebSocketOnClose(
+    socket: NativeWebSocket,
+    listener: (code: number, reason: string, wasClean: boolean) => void,
+): NativeWebSocketListener;
 export declare function nativeWebSocketRemove(listener: NativeWebSocketListener): void;

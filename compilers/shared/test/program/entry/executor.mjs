@@ -19,7 +19,9 @@ export function addExecutor(api, project) {
 // A target supplies these roots after checking an ordinary program. Start on the
 // executor created here so the entry cannot require its own calling executor.
 export function withDriver(api, project, name) {
-    const text = executor + `
+    const text =
+        executor +
+        `
         attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
         declare function open(): Executor;
         attr(native({ runtime: "task.uncaught", thread: "program", requires: "nothing", reenters: true, fails: false }), { error: native({ keeps: true }) });

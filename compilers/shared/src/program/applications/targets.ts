@@ -1,7 +1,13 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { contractConversion } from "../../types/relations/relations.js";
-import { CopyTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
+import {
+    CopyTarget,
+    EvaluationTarget,
+    RequirementTarget,
+    SlotTarget,
+    type Target,
+} from "../../core/operations/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Targets } from "../../lowering/frame/frame.js";
@@ -30,14 +36,20 @@ export class ResolvedTargets implements Targets {
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget {
         if (made) {
             const found = this.demand.answers.made.find(node, null);
-            if (found !== null) {return new CallableConstant(found.form, this.demand.required(found.key));}
-            if (!this.demand.asks && !this.demand.early) {throw new Error("Missing function of a text");}
+            if (found !== null) {
+                return new CallableConstant(found.form, this.demand.required(found.key));
+            }
+            if (!this.demand.asks && !this.demand.early) {
+                throw new Error("Missing function of a text");
+            }
             return new EvaluationTarget(node, true);
         }
         // An early question has the answer already, also for the code of a generic function.
         const term = this.headers.learned(node);
         const type = term === null ? null : this.headers.types().staticDomain(term);
-        if (term !== null && type !== null) {return new ScalarConstant(type, this.headers.types().staticValue(term));}
+        if (term !== null && type !== null) {
+            return new ScalarConstant(type, this.headers.types().staticValue(term));
+        }
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }
 
@@ -46,16 +58,24 @@ export class ResolvedTargets implements Targets {
     }
 
     resize(list: TypeId): InstanceId | null {
-        if (this.demand.symbolic) {return null;}
+        if (this.demand.symbolic) {
+            return null;
+        }
         return this.demand.followed.clones.at(this.headers.types().argument(list, 0));
     }
 
     call(target: Selected, quotes: NodeId | null): Target {
         const head = target.bound;
         const owner = target.owner;
-        if (owner !== null && this.kind(owner).same(kindInterface)) {return new SlotTarget(slotOf(this.demand.bindings, target.declaration));}
-        if (head === null) {return this.declared(target, quotes);}
-        if (owner === null || !this.demand.symbolic) {throw new Error("A requirement belongs to an open receiver");}
+        if (owner !== null && this.kind(owner).same(kindInterface)) {
+            return new SlotTarget(slotOf(this.demand.bindings, target.declaration));
+        }
+        if (head === null) {
+            return this.declared(target, quotes);
+        }
+        if (owner === null || !this.demand.symbolic) {
+            throw new Error("A requirement belongs to an open receiver");
+        }
         return new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
     }
 
@@ -65,15 +85,25 @@ export class ResolvedTargets implements Targets {
     }
 
     // A function with an `ast` parameter is no value.
-    target(target: Selected): InstanceId | ExternalId { return this.declared(target, null); }
+    target(target: Selected): InstanceId | ExternalId {
+        return this.declared(target, null);
+    }
 
-    delivery(from: TypeId, seen: TypeId): DeliveryId { return this.demand.deliveries.lookup(from, seen); }
-    receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }
-    span(node: NodeId): Span { return this.demand.span(node); }
+    delivery(from: TypeId, seen: TypeId): DeliveryId {
+        return this.demand.deliveries.lookup(from, seen);
+    }
+    receiver(node: NodeId): NodeId | null {
+        return this.demand.receiver(node);
+    }
+    span(node: NodeId): Span {
+        return this.demand.span(node);
+    }
 
     job(target: Selected, position: uint32): InstanceId | null {
         const external = target.header.external;
-        if (external === null) {return null;}
+        if (external === null) {
+            return null;
+        }
         const executor = this.headers.rules(external).input(position).executor;
         return executor !== null && executor.fresh ? this.demand.plainJob : null;
     }
@@ -81,41 +111,65 @@ export class ResolvedTargets implements Targets {
     access(target: Selected, position: uint32): PassingMode {
         const header = target.header;
         const mode = header.receiver;
-        if (mode !== null && position === 0) {return mode;}
+        if (mode !== null && position === 0) {
+            return mode;
+        }
         const index = mode === null ? position : position - 1;
         return this.headers.types().parameterAccess(header.signature, index);
     }
 
     parameter(target: Selected, position: uint32): TypeId | null {
         const header = target.header;
-        if (header.receiver !== null && position === 0) {return null;}
+        if (header.receiver !== null && position === 0) {
+            return null;
+        }
         const index = header.receiver === null ? position : position - 1;
         return this.headers.types().parameterType(header.signature, index);
     }
 
-    alternativeCount(type: TypeId): uint32 { return this.headers.types().alternativeCount(type); }
-    alternative(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
+    alternativeCount(type: TypeId): uint32 {
+        return this.headers.types().alternativeCount(type);
+    }
+    alternative(type: TypeId, position: uint32): TypeId {
+        return this.headers.types().alternative(type, position);
+    }
 
     resultAccess(target: Selected): PassingMode {
         const header = target.header;
         return new PassingMode(this.headers.types().resultBinding(header.signature).access);
     }
 
-    primitive(kind: Kind): TypeId { return this.headers.types().existingPrimitive(kind); }
+    primitive(kind: Kind): TypeId {
+        return this.headers.types().existingPrimitive(kind);
+    }
 
-    convertsContract(from: TypeId, to: TypeId): boolean { return contractConversion(this.headers.types(), to, from); }
-    callableOnce(type: TypeId): boolean { return this.headers.types().callableOnce(type); }
-    input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
-    output(type: TypeId): PassingMode { return new PassingMode(this.headers.types().resultBinding(type).access); }
+    convertsContract(from: TypeId, to: TypeId): boolean {
+        return contractConversion(this.headers.types(), to, from);
+    }
+    callableOnce(type: TypeId): boolean {
+        return this.headers.types().callableOnce(type);
+    }
+    input(type: TypeId, position: uint32): Input {
+        return this.headers.types().input(type, position);
+    }
+    output(type: TypeId): PassingMode {
+        return new PassingMode(this.headers.types().resultBinding(type).access);
+    }
 
     size(extent: TypeId): uint32 {
         const size = this.headers.types().size(extent);
-        if (size === null) {throw new Error("Missing closed extent");}
+        if (size === null) {
+            throw new Error("Missing closed extent");
+        }
         return size;
     }
 
-    open(type: TypeId): boolean { return this.headers.types().open(type); }
-    kind(type: TypeId): Kind { return this.headers.types().kind(type); }
+    open(type: TypeId): boolean {
+        return this.headers.types().open(type);
+    }
+    kind(type: TypeId): Kind {
+        return this.headers.types().kind(type);
+    }
 }
 
 // Values entering a library may themselves be callbacks. Their inputs
@@ -133,9 +187,14 @@ class Crossing {
     }
 
     add(this: mut<Crossing>, type: TypeId, incoming: boolean): void {
-        if (this.seen.insert(type.position, incoming ? 1 : 0, 0) !== null) {return;}
-        if (incoming) {this.received.append(type);}
-        else {this.sent.append(type);}
+        if (this.seen.insert(type.position, incoming ? 1 : 0, 0) !== null) {
+            return;
+        }
+        if (incoming) {
+            this.received.append(type);
+        } else {
+            this.sent.append(type);
+        }
     }
 
     private callback(this: mut<Crossing>, headers: Headers, signature: TypeId, incoming: boolean): void {
@@ -143,7 +202,9 @@ class Crossing {
         for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
             const input = types.input(signature, i);
             this.add(input.type, !incoming);
-            if (input.access.mutable()) {this.add(input.type, incoming);}
+            if (input.access.mutable()) {
+                this.add(input.type, incoming);
+            }
         }
         this.add(types.resultType(signature), incoming);
     }
@@ -156,9 +217,12 @@ class Crossing {
             const kind = types.kind(type);
             if (kind.same(kindCallable) || kind.same(kindInterface)) {
                 const contract = types.at(type).contract;
-                if (incoming && (contract === null || !contract.sends)) {return true;}
-                if (kind.same(kindCallable)) {this.callback(headers, type, incoming);}
-                else if (!demand.symbolic) {
+                if (incoming && (contract === null || !contract.sends)) {
+                    return true;
+                }
+                if (kind.same(kindCallable)) {
+                    this.callback(headers, type, incoming);
+                } else if (!demand.symbolic) {
                     const slots = requirements(demand.bindings, types.nominalOwner(type));
                     for (let i: uint32 = 0; i < slots.count(); i += 1) {
                         this.callback(headers, demand.promises.signatureOfSlot(type, i), incoming);
@@ -166,7 +230,9 @@ class Crossing {
                 }
             } else {
                 const parts = inside(headers, demand.layouts, type);
-                for (let i: uint32 = 0; i < parts.count(); i += 1) {this.add(parts.at(i), incoming);}
+                for (let i: uint32 = 0; i < parts.count(); i += 1) {
+                    this.add(parts.at(i), incoming);
+                }
             }
         }
         return false;
@@ -184,13 +250,17 @@ export function supplies(headers: Headers, demand: Demand, external: ExternalId)
     if (rules.receiver !== null && owner !== null) {
         const receiver = rules.input(0);
         crossing.add(owner, false);
-        if (receiver.normal.changes() || receiver.failure.changes()) {crossing.add(owner, true);}
+        if (receiver.normal.changes() || receiver.failure.changes()) {
+            crossing.add(owner, true);
+        }
     }
     for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
         const rule = rules.parameter(i);
         const type = types.parameterType(signature, i);
         crossing.add(type, false);
-        if (rule.normal.changes() || rule.failure.changes()) {crossing.add(type, true);}
+        if (rule.normal.changes() || rule.failure.changes()) {
+            crossing.add(type, true);
+        }
     }
     return crossing.supplies(headers, demand);
 }

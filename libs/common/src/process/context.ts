@@ -6,8 +6,12 @@ import { workingFolder as directory, environment } from "platform:system/context
 
 import { linux } from "platform:system/host";
 
-export function workingFolder(): string { return directory(); }
-export function platformName(): string { return linux() ? "linux" : "darwin"; }
+export function workingFolder(): string {
+    return directory();
+}
+export function platformName(): string {
+    return linux() ? "linux" : "darwin";
+}
 
 export function validateEnvironmentName(name: string): void {
     if (name.contains("\x00")) {
@@ -33,31 +37,46 @@ class Environment {
         let values = new Map<string, string>();
         for (const entry of environment()) {
             const equal = entry.find("=");
-            if (equal === null) {continue;}
+            if (equal === null) {
+                continue;
+            }
             const key = entry.slice(entry.start(), equal);
-            if (key.isEmpty() || values.get(key) !== null) {continue;}
+            if (key.isEmpty() || values.get(key) !== null) {
+                continue;
+            }
             values.set(key, entry.slice(equal.next() ?? entry.end()));
         }
         this.entries = new Mutex<Map<string, string>>(move(values));
     }
 }
 
-function create(): Environment { return new Environment(); }
+function create(): Environment {
+    return new Environment();
+}
 
 export function variable(name: string): string | null {
-    if (!usable(name)) {return null;}
+    if (!usable(name)) {
+        return null;
+    }
     const state = slot<Environment>(executor, create);
     let guard = state.value.entries.lock();
     return guard.value.get(name);
 }
 
 export function change(name: string, value: string | null): void {
-    if (value !== null) {validateEnvironmentValue(value);}
-    if (!usable(name)) {return;}
+    if (value !== null) {
+        validateEnvironmentValue(value);
+    }
+    if (!usable(name)) {
+        return;
+    }
     const state = slot<Environment>(executor, create);
     let guard = state.value.entries.lock();
-    if (value === null) {guard.value.remove(name);}
-    else {guard.value.set(name, value);}
+    if (value === null) {
+        guard.value.remove(name);
+    } else {
+        guard.value.set(name, value);
+    }
 }
 
 export function snapshot(namesOnly: boolean): string[] {

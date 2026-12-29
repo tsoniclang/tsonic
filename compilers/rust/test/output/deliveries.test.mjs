@@ -48,11 +48,15 @@ export function main(): void {
 
 for (const order of ["plain, fails", "fails, plain"]) {
     test("mixed private deliveries in order " + order, () => {
-        const { types } = checked(`
+        const { types } = checked(
+            `
 function plain(): int32 { return 6; }
 function fails(): int32 { throw new Error("failed"); }
 function both(x: () => int32, y: () => int32): void { x(); y(); }
-export function main(): void { both(` + order + `); }`);
+export function main(): void { both(` +
+                order +
+                `); }`,
+        );
         assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
     });
 }
@@ -60,23 +64,29 @@ export function main(): void { both(` + order + `); }`);
 test("boundary deliveries and task starts retain the failure convention", () => {
     for (const entry of [
         "export function take(f: () => int32): int32 { return f(); } export function run(): int32 { return take(one); }",
-        "export function give(): () => int32 { return one; }"
+        "export function give(): () => int32 { return one; }",
     ]) {
         const arrow = checked("function one(): int32 { return 1; } " + entry, false);
         assert.match(arrow.types, /Function<unsafe fn\(\*mut \(\)\) -> Result<i32,/);
     }
-    const boundary = checked(`
+    const boundary = checked(
+        `
 export interface Source { read(): int32; }
 class First implements Source { read(): int32 { return 1; } }
 export function read(x: Source): int32 { return x.read(); }
-export function run(): int32 { return read(new First()); }`, false);
+export function run(): int32 { return read(new First()); }`,
+        false,
+    );
     assert.match(boundary.types, /fn call_0\(&self\) -> Result<i32,/);
-    const task = checked(`
+    const task = checked(
+        `
 async function start(): Task<int32> { return 3; }
 export function run(): Task<int32> {
     const f: () => Task<int32> = start;
     return f();
-}`, false);
+}`,
+        false,
+    );
     assert.match(task.types, /Function<unsafe fn\(\*mut \(\)\) -> Result</);
     assert.match(task.code, /call: \|_env\| tsonic_runtime::task::begin/);
 });

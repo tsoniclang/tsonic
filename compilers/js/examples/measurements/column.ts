@@ -1,8 +1,9 @@
-
 class Column {
     value: mut<int32>;
 
-    constructor(value: mut<int32>) { this.value = value; }
+    constructor(value: mut<int32>) {
+        this.value = value;
+    }
 
     add(this: mut<Column>, amount: int32): void {
         this.value += amount;

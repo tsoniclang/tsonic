@@ -2,7 +2,15 @@ import type { Usage } from "../tree/usage.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
-import { type PinnedFrame, directSequence, immediateTask, pinAsyncSequence, pinSequence, runningLocal, runningIndependent } from "../tree/statement.js";
+import {
+    type PinnedFrame,
+    directSequence,
+    immediateTask,
+    pinAsyncSequence,
+    pinSequence,
+    runningLocal,
+    runningIndependent,
+} from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
 import { taskResult } from "./types.js";
@@ -14,11 +22,19 @@ import type { Writer } from "./writer.js";
 export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     const future = row.future;
     const index = decimal(row.target.position);
-    const mode = row.mode === runningLocal ? (out.direct ? directSequence : pinSequence) :
-        row.mode === runningIndependent && out.direct ? directSequence : row.mode;
+    const mode =
+        row.mode === runningLocal
+            ? out.direct
+                ? directSequence
+                : pinSequence
+            : row.mode === runningIndependent && out.direct
+              ? directSequence
+              : row.mode;
     const yields = mode === pinSequence || mode === pinAsyncSequence;
     if (future === null) {
-        if (mode === directSequence || mode === runningIndependent) {return;}
+        if (mode === directSequence || mode === runningIndependent) {
+            return;
+        }
         if (yields) {
             out.text("let ready");
             out.text(index);
@@ -31,20 +47,28 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         return;
     }
     const manual = tree.bindings.at(row.target).manual;
-    if (manual) {out.text("unsafe { ");}
+    if (manual) {
+        out.text("unsafe { ");
+    }
     out.text(binding(tree, row.target));
     out.text(manual ? ".write(" : " = ");
     if (mode === directSequence) {
         walkerInputs(out, tree, row);
     } else if (mode === immediateTask || mode === runningIndependent) {
         expression(out, tree, future);
-        if (mode === immediateTask) {out.text(".await");}
+        if (mode === immediateTask) {
+            out.text(".await");
+        }
     } else if (yields) {
         const call = tree.expressions.at(future);
-        if (!is<Invoke>(call)) {throw new Error("Missing local producer call");}
+        if (!is<Invoke>(call)) {
+            throw new Error("Missing local producer call");
+        }
         if (call.contract) {
             out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
-        } else {out.text("tsonic_runtime::sequence::local::<_, _, ");}
+        } else {
+            out.text("tsonic_runtime::sequence::local::<_, _, ");
+        }
         out.text(mode === pinAsyncSequence ? "true" : "false");
         out.text(">(&mut pin");
         out.text(index);
@@ -67,32 +91,44 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         expression(out, tree, future);
         taskResult(out, row.release, null);
     }
-    if (manual) {out.text(") }");}
+    if (manual) {
+        out.text(") }");
+    }
     out.text(";");
 }
 
 function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     const future = row.future;
-    if (future === null) {throw new Error("Expected a direct synchronous maker");}
+    if (future === null) {
+        throw new Error("Expected a direct synchronous maker");
+    }
     const call = tree.expressions.at(future);
-    if (!is<Invoke>(call)) {throw new Error("Missing synchronous producer inputs");}
+    if (!is<Invoke>(call)) {
+        throw new Error("Missing synchronous producer inputs");
+    }
     out.text("tsonic_runtime::sequence::Direct::Live(crate::");
     out.text(call.item.module);
     out.text("::Walk_");
     out.text(call.item.worker);
     out.text("(");
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        if (i !== 0) {out.text(", ");}
+        if (i !== 0) {
+            out.text(", ");
+        }
         expression(out, tree, tree.expressions.item(call.inputs, i));
     }
     out.text("))");
 }
 
 function driverResult(out: mut<Writer>, entry: DriverCall, argumentsText: string): void {
-    if (!entry.fails) {out.text("Ok(");}
+    if (!entry.fails) {
+        out.text("Ok(");
+    }
     out.text(entry.path);
     out.text(argumentsText);
-    if (!entry.fails) {out.text(")");}
+    if (!entry.fails) {
+        out.text(")");
+    }
 }
 
 function wakeRight(out: mut<Writer>, row: Driver): void {
@@ -102,13 +138,17 @@ function wakeRight(out: mut<Writer>, row: Driver): void {
     out.text("    impl Wake for Right {\n");
     out.text("        fn wake(self: Arc<Self>) { self.wake_by_ref(); }\n");
     out.text("        fn wake_by_ref(self: &Arc<Self>) {\n            ");
-    if (row.entries.post.fails) {out.text("if let Err(error) = ");}
+    if (row.entries.post.fails) {
+        out.text("if let Err(error) = ");
+    }
     out.text(row.entries.post.path);
     out.text("(&self.port, self.ticket)");
     if (row.entries.post.fails) {
         out.text(" ");
-        damaged(out, "format_args!(\"Could not deliver an executor wake: {:?}\", error)");
-    } else {out.text(";");}
+        damaged(out, 'format_args!("Could not deliver an executor wake: {:?}", error)');
+    } else {
+        out.text(";");
+    }
     out.text("\n        }\n    }\n");
 }
 
@@ -116,7 +156,9 @@ function wakeRight(out: mut<Writer>, row: Driver): void {
 function enter(out: mut<Writer>, row: Driver): void {
     out.text("    pub(super) fn enter<T: 'static, F: Future<Output = Delivery<T>> + 'static>(\n");
     out.text("        future: Pin<Box<F>>, release: fn(T) -> Result<(), Failure>,\n");
-    out.text("        consume: impl FnOnce(Delivery<T>) -> Result<(), Failure> + 'static, main: bool, independent: bool,\n");
+    out.text(
+        "        consume: impl FnOnce(Delivery<T>) -> Result<(), Failure> + 'static, main: bool, independent: bool,\n",
+    );
     out.text("    ) -> Result<u64, Failure> {\n");
     out.text("        let frame = Rc::new(Cell::new(Some((future, consume))));\n");
     out.text("        let active = frame.clone();\n");
@@ -124,8 +166,8 @@ function enter(out: mut<Writer>, row: Driver): void {
     out.text("        let poll = right.clone();\n        let resume = ");
     out.text(row.resume);
     out.text("::new(move || {\n");
-    out.text("            let (mut future, consume) = active.take().expect(\"resumed inactive frame\");\n");
-    out.text("            let mut cx = Context::from_waker(poll.get().expect(\"poll before registration\"));\n");
+    out.text('            let (mut future, consume) = active.take().expect("resumed inactive frame");\n');
+    out.text('            let mut cx = Context::from_waker(poll.get().expect("poll before registration"));\n');
     out.text("            match Pin::as_mut(&mut future).poll(&mut cx) {\n");
     out.text("                Poll::Pending => { active.set(Some((future, consume))); Ok(false) }\n");
     out.text("                Poll::Ready(result) => consume(result).map(|()| true),\n");
@@ -144,15 +186,19 @@ function enter(out: mut<Writer>, row: Driver): void {
     out.text("            Ok((port, ticket))\n        })();\n");
     out.text("        let (port, ticket) = match registration {\n");
     out.text("            Ok(pair) => pair,\n            Err(error) => {\n");
-    out.text("                if let Some((mut future, _)) = frame.take() { close_frame(Pin::as_mut(&mut future), release)?; }\n");
+    out.text(
+        "                if let Some((mut future, _)) = frame.take() { close_frame(Pin::as_mut(&mut future), release)?; }\n",
+    );
     out.text("                return Err(error);\n            }\n        };\n");
-    out.text("        right.set(Waker::from(Arc::new(Right { port, ticket }))).expect(\"duplicate ticket\");\n");
+    out.text('        right.set(Waker::from(Arc::new(Right { port, ticket }))).expect("duplicate ticket");\n');
     out.text("        Ok(ticket)\n    }\n");
 }
 
 export function printDriver(out: mut<Writer>, row: Driver, usage: Usage): void {
     out.text("#[forbid(unsafe_code)]\nmod tsonic_driver {\n");
-    out.text("    use std::{cell::{Cell, OnceCell}, future::Future, pin::Pin, rc::Rc, sync::Arc, task::{Context, Poll, Wake, Waker}};\n");
+    out.text(
+        "    use std::{cell::{Cell, OnceCell}, future::Future, pin::Pin, rc::Rc, sync::Arc, task::{Context, Poll, Wake, Waker}};\n",
+    );
     out.text("    use tsonic_runtime::{Failure, task::{Delivery, close_frame}};\n");
     wakeRight(out, row);
     enter(out, row);
@@ -166,9 +212,13 @@ export function printDriver(out: mut<Writer>, row: Driver, usage: Usage): void {
         reply(out);
         taskMethods(out, usage);
         beginTask(out);
-        if (usage.background) {background(out, row);}
+        if (usage.background) {
+            background(out, row);
+        }
         const wait = row.subscription;
-        if (wait !== null) {suspension(out, row, wait);}
+        if (wait !== null) {
+            suspension(out, row, wait);
+        }
         const calls = row.pool;
         if (calls !== null) {
             workCell(out);
@@ -189,17 +239,23 @@ function application(out: mut<Writer>): void {
     out.text("    thread_local! { static ENDS: RefCell<Option<Vec<End>>> = const { RefCell::new(None) }; }\n");
     out.text("    pub(super) fn require(site: &'static str) -> Result<(), Failure> {\n");
     out.text("        if ENDS.with_borrow(Option::is_some) { Ok(()) }\n");
-    out.text("        else { Err(Failure::new(\"No active executor\".into(), site)) }\n    }\n");
+    out.text('        else { Err(Failure::new("No active executor".into(), site)) }\n    }\n');
     out.text("    pub(super) fn at_end(end: End) -> Result<(), Failure> {\n");
-    out.text("        ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.push(end), None => unreachable!() });\n");
+    out.text(
+        "        ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.push(end), None => unreachable!() });\n",
+    );
     out.text("        Ok(())\n    }\n");
-    out.text("    fn report(error: &Failure) { let _ = writeln!(std::io::stderr(), \"{}\", error); }\n");
+    out.text('    fn report(error: &Failure) { let _ = writeln!(std::io::stderr(), "{}", error); }\n');
     out.text("    pub(super) fn application(entry: impl Future<Output = Delivery<()>> + 'static) -> ExitCode {\n");
     out.text("        ENDS.set(Some(Vec::new()));\n");
-    out.text("        let result = enter(Box::pin(entry), Ok, |result| finish(result, Ok), true, false).and_then(|_| run());\n");
+    out.text(
+        "        let result = enter(Box::pin(entry), Ok, |result| finish(result, Ok), true, false).and_then(|_| run());\n",
+    );
     out.text("        let mut status = match result { Ok(code) => ExitCode::from(code as u8),\n");
     out.text("            Err(error) => { report(&error); ExitCode::FAILURE }\n        };\n");
-    out.text("        while let Some(end) = ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.pop(), None => None }) {\n");
+    out.text(
+        "        while let Some(end) = ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.pop(), None => None }) {\n",
+    );
     out.text("            if let Err(error) = end() { report(&error); status = ExitCode::FAILURE; }\n        }\n");
     out.text("        ENDS.set(None);\n        status\n    }\n");
 }
@@ -220,7 +276,9 @@ function reply(out: mut<Writer>): void {
     out.text("    }\n");
     out.text("    impl<T> Reply<T> {\n");
     out.text("        fn new(release: fn(T) -> Result<(), Failure>) -> Self {\n");
-    out.text("            Self { answer: Cell::new(None), wake: Cell::new(None), detached: Cell::new(false), release }\n");
+    out.text(
+        "            Self { answer: Cell::new(None), wake: Cell::new(None), detached: Cell::new(false), release }\n",
+    );
     out.text("        }\n");
     out.text("        fn publish(&self, answer: Delivery<T>) -> Result<(), Failure> {\n");
     out.text("            if self.detached.get() { return finish(answer, self.release); }\n");
@@ -241,7 +299,9 @@ function taskMethods(out: mut<Writer>, usage: Usage): void {
     if (usage.wait) {
         out.text("        pub async fn wait(mut self) -> Delivery<T> {\n");
         out.text("            std::future::poll_fn(|cx| {\n");
-        out.text("                if tsonic_runtime::task::closing(cx) { return Poll::Ready(Delivery::Closed(self.finish())); }\n");
+        out.text(
+            "                if tsonic_runtime::task::closing(cx) { return Poll::Ready(Delivery::Closed(self.finish())); }\n",
+        );
         out.text("                if let Some(answer) = self.reply.answer.take() {\n");
         out.text("                    self.ticket = None;\n");
         out.text("                    return Poll::Ready(answer);\n");
@@ -269,7 +329,9 @@ function taskMethods(out: mut<Writer>, usage: Usage): void {
         out.text("            if let Some(answer) = self.reply.answer.take() {\n");
         out.text("                ticket.set(None);\n");
         out.text("                let release = self.reply.release;\n");
-        out.text("                enter(Box::pin(async move { answer }), release, move |value| finish(value, release), false, false)?;\n");
+        out.text(
+            "                enter(Box::pin(async move { answer }), release, move |value| finish(value, release), false, false)?;\n",
+        );
         out.text("            } else {\n");
         out.text("                self.reply.detached.set(true);\n");
         out.text("            }\n");
@@ -290,7 +352,7 @@ function taskMethods(out: mut<Writer>, usage: Usage): void {
     out.text("        fn drop(&mut self) { if let Err(error) = self.finish() { report(&error); } }\n");
     out.text("    }\n");
     out.text("    impl<T> tsonic_runtime::Release for Task<T> {\n");
-    out.text("        fn release(self) { self.close().expect(\"infallible task close\"); }\n");
+    out.text('        fn release(self) { self.close().expect("infallible task close"); }\n');
     out.text("    }\n");
     out.text("    impl<T> tsonic_runtime::TryRelease for Task<T> {\n");
     out.text("        fn try_release(self) -> Result<(), Failure> { self.close() }\n");
@@ -306,7 +368,9 @@ function beginTask(out: mut<Writer>): void {
     out.text("        require(site)?;\n");
     out.text("        let reply = Rc::new(Reply::new(release));\n");
     out.text("        let mut future = Box::pin(future);\n");
-    out.text("        if let Poll::Ready(answer) = Pin::as_mut(&mut future).poll(&mut Context::from_waker(Waker::noop())) {\n");
+    out.text(
+        "        if let Poll::Ready(answer) = Pin::as_mut(&mut future).poll(&mut Context::from_waker(Waker::noop())) {\n",
+    );
     out.text("            reply.publish(answer)?;\n");
     out.text("            return Ok(Task { reply, ticket: None });\n        }\n");
     out.text("        let target = reply.clone();\n");
@@ -417,7 +481,7 @@ function workerPoll(out: mut<Writer>, calls: WorkerEntries): void {
     out.text("        let ticket = ");
     out.text(calls.current.path);
     out.text(calls.current.fails ? "()?;\n" : "();\n");
-    out.text("        if ticket == 0 { return Err(Failure::new(\"No current frame\".into(), \"task.spawn\")); }\n");
+    out.text('        if ticket == 0 { return Err(Failure::new("No current frame".into(), "task.spawn")); }\n');
     out.text("        {\n");
     out.text("            let mut cell = job.lock().unwrap();\n");
     out.text("            if matches!(cell.phase, Phase::Ready(_)) {\n");
@@ -438,9 +502,13 @@ function startWork(out: mut<Writer>): void {
     out.text("    pub(super) fn spawn<O: Send + tsonic_runtime::TryRelease + 'static, T: Send + 'static>(\n");
     out.text("        operation: O, call: fn(O) -> Result<T, Failure>, release: EndValue<T>,\n");
     out.text("    ) -> Result<Task<T>, Failure> {\n");
-    out.text("        let job = Arc::new(std::sync::Mutex::new(Work { phase: Phase::Queued(operation), wake: None }));\n");
+    out.text(
+        "        let job = Arc::new(std::sync::Mutex::new(Work { phase: Phase::Queued(operation), wake: None }));\n",
+    );
     out.text("        let work = job.clone();\n");
-    out.text("        if let Err(error) = tsonic_runtime::wait::submit(Box::new(move || perform(work, call, release))) {\n");
+    out.text(
+        "        if let Err(error) = tsonic_runtime::wait::submit(Box::new(move || perform(work, call, release))) {\n",
+    );
     out.text("            retire(&job, release)?;\n");
     out.text("            return Err(error);\n");
     out.text("        }\n");
@@ -450,12 +518,16 @@ function startWork(out: mut<Writer>): void {
     out.text("            }\n");
     out.text("            match receive(&job, cx) {\n");
     out.text("                Ok(result) => result,\n");
-    out.text("                Err(error) => Poll::Ready(Delivery::Failed(retire(&job, release).err().unwrap_or(error))),\n");
+    out.text(
+        "                Err(error) => Poll::Ready(Delivery::Failed(retire(&job, release).err().unwrap_or(error))),\n",
+    );
     out.text("            }\n");
     out.text("        });\n");
     out.text("        let reply = Rc::new(Reply::new(release));\n");
     out.text("        let target = reply.clone();\n");
-    out.text("        let ticket = enter(Box::pin(pending), release, move |answer| target.publish(answer), false, false)?;\n");
+    out.text(
+        "        let ticket = enter(Box::pin(pending), release, move |answer| target.publish(answer), false, false)?;\n",
+    );
     out.text("        Ok(Task { reply, ticket: Some((ticket, stop)) })\n");
     out.text("    }\n");
 }

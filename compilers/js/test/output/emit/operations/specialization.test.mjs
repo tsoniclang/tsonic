@@ -10,18 +10,23 @@ const cases = await examples("generics/numbers/by-width");
 test("C01 nested constructors and a unary alias produce ordinary concrete fields", () => {
     const source = cases["nested-constructors-concrete-fields"].source;
     const output = compile({ "main.ts": source }, { names: ["boxed", "named"] });
-    exercise(output, `
+    exercise(
+        output,
+        `
         assert.equal(api.boxed.length, 1);
         assert.equal(api.boxed({item:{item:42}}), 42);
         assert.equal(api.named.length, 1);
         assert.equal(api.named({second:{second:11}}), 11);
-    `);
+    `,
+    );
 });
 
 test("C04 empty storage, bounded indices and checked dynamic accesses have distinct behavior", () => {
     const source = cases["empty-storage-bounded-and-checked-index"].source;
     const names = ["none", "read", "ordinary"];
-    exercise(compile({ "main.ts": source }, { names }), `
+    exercise(
+        compile({ "main.ts": source }, { names }),
+        `
         assert.equal(api.none(0), true);
         assert.equal(api.none(4294967295), true);
         assert.equal(api.read(0), 1);
@@ -29,7 +34,8 @@ test("C04 empty storage, bounded indices and checked dynamic accesses have disti
         assert.equal(api.read(4), null);
         assert.equal(api.ordinary(3), 4);
         assert.throws(() => api.ordinary(4), {category:"Bounds", operation:"Index"});
-    `);
+    `,
+    );
     compile({ "main.ts": source.replace("data[n]", "data[4]") }, { names, reject: /INDEX01/ });
 });
 
@@ -63,7 +69,10 @@ test("C05 each sample demand shares code by width and reads again every time", (
         `,
     };
     const output = compile(files, { names: ["blocks", "large", "runtime"] });
-    const count = counted(output.cwd, env => exercise(output, `
+    const count = counted(output.cwd, env =>
+        exercise(
+            output,
+            `
         const a = {count:0}, b = {count:0};
         assert.deepEqual(api.blocks([a], 0), {first:1, second:5, third:9});
         assert.equal(a.count, 16);
@@ -71,7 +80,10 @@ test("C05 each sample demand shares code by width and reads again every time", (
         assert.equal(b.count, 2048);
         assert.equal(api.runtime(7), 11);
         assert.equal(api.runtime(-6), -2);
-    `, { env }));
+    `,
+            { env },
+        ),
+    );
     // The widths 4, 8 and 1024 are three functions. A number that is only an argument makes no second one.
     assert.deepEqual(count("readSamples"), [1, 2, 2]);
     assert.deepEqual(count("ordinary"), [4]);
@@ -104,27 +116,33 @@ test("C06–08 required loops and recursion agree with live code at two downstre
         `,
     };
     const names = ["early", "live", "small", "large"];
-    exercise(compile(files, { names }), `
+    exercise(
+        compile(files, { names }),
+        `
         assert.equal(api.early(), 42);
         assert.equal(api.live(6), 42);
         assert.equal(api.live(4), 20);
         assert.equal(api.small(), 4);
         assert.equal(api.large(), 8);
-    `);
+    `,
+    );
     files["main.ts"] = files["main.ts"].replace("width<4>", "width<3>");
     compile(files, { names, reject: /library\.ts:\d+:\d+ INDEX01[\s\S]*related main\.ts:\d+:\d+/ });
 });
 
 test("ordinary calls and user operators only fault when reached, even when they return constants", () => {
     const source = cases["lazy-faults-constants"].source;
-    exercise(compile({ "main.ts": source }, { names: ["shift", "index", "skip"] }), `
+    exercise(
+        compile({ "main.ts": source }, { names: ["shift", "index", "skip"] }),
+        `
         for (const flag of [true, false]) {
             assert.throws(() => api.index(flag), {category:"Bounds", operation:"Index"});
             assert.throws(() => api.shift(flag), {category:"ShiftRange", operation:"ShiftLeft"});
         }
         assert.equal(api.skip(false), 42);
         assert.throws(() => api.skip(true), {category:"ShiftRange"});
-    `);
+    `,
+    );
 });
 
 test("a nullable Unknown in a field keeps an absent payload distinct from the empty arm", () => {
@@ -146,8 +164,11 @@ test("a nullable Unknown in a field keeps an absent payload distinct from the em
             return table.get("one") ?? 0;
         }
     `;
-    exercise(compile({ "main.ts": source }, { names: ["field", "lookup"] }), `
+    exercise(
+        compile({ "main.ts": source }, { names: ["field", "lookup"] }),
+        `
         assert.deepEqual([api.field(0), api.field(1), api.field(2)], ["empty", "present", "ok"]);
         assert.equal(api.lookup(), 1);
-    `);
+    `,
+    );
 });

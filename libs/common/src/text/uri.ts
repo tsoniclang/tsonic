@@ -4,23 +4,49 @@ import { addUtf8 } from "./utf8";
 import { leadSurrogate, pairedCharacter, trailSurrogate } from "./utf16";
 
 function isLetterOrDigit(c: uint32): boolean {
-    return (c >= char("a").code && c <= char("z").code) || (c >= char("A").code && c <= char("Z").code) || (c >= char("0").code && c <= char("9").code);
+    return (
+        (c >= char("a").code && c <= char("z").code) ||
+        (c >= char("A").code && c <= char("Z").code) ||
+        (c >= char("0").code && c <= char("9").code)
+    );
 }
 
 // The characters that have a meaning in a URI, which encodeURI and decodeURI leave as they are.
 function isReserved(c: uint32): boolean {
-    return c === char(";").code || c === char(",").code || c === char("/").code || c === char("?").code || c === char(":").code || c === char("@").code
-        || c === char("&").code || c === char("=").code || c === char("+").code || c === char("$").code || c === char("#").code;
+    return (
+        c === char(";").code ||
+        c === char(",").code ||
+        c === char("/").code ||
+        c === char("?").code ||
+        c === char(":").code ||
+        c === char("@").code ||
+        c === char("&").code ||
+        c === char("=").code ||
+        c === char("+").code ||
+        c === char("$").code ||
+        c === char("#").code
+    );
 }
 
 function isMark(c: uint32): boolean {
-    return c === char("-").code || c === char("_").code || c === char(".").code || c === char("!").code || c === char("~").code || c === char("*").code
-        || c === char("'").code || c === char("(").code || c === char(")").code;
+    return (
+        c === char("-").code ||
+        c === char("_").code ||
+        c === char(".").code ||
+        c === char("!").code ||
+        c === char("~").code ||
+        c === char("*").code ||
+        c === char("'").code ||
+        c === char("(").code ||
+        c === char(")").code
+    );
 }
 
 function textOf(bytes: Slice<uint8>): string {
     const text = fromBytes(bytes);
-    if (text === null) {throw new Error("URI malformed");}
+    if (text === null) {
+        throw new Error("URI malformed");
+    }
     return text;
 }
 
@@ -29,8 +55,11 @@ export function encodeURI(text: string): string {
     let out: uint8[] = [];
     for (const b of source) {
         const c = uint32(b);
-        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) {out.push(b);}
-        else {addEscape(out, b);}
+        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) {
+            out.push(b);
+        } else {
+            addEscape(out, b);
+        }
     }
     return textOf(out);
 }
@@ -46,9 +75,13 @@ export function decodeURI(text: string): string {
             continue;
         }
         const value = escapedByte(source, i);
-        if (value < 0) {throw new Error("URI malformed");}
+        if (value < 0) {
+            throw new Error("URI malformed");
+        }
         if (value < 128 && isReserved(uint32(value))) {
-            for (const b of source.slice(i, i + 3)) {out.push(b);}
+            for (const b of source.slice(i, i + 3)) {
+                out.push(b);
+            }
         } else {
             out.push(uint8(value));
         }
@@ -61,16 +94,24 @@ function addUnitEscape(out: mut<uint8[]>, unit: uint32): void {
     out.push(0x25);
     out.push(0x75);
     out.push(hexDigit(unit >> 12));
-    out.push(hexDigit((unit >> 8) & 0x0F));
-    out.push(hexDigit((unit >> 4) & 0x0F));
-    out.push(hexDigit(unit & 0x0F));
+    out.push(hexDigit((unit >> 8) & 0x0f));
+    out.push(hexDigit((unit >> 4) & 0x0f));
+    out.push(hexDigit(unit & 0x0f));
 }
 
 export function escape(text: string): string {
     let out: uint8[] = [];
     for (const c of text) {
-        if (isLetterOrDigit(c.code) || c.code === char("@").code || c.code === char("*").code || c.code === char("_").code || c.code === char("+").code
-            || c.code === char("-").code || c.code === char(".").code || c.code === char("/").code) {
+        if (
+            isLetterOrDigit(c.code) ||
+            c.code === char("@").code ||
+            c.code === char("*").code ||
+            c.code === char("_").code ||
+            c.code === char("+").code ||
+            c.code === char("-").code ||
+            c.code === char(".").code ||
+            c.code === char("/").code
+        ) {
             out.push(uint8(c.code));
         } else if (c.code < 256) {
             addEscape(out, uint8(c.code));
@@ -100,13 +141,17 @@ function unitAt(source: Slice<uint8>, at: uint32): Unit | null {
         let value: uint32 = 0;
         for (const b of source.slice(at + 2, at + 6)) {
             const digit = hexValue(uint32(b));
-            if (digit < 0) {return null;}
+            if (digit < 0) {
+                return null;
+            }
             value = value * 16 + uint32(digit);
         }
         return new Unit(value, 6);
     }
     const byte = escapedByte(source, at);
-    if (byte < 0) {return null;}
+    if (byte < 0) {
+        return null;
+    }
     return new Unit(uint32(byte), 3);
 }
 
@@ -125,9 +170,9 @@ export function unescape(text: string): string {
         }
         let c = unit.value;
         i += unit.length;
-        if (c >= 0xD800 && c <= 0xDFFF) {
+        if (c >= 0xd800 && c <= 0xdfff) {
             const next = i < source.len() ? unitAt(source, i) : null;
-            if (c >= 0xDC00 || next === null || next.value < 0xDC00 || next.value > 0xDFFF) {
+            if (c >= 0xdc00 || next === null || next.value < 0xdc00 || next.value > 0xdfff) {
                 throw new Error("URI malformed");
             }
             c = pairedCharacter(c, next.value);

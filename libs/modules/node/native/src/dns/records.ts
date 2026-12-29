@@ -24,7 +24,7 @@ export class NaptrRecord {
         regexp: string,
         replacement: string,
         order: uint32,
-        preference: uint32
+        preference: uint32,
     ) {
         this.flags = flags;
         this.service = service;
@@ -51,7 +51,7 @@ export class SoaRecord {
         refresh: uint32,
         retry: uint32,
         expire: uint32,
-        minttl: uint32
+        minttl: uint32,
     ) {
         this.nsname = nsname;
         this.hostmaster = hostmaster;

@@ -17,7 +17,10 @@ test("the frontend guide names each public function", async () => {
     const names = new Set(guide.match(/[a-zA-Z_]\w*/g));
     const functions = [...declarations.matchAll(/^export function (\w+)\(/gm)].map(match => match[1]);
     assert.ok(functions.length > 0);
-    assert.deepEqual(functions.filter(name => !names.has(name)), []);
+    assert.deepEqual(
+        functions.filter(name => !names.has(name)),
+        [],
+    );
 });
 
 test("every program in the guide prints what the guide shows", async () => {

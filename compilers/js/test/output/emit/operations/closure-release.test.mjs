@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { run } from "../../../support/source.mjs";
 
 async function owners(source) {
-    const { api, text, locate } = await run(`
+    const { api, text, locate } = await run(
+        `
         import { drop } from "lang:classes";
         declare function record(number: int32): void;
         class File {
@@ -14,10 +15,12 @@ async function owners(source) {
         type Action = () => void;
         export function discard(it: owned<Action>): void {}
         function see(it: File): void {}
-        ${source}`, {
-        rules: { record: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
-        provided: "export const log = []; export function record(value) { log.push(value); }",
-    });
+        ${source}`,
+        {
+            rules: { record: { fails: false, reenters: false, requires: "nothing", thread: "any", inputs: [{}] } },
+            provided: "export const log = []; export function record(value) { log.push(value); }",
+        },
+    );
     const { log } = await import(locate("../provided.mjs"));
     return { api, text, log };
 }
@@ -32,11 +35,21 @@ test("a closure releases what it owns, the last capture first", async () => {
             return move((): void => { see(first); keep(job, n); see(last); });
         }`);
     for (const broken of [false, true]) {
-        const job = { return() { log.push(2); if (broken) {throw new Error("closing 2");} } };
+        const job = {
+            return() {
+                log.push(2);
+                if (broken) {
+                    throw new Error("closing 2");
+                }
+            },
+        };
         const action = api.make(job, 0);
         assert.deepEqual(log, []);
-        if (broken) {assert.throws(() => api.discard(action), /closing 2/);}
-        else {api.discard(action);}
+        if (broken) {
+            assert.throws(() => api.discard(action), /closing 2/);
+        } else {
+            api.discard(action);
+        }
         assert.deepEqual(log.splice(0), [3, 2, 1]);
     }
     assert.match(text, /\.release = /);

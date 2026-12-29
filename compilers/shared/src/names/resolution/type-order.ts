@@ -22,7 +22,9 @@ import type { DeclaredType } from "../declarations/symbol.js";
 // The application that a name is the head of, or the name itself.
 function useOf(syntax: Syntax, name: NodeId): NodeId {
     const data = syntax.production(name);
-    if (!is<Identifier>(data) || !data.role.same(typeHeadName) || name.position === 0) {return name;}
+    if (!is<Identifier>(data) || !data.role.same(typeHeadName) || name.position === 0) {
+        return name;
+    }
     const before = new Id<Node>(name.position - 1);
     return is<TypeApplication>(syntax.production(before)) ? before : name;
 }
@@ -31,24 +33,36 @@ function useOf(syntax: Syntax, name: NodeId): NodeId {
 export class ConstructorPlaces {
     private sites: PairIndex;
 
-    constructor() { this.sites = new PairIndex(); }
+    constructor() {
+        this.sites = new PairIndex();
+    }
 
     // Whether the name leaves arguments out that have a default. The names of a type are asked in the order of the text.
     leavesOut(this: mut<ConstructorPlaces>, bindings: Bindings, name: NodeId): boolean {
         const syntax = bindings.syntax();
         const target = bindings.typeTarget(name);
-        if (!is<DeclaredType>(target)) {return false;}
+        if (!is<DeclaredType>(target)) {
+            return false;
+        }
         const list = typeParameters(syntax, target.site);
-        if (list === null) {return false;}
+        if (list === null) {
+            return false;
+        }
         const use = useOf(syntax, name);
         const written = writtenCount(syntax, use);
         for (let slot: uint32 = 0; slot < written && slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
-            if (boundCount(syntax, binder) !== 1) {continue;}
+            if (boundCount(syntax, binder) !== 1) {
+                continue;
+            }
             const role = bindings.coreType(headOf(syntax, syntax.child(binder, 1)));
-            if (role === null || !role.isConstructorBound()) {continue;}
+            if (role === null || !role.isConstructorBound()) {
+                continue;
+            }
             let site = syntax.child(use, slot + 1);
-            while (is<GroupedType>(syntax.production(site))) {site = syntax.child(site, 0);}
+            while (is<GroupedType>(syntax.production(site))) {
+                site = syntax.child(site, 0);
+            }
             this.sites.insert(site.position, 0, 0);
         }
         return written < syntax.childCount(list) && this.sites.lookup(name.position, 0) === null;
@@ -106,11 +120,15 @@ class Dependencies {
             this.parameter += 1;
             if (this.step.defaults) {
                 const written = defaultOf(syntax, binder);
-                if (written !== null) {return written;}
+                if (written !== null) {
+                    return written;
+                }
                 continue;
             }
             const bound = bindings.staticBound(binder);
-            if (bound !== null && syntax.childCount(bound) === 2) {return syntax.child(bound, 1);}
+            if (bound !== null && syntax.childCount(bound) === 2) {
+                return syntax.child(bound, 1);
+            }
         }
         const target = this.alias;
         this.alias = null;
@@ -124,10 +142,14 @@ class Dependencies {
                 const site = new Id<Node>(this.position);
                 this.position += 1;
                 const data = syntax.production(site);
-                if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {return site;}
+                if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
+                    return site;
+                }
             }
             const root = this.annotation(bindings);
-            if (root === null) {return null;}
+            if (root === null) {
+                return null;
+            }
             this.position = root.position;
             this.end = syntax.subtreeEnd(root);
         }
@@ -141,7 +163,9 @@ function needed(syntax: Syntax, definition: NodeId): boolean {
 function hasDefaults(syntax: Syntax, definition: NodeId): boolean {
     const list = typeParameters(syntax, definition);
     for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
-        if (defaultOf(syntax, syntax.child(list, slot)) !== null) {return true;}
+        if (defaultOf(syntax, syntax.child(list, slot)) !== null) {
+            return true;
+        }
     }
     return false;
 }
@@ -149,7 +173,9 @@ function hasDefaults(syntax: Syntax, definition: NodeId): boolean {
 // The defaults on a circle are not in the order. An alias on one is, because a finding does not end the check.
 export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeStep> | null {
     const syntax = bindings.syntax();
-    if (reports.stopped()) {return null;}
+    if (reports.stopped()) {
+        return null;
+    }
     let order = createList<TypeStep>();
     let states = zeros(bindings.count() * 2);
     let places = new ConstructorPlaces();
@@ -158,7 +184,13 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
         const id = bindings.declarationAt(index / 2);
         const start = new TypeStep(id, index % 2 === 1);
         const definition = bindings.definition(id);
-        if (states.at(index) !== notVisited || !needed(syntax, definition) || (start.defaults && !hasDefaults(syntax, definition))) {continue;}
+        if (
+            states.at(index) !== notVisited ||
+            !needed(syntax, definition) ||
+            (start.defaults && !hasDefaults(syntax, definition))
+        ) {
+            continue;
+        }
         states.replace(index, onPath);
         appendRow(path, new Dependencies(start, syntax));
         while (rowCount(path) !== 0) {
@@ -180,16 +212,24 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
                 }
                 continue;
             }
-            if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) {return null;}
+            if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) {
+                return null;
+            }
             appendRow(path, move(frame));
             const partial = places.leavesOut(bindings, site);
-            if (bindings.staticInput(site) !== null) {continue;}
+            if (bindings.staticInput(site) !== null) {
+                continue;
+            }
             const binding = bindings.typeTarget(site);
-            if (!is<DeclaredType>(binding) || !needed(syntax, binding.site)) {continue;}
+            if (!is<DeclaredType>(binding) || !needed(syntax, binding.site)) {
+                continue;
+            }
             // Even a partial application needs the target before it can use its defaults.
             const head = new TypeStep(binding.owner, false);
-            const target = partial && states.at(indexOf(head)) !== onPath && hasDefaults(syntax, binding.site)
-                ? new TypeStep(binding.owner, true) : head;
+            const target =
+                partial && states.at(indexOf(head)) !== onPath && hasDefaults(syntax, binding.site)
+                    ? new TypeStep(binding.owner, true)
+                    : head;
             const status = states.at(indexOf(target));
             if (status === notVisited) {
                 states.replace(indexOf(target), onPath);
@@ -197,7 +237,9 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
             } else if (status === onPath) {
                 const first = syntax.span(bindings.nameNode(target.declaration));
                 refuse(path, target, states);
-                if (!reports.report(Finding.plain(issueBIND03, syntax.span(site), first))) {return null;}
+                if (!reports.report(Finding.plain(issueBIND03, syntax.span(site), first))) {
+                    return null;
+                }
             }
         }
     }
@@ -208,7 +250,11 @@ export function typeOrder(bindings: Bindings, reports: mut<Reports>): List<TypeS
 function refuse(path: List<Dependencies>, target: TypeStep, states: mut<Uint32Vector>): void {
     for (let index = rowCount(path); index > 0; index -= 1) {
         const step = rowAt(path, index - 1).step;
-        if (step.defaults) {states.replace(indexOf(step), refused);}
-        if (indexOf(step) === indexOf(target)) {return;}
+        if (step.defaults) {
+            states.replace(indexOf(step), refused);
+        }
+        if (indexOf(step) === indexOf(target)) {
+            return;
+        }
     }
 }

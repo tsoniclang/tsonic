@@ -148,6 +148,6 @@ export function publishOwner(type) {
         "let key = " + type.table + ".insert(value)?;",
         "output[..8].copy_from_slice(&key.slot.to_le_bytes());",
         "output[8..16].copy_from_slice(&key.turn.to_le_bytes());",
-        "Ok(0)"
+        "Ok(0)",
     ];
 }

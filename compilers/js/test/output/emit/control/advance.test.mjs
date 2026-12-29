@@ -6,7 +6,8 @@ import { traced } from "../../../support/trace.mjs";
 const sourceOf = output => output.modules.map(file => text(output, file)).join("\n");
 
 test("entry order and the current cell survive continue and break through finally", () => {
-    const output = traced(`
+    const output = traced(
+        `
         export function entries(stop: int32, empty: boolean): void {
             let m = new Map<int32, int32>();
             if (!empty) {
@@ -26,20 +27,25 @@ test("entry order and the current cell survive continue and break through finall
             s.add(1); s.add(3); s.remove(1); s.add(1);
             for (const key of s) { note(key); if (key === stop) break; }
         }
-    `, ["entries", "keys"], `
+    `,
+        ["entries", "keys"],
+        `
         api.entries(0, true); events();
         api.entries(2, false); events(22);
         api.entries(3, false); events(22, 30);
         api.entries(0, false); events(22, 3, 30, 1, 11);
         api.keys(3); events(3);
         api.keys(0); events(3, 1);
-    `);
+    `,
+    );
     assert.match(sourceOf(output), /\.values\(\)/);
     assert.doesNotMatch(sourceOf(output), /\b(?:first|following|Cursor)\b/);
 });
 
 test("element positions are relative to the slice and scalar iteration keeps whole characters", () => {
-    const output = compile({ "main.ts": `
+    const output = compile(
+        {
+            "main.ts": `
         export function parts(stop: int32, empty: boolean): int32 {
             const values: int32[4] = [8, 1, 2, 9];
             let n: int32 = 0;
@@ -60,20 +66,27 @@ test("element positions are relative to the slice and scalar iteration keeps who
             }
             return result;
         }
-    ` }, { names: ["parts", "points"] });
-    exercise(output, `
+    `,
+        },
+        { names: ["parts", "points"] },
+    );
+    exercise(
+        output,
+        `
         assert.equal(api.parts(0, true), 20);
         assert.equal(api.parts(4, false), 23);
         assert.equal(api.parts(0, false), 32);
         assert.equal(api.points(""), "");
         assert.equal(api.points("A 😀!B"), "65 128512 ");
         assert.equal(api.points("😀😀"), "128512 128512 ");
-    `);
+    `,
+    );
     assert.match(sourceOf(output), /\.codePointAt\(index\)/);
 });
 
 test("ordinary indexed loops retain the user step and its order", () => {
-    traced(`
+    traced(
+        `
         function step(i: int32): int32 { note(90 + i); return i + 2; }
         export function run(stop: int32): void {
             const a: int32[] = [1, 2, 3, 4, 5];
@@ -84,11 +97,16 @@ test("ordinary indexed loops retain the user step and its order", () => {
                 note(n);
             }
         }
-    `, ["run"], 'api.run(5); events(1, 90, 92); api.run(9); events(1, 90, 92, 5, 94);');
+    `,
+        ["run"],
+        "api.run(5); events(1, 90, 92); api.run(9); events(1, 90, 92, 5, 94);",
+    );
 });
 
 test("changing only the destination of an empty-work exit changes the independent trace", () => {
-    const output = compile({ "main.ts": `
+    const output = compile(
+        {
+            "main.ts": `
         export function count(stop: boolean): int32 {
             const rows: int32[] = [1, 2, 3];
             let n: int32 = 0;
@@ -98,21 +116,32 @@ test("changing only the destination of an empty-work exit changes the independen
             }
             return n;
         }
-    ` }, { names: ["count"] });
-    const file = output.manifest.exports[0].module, native = text(output, file);
+    `,
+        },
+        { names: ["count"] },
+    );
+    const file = output.manifest.exports[0].module,
+        native = text(output, file);
     const changed = native.replace(/\bcontinue\b/, "break");
     assert.notEqual(changed, native);
     write(output.cwd, "out/diverted.mjs", changed);
-    const trace = module => JSON.parse(execute(output.cwd, `
+    const trace = module =>
+        JSON.parse(
+            execute(
+                output.cwd,
+                `
         import { count } from "./out/${module}";
         console.log(JSON.stringify([count(true), count(false)]));
-    `).stdout);
+    `,
+            ).stdout,
+        );
     assert.deepEqual(trace(file), [1, 6]);
     assert.deepEqual(trace("diverted.mjs"), [1, 1]);
 });
 
 test("a failed next consumes the producer and a synchronous body error loses to a close error", () => {
-    traced(`
+    traced(
+        `
         function* rows(fail: owned<boolean>): Sequence<int32 | null> {
             try {
                 yield null;
@@ -130,8 +159,11 @@ test("a failed next consumes the producer and a synchronous body error loses to 
                 throw new Error("body");
             }
         }
-    `, ["run"], `
+    `,
+        ["run"],
+        `
         assert.throws(() => api.run(true), /next/); events(1, 8);
         assert.throws(() => api.run(false), /close/); events(1, 3, 8);
-    `);
+    `,
+    );
 });

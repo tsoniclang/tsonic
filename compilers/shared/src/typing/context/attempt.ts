@@ -40,8 +40,11 @@ export class Attempt {
     // As `discard`, but what was found stays.
     report(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
         this.rewind(context, rows);
-        if (reports.stopped()) {reports.discardTrial(this.findings);}
-        else {reports.commitFlow(this.findings.count);}
+        if (reports.stopped()) {
+            reports.discardTrial(this.findings);
+        } else {
+            reports.commitFlow(this.findings.count);
+        }
     }
 }
 
@@ -58,7 +61,9 @@ class FlowMark {
     }
 
     rewind(context: mut<Context>): void {
-        while (context.flow.inputs.count() > this.inputs) {context.flow.inputs.pop();}
+        while (context.flow.inputs.count() > this.inputs) {
+            context.flow.inputs.pop();
+        }
         context.flow.written.truncate(this.written);
         context.flow.facts.undo(this.facts);
     }

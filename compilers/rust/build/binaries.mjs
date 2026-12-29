@@ -4,7 +4,12 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const source = resolve(import.meta.dirname, "..");
-const host = process.env.TSONIC_HOST ?? (process.env.TSONIC_WORKSPACE
-    ? join(process.env.TSONIC_WORKSPACE, "compilers/shared") : join(source, "node_modules/@tsonic/host"));
-const { nativeArchives } = await import(pathToFileURL(resolve(realpathSync(host), "../../tools/release/src/release.mjs")));
+const host =
+    process.env.TSONIC_HOST ??
+    (process.env.TSONIC_WORKSPACE
+        ? join(process.env.TSONIC_WORKSPACE, "compilers/shared")
+        : join(source, "node_modules/@tsonic/host"));
+const { nativeArchives } = await import(
+    pathToFileURL(resolve(realpathSync(host), "../../tools/release/src/release.mjs"))
+);
 nativeArchives("rust", source, process.argv.slice(2));

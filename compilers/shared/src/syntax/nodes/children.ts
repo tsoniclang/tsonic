@@ -7,9 +7,13 @@ import type { Node, NodeId } from "./node.js";
 export class Child implements ImplicitlyCopyable {
     readonly offset: uint32;
 
-    constructor(offset: uint32) { this.offset = offset; }
+    constructor(offset: uint32) {
+        this.offset = offset;
+    }
 
-    of(parent: NodeId): NodeId { return new Id<Node>(parent.position + this.offset); }
+    of(parent: NodeId): NodeId {
+        return new Id<Node>(parent.position + this.offset);
+    }
 }
 
 export class Siblings implements ImplicitlyCopyable {

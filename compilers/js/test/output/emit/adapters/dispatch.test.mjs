@@ -22,10 +22,14 @@ test("an owned interface value invokes the actual supplier's drop exactly once",
         `,
     };
     const cwd = sandbox(files);
-    write(cwd, "events.mjs", `
+    write(
+        cwd,
+        "events.mjs",
+        `
         export function tile() { console.log("tile"); }
         export function unit() { console.log("unit"); }
-    `);
+    `,
+    );
     compile(files, { cwd });
     assert.equal(run(cwd, ["out/start.mjs"]).stdout, "tile\nunit\n");
 });

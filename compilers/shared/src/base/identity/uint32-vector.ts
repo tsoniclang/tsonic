@@ -11,29 +11,45 @@ export class Uint32Vector {
         this.rows = createList<uint32>();
     }
 
-    count(): uint32 { return rowCount(this.rows); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
 
-    clear(this: mut<Uint32Vector>): void { this.truncate(0); }
+    clear(this: mut<Uint32Vector>): void {
+        this.truncate(0);
+    }
 
     truncate(this: mut<Uint32Vector>, count: uint32): void {
-        if (count > this.count()) {invalidRange("Invalid vector prefix");}
-        while (this.count() > count) {popRow(this.rows);}
+        if (count > this.count()) {
+            invalidRange("Invalid vector prefix");
+        }
+        while (this.count() > count) {
+            popRow(this.rows);
+        }
     }
 
     pop(this: mut<Uint32Vector>): uint32 {
-        if (this.count() === 0) {invalidRange("Empty index stack");}
+        if (this.count() === 0) {
+            invalidRange("Empty index stack");
+        }
         return popRow(this.rows);
     }
 
     append(this: mut<Uint32Vector>, value: uint32): void {
-        if (this.count() === this.limit) {invalidRange("No admitted row remaining");}
+        if (this.count() === this.limit) {
+            invalidRange("No admitted row remaining");
+        }
         appendRow(this.rows, value);
     }
 
     // Appends zeros until there are this many rows.
     extend(this: mut<Uint32Vector>, count: uint32): void {
-        if (count > this.limit) {invalidRange("Invalid vector length");}
-        for (let row = this.count(); row < count; row += 1) {appendRow(this.rows, 0);}
+        if (count > this.limit) {
+            invalidRange("Invalid vector length");
+        }
+        for (let row = this.count(); row < count; row += 1) {
+            appendRow(this.rows, 0);
+        }
     }
 
     // The last row that is not above the number. The rows ascend, and the first one is not above it.
@@ -42,9 +58,12 @@ export class Uint32Vector {
         let end = this.count();
         while (end - first > 1) {
             const width = end - first;
-            const middle = first + (width - width % 2) / 2;
-            if (this.at(middle) <= value) {first = middle;}
-            else {end = middle;}
+            const middle = first + (width - (width % 2)) / 2;
+            if (this.at(middle) <= value) {
+                first = middle;
+            } else {
+                end = middle;
+            }
         }
         return first;
     }
@@ -53,7 +72,9 @@ export class Uint32Vector {
         exchangeRow(this.rows, index, value);
     }
 
-    at(index: uint32): uint32 { return rowAt(this.rows, index); }
+    at(index: uint32): uint32 {
+        return rowAt(this.rows, index);
+    }
 }
 
 // One row for each identity of a domain whose size is known.

@@ -4,14 +4,20 @@ import type { Dimension, Operation } from "../platform/vocabulary.js";
 class Budget implements ImplicitlyCopyable {
     readonly name: Dimension;
 
-    constructor(name: Dimension) { this.name = name; }
-    same(other: Budget): boolean { return this.name === other.name; }
+    constructor(name: Dimension) {
+        this.name = name;
+    }
+    same(other: Budget): boolean {
+        return this.name === other.name;
+    }
 }
 
 class Activity implements ImplicitlyCopyable {
     readonly name: Operation;
 
-    constructor(name: Operation) { this.name = name; }
+    constructor(name: Operation) {
+        this.name = name;
+    }
 }
 
 export type { Activity, Budget };

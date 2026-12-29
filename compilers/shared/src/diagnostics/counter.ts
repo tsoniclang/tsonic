@@ -18,7 +18,9 @@ export class Counter {
         this.consumed = 0;
     }
 
-    most(): uint32 { return this.ceiling; }
+    most(): uint32 {
+        return this.ceiling;
+    }
 
     used(): uint32 {
         return this.consumed;
@@ -29,21 +31,28 @@ export class Counter {
     }
 
     rewind(this: mut<Counter>, count: uint32): void {
-        if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics))
-            || count > this.consumed) {throw new Error("Invalid trial prefix");}
+        if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics)) || count > this.consumed) {
+            throw new Error("Invalid trial prefix");
+        }
         this.consumed = count;
     }
 
-    clear(this: mut<Counter>): void { this.consumed = 0; }
+    clear(this: mut<Counter>): void {
+        this.consumed = 0;
+    }
 
     // False if the request does not fit. Then nothing is taken.
     take(this: mut<Counter>, request: uint32): boolean {
-        if (!fits(this.consumed, request, this.ceiling)) {return false;}
+        if (!fits(this.consumed, request, this.ceiling)) {
+            return false;
+        }
         this.consumed += request;
         return true;
     }
 
-    usage(): Usage { return new Usage(this.dimension, this.consumed, this.ceiling); }
+    usage(): Usage {
+        return new Usage(this.dimension, this.consumed, this.ceiling);
+    }
 
     private refuse(request: uint32, site: owned<Charge>): LimitIssue {
         return LimitIssue.budget(this.usage(), requestWidth(request), move(site));

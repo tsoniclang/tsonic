@@ -10,17 +10,12 @@ import {
     buildExecFileOptions,
     buildExecFileSyncOptions,
     buildSpawnOptions,
-    buildSpawnSyncOptions
+    buildSpawnSyncOptions,
 } from "./child_process/options";
 
 export { ChildProcess } from "./child_process/platform";
 export { ChildExit } from "./child_process/native";
-export {
-    ExecFileOptions,
-    SpawnOptions,
-    ExecFileSyncOptions,
-    SpawnSyncOptions
-} from "./child_process/options";
+export { ExecFileOptions, SpawnOptions, ExecFileSyncOptions, SpawnSyncOptions } from "./child_process/options";
 
 export class ExecResult {
     readonly stdout: string;
@@ -64,7 +59,7 @@ export class SpawnSyncResult {
         signal: string | null,
         stdout: owned<uint8[]>,
         stderr: owned<uint8[]>,
-        errorCode: string | null
+        errorCode: string | null,
     ) {
         this.pid = pid;
         this.status = status;
@@ -94,7 +89,7 @@ function execTextResult(bytes: ExecFileBytesResult): ExecResult {
 async function runExecFileBytesNative(
     file: string,
     args: owned<string[]>,
-    options: owned<NativeOptions>
+    options: owned<NativeOptions>,
 ): Task<ExecFileBytesResult> {
     const outcome = await execFileNative(file, move(args), options);
     const { exitCode, signal, stdout, stderr } = move(outcome);
@@ -104,17 +99,13 @@ async function runExecFileBytesNative(
 async function runExecFileBytes(
     file: string,
     args: owned<string[]>,
-    options: ExecFileOptions
+    options: ExecFileOptions,
 ): Task<ExecFileBytesResult> {
     const native = buildExecFileOptions(options, false);
     return await runExecFileBytesNative(file, move(args), move(native));
 }
 
-async function runExecFileText(
-    file: string,
-    args: owned<string[]>,
-    options: ExecFileOptions
-): Task<ExecResult> {
+async function runExecFileText(file: string, args: owned<string[]>, options: ExecFileOptions): Task<ExecResult> {
     const native = buildExecFileOptions(options, false);
     const bytes = await runExecFileBytesNative(file, move(args), move(native));
     return execTextResult(bytes);
@@ -130,12 +121,14 @@ function runExecFileSyncBytes(
     file: string,
     args: Slice<string>,
     options: ExecFileSyncOptions,
-    command: boolean
+    command: boolean,
 ): ExecFileBytesResult {
     const native = buildExecFileSyncOptions(options, command);
     const outcome = spawnSyncProcess(file, args, native, null);
     const { pid, status, signal, stdout, stderr, errorCode } = move(outcome);
-    if (errorCode !== null) {throw new Error(errorCode + ": Child process failed");}
+    if (errorCode !== null) {
+        throw new Error(errorCode + ": Child process failed");
+    }
     return new ExecFileBytesResult(move(stdout), move(stderr), status, signal);
 }
 
@@ -145,11 +138,7 @@ function spawnChild(file: string, args: Slice<string>, options: SpawnOptions): C
     return new ChildProcess(move(native));
 }
 
-function spawnSyncChild(
-    file: string,
-    args: Slice<string>,
-    options: SpawnSyncOptions
-): SpawnSyncResult {
+function spawnSyncChild(file: string, args: Slice<string>, options: SpawnSyncOptions): SpawnSyncResult {
     const native = buildSpawnSyncOptions(options);
     const outcome = spawnSyncProcess(file, args, native, options.input);
     const { pid, status, signal, stdout, stderr, errorCode } = move(outcome);
@@ -187,7 +176,7 @@ export function execFileBytes(file: string, args: owned<string[]>): Task<ExecFil
 export function execFileBytes(
     file: string,
     args: owned<string[]>,
-    options: ExecFileOptions
+    options: ExecFileOptions,
 ): Task<ExecFileBytesResult> {
     return runExecFileBytes(file, move(args), options);
 }
@@ -223,7 +212,7 @@ export function execFileSyncBytes(file: string, args: Slice<string>): ExecFileBy
 export function execFileSyncBytes(
     file: string,
     args: Slice<string>,
-    options: ExecFileSyncOptions
+    options: ExecFileSyncOptions,
 ): ExecFileBytesResult {
     return runExecFileSyncBytes(file, args, options, false);
 }

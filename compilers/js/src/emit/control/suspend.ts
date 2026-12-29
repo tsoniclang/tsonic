@@ -13,7 +13,14 @@ import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Anonymous, Arrow, Assign, Element, type Expression, Unary, YieldValue } from "../../tree/expression.js";
-import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
+import {
+    asyncGeneratorRoutine,
+    asyncRoutine,
+    generatorRoutine,
+    plainRoutine,
+    Routine,
+    type RoutineForm,
+} from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import { initialClose } from "./closing.js";
 import type { Projection } from "@program/targets/control/releases";
@@ -67,18 +74,26 @@ export function atEntry(link: mut<Link>, source: Source, routine: Routine): Rout
             rows.append(link.tree.addStatement(new Evaluate(observed)));
         }
         at += 1;
-        if (source.addressed(slot)) {at += 1;}
+        if (source.addressed(slot)) {
+            at += 1;
+        }
     }
-    if (rows.count() === 0) {return routine;}
+    if (rows.count() === 0) {
+        return routine;
+    }
     const body = routine.body;
-    for (let i: uint32 = 0; i < body.count; i += 1) {rows.append(link.tree.identity(body, i));}
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        rows.append(link.tree.identity(body, i));
+    }
     return new Routine(params, link.tree.block(rows));
 }
 
 // Whether a sequence that is closed before its first request has something to release. Then its body begins with a `yield`.
 function prepared(source: Source, projection: Projection): boolean {
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        if (is<Start>(source.code.body.row(id).operation)) {return starts(source, projection, id);}
+        if (is<Start>(source.code.body.row(id).operation)) {
+            return starts(source, projection, id);
+        }
     }
     return false;
 }
@@ -88,11 +103,15 @@ function starts(source: Source, projection: Projection, id: OperationId): boolea
     return close !== null && projection.matters(close);
 }
 
-export function waits(operation: Control): boolean { return is<Start | Await | Background | Yield>(operation); }
+export function waits(operation: Control): boolean {
+    return is<Start | Await | Background | Yield>(operation);
+}
 
 // Only a synchronous generator enters the cleanup region before its first request.
 export function start(frame: mut<Frame>, source: Source, projection: Projection, id: OperationId): void {
-    if (!source.form.waits && starts(source, projection, id)) {wait(frame, null);}
+    if (!source.form.waits && starts(source, projection, id)) {
+        wait(frame, null);
+    }
 }
 
 export function suspend(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId): void {
@@ -108,10 +127,17 @@ export function suspend(frame: mut<Frame>, source: Source, homes: Homes, id: Ope
         const read = result !== null && homes.read(result);
         const foreign = is<Id<Slot>>(input) && source.layout.outside.gives(source.slot(input).type);
         const delivered = foreign ? receive(frame, value, read) : value;
-        if (delivered === null) {return;}
-        if (result !== null && read) {give(frame, source, homes, result, new Stored(delivered, null));}
-        else {frame.effect(delivered);}
-    } else {throw new Error("Expected an await or a yield");}
+        if (delivered === null) {
+            return;
+        }
+        if (result !== null && read) {
+            give(frame, source, homes, result, new Stored(delivered, null));
+        } else {
+            frame.effect(delivered);
+        }
+    } else {
+        throw new Error("Expected an await or a yield");
+    }
 }
 
 // Catch at the await itself, before a finally can change the reason.
@@ -132,7 +158,9 @@ export function background(frame: mut<Frame>, source: Source, operation: Backgro
     const type = source.program.types.argument(source.slot(operation.value).type, 0);
     let inputs = new IdList<Expression>();
     inputs.append(task);
-    if (source.layout.releasing.has(type)) {inputs.append(releaser(frame.link, source.program, source.layout, type));}
+    if (source.layout.releasing.has(type)) {
+        inputs.append(releaser(frame.link, source.program, source.layout, type));
+    }
     const delivery = frame.link.invoke(runtimeBackground, inputs);
     frame.effect(delivery);
 }
@@ -182,14 +210,28 @@ function guardedInputs(link: mut<Link>, routine: Routine, end: Block): Routine {
 }
 
 // The function around a complete body.
-export function around(link: mut<Link>, source: Source, projection: Projection, routine: Routine, end: Block | null): Written {
+export function around(
+    link: mut<Link>,
+    source: Source,
+    projection: Projection,
+    routine: Routine,
+    end: Block | null,
+): Written {
     const form: BodyForm = source.form;
-    if (form.same(taskForm)) {return new Written(asyncRoutine, routine);}
+    if (form.same(taskForm)) {
+        return new Written(asyncRoutine, routine);
+    }
     if (form.same(asyncSequenceForm)) {
-        if (end === null) {return new Written(asyncGeneratorRoutine, routine);}
+        if (end === null) {
+            return new Written(asyncGeneratorRoutine, routine);
+        }
         return new Written(plainRoutine, guardedInputs(link, routine, end));
     }
-    if (!form.same(sequenceForm)) {return new Written(plainRoutine, routine);}
-    if (!prepared(source, projection)) {return new Written(generatorRoutine, routine);}
+    if (!form.same(sequenceForm)) {
+        return new Written(plainRoutine, routine);
+    }
+    if (!prepared(source, projection)) {
+        return new Written(generatorRoutine, routine);
+    }
     return new Written(plainRoutine, new Routine(routine.parameters, sequenceOf(link, routine.body)));
 }

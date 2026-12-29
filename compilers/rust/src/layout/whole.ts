@@ -31,14 +31,20 @@ class Delivery implements ImplicitlyCopyable {
 }
 
 function backed(code: Verified, fillers: Fillers, id: OperationId, slot: Id<Slot>): boolean {
-    if (!isTemporary(code.body.slot(slot))) {return false;}
+    if (!isTemporary(code.body.slot(slot))) {
+        return false;
+    }
     const source = fillers.source(slot);
-    if (source === null) {return false;}
+    if (source === null) {
+        return false;
+    }
     const uses = code.uses(id);
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = code.use(code.at(uses, i));
         const subject = use.subject;
-        if (!is<Id<Slot>>(subject) || !slot.same(subject) || wholeBacking(code, use) === null) {continue;}
+        if (!is<Id<Slot>>(subject) || !slot.same(subject) || wholeBacking(code, use) === null) {
+            continue;
+        }
         const grant = code.support(code.at(use.support, 0)).grant;
         return grant !== null && grant.same(source);
     }
@@ -62,26 +68,48 @@ class Candidates {
         const body: borrow<Body> = code.body;
         for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
             const input = body.at(body.inputs, i);
-            if (!fillers.original(input)) {this.blocked.insert(caller, input.position, 1);}
+            if (!fillers.original(input)) {
+                this.blocked.insert(caller, input.position, 1);
+            }
         }
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const call = body.row(id).operation;
-            if (!is<Call>(call)) {continue;}
+            if (!is<Call>(call)) {
+                continue;
+            }
             const target = call.target;
-            if (!is<Id<InstanceKey>>(target)) {continue;}
+            if (!is<Id<InstanceKey>>(target)) {
+                continue;
+            }
             const callee = selected.bodies.instance(target);
-            if (selected.indirectCaller(callee) || selected.index.entry(target) || program.runtimeSource(target)) {continue;}
+            if (selected.indirectCaller(callee) || selected.index.entry(target) || program.runtimeSource(target)) {
+                continue;
+            }
             const instance: borrow<Instance> = program.instance(target);
-            if (instance.form.waits || instance.form.yields) {continue;}
+            if (instance.form.waits || instance.form.yields) {
+                continue;
+            }
             const to: borrow<Body> = instance.code.body;
             for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
                 const input = to.at(to.inputs, i);
                 const formal = to.slot(input);
-                if (!formal.content.read() || !tagged(program, formal.type) || lendsInput(program, instance.signature, i)) {continue;}
+                if (
+                    !formal.content.read() ||
+                    !tagged(program, formal.type) ||
+                    lendsInput(program, instance.signature, i)
+                ) {
+                    continue;
+                }
                 const actual = body.taken(body.at(call.inputs, i));
-                if (is<Id<Slot>>(actual) && body.slot(actual).type.same(formal.type) && backed(code, fillers, id, actual)) {
+                if (
+                    is<Id<Slot>>(actual) &&
+                    body.slot(actual).type.same(formal.type) &&
+                    backed(code, fillers, id, actual)
+                ) {
                     appendRow(this.deliveries, new Delivery(caller, actual.position, callee, input.position));
-                } else {this.blocked.insert(callee, input.position, 1);}
+                } else {
+                    this.blocked.insert(callee, input.position, 1);
+                }
             }
         }
     }
@@ -90,7 +118,9 @@ class Candidates {
         let slots = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(this.deliveries); i += 1) {
             const row = rowAt(this.deliveries, i);
-            if (this.blocked.lookup(row.callee, row.input) !== null) {continue;}
+            if (this.blocked.lookup(row.callee, row.input) !== null) {
+                continue;
+            }
             slots.insert(row.callee, row.input, 1);
             slots.insert(row.caller, row.actual, 1);
         }
@@ -99,10 +129,14 @@ class Candidates {
 }
 
 export function wholeLoans(program: Program, selected: Selection): PairIndex {
-    if (program.main === null) {return new PairIndex();}
+    if (program.main === null) {
+        return new PairIndex();
+    }
     let rows = new Candidates();
     for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-        if (selected.index.body(i)) {rows.inspect(program, selected, i);}
+        if (selected.index.body(i)) {
+            rows.inspect(program, selected, i);
+        }
     }
     return rows.slots();
 }

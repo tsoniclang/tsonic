@@ -3,7 +3,7 @@ import { ListenerHold } from "../events/transport";
 import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
-    ServerResponse as NodeServerResponse
+    ServerResponse as NodeServerResponse,
 } from "http";
 import type { Duplex as NodeDuplex } from "stream";
 import { EventSubscription } from "../events";
@@ -42,7 +42,7 @@ import {
     onServerError,
     onListening,
     onServerTimeout,
-    onServerClose
+    onServerClose,
 } from "./handles";
 
 export class Server {
@@ -55,65 +55,117 @@ export class Server {
         guardServer(this.handle.native());
     }
 
-    listen(port: uint32, host: string): Task<AddressInfo> { return this.listenTask(port, host); }
-    listen(port: uint32): Task<AddressInfo> { return this.listenTask(port, null); }
+    listen(port: uint32, host: string): Task<AddressInfo> {
+        return this.listenTask(port, host);
+    }
+    listen(port: uint32): Task<AddressInfo> {
+        return this.listenTask(port, null);
+    }
 
     address(): AddressInfo | null {
         return addressInfo(serverAddressFields(this.handle.native()));
     }
 
     async closed(): Task<void> {
-        if (!this.handle.isOpen()) {return;}
+        if (!this.handle.isOpen()) {
+            return;
+        }
         const wait = new CloseWait();
         const signal = wait.ready.clone();
-        await wait.wait(this.onClose(move((): void => { signal.wake(); })));
+        await wait.wait(
+            this.onClose(
+                move((): void => {
+                    signal.wake();
+                }),
+            ),
+        );
     }
 
-    close(): Task<void> { return this.closeTask(); }
-    closeIdleConnections(): void { this.handle.native().closeIdleConnections(); }
-    closeAllConnections(): void { this.handle.native().closeAllConnections(); }
-    keepAliveTimeout(): uint32 { return readServerFields(this.handle.native()).keepAliveTimeout; }
-    setKeepAliveTimeout(milliseconds: uint32): void { setServerKeepAliveTimeout(this.handle.native(), milliseconds); }
-    headersTimeout(): uint32 { return readServerFields(this.handle.native()).headersTimeout; }
-    setHeadersTimeout(milliseconds: uint32): void { setServerHeadersTimeout(this.handle.native(), milliseconds); }
-    requestTimeout(): uint32 { return readServerFields(this.handle.native()).requestTimeout; }
-    setRequestTimeout(milliseconds: uint32): void { setServerRequestTimeout(this.handle.native(), milliseconds); }
-    timeout(): uint32 { return readServerFields(this.handle.native()).timeout; }
-    setTimeout(milliseconds: uint32): void { setServerTimeout(this.handle.native(), milliseconds); }
-    maxHeadersCount(): uint32 { return readServerFields(this.handle.native()).maxHeadersCount; }
-    setMaxHeadersCount(count: uint32): void { setServerMaxHeadersCount(this.handle.native(), count); }
-    maxRequestsPerSocket(): uint32 { return readServerFields(this.handle.native()).maxRequestsPerSocket; }
-    setMaxRequestsPerSocket(count: uint32): void { setServerMaxRequestsPerSocket(this.handle.native(), count); }
+    close(): Task<void> {
+        return this.closeTask();
+    }
+    closeIdleConnections(): void {
+        this.handle.native().closeIdleConnections();
+    }
+    closeAllConnections(): void {
+        this.handle.native().closeAllConnections();
+    }
+    keepAliveTimeout(): uint32 {
+        return readServerFields(this.handle.native()).keepAliveTimeout;
+    }
+    setKeepAliveTimeout(milliseconds: uint32): void {
+        setServerKeepAliveTimeout(this.handle.native(), milliseconds);
+    }
+    headersTimeout(): uint32 {
+        return readServerFields(this.handle.native()).headersTimeout;
+    }
+    setHeadersTimeout(milliseconds: uint32): void {
+        setServerHeadersTimeout(this.handle.native(), milliseconds);
+    }
+    requestTimeout(): uint32 {
+        return readServerFields(this.handle.native()).requestTimeout;
+    }
+    setRequestTimeout(milliseconds: uint32): void {
+        setServerRequestTimeout(this.handle.native(), milliseconds);
+    }
+    timeout(): uint32 {
+        return readServerFields(this.handle.native()).timeout;
+    }
+    setTimeout(milliseconds: uint32): void {
+        setServerTimeout(this.handle.native(), milliseconds);
+    }
+    maxHeadersCount(): uint32 {
+        return readServerFields(this.handle.native()).maxHeadersCount;
+    }
+    setMaxHeadersCount(count: uint32): void {
+        setServerMaxHeadersCount(this.handle.native(), count);
+    }
+    maxRequestsPerSocket(): uint32 {
+        return readServerFields(this.handle.native()).maxRequestsPerSocket;
+    }
+    setMaxRequestsPerSocket(count: uint32): void {
+        setServerMaxRequestsPerSocket(this.handle.native(), count);
+    }
 
-    onRequest(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler> {
+    onRequest(
+        handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>,
+    ): origins<EventSubscription, handler> {
         const native = this.handle.native();
         const sink = serverRequestSink(native, move(handler));
         const remove = onRequest(native, move(sink));
         return new EventSubscription(move(remove));
     }
 
-    onCheckContinue(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler> {
+    onCheckContinue(
+        handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>,
+    ): origins<EventSubscription, handler> {
         const native = this.handle.native();
         const sink = serverRequestSink(native, move(handler));
         const remove = onCheckContinue(native, move(sink));
         return new EventSubscription(move(remove));
     }
 
-    onCheckExpectation(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler> {
+    onCheckExpectation(
+        handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>,
+    ): origins<EventSubscription, handler> {
         const native = this.handle.native();
         const sink = serverRequestSink(native, move(handler));
         const remove = onCheckExpectation(native, move(sink));
         return new EventSubscription(move(remove));
     }
 
-    onUpgrade(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler> {
+    onUpgrade(
+        handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>,
+    ): origins<EventSubscription, handler> {
         const native = this.handle.native();
         const sink = serverUpgradeSink(native, move(handler));
         const remove = onUpgrade(native, move(sink));
         return new EventSubscription(move(remove));
     }
 
-    onConnect(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler> {
+    onConnect(
+        handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>,
+    ): origins<EventSubscription, handler> {
         const native = this.handle.native();
         const sink = serverUpgradeSink(native, move(handler));
         const remove = onConnect(native, move(sink));
@@ -169,7 +221,9 @@ export class Server {
 
     private async closeTask(): Task<void> {
         const handle = this.handle;
-        if (handle.wasClosed()) {return;}
+        if (handle.wasClosed()) {
+            return;
+        }
         if (!handle.isOpen()) {
             throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
         }
@@ -193,7 +247,10 @@ function reportServerSocketFailure(server: NodeServer, socket: NodeDuplex, error
     }
 }
 
-function serverRequestSink(server: NodeServer, handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<(request: NodeIncomingMessage, response: NodeServerResponse) => void, handler> {
+function serverRequestSink(
+    server: NodeServer,
+    handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>,
+): origins<(request: NodeIncomingMessage, response: NodeServerResponse) => void, handler> {
     const callback = move(handler);
     return move((rawRequest: NodeIncomingMessage, rawResponse: NodeServerResponse) => {
         const request = new IncomingMessage(new IncomingMessageHandle(rawRequest));
@@ -201,14 +258,21 @@ function serverRequestSink(server: NodeServer, handler: owned<(request: owned<In
         const failureResponse = rawResponse;
         try {
             const task = callback(move(request), move(response));
-            observeServer(server, move(task), move((error: Error) => reportServerRequestFailure(server, failureResponse, error)));
+            observeServer(
+                server,
+                move(task),
+                move((error: Error) => reportServerRequestFailure(server, failureResponse, error)),
+            );
         } catch (error) {
             reportServerRequestFailure(server, rawResponse, error);
         }
     });
 }
 
-function serverUpgradeSink(server: NodeServer, handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<(request: NodeIncomingMessage, socket: NodeDuplex, head: uint8[]) => void, handler> {
+function serverUpgradeSink(
+    server: NodeServer,
+    handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>,
+): origins<(request: NodeIncomingMessage, socket: NodeDuplex, head: uint8[]) => void, handler> {
     const callback = move(handler);
     return move((rawRequest: NodeIncomingMessage, rawSocket: NodeDuplex, head: uint8[]) => {
         const request = new IncomingMessage(new IncomingMessageHandle(rawRequest));
@@ -216,19 +280,26 @@ function serverUpgradeSink(server: NodeServer, handler: owned<(request: owned<In
         const failureSocket = rawSocket;
         try {
             const task = callback(move(request), move(socket), [...head]);
-            observeServer(server, move(task), move((error: Error) => reportServerSocketFailure(server, failureSocket, error)));
+            observeServer(
+                server,
+                move(task),
+                move((error: Error) => reportServerSocketFailure(server, failureSocket, error)),
+            );
         } catch (error) {
             reportServerSocketFailure(server, rawSocket, error);
         }
     });
 }
 
-function serverClientErrorSink(handler: owned<(error: Error, socket: Duplex) => void>): origins<(error: Error, socket: NodeDuplex) => void, handler> {
+function serverClientErrorSink(
+    handler: owned<(error: Error, socket: Duplex) => void>,
+): origins<(error: Error, socket: NodeDuplex) => void, handler> {
     const callback = move(handler);
     return move((error: Error, rawSocket: NodeDuplex) => {
         const socket = duplexFromNative(rawSocket);
-        try { callback(error, socket); }
-        catch (failure) {
+        try {
+            callback(error, socket);
+        } catch (failure) {
             destroyDuplex(rawSocket);
             throw move(failure);
         }
@@ -246,20 +317,33 @@ function serverTimeoutSink(handler: owned<(socket: Duplex) => void>): origins<(s
 function buildServer(options: ServerOptions): Server {
     const native = createServerNative(options.keepAliveTimeout, options.headersTimeout, options.requestTimeout);
     const server = new Server(new ServerHandle(native));
-    if (options.maxHeadersCount !== null) {server.setMaxHeadersCount(options.maxHeadersCount);}
-    if (options.maxRequestsPerSocket !== null) {server.setMaxRequestsPerSocket(options.maxRequestsPerSocket);}
+    if (options.maxHeadersCount !== null) {
+        server.setMaxHeadersCount(options.maxHeadersCount);
+    }
+    if (options.maxRequestsPerSocket !== null) {
+        server.setMaxRequestsPerSocket(options.maxRequestsPerSocket);
+    }
     return move(server);
 }
 
-export function createServer(options: ServerOptions, requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): Server {
+export function createServer(
+    options: ServerOptions,
+    requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>,
+): Server {
     const server = buildServer(options);
     server.onRequest(move(requestListener));
     return move(server);
 }
-export function createServer(options: ServerOptions): Server { return buildServer(options); }
-export function createServer(requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): Server {
+export function createServer(options: ServerOptions): Server {
+    return buildServer(options);
+}
+export function createServer(
+    requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>,
+): Server {
     const server = buildServer(new ServerOptions());
     server.onRequest(move(requestListener));
     return move(server);
 }
-export function createServer(): Server { return buildServer(new ServerOptions()); }
+export function createServer(): Server {
+    return buildServer(new ServerOptions());
+}

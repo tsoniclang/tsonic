@@ -52,7 +52,9 @@ export class PackedPlacement {
     private required: uint32;
 
     constructor(type: TypeId, cap: uint32, outer: uint32, limit: NumericBits) {
-        if (!validAlignment(cap) || !validAlignment(outer)) {throw new Error("Invalid packed alignment");}
+        if (!validAlignment(cap) || !validAlignment(outer)) {
+            throw new Error("Invalid packed alignment");
+        }
         this.type = type;
         this.cap = cap;
         this.limit = limit;
@@ -64,30 +66,52 @@ export class PackedPlacement {
 
     // In written order. A failed placement leaves the prefix unchanged.
     place(this: mut<PackedPlacement>, logical: uint32, size: NumericBits, natural: uint32): boolean {
-        if (!validAlignment(natural)) {return false;}
+        if (!validAlignment(natural)) {
+            return false;
+        }
         const alignment = natural < this.cap ? natural : this.cap;
         const offset = rounded(this.end, alignment, this.limit);
-        if (offset === null) {return false;}
+        if (offset === null) {
+            return false;
+        }
         const end = advance(offset, size, this.limit);
-        if (end === null) {return false;}
-        if (this.positions.insert(logical, 0, rowCount(this.fields)) !== null) {return false;}
+        if (end === null) {
+            return false;
+        }
+        if (this.positions.insert(logical, 0, rowCount(this.fields)) !== null) {
+            return false;
+        }
         appendRow(this.fields, new PackedField(logical, offset, size, natural, alignment));
         this.end = end;
-        if (this.required < alignment) {this.required = alignment;}
+        if (this.required < alignment) {
+            this.required = alignment;
+        }
         return true;
     }
 
-    count(): uint32 { return rowCount(this.fields); }
-    at(written: uint32): PackedField { return rowAt(this.fields, written); }
+    count(): uint32 {
+        return rowCount(this.fields);
+    }
+    at(written: uint32): PackedField {
+        return rowAt(this.fields, written);
+    }
     field(logical: uint32): PackedField {
         const written = this.positions.lookup(logical, 0);
-        if (written === null) {throw new Error("No such packed field");}
+        if (written === null) {
+            throw new Error("No such packed field");
+        }
         return this.at(written);
     }
 
-    alignment(): uint32 { return this.required; }
-    size(): NumericBits | null { return rounded(this.end, this.required, this.limit); }
-    stride(): NumericBits | null { return this.size(); }
+    alignment(): uint32 {
+        return this.required;
+    }
+    size(): NumericBits | null {
+        return rounded(this.end, this.required, this.limit);
+    }
+    stride(): NumericBits | null {
+        return this.size();
+    }
 }
 
 // Exact indices and nested fields add to the displacement. Only a varying
@@ -97,7 +121,9 @@ export class PackedProjection implements ImplicitlyCopyable {
     readonly offset: NumericBits;
 
     constructor(base: uint32, offset: NumericBits) {
-        if (!validAlignment(base)) {throw new Error("Invalid base alignment");}
+        if (!validAlignment(base)) {
+            throw new Error("Invalid base alignment");
+        }
         this.base = base;
         this.offset = offset;
     }
@@ -113,7 +139,9 @@ export class PackedProjection implements ImplicitlyCopyable {
             return bytes === null ? null : this.project(bytes, limit);
         }
         let base = this.base;
-        while ((stride.word3 & (base - 1)) !== 0) {base = base >> 1;}
+        while ((stride.word3 & (base - 1)) !== 0) {
+            base = base >> 1;
+        }
         return new PackedProjection(base, this.offset);
     }
 

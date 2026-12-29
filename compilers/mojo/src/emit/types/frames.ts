@@ -3,8 +3,16 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { runtimeAddress, runtimeAnswer, runtimeCloseframe, runtimeFailure, runtimeHeadat, runtimeLoop, type RuntimeName,
-    runtimeRunframe } from "../../runtime/catalog.js";
+import {
+    runtimeAddress,
+    runtimeAnswer,
+    runtimeCloseframe,
+    runtimeFailure,
+    runtimeHeadat,
+    runtimeLoop,
+    type RuntimeName,
+    runtimeRunframe,
+} from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
@@ -13,7 +21,17 @@ import { Evaluate, If, Return, type Statement, Variable } from "../../tree/state
 import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { callbackSlot, makeCallbacks } from "./callbacks.js";
 import { applied2, runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke0, invoke2, member, method2, reference, take } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke0,
+    invoke2,
+    member,
+    method2,
+    reference,
+    take,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { frameTypeAt, loopParameter, typeOf1, valueType } from "./typing.js";
 
@@ -23,7 +41,9 @@ export const newLoopName = "newloop";
 // The type of the frame at a position: first those of the bodies, then those of native code.
 function formAt(link: mut<Link>, position: uint32): Id<Type> {
     const count = link.names.frames.count();
-    if (position >= count) {return answerType(link, position - count);}
+    if (position >= count) {
+        return answerType(link, position - count);
+    }
     return frameTypeAt(link, position);
 }
 
@@ -38,9 +58,18 @@ function branching(link: mut<Link>, name: string, action: RuntimeName, fails: bo
     const count = link.names.frames.count();
     const total = count + rowCount(link.names.frames.answers);
     for (let position: uint32 = 0; position < total; position += 1) {
-        if (position < count && !link.layout.looped(link.names.frames.row(position).body)) {continue;}
+        if (position < count && !link.layout.looped(link.names.frames.row(position).body)) {
+            continue;
+        }
         const driver = link.names.driver;
-        if (position < count && link.names.functions.mixed && (driven(link, position) || (driver !== null && link.names.frames.row(position).body === driver.main.position))) {continue;}
+        if (
+            position < count &&
+            link.names.functions.mixed &&
+            (driven(link, position) ||
+                (driver !== null && link.names.frames.row(position).body === driver.main.position))
+        ) {
+            continue;
+        }
         const form = formAt(link, position);
         const here = reference(link.tree, at);
         const call = applied2(link, action, form, here, loop);
@@ -73,7 +102,9 @@ function answerType(link: mut<Link>, position: uint32): Id<Type> {
 }
 
 function makeLoop(link: mut<Link>, callee: ExpressionId): ExpressionId {
-    if (!link.names.frames.stepped(link.layout)) {return invoke0(link.tree, callee);}
+    if (!link.names.frames.stepped(link.layout)) {
+        return invoke0(link.tree, callee);
+    }
     const step = branching(link, "stepframes", runtimeRunframe, false);
     const close = branching(link, "closeframes", runtimeCloseframe, true);
     const first = reference(link.tree, step);
@@ -82,7 +113,9 @@ function makeLoop(link: mut<Link>, callee: ExpressionId): ExpressionId {
 }
 
 export function writeFrames(link: mut<Link>): void {
-    if (!link.layout.executor.previous()) {return;}
+    if (!link.layout.executor.previous()) {
+        return;
+    }
     const loop = link.runtime(runtimeLoop);
     const callee = reference(link.tree, loop);
     const type = link.plain(loop);

@@ -24,7 +24,9 @@ const doubtRoot: uint32 = 0xffff_fffe;
 type States = Facts<Region, TypeRow>;
 export type Exits = Paths<Region, TypeRow>;
 
-export function exits(mark: uint32): Exits { return new Paths<Region, TypeRow>(mark); }
+export function exits(mark: uint32): Exits {
+    return new Paths<Region, TypeRow>(mark);
+}
 
 // No fact means that every arm of the storage type is possible.
 export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
@@ -38,7 +40,9 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
         this.site = site;
     }
 
-    admit(this: mut<Union>, work: uint32): boolean { return this.reports.admitWork(chargeFlow, work, this.site); }
+    admit(this: mut<Union>, work: uint32): boolean {
+        return this.reports.admitWork(chargeFlow, work, this.site);
+    }
 
     both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
         const split = partition(this.types, path, end, this.reports, this.site);
@@ -46,7 +50,9 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
     }
 
     merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
-        if (left === null || right === null || this.reports.stopped()) {return null;}
+        if (left === null || right === null || this.reports.stopped()) {
+            return null;
+        }
         let arms = new IdList<TypeRow>();
         arms.append(left);
         arms.append(right);
@@ -56,7 +62,9 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
 
 export type Fork = Forked<Region, TypeRow>;
 
-export function forked(mark: uint32): Fork { return new Forked<Region, TypeRow>(mark); }
+export function forked(mark: uint32): Fork {
+    return new Forked<Region, TypeRow>(mark);
+}
 
 class Answer {
     readonly id: ExpressionId;
@@ -72,7 +80,9 @@ class Answer {
 export class StaticFact implements ImplicitlyCopyable {
     readonly term: TypeId | null;
 
-    constructor(term: TypeId | null) { this.term = term; }
+    constructor(term: TypeId | null) {
+        this.term = term;
+    }
 }
 
 export class Narrowing {
@@ -103,39 +113,55 @@ export class Narrowing {
     // Null if nobody has remembered the local.
     staticFact(site: NodeId): StaticFact | null {
         const region = this.inputs.lookup(site.position, 0);
-        if (region !== null) {return new StaticFact(this.facts.get(new Id<Region>(region)));}
+        if (region !== null) {
+            return new StaticFact(this.facts.get(new Id<Region>(region)));
+        }
         const row = this.outsides.lookup(site.position, 0);
         return row === null ? null : rowAt(this.outside, row);
     }
 
     private carry(this: mut<Narrowing>, site: uint32, fact: StaticFact | null): void {
-        if (fact === null) {return;}
+        if (fact === null) {
+            return;
+        }
         this.outsides.insert(site, 0, rowCount(this.outside));
         appendRow(this.outside, fact);
     }
 
     // `outer` belongs to the body around the arrow of this one.
     enclose(this: mut<Narrowing>, outer: Narrowing): void {
-        for (let i: uint32 = 0; i < outer.outsides.count(); i += 1) {this.carry(outer.outsides.leftAt(i), rowAt(outer.outside, i));}
-        for (let i: uint32 = 0; i < outer.refused.count(); i += 1) {this.refused.insert(outer.refused.leftAt(i), 0, 0);}
+        for (let i: uint32 = 0; i < outer.outsides.count(); i += 1) {
+            this.carry(outer.outsides.leftAt(i), rowAt(outer.outside, i));
+        }
+        for (let i: uint32 = 0; i < outer.refused.count(); i += 1) {
+            this.refused.insert(outer.refused.leftAt(i), 0, 0);
+        }
         for (let i: uint32 = 0; i < outer.inputs.count(); i += 1) {
             const site = outer.inputs.leftAt(i);
             this.carry(site, outer.staticFact(new Id<Node>(site)));
         }
     }
 
-    watch(this: mut<Narrowing>): void { appendRow(this.watches, this.written.count()); }
+    watch(this: mut<Narrowing>): void {
+        appendRow(this.watches, this.written.count());
+    }
 
-    watched(): uint32 { return rowAt(this.watches, rowCount(this.watches) - 1); }
+    watched(): uint32 {
+        return rowAt(this.watches, rowCount(this.watches) - 1);
+    }
 
     // An outer finalizer also sees what the inner one has changed.
     unwatch(this: mut<Narrowing>): void {
         popRow(this.watches);
-        if (rowCount(this.watches) === 0) {this.written.truncate(0);}
+        if (rowCount(this.watches) === 0) {
+            this.written.truncate(0);
+        }
     }
 
     forgetAnswer(this: mut<Narrowing>): void {
-        if (rowCount(this.latest) !== 0) {popRow(this.latest);}
+        if (rowCount(this.latest) !== 0) {
+            popRow(this.latest);
+        }
     }
 
     current(rows: TypedRows, id: ExpressionId): TypeId | null {
@@ -145,7 +171,9 @@ export class Narrowing {
 
     // Control goes on only if the function that was called gives something back, and its name has no meaning. This is a fact, so it
     // holds where ways meet only if it holds on all of them.
-    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void { this.facts.set(rows.places.regions.root(doubtRoot), never); }
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void {
+        this.facts.set(rows.places.regions.root(doubtRoot), never);
+    }
 
     doubted(rows: TypedRows): boolean {
         const place = rows.places.regions.rootAt(doubtRoot);
@@ -170,10 +198,19 @@ export class Narrowing {
     }
 
     // The place has just got a value. The fact is what this value says about it.
-    assign(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, fact: TypeId | null, site: Span, reports: mut<Reports>): void {
+    assign(
+        this: mut<Narrowing>,
+        rows: mut<TypedRows>,
+        id: ExpressionId,
+        fact: TypeId | null,
+        site: Span,
+        reports: mut<Reports>,
+    ): void {
         this.invalidate(rows, id, site, reports);
         const place = rows.places.stable(id);
-        if (place !== null && fact !== null) {this.facts.set(place, fact);}
+        if (place !== null && fact !== null) {
+            this.facts.set(place, fact);
+        }
     }
 
     // A write to a field cannot change its containing union's active arm.
@@ -183,34 +220,64 @@ export class Narrowing {
     }
 
     // `payload` says that the place keeps its own arm.
-    private remove(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, payload: boolean, site: Span,
-        reports: mut<Reports>): void {
+    private remove(
+        this: mut<Narrowing>,
+        rows: TypedRows,
+        id: ExpressionId,
+        payload: boolean,
+        site: Span,
+        reports: mut<Reports>,
+    ): void {
         const place = rows.places.at(id);
         const watching = rowCount(this.watches) !== 0;
-        if (place === null || (this.facts.mark() === 0 && !watching)) {return;}
+        if (place === null || (this.facts.mark() === 0 && !watching)) {
+            return;
+        }
         const reach = rows.places.regions.changed(place, payload);
-        if (!reports.admitWork(chargeFlow, reach.work, site)) {return;}
+        if (!reports.admitWork(chargeFlow, reach.work, site)) {
+            return;
+        }
         for (let i: uint32 = 0; i < reach.places.count(); i += 1) {
             const current = reach.places.at(i);
             this.facts.set(current, null);
-            if (watching) {this.written.append(current);}
+            if (watching) {
+                this.written.append(current);
+            }
         }
     }
 
-    collect(this: mut<Narrowing>, destination: mut<Exits>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork(chargeFlow, destination.cost(this.facts), site)) {return false;}
+    collect(
+        this: mut<Narrowing>,
+        destination: mut<Exits>,
+        types: mut<Types>,
+        site: Span,
+        reports: mut<Reports>,
+    ): boolean {
+        if (!reports.admitWork(chargeFlow, destination.cost(this.facts), site)) {
+            return false;
+        }
         let union = new Union(types, reports, site);
         return destination.collect(this.facts, union);
     }
 
-    private edge(this: mut<Narrowing>, rows: TypedRows, test: ExpressionId, answer: boolean,
-        edge: mut<Exits>, join: mut<Union>): void {
+    private edge(
+        this: mut<Narrowing>,
+        rows: TypedRows,
+        test: ExpressionId,
+        answer: boolean,
+        edge: mut<Exits>,
+        join: mut<Union>,
+    ): void {
         const known = rows.known.test(rows.expressions, test);
-        if (known !== null && known !== answer) {return;}
+        if (known !== null && known !== answer) {
+            return;
+        }
         const meaning = rows.expressions.at(test).meaning;
         if (is<Tested>(meaning)) {
             const path = rows.places.stable(meaning.subject);
-            if (path !== null) {this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);}
+            if (path !== null) {
+                this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);
+            }
             const shape = meaning.question.shape;
             if (answer && shape !== null) {
                 for (let position: uint32 = 0; position < shape.count; position += 1) {
@@ -224,20 +291,30 @@ export class Narrowing {
     }
 
     // An immediately enclosing condition may use the two answers of a logical expression separately.
-    split(this: mut<Narrowing>, rows: TypedRows, test: ExpressionId, types: mut<Types>, site: Span,
-        reports: mut<Reports>): Fork {
+    split(
+        this: mut<Narrowing>,
+        rows: TypedRows,
+        test: ExpressionId,
+        types: mut<Types>,
+        site: Span,
+        reports: mut<Reports>,
+    ): Fork {
         let id = test;
         let inverted = false;
         while (true) {
             const meaning = rows.expressions.at(id).meaning;
-            if (!is<Negation>(meaning)) {break;}
+            if (!is<Negation>(meaning)) {
+                break;
+            }
             inverted = !inverted;
             id = meaning.operand;
         }
         if (rowCount(this.latest) !== 0) {
             let last = popRow(this.latest);
             if (last.id.same(id)) {
-                if (inverted) {last.fork.reverse();}
+                if (inverted) {
+                    last.fork.reverse();
+                }
                 const empty = forked(0);
                 const fork = move(last.fork);
                 last.fork = move(empty);
@@ -251,13 +328,25 @@ export class Narrowing {
         return move(fork);
     }
 
-    remember(this: mut<Narrowing>, id: ExpressionId, fork: owned<Fork>, types: mut<Types>, site: Span,
-        reports: mut<Reports>): void {
+    remember(
+        this: mut<Narrowing>,
+        id: ExpressionId,
+        fork: owned<Fork>,
+        types: mut<Types>,
+        site: Span,
+        reports: mut<Reports>,
+    ): void {
         let all = exits(fork.yes.mark);
-        if (fork.enter(this.facts, true)) {this.collect(all, types, site, reports);}
-        if (fork.enter(this.facts, false)) {this.collect(all, types, site, reports);}
+        if (fork.enter(this.facts, true)) {
+            this.collect(all, types, site, reports);
+        }
+        if (fork.enter(this.facts, false)) {
+            this.collect(all, types, site, reports);
+        }
         all.resume(this.facts);
-        if (rowCount(this.latest) !== 0) {popRow(this.latest);}
+        if (rowCount(this.latest) !== 0) {
+            popRow(this.latest);
+        }
         appendRow(this.latest, new Answer(id, move(fork)));
     }
 }

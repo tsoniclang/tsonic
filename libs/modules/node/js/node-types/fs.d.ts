@@ -1,5 +1,10 @@
-export interface RmOptions { force?: boolean; recursive?: boolean }
-export interface NamesOptions { recursive: boolean }
+export interface RmOptions {
+    force?: boolean;
+    recursive?: boolean;
+}
+export interface NamesOptions {
+    recursive: boolean;
+}
 export class Stats {
     private constructor();
     readonly size: number;

@@ -45,7 +45,12 @@ export declare function setUserId(kind: number, isName: boolean, id: number, nam
 export declare function getGroupIds(): number[];
 export declare function setGroupIds(ids: number[]): void;
 export declare function setGroupNames(names: string[]): void;
-export declare function initGroups(user: string | null, uid: number | null, group: string | null, gid: number | null): void;
+export declare function initGroups(
+    user: string | null,
+    uid: number | null,
+    group: string | null,
+    gid: number | null,
+): void;
 export declare function colorDepth(error: boolean): number;
 export declare function hasColors(error: boolean, count: number | null): boolean;
 export declare function clearLine(error: boolean, direction: number): boolean;

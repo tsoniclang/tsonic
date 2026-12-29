@@ -1,7 +1,13 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Call, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
+import {
+    Call,
+    EvaluationTarget,
+    RequirementTarget,
+    type Target,
+    ValueTarget,
+} from "../../../src/core/operations/call.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { InstanceKey } from "../../../src/core/storage/key.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
@@ -33,12 +39,18 @@ export function identities(): boolean {
     reverse.append(text);
     reverse.append(integer);
     const c = types.environment(first, reverse, null);
-    if (a.actuals.start === b.actuals.start || a.domain !== b.domain) {return false;}
+    if (a.actuals.start === b.actuals.start || a.domain !== b.domain) {
+        return false;
+    }
     let keys = new Keys();
     const original = new InstanceKey(first, integer, a.actuals, null);
-    if (keys.lookup(original) !== null) {return false;}
+    if (keys.lookup(original) !== null) {
+        return false;
+    }
     const selected = keys.intern(original);
-    if (!keys.intern(new InstanceKey(first, integer, b.actuals, null)).same(selected)) {return false;}
+    if (!keys.intern(new InstanceKey(first, integer, b.actuals, null)).same(selected)) {
+        return false;
+    }
     keys.intern(new InstanceKey(second, integer, a.actuals, null));
     keys.intern(new InstanceKey(first, text, a.actuals, null));
     keys.intern(new InstanceKey(first, null, a.actuals, null));
@@ -47,9 +59,15 @@ export function identities(): boolean {
     // The place of an arrow makes a key of its own.
     const place = new Id<Node>(3);
     const quoted = keys.intern(new InstanceKey(first, integer, a.actuals, place));
-    if (quoted.same(selected) || !keys.intern(new InstanceKey(first, integer, b.actuals, place)).same(quoted)) {return false;}
-    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Id<Node>(4))).same(quoted)) {return false;}
-    if (keys.count() !== 8 || keys.at(5).actuals.domain !== c.domain) {return false;}
+    if (quoted.same(selected) || !keys.intern(new InstanceKey(first, integer, b.actuals, place)).same(quoted)) {
+        return false;
+    }
+    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Id<Node>(4))).same(quoted)) {
+        return false;
+    }
+    if (keys.count() !== 8 || keys.at(5).actuals.domain !== c.domain) {
+        return false;
+    }
     const found = keys.lookup(new InstanceKey(first, integer, a.actuals, null));
     return found !== null && found.same(selected);
 }
@@ -59,18 +77,30 @@ function closes(target: Target, early: boolean): boolean {
     let rows = new BodyRows();
     const node = new Id<Node>(0);
     let operations = new IdList<OperationRow>();
-    operations.append(rows.operations.add(new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken>(0, 0)))));
+    operations.append(
+        rows.operations.add(
+            new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken>(0, 0))),
+        ),
+    );
     const root = rows.block(operations);
     const none = new Run<Slot>(0, 0);
     const body = new Body(move(rows), none, none, null, root);
-    try { settled(body, early); } catch (error) { return false; }
+    try {
+        settled(body, early);
+    } catch (error) {
+        return false;
+    }
     return true;
 }
 
 function both(target: Target): uint32 {
     let result: uint32 = 0;
-    if (closes(target, false)) {result += 2;}
-    if (closes(target, true)) {result += 1;}
+    if (closes(target, false)) {
+        result += 2;
+    }
+    if (closes(target, true)) {
+        result += 1;
+    }
     return result;
 }
 

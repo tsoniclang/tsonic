@@ -3,13 +3,7 @@ import type { ParsedPath_Object as NodeParsedPath } from "path";
 import { ParsedPath } from "./parts";
 
 export function fromNode(parsed: NodeParsedPath): ParsedPath {
-    return new ParsedPath(
-        parsed.root(),
-        parsed.dir(),
-        parsed.base(),
-        parsed.ext(),
-        parsed.name()
-    );
+    return new ParsedPath(parsed.root(), parsed.dir(), parsed.base(), parsed.ext(), parsed.name());
 }
 
 export function toNode(parsed: ParsedPath): NodeFormatInputPathObject {

@@ -5,8 +5,12 @@ import type { OperationId } from "../operations/operation.js";
 class EdgeWay implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: EdgeWay): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: EdgeWay): boolean {
+        return this.label === other.label;
+    }
 }
 
 export type { EdgeWay };
@@ -30,5 +34,7 @@ export class Edge implements ImplicitlyCopyable {
         this.way = way;
     }
 
-    same(other: Edge): boolean { return this.operation.same(other.operation) && this.way.same(other.way); }
+    same(other: Edge): boolean {
+        return this.operation.same(other.operation) && this.way.same(other.way);
+    }
 }

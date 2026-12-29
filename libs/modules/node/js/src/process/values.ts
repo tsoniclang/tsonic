@@ -45,7 +45,7 @@ export class ResourceUsage {
         ipcReceived: int64,
         signalsCount: int64,
         voluntaryContextSwitches: int64,
-        involuntaryContextSwitches: int64
+        involuntaryContextSwitches: int64,
     ) {
         this.userCPUTime = userCPUTime;
         this.systemCPUTime = systemCPUTime;
@@ -73,13 +73,7 @@ export class MemoryUsage {
     readonly external: int64;
     readonly arrayBuffers: int64;
 
-    constructor(
-        rss: int64,
-        heapTotal: int64,
-        heapUsed: int64,
-        external: int64,
-        arrayBuffers: int64
-    ) {
+    constructor(rss: int64, heapTotal: int64, heapUsed: int64, external: int64, arrayBuffers: int64) {
         this.rss = rss;
         this.heapTotal = heapTotal;
         this.heapUsed = heapUsed;

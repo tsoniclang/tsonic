@@ -8,7 +8,15 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Siblings } from "../../syntax/nodes/children.js";
-import { ComputedFunction, Constructor, Contract, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
+import {
+    ComputedFunction,
+    Constructor,
+    Contract,
+    ModuleConstant,
+    Parameter,
+    Routine,
+    TypeAlias,
+} from "../../syntax/nodes/declaration.js";
 import { routineFunction, restParameter } from "../../syntax/tokens/declaration-roles.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { receiverNameRole } from "../../syntax/tokens/leaves.js";
@@ -18,23 +26,36 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { beside, nameId, type DeclarationId } from "../declarations/declaration.js";
-import { DeclaredType, LocalValue, StaticInput, TypeBinder, type InputSource, type TypeTarget } from "../declarations/symbol.js";
+import {
+    DeclaredType,
+    LocalValue,
+    StaticInput,
+    TypeBinder,
+    type InputSource,
+    type TypeTarget,
+} from "../declarations/symbol.js";
 
 // The names in `<…>`. Those of a text stand for closed types, so such a function is not generic.
 export function typeNames(syntax: Syntax, node: NodeId): NodeId | null {
     const data = syntax.production(node);
-    if (is<ComputedFunction>(data)) {return data.names === null ? null : data.names.of(node);}
+    if (is<ComputedFunction>(data)) {
+        return data.names === null ? null : data.names.of(node);
+    }
     return typeParameters(syntax, node);
 }
 
 export function typeParameters(syntax: Syntax, node: NodeId): NodeId | null {
     const data = syntax.production(node);
-    if (is<Contract>(data)) {return data.header.parameters === null ? null : data.header.parameters.of(node);}
+    if (is<Contract>(data)) {
+        return data.header.parameters === null ? null : data.header.parameters.of(node);
+    }
     if (is<Routine>(data)) {
         const list = data.parameters.typeParameters;
         return list === null ? null : list.of(node);
     }
-    if (is<TypeAlias>(data) && data.parameters !== null) {return data.parameters.of(node);}
+    if (is<TypeAlias>(data) && data.parameters !== null) {
+        return data.parameters.of(node);
+    }
     return null;
 }
 
@@ -45,18 +66,30 @@ export function typeParameterCount(syntax: Syntax, node: NodeId): uint32 {
 
 export function parameters(syntax: Syntax, node: NodeId): Siblings | null {
     const data = syntax.production(node);
-    if (is<Constructor>(data)) {return data.parameters;}
-    if (is<Routine>(data)) {return data.parameters.inputs;}
-    if (is<Arrow>(data)) {return data.parameters;}
-    if (is<ComputedFunction>(data)) {return data.parameters;}
-    if (is<FunctionType>(data)) {return data.parameters;}
+    if (is<Constructor>(data)) {
+        return data.parameters;
+    }
+    if (is<Routine>(data)) {
+        return data.parameters.inputs;
+    }
+    if (is<Arrow>(data)) {
+        return data.parameters;
+    }
+    if (is<ComputedFunction>(data)) {
+        return data.parameters;
+    }
+    if (is<FunctionType>(data)) {
+        return data.parameters;
+    }
     return null;
 }
 
 // A module receiver keeps input position zero, also in a call by the function name.
 export function moduleReceiver(syntax: Syntax, definition: NodeId): boolean {
     const data = syntax.production(definition);
-    if (!is<Routine>(data) || !data.modifiers.role.same(routineFunction) || data.parameters.inputs.count === 0) {return false;}
+    if (!is<Routine>(data) || !data.modifiers.role.same(routineFunction) || data.parameters.inputs.count === 0) {
+        return false;
+    }
     const first = syntax.child(definition, data.parameters.inputs.first);
     const name = syntax.production(syntax.child(first, 0));
     return is<Identifier>(name) && name.role.same(receiverNameRole);
@@ -65,14 +98,18 @@ export function moduleReceiver(syntax: Syntax, definition: NodeId): boolean {
 // Whether the last input takes the remaining arguments of a call.
 export function takesRest(syntax: Syntax, node: NodeId): boolean {
     const list = parameters(syntax, node);
-    if (list === null || list.count === 0) {return false;}
+    if (list === null || list.count === 0) {
+        return false;
+    }
     const last = syntax.production(syntax.child(node, list.first + list.count - 1));
     return is<Parameter>(last) && last.role.same(restParameter);
 }
 
 function boundOf(syntax: Syntax, binder: NodeId): NodeId | null {
     const data = syntax.production(binder);
-    if (!is<TypeParameter>(data) || data.bounds.count !== 1) {return null;}
+    if (!is<TypeParameter>(data) || data.bounds.count !== 1) {
+        return null;
+    }
     return syntax.child(binder, data.bounds.first);
 }
 
@@ -135,10 +172,13 @@ export class Inputs {
             const name = syntax.child(site, 0);
             const key = nameId(syntax, name);
             const prior = this.variables.insert(owner.position, key.position, rowCount(this.binders));
-            if (prior === null) {appendRow(this.binders, new TypeBinder(new DeclaredType(owner, site), slot));}
-            else {
+            if (prior === null) {
+                appendRow(this.binders, new TypeBinder(new DeclaredType(owner, site), slot));
+            } else {
                 const first = syntax.child(rowAt(this.binders, prior).declaration.site, 0);
-                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) {return false;}
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) {
+                    return false;
+                }
             }
         }
         return true;
@@ -146,44 +186,65 @@ export class Inputs {
 
     variable(syntax: Syntax, owner: DeclarationId, name: NameId): TypeBinder | null {
         const local = this.variables.lookup(owner.position, name.position);
-        if (local !== null) {return rowAt(this.binders, local);}
+        if (local !== null) {
+            return rowAt(this.binders, local);
+        }
         const parent = syntax.containingDeclaration(owner.position);
-        if (parent === null) {return null;}
+        if (parent === null) {
+            return null;
+        }
         const member = syntax.production(syntax.definition(owner.position));
         const outer = this.variables.lookup(parent, name.position);
-        if (outer === null) {return null;}
+        if (outer === null) {
+            return null;
+        }
         const binder = rowAt(this.binders, outer);
-        if (!beside(member)) {return binder;}
+        if (!beside(member)) {
+            return binder;
+        }
         return is<ModuleConstant>(member) && this.staticBound(syntax, binder.declaration.site) !== null ? binder : null;
     }
 
     staticBound(syntax: Syntax, binder: NodeId): NodeId | null {
         const bound = this.bound(syntax, binder);
-        if (bound === null) {return null;}
+        if (bound === null) {
+            return null;
+        }
         const head = headOf(syntax, bound);
-        if (head.position >= this.types.count()) {return null;}
+        if (head.position >= this.types.count()) {
+            return null;
+        }
         const type = this.types.at(head);
         return is<CoreDeclaration>(type) && type.isComptimeOperation() ? bound : null;
     }
 
     staticParameter(syntax: Syntax, owner: DeclarationId, name: NameId): DeclaredType | null {
         const variable = this.variable(syntax, owner, name);
-        if (variable === null || this.staticBound(syntax, variable.declaration.site) === null) {return null;}
+        if (variable === null || this.staticBound(syntax, variable.declaration.site) === null) {
+            return null;
+        }
         return variable.declaration;
     }
 
     hidesConstant(syntax: Syntax, owner: DeclarationId, name: NameId): boolean {
         const variable = this.variable(syntax, owner, name);
-        if (variable === null) {return false;}
+        if (variable === null) {
+            return false;
+        }
         const site = variable.declaration.site;
         const bound = this.bound(syntax, site);
-        return bound !== null && (headOf(syntax, bound).position >= this.types.count() || this.staticBound(syntax, site) !== null);
+        return (
+            bound !== null &&
+            (headOf(syntax, bound).position >= this.types.count() || this.staticBound(syntax, site) !== null)
+        );
     }
 
     // A number between `<` and `>` of the function itself. An input or a local cannot have its name.
     ownStatic(syntax: Syntax, owner: DeclarationId, name: NameId): NodeId | null {
         const input = this.staticParameter(syntax, owner, name);
-        if (input === null || !input.owner.same(owner) || this.outer.lookup(input.site.position, 0) !== null) {return null;}
+        if (input === null || !input.owner.same(owner) || this.outer.lookup(input.site.position, 0) !== null) {
+            return null;
+        }
         return input.site;
     }
 
@@ -191,7 +252,9 @@ export class Inputs {
         const definition = syntax.definition(owner.position);
         const slot = this.parameters.lookup(definition.position, name.position);
         const list = parameters(syntax, definition);
-        if (slot !== null && list !== null) {return syntax.child(definition, list.first + slot);}
+        if (slot !== null && list !== null) {
+            return syntax.child(definition, list.first + slot);
+        }
         return this.ownStatic(syntax, owner, name);
     }
 
@@ -205,28 +268,46 @@ export class Inputs {
     }
 
     add(this: mut<Inputs>, site: NodeId, source: InputSource, binder: NodeId | null): void {
-        if (binder !== null) {this.formals.insert(site.position, 0, binder.position);}
-        if (is<LocalValue>(source)) {this.require(source.site, site);}
+        if (binder !== null) {
+            this.formals.insert(site.position, 0, binder.position);
+        }
+        if (is<LocalValue>(source)) {
+            this.require(source.site, site);
+        }
         this.candidates.insert(site.position, 0, rowCount(this.sources));
         appendRow(this.sources, source);
     }
 
     require(this: mut<Inputs>, local: NodeId, from: NodeId): void {
-        if (this.locals.insert(local.position, 0, from.position) === null) {this.required.append(local);}
+        if (this.locals.insert(local.position, 0, from.position) === null) {
+            this.required.append(local);
+        }
     }
 
     expression(this: mut<Inputs>, syntax: Syntax, site: NodeId): void {
-        if (this.expressions.insert(site.position, 0, 0) !== null) {return;}
+        if (this.expressions.insert(site.position, 0, 0) !== null) {
+            return;
+        }
         this.expressions.insert(syntax.subtreeEnd(site), 1, site.position);
         this.required.append(site);
     }
 
-    before(end: uint32): uint32 | null { return this.expressions.lookup(end, 1); }
-    computed(site: NodeId): boolean { return this.expressions.lookup(site.position, 0) !== null; }
+    before(end: uint32): uint32 | null {
+        return this.expressions.lookup(end, 1);
+    }
+    computed(site: NodeId): boolean {
+        return this.expressions.lookup(site.position, 0) !== null;
+    }
 
-    markExtent(this: mut<Inputs>, site: NodeId): void { this.extents.insert(site.position, 0, site.position); }
-    extent(site: NodeId): boolean { return this.extents.lookup(site.position, 0) !== null; }
-    pending(site: NodeId): boolean { return this.formals.lookup(site.position, 0) !== null; }
+    markExtent(this: mut<Inputs>, site: NodeId): void {
+        this.extents.insert(site.position, 0, site.position);
+    }
+    extent(site: NodeId): boolean {
+        return this.extents.lookup(site.position, 0) !== null;
+    }
+    pending(site: NodeId): boolean {
+        return this.formals.lookup(site.position, 0) !== null;
+    }
 
     caller(site: NodeId): NodeId | null {
         const from = this.locals.lookup(site.position, 0);
@@ -238,17 +319,25 @@ export class Inputs {
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {
-        if (this.computed(site)) {return new StaticInput(null);}
-        if (this.extent(site)) {return this.candidates.lookup(site.position, 0) === null ? null : new StaticInput(null);}
+        if (this.computed(site)) {
+            return new StaticInput(null);
+        }
+        if (this.extent(site)) {
+            return this.candidates.lookup(site.position, 0) === null ? null : new StaticInput(null);
+        }
         const target = this.formals.lookup(site.position, 0);
-        if (target === null) {return null;}
+        if (target === null) {
+            return null;
+        }
         const binder = new Id<Node>(target);
         return this.staticBound(syntax, binder) === null ? null : new StaticInput(binder);
     }
 
     source(syntax: Syntax, site: NodeId): InputSource | null {
         const index = this.candidates.lookup(site.position, 0);
-        if (index === null || (this.pending(site) && this.staticInput(syntax, site) === null)) {return null;}
+        if (index === null || (this.pending(site) && this.staticInput(syntax, site) === null)) {
+            return null;
+        }
         return rowAt(this.sources, index);
     }
 }

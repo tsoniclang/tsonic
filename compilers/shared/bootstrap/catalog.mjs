@@ -10,7 +10,9 @@ let own;
 
 // A caller without a compiler shares one that is unpacked at the first request.
 export function catalog(api, temp) {
-    if (api) {return read(api, temp);}
+    if (api) {
+        return read(api, temp);
+    }
     own ??= (async () => {
         const parent = resolve(".temp");
         return read(await loadCompiler(await unpack(parent)), parent);
@@ -26,21 +28,33 @@ async function read(api, temp) {
     const input = api.source(key, source, bytes, null);
     const result = api.checkSource(api.library([key], [input], [], limits, false));
     if (api.outcomeKind(result) !== "Accepted") {
-        const reason = api.outcomeKind(result) === "Rejected"
-            ? api.diagnosticCode(result, 0) + " at " + api.diagnosticStart(result, 0) : api.outcomeKind(result);
+        const reason =
+            api.outcomeKind(result) === "Rejected"
+                ? api.diagnosticCode(result, 0) + " at " + api.diagnosticStart(result, 0)
+                : api.outcomeKind(result);
         throw Error(source + " " + reason);
     }
     const program = api.checkedProgram(result);
     const entries = [];
     for (let i = 0; i < api.entryCount(result); i++) {
         const entry = api.publicEntry(program, i, 0);
-        if (entry !== null) {entries.push(entry);}
+        if (entry !== null) {
+            entries.push(entry);
+        }
     }
     const output = api.emitJavaScript(program, api.nodeOptions(entries, [], []));
-    if (output.diagnostic !== null) {throw Error(output.diagnostic.message);}
-    const {project} = output;
-    if (project.files.length !== 1 || project.bindings.length || project.exports.length !== 1
-        || project.exports[0].name !== "platform") {throw Error("Expected standalone platform catalog");}
+    if (output.diagnostic !== null) {
+        throw Error(output.diagnostic.message);
+    }
+    const { project } = output;
+    if (
+        project.files.length !== 1 ||
+        project.bindings.length ||
+        project.exports.length !== 1 ||
+        project.exports[0].name !== "platform"
+    ) {
+        throw Error("Expected standalone platform catalog");
+    }
     const directory = await mkdtemp(join(temp, "catalog-"));
     const path = join(directory, "catalog.mjs");
     await writeFile(path, project.files[0].text, { flag: "wx" });

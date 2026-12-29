@@ -12,7 +12,14 @@ import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { type ArrowValue, Element, type ExpressionId, Projection, Read, Transfer } from "../../typing/rows/expressions.js";
+import {
+    type ArrowValue,
+    Element,
+    type ExpressionId,
+    Projection,
+    Read,
+    Transfer,
+} from "../../typing/rows/expressions.js";
 import { unsigned } from "./arrays.js";
 import { Enclosed, type Frame, slotName } from "../frame/frame.js";
 import { named, projected, rootOf } from "../places/places.js";
@@ -40,7 +47,9 @@ export class Arrows {
         this.rows = createList<ArrowRow>();
     }
 
-    count(): uint32 { return rowCount(this.rows); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
 
     add(this: mut<Arrows>, node: NodeId, type: TypeId, suspension: FunctionModifier | null): void {
         appendRow(this.rows, new ArrowRow(node, type, suspension));
@@ -51,25 +60,39 @@ export class Arrows {
         this.add(node, type, suspension);
         for (let at = rowCount(this.rows) - 1; at > 0; at -= 1) {
             const later: ArrowRow = rowAt(this.rows, at - 1);
-            if (later.node.position <= node.position) {break;}
+            if (later.node.position <= node.position) {
+                break;
+            }
             const last = exchangeRow(this.rows, at, later);
             exchangeRow(this.rows, at - 1, last);
         }
     }
 
     append(this: mut<Arrows>, other: Arrows): void {
-        for (let i: uint32 = 0; i < rowCount(other.rows); i += 1) {appendRow(this.rows, rowAt(other.rows, i));}
+        for (let i: uint32 = 0; i < rowCount(other.rows); i += 1) {
+            appendRow(this.rows, rowAt(other.rows, i));
+        }
     }
 
-    at(closure: ClosureId): borrow<ArrowRow, this> { return rowAt(this.rows, closure.position - this.first); }
-    node(closure: ClosureId): NodeId { return this.at(closure).node; }
-    type(closure: ClosureId): TypeId { return this.at(closure).type; }
+    at(closure: ClosureId): borrow<ArrowRow, this> {
+        return rowAt(this.rows, closure.position - this.first);
+    }
+    node(closure: ClosureId): NodeId {
+        return this.at(closure).node;
+    }
+    type(closure: ClosureId): TypeId {
+        return this.at(closure).type;
+    }
 }
 
 function base(rows: TypedRows, id: ExpressionId): ExpressionId | null {
     const form = rows.expressions.at(id).meaning;
-    if (is<Projection>(form)) {return form.base;}
-    if (is<Element>(form)) {return form.base;}
+    if (is<Projection>(form)) {
+        return form.base;
+    }
+    if (is<Element>(form)) {
+        return form.base;
+    }
     return is<Transfer>(form) ? form.operand : null;
 }
 
@@ -81,13 +104,20 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
         let root = capture.source;
         while (true) {
             const next = base(rows, root);
-            if (next === null) {break;}
+            if (next === null) {
+                break;
+            }
             root = next;
         }
         const name = rows.expressions.at(root).meaning;
-        if (!is<Read>(name)) {throw new Error("Expected the name of a captured place");}
+        if (!is<Read>(name)) {
+            throw new Error("Expected the name of a captured place");
+        }
         const type = rows.expressions.at(capture.source).type;
-        appendRow(result, new Enclosed(type, capture.access, slotName(rows.locals.at(name.local), roleWritten), capture.region));
+        appendRow(
+            result,
+            new Enclosed(type, capture.access, slotName(rows.locals.at(name.local), roleWritten), capture.region),
+        );
     }
     return move(result);
 }
@@ -101,17 +131,23 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId): Place
         const form = row.meaning;
         if (is<Element>(form)) {
             const known = form.known;
-            if (known === null) {throw new Error("Unknown index in a captured place");}
+            if (known === null) {
+                throw new Error("Unknown index in a captured place");
+            }
             const index = unsigned(frame, known);
             const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, null));
             frame.remember(current, step);
         }
         const next = base(rows, current);
-        if (next === null) {throw new Error("Expected a captured place");}
+        if (next === null) {
+            throw new Error("Expected a captured place");
+        }
         current = next;
     }
     const slot = named(frame, rows, root);
-    if (slot === null) {throw new Error("Expected storage of a captured place");}
+    if (slot === null) {
+        throw new Error("Expected storage of a captured place");
+    }
     return projected(frame, rows, leaf, slot, false);
 }
 
@@ -127,9 +163,14 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         const value = frame.builder.loan(source.type, capture.access, scope);
         const origin = new Origin(arrow.arrow, roleWritten);
         const stored = frame.builder.rows.places.at(place).type;
-        if (is<Transfer>(form)) {transfer(frame, origin, place, value, form.moving);}
-        else {frame.emit(origin, new Borrow(value, place, capture.access, stored));}
-        captures.append(frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))));
+        if (is<Transfer>(form)) {
+            transfer(frame, origin, place, value, form.moving);
+        } else {
+            frame.emit(origin, new Borrow(value, place, capture.access, stored));
+        }
+        captures.append(
+            frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))),
+        );
     }
     const run = frame.builder.rows.pool.run(captures);
     const result = frame.temporary(rows.expressions.at(id).type);

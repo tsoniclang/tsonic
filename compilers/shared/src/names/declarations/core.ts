@@ -2,18 +2,72 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
-    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, librarySlice, Primitive, libraryBlock, libraryUnsafeCell,
-    libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide, primFree,
-    primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore, primExchange, primCompareExchange,
-    primFetchAdd, libraryTask, librarySequence, libraryAsyncSequence, libraryError, NumericDomain, Library, ThreadCapability,
-    TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
+import {
+    domainInt8,
+    domainInt16,
+    domainInt32,
+    domainInt64,
+    domainInt128,
+    domainUInt8,
+    domainUInt16,
+    domainUInt32,
+    domainUInt64,
+    domainUInt128,
+    domainFloat16,
+    domainBFloat16,
+    domainFloat32,
+    domainFloat64,
+    librarySlice,
+    Primitive,
+    libraryBlock,
+    libraryUnsafeCell,
+    libraryWord,
+    primAllocate,
+    primCapacity,
+    primPut,
+    primRead,
+    primEdit,
+    primTake,
+    primEnd,
+    primTransfer,
+    primSlide,
+    primFree,
+    primEnclose,
+    primOpen,
+    primExclusive,
+    primAccess,
+    primInspect,
+    primInit,
+    primLoad,
+    primStore,
+    primExchange,
+    primCompareExchange,
+    primFetchAdd,
+    libraryTask,
+    librarySequence,
+    libraryAsyncSequence,
+    libraryError,
+    NumericDomain,
+    Library,
+    ThreadCapability,
+    TransferCapability,
+    PlainCapability,
+    plainStorage,
+    sendable,
+    shareable,
+    copyable,
+    implicitlyCopyable,
+} from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) { this.name = name; }
-    same(other: Operation): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: Operation): boolean {
+        return this.name === other.name;
+    }
 }
 
 const directive = new Operation("attr");
@@ -26,7 +80,9 @@ class CoreMarker implements ImplicitlyCopyable {
         this.index = index;
     }
 
-    same(other: CoreMarker): boolean { return this.index === other.index; }
+    same(other: CoreMarker): boolean {
+        return this.index === other.index;
+    }
 }
 
 export type { CoreMarker };
@@ -51,8 +107,12 @@ const character = new Operation("char");
 class Qualifier implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) { this.name = name; }
-    same(other: Qualifier): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: Qualifier): boolean {
+        return this.name === other.name;
+    }
 }
 
 const mutableAccess = new Qualifier("mut");
@@ -71,15 +131,29 @@ const onceCallable = new Qualifier("once");
 class Decoration implements ImplicitlyCopyable {
     readonly name: string;
 
-    constructor(name: string) { this.name = name; }
-    same(other: Decoration): boolean { return this.name === other.name; }
+    constructor(name: string) {
+        this.name = name;
+    }
+    same(other: Decoration): boolean {
+        return this.name === other.name;
+    }
 }
 
 const referenceDecorator = new Decoration("reference");
 const dropDecorator = new Decoration("drop");
 const finishDecorator = new Decoration("finish");
 
-type Meaning = Primitive | NumericDomain | Library | TransferCapability | PlainCapability | ThreadCapability | Operation | Qualifier | Decoration | CoreMarker;
+type Meaning =
+    | Primitive
+    | NumericDomain
+    | Library
+    | TransferCapability
+    | PlainCapability
+    | ThreadCapability
+    | Operation
+    | Qualifier
+    | Decoration
+    | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
 
 export class CoreDeclaration implements ImplicitlyCopyable {
@@ -95,15 +169,32 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         this.home = home;
     }
 
-    isCharacter(): boolean { return this.operation(character); }
-    isScalar(): boolean { return is<NumericDomain>(this.meaning); }
-    isLibrary(): boolean { return is<Library>(this.meaning); }
-    isPlain(): boolean { return is<PlainCapability>(this.meaning); }
-    isCapability(): boolean { return this.isPlain() || this.isNonNull() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
+    isCharacter(): boolean {
+        return this.operation(character);
+    }
+    isScalar(): boolean {
+        return is<NumericDomain>(this.meaning);
+    }
+    isLibrary(): boolean {
+        return is<Library>(this.meaning);
+    }
+    isPlain(): boolean {
+        return is<PlainCapability>(this.meaning);
+    }
+    isCapability(): boolean {
+        return (
+            this.isPlain() ||
+            this.isNonNull() ||
+            is<TransferCapability>(this.meaning) ||
+            is<ThreadCapability>(this.meaning)
+        );
+    }
 
     arity(): uint32 {
         const meaning = this.meaning;
-        if (!is<Library>(meaning)) {throw new Error("Expected library declaration");}
+        if (!is<Library>(meaning)) {
+            throw new Error("Expected library declaration");
+        }
         return meaning.arity();
     }
 
@@ -127,23 +218,43 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return is<Operation>(meaning) && meaning.same(expected);
     }
 
-    isDirective(): boolean { return this.operation(directive); }
+    isDirective(): boolean {
+        return this.operation(directive);
+    }
 
     marker(): CoreMarker | null {
         const meaning = this.meaning;
         return is<CoreMarker>(meaning) ? meaning : null;
     }
 
-    isComptimeOperation(): boolean { return this.operation(comptimeOperation); }
+    isComptimeOperation(): boolean {
+        return this.operation(comptimeOperation);
+    }
     // `code`, which makes a function from a text.
-    isCodeOperation(): boolean { return this.operation(codeOperation); }
-    isOperatorTable(): boolean { return this.operation(operatorTable); }
-    isPatternOperation(): boolean { return this.operation(patternOperation) || this.isShapeOperation(); }
-    isShapeOperation(): boolean { return this.operation(shapeOperation); }
-    isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
-    isMoveOperation(): boolean { return this.operation(moveOperation); }
-    isCloneOperation(): boolean { return this.operation(cloneOperation); }
-    isReplaceOperation(): boolean { return this.operation(replaceOperation); }
+    isCodeOperation(): boolean {
+        return this.operation(codeOperation);
+    }
+    isOperatorTable(): boolean {
+        return this.operation(operatorTable);
+    }
+    isPatternOperation(): boolean {
+        return this.operation(patternOperation) || this.isShapeOperation();
+    }
+    isShapeOperation(): boolean {
+        return this.operation(shapeOperation);
+    }
+    isUnsafeOperation(): boolean {
+        return this.operation(unsafeOperation);
+    }
+    isMoveOperation(): boolean {
+        return this.operation(moveOperation);
+    }
+    isCloneOperation(): boolean {
+        return this.operation(cloneOperation);
+    }
+    isReplaceOperation(): boolean {
+        return this.operation(replaceOperation);
+    }
 
     primitive(): Primitive | null {
         const meaning = this.meaning;
@@ -155,55 +266,115 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return is<Qualifier>(meaning) && meaning.same(expected);
     }
 
-    isMutableAccess(): boolean { return this.qualifier(mutableAccess); }
-    isOriginContract(): boolean { return this.qualifier(originContract); }
-    isBorrowAccess(): boolean { return this.qualifier(borrowAccess); }
-    isOwnedAccess(): boolean { return this.qualifier(ownedAccess); }
-    isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
-    isConstructorBound(): boolean { return this.qualifier(constructorBound); }
-    isUnsafeClaim(): boolean { return this.qualifier(unsafeClaim); }
-    isTypeIdentity(): boolean { return this.operation(typeIdentity); }
-    isNonNull(): boolean { return this.qualifier(nonNull); }
-    isMustNotSuspend(): boolean { return this.qualifier(mustNotSuspend); }
-    isThreadBound(): boolean { return this.qualifier(threadAffinity); }
-    isOnce(): boolean { return this.qualifier(onceCallable); }
+    isMutableAccess(): boolean {
+        return this.qualifier(mutableAccess);
+    }
+    isOriginContract(): boolean {
+        return this.qualifier(originContract);
+    }
+    isBorrowAccess(): boolean {
+        return this.qualifier(borrowAccess);
+    }
+    isOwnedAccess(): boolean {
+        return this.qualifier(ownedAccess);
+    }
+    isQuotedAccess(): boolean {
+        return this.qualifier(quotedAccess);
+    }
+    isConstructorBound(): boolean {
+        return this.qualifier(constructorBound);
+    }
+    isUnsafeClaim(): boolean {
+        return this.qualifier(unsafeClaim);
+    }
+    isTypeIdentity(): boolean {
+        return this.operation(typeIdentity);
+    }
+    isNonNull(): boolean {
+        return this.qualifier(nonNull);
+    }
+    isMustNotSuspend(): boolean {
+        return this.qualifier(mustNotSuspend);
+    }
+    isThreadBound(): boolean {
+        return this.qualifier(threadAffinity);
+    }
+    isOnce(): boolean {
+        return this.qualifier(onceCallable);
+    }
 
     private decoration(expected: Decoration): boolean {
         const meaning = this.meaning;
         return is<Decoration>(meaning) && meaning.same(expected);
     }
 
-    isReferenceDecorator(): boolean { return this.decoration(referenceDecorator); }
-    isDropDecorator(): boolean { return this.decoration(dropDecorator); }
-    isFinishDecorator(): boolean { return this.decoration(finishDecorator); }
+    isReferenceDecorator(): boolean {
+        return this.decoration(referenceDecorator);
+    }
+    isDropDecorator(): boolean {
+        return this.decoration(dropDecorator);
+    }
+    isFinishDecorator(): boolean {
+        return this.decoration(finishDecorator);
+    }
 }
 
 export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
-    if (binding === null) {return null;}
+    if (binding === null) {
+        return null;
+    }
     const meaning = binding.meaning;
-    if (is<Decoration | CoreMarker | Primitive>(meaning)) {return null;}
-    if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) {return null;}
+    if (is<Decoration | CoreMarker | Primitive>(meaning)) {
+        return null;
+    }
+    if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) {
+        return null;
+    }
     return binding;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
-    if (binding === null) {return null;}
+    if (binding === null) {
+        return null;
+    }
     const meaning = binding.meaning;
-    if (binding.isQuotedAccess()) {return binding;}
-    if (is<Library>(meaning)) {return meaning.constructible() ? binding : null;}
+    if (binding.isQuotedAccess()) {
+        return binding;
+    }
+    if (is<Library>(meaning)) {
+        return meaning.constructible() ? binding : null;
+    }
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
 function spelling(meaning: Meaning): string {
-    if (is<NumericDomain>(meaning)) {return meaning.name();}
-    if (is<Library>(meaning)) {return meaning.name();}
-    if (is<Primitive>(meaning)) {return meaning.name;}
-    if (is<Operation>(meaning)) {return meaning.name;}
-    if (is<CoreMarker>(meaning)) {return meaning.name;}
-    if (is<Qualifier>(meaning)) {return meaning.name;}
-    if (is<Decoration>(meaning)) {return meaning.name;}
-    if (is<TransferCapability>(meaning)) {return meaning.name;}
-    if (is<PlainCapability>(meaning)) {return meaning.name;}
+    if (is<NumericDomain>(meaning)) {
+        return meaning.name();
+    }
+    if (is<Library>(meaning)) {
+        return meaning.name();
+    }
+    if (is<Primitive>(meaning)) {
+        return meaning.name;
+    }
+    if (is<Operation>(meaning)) {
+        return meaning.name;
+    }
+    if (is<CoreMarker>(meaning)) {
+        return meaning.name;
+    }
+    if (is<Qualifier>(meaning)) {
+        return meaning.name;
+    }
+    if (is<Decoration>(meaning)) {
+        return meaning.name;
+    }
+    if (is<TransferCapability>(meaning)) {
+        return meaning.name;
+    }
+    if (is<PlainCapability>(meaning)) {
+        return meaning.name;
+    }
     return meaning.name;
 }
 
@@ -312,11 +483,15 @@ export class CoreCatalog {
     private declare(this: mut<CoreCatalog>, meaning: Meaning, home: string): void {
         const name = spelling(meaning);
         const slot = this.names.intern(name);
-        if (slot === null || slot !== this.declarations.count()) {throw new Error("Duplicate core declaration");}
+        if (slot === null || slot !== this.declarations.count()) {
+            throw new Error("Duplicate core declaration");
+        }
         this.declarations.add(new CoreDeclaration(new Id<CoreDeclaration>(slot), name, meaning, home));
     }
 
-    count(): uint32 { return this.declarations.count(); }
+    count(): uint32 {
+        return this.declarations.count();
+    }
 
     at(position: uint32): CoreDeclaration {
         return this.declarations.at(new Id<CoreDeclaration>(position));

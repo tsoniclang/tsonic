@@ -12,7 +12,11 @@ export class FunctionModifier implements ImplicitlyCopyable {
     }
 
     // Whether the body can wait for a task.
-    waits(): boolean { return this.word !== null; }
+    waits(): boolean {
+        return this.word !== null;
+    }
     // Whether the body gives a sequence.
-    yields(): boolean { return this.star !== null; }
+    yields(): boolean {
+        return this.star !== null;
+    }
 }

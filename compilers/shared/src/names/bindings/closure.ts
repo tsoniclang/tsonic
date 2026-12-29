@@ -54,8 +54,12 @@ export class Closure {
         this.broken = new Uint32Vector(0xffff_ffff);
     }
 
-    core(): borrow<CoreCatalog, this> { return rowAt(this.catalog, 0); }
-    takeCore(this: mut<Closure>): CoreCatalog { return popRow(this.catalog); }
+    core(): borrow<CoreCatalog, this> {
+        return rowAt(this.catalog, 0);
+    }
+    takeCore(this: mut<Closure>): CoreCatalog {
+        return popRow(this.catalog);
+    }
 
     // The files come in their order, and each one before its names.
     beginPassed(this: mut<Closure>, broken: boolean): void {
@@ -63,12 +67,20 @@ export class Closure {
         this.broken.append(broken ? 1 : 0);
     }
 
-    pass(this: mut<Closure>, row: Passed): void { appendRow(this.passed, row); }
-    firstPassed(file: uint32): uint32 { return file < this.firsts.count() ? this.firsts.at(file) : rowCount(this.passed); }
-    passedAt(position: uint32): Passed { return rowAt(this.passed, position); }
+    pass(this: mut<Closure>, row: Passed): void {
+        appendRow(this.passed, row);
+    }
+    firstPassed(file: uint32): uint32 {
+        return file < this.firsts.count() ? this.firsts.at(file) : rowCount(this.passed);
+    }
+    passedAt(position: uint32): Passed {
+        return rowAt(this.passed, position);
+    }
 
     // Whether a finding at such a statement says why names of the file can be missing.
-    unsure(file: uint32): boolean { return file < this.broken.count() && this.broken.at(file) !== 0; }
+    unsure(file: uint32): boolean {
+        return file < this.broken.count() && this.broken.at(file) !== 0;
+    }
 
     add(this: mut<Closure>, row: owned<List<ModuleTarget>>, outline: owned<Outline | null>): void {
         appendRow(this.rows, move(row));
@@ -81,12 +93,16 @@ export class Closure {
         return outline === null || outline.follows(file, list, link);
     }
 
-    target(file: uint32, edge: uint32): ModuleTarget { return rowAt(rowAt(this.rows, file), edge); }
+    target(file: uint32, edge: uint32): ModuleTarget {
+        return rowAt(rowAt(this.rows, file), edge);
+    }
 
     // The imports of a file, and then the ambient modules, because a file can pass on one of their names.
     edge(file: uint32, position: uint32, unit: ParsedFile): ModuleTarget {
         const count = unit.pathCount();
-        if (position < count) {return this.target(file, position);}
+        if (position < count) {
+            return this.target(file, position);
+        }
         const ambient = this.ambients.among(position - count, file, unit.unit().key());
         return ambient === null ? null : ambient.module;
     }

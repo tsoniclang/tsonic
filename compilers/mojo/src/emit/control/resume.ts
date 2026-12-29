@@ -45,7 +45,9 @@ export class Resume {
 
     // Only the entry itself consumes its number. The writer may omit unreachable operations.
     entry(this: mut<Resume>, frame: mut<Frame>, number: uint32): ExpressionId {
-        if (number <= this.last) {throw new Error("Resume entries must be written once and in order");}
+        if (number <= this.last) {
+            throw new Error("Resume entries must be written once and in order");
+        }
         this.last = number;
         return this.at(frame, number);
     }
@@ -55,9 +57,13 @@ export class Resume {
     group(this: mut<Resume>, frame: mut<Frame>, declared: Statement | null): void {
         frame.flush();
         const start = this.starts.pop();
-        if (this.entries.at(this.entries.count() - 1) !== this.last) {throw new Error("A fresh entry test would hide a resume point");}
+        if (this.entries.at(this.entries.count() - 1) !== this.last) {
+            throw new Error("A fresh entry test would hide a resume point");
+        }
         const inside = frame.cut(start);
-        if (declared !== null) {frame.statement(declared);}
+        if (declared !== null) {
+            frame.statement(declared);
+        }
         if (inside.count() !== 0) {
             const test = this.at(frame, 0);
             const block = frame.link.tree.block(inside);
@@ -73,7 +79,9 @@ export class Resume {
         this.entries.pop();
         this.entries.append(this.last);
         if (last !== null) {
-            if (last < this.last) {throw new Error("A resume point lies beyond its group");}
+            if (last < this.last) {
+                throw new Error("A resume point lies beyond its group");
+            }
             const inside = frame.cut(start);
             const name = reference(frame.link.tree, this.binding);
             const end = integer(frame.link.tree, last);
@@ -97,7 +105,9 @@ export class Resume {
 
     // Only a jump to a loop surrounding the suspension ends the closing edge.
     arrive(frame: mut<Frame>, points: PointRange, reset: boolean): void {
-        if (!points.any()) {return;}
+        if (!points.any()) {
+            return;
+        }
         const closing = headPart(frame, "closing");
         const inside = this.among(frame, points);
         const current = binary(frame.link.tree, operatorAnd, closing, inside);
@@ -121,7 +131,9 @@ export class Resume {
 
     // resume < 2
     before(frame: mut<Frame>, number: uint32): ExpressionId {
-        if (number <= this.last) {throw new Error("A resume point lies in the following group");}
+        if (number <= this.last) {
+            throw new Error("A resume point lies in the following group");
+        }
         const name = reference(frame.link.tree, this.binding);
         const value = integer(frame.link.tree, number);
         return binary(frame.link.tree, operatorLess, name, value);
@@ -129,7 +141,9 @@ export class Resume {
 
     // 2 <= resume and resume <= 3
     among(frame: mut<Frame>, range: PointRange): ExpressionId {
-        if (range.first === range.last) {return this.at(frame, range.first);}
+        if (range.first === range.last) {
+            return this.at(frame, range.first);
+        }
         const first = integer(frame.link.tree, range.first);
         const name = reference(frame.link.tree, this.binding);
         const least = binary(frame.link.tree, operatorLessEqual, first, name);

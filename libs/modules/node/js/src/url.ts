@@ -8,13 +8,13 @@ import {
     decodeAuthComponentNative,
     fileURLToPathNative,
     formatLegacyNative as jsFormatLegacyNative,
-    parseLegacyNative as jsParseLegacyNative
+    parseLegacyNative as jsParseLegacyNative,
 } from "./url/host.js";
 import {
     domainToASCII as nodeDomainToASCII,
     domainToUnicode as nodeDomainToUnicode,
     pathToFileURL as nodePathToFileURL,
-    resolve as nodeResolve
+    resolve as nodeResolve,
 } from "url";
 import { HttpUrlOptions, LegacyUrl } from "./url/parts";
 import type { LegacyParseRecord, QueryRecord } from "./url/params";
@@ -52,9 +52,18 @@ export function format(url: LegacyUrl): string {
         }
     }
     return formatLegacyNative({
-        protocol: url.protocol, slashes: url.slashes, auth: url.auth, host: url.host,
-        port: url.port, hostname: url.hostname, hash: url.hash, search: url.search,
-        query: move(query), pathname: url.pathname, path: url.path, href: url.href
+        protocol: url.protocol,
+        slashes: url.slashes,
+        auth: url.auth,
+        host: url.host,
+        port: url.port,
+        hostname: url.hostname,
+        hash: url.hash,
+        search: url.search,
+        query: move(query),
+        pathname: url.pathname,
+        path: url.path,
+        href: url.href,
     });
 }
 
@@ -67,7 +76,9 @@ export function parse(input: string, parseQueryString: boolean): LegacyUrl {
     let query: URLSearchParams | null = null;
     if (parseQueryString) {
         let pairs: URLSearchParamsEntry[] = [];
-        for (const row of parsed.query) {pairs.push(new URLSearchParamsEntry(row.name, row.value));}
+        for (const row of parsed.query) {
+            pairs.push(new URLSearchParamsEntry(row.name, row.value));
+        }
         query = new URLSearchParams(pairs);
     }
     return new LegacyUrl(
@@ -82,7 +93,7 @@ export function parse(input: string, parseQueryString: boolean): LegacyUrl {
         query,
         parsed.pathname,
         parsed.path,
-        parsed.href
+        parsed.href,
     );
 }
 
@@ -107,27 +118,31 @@ export function urlToHttpOptions(url: URL): HttpUrlOptions {
         stripHostnameBrackets(url.hostname()),
         url.port(),
         url.pathname() + url.search(),
-        auth
+        auth,
     );
 }
 
 function stripHostnameBrackets(hostname: string): string {
     const from = hostname.start().after("[");
-    if (from === null) {return hostname;}
+    if (from === null) {
+        return hostname;
+    }
     return hostname.slice(from, hostname.end().previous() ?? hostname.end());
 }
 
 function readQueryRecord(item: ReceivedQuery_Object): QueryRecord {
     return {
         name: item.name(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readQueryRecordList(items: ReceivedQuery_Object[]): QueryRecord[] {
     let result: QueryRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readQueryRecord(item));}
+    for (const item of items) {
+        result.push(readQueryRecord(item));
+    }
     return move(result);
 }
 
@@ -144,21 +159,20 @@ function readLegacyParseRecord(item: HostLegacyParseRecord_Object): LegacyParseR
         query: readQueryRecordList(item.query()),
         pathname: item.pathname(),
         path: item.path(),
-        href: item.href()
+        href: item.href(),
     };
 }
 
 function sendQueryRecord(item: QueryRecord): HostQueryRecord {
-    return new HostQueryRecord(
-        item.name,
-        item.value
-    );
+    return new HostQueryRecord(item.name, item.value);
 }
 
 function sendQueryRecordList(items: QueryRecord[]): HostQueryRecord[] {
     let result: HostQueryRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(sendQueryRecord(item));}
+    for (const item of items) {
+        result.push(sendQueryRecord(item));
+    }
     return move(result);
 }
 
@@ -174,6 +188,6 @@ function sendLegacyParseRecord(item: LegacyParseRecord): HostFormatFields {
         item.search,
         item.pathname,
         item.path,
-        item.href
+        item.href,
     );
 }

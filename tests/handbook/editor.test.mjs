@@ -16,12 +16,11 @@ function settings(target, paths) {
     const source = readFileSync(join(root, "cli/command/src/output/create.ts"), "utf8");
     const template = source.split("write(folder, path, `")[1].split("`")[0];
     const entries = JSON.stringify(paths).slice(1, -1);
-    return JSON.parse(template.replace("${paths(folder, target)}", () => entries)
-        .replace("${target.name()}", target));
+    return JSON.parse(template.replace("${paths(folder, target)}", () => entries).replace("${target.name()}", target));
 }
 
 function put(path, contents) {
-    mkdirSync(dirname(path), {recursive: true});
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, contents);
 }
 
@@ -32,22 +31,33 @@ function install(folder, target) {
     const sources = [
         ["node-" + provider, "modules/node/" + provider],
         ["globals-" + provider, "modules/js/" + provider],
-        ["gpu", "packages/gpu"], ["json", "packages/json"], ["simd", "packages/simd"],
-        ["memory", "packages/memory"], ...(target === "mojo" ? [["pointers", "packages/pointers"]] : [])
+        ["gpu", "packages/gpu"],
+        ["json", "packages/json"],
+        ["simd", "packages/simd"],
+        ["memory", "packages/memory"],
+        ...(target === "mojo" ? [["pointers", "packages/pointers"]] : []),
     ];
-    mkdirSync(join(modules, "@tsonic"), {recursive: true});
+    mkdirSync(join(modules, "@tsonic"), { recursive: true });
     symlinkSync(join(root, "cli/launcher"), join(modules, "tsonic"), "dir");
     const paths = {};
     for (const [pkg, path] of sources) {
         const source = join(home, path);
-        if (!existsSync(join(source, "src"))) {continue;}
+        if (!existsSync(join(source, "src"))) {
+            continue;
+        }
         declarations(source, join(modules, "@tsonic", pkg, "types"));
         const config = join(source, "tsonic.json");
-        if (!existsSync(config)) {continue;}
+        if (!existsSync(config)) {
+            continue;
+        }
         const { name } = JSON.parse(readFileSync(config, "utf8"));
-        if (!name) {continue;}
+        if (!name) {
+            continue;
+        }
         const base = "./node_modules/@tsonic/" + pkg;
-        if (!name.endsWith(":")) {paths[name] = [base + "/types/index.d.ts", base + "/src/index.ts"];}
+        if (!name.endsWith(":")) {
+            paths[name] = [base + "/types/index.d.ts", base + "/src/index.ts"];
+        }
         paths[name + (name.endsWith(":") ? "*" : "/*")] = [base + "/types/*", base + "/src/*"];
     }
     paths["*"] = ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"];
@@ -58,24 +68,34 @@ function examples(folder, target) {
     const files = new Map();
     const groups = new Map();
     const pattern = /^```ts\b(.*)\n([^]*?)^```/gm;
-    for (const page of readdirSync(book, {recursive: true}).sort()) {
-        if (!page.endsWith(".md")) {continue;}
+    for (const page of readdirSync(book, { recursive: true }).sort()) {
+        if (!page.endsWith(".md")) {
+            continue;
+        }
         const text = readFileSync(join(book, page), "utf8");
         for (const match of text.matchAll(pattern)) {
             const [, header, body] = match;
-            const attr = name => new RegExp(name + '=["\']([^"\']+)["\']').exec(header)?.[1];
-            if ((attr("target") ?? "js") !== target) {continue;}
+            const attr = name => new RegExp(name + "=[\"']([^\"']+)[\"']").exec(header)?.[1];
+            if ((attr("target") ?? "js") !== target) {
+                continue;
+            }
             const key = page + "#" + (attr("project") ?? match.index);
-            if (!groups.has(key)) {groups.set(key, {id: groups.size, kind: "example"});}
+            if (!groups.has(key)) {
+                groups.set(key, { id: groups.size, kind: "example" });
+            }
             const group = groups.get(key);
-            if (attr("refused")) {group.kind = "refusal";}
-            if (header.includes("sketch")) {group.kind = "sketch";}
+            if (attr("refused")) {
+                group.kind = "refusal";
+            }
+            if (header.includes("sketch")) {
+                group.kind = "sketch";
+            }
             const name = attr("file") ?? "example.ts";
             assert.ok(!name.split("/").includes("..") && /^[\w./-]+$/.test(name));
             const path = join(folder, "src", String(group.id), name);
             assert.ok(!files.has(path), path);
             put(path, body);
-            files.set(path, {group, page, line: text.slice(0, match.index).split("\n").length + 1});
+            files.set(path, { group, page, line: text.slice(0, match.index).split("\n").length + 1 });
         }
     }
     return files;
@@ -84,34 +104,42 @@ function examples(folder, target) {
 function report(program, files, output, errors, probe) {
     const findings = [];
     const failed = new Set();
-    const totals = {example: 0, sketch: 0, refusal: 0, library: 0, global: 0, launcher: 0, config: 0};
+    const totals = { example: 0, sketch: 0, refusal: 0, library: 0, global: 0, launcher: 0, config: 0 };
     for (const d of [...errors, ...ts.getPreEmitDiagnostics(program)]) {
         const name = d.file?.fileName;
         const message = ts.flattenDiagnosticMessageText(d.messageText, " ");
         const source = files.get(name);
         const line = d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line ?? -1;
-        const kind = errors.includes(d) ? "config" : !name ? "global"
-            : name === probe || name.includes("/launcher/types/") || name.includes("/node_modules/tsonic/types/")
-                ? "launcher" : source?.group.kind ?? "library";
-        if (kind === "example") {failed.add(name);}
+        const kind = errors.includes(d)
+            ? "config"
+            : !name
+              ? "global"
+              : name === probe || name.includes("/launcher/types/") || name.includes("/node_modules/tsonic/types/")
+                ? "launcher"
+                : (source?.group.kind ?? "library");
+        if (kind === "example") {
+            failed.add(name);
+        }
         totals[kind]++;
-        findings.push({kind, file: source?.page ?? name, line: line + (source?.line ?? 1), code: d.code, message});
+        findings.push({ kind, file: source?.page ?? name, line: line + (source?.line ?? 1), code: d.code, message });
     }
     const examples = [...files.values()].filter(source => source.group.kind === "example").length;
-    put(output, JSON.stringify({blocks: files.size, examples, affected: failed.size, totals, findings}, null, 2));
+    put(output, JSON.stringify({ blocks: files.size, examples, affected: failed.size, totals, findings }, null, 2));
     console.log("Editor diagnostics", files.size, examples, failed.size, totals, output);
     return findings.filter(d => ["global", "launcher", "config"].includes(d.kind));
 }
 
 test("editor declarations cover handbook sources", () => {
     const temporary = join(root, ".temp");
-    mkdirSync(temporary, {recursive: true});
+    mkdirSync(temporary, { recursive: true });
     const failures = [];
     let count = 0;
     for (const target of ["js", "mojo"]) {
         const folder = mkdtempSync(join(temporary, "editor-" + target + "-"));
         const files = examples(folder, target);
-        if (!files.size) {continue;}
+        if (!files.size) {
+            continue;
+        }
         const paths = install(folder, target);
         const config = join(folder, "tsconfig.json");
         const data = settings(target, paths);
@@ -119,7 +147,9 @@ test("editor declarations cover handbook sources", () => {
         const parsed = ts.parseJsonConfigFileContent(data, ts.sys, folder, {}, config);
         // Exercise noLib globals even if the handbook examples change.
         const probe = join(folder, "src", "globals.ts");
-        put(probe, `
+        put(
+            probe,
+            `
 function* values(): Generator<number> { yield 1; }
 async function* stream(p: Promise<number>): AsyncGenerator<number> {
     yield await p;
@@ -128,10 +158,13 @@ async function* stream(p: Promise<number>): AsyncGenerator<number> {
 async function consume(p: Promise<number>): Promise<void> {
     for await (const value of stream(p)) { const n: number = value; }
 }
-`);
+`,
+        );
         const program = ts.createProgram([...files.keys(), probe], parsed.options);
         const errors = report(program, files, join(folder, "diagnostics.json"), parsed.errors, probe);
-        for (const error of errors) {failures.push({target, ...error});}
+        for (const error of errors) {
+            failures.push({ target, ...error });
+        }
         count += files.size;
     }
     assert.ok(count > 0);
@@ -139,9 +172,11 @@ async function consume(p: Promise<number>): Promise<void> {
 });
 
 test("library declarations expose both bodies and omit runtime imports", () => {
-    mkdirSync(join(root, ".temp"), {recursive: true});
+    mkdirSync(join(root, ".temp"), { recursive: true });
     const folder = mkdtempSync(join(root, ".temp/editor-overloads-"));
-    put(join(folder, "src/index.ts"), `
+    put(
+        join(folder, "src/index.ts"),
+        `
 import { print } from "native";
 export function show(x: int32): string { return print(x); }
 export function show(x: string): string { return x; }
@@ -149,7 +184,8 @@ export class Box {
     read(x: string): string { return x; }
     read(x: int32): string { return print(x); }
 }
-`);
+`,
+    );
     declarations(folder);
     const result = readFileSync(join(folder, "types/index.d.ts"), "utf8");
     assert.equal(result.match(/function show\(/g)?.length, 2);
@@ -158,9 +194,11 @@ export class Box {
 });
 
 test("public overloads stay callable without exposing private constructors or methods", () => {
-    mkdirSync(join(root, ".temp"), {recursive: true});
+    mkdirSync(join(root, ".temp"), { recursive: true });
     const folder = mkdtempSync(join(root, ".temp/editor-access-"));
-    put(join(folder, "src/index.ts"), `
+    put(
+        join(folder, "src/index.ts"),
+        `
 export class Request {
     constructor(input: string) {}
     constructor(input: number) {}
@@ -172,11 +210,14 @@ export class Request {
 export class Closed {
     private constructor(input: string) {}
 }
-`);
+`,
+    );
     declarations(folder);
     const declaration = join(folder, "types/index.d.ts");
     const client = join(folder, "types/client.ts");
-    put(client, `
+    put(
+        client,
+        `
 import { Request, Closed } from "./index";
 new Request("url").read("name");
 new Request(1);
@@ -187,7 +228,16 @@ new Request(true);
 new Request("url").read(true);
 // @ts-expect-error There is no public default constructor.
 new Closed();
-`);
-    const program = ts.createProgram([client, declaration], {noLib: true, types: [], strict: true, target: ts.ScriptTarget.ESNext});
-    assert.deepEqual(program.getSemanticDiagnostics().map(row => [row.code, row.messageText]), []);
+`,
+    );
+    const program = ts.createProgram([client, declaration], {
+        noLib: true,
+        types: [],
+        strict: true,
+        target: ts.ScriptTarget.ESNext,
+    });
+    assert.deepEqual(
+        program.getSemanticDiagnostics().map(row => [row.code, row.messageText]),
+        [],
+    );
 });

@@ -2,13 +2,19 @@
 // the exact trace and exit status. A stuck wait is a failure. The unreferenced
 // timer has no competing deadline. Only the live task can keep it running.
 function entry({ initial, change, signal = false, awaited = false, fail = false }) {
-    const predicate = initial === undefined ? "" : `,
+    const predicate =
+        initial === undefined
+            ? ""
+            : `,
         move((): boolean => {
             if (threadId() !== owner) throw new Error("foreign question");
             if (retired.value.load()) throw new Error("late question");
             ${fail ? 'throw new Error("question");' : "return state.value.load();"}
         })`;
-    const update = change === undefined ? "" : `
+    const update =
+        change === undefined
+            ? ""
+            : `
     const next = flag.clone();
     microtask(move((): void => {
         next.value.store(${change});

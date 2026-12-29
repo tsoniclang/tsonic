@@ -29,11 +29,15 @@ export class DeclaredSource implements TypeSource {
         this.reader = reader;
     }
 
-    types(): borrow<Types> { return this.headers.types(); }
+    types(): borrow<Types> {
+        return this.headers.types();
+    }
 
     nameOf(declaration: DeclarationId): string {
         const owner = this.hidden(declaration);
-        return owner === null ? spelling(this.bindings.syntax(), this.bindings.nameNode(declaration)) : unnamed("a type of `", owner);
+        return owner === null
+            ? spelling(this.bindings.syntax(), this.bindings.nameNode(declaration))
+            : unnamed("a type of `", owner);
     }
 
     // The package with the declaration, if the reader does not see its name.
@@ -45,7 +49,9 @@ export class DeclaredSource implements TypeSource {
     nameOfParameter(variable: Variable): string {
         const syntax = this.bindings.syntax();
         const list = typeParameters(syntax, this.bindings.definition(variable.declaration));
-        if (list === null) {throw new Error("Missing type parameters");}
+        if (list === null) {
+            throw new Error("Missing type parameters");
+        }
         return spelling(syntax, syntax.child(syntax.child(list, variable.position), 0));
     }
 }

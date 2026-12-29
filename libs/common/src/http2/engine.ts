@@ -39,7 +39,13 @@ export function nativeNext(session: NativeSession): NativeEvent | null {
     return guard.value.next();
 }
 
-export function nativeHeaders(session: NativeSession, stream: int32, fields: Slice<string>, ending: boolean, exclusive: boolean): uint32 {
+export function nativeHeaders(
+    session: NativeSession,
+    stream: int32,
+    fields: Slice<string>,
+    ending: boolean,
+    exclusive: boolean,
+): uint32 {
     let guard = session.state.value.lock();
     return guard.value.headers(stream, fields, ending, exclusive);
 }

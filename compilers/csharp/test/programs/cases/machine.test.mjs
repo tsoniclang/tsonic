@@ -45,14 +45,17 @@ async function project(stage, [files, ...lines]) {
     }
     await writeFile(join(stage, "Messages.cs"), lines.join("\n"));
     await writeFile(join(stage, "Machine.cs"), source);
-    await writeFile(join(stage, "Machine.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
+    await writeFile(
+        join(stage, "Machine.csproj"),
+        `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
-</Project>`);
+</Project>`,
+    );
 }
 
 test("SA emits and runs every closed machine action", async () => {
@@ -60,8 +63,11 @@ test("SA emits and runs every closed machine action", async () => {
     try {
         await project(stage, await emit(join(stage, "printer")));
         const options = { cwd: stage, stdio: "inherit", timeout: 120000 };
-        execFileSync("dotnet", ["build", "--disable-build-servers", "-m:1",
-            "-p:UseSharedCompilation=false", "-v:q"], options);
+        execFileSync(
+            "dotnet",
+            ["build", "--disable-build-servers", "-m:1", "-p:UseSharedCompilation=false", "-v:q"],
+            options,
+        );
         execFileSync("dotnet", ["bin/Debug/net11.0/Machine.dll"], options);
     } finally {
         await rm(stage, { recursive: true, force: true });

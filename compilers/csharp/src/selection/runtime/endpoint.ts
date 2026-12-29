@@ -16,10 +16,16 @@ function firstInput(program: Program, row: External): TypeId {
 
 function nativeType(program: Program, layout: Layout, id: TypeId): string {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (row === null || !clrHandle(program, id)) {return "";}
-    if (program.module(program.site(row.origin).module).packageInstance !== assemblyInstance) {return "";}
+    if (row === null || !clrHandle(program, id)) {
+        return "";
+    }
+    if (program.module(program.site(row.origin).module).packageInstance !== assemblyInstance) {
+        return "";
+    }
     const key = row.form.external;
-    if (key === null) {return "";}
+    if (key === null) {
+        return "";
+    }
     return layout.shapes.declarations.get(key) ?? "";
 }
 
@@ -37,11 +43,17 @@ export function endpointPayload(program: Program, layout: Layout, row: External,
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const arm = program.types.member(type, i);
         const name = nativeType(program, layout, arm);
-        if (name === socketType && socket === 0) {socket = armTag(program, arm);}
-        else if (name === fileType && file === 0) {file = armTag(program, arm);}
-        else {return false;}
+        if (name === socketType && socket === 0) {
+            socket = armTag(program, arm);
+        } else if (name === fileType && file === 0) {
+            file = armTag(program, arm);
+        } else {
+            return false;
+        }
     }
-    if (socket === 0 || file === 0) {return false;}
+    if (socket === 0 || file === 0) {
+        return false;
+    }
     adapter.values.add(socket);
     adapter.values.add(file);
     return true;
@@ -49,7 +61,9 @@ export function endpointPayload(program: Program, layout: Layout, row: External,
 
 function samePayload(table: mut<Map<uint32, TypeId>>, owner: TypeId, type: TypeId): boolean {
     const found = table.get(owner.position);
-    if (found !== null) {return found.same(type);}
+    if (found !== null) {
+        return found.same(type);
+    }
     table.set(owner.position, type);
     return true;
 }
@@ -63,7 +77,9 @@ export function endpointLinks(program: Program, layout: Layout, bindings: Link[]
     for (const binding of bindings) {
         const row = program.external(binding.key);
         const key = row.rules.effects.runtime ?? "";
-        if (key === "io.standard") {standards.add(row.signature.result.position);}
+        if (key === "io.standard") {
+            standards.add(row.signature.result.position);
+        }
         if (key === "io.adopt" && !samePayload(inputs, row.signature.result, firstInput(program, row))) {
             return new Refusal("CSHARP_LINK", "Endpoint adoption needs one closed resource type.", binding.site);
         }
@@ -74,14 +90,22 @@ export function endpointLinks(program: Program, layout: Layout, bindings: Link[]
     for (const binding of bindings) {
         const row = program.external(binding.key);
         const owner = row.application.owner;
-        if ((row.rules.effects.runtime ?? "") !== "io.acquire" || owner === null) {continue;}
+        if ((row.rules.effects.runtime ?? "") !== "io.acquire" || owner === null) {
+            continue;
+        }
         const result = outputs.get(row.signature.result.position);
-        if (result === null) {continue;}
+        if (result === null) {
+            continue;
+        }
         const input = inputs.get(owner.position);
         if (input !== null && !input.same(result)) {
             return new Refusal("CSHARP_LINK", "The leased resource differs from the adopted resource.", binding.site);
         }
-        if (standards.has(owner.position) && !tagged(program, result) && nativeType(program, layout, result) !== fileType) {
+        if (
+            standards.has(owner.position) &&
+            !tagged(program, result) &&
+            nativeType(program, layout, result) !== fileType
+        ) {
             return new Refusal("CSHARP_LINK", "A standard endpoint must admit SafeFileHandle.", binding.site);
         }
     }

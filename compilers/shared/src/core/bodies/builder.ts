@@ -7,7 +7,18 @@ import { type Operation, type OperationId, OperationRow } from "../operations/op
 import type { Origin } from "../storage/origin.js";
 import { Place, type PlaceId, type Step } from "../storage/place.js";
 import { Run } from "../storage/run.js";
-import { CaptureSlot, constantSlot, InputSlot, localSlot, loopSlot, resultSlot, Slot, type SlotId, type SlotName, temporarySlot } from "../storage/slot.js";
+import {
+    CaptureSlot,
+    constantSlot,
+    InputSlot,
+    localSlot,
+    loopSlot,
+    resultSlot,
+    Slot,
+    type SlotId,
+    type SlotName,
+    temporarySlot,
+} from "../storage/slot.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 
 // Input order and block order are independent of when lowering needs a new slot.
@@ -25,8 +36,12 @@ export class Builder {
         this.captures = new IdList<Slot>();
     }
 
-    scope(this: mut<Builder>): ScopeId { return this.rows.scopes.add(new ScopeMark()); }
-    loop(this: mut<Builder>): LoopId { return this.rows.loops.add(new LoopMark()); }
+    scope(this: mut<Builder>): ScopeId {
+        return this.rows.scopes.add(new ScopeMark());
+    }
+    loop(this: mut<Builder>): LoopId {
+        return this.rows.loops.add(new LoopMark());
+    }
 
     input(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName): SlotId {
         const role = new InputSlot(this.inputs.count());
@@ -43,7 +58,14 @@ export class Builder {
         return id;
     }
 
-    local(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName | null, scope: ScopeId, mutable: boolean): SlotId {
+    local(
+        this: mut<Builder>,
+        type: TypeId,
+        content: PassingMode,
+        name: SlotName | null,
+        scope: ScopeId,
+        mutable: boolean,
+    ): SlotId {
         return this.rows.slots.add(new Slot(mutable ? localSlot : constantSlot, type, content, name, scope));
     }
 

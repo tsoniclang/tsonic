@@ -28,19 +28,35 @@ const forgotten = "start::tests::forgotten_future_cannot_resume_a_read_or_its_ch
 function cargo(label, args, env, limit) {
     return new Promise((resolve, reject) => {
         const child = spawn("cargo", args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
-        let out = "", err = "", expired = false;
-        child.stdout.setEncoding("utf8").on("data", text => { out += text; });
-        child.stderr.setEncoding("utf8").on("data", text => { err += text; });
+        let out = "",
+            err = "",
+            expired = false;
+        child.stdout.setEncoding("utf8").on("data", text => {
+            out += text;
+        });
+        child.stderr.setEncoding("utf8").on("data", text => {
+            err += text;
+        });
         const timer = setTimeout(() => {
             expired = true;
-            try { process.kill(-child.pid, "SIGKILL"); }
-            catch (error) { if (error.code !== "ESRCH") {reject(error);} }
+            try {
+                process.kill(-child.pid, "SIGKILL");
+            } catch (error) {
+                if (error.code !== "ESRCH") {
+                    reject(error);
+                }
+            }
         }, limit);
-        child.once("error", error => { clearTimeout(timer); reject(error); });
+        child.once("error", error => {
+            clearTimeout(timer);
+            reject(error);
+        });
         child.once("close", (code, signal) => {
             clearTimeout(timer);
-            if (!expired && code === 0) {return resolve(out);}
-            const reason = expired ? "timeout after " + limit + " ms" : signal ?? "exit " + code;
+            if (!expired && code === 0) {
+                return resolve(out);
+            }
+            const reason = expired ? "timeout after " + limit + " ms" : (signal ?? "exit " + code);
             reject(new Error(label + " " + reason + "\n" + out + err));
         });
     });
@@ -53,7 +69,7 @@ function parts(names) {
     assert.ok(count > 0, "Miri requires at least one module and 512 MiB of available memory");
     const groups = Array.from({ length: count }, () => []);
     for (const module of modules.sort((a, b) => b.length - a.length)) {
-        const shortest = groups.reduce((a, b) => a.length <= b.length ? a : b);
+        const shortest = groups.reduce((a, b) => (a.length <= b.length ? a : b));
         shortest.push(...module);
     }
     return groups;
@@ -92,12 +108,19 @@ async function interpret(model, env, context) {
     }
 
     const host = await run("native " + native.join(", "), base, env, native);
-    const leak = await run(model + " " + forgotten, command,
-        { ...env, MIRIFLAGS: (flags + " -Zmiri-ignore-leaks").trim() }, [forgotten]);
-    const results = await Promise.allSettled(groups.map((tests, i) =>
-        run(model + " part " + (i + 1), command, settings, tests)));
+    const leak = await run(
+        model + " " + forgotten,
+        command,
+        { ...env, MIRIFLAGS: (flags + " -Zmiri-ignore-leaks").trim() },
+        [forgotten],
+    );
+    const results = await Promise.allSettled(
+        groups.map((tests, i) => run(model + " part " + (i + 1), command, settings, tests)),
+    );
     const errors = results.filter(r => r.status === "rejected").map(r => r.reason);
-    if (errors.length) {throw new Error(errors.map(e => e.stack).join("\n"));}
+    if (errors.length) {
+        throw new Error(errors.map(e => e.stack).join("\n"));
+    }
     const passed = results.flatMap(r => r.value);
     assert.deepEqual([...host, ...leak, ...passed].sort(), names.toSorted(), "runtime test results");
     context.diagnostic(model + " " + (passed.length + leak.length) + " interpreted, " + host.length + " native");
@@ -106,9 +129,15 @@ async function interpret(model, env, context) {
 test("runtime unit tests", async context => {
     const model = process.env.TSONIC_RUST_RUNTIME_MIRI;
     const env = { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? ".temp/runtime" };
-    if (model) {return interpret(model, env, context);}
-    await cargo("native", ["test", "--offline", "--jobs", "1", "--manifest-path", "runtime/Cargo.toml",
-        "--", "--test-threads=1"], env, 120_000);
+    if (model) {
+        return interpret(model, env, context);
+    }
+    await cargo(
+        "native",
+        ["test", "--offline", "--jobs", "1", "--manifest-path", "runtime/Cargo.toml", "--", "--test-threads=1"],
+        env,
+        120_000,
+    );
 });
 
 // Recreate the R26 distribution deterministically. Its original bit
@@ -125,10 +154,14 @@ function* sample() {
     for (let i = 0; i < 299948;) {
         bytes.writeUInt32LE(next(), 0);
         let top = next();
-        if (i < 200000) {top = ((1068 + (top >>> 29)) << 20) | (top & 0xfffff);}
+        if (i < 200000) {
+            top = ((1068 + (top >>> 29)) << 20) | (top & 0xfffff);
+        }
         bytes.writeUInt32LE(top, 4);
         const n = bytes.readDoubleLE();
-        if (!Number.isFinite(n)) {continue;}
+        if (!Number.isFinite(n)) {
+            continue;
+        }
         yield [bytes.readBigUInt64LE().toString(16), Object.is(n, -0) ? "-0" : String(n)];
         i++;
     }

@@ -12,7 +12,15 @@ import { Definition } from "../../../src/core/storage/signature.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { Types } from "../../../src/types/formation/formation.js";
-import { mutablePassing, ownedPassing, ParameterList, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import {
+    mutablePassing,
+    ownedPassing,
+    ParameterList,
+    type PassingMode,
+    readPassing,
+    type TypeId,
+    type TypeRow,
+} from "../../../src/types/rows/type-rows.js";
 import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 
 // Writes a program from plain numbers. A list is gathered first and taken by the next row that needs it.
@@ -50,18 +58,32 @@ export class Builder {
 }
 
 export function passing(mode: uint32): PassingMode {
-    if (mode === 0) {return readPassing;}
+    if (mode === 0) {
+        return readPassing;
+    }
     return mode === 1 ? mutablePassing : ownedPassing;
 }
 
-export function typeAt(position: uint32): TypeId { return new Id<TypeRow>(position); }
-export function slotAt(position: uint32): Id<Slot> { return new Id<Slot>(position); }
-export function placeAt(position: uint32): Id<Place> { return new Id<Place>(position); }
-export function origin(): Origin { return new Origin(new Id<Node>(0), roleWritten); }
-export function definition(builder: Builder, name: string): Definition { return new Definition(origin(), new Id<ModuleKey>(builder.module), name); }
+export function typeAt(position: uint32): TypeId {
+    return new Id<TypeRow>(position);
+}
+export function slotAt(position: uint32): Id<Slot> {
+    return new Id<Slot>(position);
+}
+export function placeAt(position: uint32): Id<Place> {
+    return new Id<Place>(position);
+}
+export function origin(): Origin {
+    return new Origin(new Id<Node>(0), roleWritten);
+}
+export function definition(builder: Builder, name: string): Definition {
+    return new Definition(origin(), new Id<ModuleKey>(builder.module), name);
+}
 
 // Whether the classes that follow have `@reference`.
-export function byReference(builder: mut<Builder>, reference: boolean): void { builder.reference = reference; }
+export function byReference(builder: mut<Builder>, reference: boolean): void {
+    builder.reference = reference;
+}
 
 // A program with one module.
 export function createBuilder(): Builder {

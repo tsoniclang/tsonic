@@ -16,29 +16,43 @@ export function initialClose(code: Verified, id: OperationId): StartId | null {
     const starts = code.starts(id);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = code.at(starts, i);
-        if (is<Suspend>(code.start(start).site) && is<Possible>(code.answer(start))) {return code.frame(start).close;}
+        if (is<Suspend>(code.start(start).site) && is<Possible>(code.answer(start))) {
+            return code.frame(start).close;
+        }
     }
     return null;
 }
 
 export function unopened(frame: mut<Frame>, routes: Routes): Block | null {
     const source: borrow<Source> = routes.flags.source;
-    if (!source.form.same(asyncSequenceForm)) {return null;}
+    if (!source.form.same(asyncSequenceForm)) {
+        return null;
+    }
     const code: borrow<Verified> = source.code;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (!is<Start>(code.body.row(id).operation)) {continue;}
+        if (!is<Start>(code.body.row(id).operation)) {
+            continue;
+        }
         const start = initialClose(code, id);
-        if (start === null || !routes.flags.projection.matters(start)) {return null;}
+        if (start === null || !routes.flags.projection.matters(start)) {
+            return null;
+        }
         const answer = code.answer(start);
-        if (!is<Possible>(answer)) {return null;}
+        if (!is<Possible>(answer)) {
+            return null;
+        }
         const route = code.route(answer.route);
         frame.enter();
         routes.flags.declare(frame, rootScope());
         routes.flags.apply(frame, start);
         const work = actions(frame, routes, route.first, null, route.reason);
-        for (let i: uint32 = 0; i < work.count(); i += 1) {frame.include(work.at(i));}
+        for (let i: uint32 = 0; i < work.count(); i += 1) {
+            frame.include(work.at(i));
+        }
         const end = frame.leave();
-        if (work.count() === 0) {return null;}
+        if (work.count() === 0) {
+            return null;
+        }
         return frame.link.tree.block(end);
     }
     return null;

@@ -19,7 +19,12 @@ export interface HostAddressFields {
 
 export declare function observeSocket(source: NodeSocket, task: Promise<void>, onFailure: (error: Error) => void): void;
 export declare function observeServer(source: NodeServer, task: Promise<void>, onFailure: (error: Error) => void): void;
-export declare function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: number | null): NodeServer;
+export declare function createServerNode(
+    allowHalfOpen: boolean | null,
+    pauseOnConnect: boolean | null,
+    keepAlive: boolean | null,
+    keepAliveInitialDelay: number | null,
+): NodeServer;
 export declare function connectNode(fields: HostConnectFields): NodeSocket;
 export declare function connectSocketNode(socket: NodeSocket, fields: HostConnectFields): void;
 export declare function connectSocketPathNode(socket: NodeSocket, path: string): void;

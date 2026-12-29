@@ -2,11 +2,11 @@ export function exported(symbol, signature, body) {
     return [
         "// SAFETY: the checked plan assigns this versioned symbol exactly once in the service.",
         '#[unsafe(export_name = "' + symbol + '")]',
-        'extern "system" fn ' + signature + ' -> u32 {',
+        'extern "system" fn ' + signature + " -> u32 {",
         "    protect(|| {",
         ...body.map(line => "        " + line),
         "    })",
-        "}"
+        "}",
     ].join("\n");
 }
 
@@ -138,20 +138,22 @@ export function service({ take, release, finish }, guarded) {
         "    let bytes = claim(slot, turn, output.len())?;",
         "    output.copy_from_slice(&bytes);",
         "    Ok(0)",
-        "})"
+        "})",
     ]);
     const abandon = exported(release, "release(slot: u64, turn: u64)", [
         guarded ? "if let Some(mut batch) = abandon(slot, turn)? { batch.abandon()?; }" : "abandon(slot, turn)?;",
-        "Ok(0)"
+        "Ok(0)",
     ]);
-    const complete = guarded ? exported(finish, "finish(slot: u64, turn: u64)", [
-        "let batch = access(slot, turn, |row| {",
-        "    if row.bytes.is_some() { return Err(BAD); }",
-        "    row.owners.take().ok_or(BAD)",
-        "})?;",
-        "batch.commit();",
-        "Ok(0)"
-    ]) : "";
+    const complete = guarded
+        ? exported(finish, "finish(slot: u64, turn: u64)", [
+              "let batch = access(slot, turn, |row| {",
+              "    if row.bytes.is_some() { return Err(BAD); }",
+              "    row.owners.take().ok_or(BAD)",
+              "})?;",
+              "batch.commit();",
+              "Ok(0)",
+          ])
+        : "";
     const storage = guarded ? "type TicketOwners = Batch<0>;" : "type TicketOwners = ();";
     return [ranges, storage, tickets, consume, abandon, complete].join("\n\n");
 }
@@ -165,7 +167,7 @@ export const append = `fn append(bytes: &mut Vec<u8>, value: &[u8]) -> Checked<(
 }`;
 
 export function failure(info) {
-    const arms = info.names.map((name, i) => '            "' + name + '" => ' + i + 'u32,');
+    const arms = info.names.map((name, i) => '            "' + name + '" => ' + i + "u32,");
     return [
         "fn failure(output: &mut [u8], error: tsonic_runtime::Failure) -> Checked<u32> {",
         "    use tsonic_runtime::fault::NativeCode;",
@@ -191,6 +193,6 @@ export function failure(info) {
         "    append(&mut bytes, error.message().as_str().as_bytes())?;",
         "    append(&mut bytes, error.place().as_bytes())?;",
         "    publish(output, bytes, 2)",
-        "}"
+        "}",
     ].join("\n");
 }

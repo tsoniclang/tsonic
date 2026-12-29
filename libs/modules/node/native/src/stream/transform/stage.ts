@@ -3,12 +3,7 @@ import { Rc } from "common:rc";
 import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { getDefaultHighWaterMark } from "../../stream";
-import {
-    ReadableSource,
-    StreamCompletion,
-    StreamStage,
-    WritableSink
-} from "../contracts";
+import { ReadableSource, StreamCompletion, StreamStage, WritableSink } from "../contracts";
 import { Duplex } from "../duplex";
 import { TransformEndpoint } from "../endpoint";
 import { TransformEngine } from "./core";
@@ -59,10 +54,7 @@ export class Transform implements ReadableSource, WritableSink, StreamStage, Str
         this.box = new Rc<TransformEndpoint>(move(endpoint));
     }
 
-    constructor(
-        transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>,
-        flush: owned<() => Task<uint8[]>>
-    ) {
+    constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>) {
         const highWaterMark = getDefaultHighWaterMark(false);
         let stored: (() => Task<uint8[]>) | null = move(flush);
         const definition = new TransformDefinition(move(transform), move(stored));
@@ -83,7 +75,7 @@ export class Transform implements ReadableSource, WritableSink, StreamStage, Str
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf((this).clone());
+        return valuesOf(this.clone());
     }
 
     write(data: owned<uint8[]>): Task<void> {

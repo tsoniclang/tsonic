@@ -2,19 +2,13 @@ import { toBytes } from "common:text";
 import { Clone } from "lang:capabilities";
 import { Sequence, AsyncSequence } from "lang:sequences";
 import { Completion } from "./completion";
-import {
-    ReadableSource,
-    StreamCompletion,
-    WritableSink
-} from "./contracts";
+import { ReadableSource, StreamCompletion, WritableSink } from "./contracts";
 import { pipeline } from "./pipeline";
 import { ReadableCore } from "./readable-core";
 import { SequenceSource } from "./sequence-source";
 import { valuesOf } from "./values";
 
-async function* sequenceToAsync(
-    source: owned<Sequence<uint8[]>>
-): AsyncSequence<uint8[]> {
+async function* sequenceToAsync(source: owned<Sequence<uint8[]>>): AsyncSequence<uint8[]> {
     yield* move(source);
 }
 
@@ -61,11 +55,11 @@ export class Readable implements ReadableSource, StreamCompletion, Clone {
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf((this).clone());
+        return valuesOf(this.clone());
     }
 
     pipe(destination: owned<WritableSink>): Task<void> {
-        let source: ReadableSource = (this).clone();
+        let source: ReadableSource = this.clone();
         return pipeline(move(source), move(destination));
     }
 

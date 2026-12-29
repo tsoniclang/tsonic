@@ -1,19 +1,38 @@
 import { Arena } from "../../base/identity/arena.js";
 import type { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { ArmStep, FieldStep, MemberField, Place, type PlaceId, SharedStep, type Step, TargetStep } from "../../core/storage/place.js";
+import {
+    ArmStep,
+    FieldStep,
+    MemberField,
+    Place,
+    type PlaceId,
+    SharedStep,
+    type Step,
+    TargetStep,
+} from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Building, Element, Present, Projection, View, type ExpressionId, Read } from "../../typing/rows/expressions.js";
+import {
+    Building,
+    Element,
+    Present,
+    Projection,
+    View,
+    type ExpressionId,
+    Read,
+} from "../../typing/rows/expressions.js";
 import { building } from "../frame/construction.js";
 import type { Frame } from "../frame/frame.js";
 
 // The slot of the closure that stands for this place. A view is a use of the place below it.
 function captured(frame: Frame, rows: TypedRows, id: ExpressionId): SlotId | null {
-    if (!frame.encloses() || is<View>(rows.expressions.at(id).meaning)) {return null;}
+    if (!frame.encloses() || is<View>(rows.expressions.at(id).meaning)) {
+        return null;
+    }
     const region = rows.places.at(id);
     return region === null ? null : frame.captured(region);
 }
@@ -21,37 +40,56 @@ function captured(frame: Frame, rows: TypedRows, id: ExpressionId): SlotId | nul
 export function rootOf(frame: Frame, rows: TypedRows, leaf: ExpressionId): ExpressionId {
     let current = leaf;
     while (true) {
-        if (captured(frame, rows, current) !== null) {return current;}
+        if (captured(frame, rows, current) !== null) {
+            return current;
+        }
         const part = rows.expressions.at(current).meaning;
-        if (is<Projection>(part)) {current = part.base;}
-        else if (is<Element>(part)) {current = part.base;}
-        else if (is<View>(part)) {current = part.base;}
-        else {return current;}
+        if (is<Projection>(part)) {
+            current = part.base;
+        } else if (is<Element>(part)) {
+            current = part.base;
+        } else if (is<View>(part)) {
+            current = part.base;
+        } else {
+            return current;
+        }
     }
 }
 
 export function indexed(frame: Frame, rows: TypedRows, leaf: ExpressionId): boolean {
     let current = leaf;
     while (true) {
-        if (captured(frame, rows, current) !== null) {return false;}
+        if (captured(frame, rows, current) !== null) {
+            return false;
+        }
         const part = rows.expressions.at(current).meaning;
-        if (is<Projection>(part)) {current = part.base;}
-        else if (is<View>(part)) {current = part.base;}
-        else {return is<Element>(part);}
+        if (is<Projection>(part)) {
+            current = part.base;
+        } else if (is<View>(part)) {
+            current = part.base;
+        } else {
+            return is<Element>(part);
+        }
     }
 }
 
 export function named(frame: Frame, rows: TypedRows, root: ExpressionId): SlotId | null {
     const own = captured(frame, rows, root);
-    if (own !== null) {return own;}
+    if (own !== null) {
+        return own;
+    }
     const value = rows.expressions.at(root).meaning;
-    if (is<Read>(value)) {return frame.slot(value.local);}
+    if (is<Read>(value)) {
+        return frame.slot(value.local);
+    }
     return is<Building>(value) ? building(frame) : null;
 }
 
 export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
     const row: Slot = frame.builder.rows.slots.at(slot);
-    if (row.content.owned()) {return frame.builder.place(slot);}
+    if (row.content.owned()) {
+        return frame.builder.place(slot);
+    }
     const step = frame.builder.rows.steps.add(new TargetStep(row.type));
     const path = frame.builder.rows.pool.single(step);
     return frame.builder.rows.places.add(new Place(slot, path, row.type));
@@ -59,7 +97,9 @@ export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
 
 function field(frame: mut<Frame>, rows: TypedRows, part: Projection, type: TypeId): FieldStep | SharedStep {
     const shared = part.shared;
-    if (shared === null) {return new FieldStep(part.position, type);}
+    if (shared === null) {
+        return new FieldStep(part.position, type);
+    }
     let members = new IdList<MemberField>();
     for (let position: uint32 = 0; position < shared.count; position += 1) {
         const member = rowAt(rows.members, shared.first + position);
@@ -76,8 +116,12 @@ function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, lea
         const row = rows.expressions.at(current);
         const part = row.meaning;
         if (is<View>(part)) {
-            if (!frame.admit(row.node)) {return;}
-            if (part.payload) {path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));}
+            if (!frame.admit(row.node)) {
+                return;
+            }
+            if (part.payload) {
+                path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));
+            }
             current = part.base;
             continue;
         }
@@ -87,11 +131,17 @@ function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, lea
             continue;
         }
         if (is<Present>(part)) {
-            if (part.payload) {path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));}
+            if (part.payload) {
+                path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));
+            }
             break;
         }
-        if (!is<Projection>(part)) {break;}
-        if (!frame.admit(row.node)) {return;}
+        if (!is<Projection>(part)) {
+            break;
+        }
+        if (!frame.admit(row.node)) {
+            return;
+        }
         if ((!cell || !current.same(leaf)) && !part.rights.content.owned()) {
             path.append(frame.builder.rows.steps.add(new TargetStep(row.type)));
         }
@@ -105,17 +155,31 @@ function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, lea
 function start(frame: mut<Frame>, root: SlotId): IdList<Step> {
     let path = new IdList<Step>();
     const slot: Slot = frame.builder.rows.slots.at(root);
-    if (!slot.content.owned()) {path.append(frame.builder.rows.steps.add(new TargetStep(slot.type)));}
+    if (!slot.content.owned()) {
+        path.append(frame.builder.rows.steps.add(new TargetStep(slot.type)));
+    }
     return move(path);
 }
 
-export function projected(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, root: SlotId, cell: boolean): PlaceId {
+export function projected(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    leaf: ExpressionId,
+    root: SlotId,
+    cell: boolean,
+): PlaceId {
     const row = rows.expressions.at(leaf);
     const view = row.meaning;
-    if (!is<Projection | View | Present | Element>(view) || captured(frame, rows, leaf) !== null) {return through(frame, root);}
+    if (!is<Projection | View | Present | Element>(view) || captured(frame, rows, leaf) !== null) {
+        return through(frame, root);
+    }
     let type = row.type;
-    if (is<View>(view) && !view.payload) {type = rows.expressions.at(view.base).type;}
-    if (is<Present>(view) && !view.payload) {type = rows.expressions.at(view.source).type;}
+    if (is<View>(view) && !view.payload) {
+        type = rows.expressions.at(view.base).type;
+    }
+    if (is<Present>(view) && !view.payload) {
+        type = rows.expressions.at(view.source).type;
+    }
     let path = start(frame, root);
     append(frame, rows, path, leaf, cell);
     const steps = frame.builder.rows.pool.run(path);
@@ -133,7 +197,9 @@ export class Segment implements ImplicitlyCopyable {
     }
 
     place(frame: mut<Frame>, rows: TypedRows, root: SlotId, segments: Arena<Segment>): PlaceId {
-        if (this.next === null) {return projected(frame, rows, this.leaf, root, false);}
+        if (this.next === null) {
+            return projected(frame, rows, this.leaf, root, false);
+        }
         let path = start(frame, root);
         let leaf = this.leaf;
         append(frame, rows, path, leaf, false);

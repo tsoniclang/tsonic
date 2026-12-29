@@ -1,6 +1,6 @@
 import { Interval } from "./interval";
 
-export type Bounds = { start: int32, stop: int32 };
+export type Bounds = { start: int32; stop: int32 };
 
 export function include(bounds: Bounds, value: int32): Bounds {
     const interval = new Interval(bounds.start, bounds.stop);

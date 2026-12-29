@@ -8,9 +8,14 @@ export function counted(cwd, action) {
     const folder = mkdtempSync(join(cwd, "calls-"));
     action({ NODE_V8_COVERAGE: folder });
     const modules = pathToFileURL(join(realpathSync(join(cwd, "out")), "module")).href;
-    const functions = readdirSync(folder).flatMap(file => JSON.parse(readFileSync(join(folder, file), "utf8")).result)
-        .filter(unit => unit.url.startsWith(modules)).flatMap(unit => unit.functions);
+    const functions = readdirSync(folder)
+        .flatMap(file => JSON.parse(readFileSync(join(folder, file), "utf8")).result)
+        .filter(unit => unit.url.startsWith(modules))
+        .flatMap(unit => unit.functions);
     // The outer range counts the calls. A second function with the name has a number behind it.
-    return name => functions.filter(({ functionName }) => functionName.replace(/_\d+$/, "") === name)
-        .map(({ ranges }) => ranges[0].count).sort((a, b) => a - b);
+    return name =>
+        functions
+            .filter(({ functionName }) => functionName.replace(/_\d+$/, "") === name)
+            .map(({ ranges }) => ranges[0].count)
+            .sort((a, b) => a - b);
 }

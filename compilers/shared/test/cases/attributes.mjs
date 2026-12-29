@@ -12,11 +12,15 @@ export function describedAttribute(api) {
         "export function run(): int32 { return new Point(6).x; }",
     ];
     const item = {
-        id: "mapping.Table", name: "Table", text: "export declare function Table(name: string): void;",
+        id: "mapping.Table",
+        name: "Table",
+        text: "export declare function Table(name: string): void;",
         facts: { markerSite: ["class"], markerNamed: ["schema:string"] },
     };
     const project = projectOf({
-        source, library: true, maps: [["app", "table-map", ["reader", "mapping"]]],
+        source,
+        library: true,
+        maps: [["app", "table-map", ["reader", "mapping"]]],
         libraries: [{ instance: "reader", module: "mapping", native: "Mapping", content: "1", items: [item] }],
     });
     return api.checkSource(build(api, project));

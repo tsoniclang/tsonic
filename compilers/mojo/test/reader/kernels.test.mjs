@@ -15,7 +15,10 @@ function kernel(name, title, source, inspect, options = []) {
         await mkdir(join(project, "src"), { recursive: true });
         await writeFile(join(project, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["mojo"] }));
         const { name: packageName, version } = JSON.parse(await readFile(join(provider, "package.json"), "utf8"));
-        await writeFile(join(project, "package.json"), JSON.stringify({ private: true, dependencies: { [packageName]: version } }));
+        await writeFile(
+            join(project, "package.json"),
+            JSON.stringify({ private: true, dependencies: { [packageName]: version } }),
+        );
         await writeFile(join(project, "pixi.toml"), '[workspace]\nname = "test"\n\n[dependencies]\n');
         await writeFile(join(project, "src/main.ts"), source);
         await install(project, ["mojo"]);
@@ -23,13 +26,19 @@ function kernel(name, title, source, inspect, options = []) {
         assert.equal(made.code, 0, made.errors);
         const root = join(project, "out/mojo/tsonic_program");
         const module = (packageName + "@" + version + ":node_modules/" + packageName).replaceAll(".", "_");
-        inspect(await readFile(join(root, module, "core.mojo"), "utf8"), await readFile(join(root, "project/main.mojo"), "utf8"));
+        inspect(
+            await readFile(join(root, module, "core.mojo"), "utf8"),
+            await readFile(join(root, "project/main.mojo"), "utf8"),
+        );
         const result = runBuilt(project, made.out);
         assert.equal(result.code, 0, result.errors);
     });
 }
 
-kernel("nested", "a helper calls a nested closure with a captured scalar", `import { Gpu } from "gpu:core";
+kernel(
+    "nested",
+    "a helper calls a nested closure with a captured scalar",
+    `import { Gpu } from "gpu:core";
 
 function apply(f: (value: float32) => float32, value: float32): float32 {
     return f(value);
@@ -50,12 +59,17 @@ export async function main(): Task<void> {
     if (result.count !== 4 || result[0] !== 3 || result[1] !== 6 ||
         result[2] !== 9 || result[3] !== 12) throw new Error("GPU scale");
 }
-`, core => {
-    assert.match(core, /struct DeviceEnvironment/);
-    assert.match(core, /capture_0: Float32/);
-});
+`,
+    core => {
+        assert.match(core, /struct DeviceEnvironment/);
+        assert.match(core, /capture_0: Float32/);
+    },
+);
 
-kernel("join", "a wave combines values through static shared memory", `import { Gpu } from "gpu:core";
+kernel(
+    "join",
+    "a wave combines values through static shared memory",
+    `import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
@@ -72,12 +86,17 @@ export async function main(): Task<void> {
     if (result.count !== 4 || result[0] !== 30 || result[1] !== 30 ||
         result[2] !== 30 || result[3] !== 30) throw new Error("GPU scale");
 }
-`, core => {
-    assert.match(core, /comptime T = Float32/);
-    assert.match(core, /\.shared\[Float32, 4, \d+\]/);
-});
+`,
+    core => {
+        assert.match(core, /comptime T = Float32/);
+        assert.match(core, /\.shared\[Float32, 4, \d+\]/);
+    },
+);
 
-kernel("bound", "both checked faults retain their source and the queue recovers", `import { Gpu } from "gpu:core";
+kernel(
+    "bound",
+    "both checked faults retain their source and the queue recovers",
+    `import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
@@ -102,15 +121,20 @@ export async function main(): Task<void> {
     const result = await output.read();
     if (result[0] !== 3 || result[1] !== 4) throw new Error("Recovery");
 }
-`, core => {
-    assert.match(core, /empty_\d+\[UInt32\]/);
-    assert.match(core, /\[Int\(\w+\)\] if \w+ else UInt32\(0\)/);
-    assert.doesNotMatch(core, /MaybeUninit\[UInt32\]/);
-    assert.match(core, /plan\.place\(\d+, "src\/main\.ts:9:/);
-    assert.match(core, /plan\.place\(\d+, "src\/main\.ts:15:/);
-});
+`,
+    core => {
+        assert.match(core, /empty_\d+\[UInt32\]/);
+        assert.match(core, /\[Int\(\w+\)\] if \w+ else UInt32\(0\)/);
+        assert.doesNotMatch(core, /MaybeUninit\[UInt32\]/);
+        assert.match(core, /plan\.place\(\d+, "src\/main\.ts:9:/);
+        assert.match(core, /plan\.place\(\d+, "src\/main\.ts:15:/);
+    },
+);
 
-kernel("variants", "two host frames and only three paths for the nested feature test", `import { Gpu, type At } from "gpu:core";
+kernel(
+    "variants",
+    "two host frames and only three paths for the nested feature test",
+    `import { Gpu, type At } from "gpu:core";
 
 function add(v: uint32): uint32 {
     return v + 1;
@@ -139,13 +163,18 @@ export async function main(): Task<void> {
     const expected: uint32 = gpu.has("float64") ? 18 : (gpu.has("waves") ? 6 : 9);
     if (result[3] !== expected || add(4) !== 5) throw new Error("Static variants");
 }
-`, (core, main) => {
-    assert.equal(main.match(/def apply_step\w*\(/g)?.length, 2);
-    assert.equal(core.match(/plan\.has\(/g)?.length, 2);
-    assert.equal(core.match(/plan\.enqueue\(/g)?.length, 4);
-});
+`,
+    (core, main) => {
+        assert.equal(main.match(/def apply_step\w*\(/g)?.length, 2);
+        assert.equal(core.match(/plan\.has\(/g)?.length, 2);
+        assert.equal(core.match(/plan\.enqueue\(/g)?.length, 4);
+    },
+);
 
-kernel("aggregate", "only active buffer leaves of records, arrays and unions enter the launch", `import { Gpu, type Buffer } from "gpu:core";
+kernel(
+    "aggregate",
+    "only active buffer leaves of records, arrays and unions enter the launch",
+    `import { Gpu, type Buffer } from "gpu:core";
 
 function first(pair: {first: Buffer<uint32>; second: Buffer<uint32>}): Buffer<uint32> {
     return pair.first;
@@ -195,16 +224,21 @@ export async function main(): Task<void> {
     const result = await out.read();
     if (result[0] !== 8 || result[1] !== 20) throw new Error("Encoded captures");
 }
-`, core => {
-    assert.match(core, /\.first\.native, 1\)/);
-    assert.match(core, /\.second\.native, 0\)/);
-    assert.match(core, /DeviceCapture\[Array\[DeviceValue, 2\]\]/);
-    assert.match(core, /struct DeviceUnion/);
-    assert.match(core, /DeviceCapture\[DeviceValue_\d+\]/);
-    assert.match(core, /DeviceCapture\[DeviceEnvironment\]/);
-});
+`,
+    core => {
+        assert.match(core, /\.first\.native, 1\)/);
+        assert.match(core, /\.second\.native, 0\)/);
+        assert.match(core, /DeviceCapture\[Array\[DeviceValue, 2\]\]/);
+        assert.match(core, /struct DeviceUnion/);
+        assert.match(core, /DeviceCapture\[DeviceValue_\d+\]/);
+        assert.match(core, /DeviceCapture\[DeviceEnvironment\]/);
+    },
+);
 
-kernel("optional-record", "a borrowed optional record is copied before entering the launch", `import { Gpu } from "gpu:core";
+kernel(
+    "optional-record",
+    "a borrowed optional record is copied before entering the launch",
+    `import { Gpu } from "gpu:core";
 
 function offset(enabled: boolean): { delta: uint32 } | null {
     return enabled ? { delta: uint32(7) } : null;
@@ -221,11 +255,16 @@ export async function main(): Task<void> {
     const result = await out.read();
     if (result[0] !== 7 || result[1] !== 8) throw new Error("optional record");
 }
-`, core => {
-    assert.match(core, /copymaybe\(placeas\[main_captures/);
-});
+`,
+    core => {
+        assert.match(core, /copymaybe\(placeas\[main_captures/);
+    },
+);
 
-kernel("choice", "a thread selects the value of a buffer capture and of a helper argument", `import { Gpu, type At, type Buffer } from "gpu:core";
+kernel(
+    "choice",
+    "a thread selects the value of a buffer capture and of a helper argument",
+    `import { Gpu, type At, type Buffer } from "gpu:core";
 
 const feature = "tiles";
 const element: uint32 = 0;
@@ -250,12 +289,17 @@ export async function main(): Task<void> {
     const indirect = await out.read();
     if (indirect[0] !== 5 || indirect[1] !== 2) throw new Error("Helper selection");
 }
-`, core => {
-    assert.doesNotMatch(core, /lend\(\w+\) if [^\n]+ else lend\(/);
-    assert.match(core, /left: DeviceValue, right: DeviceValue/);
-});
+`,
+    core => {
+        assert.doesNotMatch(core, /lend\(\w+\) if [^\n]+ else lend\(/);
+        assert.match(core, /left: DeviceValue, right: DeviceValue/);
+    },
+);
 
-kernel("numeric", "device constructors have a result and inferred native arguments have their checked widths", `import { Gpu, Int4x2 } from "gpu:core";
+kernel(
+    "numeric",
+    "device constructors have a result and inferred native arguments have their checked widths",
+    `import { Gpu, Int4x2 } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
@@ -274,16 +318,21 @@ export async function main(): Task<void> {
     const values = await out.read();
     if (values[0] !== 4 || values[3] !== 7) throw new Error("Constructor or sum");
 }
-`, core => {
-    assert.match(core, /def device_\d+\([^\n]+\) -> Int4x2:/);
-    assert.match(core, /\.sum\(UInt32\(1\)\)/);
-    assert.match(core, /\.scan\(UInt32\(1\)\)/);
-    assert.match(core, /\.min\(Float32\(/);
-    assert.match(core, /\.max\(Float32\(/);
-    assert.match(core, /from.\(Float32\(/);
-});
+`,
+    core => {
+        assert.match(core, /def device_\d+\([^\n]+\) -> Int4x2:/);
+        assert.match(core, /\.sum\(UInt32\(1\)\)/);
+        assert.match(core, /\.scan\(UInt32\(1\)\)/);
+        assert.match(core, /\.min\(Float32\(/);
+        assert.match(core, /\.max\(Float32\(/);
+        assert.match(core, /from.\(Float32\(/);
+    },
+);
 
-kernel("acknowledged", "test mode retains the acknowledged device fault and recovers", `import { Gpu } from "gpu:core";
+kernel(
+    "acknowledged",
+    "test mode retains the acknowledged device fault and recovers",
+    `import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
@@ -301,7 +350,10 @@ export async function main(): Task<void> {
     }
     throw new Error("Expected device fault and recovery");
 }
-`, core => {
-    assert.match(core, /plan\.place\(\d+, "src\/main\.ts:8:/);
-    assert.match(core, /\[Int\(\w+\)\] if \w+ else UInt32\(0\)/);
-}, ["--test"]);
+`,
+    core => {
+        assert.match(core, /plan\.place\(\d+, "src\/main\.ts:8:/);
+        assert.match(core, /\[Int\(\w+\)\] if \w+ else UInt32\(0\)/);
+    },
+    ["--test"],
+);

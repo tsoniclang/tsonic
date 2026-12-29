@@ -14,10 +14,51 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Edge, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
-import { Action, type Answer, Install, Replace, Select, type Support, always, ByFlag, Flag, FlagChange, type LivePlace, Release, RunEnd, Caller, CallerError, Context, EnterBody,
-    Impossible, Next, Possible, ResumeWaiting, Route, type Site, Start, Waiting, descendingIndex, EndRemaining, Range,
-    RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
-import { Facts, OperationFacts, Outcome, releaseFailureOnly, None, Use, UseDetails, usePut, useTake, Verified } from "../../../src/core/bodies/verified.js";
+import {
+    Action,
+    type Answer,
+    Install,
+    Replace,
+    Select,
+    type Support,
+    always,
+    ByFlag,
+    Flag,
+    FlagChange,
+    type LivePlace,
+    Release,
+    RunEnd,
+    Caller,
+    CallerError,
+    Context,
+    EnterBody,
+    Impossible,
+    Next,
+    Possible,
+    ResumeWaiting,
+    Route,
+    type Site,
+    Start,
+    Waiting,
+    descendingIndex,
+    EndRemaining,
+    Range,
+    RemainingParts,
+    reverseDeclaration,
+    Whole,
+} from "../../../src/core/bodies/release.js";
+import {
+    Facts,
+    OperationFacts,
+    Outcome,
+    releaseFailureOnly,
+    None,
+    Use,
+    UseDetails,
+    usePut,
+    useTake,
+    Verified,
+} from "../../../src/core/bodies/verified.js";
 import { Normal, NoSuchOutcome, Raising, Void } from "../../../src/core/bodies/ways.js";
 import { Choose } from "../../../src/core/operations/control.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
@@ -44,19 +85,34 @@ function start(f: mut<Facts>, site: Site, route: Route): Id<Start> {
 
 function observe(f: mut<Facts>, ids: IdList<Start>): void {
     const starts = f.pool.run(ids);
-    f.operations.append(new OperationFacts(new Outcome(true, false, true), starts,
-        new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), new Run<Use>(0, 0)));
+    f.operations.append(
+        new OperationFacts(
+            new Outcome(true, false, true),
+            starts,
+            new Run<LivePlace>(0, 0),
+            new Run<Waiting>(0, 0),
+            new Run<Use>(0, 0),
+        ),
+    );
 }
 
 function end(f: mut<Facts>, guard: boolean, change: string, next: Id<Action> | null): Id<Action> {
     const at = new Id<Action>(f.actions.count());
     const bit = new Id<Flag>(0);
     const flag = guard && change === "other flag" ? new Id<Flag>(1) : bit;
-    const release = f.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0),
-        guard && change !== "always" ? new ByFlag(flag) : always, false));
+    const release = f.releases.add(
+        new Release(
+            new Id<Place>(0),
+            new Id<TypeRow>(0),
+            guard && change !== "always" ? new ByFlag(flag) : always,
+            false,
+        ),
+    );
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     let cuts = new Run<FlagChange>(0, 0);
-    if (guard || change !== "missing cut") {cuts = f.pool.single(f.changes.add(new FlagChange(at, null, bit, false)));}
+    if (guard || change !== "missing cut") {
+        cuts = f.pool.single(f.changes.add(new FlagChange(at, null, bit, false)));
+    }
     return f.actions.add(new Action(rootScope(), new RunEnd(release), next, no, cuts));
 }
 
@@ -88,10 +144,18 @@ export function joined(change: string): boolean {
     const twice = change === "twice" ? end(f, false, change, null) : null;
     const last = end(f, true, change, twice);
     let exit = new IdList<Start>();
-    exit.append(start(f, new Edge(join, wayYes), new Route(new Normal(), change === "abandoned" ? null : last, new Caller(new Void()))));
+    exit.append(
+        start(
+            f,
+            new Edge(join, wayYes),
+            new Route(new Normal(), change === "abandoned" ? null : last, new Caller(new Void())),
+        ),
+    );
     observe(f, exit);
     f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, f.changes.count())));
-    if (change === "other flag") {f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));}
+    if (change === "other flag") {
+        f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));
+    }
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     duties.owner(input, false, false);
@@ -115,18 +179,24 @@ export function tails(change: string): boolean {
         const rest = i === 18 && change === "leak" ? null : head;
         const fail = f.routes.add(new Route(new Raising(slot), rest, new CallerError(slot)));
         f.arrivals.append(new Context(null, null));
-        head = f.actions.add(new Action(scope, new RunEnd(release), head, new Possible(fail), new Run<FlagChange>(0, 0)));
+        head = f.actions.add(
+            new Action(scope, new RunEnd(release), head, new Possible(fail), new Run<FlagChange>(0, 0)),
+        );
     }
     if (change === "cycle") {
         const resume = new Id<Route>(f.routes.count());
         const waiting = f.waiting.add(new Waiting(new Id<OperationRow>(0), new Normal(), resume, null, null));
         start(f, new EnterBody(), new Route(new Normal(), null, new ResumeWaiting(waiting)));
-    } else {start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));}
+    } else {
+        start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));
+    }
     const args = rows.pool.run(inputs);
     const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, new Block(0, 0));
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    for (let i: uint32 = 0; i < 40; i += 1) {duties.owner(new Id<Slot>(i), false, false);}
+    for (let i: uint32 = 0; i < 40; i += 1) {
+        duties.owner(new Id<Slot>(i), false, false);
+    }
     return duties.replay(null, null);
 }
 
@@ -137,7 +207,11 @@ export function shortening(change: string): boolean {
     const slot = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
     const other = rows.slots.add(new Slot(new InputSlot(1), type, ownedPassing, null, scope));
     const value = rows.taken.add(slot);
-    const call = new Call(null, new MachineTarget(new ListAction(new Clear(), null), type, null), rows.pool.single(value));
+    const call = new Call(
+        null,
+        new MachineTarget(new ListAction(new Clear(), null), type, null),
+        rows.pool.single(value),
+    );
     const row = new OperationRow(new Origin(new Id<Node>(0), roleWritten), call);
     const id = rows.operations.add(row);
     const second = rows.operations.add(row);
@@ -146,7 +220,9 @@ export function shortening(change: string): boolean {
     let f = new Facts(releaseFailureOnly);
     const live = change === "bounds" ? new Range(second) : new Range(id);
     const order = change === "order" ? reverseDeclaration : descendingIndex;
-    const parts = f.parts.add(new RemainingParts(change === "source" ? other : slot, change === "whole" ? new Whole() : live, order));
+    const parts = f.parts.add(
+        new RemainingParts(change === "source" ? other : slot, change === "whole" ? new Whole() : live, order),
+    );
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     const action = f.actions.add(new Action(scope, new EndRemaining(parts), null, no, new Run<FlagChange>(0, 0)));
     const code = new Verified(move(body), move(f));
@@ -157,11 +233,21 @@ export function shortening(change: string): boolean {
 // Replacing x after the comparison leaves the old boolean usable, but
 // the answer no longer describes x.
 class Alternatives implements ConditionFacts {
-    completes(id: Id<OperationRow>): boolean { return true; }
-    truth(constant: ConstantId): boolean | null { return null; }
-    duty(type: TypeId): Duty { return type.position === 1 ? dutyNothing : dutyFinish; }
-    armCount(type: TypeId): uint32 { return type.position === 0 ? 2 : 0; }
-    arm(type: TypeId, position: uint32): TypeId { return new Id<TypeRow>(position + 1); }
+    completes(id: Id<OperationRow>): boolean {
+        return true;
+    }
+    truth(constant: ConstantId): boolean | null {
+        return null;
+    }
+    duty(type: TypeId): Duty {
+        return type.position === 1 ? dutyNothing : dutyFinish;
+    }
+    armCount(type: TypeId): uint32 {
+        return type.position === 0 ? 2 : 0;
+    }
+    arm(type: TypeId, position: uint32): TypeId {
+        return new Id<TypeRow>(position + 1);
+    }
 }
 
 export function tested(change: string): boolean {
@@ -177,10 +263,14 @@ export function tested(change: string): boolean {
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const arm = new Id<TypeRow>(change === "swapped arm" ? 2 : 1);
     const subject = change === "other subject" ? there : here;
-    const test = rows.operations.add(new OperationRow(origin, new Test(answer, subject, rows.pool.single(arm), null, type)));
+    const test = rows.operations.add(
+        new OperationRow(origin, new Test(answer, subject, rows.pool.single(arm), null, type)),
+    );
     let ops = new IdList<OperationRow>();
     ops.append(test);
-    if (change === "old version") {ops.append(rows.operations.add(new OperationRow(origin, new Write(here, y, null))));}
+    if (change === "old version") {
+        ops.append(rows.operations.add(new OperationRow(origin, new Write(here, y, null))));
+    }
     const empty = new Block(0, 0);
     const choice = rows.operations.add(new OperationRow(origin, new Choose(condition, empty, empty)));
     ops.append(choice);
@@ -215,8 +305,15 @@ export function tested(change: string): boolean {
 function transfer(f: mut<Facts>, op: Id<OperationRow>, at: Id<Start>, slot: Id<Slot>, put: boolean): void {
     const details = new UseDetails(new None(), ownedPassing, new Run<Support>(0, 0), new Run<Start>(0, 0));
     const use = f.uses.add(new Use(op, 0, put ? usePut : useTake, slot, details));
-    f.operations.append(new OperationFacts(new Outcome(true, false, true), f.pool.single(at),
-        new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), f.pool.single(use)));
+    f.operations.append(
+        new OperationFacts(
+            new Outcome(true, false, true),
+            f.pool.single(at),
+            new Run<LivePlace>(0, 0),
+            new Run<Waiting>(0, 0),
+            f.pool.single(use),
+        ),
+    );
 }
 
 // class Pair { a: Part; b: Part; constructor(x: owned<Part>) { this.a = move(x); throw ...; } }
@@ -250,7 +347,8 @@ export function partial(change: string): boolean {
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     const cuts = new Run<FlagChange>(0, 0);
     const duplicate = change === "twice" ? f.actions.add(new Action(scope, new RunEnd(release), null, no, cuts)) : null;
-    const end = change === "missing" ? null : f.actions.add(new Action(scope, new RunEnd(release), duplicate, no, cuts));
+    const end =
+        change === "missing" ? null : f.actions.add(new Action(scope, new RunEnd(release), duplicate, no, cuts));
     const store = f.actions.add(new Action(scope, new Install(write, x, a), end, no, cuts));
     const held = start(f, new Replace(write), new Route(new Raising(x), store, new CallerError(x)));
     transfer(f, write, held, x, false);
@@ -279,9 +377,15 @@ function replacements(f: mut<Facts>, change: string): Id<Action> {
     const place = f.actions.add(new Action(scope, new Install(new Id<OperationRow>(2), y, a), end, no, empty));
     const failed = new Possible(f.routes.add(new Route(new Raising(y), place, new CallerError(y))));
     f.arrivals.append(new Context(null, null));
-    const cut = change !== "early clear" ? empty : f.pool.single(f.changes.add(new FlagChange(new Id<Action>(2), null, flag, false)));
+    const cut =
+        change !== "early clear"
+            ? empty
+            : f.pool.single(f.changes.add(new FlagChange(new Id<Action>(2), null, flag, false)));
     f.actions.add(new Action(scope, new RunEnd(old), place, failed, cut));
-    const set = change === "missing fill" ? empty : f.pool.single(f.changes.add(new FlagChange(new Id<Action>(3), null, flag, true)));
+    const set =
+        change === "missing fill"
+            ? empty
+            : f.pool.single(f.changes.add(new FlagChange(new Id<Action>(3), null, flag, true)));
     const initial = f.actions.add(new Action(scope, new Install(new Id<OperationRow>(1), x, a), null, no, set));
     f.flags.add(new Flag(scope, false, new Run<FlagChange>(0, f.changes.count())));
     return initial;
@@ -319,7 +423,11 @@ export function replacement(change: string): boolean {
     const initial = replacements(f, change);
     const one = start(f, new Replace(first), new Route(new Normal(), initial, new Next(second)));
     transfer(f, first, one, x, false);
-    const two = start(f, new Replace(second), new Route(new Raising(y), new Id<Action>(change === "missing end" ? 1 : 2), new CallerError(y)));
+    const two = start(
+        f,
+        new Replace(second),
+        new Route(new Raising(y), new Id<Action>(change === "missing end" ? 1 : 2), new CallerError(y)),
+    );
     transfer(f, second, two, y, false);
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, constructorForm(self), 2);
@@ -354,7 +462,9 @@ function round(f: mut<Facts>, after: Id<Action> | null, change: string, fails: b
         const test = f.actions.add(new Action(rootScope(), new Select(rival, next, end), null, no, empty));
         next = f.actions.add(new Action(rootScope(), new Select(field, test, next), i === 0 ? after : null, no, empty));
     }
-    if (next === null) {throw new Error("Empty fixture");}
+    if (next === null) {
+        throw new Error("Empty fixture");
+    }
     return next;
 }
 

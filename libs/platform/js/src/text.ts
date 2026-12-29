@@ -1,4 +1,9 @@
-import { unitLength as HostUnitLength, scalarAt as HostScalarAt, sliceUnits as HostSliceUnits, scalarText as HostScalarText } from "./native/text.js";
+import {
+    unitLength as HostUnitLength,
+    scalarAt as HostScalarAt,
+    sliceUnits as HostSliceUnits,
+    scalarText as HostScalarText,
+} from "./native/text.js";
 import { attr, native } from "lang:attributes";
 // Offsets count native units. An interior offset or the end has no scalar.
 attr(native({ binds: HostUnitLength, thread: "any", requires: "nothing", fails: false, reenters: false }));

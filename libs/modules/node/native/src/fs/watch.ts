@@ -17,31 +17,46 @@ function open(path: string, recursive: boolean, persistent: boolean): Watch {
 
 function deliver(owner: Weak<Source>, event: WatchEvent): void {
     const live = owner.upgrade();
-    if (live === null) {return;}
+    if (live === null) {
+        return;
+    }
     for (const entry of live.value.changes.snapshot()) {
-        if (entry.value.id.load() === 0) {continue;}
-        try { entry.value.handler(event); }
-        catch (error) { uncaught(move(error)); }
+        if (entry.value.id.load() === 0) {
+            continue;
+        }
+        try {
+            entry.value.handler(event);
+        } catch (error) {
+            uncaught(move(error));
+        }
     }
 }
 
 function fail(owner: Weak<Source>, error: owned<Error>): void {
     const live = owner.upgrade();
-    if (live === null || live.value.watch.closed()) {return;}
-    try { emitUncaught(live.value.errors, move(error)); }
-    finally { live.value.close(); }
+    if (live === null || live.value.watch.closed()) {
+        return;
+    }
+    try {
+        emitUncaught(live.value.errors, move(error));
+    } finally {
+        live.value.close();
+    }
 }
 
 async function receive(owner: owned<Weak<Source>>, watch: owned<Watch>): Task<void> {
     let count: uint32 = 0;
     while (!watch.closed()) {
         let observation: Observation | null = null;
-        try { observation = await watch.next(); }
-        catch (error) {
+        try {
+            observation = await watch.next();
+        } catch (error) {
             fail(owner, move(error));
             return;
         }
-        if (observation === null || watch.closed()) {return;}
+        if (observation === null || watch.closed()) {
+            return;
+        }
         deliver(owner, new WatchEvent(observation.kind, observation.name));
         count += 1;
         if (count === 32 && !watch.closed()) {
@@ -67,28 +82,40 @@ export function closedWatchNative(handle: FSWatcherHandle): boolean {
 }
 
 export function listenChanges(
-    handle: FSWatcherHandle, listener: owned<(event: WatchEvent) => void>
+    handle: FSWatcherHandle,
+    listener: owned<(event: WatchEvent) => void>,
 ): origins<EventSubscription, listener> {
-    if (closedWatchNative(handle)) {return new EventSubscription((): void => {});}
+    if (closedWatchNative(handle)) {
+        return new EventSubscription((): void => {});
+    }
     return handle.source.value.changes.add(move(listener));
 }
 
 export function listenErrors(
-    handle: FSWatcherHandle, listener: owned<(error: Error) => void>
+    handle: FSWatcherHandle,
+    listener: owned<(error: Error) => void>,
 ): origins<EventSubscription, listener> {
-    if (closedWatchNative(handle)) {return new EventSubscription((): void => {});}
+    if (closedWatchNative(handle)) {
+        return new EventSubscription((): void => {});
+    }
     return handle.source.value.errors.add(move(listener));
 }
 
 export async function* watchEventSequence(
-    path: owned<string>, persistent: owned<boolean>, recursive: owned<boolean>
+    path: owned<string>,
+    persistent: owned<boolean>,
+    recursive: owned<boolean>,
 ): AsyncSequence<WatchEvent> {
     const watch = open(path, recursive, persistent);
     try {
         while (!watch.closed()) {
             const event = await watch.next();
-            if (event === null) {break;}
+            if (event === null) {
+                break;
+            }
             yield new WatchEvent(event.kind, event.name);
         }
-    } finally { watch.close(); }
+    } finally {
+        watch.close();
+    }
 }

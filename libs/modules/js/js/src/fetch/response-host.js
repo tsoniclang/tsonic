@@ -12,5 +12,5 @@ export {
     nativeResponseReadAll,
     nativeResponseReadChunk,
     nativeResponseTakeSequence,
-    nativeResponseCancel
+    nativeResponseCancel,
 } from "./host.js";

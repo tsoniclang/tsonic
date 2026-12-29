@@ -6,7 +6,9 @@ export type Integers = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | 
 // Extract a string or an integer key from a record before using it as a key.
 export type Key = string | boolean | Integers;
 
-export function hash(text: string): uint32 { return keyed(text, seed()); }
+export function hash(text: string): uint32 {
+    return keyed(text, seed());
+}
 
 export function hash(bit: boolean): uint32 {
     return hash(bit ? uint32(1) : uint32(0));

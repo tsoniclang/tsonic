@@ -38,15 +38,23 @@ function writeCode(link: mut<Link>, program: Program, layout: Layout, id: Closur
 
 // An arrow of the program: what it captures, and its code.
 export function writeClosure(link: mut<Link>, program: Program, layout: Layout, id: ClosureId): void {
-    if (captureCount(program, id) !== 0) {writeEnvironment(link, id);}
+    if (captureCount(program, id) !== 0) {
+        writeEnvironment(link, id);
+    }
     const body = layout.bodies.closure(id);
-    if (program.kernels.deviceOnly(body)) {return;}
+    if (program.kernels.deviceOnly(body)) {
+        return;
+    }
     for (let i: uint32 = 0; ; i += 1) {
         const host = link.names.variants.at(body, i);
-        if (host === null && i !== 0) {break;}
+        if (host === null && i !== 0) {
+            break;
+        }
         link.gpu.host = host;
         writeCode(link, program, layout, id);
-        if (host === null) {break;}
+        if (host === null) {
+            break;
+        }
     }
     link.gpu.host = null;
 }

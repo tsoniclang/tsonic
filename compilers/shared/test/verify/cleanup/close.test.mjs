@@ -9,20 +9,34 @@ function observed(text, inspect = api.closeEffects) {
     api.limitSource(project, 10, 10000, 10000, 100);
     api.limitAnalysis(project, 512, 500000000, 100000);
     api.limitEvaluation(project, 10000000, 256, 33554432);
-    api.addModule(project, "app", "entry", Buffer.from(text + `
+    api.addModule(
+        project,
+        "app",
+        "entry",
+        Buffer.from(
+            text +
+                `
         import { drop, finish } from "lang:classes";
-        import { Sequence, AsyncSequence } from "lang:sequences";`));
+        import { Sequence, AsyncSequence } from "lang:sequences";`,
+        ),
+    );
     api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
     api.addRoot(project, "app", "entry");
     const result = api.checkSource(project);
-    assert.deepEqual(result.diagnostics.map(d => d.code), []);
+    assert.deepEqual(
+        result.diagnostics.map(d => d.code),
+        [],
+    );
     return inspect(result.program);
 }
 
 test("a decided arm is excluded even in a body without owned locals", () => {
     for (const condition of ["true", "false", "!true", "!false", "true && false", "false || true"]) {
         const body = "export function f(): int32 { if (" + condition + ") return 1; else return 2; }";
-        assert.equal(observed(body, () => true), true);
+        assert.equal(
+            observed(body, () => true),
+            true,
+        );
     }
 });
 
@@ -45,7 +59,10 @@ function* items(): Sequence<int32> {
 }`;
     assert.equal(observed(source + consumer), "fails");
     assert.equal(observed(source.replace("throw new Error(e.message);", "return;") + consumer), "quiet");
-    assert.equal(observed('function* items(): Sequence<int32> { yield 1; throw new Error("step"); }' + consumer), "quiet");
+    assert.equal(
+        observed('function* items(): Sequence<int32> { yield 1; throw new Error("step"); }' + consumer),
+        "quiet",
+    );
 });
 
 test("closing a task can reach the code after a break in a finalizer", () => {
@@ -132,11 +149,23 @@ test("a local error crosses an inner finalizer without ending the active close",
         const head = "function marker(): void {} " + first;
         const caught = head + " finally { try { " + nested + " } catch { marker(); } } }";
         const escaping = head + " finally { " + nested + " } }";
-        assert.equal(observed(caught, program => api.nestedFailure(program, 1)), "handler");
-        assert.equal(observed(escaping, program => api.nestedFailure(program, 1)), "closer");
+        assert.equal(
+            observed(caught, program => api.nestedFailure(program, 1)),
+            "handler",
+        );
+        assert.equal(
+            observed(escaping, program => api.nestedFailure(program, 1)),
+            "closer",
+        );
         const deeper = "try { try { " + nested + " } finally { marker(); } } finally { marker(); }";
-        assert.equal(observed(caught.replace(nested, deeper), program => api.nestedFailure(program, 3)), "handler");
-        assert.equal(observed(escaping.replace(nested, deeper), program => api.nestedFailure(program, 3)), "closer");
+        assert.equal(
+            observed(caught.replace(nested, deeper), program => api.nestedFailure(program, 3)),
+            "handler",
+        );
+        assert.equal(
+            observed(escaping.replace(nested, deeper), program => api.nestedFailure(program, 3)),
+            "closer",
+        );
     }
 });
 
@@ -156,7 +185,13 @@ export function f(c: boolean): void {
         'a = null; try { if (c) throw new Error("e"); move(a); } catch {}',
         "a = null; if (c) move(a); a = new K();",
         "a = new K(); if (c) move(a);",
-    ]) {assert.equal(observed(head + tail + "}", () => true), true, tail);}
+    ]) {
+        assert.equal(
+            observed(head + tail + "}", () => true),
+            true,
+            tail,
+        );
+    }
 });
 
 test("a failed iterator end on a resumed throw has no displaced return", () => {
@@ -184,9 +219,12 @@ async function pending(): Task<void> { try { await tick(); } finally { throw new
 class Item { constructor() {} @drop end(this: mut<Item>): void { const t = pending(); } }
 `;
     function result(type, body) {
-        return observed(pending + `
+        return observed(
+            pending +
+                `
 async function make(): Task<${type}> { ${body} }
-export function run(): void { const t = make(); }`);
+export function run(): void { const t = make(); }`,
+        );
     }
     assert.equal(result("int32", 'throw new Error("execution");'), "quiet");
     assert.equal(result("int32", "return 1;"), "quiet");
@@ -199,19 +237,28 @@ export function run(): void { const t = make(); }`);
 test("an inner close failure ends earlier root owners before losing a return", () => {
     for (const code of [
         "{ const it = start(); try { return new K(); } finally {} }",
-        "try {} finally { const it = start(); return new K(); }"
+        "try {} finally { const it = start(); return new K(); }",
     ]) {
-        assert.equal(observed(`
+        assert.equal(
+            observed(
+                `
 class K { constructor() {} @drop end(this: mut<K>): void {} }
 export function run(start: () => Sequence<int32>): K {
     const first = new K();
     ${code}
-}`, api.orderedLoss), true, code);
+}`,
+                api.orderedLoss,
+            ),
+            true,
+            code,
+        );
     }
 });
 
 test("installing a whole owner sets a nested field flag before a conditional move", () => {
-    assert.equal(observed(`
+    assert.equal(
+        observed(
+            `
 class K { constructor() {} @drop end(this: mut<K>): void {} }
 class Has { k: K; constructor(k: owned<K>) { this.k = move(k); } }
 class Outer { h: Has; constructor(h: owned<Has>) { this.h = move(h); } }
@@ -222,7 +269,11 @@ export function run(c: boolean): void {
     if (c) take(move(o.h.k));
     o.h.k = new K();
     if (!c) look(o.h.k);
-}`, api.nestedInstall), true);
+}`,
+            api.nestedInstall,
+        ),
+        true,
+    );
 });
 
 test("a producer's failing finally follows the pending transfer at the consumer end", () => {
@@ -231,12 +282,26 @@ class Ticket { constructor() {} @drop end(this: mut<Ticket>): void {} }
 function* items(): Sequence<int32> { try { yield 1; } finally { throw new Error("close"); } }
 `;
     const loop = "for (const item of items())";
-    assert.equal(observed(producer + `export function run(): Ticket {
+    assert.equal(
+        observed(
+            producer +
+                `export function run(): Ticket {
         ${loop} return new Ticket();
         return new Ticket();
-    }`, api.rootLoss), true);
+    }`,
+            api.rootLoss,
+        ),
+        true,
+    );
     assert.equal(observed(producer + `export function run(): void { ${loop} throw new Error("body"); }`), "fails");
-    assert.equal(observed(producer + `export function run(): void {
+    assert.equal(
+        observed(
+            producer +
+                `export function run(): void {
         outer: ${loop} for (const other of items()) break outer;
-    }`, api.uniqueEnds), true);
+    }`,
+            api.uniqueEnds,
+        ),
+        true,
+    );
 });

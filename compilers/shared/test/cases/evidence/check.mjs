@@ -14,7 +14,10 @@ import { checkCatalog, definitions } from "./definitions.mjs";
 export function checkForms(cases) {
     const input = JSON.stringify(cases.map(row => row.name));
     return execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
-        cwd: fileURLToPath(new URL("../../../", import.meta.url)), input, timeout: 300000, encoding: "utf8",
+        cwd: fileURLToPath(new URL("../../../", import.meta.url)),
+        input,
+        timeout: 300000,
+        encoding: "utf8",
     }).trim();
 }
 
@@ -24,11 +27,14 @@ function namesFor(api, content, names) {
     assert.ok(program, JSON.stringify(diagnostics));
     const [instance, module] = project.roots[0];
     const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
-    const entries = api.programEntries(program), found = new Set();
+    const entries = api.programEntries(program),
+        found = new Set();
     for (const name of new Set(names)) {
         const entry = entries.findIndex(row => row.root === root && row.name === name);
         assert.notEqual(entry, -1, "No entry " + name);
-        for (const form of api.forms(api.observe(program, build(api, project), entry))) {found.add(form);}
+        for (const form of api.forms(api.observe(program, build(api, project), entry))) {
+            found.add(form);
+        }
     }
     return found;
 }
@@ -43,38 +49,63 @@ function compare(required, seen) {
 function controls(api, required) {
     const added = definitions('\nexport const fresh = new ConversionRule("Unobserved");').required;
     assert.throws(() => compare(added, required), /Missing forms Conversion\/Unobserved/);
-    const computed = { library: true, source: [
-        "function size<N extends comptime<uint32>>(): uint32 { const k = N + 1; const a = new int32[k](); return a.slice(0).count; }",
-        "export function run(): uint32 { return size<3>(); }",
-    ] };
+    const computed = {
+        library: true,
+        source: [
+            "function size<N extends comptime<uint32>>(): uint32 { const k = N + 1; const a = new int32[k](); return a.slice(0).count; }",
+            "export function run(): uint32 { return size<3>(); }",
+        ],
+    };
     const closed = namesFor(api, computed, ["run"]);
     assert.ok(closed.has("Kind/kindArray") && !closed.has("Kind/kindStaticValue"));
     const { program } = api.checkSource(build(api, projectOf(computed)));
     assert.throws(() => api.observeOpenSize(program), /Open type in a closed body/);
-    const seen = namesFor(api, { library: true, source: [
-        "interface Shape { count(): int32; other(): int32; }",
-        "class Box implements Shape { count(): int32 { return 1; } other(): int32 { let y = 1; while (y < 3) y += 1; return y; } }",
-        "function compute<T>(x: T): int32 { let n = 0; for (let i = 0; i < 2; i += 1) n += 1; return n; }",
-        "function apply(f: () => int32): int32 { return f(); }",
-        "export function run(): int32 { const b: Shape = new Box(); return apply(() => compute<int32>(b.count())); }",
-        "export function unused(): int32 { let i = 0; do { i += 1; } while (i < 1); return i; }",
-    ] }, ["run"]);
+    const seen = namesFor(
+        api,
+        {
+            library: true,
+            source: [
+                "interface Shape { count(): int32; other(): int32; }",
+                "class Box implements Shape { count(): int32 { return 1; } other(): int32 { let y = 1; while (y < 3) y += 1; return y; } }",
+                "function compute<T>(x: T): int32 { let n = 0; for (let i = 0; i < 2; i += 1) n += 1; return n; }",
+                "function apply(f: () => int32): int32 { return f(); }",
+                "export function run(): int32 { const b: Shape = new Box(); return apply(() => compute<int32>(b.count())); }",
+                "export function unused(): int32 { let i = 0; do { i += 1; } while (i < 1); return i; }",
+            ],
+        },
+        ["run"],
+    );
     assert.ok(seen.has("Operation/ClosureBuild") && seen.has("Operation/InterfaceBuild"));
     assert.ok(seen.has("Statement/ForLoop") && seen.has("Operation/Loop"));
     assert.ok(!seen.has("Statement/DoLoop") && !seen.has("Statement/WhileLoop"));
-    const unused = namesFor(api, { library: true, source: [
-        "export function run(): int32 { const skip = (): int32 => { let i = 0; while (i < 3) i += 1; return i; }; return 1; }",
-    ] }, ["run"]);
-    assert.ok(unused.has("Operation/ClosureBuild") && !unused.has("Statement/WhileLoop") && !unused.has("Operation/Loop"));
+    const unused = namesFor(
+        api,
+        {
+            library: true,
+            source: [
+                "export function run(): int32 { const skip = (): int32 => { let i = 0; while (i < 3) i += 1; return i; }; return 1; }",
+            ],
+        },
+        ["run"],
+    );
+    assert.ok(
+        unused.has("Operation/ClosureBuild") && !unused.has("Statement/WhileLoop") && !unused.has("Operation/Loop"),
+    );
 }
 
 async function check(names) {
     checkCatalog();
     await checkBodyForms();
-    assert.throws(() => checkCatalog('\nexport const extra = new BuiltIn("extra", familyList, reading, harmless);'),
-        /Published catalog differs/);
+    assert.throws(
+        () => checkCatalog('\nexport const extra = new BuiltIn("extra", familyList, reading, harmless);'),
+        /Published catalog differs/,
+    );
     const cases = await calledCases();
-    assert.deepEqual(names.toSorted(), cases.map(row => row.name).sort(), "The complete set of cases with calls must run");
+    assert.deepEqual(
+        names.toSorted(),
+        cases.map(row => row.name).sort(),
+        "The complete set of cases with calls must run",
+    );
     const { text, required } = definitions();
     await mkdir(".temp", { recursive: true });
     const client = (await mkdtemp(".temp/evidence-")) + "/labels.ts";
@@ -84,7 +115,13 @@ async function check(names) {
     const seen = new Set();
     for (const { name, content } of cases) {
         try {
-            for (const form of namesFor(api, content, content.calls.map(call => call.call))) {seen.add(form);}
+            for (const form of namesFor(
+                api,
+                content,
+                content.calls.map(call => call.call),
+            )) {
+                seen.add(form);
+            }
         } catch (cause) {
             throw new Error("Cannot observe " + name, { cause });
         }
@@ -93,4 +130,6 @@ async function check(names) {
     console.log(seen.size + " forms observed in " + cases.length + " called cases");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {await check(JSON.parse(readFileSync(0, "utf8")));}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    await check(JSON.parse(readFileSync(0, "utf8")));
+}

@@ -39,18 +39,22 @@ class Filter implements ReadableSource, WritableSink, Clone {
     }
 
     async read(): Task<uint8[] | null> {
-        const self = (this).clone();
+        const self = this.clone();
         while (true) {
             {
                 let guard = self.state.value.lock();
                 const message = guard.value.failure;
-                if (message !== null) {throw new Error(message);}
+                if (message !== null) {
+                    throw new Error(message);
+                }
                 if (!guard.value.output.isEmpty()) {
                     const data = guard.value.output.take();
                     self.writers.wake();
                     return move(data);
                 }
-                if (guard.value.ended || guard.value.closed) {return null;}
+                if (guard.value.ended || guard.value.closed) {
+                    return null;
+                }
             }
             await self.readers.wait();
         }
@@ -59,21 +63,27 @@ class Filter implements ReadableSource, WritableSink, Clone {
     private take(): NativeCodec {
         let guard = this.state.value.lock();
         const codec = replace(guard.value.codec, null);
-        if (codec === null) {throw new Error("ERR_STREAM_PREMATURE_CLOSE: Premature close");}
+        if (codec === null) {
+            throw new Error("ERR_STREAM_PREMATURE_CLOSE: Premature close");
+        }
         return move(codec);
     }
 
     private async feed(data: owned<uint8[]>, final: boolean): Task<void> {
-        const self = (this).clone();
+        const self = this.clone();
         try {
             let codec = await step(self.take(), move(data), final);
             while (true) {
                 const chunk = codec.take();
-                if (chunk === null) {break;}
+                if (chunk === null) {
+                    break;
+                }
                 while (true) {
                     {
                         let guard = self.state.value.lock();
-                        if (guard.value.closed) {return;}
+                        if (guard.value.closed) {
+                            return;
+                        }
                         if (guard.value.output.isEmpty() || guard.value.output.byteCount() < guard.value.limit) {
                             guard.value.output.push(move(chunk));
                             break;
@@ -86,8 +96,11 @@ class Filter implements ReadableSource, WritableSink, Clone {
             }
             {
                 let guard = self.state.value.lock();
-                if (final) {guard.value.ended = true;}
-                else if (!guard.value.closed) {guard.value.codec = move(codec);}
+                if (final) {
+                    guard.value.ended = true;
+                } else if (!guard.value.closed) {
+                    guard.value.codec = move(codec);
+                }
             }
         } catch (error) {
             {

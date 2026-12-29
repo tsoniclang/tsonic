@@ -16,8 +16,9 @@ export class Source {
     }
 
     close(): void {
-        try { this.watch.close(); }
-        finally {
+        try {
+            this.watch.close();
+        } finally {
             this.changes.clear();
             this.errors.clear();
         }
@@ -25,7 +26,9 @@ export class Source {
 
     @drop
     release(this: mut<Source>): void {
-        try { this.close(); } catch { }
+        try {
+            this.close();
+        } catch {}
     }
 }
 

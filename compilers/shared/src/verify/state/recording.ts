@@ -26,7 +26,9 @@ export class Recording implements ImplicitlyCopyable {
     at(point: uint32, failedEnd: boolean, closing: boolean): Recording {
         return new Recording(this.findings, this.facts, point, failedEnd, closing);
     }
-    withoutFindings(): Recording { return new Recording(false, this.facts, this.point, this.failedEnd, this.closing); }
+    withoutFindings(): Recording {
+        return new Recording(false, this.facts, this.point, this.failedEnd, this.closing);
+    }
 }
 
 export const everything = new Recording(true, true, null, false, false);
@@ -41,12 +43,19 @@ export class ControlFrame implements ImplicitlyCopyable {
     readonly outer: uint32;
     readonly closing: OperationId | null;
 
-    constructor(protect: OperationId | null, reason: Reason | null, resume: uint32 | null,
-        outer: uint32, closing: OperationId | null) {
+    constructor(
+        protect: OperationId | null,
+        reason: Reason | null,
+        resume: uint32 | null,
+        outer: uint32,
+        closing: OperationId | null,
+    ) {
         if ((protect === null) !== (reason === null) || (protect === null) !== (resume === null)) {
             throw new Error("Partial waiting continuation");
         }
-        if (protect === null && closing === null) {throw new Error("Control frame without an extent");}
+        if (protect === null && closing === null) {
+            throw new Error("Control frame without an extent");
+        }
         this.protect = protect;
         this.reason = reason;
         this.resume = resume;
@@ -87,8 +96,12 @@ export class Points {
         const label = this.sites.insert(site, phase, next) ?? next;
         const position = this.points.count();
         const prior = this.points.insert(label, frame, position);
-        if (prior !== null) {return prior;}
-        if (this.predecessors) {appendRow(this.incomingEdges, new Uint32Vector(0xffff_ffff));}
+        if (prior !== null) {
+            return prior;
+        }
+        if (this.predecessors) {
+            appendRow(this.incomingEdges, new Uint32Vector(0xffff_ffff));
+        }
         return position;
     }
 
@@ -100,74 +113,116 @@ export class Points {
 
     // Zero for a replacement or a shortening, otherwise the leaving scope plus one.
     failureScope(point: uint32): uint32 {
-        if (this.phase(point) !== failedEnd) {throw new Error("Expected a failing end");}
+        if (this.phase(point) !== failedEnd) {
+            throw new Error("Expected a failing end");
+        }
         return this.releases.rightAt(this.site(point));
     }
 
-    binding(local: uint32, label: uint32): uint32 | null { return this.callers.lookup(local, label); }
+    binding(local: uint32, label: uint32): uint32 | null {
+        return this.callers.lookup(local, label);
+    }
 
     // The frame describes the local site. Its outer and resume fields
     // describe the first binding. Each matching edge carries its caller.
     context(this: mut<Points>, local: uint32, label: uint32, frame: ControlFrame): uint32 {
         const count = rowCount(this.contexts);
-        if (frame.outer > count) {throw new Error("Control frame has no enclosing context");}
+        if (frame.outer > count) {
+            throw new Error("Control frame has no enclosing context");
+        }
         const prior = this.callers.insert(local, label, count + 1);
-        if (prior !== null) {return prior;}
+        if (prior !== null) {
+            return prior;
+        }
         appendRow(this.contexts, frame);
         return count + 1;
     }
 
-    hasFrames(): boolean { return rowCount(this.contexts) !== 0; }
+    hasFrames(): boolean {
+        return rowCount(this.contexts) !== 0;
+    }
 
     frameAt(index: uint32): ControlFrame {
-        if (index === 0) {throw new Error("The body has no pending frame");}
+        if (index === 0) {
+            throw new Error("The body has no pending frame");
+        }
         return rowAt(this.contexts, index - 1);
     }
 
     hasClosing(): boolean {
         for (let i: uint32 = 0; i < rowCount(this.contexts); i += 1) {
-            if (rowAt(this.contexts, i).closing !== null) {return true;}
+            if (rowAt(this.contexts, i).closing !== null) {
+                return true;
+            }
         }
         return false;
     }
 
-    count(): uint32 { return this.points.count(); }
+    count(): uint32 {
+        return this.points.count();
+    }
     // The local site and phase have the same label in every caller frame.
-    label(point: uint32): uint32 { return this.points.leftAt(point); }
-    site(point: uint32): uint32 { return this.sites.leftAt(this.label(point)); }
-    phase(point: uint32): uint32 { return this.sites.rightAt(this.label(point)); }
+    label(point: uint32): uint32 {
+        return this.points.leftAt(point);
+    }
+    site(point: uint32): uint32 {
+        return this.sites.leftAt(this.label(point));
+    }
+    phase(point: uint32): uint32 {
+        return this.sites.rightAt(this.label(point));
+    }
 
     // A resume names its caller point. Follow the chain to the transfer it saved.
     origin(point: uint32): uint32 {
         let from = point;
-        while (this.phase(from) === resuming) {from = this.site(from);}
+        while (this.phase(from) === resuming) {
+            from = this.site(from);
+        }
         return from;
     }
 
-    frame(point: uint32): uint32 { return this.points.rightAt(point); }
+    frame(point: uint32): uint32 {
+        return this.points.rightAt(point);
+    }
 
     edge(this: mut<Points>, from: uint32, to: uint32, route: uint32, mate: uint32 | null): uint32 {
-        if (!this.predecessors) {throw new Error("Unrecorded predecessors");}
-        if (from >= this.count() || to >= this.count()) {throw new Error("Edge has no structural endpoint");}
+        if (!this.predecessors) {
+            throw new Error("Unrecorded predecessors");
+        }
+        if (from >= this.count() || to >= this.count()) {
+            throw new Error("Edge has no structural endpoint");
+        }
         const path = this.paths.count();
         const link = this.paths.insert(from, to, path) ?? path;
         const next = this.transfers.count();
         const transfer = this.transfers.insert(route, mate === null ? 0 : mate + 1, next) ?? next;
         const position = this.edges.count();
         const prior = this.edges.insert(link, transfer, position);
-        if (prior !== null) {return prior;}
+        if (prior !== null) {
+            return prior;
+        }
         editRow(this.incomingEdges, to).append(position);
         return position;
     }
 
     incoming(point: uint32): uint32 {
-        if (!this.predecessors) {throw new Error("Unrecorded predecessors");}
+        if (!this.predecessors) {
+            throw new Error("Unrecorded predecessors");
+        }
         return rowAt(this.incomingEdges, point).count();
     }
-    predecessor(point: uint32, position: uint32): uint32 { return rowAt(this.incomingEdges, point).at(position); }
-    from(edge: uint32): uint32 { return this.paths.leftAt(this.edges.leftAt(edge)); }
-    to(edge: uint32): uint32 { return this.paths.rightAt(this.edges.leftAt(edge)); }
-    route(edge: uint32): uint32 { return this.transfers.leftAt(this.edges.rightAt(edge)); }
+    predecessor(point: uint32, position: uint32): uint32 {
+        return rowAt(this.incomingEdges, point).at(position);
+    }
+    from(edge: uint32): uint32 {
+        return this.paths.leftAt(this.edges.leftAt(edge));
+    }
+    to(edge: uint32): uint32 {
+        return this.paths.rightAt(this.edges.leftAt(edge));
+    }
+    route(edge: uint32): uint32 {
+        return this.transfers.leftAt(this.edges.rightAt(edge));
+    }
 
     mate(edge: uint32): uint32 | null {
         const stored = this.transfers.rightAt(this.edges.rightAt(edge));

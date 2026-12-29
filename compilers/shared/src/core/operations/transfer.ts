@@ -68,7 +68,9 @@ export class Pin implements ImplicitlyCopyable {
 export class Unpin implements ImplicitlyCopyable {
     readonly pin: SlotId;
 
-    constructor(pin: SlotId) { this.pin = pin; }
+    constructor(pin: SlotId) {
+        this.pin = pin;
+    }
 }
 
 export type Transfer = Move | Copy | Borrow | Write | Pin | Unpin;

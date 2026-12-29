@@ -5,7 +5,16 @@ import { Graph } from "../../base/order/graph.js";
 import type { Body, BodyRows } from "../../core/bodies/body.js";
 import { Inputs, partSlots, resultOf, type SlotInput } from "../../core/bodies/inputs.js";
 import { Call, externalOfTarget, ValueTarget } from "../../core/operations/call.js";
-import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Scope } from "../../core/operations/control.js";
+import {
+    Advance,
+    BreakExit,
+    Choose,
+    ContinueExit,
+    Leave,
+    Loop,
+    ReturnExit,
+    Scope,
+} from "../../core/operations/control.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
 import { Borrow, Write } from "../../core/operations/transfer.js";
@@ -18,7 +27,15 @@ import { issueKERNEL04 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { uniformField } from "../../signatures/inputs/categories.js";
 import { compareSpans, type Span } from "../../source/span.js";
@@ -43,8 +60,12 @@ class Nodes implements ImplicitlyCopyable {
         this.gates = start + 2 + slots;
     }
 
-    slot(id: SlotId): uint32 { return this.entry + 2 + id.position; }
-    gate(id: OperationId): uint32 { return this.gates + id.position * 2; }
+    slot(id: SlotId): uint32 {
+        return this.entry + 2 + id.position;
+    }
+    gate(id: OperationId): uint32 {
+        return this.gates + id.position * 2;
+    }
 }
 
 // Only the pending suffixes of enclosing blocks are active. A sibling arm
@@ -85,7 +106,9 @@ class Barrier implements ImplicitlyCopyable {
 // dependence only on the base of this projection.
 function independent(visits: Visits, rows: BodyRows, input: SlotInput): boolean {
     const place = input.place;
-    if (place === null) {return false;}
+    if (place === null) {
+        return false;
+    }
     const steps = rows.places.at(place).steps;
     let type = rows.slots.at(input.slot).type;
     const bindings: borrow<Bindings> = visits.bindings;
@@ -94,7 +117,9 @@ function independent(visits: Visits, rows: BodyRows, input: SlotInput): boolean 
         const step = rows.steps.at(rows.pool.at(steps, i));
         if (is<FieldStep>(step) && types.kind(type).same(kindNominal)) {
             const field = bindings.fieldAt(types.nominalOwner(type), step.position);
-            if (uniformField(bindings.syntax(), bindings.definition(field))) {return true;}
+            if (uniformField(bindings.syntax(), bindings.definition(field))) {
+                return true;
+            }
         }
         type = stepType(step);
     }
@@ -124,25 +149,33 @@ class Dependencies {
             const code = visits.bodies.code(visits.program, body);
             const origin = code.body.rows.operations.at(callback.id).origin;
             const entry = rowAt(this.nodes, callback.child).entry;
-            if (this.tests.insert(entry, 0, rowCount(this.origins)) === null) {appendRow(this.origins, origin);}
+            if (this.tests.insert(entry, 0, rowCount(this.origins)) === null) {
+                appendRow(this.origins, origin);
+            }
             this.graph.connect(0, entry);
         }
     }
 
-    private at(index: uint32): Nodes { return rowAt(this.nodes, index); }
+    private at(index: uint32): Nodes {
+        return rowAt(this.nodes, index);
+    }
 
     private read(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, op: Operation, to: uint32): void {
         this.inputs.read(rows, op);
         for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
             const input = this.inputs.at(i);
-            if (!independent(this.visits, rows, input)) {this.graph.connect(nodes.slot(input.slot), to);}
+            if (!independent(this.visits, rows, input)) {
+                this.graph.connect(nodes.slot(input.slot), to);
+            }
         }
     }
 
     private value(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, op: Operation, gate: uint32): void {
         if (is<Write>(op)) {
             const root = rows.places.at(op.place).root;
-            if (!is<Id<Slot>>(root)) {return;}
+            if (!is<Id<Slot>>(root)) {
+                return;
+            }
             this.graph.connect(gate, nodes.slot(root));
             this.read(rows, nodes, op, nodes.slot(root));
         } else if (is<Parts>(op)) {
@@ -152,11 +185,15 @@ class Dependencies {
             }
         } else {
             const result = resultOf(op);
-            if (result === null) {return;}
+            if (result === null) {
+                return;
+            }
             this.read(rows, nodes, op, nodes.slot(result));
             if (is<Borrow>(op) && op.access.mutable()) {
                 const root = rows.places.at(op.place).root;
-                if (is<Id<Slot>>(root)) {this.graph.connect(nodes.slot(result), nodes.slot(root));}
+                if (is<Id<Slot>>(root)) {
+                    this.graph.connect(nodes.slot(result), nodes.slot(root));
+                }
             }
         }
     }
@@ -167,19 +204,29 @@ class Dependencies {
         const other = rowAt(this.nodes, child);
         this.graph.connect(gate, other.entry);
         const result = op.result;
-        if (result !== null) {this.graph.connect(other.result, nodes.slot(result));}
+        if (result !== null) {
+            this.graph.connect(other.result, nodes.slot(result));
+        }
         // An added device site is uniform, with no argument in the source call.
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const value = argument(rows, op, i);
-            if (!is<Id<Slot>>(value)) {continue;}
+            if (!is<Id<Slot>>(value)) {
+                continue;
+            }
             const slot = callee.rows.pool.at(callee.inputs, i);
             this.graph.connect(nodes.slot(value), other.slot(slot));
-            if (callee.rows.slots.at(slot).content.mutable()) {this.graph.connect(other.slot(slot), nodes.slot(value));}
+            if (callee.rows.slots.at(slot).content.mutable()) {
+                this.graph.connect(other.slot(slot), nodes.slot(value));
+            }
         }
         const target = op.target;
-        if (!is<ValueTarget>(target)) {return;}
+        if (!is<ValueTarget>(target)) {
+            return;
+        }
         const closure = target.callee;
-        if (!is<Id<Slot>>(closure)) {return;}
+        if (!is<Id<Slot>>(closure)) {
+            return;
+        }
         for (let i: uint32 = 0; i < callee.captures.count; i += 1) {
             this.graph.connect(nodes.slot(closure), other.slot(callee.rows.pool.at(callee.captures, i)));
         }
@@ -188,34 +235,54 @@ class Dependencies {
     private call(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, id: OperationId, op: Call): void {
         const child = this.visits.child(nodes.visit, id);
         const gate = nodes.gate(id);
-        if (child !== null) {this.invoke(rows, nodes, op, gate, child);}
+        if (child !== null) {
+            this.invoke(rows, nodes, op, gate, child);
+        }
         const external = externalOfTarget(op.target);
         if (external === null) {
-            if (child === null) {this.value(rows, nodes, op, gate);}
+            if (child === null) {
+                this.value(rows, nodes, op, gate);
+            }
             return;
         }
         const device = this.visits.program.rows.externals.at(external).rules.effects.device;
-        if (device === null) {return;}
+        if (device === null) {
+            return;
+        }
         const role = device.role;
         const origin = rows.operations.at(id).origin;
         if (role !== null && role === "barrier" && !origin.role.same(roleAcknowledged)) {
             appendRow(this.checks, new Barrier(nodes.visit, gate, origin));
         }
-        if (child !== null) {return;}
+        if (child !== null) {
+            return;
+        }
         const result = op.result;
         if (result !== null) {
-            if (role !== null && role === "uniform") {this.read(rows, nodes, op, nodes.slot(result));}
-            else if (role === null || role !== "has") {this.graph.connect(0, nodes.slot(result));}
+            if (role !== null && role === "uniform") {
+                this.read(rows, nodes, op, nodes.slot(result));
+            } else if (role === null || role !== "has") {
+                this.graph.connect(0, nodes.slot(result));
+            }
         }
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const value = argument(rows, op, i);
-            if (is<Id<Slot>>(value) && rows.slots.at(value).content.mutable()) {this.graph.connect(0, nodes.slot(value));}
+            if (is<Id<Slot>>(value) && rows.slots.at(value).content.mutable()) {
+                this.graph.connect(0, nodes.slot(value));
+            }
         }
     }
 
     // A continue skips the rest of this phase. A break also changes how
     // often the group reaches operations in the loop, including earlier ones.
-    private leave(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, op: Leave, gate: uint32, pending: List<Section>): void {
+    private leave(
+        this: mut<Dependencies>,
+        rows: BodyRows,
+        nodes: Nodes,
+        op: Leave,
+        gate: uint32,
+        pending: List<Section>,
+    ): void {
         const exit = op.exit;
         if (is<ReturnExit>(exit)) {
             const value = exit.value;
@@ -226,18 +293,34 @@ class Dependencies {
         }
         for (let i = rowCount(pending); i > 0; i -= 1) {
             const block = rowAt(pending, i - 1);
-            if (!block.active) {continue;}
-            if (block.block.count > 0) {this.graph.connect(gate, nodes.gate(rows.operation(block.block, 0)));}
+            if (!block.active) {
+                continue;
+            }
+            if (block.block.count > 0) {
+                this.graph.connect(gate, nodes.gate(rows.operation(block.block, 0)));
+            }
             const loop = block.loop;
-            if (loop === null) {continue;}
-            if (is<ContinueExit>(exit) && loop.same(exit.loop)) {return;}
+            if (loop === null) {
+                continue;
+            }
+            if (is<ContinueExit>(exit) && loop.same(exit.loop)) {
+                return;
+            }
             this.graph.connect(gate, block.head);
-            if (is<BreakExit>(exit) && loop.same(exit.loop)) {return;}
+            if (is<BreakExit>(exit) && loop.same(exit.loop)) {
+                return;
+            }
         }
     }
 
-    private branch(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, id: OperationId, op: Choose | Advance,
-        pending: mut<List<Section>>): void {
+    private branch(
+        this: mut<Dependencies>,
+        rows: BodyRows,
+        nodes: Nodes,
+        id: OperationId,
+        op: Choose | Advance,
+        pending: mut<List<Section>>,
+    ): void {
         const gate = nodes.gate(id);
         if (is<Advance>(op) && !this.visits.program.types.kind(rows.slots.at(op.source).type).same(kindSlice)) {
             // The contents of a fixed array do not determine its extent.
@@ -270,25 +353,36 @@ class Dependencies {
         appendRow(pending, new Section(body.root, nodes.entry, null, 0, false));
         while (rowCount(pending) !== 0) {
             const current = popRow(pending);
-            if (current.block.count === 0) {continue;}
+            if (current.block.count === 0) {
+                continue;
+            }
             const id = rows.operation(current.block, 0);
             const gate = nodes.gate(id);
             this.graph.connect(current.from, gate);
             appendRow(pending, current.tail(gate));
-            if (!visits.includes(index, id)) {continue;}
+            if (!visits.includes(index, id)) {
+                continue;
+            }
             const op = rows.operations.at(id).operation;
-            if (is<Scope>(op)) {appendRow(pending, new Section(op.body, gate, null, 0, false));}
-            else if (is<Choose | Advance>(op)) {this.branch(rows, nodes, id, op, pending);}
-            else if (is<Loop>(op)) {
+            if (is<Scope>(op)) {
+                appendRow(pending, new Section(op.body, gate, null, 0, false));
+            } else if (is<Choose | Advance>(op)) {
+                this.branch(rows, nodes, id, op, pending);
+            } else if (is<Loop>(op)) {
                 const head = gate + 1;
                 this.graph.connect(gate, head);
                 appendRow(pending, new Section(op.step, head, op.mark, head, false));
                 appendRow(pending, new Section(op.body, head, op.mark, head, false));
             } else if (is<Leave>(op)) {
-                if (!reports.admitWork(chargePublication, rowCount(pending), visits.site(index))) {return false;}
+                if (!reports.admitWork(chargePublication, rowCount(pending), visits.site(index))) {
+                    return false;
+                }
                 this.leave(rows, nodes, op, gate, pending);
-            } else if (is<Call>(op)) {this.call(rows, nodes, id, op);}
-            else {this.value(rows, nodes, op, gate);}
+            } else if (is<Call>(op)) {
+                this.call(rows, nodes, id, op);
+            } else {
+                this.value(rows, nodes, op, gate);
+            }
         }
         return true;
     }
@@ -304,7 +398,9 @@ class Dependencies {
             const reason = reached.at(source);
             for (let edge = this.graph.first(source); edge !== 0; edge = this.graph.next(edge)) {
                 const target = this.graph.target(edge);
-                if (reached.at(target) !== 0) {continue;}
+                if (reached.at(target) !== 0) {
+                    continue;
+                }
                 const test = this.tests.lookup(target, 0);
                 reached.replace(target, test === null || reason !== 1 ? reason : test + 2);
                 pending.append(target);
@@ -314,21 +410,30 @@ class Dependencies {
     }
 
     check(reports: mut<Reports>): boolean {
-        if (rowCount(this.checks) === 0) {return true;}
+        if (rowCount(this.checks) === 0) {
+            return true;
+        }
         const reached = this.causes();
         const syntax = this.visits.bindings.syntax();
         for (let i: uint32 = 0; i < rowCount(this.checks); i += 1) {
             const barrier = rowAt(this.checks, i);
             const reason = reached.at(barrier.gate);
-            if (reason === 0) {continue;}
+            if (reason === 0) {
+                continue;
+            }
             const site = syntax.span(barrier.origin.node);
-            const related = reason === 1 ? this.visits.site(barrier.visit) : syntax.span(rowAt(this.origins, reason - 2).node);
+            const related =
+                reason === 1 ? this.visits.site(barrier.visit) : syntax.span(rowAt(this.origins, reason - 2).node);
             let trail = createList<Span>();
             for (let at = barrier.visit; ; at = this.visits.at(at).parent) {
                 // A native callback with no varying branch has its first call as the cause.
                 const call = this.visits.site(at);
-                if (compareSpans(related, call) !== 0) {appendRow(trail, call);}
-                if (at === 0) {break;}
+                if (compareSpans(related, call) !== 0) {
+                    appendRow(trail, call);
+                }
+                if (at === 0) {
+                    break;
+                }
             }
             reports.report(Finding.traced(issueKERNEL04, site, related, move(trail)));
             return false;
@@ -344,12 +449,16 @@ export function uniform(visits: Visits, reports: mut<Reports>): boolean {
         const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(i)).body.rows;
         appendRow(nodes, new Nodes(i, count, rows.slots.count()));
         const size: uint32 = 2 + rows.slots.count() + 2 * rows.operations.count();
-        if (!reports.admitWork(chargePublication, size, visits.site(i))) {return false;}
+        if (!reports.admitWork(chargePublication, size, visits.site(i))) {
+            return false;
+        }
         count += size;
     }
     let edges = new Dependencies(visits, move(nodes), count);
     for (let i: uint32 = 0; i < visits.count(); i += 1) {
-        if (!edges.visit(visits, i, reports)) {return false;}
+        if (!edges.visit(visits, i, reports)) {
+            return false;
+        }
     }
     return edges.check(reports);
 }

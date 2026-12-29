@@ -18,7 +18,9 @@ export class Entry<F> {
     }
 
     claim(): boolean {
-        if (this.fired.load()) {return false;}
+        if (this.fired.load()) {
+            return false;
+        }
         this.fired.store(true);
         return true;
     }
@@ -42,7 +44,9 @@ export class List<F> {
     }
 
     allocate(this: mut<List<F>>): uint64 {
-        if (this.next === 0) {throw new Error("Listener limit reached");}
+        if (this.next === 0) {
+            throw new Error("Listener limit reached");
+        }
         const id = this.next;
         this.next += 1;
         return id;
@@ -55,9 +59,14 @@ export class List<F> {
 
     private publish(this: mut<List<F>>, item: owned<Rc<Entry<F>>>, first: boolean, maximum: uint32): boolean {
         this.saved = null;
-        if (first) {this.entries.insert(0, move(item));}
-        else {this.entries.push(move(item));}
-        if (maximum === 0 || this.warned || this.entries.len() <= maximum) {return false;}
+        if (first) {
+            this.entries.insert(0, move(item));
+        } else {
+            this.entries.push(move(item));
+        }
+        if (maximum === 0 || this.warned || this.entries.len() <= maximum) {
+            return false;
+        }
         this.warned = true;
         return true;
     }
@@ -82,12 +91,16 @@ export class List<F> {
     copyEntries(): Rc<Entry<F>>[] {
         let result: Rc<Entry<F>>[] = [];
         result.reserve(this.entries.len());
-        for (const entry of this.entries) {result.push(entry.clone());}
+        for (const entry of this.entries) {
+            result.push(entry.clone());
+        }
         return move(result);
     }
 
     snapshot(this: mut<List<F>>): Rc<Rc<Entry<F>>[]> {
-        if (this.saved !== null) {return this.saved.clone();}
+        if (this.saved !== null) {
+            return this.saved.clone();
+        }
         const values = new Rc<Rc<Entry<F>>[]>(this.copyEntries());
         this.saved = values.clone();
         return move(values);
@@ -97,7 +110,9 @@ export class List<F> {
         for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].value.id.load() === id) {
                 this.saved = null;
-                if (this.entries.len() === 1) {this.warned = false;}
+                if (this.entries.len() === 1) {
+                    this.warned = false;
+                }
                 this.entries[i].value.id.store(0);
                 return this.entries.remove(i);
             }
@@ -109,7 +124,9 @@ export class List<F> {
         this.warned = false;
         this.saved = null;
         const detached = replace(this.entries, []);
-        for (const entry of detached) {entry.value.id.store(0);}
+        for (const entry of detached) {
+            entry.value.id.store(0);
+        }
         return move(detached);
     }
 }

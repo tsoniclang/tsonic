@@ -8,16 +8,43 @@ import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/co
 import { Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
 import { Arithmetic, Test } from "../../src/core/operations/compute.js";
 import type { Constant, ConstantId } from "../../src/core/storage/constant.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Produce, Protect, ReturnExit, Scope, Start,
-    ThrowExit, Yield } from "../../src/core/operations/control.js";
+import {
+    Advance,
+    Await,
+    BreakExit,
+    Choose,
+    ContinueExit,
+    Finalizer,
+    Handler,
+    Leave,
+    Loop,
+    Produce,
+    Protect,
+    ReturnExit,
+    Scope,
+    Start,
+    ThrowExit,
+    Yield,
+} from "../../src/core/operations/control.js";
 import { ClosureKey, ExternalKey, InstanceKey } from "../../src/core/storage/key.js";
 import type { LoopMark, ScopeMark } from "../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operations/operation.js";
 import { Origin, roleReceiver } from "../../src/core/storage/origin.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../src/core/operations/parts.js";
 import { Split } from "../../src/core/operations/split.js";
-import { ArmStep, ElementStep, FieldStep, MemberField, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken,
-    TargetStep } from "../../src/core/storage/place.js";
+import {
+    ArmStep,
+    ElementStep,
+    FieldStep,
+    MemberField,
+    type Operand,
+    Place,
+    type PlaceId,
+    SharedStep,
+    type Step,
+    type Taken,
+    TargetStep,
+} from "../../src/core/storage/place.js";
 import { Run } from "../../src/core/storage/run.js";
 import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
@@ -77,7 +104,9 @@ export class Draft {
     }
 }
 
-export function createDraft(): Draft { return new Draft(); }
+export function createDraft(): Draft {
+    return new Draft();
+}
 
 export function input(draft: mut<Draft>, type: uint32, content: string): void {
     const name = draft.name();
@@ -110,14 +139,22 @@ export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: st
 // The slot of a handler has a name, and the one of a finalizer has none.
 export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boolean): void {
     let name: SlotName | null = null;
-    if (named) {name = draft.name();}
+    if (named) {
+        name = draft.name();
+    }
     draft.builder.rows.slots.add(new Slot(localSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
 }
 
-export function scope(draft: mut<Draft>): uint32 { return draft.builder.scope().position; }
-export function loop(draft: mut<Draft>): uint32 { return draft.builder.loop().position; }
+export function scope(draft: mut<Draft>): uint32 {
+    return draft.builder.scope().position;
+}
+export function loop(draft: mut<Draft>): uint32 {
+    return draft.builder.loop().position;
+}
 
-function place(draft: mut<Draft>, slot: uint32): Operand { return draft.builder.place(slotAt(slot)); }
+function place(draft: mut<Draft>, slot: uint32): Operand {
+    return draft.builder.place(slotAt(slot));
+}
 
 // The slot of the place, and then its fields.
 export function start(draft: mut<Draft>, slot: uint32): void {
@@ -153,7 +190,9 @@ export function stepArm(draft: mut<Draft>, type: uint32): void {
 
 // A field that several members have. The members come first, with one more than the position, or zero.
 export function member(draft: mut<Draft>, type: uint32, position: uint32): void {
-    draft.members.append(draft.builder.rows.members.add(new MemberField(typeAt(type), position === 0 ? null : position - 1)));
+    draft.members.append(
+        draft.builder.rows.members.add(new MemberField(typeAt(type), position === 0 ? null : position - 1)),
+    );
 }
 
 export function stepShared(draft: mut<Draft>, name: string, type: uint32): void {
@@ -189,7 +228,9 @@ export function pin(draft: mut<Draft>, result: uint32): void {
     const from = current(draft);
     draft.add(new Pin(slotAt(result), from));
 }
-export function unpin(draft: mut<Draft>, slot: uint32): void { draft.add(new Unpin(slotAt(slot))); }
+export function unpin(draft: mut<Draft>, slot: uint32): void {
+    draft.add(new Unpin(slotAt(slot)));
+}
 
 // The receiver of a method, for reading or for change.
 export function receives(draft: mut<Draft>, result: uint32, content: string): void {
@@ -213,7 +254,9 @@ export function begin(draft: mut<Draft>, object: uint32): void {
     draft.add(new Begin(slotAt(object), type));
 }
 
-export function complete(draft: mut<Draft>, object: uint32): void { draft.add(new Complete(slotAt(object))); }
+export function complete(draft: mut<Draft>, object: uint32): void {
+    draft.add(new Complete(slotAt(object)));
+}
 
 export function arithmetic(draft: mut<Draft>, result: uint32, left: uint32, right: uint32, divide: boolean): void {
     const first = place(draft, left);
@@ -240,7 +283,9 @@ export function buildArray(draft: mut<Draft>, result: uint32): void {
     draft.add(new ArrayBuild(slotAt(result), type, inputs));
 }
 
-export function part(draft: mut<Draft>, slot: uint32): void { draft.parts.append(slotAt(slot)); }
+export function part(draft: mut<Draft>, slot: uint32): void {
+    draft.parts.append(slotAt(slot));
+}
 export function unpack(draft: mut<Draft>, value: uint32): void {
     const parts = draft.builder.rows.pool.run(draft.parts);
     draft.parts.clear();
@@ -253,7 +298,13 @@ export function named(draft: mut<Draft>, position: uint32, slot: uint32): void {
 export function otherElements(skipped: uint32 | null, tail: uint32 | null): OtherElements {
     return new OtherElements(skipped === null ? null : slotAt(skipped), tail === null ? null : slotAt(tail));
 }
-export function unpackList(draft: mut<Draft>, value: uint32, count: uint32 | null, width: uint32, others: OtherElements): void {
+export function unpackList(
+    draft: mut<Draft>,
+    value: uint32,
+    count: uint32 | null,
+    width: uint32,
+    others: OtherElements,
+): void {
     const parts = draft.builder.rows.pool.run(draft.named);
     draft.named.clear();
     draft.add(new UnpackList(slotAt(value), count === null ? null : slotAt(count), width, parts, others));
@@ -280,8 +331,12 @@ export function callExternal(draft: mut<Draft>, result: uint32 | null, external:
     call(draft, result === null ? null : slotAt(result), new Id<ExternalKey>(external));
 }
 
-export function starts(draft: mut<Draft>): void { draft.add(new Start()); }
-export function yields(draft: mut<Draft>, value: uint32): void { draft.add(new Yield(slotAt(value))); }
+export function starts(draft: mut<Draft>): void {
+    draft.add(new Start());
+}
+export function yields(draft: mut<Draft>, value: uint32): void {
+    draft.add(new Yield(slotAt(value)));
+}
 export function awaits(draft: mut<Draft>, result: uint32 | null, task: uint32): void {
     draft.add(new Await(result === null ? null : slotAt(result), slotAt(task)));
 }
@@ -309,10 +364,16 @@ export function buildClosure(draft: mut<Draft>, result: uint32, closure: uint32)
     draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures, false));
 }
 
-function blockAt(draft: Draft, position: uint32): Block { return draft.blocks.at(new Id<Block>(position)); }
+function blockAt(draft: Draft, position: uint32): Block {
+    return draft.blocks.at(new Id<Block>(position));
+}
 
-export function operations(draft: Draft): uint32 { return draft.builder.rows.operations.count(); }
-export function append(draft: mut<Draft>, operation: uint32): void { draft.current.append(new Id<OperationRow>(operation)); }
+export function operations(draft: Draft): uint32 {
+    return draft.builder.rows.operations.count();
+}
+export function append(draft: mut<Draft>, operation: uint32): void {
+    draft.current.append(new Id<OperationRow>(operation));
+}
 
 export function block(draft: mut<Draft>): uint32 {
     const row = draft.builder.rows.block(draft.current);
@@ -366,9 +427,15 @@ export function leaveReturn(draft: mut<Draft>, value: uint32 | null): void {
     const exit = new ReturnExit(value === null ? null : slotAt(value));
     draft.add(new Leave(exit));
 }
-export function leaveBreak(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new BreakExit(new Id<LoopMark>(mark)))); }
-export function leaveContinue(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
-export function leaveThrow(draft: mut<Draft>, error: uint32): void { draft.add(new Leave(new ThrowExit(slotAt(error)))); }
+export function leaveBreak(draft: mut<Draft>, mark: uint32): void {
+    draft.add(new Leave(new BreakExit(new Id<LoopMark>(mark))));
+}
+export function leaveContinue(draft: mut<Draft>, mark: uint32): void {
+    draft.add(new Leave(new ContinueExit(new Id<LoopMark>(mark))));
+}
+export function leaveThrow(draft: mut<Draft>, error: uint32): void {
+    draft.add(new Leave(new ThrowExit(slotAt(error))));
+}
 
 export function finish(draft: owned<Draft>, root: uint32): Body {
     const row = blockAt(draft, root);

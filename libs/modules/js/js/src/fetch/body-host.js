@@ -3,5 +3,5 @@ export {
     nativeRequestGuard,
     nativeResponseGuard,
     nativeFetchGuardCancel,
-    nativeFetchGuardFinish
+    nativeFetchGuardFinish,
 } from "./host.js";

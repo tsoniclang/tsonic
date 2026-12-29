@@ -18,17 +18,29 @@ export function partsOf(rows: TypedRows, whole: ExpressionId): IdList<TypedExpre
     while (waiting.count() !== 0) {
         const id = waiting.pop();
         const form = rows.expressions.at(id).meaning;
-        if (!is<Joining>(form)) {parts.append(id);}
-        else {for (let left = form.count; left > 0; left -= 1) {waiting.append(rows.argument(form.first, left - 1));}}
+        if (!is<Joining>(form)) {
+            parts.append(id);
+        } else {
+            for (let left = form.count; left > 0; left -= 1) {
+                waiting.append(rows.argument(form.first, left - 1));
+            }
+        }
     }
     return move(parts);
 }
 
-export function join(frame: mut<Frame>, rows: TypedRows, whole: ExpressionId, values: mut<List<Taken | null>>): SlotId | null {
+export function join(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    whole: ExpressionId,
+    values: mut<List<Taken | null>>,
+): SlotId | null {
     const row = rows.expressions.at(whole);
     const count = partsOf(rows, whole).count();
     const parts = argumentsOf(frame, count, values);
-    if (parts === null) {return null;}
+    if (parts === null) {
+        return null;
+    }
     const result = frame.temporary(row.type);
     frame.emit(new Origin(row.node, roleWritten), new Join(result, parts));
     return result;

@@ -14,11 +14,15 @@ export function onCheckExpectation(server, sink) {
 }
 
 export function onUpgrade(server, sink) {
-    return subscribe(server, "upgrade", sink, (call, request, socket, head) => call(request, socket, new Uint8Array(head)));
+    return subscribe(server, "upgrade", sink, (call, request, socket, head) =>
+        call(request, socket, new Uint8Array(head)),
+    );
 }
 
 export function onConnect(server, sink) {
-    return subscribe(server, "connect", sink, (call, request, socket, head) => call(request, socket, new Uint8Array(head)));
+    return subscribe(server, "connect", sink, (call, request, socket, head) =>
+        call(request, socket, new Uint8Array(head)),
+    );
 }
 
 export function onClientError(server, sink) {
@@ -86,7 +90,9 @@ export function onRequestInformation(request, sink) {
 }
 
 export function onRequestUpgrade(request, sink) {
-    return subscribe(request, "upgrade", sink, (call, response, socket, head) => call(response, socket, new Uint8Array(head)));
+    return subscribe(request, "upgrade", sink, (call, response, socket, head) =>
+        call(response, socket, new Uint8Array(head)),
+    );
 }
 
 export function onRequestTimeout(request, sink) {
@@ -97,7 +103,9 @@ export function onRequestAbort(request, sink) {
     // An abort may already be queued when close arrives.
     const detach = subscribe(request, "abort", sink, undefined, "abort");
     function closed() {
-        if (!request.aborted) {detach();}
+        if (!request.aborted) {
+            detach();
+        }
     }
     request.once("close", closed);
     return () => {

@@ -10,7 +10,9 @@ import type { Layout } from "./layout.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function callableType(program: Program, code: Verified, value: Taken): TypeId | null {
-    if (is<Id<Slot>>(value)) {return code.body.slot(value).type;}
+    if (is<Id<Slot>>(value)) {
+        return code.body.slot(value).type;
+    }
     const fn = program.value(value);
     return is<CallableConstant>(fn) ? fn.type : null;
 }
@@ -22,8 +24,12 @@ export function plainTable(program: Program, layout: Layout, code: Verified, cal
         const type = callableType(program, code, target.callee);
         return type !== null && layout.plainArrow(program, type);
     }
-    if (!is<SlotTarget>(target)) {return false;}
+    if (!is<SlotTarget>(target)) {
+        return false;
+    }
     const receiver = code.body.taken(code.body.at(call.inputs, 0));
-    if (!is<Id<Slot>>(receiver)) {return false;}
+    if (!is<Id<Slot>>(receiver)) {
+        return false;
+    }
     return layout.plainMethod(program, program.requirementAt(code.body.slot(receiver).type, target.position));
 }

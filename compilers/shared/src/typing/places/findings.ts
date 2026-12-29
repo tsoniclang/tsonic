@@ -24,15 +24,23 @@ const spreads = "The input takes the values one by one. Write ... before an arra
 
 // A type in a finding.
 export function term(context: Context, type: TypeId): Term {
-    return new Term(typeName(context.headers.types().kind(type)), declaredText(context.bindings, context.headers, type));
+    return new Term(
+        typeName(context.headers.types().kind(type)),
+        declaredText(context.bindings, context.headers, type),
+    );
 }
 
 export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
     return rows.expression(node, context.headers.types().existingPrimitive(kindNever), new Faulty());
 }
 
-export function invalidOperand(context: Context, operand: TypedExpression, expected: Expected, related: NodeId | null,
-    reports: mut<Reports>): null {
+export function invalidOperand(
+    context: Context,
+    operand: TypedExpression,
+    expected: Expected,
+    related: NodeId | null,
+    reports: mut<Reports>,
+): null {
     const finding = operandMismatch(context, operand.node, operand.type, expected, related);
     reports.report(move(finding));
     return null;
@@ -43,12 +51,19 @@ function maybeAbsent(types: Types, type: TypeId): boolean {
     return types.kind(type).same(kindUnion) && includes(types, type, types.existingPrimitive(kindAbsence));
 }
 
-export function operandMismatch(context: Context, site: NodeId, type: TypeId, expected: Expected, related: NodeId | null): Finding {
+export function operandMismatch(
+    context: Context,
+    site: NodeId,
+    type: TypeId,
+    expected: Expected,
+    related: NodeId | null,
+): Finding {
     const syntax = context.bindings.syntax();
     const types = context.headers.types();
     const origin = related === null ? null : syntax.span(related);
     const actual = term(context, type);
-    return maybeAbsent(types, type) ? Finding.advised(new Advice(issueBODY03.diagnostic, expected, actual, absent), syntax.span(site), origin)
+    return maybeAbsent(types, type)
+        ? Finding.advised(new Advice(issueBODY03.diagnostic, expected, actual, absent), syntax.span(site), origin)
         : Finding.difference(issueBODY03, syntax.span(site), origin, expected, actual);
 }
 
@@ -61,7 +76,13 @@ export class Destination implements ImplicitlyCopyable {
     // Whether it is an element of the array for the remaining arguments.
     private readonly gathered: boolean;
 
-    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>, gathered: boolean, storage: PassingMode) {
+    private constructor(
+        type: TypeId,
+        related: NodeId | null,
+        code: Code<Difference>,
+        gathered: boolean,
+        storage: PassingMode,
+    ) {
         this.storage = storage;
         this.gathered = gathered;
         this.type = type;
@@ -91,22 +112,32 @@ export class Destination implements ImplicitlyCopyable {
     }
 
     // One of the arguments that this input takes as an array.
-    element(types: Types): Destination { return new Destination(types.argument(this.type, 0), this.related, this.code, true, ownedPassing); }
+    element(types: Types): Destination {
+        return new Destination(types.argument(this.type, 0), this.related, this.code, true, ownedPassing);
+    }
 
     rejectLiteral(context: Context, node: NodeId, floating: boolean, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         const other = this.related;
         const origin = other === null ? null : syntax.span(other);
         const expected = term(context, this.type);
-        reports.report(Finding.difference(this.code, syntax.span(node), origin, expected, floating ? "Float" : "Integer"));
+        reports.report(
+            Finding.difference(this.code, syntax.span(node), origin, expected, floating ? "Float" : "Integer"),
+        );
     }
 
     fits(context: mut<Context>, rows: TypedRows, node: NodeId, value: TypedExpression, reports: mut<Reports>): boolean {
         const site = context.bindings.syntax().span(node);
-        if (accepts(context.headers.types(), this.type, value.type, reports, site)) {return true;}
-        if (reports.stopped()) {return false;}
+        if (accepts(context.headers.types(), this.type, value.type, reports, site)) {
+            return true;
+        }
+        if (reports.stopped()) {
+            return false;
+        }
         let places = returnPlaces(context, rows, value, this.type, reports);
-        if (reports.stopped()) {return false;}
+        if (reports.stopped()) {
+            return false;
+        }
         if (rowCount(places) === 0) {
             this.reject(context, node, value.type, reports);
             return false;
@@ -114,7 +145,9 @@ export class Destination implements ImplicitlyCopyable {
         const related = this.related;
         const first = related === null ? rowAt(places, 0) : context.bindings.syntax().span(related);
         let rest = createList<Span>();
-        for (let position: uint32 = related === null ? 1 : 0; position < rowCount(places); position += 1) {appendRow(rest, rowAt(places, position));}
+        for (let position: uint32 = related === null ? 1 : 0; position < rowCount(places); position += 1) {
+            appendRow(rest, rowAt(places, position));
+        }
         const detail = new Difference(this.code.diagnostic, term(context, this.type), term(context, value.type));
         reports.report(Finding.compared(detail, site, first, move(rest)));
         return false;
@@ -128,9 +161,13 @@ export class Destination implements ImplicitlyCopyable {
         const wanted = term(context, this.type);
         const given = term(context, type);
         const test = maybeAbsent(types, type) && !includes(types, this.type, types.existingPrimitive(kindAbsence));
-        const whole = this.gathered && hasElements(types.kind(type)) && includes(types, this.type, types.argument(type, 0));
+        const whole =
+            this.gathered && hasElements(types.kind(type)) && includes(types, this.type, types.argument(type, 0));
         const advice = test ? absent : whole ? spreads : null;
-        reports.report(advice !== null ? Finding.advised(new Advice(this.code.diagnostic, wanted, given, advice), syntax.span(node), origin)
-            : Finding.difference(this.code, syntax.span(node), origin, wanted, given));
+        reports.report(
+            advice !== null
+                ? Finding.advised(new Advice(this.code.diagnostic, wanted, given, advice), syntax.span(node), origin)
+                : Finding.difference(this.code, syntax.span(node), origin, wanted, given),
+        );
     }
 }

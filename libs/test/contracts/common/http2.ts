@@ -1,35 +1,62 @@
 import { byteCount, toBytes } from "common:text";
 import {
-    nativeSubmit, nativeFeed, nativeNext, nativeOutput, nativeSettings, nativeHeaders,
-    nativeConsume, nativeData, nativeGoaway, nativePing, nativeReset, eventBytes, eventFields,
-    eventStream, eventCode, eventKind, NativeSession, NativeEvent
+    nativeSubmit,
+    nativeFeed,
+    nativeNext,
+    nativeOutput,
+    nativeSettings,
+    nativeHeaders,
+    nativeConsume,
+    nativeData,
+    nativeGoaway,
+    nativePing,
+    nativeReset,
+    eventBytes,
+    eventFields,
+    eventStream,
+    eventCode,
+    eventKind,
+    NativeSession,
+    NativeEvent,
 } from "./http2/engine";
 import { Compression } from "./http2/hpack";
 
 function check(value: boolean, what: string): void {
-    if (!value) {throw new Error(what);}
+    if (!value) {
+        throw new Error(what);
+    }
 }
 
 function next(session: NativeSession, kind: uint32, id: uint32): NativeEvent {
     const event = nativeNext(session);
-    if (event === null || eventKind(event) !== kind || eventStream(event) !== id) {throw new Error("event order");}
+    if (event === null || eventKind(event) !== kind || eventStream(event) !== id) {
+        throw new Error("event order");
+    }
     return move(event);
 }
 
 function send(a: NativeSession, b: NativeSession): void {
     const bytes = nativeOutput(a);
-    for (let i: uint32 = 0; i < bytes.len(); i += 1) {nativeFeed(b, bytes.slice(i, i + 1));}
+    for (let i: uint32 = 0; i < bytes.len(); i += 1) {
+        nativeFeed(b, bytes.slice(i, i + 1));
+    }
 }
 
 function hpack(): void {
     let table = new Compression();
-    const first: uint8[] = [0x82, 0x86, 0x84, 0x41, 0x8c, 0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0, 0xab, 0x90, 0xf4, 0xff];
+    const first: uint8[] = [
+        0x82, 0x86, 0x84, 0x41, 0x8c, 0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0, 0xab, 0x90, 0xf4, 0xff,
+    ];
     const fields = table.decode(move(first), 1000);
     check(fields !== null && fields[7] === "www.example.com", "RFC 7541 C.4.1");
     const reused = table.decode([0xbe], 80);
     check(reused !== null && reused[1] === "www.example.com", "indexed");
     let rejected = false;
-    try { table.decode([1, 0x81, 0xff], 200); } catch { rejected = true; }
+    try {
+        table.decode([1, 0x81, 0xff], 200);
+    } catch {
+        rejected = true;
+    }
     check(rejected, "Huffman padding");
 }
 
@@ -53,7 +80,9 @@ function session(): void {
     const pong = next(client, 5, 0);
     check(eventBytes(pong).len() === 8 && eventBytes(pong).len() === 0, "ping");
     let value = "a";
-    while (value.byteCount() < 16384) {value += value;}
+    while (value.byteCount() < 16384) {
+        value += value;
+    }
     const request: string[] = [":method", "POST", ":scheme", "http", ":path", "/", "x", value];
     const first = nativeHeaders(client, -1, request, false, true);
     const second = nativeHeaders(client, -1, request, true, false);

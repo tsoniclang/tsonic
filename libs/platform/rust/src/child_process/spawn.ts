@@ -9,13 +9,20 @@ import { Request } from "./plan";
 import { aboveChannel } from "../descriptor/duplicate";
 
 export type Started = {
-    pid: int32, input: File | null, output: File | null, error: File | null
+    pid: int32;
+    input: File | null;
+    output: File | null;
+    error: File | null;
 };
 
 function install(command: mut<Command>, target: int32, value: owned<Stdio>): void {
-    if (target === 0) {command.stdin(move(value));}
-    else if (target === 1) {command.stdout(move(value));}
-    else {command.stderr(move(value));}
+    if (target === 0) {
+        command.stdin(move(value));
+    } else if (target === 1) {
+        command.stdout(move(value));
+    } else {
+        command.stderr(move(value));
+    }
 }
 
 function stream(command: mut<Command>, mode: string, target: int32): File | null {
@@ -23,38 +30,54 @@ function stream(command: mut<Command>, mode: string, target: int32): File | null
         install(command, target, mode === "inherit" ? Stdio.inherit() : Stdio.null());
         return null;
     }
-    if (mode !== "pipe") {throw new Error("EINVAL: Invalid child stream mode");}
+    if (mode !== "pipe") {
+        throw new Error("EINVAL: Invalid child stream mode");
+    }
     const input = target === 0;
     const { first, second } = pipe();
     const reader = File.from(OwnedFd.from(move(first)));
     const writer = File.from(OwnedFd.from(move(second)));
-    if (input) {return connect(command, target, move(reader), move(writer));}
+    if (input) {
+        return connect(command, target, move(reader), move(writer));
+    }
     return connect(command, target, move(writer), move(reader));
 }
 
 function connect(command: mut<Command>, target: int32, child: owned<File>, parent: owned<File>): File {
     const fd = parent.as_raw_fd();
     const flags = unsafe(() => fcntl(fd, F_GETFL));
-    if (flags < 0) {throw IoError.last_os_error();}
+    if (flags < 0) {
+        throw IoError.last_os_error();
+    }
     const nonblocking: int32 = flags | O_NONBLOCK;
-    if (unsafe(() => fcntl(fd, F_SETFL, nonblocking)) < 0) {throw IoError.last_os_error();}
+    if (unsafe(() => fcntl(fd, F_SETFL, nonblocking)) < 0) {
+        throw IoError.last_os_error();
+    }
     install(command, target, Stdio.from(move(child)));
     return move(parent);
 }
 
 function channelFile(channel: int32 | null): File | null {
-    if (channel === null) {return null;}
+    if (channel === null) {
+        return null;
+    }
     return aboveChannel(channel);
 }
 
-type Split = (entry: string) => { name: string, value: string };
+type Split = (entry: string) => { name: string; value: string };
 
 function configure(command: mut<Command>, plan: Request, channel: File | null, split: Split): void {
-    for (const arg of plan.args) {command.arg(arg);}
+    for (const arg of plan.args) {
+        command.arg(arg);
+    }
     const cwd = plan.cwd;
-    if (cwd !== null) {command.current_dir(cwd);}
+    if (cwd !== null) {
+        command.current_dir(cwd);
+    }
     const environment: borrow<string[] | null> = plan.environment;
-    if (environment === null) {throw new Error("EINVAL: Missing child environment");}
+    if (environment === null) {
+        throw new Error("EINVAL: Missing child environment");
+    }
     command.env_clear();
     for (const entry of environment) {
         const { name, value } = split(entry);

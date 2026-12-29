@@ -41,12 +41,16 @@ export class WriteState {
     }
 
     size(): int64 {
-        if (this.finished) {return 0;}
+        if (this.finished) {
+            return 0;
+        }
         return capacityLeft(this.capacity, this.offered - this.accepted);
     }
 
     fail(this: mut<WriteState>, reason: string): void {
-        if (this.finished || this.error !== null) {return;}
+        if (this.finished || this.error !== null) {
+            return;
+        }
         this.error = reason;
         this.queue.clear();
         this.changed.wake();
@@ -69,8 +73,12 @@ export class NativeWritableStreamDefaultController implements Clone {
 export class WritableStreamDefaultController implements Clone {
     private readonly handle: NativeWritableStreamDefaultController;
 
-    constructor(handle: NativeWritableStreamDefaultController) { this.handle = handle.clone(); }
-    error(message: string): void { this.handle.fail(message); }
+    constructor(handle: NativeWritableStreamDefaultController) {
+        this.handle = handle.clone();
+    }
+    error(message: string): void {
+        this.handle.fail(message);
+    }
 
     signal(): AbortSignal {
         let guard = this.handle.state.value.lock();
@@ -83,7 +91,11 @@ export class NativeWritableStream implements Clone {
     readonly driver: Rc<Driver>;
     readonly output: NativeReadableStreamDefaultController | null;
 
-    constructor(controller: NativeWritableStreamDefaultController, work: owned<Task<void>>, output: NativeReadableStreamDefaultController | null) {
+    constructor(
+        controller: NativeWritableStreamDefaultController,
+        work: owned<Task<void>>,
+        output: NativeReadableStreamDefaultController | null,
+    ) {
         this.controller = controller.clone();
         this.driver = new Rc<Driver>(new Driver(move(work)));
         this.output = output.clone();
@@ -102,7 +114,9 @@ export class NativeWritableStreamDefaultWriter implements Clone {
     constructor(target: NativeWritableStream) {
         this.target = target.clone();
         let guard = target.controller.state.value.lock();
-        if (guard.value.lock !== 0) {throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");}
+        if (guard.value.lock !== 0) {
+            throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");
+        }
         this.id = guard.value.next;
         guard.value.lock = guard.value.next;
         guard.value.next += 1;
@@ -111,10 +125,16 @@ export class NativeWritableStreamDefaultWriter implements Clone {
 
 function requestWrite(handle: NativeWritableStreamDefaultWriter, chunk: owned<uint8[]>): uint64 {
     let guard = handle.target.controller.state.value.lock();
-    if (guard.value.lock !== handle.id) {throw new Error("ERR_INVALID_STATE: writer released");}
+    if (guard.value.lock !== handle.id) {
+        throw new Error("ERR_INVALID_STATE: writer released");
+    }
     const error = guard.value.error;
-    if (error !== null) {throw new Error(error);}
-    if (guard.value.closing) {throw new Error("ERR_INVALID_STATE: writer closed");}
+    if (error !== null) {
+        throw new Error(error);
+    }
+    if (guard.value.closing) {
+        throw new Error("ERR_INVALID_STATE: writer closed");
+    }
     guard.value.queue.push(move(chunk));
     guard.value.offered += 1;
     guard.value.changed.wake();
@@ -127,27 +147,46 @@ async function write(handle: owned<NativeWritableStreamDefaultWriter>, chunk: ow
         let wait: Task<void>;
         {
             let guard = handle.target.controller.state.value.lock();
-            if (guard.value.accepted >= ticket) {return;}
+            if (guard.value.accepted >= ticket) {
+                return;
+            }
             const error = guard.value.error;
-            if (error !== null && (!guard.value.writing || guard.value.accepted + 1 !== ticket)) {throw new Error(error);}
+            if (error !== null && (!guard.value.writing || guard.value.accepted + 1 !== ticket)) {
+                throw new Error(error);
+            }
             wait = guard.value.changed.next();
         }
         await move(wait);
     }
 }
 
-export async function status(handle: owned<NativeWritableStreamDefaultWriter>, ready: boolean, monitor: owned<Monitor | null>): Task<void> {
+export async function status(
+    handle: owned<NativeWritableStreamDefaultWriter>,
+    ready: boolean,
+    monitor: owned<Monitor | null>,
+): Task<void> {
     while (true) {
-        if (monitor !== null) {monitor.check();}
+        if (monitor !== null) {
+            monitor.check();
+        }
         let wait: Task<void>;
         {
             let guard = handle.target.controller.state.value.lock();
-            if (guard.value.lock !== handle.id) {throw new Error("ERR_INVALID_STATE: writer released");}
+            if (guard.value.lock !== handle.id) {
+                throw new Error("ERR_INVALID_STATE: writer released");
+            }
             const error = guard.value.error;
-            if (error !== null) {throw new Error(error);}
-            if (guard.value.finished || (ready && (guard.value.closing || guard.value.size() > 0))) {return;}
-            if (monitor === null) {wait = guard.value.changed.next();}
-            else {wait = guard.value.changed.either(monitor.changed());}
+            if (error !== null) {
+                throw new Error(error);
+            }
+            if (guard.value.finished || (ready && (guard.value.closing || guard.value.size() > 0))) {
+                return;
+            }
+            if (monitor === null) {
+                wait = guard.value.changed.next();
+            } else {
+                wait = guard.value.changed.either(monitor.changed());
+            }
         }
         await move(wait);
     }
@@ -157,21 +196,31 @@ function requestEnd(target: NativeWritableStream, id: uint64, reason: string | n
     let controller: AbortController;
     {
         let guard = target.controller.state.value.lock();
-        if (guard.value.lock !== id) {throw new Error("ERR_STREAM_LOCKED: writer is not active");}
+        if (guard.value.lock !== id) {
+            throw new Error("ERR_STREAM_LOCKED: writer is not active");
+        }
         if (reason === null) {
             const error = guard.value.error;
-            if (error !== null) {throw new Error(error);}
-            if (guard.value.closing) {throw new Error("ERR_INVALID_STATE: writer closed");}
+            if (error !== null) {
+                throw new Error(error);
+            }
+            if (guard.value.closing) {
+                throw new Error("ERR_INVALID_STATE: writer closed");
+            }
             guard.value.closing = true;
             guard.value.changed.wake();
             return;
         }
-        if (guard.value.finished || guard.value.error !== null) {return;}
+        if (guard.value.finished || guard.value.error !== null) {
+            return;
+        }
         guard.value.abortReason = reason;
         guard.value.fail(reason);
         controller = guard.value.abort.clone();
     }
-    if (target.output !== null) {new ReadableStreamDefaultController(target.output).error(reason);}
+    if (target.output !== null) {
+        new ReadableStreamDefaultController(target.output).error(reason);
+    }
     controller.abort(reason);
 }
 
@@ -183,7 +232,9 @@ export async function endWrite(target: owned<NativeWritableStream>, id: uint64, 
             let guard = target.controller.state.value.lock();
             if (guard.value.finished) {
                 const error = reason === null ? guard.value.error : guard.value.abortError;
-                if (error !== null) {throw new Error(error);}
+                if (error !== null) {
+                    throw new Error(error);
+                }
                 return;
             }
             wait = guard.value.changed.next();
@@ -195,24 +246,42 @@ export async function endWrite(target: owned<NativeWritableStream>, id: uint64, 
 export class WritableStreamDefaultWriter implements Clone {
     private readonly handle: NativeWritableStreamDefaultWriter;
 
-    constructor(handle: NativeWritableStreamDefaultWriter) { this.handle = handle.clone(); }
-    write(chunk: owned<uint8[]>): Task<void> { return write(this.handle.clone(), move(chunk)); }
-    close(): Task<void> { return endWrite(this.handle.target.clone(), this.handle.id, null); }
-    abort(reason: string): Task<void> { return endWrite(this.handle.target.clone(), this.handle.id, reason); }
-    closed(): Task<void> { return status(this.handle.clone(), false, null); }
-    ready(): Task<void> { return status(this.handle.clone(), true, null); }
+    constructor(handle: NativeWritableStreamDefaultWriter) {
+        this.handle = handle.clone();
+    }
+    write(chunk: owned<uint8[]>): Task<void> {
+        return write(this.handle.clone(), move(chunk));
+    }
+    close(): Task<void> {
+        return endWrite(this.handle.target.clone(), this.handle.id, null);
+    }
+    abort(reason: string): Task<void> {
+        return endWrite(this.handle.target.clone(), this.handle.id, reason);
+    }
+    closed(): Task<void> {
+        return status(this.handle.clone(), false, null);
+    }
+    ready(): Task<void> {
+        return status(this.handle.clone(), true, null);
+    }
 
     releaseLock(): void {
         let guard = this.handle.target.controller.state.value.lock();
-        if (guard.value.lock !== this.handle.id) {return;}
+        if (guard.value.lock !== this.handle.id) {
+            return;
+        }
         guard.value.lock = 0;
         guard.value.changed.wake();
     }
 
     desiredSize(): int64 | null {
         let guard = this.handle.target.controller.state.value.lock();
-        if (guard.value.lock !== this.handle.id) {throw new Error("ERR_INVALID_STATE: writer released");}
-        if (guard.value.error !== null) {return null;}
+        if (guard.value.lock !== this.handle.id) {
+            throw new Error("ERR_INVALID_STATE: writer released");
+        }
+        if (guard.value.error !== null) {
+            return null;
+        }
         return guard.value.size();
     }
 }

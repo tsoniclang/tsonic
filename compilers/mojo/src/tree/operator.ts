@@ -1,6 +1,18 @@
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
-import { andStrength, bitAndStrength, bitOrStrength, bitXorStrength, notStrength, orStrength, powerStrength, productStrength, relationStrength,
-    shiftStrength, sumStrength, unaryStrength } from "./precedence.js";
+import {
+    andStrength,
+    bitAndStrength,
+    bitOrStrength,
+    bitXorStrength,
+    notStrength,
+    orStrength,
+    powerStrength,
+    productStrength,
+    relationStrength,
+    shiftStrength,
+    sumStrength,
+    unaryStrength,
+} from "./precedence.js";
 
 class BinaryOperator implements ImplicitlyCopyable {
     readonly text: string;
@@ -14,7 +26,9 @@ class BinaryOperator implements ImplicitlyCopyable {
         this.updates = updates;
     }
 
-    same(other: BinaryOperator): boolean { return this.text === other.text; }
+    same(other: BinaryOperator): boolean {
+        return this.text === other.text;
+    }
 }
 
 class UnaryOperator implements ImplicitlyCopyable {
@@ -26,7 +40,9 @@ class UnaryOperator implements ImplicitlyCopyable {
         this.strength = strength;
     }
 
-    same(other: UnaryOperator): boolean { return this.text === other.text; }
+    same(other: UnaryOperator): boolean {
+        return this.text === other.text;
+    }
 }
 
 export type { BinaryOperator, UnaryOperator };

@@ -42,7 +42,9 @@ export function copierOf(link: mut<Link>, layout: Layout, type: TypeId): Express
 
 // An independent value.
 export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: ExpressionId): ExpressionId {
-    if (same(layout, type)) {return value;}
+    if (same(layout, type)) {
+        return value;
+    }
     const shape = layout.shapes.at(type);
     if (!is<ArrayShape>(shape)) {
         const callee = copier(link, layout, type);
@@ -58,11 +60,20 @@ export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: Exp
 }
 
 // A new object with the same fields. A loan in a field stays the same loan.
-function copyClass(link: mut<Link>, program: Program, layout: Layout, type: TypeId, shape: ObjectShape, value: ExpressionId): ExpressionId {
+function copyClass(
+    link: mut<Link>,
+    program: Program,
+    layout: Layout,
+    type: TypeId,
+    shape: ObjectShape,
+    value: ExpressionId,
+): ExpressionId {
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
         const field = program.field(program.at(shape.fields, position));
-        if (field.content.mutable()) {throw new Error("A loan for change has no copy");}
+        if (field.content.mutable()) {
+            throw new Error("A loan for change has no copy");
+        }
         const old = member(link.tree, value, field.name);
         const next = field.content.owned() ? copied(link, layout, field.type, old) : old;
         fields.append(link.tree.fields.add(new FieldValue(field.name, next)));
@@ -108,13 +119,18 @@ function writeCopy(link: mut<Link>, program: Program, layout: Layout, type: Type
     const shape = layout.shapes.at(type);
     let statements = new IdList<Statement>();
     let result = value;
-    if (is<ObjectShape>(shape)) {result = copyClass(link, program, layout, type, shape, value);}
-    else if (is<ArrayShape>(shape)) {result = copied(link, layout, type, value);}
-    else if (is<UnionShape>(shape)) {
+    if (is<ObjectShape>(shape)) {
+        result = copyClass(link, program, layout, type, shape, value);
+    } else if (is<ArrayShape>(shape)) {
+        result = copied(link, layout, type, value);
+    } else if (is<UnionShape>(shape)) {
         for (let position: uint32 = 0; position < shape.count; position += 1) {
             const arm = program.types.alternative(type, position);
-            if (!program.copies(arm)) {statements.append(refuseArm(link, layout, type, arm, value));}
-            else if (!same(layout, arm)) {statements.append(copyArm(link, layout, type, arm, value));}
+            if (!program.copies(arm)) {
+                statements.append(refuseArm(link, layout, type, arm, value));
+            } else if (!same(layout, arm)) {
+                statements.append(copyArm(link, layout, type, arm, value));
+            }
         }
     }
     statements.append(link.tree.addStatement(new Return(result)));
@@ -129,25 +145,52 @@ function writeCopy(link: mut<Link>, program: Program, layout: Layout, type: Type
 // Writes everything that the module asked for: functions for a type or of a library, constructors of interface values and constants. One can ask for another.
 function writeNext(link: mut<Link>, program: Program, layout: Layout): boolean {
     const copy = link.nextCopy();
-    if (copy !== null) {writeCopy(link, program, layout, copy);}
+    if (copy !== null) {
+        writeCopy(link, program, layout, copy);
+    }
     const release = link.nextRelease();
-    if (release !== null) {writeRelease(link, new Closed(program, layout), release);}
+    if (release !== null) {
+        writeRelease(link, new Closed(program, layout), release);
+    }
     const step = link.nextStep();
-    if (step !== null) {writeStep(link, new Closed(program, layout), step);}
+    if (step !== null) {
+        writeStep(link, new Closed(program, layout), step);
+    }
     const external = link.nextExternal();
-    if (external !== null) {writeLibrary(link, new Closed(program, layout), external);}
+    if (external !== null) {
+        writeLibrary(link, new Closed(program, layout), external);
+    }
     const object = link.nextObject();
-    if (object !== null) {writeObject(link, new Closed(program, layout), object);}
+    if (object !== null) {
+        writeObject(link, new Closed(program, layout), object);
+    }
     const given = link.nextRecord(false);
-    if (given !== null) {writeRecord(link, new Closed(program, layout), given, false);}
+    if (given !== null) {
+        writeRecord(link, new Closed(program, layout), given, false);
+    }
     const received = link.nextRecord(true);
-    if (received !== null) {writeRecord(link, new Closed(program, layout), received, true);}
+    if (received !== null) {
+        writeRecord(link, new Closed(program, layout), received, true);
+    }
     const view = link.nextView();
-    if (view !== null) {writeView(link, program, layout, view);}
+    if (view !== null) {
+        writeView(link, program, layout, view);
+    }
     const constant = link.nextValue();
-    if (constant !== null) {writeConstant(link, program, layout, constant);}
-    return copy !== null || release !== null || step !== null || external !== null || object !== null || given !== null || received !== null || view !== null
-        || constant !== null;
+    if (constant !== null) {
+        writeConstant(link, program, layout, constant);
+    }
+    return (
+        copy !== null ||
+        release !== null ||
+        step !== null ||
+        external !== null ||
+        object !== null ||
+        given !== null ||
+        received !== null ||
+        view !== null ||
+        constant !== null
+    );
 }
 
 export function writeHelpers(link: mut<Link>, program: Program, layout: Layout): void {

@@ -2,7 +2,14 @@ import { IdList } from "../../src/base/identity/list.js";
 import { PairIndex } from "../../src/base/identity/pair-index.js";
 import { Edge, wayCompleted } from "../../src/core/bodies/edge.js";
 import { Limits } from "../../src/verify/places/limits.js";
-import { beforeOperation, completedRoute, noRoute, Points, resuming, yesRoute } from "../../src/verify/state/recording.js";
+import {
+    beforeOperation,
+    completedRoute,
+    noRoute,
+    Points,
+    resuming,
+    yesRoute,
+} from "../../src/verify/state/recording.js";
 import { Id } from "../../src/base/identity/id.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
@@ -24,11 +31,15 @@ export function depth(program: Program): uint32 {
                 let count: uint32 = 1;
                 while (link.needsParent) {
                     const parent = link.parent;
-                    if (parent === null || count > code.supportCount()) {throw new Error("Invalid required parent");}
+                    if (parent === null || count > code.supportCount()) {
+                        throw new Error("Invalid required parent");
+                    }
                     count += 1;
                     link = code.support(parent);
                 }
-                if (count > best) {best = count;}
+                if (count > best) {
+                    best = count;
+                }
             }
         }
     }
@@ -101,8 +112,12 @@ export function sharedReturn(): boolean {
         let seen = new PairIndex();
         const at = i % 2 === 0 ? root : late;
         limits.find(points, facts, grant, at).append(ids, seen);
-        if (at === late && ids.count() !== 0) {return false;}
-        if (at === root && (ids.count() !== 1 || ids.at(0).position !== 0)) {return false;}
+        if (at === late && ids.count() !== 0) {
+            return false;
+        }
+        if (at === root && (ids.count() !== 1 || ids.at(0).position !== 0)) {
+            return false;
+        }
     }
     return true;
 }

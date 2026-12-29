@@ -1,15 +1,85 @@
 import { Id } from "../../../src/base/identity/id.js";
-import { Allocate, Capacity, Edit, End, Free, Put, Read, Slide, Storage, Take, Transfer, Access, Enclose, Exclusive, Inspect,
-    Interior, Open, Atomic, CompareExchange, Exchange, FetchAdd, Init, Load, Store, Clear, Len, ListAction, Push, Remove, Resize,
-    Error as MakeError, ErrorAction, MachineTarget, wordTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
-import { OrderChoice, acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
+import {
+    Allocate,
+    Capacity,
+    Edit,
+    End,
+    Free,
+    Put,
+    Read,
+    Slide,
+    Storage,
+    Take,
+    Transfer,
+    Access,
+    Enclose,
+    Exclusive,
+    Inspect,
+    Interior,
+    Open,
+    Atomic,
+    CompareExchange,
+    Exchange,
+    FetchAdd,
+    Init,
+    Load,
+    Store,
+    Clear,
+    Len,
+    ListAction,
+    Push,
+    Remove,
+    Resize,
+    Error as MakeError,
+    ErrorAction,
+    MachineTarget,
+    wordTarget,
+    type MachineOp,
+    ReplaceValue,
+    Part,
+    PartToChange,
+    SliceAction,
+} from "../../../src/core/operations/machine.js";
+import {
+    OrderChoice,
+    acquire,
+    acquireRelease,
+    relaxed,
+    release,
+    sequential,
+} from "../../../src/types/builtins/orders.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
+import {
+    ArrayBuild,
+    ArrayFill,
+    Begin,
+    Capture,
+    ClosureBuild,
+    Complete,
+    InterfaceBuild,
+    Widen,
+} from "../../../src/core/operations/build.js";
 import { Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
-import { builtWordInit, builtCompareExchange, type BuiltIn, builtLoad, builtStore } from "../../../src/types/builtins/operations.js";
+import {
+    builtWordInit,
+    builtCompareExchange,
+    type BuiltIn,
+    builtLoad,
+    builtStore,
+} from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../../src/core/operations/control.js";
+import {
+    Await,
+    BreakExit,
+    Choose,
+    ContinueExit,
+    Leave,
+    Loop,
+    ReturnExit,
+    Start,
+    Yield,
+} from "../../../src/core/operations/control.js";
 import { Block } from "../../../src/core/storage/block.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { LoopMark } from "../../../src/core/storage/marks.js";
@@ -18,12 +88,40 @@ import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import type { Operand, Taken } from "../../../src/core/storage/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operations/transfer.js";
 import { appendRow, popRow } from "../../../src/platform/list.js";
-import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
-    opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../../src/syntax/tokens/operators.js";
+import {
+    type NumericOperator,
+    opAdd,
+    opBitAnd,
+    opBitOr,
+    opBitXor,
+    opComplement,
+    opDivide,
+    opMultiply,
+    opNegate,
+    opPositive,
+    opPower,
+    opRemainder,
+    opShiftLeft,
+    opShiftRight,
+    opShiftRightUnsigned,
+    opSubtract,
+} from "../../../src/syntax/tokens/operators.js";
 import { arithmeticFails, conversionFails } from "../../../src/types/builtins/faults.js";
-import { compareIdentity, type CompareSubject, compareText, compareTruth, convertingTo, NumericOperation,
-    type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
-    relationNotEqual } from "../../../src/types/domains/operators.js";
+import {
+    compareIdentity,
+    type CompareSubject,
+    compareText,
+    compareTruth,
+    convertingTo,
+    NumericOperation,
+    type Relation,
+    relationEqual,
+    relationGreater,
+    relationGreaterEqual,
+    relationLess,
+    relationLessEqual,
+    relationNotEqual,
+} from "../../../src/types/domains/operators.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { checked } from "./checked.tsonic.js";
 import { Error, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -37,7 +135,9 @@ export function add(draft: mut<Draft>, operation: Operation): void {
     draft.operations.append(draft.code.operations.add(new OperationRow(new Origin(node, roleWritten), operation)));
 }
 
-export function moves(draft: mut<Draft>, result: uint32, source: uint32): void { add(draft, new Move(slotAt(result), placeAt(source))); }
+export function moves(draft: mut<Draft>, result: uint32, source: uint32): void {
+    add(draft, new Move(slotAt(result), placeAt(source)));
+}
 export function copies(draft: mut<Draft>, result: uint32, source: uint32): void {
     add(draft, new Copy(slotAt(result), placeAt(source)));
 }
@@ -45,19 +145,31 @@ export function lends(draft: mut<Draft>, result: uint32, source: uint32, mode: u
     const view = draft.code.places.at(placeAt(source)).type;
     add(draft, new Borrow(slotAt(result), placeAt(source), passing(mode), view));
 }
-export function pins(draft: mut<Draft>, result: uint32, source: uint32): void { add(draft, new Pin(slotAt(result), placeAt(source))); }
-export function unpins(draft: mut<Draft>, pin: uint32): void { add(draft, new Unpin(slotAt(pin))); }
+export function pins(draft: mut<Draft>, result: uint32, source: uint32): void {
+    add(draft, new Pin(slotAt(result), placeAt(source)));
+}
+export function unpins(draft: mut<Draft>, pin: uint32): void {
+    add(draft, new Unpin(slotAt(pin)));
+}
 export function writes(draft: mut<Draft>, destination: uint32, value: uint32): void {
     add(draft, new Write(placeAt(destination), slotAt(value), null));
 }
-export function begins(draft: mut<Draft>, result: uint32, type: uint32): void { add(draft, new Begin(slotAt(result), typeAt(type))); }
-export function completes(draft: mut<Draft>, object: uint32): void { add(draft, new Complete(slotAt(object))); }
+export function begins(draft: mut<Draft>, result: uint32, type: uint32): void {
+    add(draft, new Begin(slotAt(result), typeAt(type)));
+}
+export function completes(draft: mut<Draft>, object: uint32): void {
+    add(draft, new Complete(slotAt(object)));
+}
 // Blocks inside an operation, in the order in which it names them.
-export function opens(draft: mut<Draft>): void { draft.starts.append(draft.operations.count()); }
+export function opens(draft: mut<Draft>): void {
+    draft.starts.append(draft.operations.count());
+}
 export function ends(draft: mut<Draft>): void {
     const start = draft.starts.pop();
     let inside = new IdList<OperationRow>();
-    for (let position = start; position < draft.operations.count(); position += 1) {inside.append(draft.operations.at(position));}
+    for (let position = start; position < draft.operations.count(); position += 1) {
+        inside.append(draft.operations.at(position));
+    }
     draft.operations.truncate(start);
     const block = draft.code.block(inside);
     draft.firsts.append(block.first);
@@ -68,8 +180,12 @@ export function lastBlock(draft: mut<Draft>): Block {
     return new Block(first, draft.counts.pop());
 }
 
-export function readsPlace(draft: mut<Draft>, position: uint32): void { appendRow<Operand>(draft.operands, placeAt(position)); }
-export function readsConstant(draft: mut<Draft>, position: uint32): void { appendRow<Operand>(draft.operands, new Id<Constant>(position)); }
+export function readsPlace(draft: mut<Draft>, position: uint32): void {
+    appendRow<Operand>(draft.operands, placeAt(position));
+}
+export function readsConstant(draft: mut<Draft>, position: uint32): void {
+    appendRow<Operand>(draft.operands, new Id<Constant>(position));
+}
 
 export function chooses(draft: mut<Draft>): void {
     const no = lastBlock(draft);
@@ -77,53 +193,113 @@ export function chooses(draft: mut<Draft>): void {
     const test = popRow(draft.operands);
     add(draft, new Choose(test, yes, no));
 }
-export function loop(draft: mut<Draft>): uint32 { return draft.code.loops.add(new LoopMark()).position; }
+export function loop(draft: mut<Draft>): uint32 {
+    return draft.code.loops.add(new LoopMark()).position;
+}
 export function repeats(draft: mut<Draft>, mark: uint32): void {
     const step = lastBlock(draft);
     const body = lastBlock(draft);
     add(draft, new Loop(new Id<LoopMark>(mark), body, step));
 }
-export function suspends(draft: mut<Draft>, form: uint32): void { draft.form = form; }
-export function starts(draft: mut<Draft>): void { add(draft, new Start()); }
-export function awaits(draft: mut<Draft>, result: uint32, task: uint32): void { add(draft, new Await(result === 0 ? null : slotAt(result - 1), slotAt(task))); }
-export function yields(draft: mut<Draft>, value: uint32): void { add(draft, new Yield(slotAt(value))); }
+export function suspends(draft: mut<Draft>, form: uint32): void {
+    draft.form = form;
+}
+export function starts(draft: mut<Draft>): void {
+    add(draft, new Start());
+}
+export function awaits(draft: mut<Draft>, result: uint32, task: uint32): void {
+    add(draft, new Await(result === 0 ? null : slotAt(result - 1), slotAt(task)));
+}
+export function yields(draft: mut<Draft>, value: uint32): void {
+    add(draft, new Yield(slotAt(value)));
+}
 export function returns(draft: mut<Draft>, result: uint32): void {
     const exit = new ReturnExit(result === 0 ? null : slotAt(result - 1));
     add(draft, new Leave(exit));
 }
-export function breaks(draft: mut<Draft>, mark: uint32): void { add(draft, new Leave(new BreakExit(new Id<LoopMark>(mark)))); }
-export function continues(draft: mut<Draft>, mark: uint32): void { add(draft, new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
+export function breaks(draft: mut<Draft>, mark: uint32): void {
+    add(draft, new Leave(new BreakExit(new Id<LoopMark>(mark))));
+}
+export function continues(draft: mut<Draft>, mark: uint32): void {
+    add(draft, new Leave(new ContinueExit(new Id<LoopMark>(mark))));
+}
 
 function operator(name: string): NumericOperator {
-    if (name === "Add") {return opAdd;}
-    if (name === "Subtract") {return opSubtract;}
-    if (name === "Multiply") {return opMultiply;}
-    if (name === "Divide") {return opDivide;}
-    if (name === "Remainder") {return opRemainder;}
-    if (name === "BitAnd") {return opBitAnd;}
-    if (name === "BitOr") {return opBitOr;}
-    if (name === "BitXor") {return opBitXor;}
-    if (name === "ShiftLeft") {return opShiftLeft;}
-    if (name === "ShiftRight") {return opShiftRight;}
-    if (name === "ShiftRightUnsigned") {return opShiftRightUnsigned;}
-    if (name === "Power") {return opPower;}
-    if (name === "Negate") {return opNegate;}
-    if (name === "Positive") {return opPositive;}
-    if (name === "Complement") {return opComplement;}
+    if (name === "Add") {
+        return opAdd;
+    }
+    if (name === "Subtract") {
+        return opSubtract;
+    }
+    if (name === "Multiply") {
+        return opMultiply;
+    }
+    if (name === "Divide") {
+        return opDivide;
+    }
+    if (name === "Remainder") {
+        return opRemainder;
+    }
+    if (name === "BitAnd") {
+        return opBitAnd;
+    }
+    if (name === "BitOr") {
+        return opBitOr;
+    }
+    if (name === "BitXor") {
+        return opBitXor;
+    }
+    if (name === "ShiftLeft") {
+        return opShiftLeft;
+    }
+    if (name === "ShiftRight") {
+        return opShiftRight;
+    }
+    if (name === "ShiftRightUnsigned") {
+        return opShiftRightUnsigned;
+    }
+    if (name === "Power") {
+        return opPower;
+    }
+    if (name === "Negate") {
+        return opNegate;
+    }
+    if (name === "Positive") {
+        return opPositive;
+    }
+    if (name === "Complement") {
+        return opComplement;
+    }
     throw new Error("Unknown operator");
 }
 function relation(name: string): Relation {
-    if (name === "equal") {return relationEqual;}
-    if (name === "not equal") {return relationNotEqual;}
-    if (name === "less") {return relationLess;}
-    if (name === "less or equal") {return relationLessEqual;}
-    if (name === "greater") {return relationGreater;}
-    if (name === "greater or equal") {return relationGreaterEqual;}
+    if (name === "equal") {
+        return relationEqual;
+    }
+    if (name === "not equal") {
+        return relationNotEqual;
+    }
+    if (name === "less") {
+        return relationLess;
+    }
+    if (name === "less or equal") {
+        return relationLessEqual;
+    }
+    if (name === "greater") {
+        return relationGreater;
+    }
+    if (name === "greater or equal") {
+        return relationGreaterEqual;
+    }
     throw new Error("Unknown relation");
 }
 function subject(name: string): CompareSubject {
-    if (name === "truth") {return compareTruth;}
-    if (name === "text") {return compareText;}
+    if (name === "truth") {
+        return compareTruth;
+    }
+    if (name === "text") {
+        return compareText;
+    }
     return name === "identity" ? compareIdentity : domain(name);
 }
 export function computes(draft: mut<Draft>, result: uint32, name: string, type: string): void {
@@ -158,15 +334,21 @@ export function negates(draft: mut<Draft>, result: uint32): void {
     const operand = popRow(draft.operands);
     add(draft, new Not(slotAt(result), operand));
 }
-export function testedArm(draft: mut<Draft>, arm: uint32): void { draft.arms.append(typeAt(arm)); }
+export function testedArm(draft: mut<Draft>, arm: uint32): void {
+    draft.arms.append(typeAt(arm));
+}
 export function testsArms(draft: mut<Draft>, result: uint32, source: uint32): void {
     const run = draft.code.pool.run(draft.arms);
     draft.arms.clear();
     add(draft, new Test(slotAt(result), placeAt(source), run, null, typeAt(0)));
 }
 
-export function take(draft: mut<Draft>, value: uint32): void { draft.taken.append(draft.code.taken.add(slotAt(value))); }
-export function takeConstant(draft: mut<Draft>, value: uint32): void { draft.taken.append(draft.code.taken.add(new Id<Constant>(value))); }
+export function take(draft: mut<Draft>, value: uint32): void {
+    draft.taken.append(draft.code.taken.add(slotAt(value)));
+}
+export function takeConstant(draft: mut<Draft>, value: uint32): void {
+    draft.taken.append(draft.code.taken.add(new Id<Constant>(value)));
+}
 
 function calls(draft: mut<Draft>, result: uint32, target: Target): void {
     const inputs = draft.code.pool.run(draft.taken);
@@ -175,19 +357,31 @@ function calls(draft: mut<Draft>, result: uint32, target: Target): void {
 }
 
 // `result` is one more than the position of a slot, or zero.
-export function callsInstance(draft: mut<Draft>, result: uint32, target: uint32): void { calls(draft, result, new Id<InstanceKey>(target)); }
+export function callsInstance(draft: mut<Draft>, result: uint32, target: uint32): void {
+    calls(draft, result, new Id<InstanceKey>(target));
+}
 export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32, exclusive: boolean): void {
     calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive));
 }
-export function callsExternal(draft: mut<Draft>, result: uint32, target: uint32): void { calls(draft, result, new Id<ExternalKey>(target)); }
+export function callsExternal(draft: mut<Draft>, result: uint32, target: uint32): void {
+    calls(draft, result, new Id<ExternalKey>(target));
+}
 export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32): void {
     calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
-    if (name === "init") {return builtWordInit;}
-    if (name === "load") {return builtLoad;}
-    if (name === "compare exchange") {return builtCompareExchange;}
-    if (name === "store") {return builtStore;}
+    if (name === "init") {
+        return builtWordInit;
+    }
+    if (name === "load") {
+        return builtLoad;
+    }
+    if (name === "compare exchange") {
+        return builtCompareExchange;
+    }
+    if (name === "store") {
+        return builtStore;
+    }
     throw new Error("Unknown operation");
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
@@ -203,7 +397,9 @@ export function buildsArray(draft: mut<Draft>, result: uint32, type: uint32): vo
     draft.taken.clear();
     add(draft, new ArrayBuild(slotAt(result), typeAt(type), elements));
 }
-export function fillsArray(draft: mut<Draft>, result: uint32, type: uint32): void { add(draft, new ArrayFill(slotAt(result), typeAt(type))); }
+export function fillsArray(draft: mut<Draft>, result: uint32, type: uint32): void {
+    add(draft, new ArrayFill(slotAt(result), typeAt(type)));
+}
 export function widens(draft: mut<Draft>, result: uint32, from: uint32, to: uint32): void {
     const last = draft.taken.pop();
     const value: Taken = draft.code.taken.at(last);
@@ -212,7 +408,9 @@ export function widens(draft: mut<Draft>, result: uint32, from: uint32, to: uint
 export function writesConstant(draft: mut<Draft>, destination: uint32, value: uint32): void {
     add(draft, new Write(placeAt(destination), new Id<Constant>(value), null));
 }
-export function callsMember(draft: mut<Draft>, result: uint32, member: uint32): void { calls(draft, result, new SlotTarget(member)); }
+export function callsMember(draft: mut<Draft>, result: uint32, member: uint32): void {
+    calls(draft, result, new SlotTarget(member));
+}
 
 export function capture(draft: mut<Draft>, value: uint32, source: uint32): void {
     draft.captured.append(draft.code.captures.add(new Capture(slotAt(value), placeAt(source), origin())));
@@ -229,35 +427,93 @@ export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value
 }
 
 function instruction(name: string, clone: uint32): MachineOp {
-    if (name === "allocate") {return new Storage(new Allocate());}
-    if (name === "capacity") {return new Storage(new Capacity());}
-    if (name === "put") {return new Storage(new Put());}
-    if (name === "read") {return new Storage(new Read());}
-    if (name === "edit") {return new Storage(new Edit());}
-    if (name === "take") {return new Storage(new Take());}
-    if (name === "end") {return new Storage(new End());}
-    if (name === "slide") {return new Storage(new Slide());}
-    if (name === "transfer") {return new Storage(new Transfer());}
-    if (name === "free") {return new Storage(new Free());}
-    if (name === "enclose") {return new Interior(new Enclose());}
-    if (name === "open") {return new Interior(new Open());}
-    if (name === "access") {return new Interior(new Access());}
-    if (name === "inspect") {return new Interior(new Inspect());}
-    if (name === "exclusive") {return new Interior(new Exclusive());}
-    if (name === "init") {return new Atomic(new Init(), null, null);}
-    if (name === "load") {return new Atomic(new Load(), acquire, null);}
-    if (name === "store") {return new Atomic(new Store(), release, null);}
-    if (name === "exchange") {return new Atomic(new Exchange(), relaxed, null);}
-    if (name === "cas") {return new Atomic(new CompareExchange(), acquireRelease, acquire);}
-    if (name === "add") {return new Atomic(new FetchAdd(), sequential, null);}
-    if (name === "len") {return new ListAction(new Len(), null);}
-    if (name === "clear") {return new ListAction(new Clear(), null);}
-    if (name === "push") {return new ListAction(new Push(), null);}
-    if (name === "remove") {return new ListAction(new Remove(), null);}
-    if (name === "resize") {return new ListAction(new Resize(), clone === 0 ? null : new Id<InstanceKey>(clone - 1));}
-    if (name === "part") {return new SliceAction(new Part());}
-    if (name === "partMut") {return new SliceAction(new PartToChange());}
-    if (name === "replace") {return new ReplaceValue();}
+    if (name === "allocate") {
+        return new Storage(new Allocate());
+    }
+    if (name === "capacity") {
+        return new Storage(new Capacity());
+    }
+    if (name === "put") {
+        return new Storage(new Put());
+    }
+    if (name === "read") {
+        return new Storage(new Read());
+    }
+    if (name === "edit") {
+        return new Storage(new Edit());
+    }
+    if (name === "take") {
+        return new Storage(new Take());
+    }
+    if (name === "end") {
+        return new Storage(new End());
+    }
+    if (name === "slide") {
+        return new Storage(new Slide());
+    }
+    if (name === "transfer") {
+        return new Storage(new Transfer());
+    }
+    if (name === "free") {
+        return new Storage(new Free());
+    }
+    if (name === "enclose") {
+        return new Interior(new Enclose());
+    }
+    if (name === "open") {
+        return new Interior(new Open());
+    }
+    if (name === "access") {
+        return new Interior(new Access());
+    }
+    if (name === "inspect") {
+        return new Interior(new Inspect());
+    }
+    if (name === "exclusive") {
+        return new Interior(new Exclusive());
+    }
+    if (name === "init") {
+        return new Atomic(new Init(), null, null);
+    }
+    if (name === "load") {
+        return new Atomic(new Load(), acquire, null);
+    }
+    if (name === "store") {
+        return new Atomic(new Store(), release, null);
+    }
+    if (name === "exchange") {
+        return new Atomic(new Exchange(), relaxed, null);
+    }
+    if (name === "cas") {
+        return new Atomic(new CompareExchange(), acquireRelease, acquire);
+    }
+    if (name === "add") {
+        return new Atomic(new FetchAdd(), sequential, null);
+    }
+    if (name === "len") {
+        return new ListAction(new Len(), null);
+    }
+    if (name === "clear") {
+        return new ListAction(new Clear(), null);
+    }
+    if (name === "push") {
+        return new ListAction(new Push(), null);
+    }
+    if (name === "remove") {
+        return new ListAction(new Remove(), null);
+    }
+    if (name === "resize") {
+        return new ListAction(new Resize(), clone === 0 ? null : new Id<InstanceKey>(clone - 1));
+    }
+    if (name === "part") {
+        return new SliceAction(new Part());
+    }
+    if (name === "partMut") {
+        return new SliceAction(new PartToChange());
+    }
+    if (name === "replace") {
+        return new ReplaceValue();
+    }
     throw new Error("Unknown machine operation");
 }
 

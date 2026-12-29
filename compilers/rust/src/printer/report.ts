@@ -52,10 +52,13 @@ function io(out: mut<Writer>, row: Fault): void {
         for (let i: uint32 = 0; i < rowCount(row.cases); i += 1) {
             const arm = rowAt(row.cases, i);
             const group: uint32 = arm.native === "_" ? 2 : startsAt(arm.native, 0, "libc::") ? 0 : 1;
-            if (pass !== group) {continue;}
+            if (pass !== group) {
+                continue;
+            }
             out.text("        ");
-            if (pass === 2) {out.text("_");}
-            else {
+            if (pass === 2) {
+                out.text("_");
+            } else {
                 out.text(pass === 0 ? "(_, Some(" : "(std::io::ErrorKind::");
                 out.text(arm.native);
                 out.text(pass === 0 ? "))" : ", _)");
@@ -97,7 +100,9 @@ function accessor(out: mut<Writer>, row: Fault): void {
         quote(out, arm.source);
         out.text(",\n");
     }
-    out.text("        };\n        let code = match &detail.field1 {\n            None => NativeCode::Absent,\n            Some(");
+    out.text(
+        "        };\n        let code = match &detail.field1 {\n            None => NativeCode::Absent,\n            Some(",
+    );
     out.text(row.codes);
     out.text("::");
     out.text(row.integer);
@@ -116,7 +121,7 @@ function operations(out: mut<Writer>): void {
     out.text("    pub fn place(&self) -> &str { self.field1.as_str() }\n}\n");
     out.text("impl fmt::Display for Failure {\n");
     out.text("    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n");
-    out.text("        write!(f, \"Error: {}\\n    at {}\", self.field0, self.field1)\n    }\n}\n");
+    out.text('        write!(f, "Error: {}\\n    at {}", self.field0, self.field1)\n    }\n}\n');
     out.text("impl std::error::Error for Failure {}\n");
     out.text("pub fn from_native(error: impl fmt::Display, place: &'static str) -> Failure {\n");
     out.text("    Failure::new(Text::from(error.to_string().as_str()), place)\n}\n");

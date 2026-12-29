@@ -7,10 +7,26 @@ export function targetArchitecture(): string {
 }
 
 export {
-    systemQuery, vmPages, processors, kernelSnapshot, priority, accountDetails, nativeCpus,
-    networkSnapshot, ReadCapacity, ReadBootTime, ReadLoad
+    systemQuery,
+    vmPages,
+    processors,
+    kernelSnapshot,
+    priority,
+    accountDetails,
+    nativeCpus,
+    networkSnapshot,
+    ReadCapacity,
+    ReadBootTime,
+    ReadLoad,
 } from "service:os";
 export type {
-    MachineQuery, Capacity, BootTime, Load, VmPages, Account, CpuSample, InterfaceAddress,
-    Interfaces
+    MachineQuery,
+    Capacity,
+    BootTime,
+    Load,
+    VmPages,
+    Account,
+    CpuSample,
+    InterfaceAddress,
+    Interfaces,
 } from "service:os";

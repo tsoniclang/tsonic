@@ -11,7 +11,17 @@ import { type Expression, receiver, Subscript } from "../../tree/expression.js";
 import { intrinsicOptional, intrinsicPointer, intrinsicTypeOf, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { StructField } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
-import { type ExpressionId, integer, invoke, invoke1, load, member, method0, named, reference } from "../frame/expression.js";
+import {
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke1,
+    load,
+    member,
+    method0,
+    named,
+    reference,
+} from "../frame/expression.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { contentType, pointerTo, typeOf1, valueType } from "./typing.js";
@@ -20,7 +30,12 @@ function field(count: uint32, ordinal: uint32): string {
     return count === 1 ? "subject" : concat("subject_", decimal(ordinal));
 }
 
-export function receiverFields(link: mut<Link>, type: TypeId, fields: mut<IdList<StructField>>, codeName: string): void {
+export function receiverFields(
+    link: mut<Link>,
+    type: TypeId,
+    fields: mut<IdList<StructField>>,
+    codeName: string,
+): void {
     const rows = link.names.callables.of(type);
     const count = rowCount(rows);
     if (count !== 1) {
@@ -31,7 +46,9 @@ export function receiverFields(link: mut<Link>, type: TypeId, fields: mut<IdList
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = rowAt(rows, i);
         const target = row.target;
-        if (!is<Id<DeliveryKey>>(target)) {throw new Error("An interface receiver needs a delivery");}
+        if (!is<Id<DeliveryKey>>(target)) {
+            throw new Error("An interface receiver needs a delivery");
+        }
         const concrete = link.program.delivery(target).concrete;
         const slice = link.program.types.kind(concrete).same(kindSlice);
         const item = slice ? contentType(link, concrete, readPassing) : valueType(link, concrete);
@@ -42,7 +59,13 @@ export function receiverFields(link: mut<Link>, type: TypeId, fields: mut<IdList
     link.inside = false;
 }
 
-export function readView(link: mut<Link>, type: TypeId, number: uint32, value: ExpressionId, slice: boolean): ExpressionId {
+export function readView(
+    link: mut<Link>,
+    type: TypeId,
+    number: uint32,
+    value: ExpressionId,
+    slice: boolean,
+): ExpressionId {
     const count = link.names.callables.receivers(type);
     let subject = value;
     if (!slice) {
@@ -73,7 +96,9 @@ export function readSubject(link: mut<Link>, count: uint32, number: uint32, conc
     const self = link.tree.expressions.add(receiver);
     const slot = member(link.tree, self, field(count, number));
     const view = count === 1 ? slot : method0(link.tree, slot, "value");
-    if (link.program.types.kind(concrete).same(kindSlice)) {return view;}
+    if (link.program.types.kind(concrete).same(kindSlice)) {
+        return view;
+    }
     const value = load(link.tree, view, true);
     return link.layout.loans.cell(concrete) ? holding(link, value, heldRead) : value;
 }

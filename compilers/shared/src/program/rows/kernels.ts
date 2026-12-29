@@ -126,13 +126,19 @@ export class Kernels {
         this.launches = createList<KernelLaunch>();
     }
 
-    kernelInput(body: uint32, position: uint32): boolean { return this.inputs.lookup(body, position) !== null; }
-    deviceOnly(body: uint32): boolean { return this.exclusive.lookup(body, 0) !== null; }
+    kernelInput(body: uint32, position: uint32): boolean {
+        return this.inputs.lookup(body, position) !== null;
+    }
+    deviceOnly(body: uint32): boolean {
+        return this.exclusive.lookup(body, 0) !== null;
+    }
 
     fixed(environment: uint32, slot: SlotId): uint32 | null {
-        for (let key = environment; key !== 0; ) {
+        for (let key = environment; key !== 0;) {
             const binding = rowAt(this.bindings, key - 1);
-            if (binding.slot.same(slot)) {return binding.fixed;}
+            if (binding.slot.same(slot)) {
+                return binding.fixed;
+            }
             key = binding.rest;
         }
         return null;

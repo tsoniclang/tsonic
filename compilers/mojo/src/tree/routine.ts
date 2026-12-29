@@ -38,7 +38,13 @@ export class Routine implements ImplicitlyCopyable {
     readonly inlined: boolean;
     readonly labels: RoutineLabels | null;
 
-    constructor(parameters: Run<Parameter>, outcome: Outcome, body: Block, inlined: boolean, labels: RoutineLabels | null) {
+    constructor(
+        parameters: Run<Parameter>,
+        outcome: Outcome,
+        body: Block,
+        inlined: boolean,
+        labels: RoutineLabels | null,
+    ) {
         this.generic = null;
         this.labels = labels;
         this.parameters = parameters;

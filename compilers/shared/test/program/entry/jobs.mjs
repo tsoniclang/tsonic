@@ -3,10 +3,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function addLaunch(api, project) {
-    api.addModule(project, "app", "launch.ts", Buffer.from(`
+    api.addModule(
+        project,
+        "app",
+        "launch.ts",
+        Buffer.from(`
         export function drive(job: owned<once<() => void>>): void { job(); }
         export function drive(job: owned<once<() => Task<void>>>): void {}
-    `));
+    `),
+    );
     api.addDriver(project, "launch", "app", "launch.ts", "drive");
 }
 
@@ -14,14 +19,18 @@ export function freshJobTests(compile, client, whole) {
     const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
     test("fresh job declarations in either source order need no wrapper without launch", () => {
         const api = client();
-        for (const names of [["z", "a"], ["a", "z"]]) {
+        for (const names of [
+            ["z", "a"],
+            ["a", "z"],
+        ]) {
             const project = api.createProject(false);
             api.limitSource(project, 15, 1000000, 100000, 100);
             api.limitAnalysis(project, 128, 100000000, 1000);
             api.limitEvaluation(project, 10000, 128, 100000);
             api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
             api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
-            const entry = 'import { a } from "./a.ts"; import { z } from "./z.ts"; export function run(): void { a(() => {}); z(() => {}); }';
+            const entry =
+                'import { a } from "./a.ts"; import { z } from "./z.ts"; export function run(): void { a(() => {}); z(() => {}); }';
             api.addModule(project, "app", "entry.ts", Buffer.from(entry));
             const source = name => `export declare function ${name}(job:owned<once<()=>void> & Send>):void;`;
             for (const name of names) {
@@ -50,7 +59,7 @@ export function freshJobTests(compile, client, whole) {
         const named = [
             { name: "submit", id: "submit", facts: { ...whole, inputs: later ? [job, {}] : [job] } },
             { name: "wait", id: "wait", facts: wait ? { ...whole, executor: "caller" } : whole },
-            { name: "number", id: "number", facts: { ...whole, fails: true } }
+            { name: "number", id: "number", facts: { ...whole, fails: true } },
         ];
         const source = `import { wait, submit, number } from "./native.ts";
             ${declarations}
@@ -106,8 +115,14 @@ export function workerTests(compile, whole) {
     });
 
     test("making a tied value counts even when the receiver only releases it", () => {
-        for (const body of ["run(() => { tied(); });", "release(() => { tied(); });",
-            "const named = local;", "const external = tied;", "call(new Bound());", "drop(new Bound());"]) {
+        for (const body of [
+            "run(() => { tied(); });",
+            "release(() => { tied(); });",
+            "const named = local;",
+            "const external = tied;",
+            "call(new Bound());",
+            "drop(new Bound());",
+        ]) {
             check(body, ["SEND01"]);
         }
     });
@@ -128,9 +143,12 @@ export function workerTests(compile, whole) {
         outside("(): () => void", "const f = give();", [], ["SEND01"]);
         outside("(): (() => void) & Send", "const f = give();", [], []);
         outside("(): (() => void)[]", "const list = give();", [], ["SEND01"]);
-        outside("(x: mut<() => void>): void", "let x: () => void = () => {}; give(x);", [
-            { escapes: "no", writes: ["replace", "none"], calls: ["during"], accepts: "native" }
-        ], ["SEND01"]);
+        outside(
+            "(x: mut<() => void>): void",
+            "let x: () => void = () => {}; give(x);",
+            [{ escapes: "no", writes: ["replace", "none"], calls: ["during"], accepts: "native" }],
+            ["SEND01"],
+        );
         outside("(k: owned<() => (f: owned<() => void>) => void>): void", "give(() => apply);", during, ["SEND01"]);
     });
 }

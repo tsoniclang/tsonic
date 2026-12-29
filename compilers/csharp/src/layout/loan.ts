@@ -13,11 +13,15 @@ import { tagged } from "./union.js";
 // Shared prepares a scalar read independently unless its result can
 // refer to the parameter. Result origins number parameters after this.
 export function scalarInput(type: Type, origins: ResultBinding, receiver: boolean, input: uint32): boolean {
-    if (!type.scalar || (receiver && input === 0)) {return false;}
+    if (!type.scalar || (receiver && input === 0)) {
+        return false;
+    }
     const position: uint32 = receiver ? input - 1 : input;
     for (let i: uint32 = 0; i < origins.count(); i += 1) {
         const source = origins.at(i).parameter;
-        if (source !== null && source === position) {return false;}
+        if (source !== null && source === position) {
+            return false;
+        }
     }
     return true;
 }
@@ -30,11 +34,16 @@ export function loan(program: Program, id: TypeId, read: boolean): boolean {
 // to the temporary descriptor would outlive the callee's activation.
 export function carried(program: Program, type: TypeId, read: boolean): boolean {
     const kind = program.types.kind(type);
-    return kind.same(kindSlice) || (read && (kind.same(kindCallable) || kind.same(kindInterface) || scalarName(kind) !== null));
+    return (
+        kind.same(kindSlice) ||
+        (read && (kind.same(kindCallable) || kind.same(kindInterface) || scalarName(kind) !== null))
+    );
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean): Type {
-    if (read && type.union) {return new Type("global::Tsonic.Runtime.UnionLoan");}
+    if (read && type.union) {
+        return new Type("global::Tsonic.Runtime.UnionLoan");
+    }
     let result = type;
     result.writableView = type.view && !read;
     result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
@@ -44,7 +53,11 @@ export function resultType(type: Type, read: boolean, ownedResult: boolean): Typ
 
 // The saved value of a read loan already contains the address.
 export function lend(rows: Body, value: Reference): boolean {
-    if (value.descriptor) {return false;}
-    if (value.constant || value.fields.count !== 0) {return true;}
+    if (value.descriptor) {
+        return false;
+    }
+    if (value.constant || value.fields.count !== 0) {
+        return true;
+    }
     return !rows.slot(new Id<Slot>(value.slot)).content.read();
 }

@@ -8,7 +8,9 @@ import { target } from "../../build/target.mjs";
 
 const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
 const api = await compileClient("test/selection/machine.ts", {
-    contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts", "test/program/machine.tsonic.ts"]
+    contracts: target.contracts,
+    roots: ["src/index.ts"],
+    hostRoots: ["src/index.ts", "test/program/machine.tsonic.ts"],
 });
 
 function checked(text, library, configure) {
@@ -21,12 +23,17 @@ function checked(text, library, configure) {
     api.addRoot(project, "app", "main.ts");
     configure?.(project);
     const result = api.checkSource(project);
-    if (result.program === null) {throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));}
+    if (result.program === null) {
+        throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    }
     return result.program;
 }
 
 test("the selected executor supplies the hidden input type and each closed carrier reuses its layout", () => {
-    const program = checked("class Local { n: int32; constructor() { this.n = 1; } } export function run(x: Local): int32 { return x.n; }", true);
+    const program = checked(
+        "class Local { n: int32; constructor() { this.n = 1; } } export function run(x: Local): int32 { return x.n; }",
+        true,
+    );
     api.addCarriers(program.types);
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -52,18 +59,42 @@ test("the shared machine rows reach the expected storage, cell and atomic functi
     assert.ok(api.internedCarriers());
     assert.ok(api.validDriverAndConditions());
     assert.ok(api.refuseMalformed());
-    const names = ["", "slotcount", "putslot", "readslot", "editslot", "takeslot", "takeslot", "transferslots",
-        "slideslots", "endvalue", "", "", "exclusivecell", "accesscell", "inspectcell",
-        "", "atomicload", "atomicstore", "atomicexchange", "atomiccompare", "atomicadd"];
+    const names = [
+        "",
+        "slotcount",
+        "putslot",
+        "readslot",
+        "editslot",
+        "takeslot",
+        "takeslot",
+        "transferslots",
+        "slideslots",
+        "endvalue",
+        "",
+        "",
+        "exclusivecell",
+        "accesscell",
+        "inspectcell",
+        "",
+        "atomicload",
+        "atomicstore",
+        "atomicexchange",
+        "atomiccompare",
+        "atomicadd",
+    ];
     for (let i = 0; i < 41; ++i) {
         assert.ok(api.validFixture(i), String(i));
         const { target } = api.machineFixture(i);
-        if (i < names.length) {assert.equal(api.operationName(target), names[i]);}
+        if (i < names.length) {
+            assert.equal(api.operationName(target), names[i]);
+        }
     }
     assert.ok(!api.validFixture(41));
-    for (let i = 0; i <= 5; i++) {for (let j = 0; j <= 5; j++) {
-        assert.equal(api.validPair(i, j), i < 5 && [0, 1, 4].includes(j), `${i}/${j}`);
-    }}
+    for (let i = 0; i <= 5; i++) {
+        for (let j = 0; j <= 5; j++) {
+            assert.equal(api.validPair(i, j), i < 5 && [0, 1, 4].includes(j), `${i}/${j}`);
+        }
+    }
 });
 
 function address(project) {
@@ -82,27 +113,34 @@ function address(project) {
 for (const [kind, source] of [
     ["direct", "export function run(x: Address<uint8>): void {}"],
     ["alias", "type Alias = Address<uint8>; export function run(x: Alias): void {}"],
-    ["generic", `function use<T>(x: T): void {}
-        export function run(x: Address<uint8>): void { use<Address<uint8>>(x); }`],
+    [
+        "generic",
+        `function use<T>(x: T): void {}
+        export function run(x: Address<uint8>): void { use<Address<uint8>>(x); }`,
+    ],
     ["uint32", "export function run(x: uint32): void {}"],
-]) {test("the closed Word element determines native atomic support for " + kind, () => {
-    const integer = kind === "uint32";
-    const program = integer ? checked(source, true) : checked('import { Address } from "./address"; ' + source, true, address);
-    const element = api.wordElement(program, kind === "generic");
-    api.addWord(program.types, element);
-    const options = api.createOptions();
-    api.selectEntry(options, 0);
-    const { project, diagnostic } = api.emitMojo(program, options);
-    if (integer) {
-        assert.equal(diagnostic, null, diagnostic?.message);
-        assert.ok(project);
-    } else {
-        assert.equal(project, null);
-        assert.equal(diagnostic.code, "MOJO_WORD");
-        assert.match(diagnostic.message, /no native atomic instruction for a raw pointer/);
-        assert.match(diagnostic.message, /index or a number/);
-    }
-});}
+]) {
+    test("the closed Word element determines native atomic support for " + kind, () => {
+        const integer = kind === "uint32";
+        const program = integer
+            ? checked(source, true)
+            : checked('import { Address } from "./address"; ' + source, true, address);
+        const element = api.wordElement(program, kind === "generic");
+        api.addWord(program.types, element);
+        const options = api.createOptions();
+        api.selectEntry(options, 0);
+        const { project, diagnostic } = api.emitMojo(program, options);
+        if (integer) {
+            assert.equal(diagnostic, null, diagnostic?.message);
+            assert.ok(project);
+        } else {
+            assert.equal(project, null);
+            assert.equal(diagnostic.code, "MOJO_WORD");
+            assert.match(diagnostic.message, /no native atomic instruction for a raw pointer/);
+            assert.match(diagnostic.message, /index or a number/);
+        }
+    });
+}
 
 function nativeError(project) {
     api.mapModule(project, "app", "io", "sys", "io");
@@ -119,7 +157,8 @@ function nativeError(project) {
 }
 
 test("source scalar and error actions preserve values and failure routes in Mojo", () => {
-    const program = checked(`
+    const program = checked(
+        `
         import { Failure as Fault, last } from "io";
         function point(n: uint32): uint32 { return char(n).code; }
         function ascii(c: char): uint8 { return c.code8; }
@@ -138,7 +177,10 @@ test("source scalar and error actions preserve values and failure routes in Mojo
             try { fail("kept"); } catch (e) { if (e.message === "kept") count += 1; }
             try { native(); } catch (e) { count += 1; }
             if (count !== 7) throw new Error("wrong catch");
-        }`, false, nativeError);
+        }`,
+        false,
+        nativeError,
+    );
     const options = api.createOptions();
     api.linkClass(options, "F", "std.ffi", "ErrNo");
     api.linkFunction(options, "L", "std.ffi", "", "get_errno");
@@ -156,13 +198,17 @@ function runApplication(program, label, options = api.createOptions(), calls = [
         writeFileSync(path, file.text);
     }
     const output = project.files.map(file => file.text).join("\n");
-    for (const call of calls) {assert.ok(output.includes(call), call);}
+    for (const call of calls) {
+        assert.ok(output.includes(call), call);
+    }
     const result = runMojo(join(dir, "start.mojo"), ["-I", resolve("dist/mojo")]);
     assert.equal(result.code, 0, result.errors);
 }
 
 test("list calls keep both spread modes and leave the list intact on a failed swap", () => {
-    runApplication(checked(`
+    runApplication(
+        checked(
+            `
         import { move } from "lang:ownership";
         function initial(): int32[] {
             let first: int32[] = [1, 2];
@@ -187,11 +233,17 @@ test("list calls keep both spread modes and leave the list intact on a failed sw
             if (xs.len() !== 2 || xs[1] !== 2) throw new Error("shrink");
             xs.clear();
             if (xs.len() !== 0 || xs.pop() !== null) throw new Error("empty");
-        }`, false), "list-actions");
+        }`,
+            false,
+        ),
+        "list-actions",
+    );
 });
 
 test("a writable part and both split results change the same storage", () => {
-    runApplication(checked(`
+    runApplication(
+        checked(
+            `
         import { mut } from "lang:ownership";
         import { Slice } from "lang:collections";
         function edit(xs: mut<int32[]>): void {
@@ -210,11 +262,17 @@ test("a writable part and both split results change the same storage", () => {
             const fixed: int32[3] = [1, 2, 3];
             if (fixed.len() !== 3 || xs.slice(1, 3).len() !== 2) throw new Error("length");
             if (xs[0] !== 2 || xs[1] !== 3 || xs[2] !== 2 || xs[3] !== 3) throw new Error("split");
-        }`, false), "slice-actions");
+        }`,
+            false,
+        ),
+        "slice-actions",
+    );
 });
 
 test("whole-place replacement returns the old value and installs the new one", () => {
-    runApplication(checked(`
+    runApplication(
+        checked(
+            `
         import { replace } from "lang:storage";
         export function main(): void {
             let xs: int32[] = [3, 5];
@@ -222,11 +280,17 @@ test("whole-place replacement returns the old value and installs the new one", (
             if (old !== 5 || xs[0] !== 3 || xs[1] !== 7) throw new Error("element");
             const prior = replace(xs, [9]);
             if (prior.len() !== 2 || prior[1] !== 7 || xs.len() !== 1 || xs[0] !== 9) throw new Error("list");
-        }`, false), "replace-value");
+        }`,
+            false,
+        ),
+        "replace-value",
+    );
 });
 
 test("clear detaches the list and the last failure in reverse order wins", () => {
-    runApplication(checked(`
+    runApplication(
+        checked(
+            `
         import { drop } from "lang:classes";
         import { mut } from "lang:ownership";
         class Item {
@@ -240,11 +304,17 @@ test("clear detaches the list and the last failure in reverse order wins", () =>
             try { xs.clear(); } catch (e) { caught = e.message === "first"; }
             if (xs.len() !== 0 || !caught) throw new Error("ends");
             xs.clear();
-        }`, false), "clear-ends");
+        }`,
+            false,
+        ),
+        "clear-ends",
+    );
 });
 
 test("ordinary declarations own their fields even with library names", () => {
-    runApplication(checked(`
+    runApplication(
+        checked(
+            `
         class Map {
             count: int32;
             constructor(n: int32) { this.count = n; }
@@ -257,5 +327,9 @@ test("ordinary declarations own their fields even with library names", () => {
             let set = new Set();
             set.key.count += 2;
             if (set.key.count !== 9) throw new Error("field");
-        }`, false), "tables");
+        }`,
+            false,
+        ),
+        "tables",
+    );
 });

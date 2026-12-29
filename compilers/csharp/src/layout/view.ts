@@ -22,14 +22,24 @@ export function descriptorConversion(program: Program, from: TypeId, to: TypeId)
 }
 
 function forward(table: mut<Map<uint32, Set<uint32>>>, from: uint32, to: uint32): boolean {
-    if (!table.has(from)) {return false;}
+    if (!table.has(from)) {
+        return false;
+    }
     let missing: uint32[] = [];
     for (const id of table[from]) {
-        if (!table.has(to) || !table[to].has(id)) {missing.add(id);}
+        if (!table.has(to) || !table[to].has(id)) {
+            missing.add(id);
+        }
     }
-    if (missing.count === 0) {return false;}
-    if (!table.has(to)) {table.set(to, new Set<uint32>());}
-    for (const id of missing) {table[to].add(id);}
+    if (missing.count === 0) {
+        return false;
+    }
+    if (!table.has(to)) {
+        table.set(to, new Set<uint32>());
+    }
+    for (const id of missing) {
+        table[to].add(id);
+    }
     return true;
 }
 
@@ -37,7 +47,11 @@ function propagate(table: mut<Map<uint32, Set<uint32>>>, edges: Widen[]): void {
     let changed = true;
     while (changed) {
         changed = false;
-        for (const edge of edges) {if (forward(table, edge.from.position, edge.to.position)) {changed = true;}}
+        for (const edge of edges) {
+            if (forward(table, edge.from.position, edge.to.position)) {
+                changed = true;
+            }
+        }
     }
 }
 
@@ -67,31 +81,48 @@ export class Alternatives {
             const id = need.subject;
             if (is<Id<Constant>>(id)) {
                 const item = program.value(id);
-                if (!is<CallableConstant>(item)) {continue;}
+                if (!is<CallableConstant>(item)) {
+                    continue;
+                }
                 const target = item.target;
-                if (is<Id<InstanceKey>>(target)) {this.add(item.type.position, target.position);}
-                else {
-                    if (!this.suppliers.has(item.type.position)) {this.suppliers.set(item.type.position, new Set<uint32>());}
+                if (is<Id<InstanceKey>>(target)) {
+                    this.add(item.type.position, target.position);
+                } else {
+                    if (!this.suppliers.has(item.type.position)) {
+                        this.suppliers.set(item.type.position, new Set<uint32>());
+                    }
                     this.suppliers[item.type.position].add(target.position);
                 }
                 continue;
             }
-            if (need.reason !== "Code") {continue;}
-            if (!is<Id<InstanceKey>>(id) && !is<Id<ClosureKey>>(id)) {throw new Error("Code needs a body");}
+            if (need.reason !== "Code") {
+                continue;
+            }
+            if (!is<Id<InstanceKey>>(id) && !is<Id<ClosureKey>>(id)) {
+                throw new Error("Code needs a body");
+            }
             const method = is<Id<InstanceKey>>(id) ? this.bodies.instance(id) : this.bodies.closure(id);
             const code: borrow<Verified> = this.bodies.code(program, method);
             for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
                 const row: Operation = code.body.row(point).operation;
-                if (is<Widen>(row) && !row.from.same(row.to) && descriptorConversion(program, row.from, row.to)) {edges.add(row);}
+                if (is<Widen>(row) && !row.from.same(row.to) && descriptorConversion(program, row.from, row.to)) {
+                    edges.add(row);
+                }
                 if (is<ClosureBuild>(row)) {
                     const type = code.body.slot(row.result).type;
                     const arrow = this.bodies.closure(row.body);
                     this.add(type.position, arrow);
-                    if (program.callableOnce(program.closure(row.body).type)) {this.consuming.add(arrow);}
+                    if (program.callableOnce(program.closure(row.body).type)) {
+                        this.consuming.add(arrow);
+                    }
                 }
-                if (!is<InterfaceBuild>(row)) {continue;}
+                if (!is<InterfaceBuild>(row)) {
+                    continue;
+                }
                 const seen = program.delivery(row.delivery).seen.position;
-                if (!this.deliveries.has(seen)) {this.deliveries.set(seen, new Set<uint32>());}
+                if (!this.deliveries.has(seen)) {
+                    this.deliveries.set(seen, new Set<uint32>());
+                }
                 this.deliveries[seen].add(row.delivery.position);
             }
         }
@@ -101,7 +132,9 @@ export class Alternatives {
     }
 
     add(this: mut<Alternatives>, type: uint32, id: uint32): void {
-        if (!this.functions.has(type)) {this.functions.set(type, new Set<uint32>());}
+        if (!this.functions.has(type)) {
+            this.functions.set(type, new Set<uint32>());
+        }
         this.functions[type].add(id);
     }
 

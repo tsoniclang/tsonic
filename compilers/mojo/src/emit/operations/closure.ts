@@ -19,7 +19,23 @@ import { plainInvoke } from "../adapters/view.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import { plainFunction, valueOf } from "../types/dispatch.js";
 import { objectName, captureCount, nameOnly, captureName, captureSlot, environmentType } from "../types/environment.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, member, method0, method1, method2, named, reference, take, truth, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke,
+    invoke0,
+    invoke1,
+    member,
+    method0,
+    method1,
+    method2,
+    named,
+    reference,
+    take,
+    truth,
+    typeValue,
+} from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import { movedOut } from "../slots/moved.js";
 import { finish, give, passed, stored, taken } from "../slots/operand.js";
@@ -29,7 +45,6 @@ import { fixedSlot } from "../types/fixed.js";
 import { slotValue } from "../values/place.js";
 import { contentType, storeType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
-
 
 // add_captures(count=lend(count), name=name^)
 function captured(frame: mut<Frame>, source: Source, operation: ClosureBuild): ExpressionId {
@@ -78,9 +93,13 @@ function inlineEnvironment(frame: mut<Frame>, id: ClosureId, value: ExpressionId
 }
 
 function deviceClosure(frame: mut<Frame>, source: Source, operation: ClosureBuild): ExpressionId {
-    if (operation.captures.count === 0) {return truth(frame.link.tree, false);}
+    if (operation.captures.count === 0) {
+        return truth(frame.link.tree, false);
+    }
     const type = fixedSlot(frame.link, operation.result);
-    if (type === null) {throw new Error("A device closure without a fixed function");}
+    if (type === null) {
+        throw new Error("A device closure without a fixed function");
+    }
     let inputs = new IdList<Expression>();
     for (let i: uint32 = 0; i < operation.captures.count; i += 1) {
         const value = source.code.body.capture(source.code.body.at(operation.captures, i)).value;
@@ -118,9 +137,13 @@ export function closure(frame: mut<Frame>, source: Source, variables: Variables,
 
 // The loop of the thread as the first input of a call that needs it.
 export function giveLoop(frame: Frame, inputs: mut<IdList<Expression>>, looped: boolean): void {
-    if (!looped) {return;}
+    if (!looped) {
+        return;
+    }
     const loop = frame.loop;
-    if (loop === null) {throw new Error("A function without the loop calls one that needs it");}
+    if (loop === null) {
+        throw new Error("A function without the loop calls one that needs it");
+    }
     inputs.append(loop);
 }
 
@@ -128,12 +151,21 @@ export function giveLoop(frame: Frame, inputs: mut<IdList<Expression>>, looped: 
 // arguments. The call reads it. Its checked ends still own the remainder.
 function prepared(frame: mut<Frame>, source: Source, target: ValueTarget): ExpressionId {
     const value = target.callee;
-    if (is<Id<Constant>>(value)) {return taken(frame, source, value);}
+    if (is<Id<Constant>>(value)) {
+        return taken(frame, source, value);
+    }
     return slotValue(frame, source, value);
 }
 
 // The function behind a value that the compiler has followed. Its environment and the loop are its first inputs.
-function knownFunction(frame: mut<Frame>, source: Source, variables: Variables, body: BodyId, target: ValueTarget, inputs: mut<IdList<Expression>>): ExpressionId {
+function knownFunction(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    body: BodyId,
+    target: ValueTarget,
+    inputs: mut<IdList<Expression>>,
+): ExpressionId {
     const callee = target.callee;
     const typed = is<Id<Slot>>(callee) && variables.directEnvironment(callee);
     const value = typed || nameOnly(source, target) ? null : prepared(frame, source, target);
@@ -143,8 +175,9 @@ function knownFunction(frame: mut<Frame>, source: Source, variables: Variables, 
         const binding = selected === null ? frame.link.instance(body) : frame.link.host(selected);
         return reference(frame.link.tree, binding);
     }
-    if (typed && is<Id<Slot>>(callee)) {inputs.append(frame.variable(callee));}
-    else if (value !== null && captureCount(source.program, body) !== 0) {
+    if (typed && is<Id<Slot>>(callee)) {
+        inputs.append(frame.variable(callee));
+    } else if (value !== null && captureCount(source.program, body) !== 0) {
         const type = environmentType(frame.link, body);
         const object = member(frame.link.tree, value, objectName);
         inputs.append(applied(frame.link, runtimeKnown, type, object));
@@ -156,12 +189,22 @@ function knownFunction(frame: mut<Frame>, source: Source, variables: Variables, 
 
 // §14.1. Both checks have already run. The pop retains the space used by the append.
 // Restore before the enclosing handler or any later operand can observe the list.
-function splitCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call,
-    method: ExpressionId, inputs: mut<IdList<Expression>>, type: TypeId): void {
+function splitCall(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    id: OperationId,
+    operation: Call,
+    method: ExpressionId,
+    inputs: mut<IdList<Expression>>,
+    type: TypeId,
+): void {
     const front = inputs.count() - 2;
     const left = frame.link.tree.expressions.at(inputs.at(front));
     const right = frame.link.tree.expressions.at(inputs.at(front + 1));
-    if (!is<Subscript>(left) || !is<Subscript>(right)) {throw new Error("Expected two temporary list elements");}
+    if (!is<Subscript>(left) || !is<Subscript>(right)) {
+        throw new Error("Expected two temporary list elements");
+    }
     const list = left.value;
     const index = frame.link.plain(intrinsicInt);
     const first = frame.keep(left.index, index);
@@ -185,8 +228,9 @@ function splitCall(frame: mut<Frame>, source: Source, variables: Variables, id: 
     let inside = new IdList<Statement>();
     const result = operation.result;
     let answer: ExpressionId | null = null;
-    if (result === null || !source.completes(id)) {inside.append(frame.link.tree.addStatement(new Evaluate(call, true)));}
-    else {
+    if (result === null || !source.completes(id)) {
+        inside.append(frame.link.tree.addStatement(new Evaluate(call, true)));
+    } else {
         const binding = frame.link.tree.bindings.add(new Binding(null));
         const type = valueType(frame.link, source.slot(result).type);
         frame.statement(new Variable(binding, type, null));
@@ -202,13 +246,23 @@ function splitCall(frame: mut<Frame>, source: Source, variables: Variables, id: 
     const action = frame.link.tree.block(inside);
     const after = frame.link.tree.block(cleanup);
     frame.statement(new Protect(action, null, after));
-    if (answer !== null) {finish(frame, source, variables, id, answer);}
+    if (answer !== null) {
+        finish(frame, source, variables, id, answer);
+    }
 }
 
 // f.call(loop, a, b), or a direct call if it is known which function the value is
-export function valueCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
+export function valueCall(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    id: OperationId,
+    operation: Call,
+): void {
     const target = operation.target;
-    if (!is<ValueTarget>(target)) {throw new Error("Expected a call of a function value");}
+    if (!is<ValueTarget>(target)) {
+        throw new Error("Expected a call of a function value");
+    }
     const callee = target.callee;
     const type = is<Id<Constant>>(callee) ? callableType(source.program, callee) : source.slot(callee).type;
     let inputs = new IdList<Expression>();
@@ -226,21 +280,29 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
         }
         giveLoop(frame, inputs, source.layout.valueLooped(type));
         method = member(frame.link.tree, value, "call");
-    } else {method = knownFunction(frame, source, variables, body, target, inputs);}
+    } else {
+        method = knownFunction(frame, source, variables, body, target, inputs);
+    }
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const input = source.program.types.parameterType(type, position);
         const access = source.program.types.parameterAccess(type, position);
         inputs.append(passed(frame, source, given, input, access));
     }
-    if (split) {return splitCall(frame, source, variables, id, operation, method, inputs, type);}
-    if (body !== null) {giveFrame(frame, source, operation, inputs);}
+    if (split) {
+        return splitCall(frame, source, variables, id, operation, method, inputs, type);
+    }
+    if (body !== null) {
+        giveFrame(frame, source, operation, inputs);
+    }
     const result = invoke(frame.link.tree, method, inputs);
     finish(frame, source, variables, id, result);
 }
 
 function callableType(program: Program, id: ConstantId): TypeId {
     const constant = program.value(id);
-    if (!is<CallableConstant>(constant)) {throw new Error("Expected a function");}
+    if (!is<CallableConstant>(constant)) {
+        throw new Error("Expected a function");
+    }
     return constant.type;
 }

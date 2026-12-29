@@ -15,15 +15,27 @@ export class NumericBits implements ImplicitlyCopyable {
     }
 
     fits(width: uint32): boolean {
-        if (width === 128) {return true;}
-        if (this.word0 !== 0 || this.word1 !== 0) {return false;}
-        if (width === 64) {return true;}
-        if (this.word2 !== 0) {return false;}
-        return width === 32 || (width < 32 && (this.word3 >> width) === 0);
+        if (width === 128) {
+            return true;
+        }
+        if (this.word0 !== 0 || this.word1 !== 0) {
+            return false;
+        }
+        if (width === 64) {
+            return true;
+        }
+        if (this.word2 !== 0) {
+            return false;
+        }
+        return width === 32 || (width < 32 && this.word3 >> width === 0);
     }
 
     same(other: NumericBits): boolean {
-        return this.word0 === other.word0 && this.word1 === other.word1
-            && this.word2 === other.word2 && this.word3 === other.word3;
+        return (
+            this.word0 === other.word0 &&
+            this.word1 === other.word1 &&
+            this.word2 === other.word2 &&
+            this.word3 === other.word3
+        );
     }
 }

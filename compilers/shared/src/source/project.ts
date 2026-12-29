@@ -1,4 +1,12 @@
-import { type borrow, is, move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import {
+    type borrow,
+    is,
+    move,
+    type ImplicitlyCopyable,
+    type int32,
+    type owned,
+    type uint32,
+} from "../platform/core.js";
 import { startsAt, validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/identity/id.js";
@@ -12,11 +20,15 @@ export function validFlag(value: boolean): boolean {
     return value === true || value === false;
 }
 
-export function languagePath(text: string): boolean { return startsAt(text, 0, "lang:"); }
+export function languagePath(text: string): boolean {
+    return startsAt(text, 0, "lang:");
+}
 
 // The names that cannot belong to a library, even when a caller offers a module for one of them.
 export function libraryReservation(name: string): string | null {
-    if (languagePath(name)) {return "The language supplies lang: modules.";}
+    if (languagePath(name)) {
+        return "The language supplies lang: modules.";
+    }
     const reserved = name === "tsonic" || startsAt(name, 0, "tsonic/") || startsAt(name, 0, "tsonic:");
     return reserved ? "Names that begin with tsonic belong to no library." : null;
 }
@@ -34,20 +46,32 @@ export class ModuleKey implements ImplicitlyCopyable {
         this.number = number;
     }
 
-    numbered(number: uint32): ModuleKey { return new ModuleKey(this.instance, this.module, number); }
+    numbered(number: uint32): ModuleKey {
+        return new ModuleKey(this.instance, this.module, number);
+    }
 
-    text(): uint32 | null { return this.number === 0 ? null : this.number; }
+    text(): uint32 | null {
+        return this.number === 0 ? null : this.number;
+    }
 
-    valid(): boolean { return validLabel(this.instance) && validLabel(this.module); }
+    valid(): boolean {
+        return validLabel(this.instance) && validLabel(this.module);
+    }
 
     // The source of the language itself. No module of a project has an empty name.
-    language(): boolean { return this.instance === ""; }
+    language(): boolean {
+        return this.instance === "";
+    }
 
     // That of the language comes last.
     compare(other: ModuleKey): int32 {
-        if (this.language() !== other.language()) {return this.language() ? 1 : -1;}
+        if (this.language() !== other.language()) {
+            return this.language() ? 1 : -1;
+        }
         const order = compareScalars(this.instance, other.instance);
-        if (order !== 0) {return order;}
+        if (order !== 0) {
+            return order;
+        }
         const second = compareScalars(this.module, other.module);
         return second !== 0 ? second : this.number < other.number ? -1 : this.number > other.number ? 1 : 0;
     }
@@ -96,13 +120,17 @@ export class SourcePaths implements ImplicitlyCopyable {
 // A module that a target has described. It has for each import of its text the module that it leads to.
 export class DescribedUnit {
     readonly references: IdList<ModuleKey>;
-    constructor(references: owned<IdList<ModuleKey>>) { this.references = move(references); }
+    constructor(references: owned<IdList<ModuleKey>>) {
+        this.references = move(references);
+    }
 }
 
 // The file for all targets of a module that has a file for this target. Only its headers count.
 export class FormUnit implements ImplicitlyCopyable {
     readonly module: ModuleId;
-    constructor(module: ModuleId) { this.module = module; }
+    constructor(module: ModuleId) {
+        this.module = module;
+    }
 }
 
 export class UnitSource {
@@ -115,8 +143,13 @@ export class UnitSource {
     // Null for a file that is a module of the program.
     private readonly role: DescribedUnit | FormUnit | null;
 
-    constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        role: owned<DescribedUnit | FormUnit | null>) {
+    constructor(
+        id: ModuleId,
+        key: ModuleKey,
+        paths: SourcePaths,
+        text: SourceText,
+        role: owned<DescribedUnit | FormUnit | null>,
+    ) {
         this.shared = false;
         this.identity = id;
         this.name = key;
@@ -151,7 +184,9 @@ export class UnitSource {
     }
 
     // True for a file for all targets that is not in force.
-    form(): boolean { return this.inForce() !== null; }
+    form(): boolean {
+        return this.inForce() !== null;
+    }
 
     // The module that is in force instead of this file.
     inForce(): ModuleId | null {

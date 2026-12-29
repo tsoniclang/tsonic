@@ -6,7 +6,18 @@ import type { Body, BodyRows } from "../core/bodies/body.js";
 import { Widen } from "../core/operations/build.js";
 import { Not, Test } from "../core/operations/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/storage/constant.js";
-import { BreakExit, Choose, ContinueExit, type Exit, type Handler, Leave, Loop, Protect, ReturnExit, Scope } from "../core/operations/control.js";
+import {
+    BreakExit,
+    Choose,
+    ContinueExit,
+    type Exit,
+    type Handler,
+    Leave,
+    Loop,
+    Protect,
+    ReturnExit,
+    Scope,
+} from "../core/operations/control.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import { Inputs, partSlots, resultOf, returnedTo } from "../core/bodies/inputs.js";
 import type { LoopId } from "../core/storage/marks.js";
@@ -20,8 +31,27 @@ import type { Ways } from "../core/bodies/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Fork, Paths } from "../flow/paths.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { gather, type Route, routeBreak, routeClosed, routeContinue, routeError, routeReturn, Routes } from "../flow/routes.js";
-import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
+import {
+    gather,
+    type Route,
+    routeBreak,
+    routeClosed,
+    routeContinue,
+    routeError,
+    routeReturn,
+    Routes,
+} from "../flow/routes.js";
+import {
+    type borrow,
+    Error,
+    is,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Answer, type Answers, Branch, type States } from "./answers.js";
@@ -142,14 +172,20 @@ class Walk<Q extends Question> {
 
     private constant(this: mut<Walk<Q>>, id: Id<Constant>): uint32 {
         const row = this.constants.at(id);
-        if (is<ScalarConstant>(row)) {return truthOf(row.value);}
-        if (!is<StaticConstant>(row)) {return undecided;}
+        if (is<ScalarConstant>(row)) {
+            return truthOf(row.value);
+        }
+        if (!is<StaticConstant>(row)) {
+            return undecided;
+        }
         const value = this.question.term(row.term, this.reports);
         return value === null ? undecided : truthOf(value);
     }
 
     private operand(this: mut<Walk<Q>>, value: Operand): uint32 {
-        if (is<Id<Constant>>(value)) {return this.constant(value);}
+        if (is<Id<Constant>>(value)) {
+            return this.constant(value);
+        }
         const slot = wholeSlot(this.rows, value);
         return slot === null ? undecided : this.held(slot);
     }
@@ -158,19 +194,27 @@ class Walk<Q extends Question> {
     private open(this: mut<Walk<Q>>, truth: uint32): Answers {
         let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
         let rule = new Union<Q>(this.question, this.reports);
-        if (truth !== surelyFalse) {gather(answers.yes, this.members.facts, rule);}
-        if (truth !== surelyTrue) {gather(answers.no, this.members.facts, rule);}
+        if (truth !== surelyFalse) {
+            gather(answers.yes, this.members.facts, rule);
+        }
+        if (truth !== surelyTrue) {
+            gather(answers.no, this.members.facts, rule);
+        }
         return move(answers);
     }
 
     private remember(this: mut<Walk<Q>>, slot: SlotId, answers: owned<Answers>): void {
-        if (rowCount(this.latest) !== 0) {popRow(this.latest);}
+        if (rowCount(this.latest) !== 0) {
+            popRow(this.latest);
+        }
         appendRow(this.latest, new Answer(slot, move(answers), this.members.facts.logged()));
     }
 
     // The slot whose answers are known here.
     private answered(): SlotId | null {
-        if (rowCount(this.latest) === 0) {return null;}
+        if (rowCount(this.latest) === 0) {
+            return null;
+        }
         const last: borrow<Answer> = rowAt(this.latest, 0);
         return last.seen === this.members.facts.logged() ? last.slot : null;
     }
@@ -178,7 +222,9 @@ class Walk<Q extends Question> {
     // The slot `to` has got the truth value of `from`, or of a constant if that is null. True if it also has the answers.
     private pass(this: mut<Walk<Q>>, from: SlotId | null, to: SlotId, truth: uint32): boolean {
         this.note(to, truth);
-        if (!this.asks || !this.temporary(to)) {return false;}
+        if (!this.asks || !this.temporary(to)) {
+            return false;
+        }
         const known = this.answered();
         if (known !== null && from !== null && known.same(from)) {
             let last: mut<Answer> = editRow(this.latest, 0);
@@ -191,12 +237,23 @@ class Walk<Q extends Question> {
     }
 
     // One answer of a test, with the members that are left then.
-    private side(this: mut<Walk<Q>>, answers: mut<Answers>, positive: boolean, place: RegionId, left: TypeId | null): void {
+    private side(
+        this: mut<Walk<Q>>,
+        answers: mut<Answers>,
+        positive: boolean,
+        place: RegionId,
+        left: TypeId | null,
+    ): void {
         const mark = this.members.facts.mark();
-        if (left !== null && this.members.certain(place)) {this.members.facts.set(place, left);}
+        if (left !== null && this.members.certain(place)) {
+            this.members.facts.set(place, left);
+        }
         let rule = new Union<Q>(this.question, this.reports);
-        if (positive) {gather(answers.yes, this.members.facts, rule);}
-        else {gather(answers.no, this.members.facts, rule);}
+        if (positive) {
+            gather(answers.yes, this.members.facts, rule);
+        } else {
+            gather(answers.no, this.members.facts, rule);
+        }
         this.members.facts.undo(mark);
     }
 
@@ -207,12 +264,18 @@ class Walk<Q extends Question> {
         }
         const place = this.members.place(this.question, operation.place, this.reports);
         const division = this.question.test(this.rows, operation, this.members.facts.get(place), this.reports);
-        if (division === null) {return;}
+        if (division === null) {
+            return;
+        }
         this.members.refill(this.question, operation.result, this.reports);
         this.note(operation.result, division.truth);
         let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
-        if (division.truth !== surelyFalse) {this.side(answers, true, place, division.yes);}
-        if (division.truth !== surelyTrue) {this.side(answers, false, place, division.no);}
+        if (division.truth !== surelyFalse) {
+            this.side(answers, true, place, division.yes);
+        }
+        if (division.truth !== surelyTrue) {
+            this.side(answers, false, place, division.no);
+        }
         this.remember(operation.result, move(answers));
     }
 
@@ -226,7 +289,9 @@ class Walk<Q extends Question> {
         const inner = this.operand(operation.operand);
         const place = operation.operand;
         const from = is<Id<Constant>>(place) ? null : wholeSlot(this.rows, place);
-        if (!this.pass(from, operation.result, inner === undecided ? undecided : undecided - inner)) {return;}
+        if (!this.pass(from, operation.result, inner === undecided ? undecided : undecided - inner)) {
+            return;
+        }
         let last: mut<Answer> = editRow(this.latest, 0);
         last.answers.reverse();
     }
@@ -239,15 +304,21 @@ class Walk<Q extends Question> {
         this.members.begins(operation, inputs);
         for (let i: uint32 = 0; i < this.members.begun.count(); i += 1) {
             const lent = wholeSlot(this.rows, this.members.begun.at(i));
-            if (lent !== null) {this.note(lent, undecided);}
+            if (lent !== null) {
+                this.note(lent, undecided);
+            }
         }
         // Without an entry nothing can end, and only a smaller type says something about a value.
-        if (!this.asks || (this.members.facts.count() === 0 && !is<Widen>(operation))) {return;}
+        if (!this.asks || (this.members.facts.count() === 0 && !is<Widen>(operation))) {
+            return;
+        }
         const carried = this.members.carried(this.question, operation, this.reports);
         this.carried = carried;
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
             const input = inputs.at(i);
-            if (!input.taken) {continue;}
+            if (!input.taken) {
+                continue;
+            }
             this.members.refill(this.question, input.slot, this.reports);
         }
         this.members.change(this.question, operation, this.reports);
@@ -259,39 +330,60 @@ class Walk<Q extends Question> {
             this.test(operation);
             return;
         }
-        if (this.members.facts.count() !== 0) {this.refills(operation);}
+        if (this.members.facts.count() !== 0) {
+            this.refills(operation);
+        }
         const carried = this.carried;
-        if (carried !== null) {this.members.install(this.question, operation, carried, this.reports);}
-        if (is<Not>(operation)) {this.negate(operation);}
-        else if (is<Copy>(operation)) {this.copies(operation.place, operation.result);}
-        else if (is<Move>(operation)) {this.copies(operation.place, operation.result);}
-        else if (is<Write>(operation)) {
+        if (carried !== null) {
+            this.members.install(this.question, operation, carried, this.reports);
+        }
+        if (is<Not>(operation)) {
+            this.negate(operation);
+        } else if (is<Copy>(operation)) {
+            this.copies(operation.place, operation.result);
+        } else if (is<Move>(operation)) {
+            this.copies(operation.place, operation.result);
+        } else if (is<Write>(operation)) {
             const slot = wholeSlot(this.rows, operation.place);
             const value = operation.value;
-            if (slot === null) {return;}
+            if (slot === null) {
+                return;
+            }
             const truth = is<Id<Slot>>(value) ? this.held(value) : this.constant(value);
             this.pass(is<Id<Slot>>(value) ? value : null, slot, truth);
         } else {
             const slot = resultOf(operation);
-            if (slot !== null) {this.note(slot, undecided);}
+            if (slot !== null) {
+                this.note(slot, undecided);
+            }
         }
     }
 
     private refills(this: mut<Walk<Q>>, operation: Operation): void {
         const result = resultOf(operation);
-        if (result !== null) {this.members.refill(this.question, result, this.reports);}
+        if (result !== null) {
+            this.members.refill(this.question, result, this.reports);
+        }
         const returned = returnedTo(operation);
-        if (returned !== null) {this.members.refill(this.question, returned, this.reports);}
-        if (!is<Parts>(operation)) {return;}
+        if (returned !== null) {
+            this.members.refill(this.question, returned, this.reports);
+        }
+        if (!is<Parts>(operation)) {
+            return;
+        }
         const parts = partSlots(this.rows, operation);
-        for (let i: uint32 = 0; i < parts.count(); i += 1) {this.members.refill(this.question, parts.at(i), this.reports);}
+        for (let i: uint32 = 0; i < parts.count(); i += 1) {
+            this.members.refill(this.question, parts.at(i), this.reports);
+        }
     }
 
     // From this operation on, leaving some of the open scopes can end with an error.
     private holds(this: mut<Walk<Q>>, id: OperationId): void {
         for (let i: uint32 = 0; i < rowCount(this.holders); i += 1) {
             const holder: Holder = rowAt(this.holders, i);
-            if (holder.exit !== 0 && holder.exit <= id.position + 1) {this.routes.holdAt(holder.frame);}
+            if (holder.exit !== 0 && holder.exit <= id.position + 1) {
+                this.routes.holdAt(holder.frame);
+            }
         }
     }
 
@@ -300,7 +392,9 @@ class Walk<Q extends Question> {
         const last = rowCount(this.rounds) - 1;
         for (let i: uint32 = 0; i <= last; i += 1) {
             const round: borrow<Round> = rowAt(this.rounds, last - i);
-            if (round.mark.same(loop)) {return i;}
+            if (round.mark.same(loop)) {
+                return i;
+            }
         }
         throw new Error("The loop is not open");
     }
@@ -309,8 +403,15 @@ class Walk<Q extends Question> {
         const loop = is<BreakExit>(exit) ? exit.loop : is<ContinueExit>(exit) ? exit.loop : null;
         const passed: uint32 = loop === null ? 0 : this.passes(loop);
         this.holds(id);
-        this.go(is<BreakExit>(exit) ? routeBreak.past(passed) : is<ContinueExit>(exit) ? routeContinue.past(passed)
-            : is<ReturnExit>(exit) ? routeReturn : routeError);
+        this.go(
+            is<BreakExit>(exit)
+                ? routeBreak.past(passed)
+                : is<ContinueExit>(exit)
+                  ? routeContinue.past(passed)
+                  : is<ReturnExit>(exit)
+                    ? routeReturn
+                    : routeError,
+        );
         this.routes.active = false;
     }
 
@@ -349,7 +450,9 @@ class Walk<Q extends Question> {
     // The blocks of an operation that is kept. False if it has none.
     private opens(this: mut<Walk<Q>>, id: OperationId, operation: Operation): boolean {
         const blocks = blocksOf(operation);
-        if (rowCount(blocks) === 0) {return false;}
+        if (rowCount(blocks) === 0) {
+            return false;
+        }
         const first = this.kept.open(id, rowCount(blocks));
         const mark = this.members.facts.mark();
         if (is<Loop>(operation)) {
@@ -363,15 +466,20 @@ class Walk<Q extends Question> {
         if (is<Scope>(operation)) {
             appendRow(this.holders, new Holder(this.routes.depth(), this.ways.exit(id)));
             this.routes.openScope();
-        } else if (is<Protect>(operation)) {this.routes.openGuard(mark, operation.handler !== null, operation.finalizer !== null);}
-        else {this.marks.append(mark);}
+        } else if (is<Protect>(operation)) {
+            this.routes.openGuard(mark, operation.handler !== null, operation.finalizer !== null);
+        } else {
+            this.marks.append(mark);
+        }
         this.enter(rowAt(blocks, 0), first, id, 0);
         return true;
     }
 
     private step(this: mut<Walk<Q>>, level: Level, id: OperationId): void {
         const operation: Operation = this.rows.operations.at(id).operation;
-        if (!this.ways.reached(id)) {throw new Error("An instance gets to an operation that no type can reach");}
+        if (!this.ways.reached(id)) {
+            throw new Error("An instance gets to an operation that no type can reach");
+        }
         if (is<Choose>(operation)) {
             this.choose(id, operation, level.list);
             return;
@@ -384,9 +492,15 @@ class Walk<Q extends Question> {
         }
         const nested = is<Scope | Loop | Protect>(operation);
         const fails = this.ways.fails(id);
-        if (!nested && fails && !is<Write>(operation)) {this.go(routeError);}
-        if (suspends(operation)) {this.go(routeClosed);}
-        if (this.opens(id, operation)) {return;}
+        if (!nested && fails && !is<Write>(operation)) {
+            this.go(routeError);
+        }
+        if (suspends(operation)) {
+            this.go(routeClosed);
+        }
+        if (this.opens(id, operation)) {
+            return;
+        }
         this.passed(id, operation);
     }
 
@@ -394,8 +508,12 @@ class Walk<Q extends Question> {
     private passed(this: mut<Walk<Q>>, id: OperationId, operation: Operation): void {
         this.fills(operation);
         // The release of the old value has failed. The new one is stored all the same.
-        if (is<Write>(operation) && this.ways.fails(id)) {this.go(routeError);}
-        if (!this.ways.completes(id)) {this.routes.active = false;}
+        if (is<Write>(operation) && this.ways.fails(id)) {
+            this.go(routeError);
+        }
+        if (!this.ways.completes(id)) {
+            this.routes.active = false;
+        }
     }
 
     // A side of an open choice has ended.
@@ -408,8 +526,12 @@ class Walk<Q extends Question> {
             gather(branch.after, this.members.facts, rule);
             if (branch.meet(slot)) {
                 const last: borrow<Answer> = rowAt(this.latest, 0);
-                if (last.answers.enter(this.members.facts, true)) {gather(branch.answers.yes, this.members.facts, rule);}
-                if (last.answers.enter(this.members.facts, false)) {gather(branch.answers.no, this.members.facts, rule);}
+                if (last.answers.enter(this.members.facts, true)) {
+                    gather(branch.answers.yes, this.members.facts, rule);
+                }
+                if (last.answers.enter(this.members.facts, false)) {
+                    gather(branch.answers.no, this.members.facts, rule);
+                }
             }
         }
         if (level.part === 0) {
@@ -422,7 +544,9 @@ class Walk<Q extends Question> {
         this.routes.active = branch.after.resume(this.members.facts);
         const value = branch.slot;
         const answers = move(branch).finish();
-        if (value !== null && this.routes.active) {this.remember(value, move(answers));}
+        if (value !== null && this.routes.active) {
+            this.remember(value, move(answers));
+        }
     }
 
     private repeats(this: mut<Walk<Q>>, level: Level, owner: OperationId, operation: Loop): void {
@@ -463,7 +587,9 @@ class Walk<Q extends Question> {
         const finalizer = operation.finalizer;
         const first = level.list - level.part;
         const last: uint32 = handler === null ? 1 : 2;
-        if (handler !== null && level.part === 0 && this.handles(owner, handler, first + 1)) {return;}
+        if (handler !== null && level.part === 0 && this.handles(owner, handler, first + 1)) {
+            return;
+        }
         if (finalizer !== null && level.part !== last) {
             let rule = new Union<Q>(this.question, this.reports);
             this.routes.finalizer(this.members.facts, rule);
@@ -475,7 +601,9 @@ class Walk<Q extends Question> {
         this.holds(owner);
         let rule = new Union<Q>(this.question, this.reports);
         this.routes.closeGuard(this.members.facts, rule, this.members.written, from);
-        if (finalizer !== null || this.kept.handles(owner)) {return;}
+        if (finalizer !== null || this.kept.handles(owner)) {
+            return;
+        }
         const around = rowAt(this.levels, rowCount(this.levels) - 1).list;
         this.kept.unwrap(owner, around);
     }
@@ -484,12 +612,17 @@ class Walk<Q extends Question> {
         const level = popRow(this.levels);
         this.positions.pop();
         const owner = level.owner;
-        if (owner === null) {return;}
+        if (owner === null) {
+            return;
+        }
         const operation: Operation = this.rows.operations.at(owner).operation;
-        if (is<Choose>(operation)) {this.joins(level, owner, operation);}
-        else if (is<Loop>(operation)) {this.repeats(level, owner, operation);}
-        else if (is<Protect>(operation)) {this.protects(level, owner, operation);}
-        else if (is<Scope>(operation)) {
+        if (is<Choose>(operation)) {
+            this.joins(level, owner, operation);
+        } else if (is<Loop>(operation)) {
+            this.repeats(level, owner, operation);
+        } else if (is<Protect>(operation)) {
+            this.protects(level, owner, operation);
+        } else if (is<Scope>(operation)) {
             this.holds(owner);
             popRow(this.holders);
             let rule = new Union<Q>(this.question, this.reports);
@@ -507,7 +640,9 @@ class Walk<Q extends Question> {
     run(this: mut<Walk<Q>>, root: Block): boolean {
         this.enter(root, 0, null, 0);
         while (rowCount(this.levels) !== 0) {
-            if (this.reports.stopped()) {return false;}
+            if (this.reports.stopped()) {
+                return false;
+            }
             const last = rowCount(this.levels) - 1;
             const level: Level = rowAt(this.levels, last);
             const position = this.positions.at(last);
@@ -525,10 +660,18 @@ class Walk<Q extends Question> {
     // The slot of a decided truth value that this operation fills and does nothing else. A test also reads its place, and the
     // verification of the instance has to see that.
     private answers(operation: Operation): SlotId | null {
-        const slot = is<Not>(operation) ? operation.result : is<Copy>(operation) ? operation.result
-            : is<Move>(operation) ? operation.result
-            : is<Write>(operation) ? wholeSlot(this.rows, operation.place) : null;
-        if (slot === null) {return null;}
+        const slot = is<Not>(operation)
+            ? operation.result
+            : is<Copy>(operation)
+              ? operation.result
+              : is<Move>(operation)
+                ? operation.result
+                : is<Write>(operation)
+                  ? wholeSlot(this.rows, operation.place)
+                  : null;
+        if (slot === null) {
+            return null;
+        }
         const known = this.held(slot);
         return known === surelyTrue || known === surelyFalse ? slot : null;
     }
@@ -539,7 +682,9 @@ class Walk<Q extends Question> {
         let inputs = new Inputs();
         for (let next = this.rows.operations.count(); next > 0; next -= 1) {
             const id = new Id<OperationRow>(next - 1);
-            if (!this.kept.has(id)) {continue;}
+            if (!this.kept.has(id)) {
+                continue;
+            }
             const operation: Operation = this.rows.operations.at(id).operation;
             const slot = this.answers(operation);
             if (slot !== null && read.at(slot.position) === 0) {
@@ -547,7 +692,9 @@ class Walk<Q extends Question> {
                 continue;
             }
             inputs.read(this.rows, operation);
-            for (let i: uint32 = 0; i < inputs.count(); i += 1) {read.replace(inputs.at(i).slot.position, 1);}
+            for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+                read.replace(inputs.at(i).slot.position, 1);
+            }
         }
         const empty = new Kept(0);
         const kept = move(this.kept);
@@ -557,9 +704,16 @@ class Walk<Q extends Question> {
 }
 
 // The operations that can run. Null if the work is refused.
-export function active<Q extends Question>(question: mut<Q>, body: Body, ways: Ways, constants: Arena<Constant>,
-    reports: mut<Reports>): Kept | null {
+export function active<Q extends Question>(
+    question: mut<Q>,
+    body: Body,
+    ways: Ways,
+    constants: Arena<Constant>,
+    reports: mut<Reports>,
+): Kept | null {
     let walk = new Walk<Q>(body.rows, ways, constants, question, reports);
-    if (!walk.run(body.root)) {return null;}
+    if (!walk.run(body.root)) {
+        return null;
+    }
     return move(walk).finish();
 }

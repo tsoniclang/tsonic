@@ -1,8 +1,10 @@
 import {
-    type VmPages, type CpuSample, type Interfaces,
+    type VmPages,
+    type CpuSample,
+    type Interfaces,
     vmPages as hostVmPages,
     nativeCpus as hostNativeCpus,
-    networkSnapshot as hostNetworkSnapshot
+    networkSnapshot as hostNetworkSnapshot,
 } from "platform:os";
 
 export function vmPages(): VmPages {

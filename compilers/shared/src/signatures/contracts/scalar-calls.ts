@@ -14,7 +14,13 @@ export class ScalarWinner implements ImplicitlyCopyable {
     readonly actuals: TypeRange;
     readonly signature: TypeId;
 
-    constructor(members: TypeRange, declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, signature: TypeId) {
+    constructor(
+        members: TypeRange,
+        declaration: DeclarationId,
+        owner: TypeId | null,
+        actuals: TypeRange,
+        signature: TypeId,
+    ) {
         this.members = members;
         this.declaration = declaration;
         this.owner = owner;
@@ -35,16 +41,24 @@ export class Coverage {
     }
 
     record(this: mut<Coverage>, winner: ScalarWinner): void {
-        if (this.cases.insert(winner.members.domain, 0, rowCount(this.winners)) !== null) {throw new Error("Repeated scalar substitution");}
+        if (this.cases.insert(winner.members.domain, 0, rowCount(this.winners)) !== null) {
+            throw new Error("Repeated scalar substitution");
+        }
         appendRow(this.winners, winner);
     }
 
-    count(): uint32 { return rowCount(this.winners); }
-    at(index: uint32): ScalarWinner { return rowAt(this.winners, index); }
+    count(): uint32 {
+        return rowCount(this.winners);
+    }
+    at(index: uint32): ScalarWinner {
+        return rowAt(this.winners, index);
+    }
 
     winner(domain: uint32): ScalarWinner {
         const found = this.cases.lookup(domain, 0);
-        if (found === null) {throw new Error("Scalar substitution outside the checked domain");}
+        if (found === null) {
+            throw new Error("Scalar substitution outside the checked domain");
+        }
         return this.at(found);
     }
 }
@@ -71,7 +85,9 @@ export class ScalarCalls {
 
     selected(site: NodeId, signature: TypeId, domain: uint32): ScalarWinner {
         const index = this.calls.lookup(site.position, signature.position);
-        if (index === null) {throw new Error("Missing scalar coverage");}
+        if (index === null) {
+            throw new Error("Missing scalar coverage");
+        }
         return rowAt(this.proofs, index).winner(domain);
     }
 }

@@ -36,8 +36,12 @@ test("postfix angles enclose a list of type roots and ordinary arguments keep th
 });
 
 test("a failed angle parse restores the relational token, escapes, lines, and both admission counters", () => {
-    for (const input of ["x < y + z > (other)", "x < f() > (other)", "x < (y + z) > (other)",
-        "x < \\u0079 /*\r\n𝄞 */ + z > (\\u006fther)"]) {
+    for (const input of [
+        "x < y + z > (other)",
+        "x < f() > (other)",
+        "x < (y + z) > (other)",
+        "x < \\u0079 /*\r\n𝄞 */ + z > (\\u006fther)",
+    ]) {
         const { syntax, node, text } = expression(input);
         assert.equal(syntax.operator(node), "Greater");
         const compared = syntax.child(node, 0);
@@ -53,8 +57,11 @@ test("a failed angle parse restores the relational token, escapes, lines, and bo
 
 test("outer comparisons, shifts, adjacent closers and siblings do not hide a nested application", () => {
     for (const [input, expected] of [
-        ["left < f<T>(x)", "Less"], ["left + f<T>(x)", "Add"], ["left >> f<T>(x)", "ShiftRight"],
-        ["left <= f<T>(x)", "LessEqual"], ["left << f<T>(x)", "ShiftLeft"],
+        ["left < f<T>(x)", "Less"],
+        ["left + f<T>(x)", "Add"],
+        ["left >> f<T>(x)", "ShiftRight"],
+        ["left <= f<T>(x)", "LessEqual"],
+        ["left << f<T>(x)", "ShiftLeft"],
         ["left < middle && other < f<T>(x)", "LogicalAnd"],
     ] as const) {
         const { syntax, node } = expression(input);

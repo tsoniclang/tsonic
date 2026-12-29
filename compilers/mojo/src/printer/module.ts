@@ -15,9 +15,13 @@ function path(out: mut<Writer>, module: string): void {
     while (true) {
         const end = findUnits(module, ".", start);
         const part = sliceUnits(module, start, end === null ? unitLength(module) : end);
-        if (part === null) {throw new Error("Split a character of the output");}
+        if (part === null) {
+            throw new Error("Split a character of the output");
+        }
         identifier(out, part);
-        if (end === null) {return;}
+        if (end === null) {
+            return;
+        }
         out.text(".");
         start = end + 1;
     }
@@ -36,8 +40,12 @@ function link(out: mut<Writer>, module: string, name: string, own: string): void
 }
 
 function printItem(code: mut<Code>, item: Item): void {
-    if (is<Deprecation>(item)) {return code.notice(item);}
-    if (is<Import>(item)) {return link(code.text.out, item.module, item.name, code.text.names.of(item.binding));}
+    if (is<Deprecation>(item)) {
+        return code.notice(item);
+    }
+    if (is<Import>(item)) {
+        return link(code.text.out, item.module, item.name, code.text.names.of(item.binding));
+    }
     if (is<StructItem>(item)) {
         code.text.out.text("\n\n");
         code.structure(item);
@@ -68,7 +76,9 @@ function hidden(code: Code): string {
     let out = new Writer();
     for (let position: uint32 = 0; position < code.text.names.hiddenCount(); position += 1) {
         const alias = code.text.names.hiddenAlias(position);
-        if (alias !== null) {link(out, "std.prelude", code.text.names.hiddenName(position), alias);}
+        if (alias !== null) {
+            link(out, "std.prelude", code.text.names.hiddenName(position), alias);
+        }
     }
     return out.finish();
 }
@@ -80,16 +90,23 @@ function declare(code: mut<Code>, tree: Tree): void {
         const item = tree.items.row(position);
         if (is<FunctionItem>(item)) {
             // An overload set has one binding. Equal spellings with different ids still compete.
-            if (!code.text.names.declared(item.binding)) {code.declare(item.binding);}
+            if (!code.text.names.declared(item.binding)) {
+                code.declare(item.binding);
+            }
+        } else if (is<AliasItem>(item)) {
+            code.declare(item.binding);
+        } else if (is<ConstantItem>(item)) {
+            code.declare(item.binding);
+        } else if (is<StructItem>(item)) {
+            code.declare(item.binding);
         }
-        else if (is<AliasItem>(item)) {code.declare(item.binding);}
-        else if (is<ConstantItem>(item)) {code.declare(item.binding);}
-        else if (is<StructItem>(item)) {code.declare(item.binding);}
     }
     code.text.names.reserve(tree.bindings);
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
-        if (is<Import>(item)) {code.declare(item.binding);}
+        if (is<Import>(item)) {
+            code.declare(item.binding);
+        }
     }
 }
 
@@ -101,7 +118,9 @@ export function printModule(tree: Tree): string {
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
         // An empty line ends the imports.
-        if (linked && is<ConstantItem>(item)) {code.text.out.text("\n");}
+        if (linked && is<ConstantItem>(item)) {
+            code.text.out.text("\n");
+        }
         linked = is<Import>(item);
         printItem(code, item);
     }

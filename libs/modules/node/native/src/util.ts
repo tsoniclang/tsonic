@@ -4,20 +4,12 @@ import {
     formatWithOptionsParts,
     inspectBytesValue,
     inspectNumbersValue,
-    inspectTextValue
+    inspectTextValue,
 } from "./util/format";
-import {
-    parseArgs as parseArgsText,
-    ParseArgsOptionsConfig,
-    ParseArgsResult
-} from "./util/args";
+import { parseArgs as parseArgsText, ParseArgsOptionsConfig, ParseArgsResult } from "./util/args";
 export { FormatOptions } from "./util/format";
 export { ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult } from "./util/args";
-export {
-    parseEnv,
-    stripVTControlCharacters,
-    styleText
-} from "./util/platform";
+export { parseEnv, stripVTControlCharacters, styleText } from "./util/platform";
 
 export function format(template: string, ...parts: Slice<string>): string {
     return formatParts(template, parts);

@@ -28,8 +28,13 @@ export class Frame implements ImplicitlyCopyable {
     // The operation of the body below that called this one.
     readonly caller: OperationId | null;
 
-    constructor(code: CodeId, slots: ObjectId, environment: ObjectId | null, flags: uint32,
-        caller: OperationId | null) {
+    constructor(
+        code: CodeId,
+        slots: ObjectId,
+        environment: ObjectId | null,
+        flags: uint32,
+        caller: OperationId | null,
+    ) {
         this.code = code;
         this.slots = slots;
         this.environment = environment;
@@ -39,13 +44,17 @@ export class Frame implements ImplicitlyCopyable {
 }
 
 export function codeOf(source: Source, code: CodeId): borrow<Verified, source> {
-    if (is<RequestCode>(code)) {return source.request();}
+    if (is<RequestCode>(code)) {
+        return source.request();
+    }
     return is<Id<InstanceKey>>(code) ? source.instance(code).code : source.closure(code).code;
 }
 
 // The instance that the code is a part of. Null for the body of the request.
 export function instanceOf(source: Source, code: CodeId): InstanceId | null {
-    if (is<RequestCode>(code)) {return null;}
+    if (is<RequestCode>(code)) {
+        return null;
+    }
     return is<Id<InstanceKey>>(code) ? code : source.closure(code).owner;
 }
 

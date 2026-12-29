@@ -44,25 +44,37 @@ export class Sources {
     select(this: mut<Sources>, bindings: Bindings, headers: Headers): void {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!bindings.hasRequests(id) || !headers.hasBody(bindings, id) || !generic(bindings, headers, id)) {continue;}
+            if (!bindings.hasRequests(id) || !headers.hasBody(bindings, id) || !generic(bindings, headers, id)) {
+                continue;
+            }
             this.applied = true;
             break;
         }
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             const literal = bindings.hasSlash(id);
-            if (!literal && !this.applied && !bindings.hasRequests(id)) {continue;}
-            if (headers.hasBody(bindings, id) && (literal || !generic(bindings, headers, id))) {this.marked.append(id);}
+            if (!literal && !this.applied && !bindings.hasRequests(id)) {
+                continue;
+            }
+            if (headers.hasBody(bindings, id) && (literal || !generic(bindings, headers, id))) {
+                this.marked.append(id);
+            }
         }
     }
 
     // One that came later, from a text of `code`.
-    mark(this: mut<Sources>, id: DeclarationId): void { this.marked.append(id); }
+    mark(this: mut<Sources>, id: DeclarationId): void {
+        this.marked.append(id);
+    }
 
-    has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
+    has(id: DeclarationId): boolean {
+        return this.positions.lookup(id.position, 0) !== null;
+    }
 
     finished(id: DeclarationId): boolean {
-        if (this.has(id)) {return !this.at(id).rows().awaiting;}
+        if (this.has(id)) {
+            return !this.at(id).rows().awaiting;
+        }
         return id.position < this.translated.count() && this.translated.at(id.position) !== 0;
     }
 
@@ -73,7 +85,9 @@ export class Sources {
 
     at(id: DeclarationId): borrow<Source, this> {
         const position = this.positions.lookup(id.position, 0);
-        if (position === null) {throw new Error("Missing source for a required operand");}
+        if (position === null) {
+            throw new Error("Missing source for a required operand");
+        }
         return this.checked.at(new Id<Source>(position));
     }
 
@@ -83,8 +97,12 @@ export class Sources {
         for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
             const id = this.positions.leftAt(i);
             const position = this.positions.lookup(id, 0);
-            if (position === null) {throw new Error("Missing checked source");}
-            if (left.lookup(id, 0) === null) {kept.insert(id, 0, position);}
+            if (position === null) {
+                throw new Error("Missing checked source");
+            }
+            if (left.lookup(id, 0) === null) {
+                kept.insert(id, 0, position);
+            }
         }
         this.positions = move(kept);
     }
@@ -95,39 +113,64 @@ export class Sources {
         for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
             const id = this.positions.leftAt(i);
             const position = this.positions.lookup(id, 0);
-            if (position === null) {throw new Error("Missing checked source");}
-            if (this.checked.at(new Id<Source>(position)).rows().awaiting) {left.insert(id, 0, 0);}
+            if (position === null) {
+                throw new Error("Missing checked source");
+            }
+            if (this.checked.at(new Id<Source>(position)).rows().awaiting) {
+                left.insert(id, 0, 0);
+            }
         }
         this.without(left);
     }
 
     // The findings of a search are gone, so the bodies have to give them again.
     forgetRefused(this: mut<Sources>): void {
-        if (this.refused.count() === 0) {return;}
+        if (this.refused.count() === 0) {
+            return;
+        }
         let left = new PairIndex();
-        for (let i: uint32 = 0; i < this.refused.count(); i += 1) {left.insert(this.refused.at(i).position, 0, 0);}
+        for (let i: uint32 = 0; i < this.refused.count(); i += 1) {
+            left.insert(this.refused.at(i).position, 0, 0);
+        }
         this.refused = new IdList<Declaration>();
         this.without(left);
     }
 
     selected(): IdList<Declaration> {
         let result = new IdList<Declaration>();
-        for (let i: uint32 = 0; i < this.marked.count(); i += 1) {result.append(this.marked.at(i));}
+        for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
+            result.append(this.marked.at(i));
+        }
         return move(result);
     }
 
-    translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,
-        output: mut<Arena<Constant>>, reports: mut<Reports>): List<Body> | null {
+    translate(
+        this: mut<Sources>,
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        id: DeclarationId,
+        output: mut<Arena<Constant>>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
         const prior = this.positions.lookup(id.position, 0);
-        if (prior !== null) {return this.checked.at(new Id<Source>(prior)).define(headers, demand, output, reports);}
+        if (prior !== null) {
+            return this.checked.at(new Id<Source>(prior)).define(headers, demand, output, reports);
+        }
         const before = reports.findingCount();
         const source = check(demand.bindings, headers, id, reports);
-        if (reports.findingCount() !== before) {this.refused.append(id);}
-        if (is<Unresolved>(source)) {throw new Error("A function without a result in a program");}
-        if (source === null) {return null;}
+        if (reports.findingCount() !== before) {
+            this.refused.append(id);
+        }
+        if (is<Unresolved>(source)) {
+            throw new Error("A function without a result in a program");
+        }
+        if (source === null) {
+            return null;
+        }
         const result = source.define(headers, demand, output, reports);
-        if (this.saving) {this.keep(id, move(source));}
-        else if (result !== null && this.settled && !reports.trying() && !source.rows().awaiting) {
+        if (this.saving) {
+            this.keep(id, move(source));
+        } else if (result !== null && this.settled && !reports.trying() && !source.rows().awaiting) {
             this.translated.extend(id.position + 1);
             this.translated.replace(id.position, 1);
         }

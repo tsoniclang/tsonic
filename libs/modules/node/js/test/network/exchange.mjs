@@ -7,13 +7,18 @@ function reply(agent, port, name, bytes) {
         const request = get({ host: "127.0.0.1", port, path: "/" + name, agent }, response => {
             let count = 0;
             response.on("data", part => {
-                if (!part.equals(bytes.subarray(count, count + part.length))) {reject(new Error("wrong HTTP bytes"));}
+                if (!part.equals(bytes.subarray(count, count + part.length))) {
+                    reject(new Error("wrong HTTP bytes"));
+                }
                 count += part.length;
             });
             response.once("error", reject);
             response.once("end", () => {
-                if (response.statusCode !== 200 || count !== bytes.length) {reject(new Error("wrong HTTP reply"));}
-                else {resolve(count);}
+                if (response.statusCode !== 200 || count !== bytes.length) {
+                    reject(new Error("wrong HTTP reply"));
+                } else {
+                    resolve(count);
+                }
             });
         });
         request.once("error", reject);
@@ -35,7 +40,9 @@ export function server(port, close) {
             const count = name === "small" ? 2000 : 1;
             let result = 0;
             const start = hrtime.bigint();
-            for (let i = 0; i < count; i++) {result += await reply(agent, port, name, bytes);}
+            for (let i = 0; i < count; i++) {
+                result += await reply(agent, port, name, bytes);
+            }
             return { ns: Number(hrtime.bigint() - start), result };
         },
     };

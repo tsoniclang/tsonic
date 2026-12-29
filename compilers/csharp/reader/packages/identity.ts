@@ -2,7 +2,7 @@ import { publicToken } from "./assets";
 import { Document } from "./document";
 
 export function hex(value: uint32): string {
-    const digits: string[] = ["0","1","2","3","4","5","6","7","8","9","a","b","c","d","e","f"];
+    const digits: string[] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
     return digits[value >> 4] + digits[value & 15];
 }
 
@@ -11,13 +11,19 @@ export function assembly(doc: Document, reference: uint32): string {
     const row: uint32 = reference === 0 ? 1 : reference;
     const offset: uint32 = reference === 0 ? 1 : 0;
     let version: string[] = [];
-    for (let i: uint32 = 0; i < 4; i += 1) { version.add(`${doc.get(table, row, offset + i)}`); }
+    for (let i: uint32 = 0; i < 4; i += 1) {
+        version.add(`${doc.get(table, row, offset + i)}`);
+    }
     const name = doc.text(table, row, offset + 6);
     const culture = doc.text(table, row, offset + 7);
     let key = doc.blob(doc.get(table, row, offset + 5));
     let token = "";
-    while (key.at < key.end) { token += hex(key.take()); }
-    if (!token.isEmpty && (doc.get(table, row, offset + 4) & 1) !== 0) { token = publicToken(token); }
+    while (key.at < key.end) {
+        token += hex(key.take());
+    }
+    if (!token.isEmpty && (doc.get(table, row, offset + 4) & 1) !== 0) {
+        token = publicToken(token);
+    }
     return name + "," + version.join(".") + "," + culture + "," + token;
 }
 
@@ -27,7 +33,7 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
     for (let depth: uint32 = 0; depth < 64; depth += 1) {
         const name = doc.text(table, current, 1) + suffix;
         const scope = table === 1 ? doc.get(1, current, 0) : 0;
-        const outer = table === 2 ? doc.nested.get(current) ?? 0 : (scope & 3) === 3 ? scope >> 2 : 0;
+        const outer = table === 2 ? (doc.nested.get(current) ?? 0) : (scope & 3) === 3 ? scope >> 2 : 0;
         if (outer === 0) {
             const space = doc.text(table, current, 2);
             return space.isEmpty ? name : space + "." + name;
@@ -59,29 +65,49 @@ export class TypeNames {
 
     add(this: mut<TypeNames>, path: string): void {
         const position = this.paths.count;
-        if (!this.paths.has(path)) {this.paths.set(path, position);}
+        if (!this.paths.has(path)) {
+            this.paths.set(path, position);
+        }
         const parts = path.split("\u0060");
         const generic = parts.count === 2 && uint32.parse(parts[1]) !== null;
         const raw = generic ? parts[0] : path;
         const stem = raw.replaceAll("+", "_");
         const prior = this.first.get(stem);
-        if (prior !== null && prior.split("\u0060")[0] !== raw) {this.collisions.add(stem);}
-        if (prior !== null && prior !== path) {this.multiple.add(stem);}
-        if (prior === null || !generic) {this.first.set(stem, path);}
-        if (generic) {this.generic.set(stem + "_" + parts[1], path);}
+        if (prior !== null && prior.split("\u0060")[0] !== raw) {
+            this.collisions.add(stem);
+        }
+        if (prior !== null && prior !== path) {
+            this.multiple.add(stem);
+        }
+        if (prior === null || !generic) {
+            this.first.set(stem, path);
+        }
+        if (generic) {
+            this.generic.set(stem + "_" + parts[1], path);
+        }
     }
 
     resolve(request: string): string {
         const match = this.first.get(request);
         const overload = this.generic.get(request);
-        if (this.collisions.has(request)) {throw new Error("Projected spelling collides for " + request);}
+        if (this.collisions.has(request)) {
+            throw new Error("Projected spelling collides for " + request);
+        }
         if (overload !== null && this.multiple.has(overload.split("\u0060")[0].replaceAll("+", "_"))) {
-            if (this.collisions.has(overload.split("\u0060")[0].replaceAll("+", "_"))) {throw new Error("Projected spelling collides for " + request);}
-            if (match !== null) {throw new Error("Projected spelling collides for " + request);}
+            if (this.collisions.has(overload.split("\u0060")[0].replaceAll("+", "_"))) {
+                throw new Error("Projected spelling collides for " + request);
+            }
+            if (match !== null) {
+                throw new Error("Projected spelling collides for " + request);
+            }
             return overload;
         }
-        if (match === null) {return request;}
-        if (match.contains("\u0060") && this.multiple.has(request)) {throw new Error("Select an arity for " + request);}
+        if (match === null) {
+            return request;
+        }
+        if (match.contains("\u0060") && this.multiple.has(request)) {
+            throw new Error("Select an arity for " + request);
+        }
         return match;
     }
 
@@ -93,10 +119,16 @@ export class TypeNames {
     }
 
     imported(space: string, name: string): string {
-        if (!space.startsWith("source/")) {return this.resolve(space + "." + name);}
+        if (!space.startsWith("source/")) {
+            return this.resolve(space + "." + name);
+        }
         const path = this.files.get(space + "\u0000" + name);
-        if (path === null) {throw new Error("Missing public type " + name + " in " + space);}
-        if (path.isEmpty) {throw new Error("Ambiguous public type " + name + " in " + space);}
+        if (path === null) {
+            throw new Error("Missing public type " + name + " in " + space);
+        }
+        if (path.isEmpty) {
+            throw new Error("Ambiguous public type " + name + " in " + space);
+        }
         this.check(path);
         return path;
     }
@@ -111,7 +143,9 @@ export class TypeNames {
 
     private check(path: string): string {
         const full = this.spelling(path);
-        if (this.resolve(full) !== path) {throw new Error("Projected spelling collides for " + full);}
+        if (this.resolve(full) !== path) {
+            throw new Error("Projected spelling collides for " + full);
+        }
         return full;
     }
 
@@ -121,12 +155,24 @@ export class TypeNames {
         const name = names[names.count - 1];
         if (space.startsWith("source/")) {
             const exposed = this.files.get(space + "\u0000" + name);
-            if (exposed !== null && exposed === path) {return name;}
-        } else if (space + "." + name === full) {return name;}
+            if (exposed !== null && exposed === path) {
+                return name;
+            }
+        } else if (space + "." + name === full) {
+            return name;
+        }
         const position = this.paths.get(path);
-        if (position === null) {throw new Error("Missing referenced type " + path);}
+        if (position === null) {
+            throw new Error("Missing referenced type " + path);
+        }
         let alias = `__clr${position}`;
-        while (this.files.has(space + "\u0000" + alias) || this.first.has(space + "." + alias) || this.generic.has(space + "." + alias)) {alias += "_";}
+        while (
+            this.files.has(space + "\u0000" + alias) ||
+            this.first.has(space + "." + alias) ||
+            this.generic.has(space + "." + alias)
+        ) {
+            alias += "_";
+        }
         return alias;
     }
 }
@@ -140,5 +186,7 @@ export class Spellings {
         this.index = index;
         this.space = space;
     }
-    name(path: string): string { return this.index.name(this.space, path); }
+    name(path: string): string {
+        return this.index.name(this.space, path);
+    }
 }

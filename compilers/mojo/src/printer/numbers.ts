@@ -14,11 +14,15 @@ export function floatStrength(value: FloatLiteral): uint32 {
     return (value.single ? value.low : value.high) >= signBit ? unaryStrength : primaryStrength;
 }
 
-export function integerText(value: IntegerLiteral): string { return integerDigits(value.high, value.low, value.signed); }
+export function integerText(value: IntegerLiteral): string {
+    return integerDigits(value.high, value.low, value.signed);
+}
 
 // The shortest digits that give the same number. Without a point or an exponent Mojo would read an integer.
 export function floatText(value: FloatLiteral): string {
     const digits = binaryDigits(value.high, value.low, value.single);
-    if (findUnits(digits, ".", 0) !== null || findUnits(digits, "e", 0) !== null) {return digits;}
+    if (findUnits(digits, ".", 0) !== null || findUnits(digits, "e", 0) !== null) {
+        return digits;
+    }
     return concat(digits, ".0");
 }

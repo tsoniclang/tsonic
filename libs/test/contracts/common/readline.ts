@@ -2,7 +2,9 @@ import { endsWith } from "common:text";
 import { Line } from "./readline/line";
 
 function check(value: boolean, what: string): void {
-    if (!value) {throw new Error(what);}
+    if (!value) {
+        throw new Error(what);
+    }
 }
 
 export function main(): void {

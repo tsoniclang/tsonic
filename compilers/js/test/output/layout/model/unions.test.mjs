@@ -12,5 +12,8 @@ test("each union keeps its value when used as another union", async context => {
 
 test("the position of the last union arm fits in the chosen number of bytes", async () => {
     const { armBytes } = await compileClient("src/layout/model/memory.ts", { contracts: target.contracts });
-    assert.deepEqual([256, 257, 65536, 65537].map(count => armBytes(count)), [1, 2, 2, 4]);
+    assert.deepEqual(
+        [256, 257, 65536, 65537].map(count => armBytes(count)),
+        [1, 2, 2, 4],
+    );
 });

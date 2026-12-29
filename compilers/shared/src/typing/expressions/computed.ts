@@ -32,11 +32,17 @@ export const typesField = "types";
 // The one type that stands in the brackets, if it is a type of functions.
 function written(context: mut<Context>, callee: NodeId, supplied: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
-    if (supplied === null || syntax.childCount(supplied) !== 1) {return refuse(syntax, supplied ?? callee, wantedForm, reports);}
+    if (supplied === null || syntax.childCount(supplied) !== 1) {
+        return refuse(syntax, supplied ?? callee, wantedForm, reports);
+    }
     const site = syntax.child(supplied, 0);
-    if (!resolve(context, site, reports)) {return null;}
+    if (!resolve(context, site, reports)) {
+        return null;
+    }
     const type = context.headers.typeAt(site);
-    if (type !== null && context.headers.types().kind(type).same(kindCallable)) {return type;}
+    if (type !== null && context.headers.types().kind(type).same(kindCallable)) {
+        return type;
+    }
     return refuse(context.bindings.syntax(), site, wantedForm, reports);
 }
 
@@ -46,15 +52,26 @@ function refuse(syntax: Syntax, site: NodeId, reason: string, reports: mut<Repor
 }
 
 // Null after a finding.
-export function madeForm(context: mut<Context>, invocation: Invocation, callee: NodeId, reports: mut<Reports>): MadeForm | null {
+export function madeForm(
+    context: mut<Context>,
+    invocation: Invocation,
+    callee: NodeId,
+    reports: mut<Reports>,
+): MadeForm | null {
     const supplied = invocation.supplied === null ? null : invocation.supplied.of(invocation.call);
     const form = written(context, callee, supplied, reports);
-    if (form === null) {return null;}
+    if (form === null) {
+        return null;
+    }
     const syntax = context.bindings.syntax();
-    if (invocation.count() !== 1) {return refuse(syntax, callee, wantedArgument, reports);}
+    if (invocation.count() !== 1) {
+        return refuse(syntax, callee, wantedArgument, reports);
+    }
     const site = syntax.span(callee);
     const reference = context.headers.at(context.bindings.typeReference());
-    if (!is<ClassHeader>(reference)) {throw new Error("Expected a class of the language");}
+    if (!is<ClassHeader>(reference)) {
+        throw new Error("Expected a class of the language");
+    }
     let element = new IdList<TypeRow>();
     element.append(reference.type);
     let types = context.headers.editTypes();
@@ -73,25 +90,41 @@ export function refuseMade(syntax: Syntax, rows: TypedRows, first: uint32, repor
         const meaning = row.meaning;
         if (is<ArrowValue>(meaning)) {
             const inner: borrow<TypedRows> = rowAt(rows.arrows, meaning.body).rows;
-            if (!refuseMade(syntax, inner, 0, reports)) {clean = false;}
+            if (!refuseMade(syntax, inner, 0, reports)) {
+                clean = false;
+            }
         }
-        if (!is<Required>(meaning) || !meaning.made) {continue;}
+        if (!is<Required>(meaning) || !meaning.made) {
+            continue;
+        }
         const call = syntax.production(row.node);
-        reports.report(Finding.hinted(issueCODE03, syntax.span(is<Call>(call) ? call.callee.of(row.node) : row.node), null, early));
+        reports.report(
+            Finding.hinted(issueCODE03, syntax.span(is<Call>(call) ? call.callee.of(row.node) : row.node), null, early),
+        );
         clean = false;
     }
     return clean;
 }
 
 // The value of `comptime(…)` or the function of `code<F>(…)`, whose operand is checked.
-export function required(context: mut<Context>, rows: mut<TypedRows>, task: Require, operand: ExpressionId, reports: mut<Reports>): ExpressionId {
+export function required(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    task: Require,
+    operand: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId {
     const made = task.made;
-    if (context.bindings.makes() && !refuseMade(context.bindings.syntax(), rows, task.first, reports)) {return faulty(context, rows, task.node);}
+    if (context.bindings.makes() && !refuseMade(context.bindings.syntax(), rows, task.first, reports)) {
+        return faulty(context, rows, task.node);
+    }
     if (made === null) {
         const type = rows.expressions.at(operand).type;
         return rows.expression(task.node, type, new Required(task.first, operand, false));
     }
     const argument = stored(context, rows, Destination.value(made.argument, null), operand, reports);
-    if (argument === null) {return faulty(context, rows, task.node);}
+    if (argument === null) {
+        return faulty(context, rows, task.node);
+    }
     return rows.expression(task.node, made.form, new Required(task.first, argument, true));
 }

@@ -18,13 +18,19 @@ export class PublicOwnership {
         let hidden = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
-            if (layout === null) {continue;}
+            if (layout === null) {
+                continue;
+            }
             const at = layout.type.position;
             const cleanup = program.cleanup(layout.type);
-            if (is<Cleanup>(cleanup) && cleanup.hook !== null) {drops.replace(at, 1);}
+            if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
+                drops.replace(at, 1);
+            }
             for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
                 const field = program.field(program.at<Field>(layout.fields, j));
-                if (field.restricted) {hidden.replace(at, 1);}
+                if (field.restricted) {
+                    hidden.replace(at, 1);
+                }
             }
         }
         contents.owned().spread(drops);
@@ -34,11 +40,17 @@ export class PublicOwnership {
         this.contents = contents;
     }
 
-    privateState(id: TypeId): boolean { return this.hidden.at(id.position) !== 0; }
+    privateState(id: TypeId): boolean {
+        return this.hidden.at(id.position) !== 0;
+    }
 
     handle(program: Program, id: TypeId): boolean {
-        if (identity(program, id)) {return true;}
-        if (!this.privateState(id) && this.drops.at(id.position) === 0) {return false;}
+        if (identity(program, id)) {
+            return true;
+        }
+        if (!this.privateState(id) && this.drops.at(id.position) === 0) {
+            return false;
+        }
         const row = program.classLayout(id);
         return row !== null && row.form.category === null && row.form.external === null && !row.form.device;
     }

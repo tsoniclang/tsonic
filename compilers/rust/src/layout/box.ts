@@ -8,7 +8,17 @@ import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindNominal, kindChar, kindBoolean, kindIndex, kindEntry, kindAbsence, kindArray, kindRecord, kindUnion } from "@types/domains/domains";
+import {
+    kindNominal,
+    kindChar,
+    kindBoolean,
+    kindIndex,
+    kindEntry,
+    kindAbsence,
+    kindArray,
+    kindRecord,
+    kindUnion,
+} from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // An inline payload needs a box exactly when it closes a Rust layout cycle.
@@ -19,10 +29,14 @@ export function placesOf(program: Program, contents: TypeContents): Graph {
         const type = new Id<TypeRow>(position);
         for (let i = contents.first(type); i !== 0; i = contents.next(i)) {
             const edge = contents.edge(i);
-            if (!edge.inline) {continue;}
+            if (!edge.inline) {
+                continue;
+            }
             if (program.types.kind(type).same(kindArray)) {
                 const extent = program.types.size(program.types.extent(type));
-                if (extent !== null && extent === 0) {continue;}
+                if (extent !== null && extent === 0) {
+                    continue;
+                }
             }
             graph.connect(edge.type.position, position);
         }
@@ -34,10 +48,14 @@ export function placesOf(program: Program, contents: TypeContents): Graph {
 export class Boxes {
     private readonly circles: Circles;
 
-    constructor(places: Graph) { this.circles = new Circles(places); }
+    constructor(places: Graph) {
+        this.circles = new Circles(places);
+    }
 
     // Whether an arm of this type is in a block of its own.
-    has(arm: TypeId): boolean { return this.circles.of(arm.position) !== null; }
+    has(arm: TypeId): boolean {
+        return this.circles.of(arm.position) !== null;
+    }
 }
 
 // The verified Copy operation grants permission. This walk only decides
@@ -48,13 +66,26 @@ export function needsClone(program: Program, selection: Selection, places: Graph
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
         const type = row.subject;
-        if (!is<Id<TypeRow>>(type) || row.reason !== "Type") {continue;}
+        if (!is<Id<TypeRow>>(type) || row.reason !== "Type") {
+            continue;
+        }
         const kind = program.types.kind(type);
-        if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) {continue;}
+        if (
+            kind.numeric() ||
+            kind.same(kindChar) ||
+            kind.same(kindBoolean) ||
+            kind.same(kindIndex) ||
+            kind.same(kindEntry) ||
+            kind.same(kindAbsence)
+        ) {
+            continue;
+        }
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
             const row: borrow<ClassLayout | null> = program.classLayout(type);
             const external = row !== null && row.form.external !== null;
-            if (!external && !boxes.has(type) && program.copies(type)) {continue;}
+            if (!external && !boxes.has(type) && program.copies(type)) {
+                continue;
+            }
         }
         marks.replace(type.position, 1);
     }

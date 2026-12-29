@@ -5,7 +5,10 @@ import { buildLine, command } from "./command.mjs";
 import { environment } from "./environment.mjs";
 
 function install(place, packages) {
-    environment(place, packages.map(({ name, source, version, direct }) => ({ name, version, direct, tsonic: source, fixture: true })));
+    environment(
+        place,
+        packages.map(({ name, source, version, direct }) => ({ name, version, direct, tsonic: source, fixture: true })),
+    );
 }
 
 async function run(place, [program, ...args]) {
@@ -20,7 +23,9 @@ export async function compile(place, libraries, build) {
 
 async function checked(place, args) {
     const result = await run(place, args);
-    if (result.status !== 0) {throw new Error(result.text);}
+    if (result.status !== 0) {
+        throw new Error(result.text);
+    }
     return result.output;
 }
 

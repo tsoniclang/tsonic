@@ -42,17 +42,26 @@ export class AbortSignal implements Clone {
     static timeout(milliseconds: uint32): AbortSignal {
         const handle = new NativeAbortSignal();
         const signal = new AbortSignal(handle);
-        setTimeout(move((): void => { handle.abort("TimeoutError"); }), milliseconds);
+        setTimeout(
+            move((): void => {
+                handle.abort("TimeoutError");
+            }),
+            milliseconds,
+        );
         return move(signal);
     }
 
     static any(signals: Slice<AbortSignal>): AbortSignal {
         for (const signal of signals) {
             const reason = signal.reason();
-            if (reason !== null) {return AbortSignal.abort(reason);}
+            if (reason !== null) {
+                return AbortSignal.abort(reason);
+            }
         }
         const handle = new NativeAbortSignal();
-        for (const signal of signals) {handle.follow(signal.handle);}
+        for (const signal of signals) {
+            handle.follow(signal.handle);
+        }
         return new AbortSignal(handle);
     }
 
@@ -66,12 +75,20 @@ export class AbortSignal implements Clone {
 
     throwIfAborted(): void {
         const text = this.reason();
-        if (text === null) {return;}
-        if (text === "") {throw new Error("AbortError");}
+        if (text === null) {
+            return;
+        }
+        if (text === "") {
+            throw new Error("AbortError");
+        }
         throw new Error("AbortError: " + text);
     }
 
     onAbort(this: mut<AbortSignal>, listener: owned<() => void>): EventSubscription {
-        return this.handle.listen(move((reason: string): void => { listener(); }));
+        return this.handle.listen(
+            move((reason: string): void => {
+                listener();
+            }),
+        );
     }
 }

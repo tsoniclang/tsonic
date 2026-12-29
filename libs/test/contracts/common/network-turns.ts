@@ -26,7 +26,9 @@ async function immediate(value: owned<Payload>): Task<Payload> {
     return move(value);
 }
 
-async function eof(): Task<uint8[] | null> { return null; }
+async function eof(): Task<uint8[] | null> {
+    return null;
+}
 
 async function failure(): Task<uint32> {
     throw new Error("operation failed");
@@ -45,8 +47,12 @@ async function cancel(before: boolean): Task<void> {
     try {
         await move(result);
     } catch (error) {
-        if (error.message !== "cancelled") {throw move(error);}
-        if (releases.value.load() !== 1) {throw new Error("cancel release");}
+        if (error.message !== "cancelled") {
+            throw move(error);
+        }
+        if (releases.value.load() !== 1) {
+            throw new Error("cancel release");
+        }
         return;
     }
     throw new Error("cancel lost");
@@ -56,13 +62,19 @@ async function deadlines(): Task<void> {
     const releases = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
     {
         const first = await deadline<Payload>(immediate(new Payload(releases.clone())), 1000);
-        if (first === null || releases.value.load() !== 0) {throw new Error("early release");}
+        if (first === null || releases.value.load() !== 0) {
+            throw new Error("early release");
+        }
     }
-    if (releases.value.load() !== 1) {throw new Error("winning release");}
+    if (releases.value.load() !== 1) {
+        throw new Error("winning release");
+    }
     const discarded = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
     const work = pending(new Payload(discarded.clone()), new Wake());
     const late = await deadline<Payload>(move(work), 1);
-    if (late !== null || discarded.value.load() !== 1) {throw new Error("timeout release");}
+    if (late !== null || discarded.value.load() !== 1) {
+        throw new Error("timeout release");
+    }
 }
 
 export async function main(): Task<void> {
@@ -71,11 +83,15 @@ export async function main(): Task<void> {
     await deadlines();
     const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     const data = await interruptible<uint8[] | null>(eof(), new Waiters(), move(closed));
-    if (data !== null) {throw new Error("EOF");}
+    if (data !== null) {
+        throw new Error("EOF");
+    }
     try {
         await deadline<uint32>(failure(), 1000);
     } catch (error) {
-        if (error.message !== "operation failed") {throw move(error);}
+        if (error.message !== "operation failed") {
+            throw move(error);
+        }
         return;
     }
     throw new Error("failure lost");

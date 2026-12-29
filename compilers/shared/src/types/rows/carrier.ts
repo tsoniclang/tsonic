@@ -9,9 +9,15 @@ export class Word implements ImplicitlyCopyable {}
 export type CarrierKind = Block | UnsafeCell | Word;
 
 export function carrierKind(kind: Kind): CarrierKind | null {
-    if (kind.same(kindBlock)) {return new Block();}
-    if (kind.same(kindUnsafeCell)) {return new UnsafeCell();}
-    if (kind.same(kindWord)) {return new Word();}
+    if (kind.same(kindBlock)) {
+        return new Block();
+    }
+    if (kind.same(kindUnsafeCell)) {
+        return new UnsafeCell();
+    }
+    if (kind.same(kindWord)) {
+        return new Word();
+    }
     return null;
 }
 

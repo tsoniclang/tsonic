@@ -56,7 +56,9 @@ export class Request {
         try {
             {
                 let guard = this.result.lock();
-                if (guard.value.input !== null) {return;}
+                if (guard.value.input !== null) {
+                    return;
+                }
             }
             this.writer.value.exchange.value.end(false, false);
         } catch (error) {
@@ -68,37 +70,55 @@ export class Request {
         {
             let guard = this.result.lock();
             guard.value.released = true;
-            if (guard.value.readers === 0) {guard.value.input = null;}
+            if (guard.value.readers === 0) {
+                guard.value.input = null;
+            }
         }
         this.replies.clear();
     }
 
     report(error: Error): void {
-        if (this.writer.value.exchange.value.closed.load()) {report(this.writer.value.exchange.value.errors, error);}
-        else {this.writer.value.exchange.value.fail(error);}
+        if (this.writer.value.exchange.value.closed.load()) {
+            report(this.writer.value.exchange.value.errors, error);
+        } else {
+            this.writer.value.exchange.value.fail(error);
+        }
     }
 
     watch(task: owned<Task<void>>): void {
         const owner = this.writer.value.exchange.downgrade();
         const errors = this.writer.value.exchange.value.errors.active();
-        dispatch(move(task), move((error: Error): void => {
-            const live = owner.upgrade();
-            if (live === null || live.value.closed.load()) {emitError(errors, error);}
-            else {live.value.fail(error);}
-        }));
+        dispatch(
+            move(task),
+            move((error: Error): void => {
+                const live = owner.upgrade();
+                if (live === null || live.value.closed.load()) {
+                    emitError(errors, error);
+                } else {
+                    live.value.fail(error);
+                }
+            }),
+        );
     }
 
     respond(handler: owned<Reply>): origins<EventSubscription, handler> {
         let input: Rc<Input> | null = null;
         {
             let guard = this.result.lock();
-            if (guard.value.released) {return new EventSubscription(move((): void => {}));}
+            if (guard.value.released) {
+                return new EventSubscription(move((): void => {}));
+            }
             input = guard.value.input.clone();
         }
-        if (input === null && !this.writer.value.exchange.value.closed.load()) {return this.replies.add(move(handler));}
+        if (input === null && !this.writer.value.exchange.value.closed.load()) {
+            return this.replies.add(move(handler));
+        }
         if (input !== null) {
-            try { this.watch(handler(new IncomingMessage(new IncomingMessageHandle(move(input))))); }
-            catch (error) { this.report(error); }
+            try {
+                this.watch(handler(new IncomingMessage(new IncomingMessageHandle(move(input)))));
+            } catch (error) {
+                this.report(error);
+            }
         }
         return new EventSubscription(move((): void => {}));
     }
@@ -106,14 +126,21 @@ export class Request {
     publish(input: Rc<Input>): void {
         {
             let guard = this.result.lock();
-            if (guard.value.released) {return;}
+            if (guard.value.released) {
+                return;
+            }
             guard.value.input = input.clone();
         }
         this.writer.value.exchange.value.changed.wake();
         for (const entry of this.replies.snapshot()) {
-            if (entry.value.id.load() === 0) {continue;}
-            try { this.watch(entry.value.handler(new IncomingMessage(new IncomingMessageHandle(input.clone())))); }
-            catch (error) { this.report(error); }
+            if (entry.value.id.load() === 0) {
+                continue;
+            }
+            try {
+                this.watch(entry.value.handler(new IncomingMessage(new IncomingMessageHandle(input.clone()))));
+            } catch (error) {
+                this.report(error);
+            }
         }
         this.replies.clear();
         input.value.finish();
@@ -121,7 +148,9 @@ export class Request {
 
     inform(head: Head): void {
         for (const entry of this.information.snapshot()) {
-            if (entry.value.id.load() !== 0) {entry.value.handler(head.status, headersOf(head.headers));}
+            if (entry.value.id.load() !== 0) {
+                entry.value.handler(head.status, headersOf(head.headers));
+            }
         }
     }
 
@@ -129,26 +158,37 @@ export class Request {
         const duplex = upgraded(wire.clone());
         const bytes = input.value.rest();
         for (const entry of this.upgrades.snapshot()) {
-            if (entry.value.id.load() === 0) {continue;}
+            if (entry.value.id.load() === 0) {
+                continue;
+            }
             try {
                 const message = new IncomingMessage(new IncomingMessageHandle(input.clone()));
                 this.watch(entry.value.handler(move(message), duplex.clone(), [...bytes]));
-            } catch (error) { this.report(error); }
+            } catch (error) {
+                this.report(error);
+            }
         }
         this.writer.value.exchange.value.end(false, true);
     }
 
     timeout(): void {
         for (const entry of this.timeouts.snapshot()) {
-            if (entry.value.id.load() === 0) {continue;}
-            try { this.watch(entry.value.handler()); }
-            catch (error) { this.report(error); }
+            if (entry.value.id.load() === 0) {
+                continue;
+            }
+            try {
+                this.watch(entry.value.handler());
+            } catch (error) {
+                this.report(error);
+            }
         }
     }
 
     abort(): void {
         this.releaseReply();
-        if (this.writer.value.exchange.value.closed.load()) {return;}
+        if (this.writer.value.exchange.value.closed.load()) {
+            return;
+        }
         this.writer.value.exchange.value.reject(new Error("ECONNRESET: The request was aborted"));
         notify(this.aborted);
     }
@@ -157,38 +197,55 @@ export class Request {
 class Notifications implements Observer {
     private readonly owner: Weak<Request>;
 
-    constructor(owner: owned<Weak<Request>>) { this.owner = move(owner); }
+    constructor(owner: owned<Weak<Request>>) {
+        this.owner = move(owner);
+    }
 
     read(): void {
         const request = this.owner.upgrade();
-        if (request !== null) {request.value.writer.value.exchange.value.idle.touch();}
+        if (request !== null) {
+            request.value.writer.value.exchange.value.idle.touch();
+        }
     }
 
     inform(head: Head): void {
         const request = this.owner.upgrade();
-        if (request !== null) {request.value.inform(head);}
+        if (request !== null) {
+            request.value.inform(head);
+        }
     }
 
-    ended(): void { throw new Error("ECONNRESET: socket hang up"); }
+    ended(): void {
+        throw new Error("ECONNRESET: socket hang up");
+    }
 }
 
 async function receive(owner: owned<Weak<Request>>, exchange: owned<Rc<Exchange>>, method: string): Task<void> {
     try {
         let wire = exchange.value.wire();
         while (wire === null) {
-            if (exchange.value.closed.load()) {return;}
+            if (exchange.value.closed.load()) {
+                return;
+            }
             await exchange.value.changed.next();
             wire = exchange.value.wire();
         }
-        if (wire === null) {return;}
+        if (wire === null) {
+            return;
+        }
         const result = await readResponse(wire.clone(), method, new Notifications(owner.clone()), null);
         const request = owner.upgrade();
-        if (request === null || exchange.value.closed.load()) {return;}
+        if (request === null || exchange.value.closed.load()) {
+            return;
+        }
         const { head, decoder } = move(result);
         const upgrade = decoder.upgraded();
         const input = new Rc<Input>(new Input(exchange.clone(), move(head), move(decoder)));
-        if (upgrade) {request.value.switchProtocol(input, wire);}
-        else {request.value.publish(input);}
+        if (upgrade) {
+            request.value.switchProtocol(input, wire);
+        } else {
+            request.value.publish(input);
+        }
     } catch (error) {
         exchange.value.fail(error);
     }
@@ -201,10 +258,14 @@ export class ClientRequestHandle {
     constructor(writer: owned<Rc<Writer>>) {
         const request = new Rc<Request>(new Request(writer.clone()));
         const weak = request.downgrade();
-        writer.value.exchange.value.timeout.active().add(move((): void => {
-            const active = weak.upgrade();
-            if (active !== null) {active.value.timeout();}
-        }));
+        writer.value.exchange.value.timeout.active().add(
+            move((): void => {
+                const active = weak.upgrade();
+                if (active !== null) {
+                    active.value.timeout();
+                }
+            }),
+        );
         const exchange = writer.value.exchange.clone();
         receive(request.downgrade(), move(exchange), writer.value.method);
         this.writer = move(writer);
@@ -212,7 +273,9 @@ export class ClientRequestHandle {
     }
 
     lease(): Rc<Lease> {
-        if (this.writer.value.exchange.value.lease === null) {throw new Error("ERR_INVALID_STATE: Missing client agent");}
+        if (this.writer.value.exchange.value.lease === null) {
+            throw new Error("ERR_INVALID_STATE: Missing client agent");
+        }
         return this.writer.value.exchange.value.lease.clone();
     }
 }
@@ -220,14 +283,18 @@ export class ClientRequestHandle {
 export async function response(request: owned<Rc<Request>>): Task<IncomingMessage> {
     {
         let guard = request.value.result.lock();
-        if (guard.value.released) {throw request.value.writer.value.exchange.value.failureOrClosed();}
+        if (guard.value.released) {
+            throw request.value.writer.value.exchange.value.failureOrClosed();
+        }
         guard.value.readers += 1;
     }
     try {
         while (true) {
             {
                 let guard = request.value.result.lock();
-                if (guard.value.input !== null) {return new IncomingMessage(new IncomingMessageHandle(guard.value.input.clone()));}
+                if (guard.value.input !== null) {
+                    return new IncomingMessage(new IncomingMessageHandle(guard.value.input.clone()));
+                }
             }
             if (request.value.writer.value.exchange.value.closed.load()) {
                 throw request.value.writer.value.exchange.value.failureOrClosed();
@@ -237,6 +304,8 @@ export async function response(request: owned<Rc<Request>>): Task<IncomingMessag
     } finally {
         let guard = request.value.result.lock();
         guard.value.readers -= 1;
-        if (guard.value.readers === 0 && guard.value.released) {guard.value.input = null;}
+        if (guard.value.readers === 0 && guard.value.released) {
+            guard.value.input = null;
+        }
     }
 }

@@ -5,10 +5,26 @@ import { Table } from "../base/identity/table.js";
 import { TextIndex } from "../base/text/text-index.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { Extent, Units } from "../base/text/units.js";
-import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import {
+    Error,
+    is,
+    move,
+    type borrow,
+    type ImplicitlyCopyable,
+    type mut,
+    type owned,
+    type uint32,
+} from "../platform/core.js";
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
-import { type DescribedUnit, FormUnit, UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
+import {
+    type DescribedUnit,
+    FormUnit,
+    UnitSource,
+    type ModuleId,
+    type ModuleKey,
+    type SourcePaths,
+} from "./project.js";
 import type { Span } from "./span.js";
 
 // The modules of a project in the order in which they came. Their identities survive the transfer of their text to
@@ -39,13 +55,23 @@ export class Catalog {
         this.modules = new PairIndex();
     }
 
-    add(this: mut<Catalog>, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        role: owned<DescribedUnit | FormUnit | null>, shared: boolean): ModuleId {
+    add(
+        this: mut<Catalog>,
+        key: ModuleKey,
+        paths: SourcePaths,
+        text: SourceText,
+        role: owned<DescribedUnit | FormUnit | null>,
+        shared: boolean,
+    ): ModuleId {
         const owner = this.packages.intern(key.instance);
         const name = this.names.intern(key.module);
-        if (owner === null || name === null) {throw new Error("Too many names of modules");}
+        if (owner === null || name === null) {
+            throw new Error("Too many names of modules");
+        }
         const id = this.keys.add(key);
-        if (this.positions.insert(owner, name, id.position) !== null) {throw new Error("Repeated module");}
+        if (this.positions.insert(owner, name, id.position) !== null) {
+            throw new Error("Repeated module");
+        }
         if (is<FormUnit>(role)) {
             this.forms.insert(role.module.position, 0, id.position);
             this.modules.insert(id.position, 0, role.module.position);
@@ -61,12 +87,16 @@ export class Catalog {
     find(key: ModuleKey): ModuleId | null {
         const owner = this.packages.lookup(key.instance);
         const name = this.names.lookup(key.module);
-        if (owner === null || name === null) {return null;}
+        if (owner === null || name === null) {
+            return null;
+        }
         const position = this.positions.lookup(owner, name);
         return position === null ? null : new Id<ModuleKey>(position);
     }
 
-    offsets(id: ModuleId): Units { return new Units(this.texts.at(id).content()); }
+    offsets(id: ModuleId): Units {
+        return new Units(this.texts.at(id).content());
+    }
 
     // A file for all targets that is not in force is no module of the program.
     module(key: ModuleKey): ModuleId | null {
@@ -80,30 +110,48 @@ export class Catalog {
         return position === null ? null : new Id<ModuleKey>(position);
     }
 
-    formCount(): uint32 { return this.modules.count(); }
-    formAt(position: uint32): ModuleId { return new Id<ModuleKey>(this.modules.leftAt(position)); }
+    formCount(): uint32 {
+        return this.modules.count();
+    }
+    formAt(position: uint32): ModuleId {
+        return new Id<ModuleKey>(this.modules.leftAt(position));
+    }
     // The module that is in force instead of this file.
     inForce(form: ModuleId): ModuleId | null {
         const position = this.modules.lookup(form.position, 0);
         return position === null ? null : new Id<ModuleKey>(position);
     }
 
-    hasPackage(instance: string): boolean { return this.packages.lookup(instance) !== null; }
-    count(): uint32 { return this.keys.count(); }
-    key(id: ModuleId): borrow<ModuleKey, this> { return this.keys.at(id); }
+    hasPackage(instance: string): boolean {
+        return this.packages.lookup(instance) !== null;
+    }
+    count(): uint32 {
+        return this.keys.count();
+    }
+    key(id: ModuleId): borrow<ModuleKey, this> {
+        return this.keys.at(id);
+    }
 
-    restrict(this: mut<Catalog>, id: ModuleId): void { this.restrictions.replace(id.position, 1); }
-    restricted(id: ModuleId): boolean { return this.restrictions.at(id.position) !== 0; }
+    restrict(this: mut<Catalog>, id: ModuleId): void {
+        this.restrictions.replace(id.position, 1);
+    }
+    restricted(id: ModuleId): boolean {
+        return this.restrictions.at(id.position) !== 0;
+    }
 
     unit(id: owned<ModuleId>): borrow<UnitSource, this> {
         const file = this.files.at(id);
-        if (file === null) {throw new Error("Source unit already transferred");}
+        if (file === null) {
+            throw new Error("Source unit already transferred");
+        }
         return file;
     }
 
     take(this: mut<Catalog>, id: ModuleId): UnitSource {
         const file = this.files.exchange(id, null);
-        if (file === null) {throw new Error("Repeated source discovery");}
+        if (file === null) {
+            throw new Error("Repeated source discovery");
+        }
         return move(file);
     }
 }
@@ -124,7 +172,9 @@ export class Extents {
     // A place without a text here comes from the caller, or is in the source of the language.
     at(span: Span): Extent {
         const id = this.catalog.find(span.key());
-        if (id === null) {return new Extent(span.start(), span.end());}
+        if (id === null) {
+            return new Extent(span.start(), span.end());
+        }
         return rowAt(this.units, id.position).extent(span.start(), span.end());
     }
 }

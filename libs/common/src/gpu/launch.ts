@@ -2,8 +2,12 @@ import type { Limits } from "./memory";
 import { Grid, Triple, space } from "./shape";
 
 function product(a: uint32, b: uint32): uint32 {
-    if (a === 0 || b === 0) {throw new Error("GPU grid dimensions must be positive");}
-    if (a > 4294967295 / b) {throw new Error("GPU index exceeds uint32");}
+    if (a === 0 || b === 0) {
+        throw new Error("GPU grid dimensions must be positive");
+    }
+    if (a > 4294967295 / b) {
+        throw new Error("GPU index exceeds uint32");
+    }
     return a * b;
 }
 
@@ -18,7 +22,11 @@ function exceeds(dims: Triple, maximum: Triple): boolean {
 export function validate(grid: Grid, limits: Limits): void {
     const threads = volume(grid.threads);
     product(volume(grid.groups), threads);
-    if (threads > limits.threadsPerGroup || exceeds(grid.threads, limits.threads) || exceeds(grid.groups, limits.groups)) {
+    if (
+        threads > limits.threadsPerGroup ||
+        exceeds(grid.threads, limits.threads) ||
+        exceeds(grid.groups, limits.groups)
+    ) {
         throw new Error("GPU grid exceeds the limits of this device");
     }
 }
@@ -26,9 +34,13 @@ export function validate(grid: Grid, limits: Limits): void {
 // Every lane must reach the body, including a barrier in the last group.
 function divisor(length: uint32, axis: uint32, remaining: uint32): uint32 {
     const capacity = axis < remaining ? axis : remaining;
-    if (capacity === 0) {throw new Error("Invalid GPU thread limit");}
+    if (capacity === 0) {
+        throw new Error("Invalid GPU thread limit");
+    }
     let width = length < capacity ? length : capacity;
-    while (length % width !== 0) {width -= 1;}
+    while (length % width !== 0) {
+        width -= 1;
+    }
     return width;
 }
 

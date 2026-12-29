@@ -46,9 +46,13 @@ export class Repeats {
     // The text that begins with this `Tail`. It grows by the text after it each time.
     text(this: mut<Repeats>, id: Id<Statement>, depth: uint32): Kept | null {
         const own = this.at(id, depth);
-        if (own === null || own.count === most) {return own;}
+        if (own === null || own.count === most) {
+            return own;
+        }
         const next = this.at(own.rest, depth);
-        if (next === null || own.count + next.count > most) {return own;}
+        if (next === null || own.count + next.count > most) {
+            return own;
+        }
         const both = new Kept(concat(own.text, next.text), own.rows + next.rows, own.count + next.count, next.rest);
         this.keep(id, both);
         return both;
@@ -64,7 +68,9 @@ export class Repeats {
             this.places.replace(id.position, this.depths.count());
             return false;
         }
-        if (this.depths.at(place - 1) === depth) {return true;}
+        if (this.depths.at(place - 1) === depth) {
+            return true;
+        }
         this.depths.replace(place - 1, depth);
         exchangeRow<Kept | null>(this.texts, place - 1, null);
         return false;
@@ -75,5 +81,7 @@ export class Repeats {
         exchangeRow<Kept | null>(this.texts, place, text);
     }
 
-    private place(id: Id<Statement>): uint32 { return id.position < this.places.count() ? this.places.at(id.position) : 0; }
+    private place(id: Id<Statement>): uint32 {
+        return id.position < this.places.count() ? this.places.at(id.position) : 0;
+    }
 }

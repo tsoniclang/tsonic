@@ -14,13 +14,24 @@ export function main(): void {
 }`,
         "entry.ts": 'export { Box, adjust as plus } from "./left/tool.js";',
     });
-    for (const [folder, value] of [["left", 1], ["right", -4]]) {
+    for (const [folder, value] of [
+        ["left", 1],
+        ["right", -4],
+    ]) {
         const at = join(cwd, folder);
         mkdirSync(at);
-        write(at, "tool.d.ts", `export declare function adjust(value: number): number;
-export declare class Box { constructor(value: number); read(): number; }`);
-        write(at, "tool.js", `export function adjust(value) { return value + ${value}; }
-export class Box { constructor(value) { this.value = value; } read() { return this.value; } }`);
+        write(
+            at,
+            "tool.d.ts",
+            `export declare function adjust(value: number): number;
+export declare class Box { constructor(value: number); read(): number; }`,
+        );
+        write(
+            at,
+            "tool.js",
+            `export function adjust(value) { return value + ${value}; }
+export class Box { constructor(value) { this.value = value; } read() { return this.value; } }`,
+        );
     }
     build(cwd, { output: "nested/js" });
     run(cwd, ["nested/js/start.mjs"]);
@@ -32,8 +43,14 @@ test("explicit JavaScript sources report missing or malformed files at the impor
         ["export const n = ;", "export const n: number;", /tool\.js/],
         ["export const n = 1;", "export const n: ;", /tool\.d\.ts/],
     ]) {
-        const cwd = sandbox({ "main.ts": 'import { n } from "./tool.js"; export function main(): void { if (n === 0.0) throw new Error("zero"); }', "tool.js": code });
-        if (declaration !== null) {write(cwd, "tool.d.ts", declaration);}
+        const cwd = sandbox({
+            "main.ts":
+                'import { n } from "./tool.js"; export function main(): void { if (n === 0.0) throw new Error("zero"); }',
+            "tool.js": code,
+        });
+        if (declaration !== null) {
+            write(cwd, "tool.d.ts", declaration);
+        }
         const { stderr } = build(cwd, {}, 1);
         assert.match(stderr, /main\.ts/);
         assert.match(stderr, problem);
@@ -56,7 +73,8 @@ test("explicit JavaScript sources protect a consulted declaration in the output 
 
 test("explicit JavaScript sources belong to the reader inside an installed Tsonic package", () => {
     const cwd = sandbox({
-        "main.ts": 'import { twice } from "widget:math"; export function main(): void { if (twice(3.0) !== 6.0) throw new Error("result"); }',
+        "main.ts":
+            'import { twice } from "widget:math"; export function main(): void { if (twice(3.0) !== 6.0) throw new Error("result"); }',
     });
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies: { widget: "1.0.0" } }));
     const pkg = join(cwd, "node_modules/widget");

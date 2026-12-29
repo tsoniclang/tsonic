@@ -9,7 +9,9 @@ const folder = "tsonic_program";
 
 function part(text: string, start: uint32, end: uint32): string {
     const result = sliceUnits(text, start, end);
-    if (result === null) {throw new Error("Split a character of a path");}
+    if (result === null) {
+        throw new Error("Split a character of a path");
+    }
     return result;
 }
 
@@ -19,7 +21,9 @@ function exchanged(text: string, old: string, other: string): string {
     let start: uint32 = 0;
     while (true) {
         const found = findUnits(text, old, start);
-        if (found === null) {return concat(result, part(text, start, unitLength(text)));}
+        if (found === null) {
+            return concat(result, part(text, start, unitLength(text)));
+        }
         result = concat(concat(result, part(text, start, found)), other);
         start = found + unitLength(old);
     }
@@ -36,7 +40,9 @@ export function qualified(program: Program, module: ModuleId, name: string): str
 // written in backticks, which they cannot contain.
 export function pathOf(packageInstance: string, module: string): string {
     // The declarations of the language itself.
-    if (module === "") {return concat(folder, ".library");}
+    if (module === "") {
+        return concat(folder, ".library");
+    }
     const length = unitLength(module);
     const source = length > 3 && part(module, length - 3, length) === ".ts" ? part(module, 0, length - 3) : module;
     const plain = exchanged(exchanged(concat(concat(packageInstance, "/"), source), ".", "_"), "`", "_");
@@ -53,4 +59,6 @@ export function folders(known: mut<TextIndex>, path: string): void {
 }
 
 // Where the file is in the output.
-export function filePath(path: string): string { return concat(exchanged(path, ".", "/"), ".mojo"); }
+export function filePath(path: string): string {
+    return concat(exchanged(path, ".", "/"), ".mojo");
+}

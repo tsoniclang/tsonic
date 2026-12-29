@@ -4,13 +4,17 @@ import { primaryStrength, unaryStrength } from "./precedence.js";
 export class TextLiteral implements ImplicitlyCopyable {
     readonly value: string;
 
-    constructor(value: string) { this.value = value; }
+    constructor(value: string) {
+        this.value = value;
+    }
 }
 
 export class TruthLiteral implements ImplicitlyCopyable {
     readonly value: boolean;
 
-    constructor(value: boolean) { this.value = value; }
+    constructor(value: boolean) {
+        this.value = value;
+    }
 }
 
 // Every integer of up to 32 bits.

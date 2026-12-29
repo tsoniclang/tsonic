@@ -33,7 +33,9 @@ function given(frame: mut<Frame>, source: Source, output: TypeId): Id<Type> | nu
         return positionType(frame.link, paths);
     }
     const result = source.code.body.result;
-    if (result !== null) {return contentType(frame.link, result.type, result.content);}
+    if (result !== null) {
+        return contentType(frame.link, result.type, result.content);
+    }
     // Mojo has to know that nothing goes on after a call of a function that never returns.
     return source.program.types.kind(output).same(kindNever) ? contentType(frame.link, output, ownedPassing) : null;
 }
@@ -50,14 +52,23 @@ export function writeStatements(frame: mut<Frame>, source: Source, plan: Plan): 
 }
 
 // The function of the output for a function of the program. `extra` are the inputs that the source does not have.
-export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter> | ElementVariant): Routine {
+export function instanceBody(
+    link: mut<Link>,
+    program: Program,
+    layout: Layout,
+    id: InstanceId,
+    extra: IdList<Parameter> | ElementVariant,
+): Routine {
     const code: borrow<Verified> = program.instance(id).code;
     let source = new Source(program, layout, code, layout.bodies.instance(id));
     const result = program.instance(id).signature.result;
     let frame = new Frame(link, code.body.slotCount());
     if (is<ElementVariant>(extra)) {
-        if (extra.pair === null) {source.returnPositions();}
-        else {source.elements = extra.pair;}
+        if (extra.pair === null) {
+            source.returnPositions();
+        } else {
+            source.elements = extra.pair;
+        }
         return writeBody(frame, source, result, new IdList<Parameter>());
     }
     source.method = frame.link.gpu.device === null && frame.link.names.methods.name(id) !== null;
@@ -76,14 +87,18 @@ export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming
         const row = source.slot(slot);
         const held = inputHeld(frame.link, row.type, row.content);
         const name = incoming.bindings.at(position);
-        if (frame.link.tree.bindings.at(name).capture) {frame.reads.append(name);}
+        if (frame.link.tree.bindings.at(name).capture) {
+            frame.reads.append(name);
+        }
         const owner = incoming.owner;
         const elements = source.elements;
         if (owner !== null && elements !== null && elements.projects(position)) {
             const index = reference(frame.link.tree, name);
             const value = frame.link.tree.expressions.add(new Subscript(owner, index));
             frame.settle(slot, value);
-        } else {frame.bind(slot, name, held);}
+        } else {
+            frame.bind(slot, name, held);
+        }
     }
 }
 
@@ -95,15 +110,25 @@ export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId
     writeStatements(frame, source, plan);
     const body = frame.finish();
     const object = source.object;
-    const type = object === null ? given(frame, source, output)
-        : frame.link.gpu.device === null ? null : contentType(frame.link, source.slot(object).type, ownedPassing);
+    const type =
+        object === null
+            ? given(frame, source, output)
+            : frame.link.gpu.device === null
+              ? null
+              : contentType(frame.link, source.slot(object).type, ownedPassing);
     const parameters = frame.link.tree.parameters.run(incoming.parameters);
     const error = frame.link.gpu.device === null && raises(source.code) ? frame.link.runtimeType(runtimeFailure) : null;
     return sourceRoutine(frame.link, source.body, parameters, new Outcome(type, error), body);
 }
 
 // The declaration is shared by its closed instances. A device copy has no host symbol.
-export function sourceRoutine(link: mut<Link>, body: uint32, inputs: Run<Parameter>, outcome: Outcome, code: Block): Routine {
+export function sourceRoutine(
+    link: mut<Link>,
+    body: uint32,
+    inputs: Run<Parameter>,
+    outcome: Outcome,
+    code: Block,
+): Routine {
     if (body >= link.layout.bodies.instances || link.program.attributes.count() === 0) {
         return new Routine(inputs, outcome, code, false, null);
     }
@@ -117,11 +142,15 @@ export function sourceRoutine(link: mut<Link>, body: uint32, inputs: Run<Paramet
     const first: uint32 = signature.receiver ? 1 : 0;
     for (let i: uint32 = first; i < signature.inputs.count; i += 1) {
         const row = link.program.attributes.parameter(subject, i - first, attrDeprecated);
-        if (row === null) {continue;}
+        if (row === null) {
+            continue;
+        }
         const note = new Deprecation(i - first, row.member, link.program.attributes.text(row));
         notes.append(link.tree.notes.add(note));
     }
-    if (old === null && name === null && notes.count() === 0) {return new Routine(inputs, outcome, code, inline, null);}
+    if (old === null && name === null && notes.count() === 0) {
+        return new Routine(inputs, outcome, code, inline, null);
+    }
     const symbol = name === null ? null : link.program.attributes.text(name);
     const message = old === null ? null : link.program.attributes.text(old);
     const labels = new RoutineLabels(symbol, message, link.tree.notes.run(notes));

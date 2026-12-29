@@ -45,7 +45,13 @@ export interface HostRequestDetails {
     referrerPolicy: string;
 }
 
-export declare function nativeRequestCreate(base: NativeRequest | null, url: string, options: HostRequestOptions, body: HostRequestBody, bytes?: Uint8Array): NativeRequest;
+export declare function nativeRequestCreate(
+    base: NativeRequest | null,
+    url: string,
+    options: HostRequestOptions,
+    body: HostRequestBody,
+    bytes?: Uint8Array,
+): NativeRequest;
 export declare function nativeRequestDetails(request: NativeRequest): HostRequestDetails;
 export declare function nativeRequestHeaderPairs(request: NativeRequest): ReceivedHeader[];
 export declare function nativeRequestUsed(request: NativeRequest): boolean;
@@ -59,5 +65,11 @@ export declare class HostHeaders {
     private readonly entries: HostHeaderRecord[];
 }
 
-export declare function nativeRequestCreateStream(base: NativeRequest | null, url: string, options: HostRequestOptions, stream: NativeReadableStream, blobType: string): NativeRequest;
+export declare function nativeRequestCreateStream(
+    base: NativeRequest | null,
+    url: string,
+    options: HostRequestOptions,
+    stream: NativeReadableStream,
+    blobType: string,
+): NativeRequest;
 export declare function nativeRequestTakeSequence(request: NativeRequest): ByteCursor;

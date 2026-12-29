@@ -26,7 +26,7 @@ export class LegacyUrl {
         query: URLSearchParams | null,
         pathname: string | null,
         path: string | null,
-        href: string | null
+        href: string | null,
     ) {
         this.protocol = protocol;
         this.slashes = slashes;
@@ -50,13 +50,7 @@ export class HttpUrlOptions {
     readonly path: string;
     readonly auth: string | null;
 
-    constructor(
-        protocol: string,
-        hostname: string,
-        port: string,
-        path: string,
-        auth: string | null
-    ) {
+    constructor(protocol: string, hostname: string, port: string, path: string, auth: string | null) {
         this.protocol = protocol;
         this.hostname = hostname;
         this.port = port;

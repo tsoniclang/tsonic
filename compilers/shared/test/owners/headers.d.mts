@@ -1,5 +1,17 @@
 import type {
-    Bindings, DeclarationId, NodeId, NumericBits, NumericDomain, PassingMode, Reports, ResultMode, Span, Syntax, TypeId, TypeList, Types,
+    Bindings,
+    DeclarationId,
+    NodeId,
+    NumericBits,
+    NumericDomain,
+    PassingMode,
+    Reports,
+    ResultMode,
+    Span,
+    Syntax,
+    TypeId,
+    TypeList,
+    Types,
 } from "./client.mjs";
 type uint32 = number;
 type mut<T> = T;
@@ -7,11 +19,13 @@ type borrow<T> = T;
 type origins<T, From> = T & (From extends unknown ? unknown : never);
 
 export class HeaderId {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     readonly position: uint32;
 }
 export class Pending {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     readonly task: HeaderId;
     readonly position: uint32;
     site(): NodeId;
@@ -21,18 +35,21 @@ export class Pending {
     withConstant(id: DeclarationId): Pending;
 }
 export class HeaderState {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     pending(): Pending | null;
     finished(): DeclarationId | null;
     failure(): NodeId | null;
 }
 export class PrerequisiteAnswer {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     static constant(request: Pending, id: DeclarationId, term: TypeId): PrerequisiteAnswer;
     static dependency(request: Pending, key: HeaderId): PrerequisiteAnswer;
 }
 export class Header {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     alias(): TypeId | null;
     callable(): TypeId | null;
     constant(): TypeId | null;
@@ -40,7 +57,8 @@ export class Header {
     aggregate(): TypeId | null;
 }
 export class Headers {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     hasAnnotationWork(): boolean;
     constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null;
     types(): borrow<Types>;
@@ -59,7 +77,8 @@ export class Headers {
     component(type: TypeId, field: DeclarationId): TypeId | null;
 }
 export class HeaderTasks {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     callableType(syntax: Syntax, id: DeclarationId): TypeId;
     resultType(syntax: Syntax, id: DeclarationId): TypeId;
     count(): uint32;
@@ -72,7 +91,13 @@ export class HeaderTasks {
     dependency(id: DeclarationId): HeaderId | null;
     state(key: HeaderId): HeaderState;
     at(id: DeclarationId): Header | null;
-    complete(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reply: PrerequisiteAnswer, reports: mut<Reports>): HeaderState;
+    complete(
+        this: mut<HeaderTasks>,
+        bindings: Bindings,
+        key: HeaderId,
+        reply: PrerequisiteAnswer,
+        reports: mut<Reports>,
+    ): HeaderState;
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
@@ -80,11 +105,18 @@ export class HeaderTasks {
     inferConstant(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId): void;
 }
 export class ShapeField {
-    private constructor(); private readonly brand: void;
+    private constructor();
+    private readonly brand: void;
     readonly position: uint32;
     readonly type: TypeId;
 }
-export function prepareShape(bindings: Bindings, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean;
+export function prepareShape(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    type: TypeId,
+    site: Span,
+    reports: mut<Reports>,
+): boolean;
 export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, name: string): ShapeField | null;
 export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean;
 export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): TypeList;

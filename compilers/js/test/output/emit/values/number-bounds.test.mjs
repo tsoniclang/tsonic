@@ -6,12 +6,18 @@ import { engine, generated } from "../../../support/generated.mjs";
 const { numberBounds } = await generated("number-bounds");
 
 test("operations and bodies with numeric bounds agree with the types written out", async context => {
-    const sample = { every: Number(process.env.EVERY ?? 9), from: Number(process.env.FROM ?? 0), count: Number(process.env.COUNT ?? 60) };
+    const sample = {
+        every: Number(process.env.EVERY ?? 9),
+        from: Number(process.env.FROM ?? 0),
+        count: Number(process.env.COUNT ?? 60),
+    };
     context.diagnostic(JSON.stringify(await numberBounds(engine, sample)));
 });
 
 test("only an unmodified 32-bit local counted up by one below a strict limit can omit wrapping", () => {
-    const output = compile({ "main.ts": `
+    const output = compile(
+        {
+            "main.ts": `
         export function count(n:uint32):int32 {
             let total = 0;
             for (let i:uint32 = 0; i < n; i += 1) total += int32(i);
@@ -43,18 +49,24 @@ test("only an unmodified 32-bit local counted up by one below a strict limit can
             for (let i:uint32 = 0; i < n; i += 2) total += i;
             return total;
         }
-    ` }, { names: ["count", "signed", "body", "lent", "closed", "two"] });
+    `,
+        },
+        { names: ["count", "signed", "body", "lent", "closed", "two"] },
+    );
     const code = text(output, output.manifest.exports[0].module);
     const heads = code.match(/for \([^\n]+/g);
     assert.equal(heads.length, 6);
     assert.equal(heads.filter(head => head.includes("i = i + 1)")).length, 2);
     assert.equal(heads.filter(head => head.includes(">>> 0)")).length, 4);
-    exercise(output, `
+    exercise(
+        output,
+        `
         assert.equal(api.count(4), 6);
         assert.equal(api.signed(4), 5);
         assert.equal(api.body(4), 4);
         assert.equal(api.lent(4), 4);
         assert.equal(api.closed(4), 10);
         assert.equal(api.two(4), 2);
-    `);
+    `,
+    );
 });

@@ -2,8 +2,15 @@
 import { cleaned, parseAuthority, schemeLength, schemeText, skipSlashes } from "./authority";
 import { parseHost } from "./address";
 import {
-    hasDrive, parseFragment, parseOpaquePath, parsePath, parsePathStart, parseQuery, parseSuffix,
-    shortenPath, startsWithDriveLetter
+    hasDrive,
+    parseFragment,
+    parseOpaquePath,
+    parsePath,
+    parsePathStart,
+    parseQuery,
+    parseSuffix,
+    shortenPath,
+    startsWithDriveLetter,
 } from "./path";
 import { isSpecial, UrlRecord, originText, pathText } from "./record";
 
@@ -23,7 +30,9 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
     if (slash && special && isSlash(at(input, start + 1), true)) {
         return parseAuthority(url, input, skipSlashes(input, start + 2));
     }
-    if (slash && at(input, start + 1) === char("/").code) {return parseAuthority(url, input, start + 2);}
+    if (slash && at(input, start + 1) === char("/").code) {
+        return parseAuthority(url, input, start + 2);
+    }
     url.username = base.username;
     url.password = base.password;
     url.host = base.host;
@@ -49,7 +58,12 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
 
 function parseFileHost(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32): boolean {
     let end = start;
-    while (end < input.len() && !isSlash(input[end], true) && input[end] !== char("?").code && input[end] !== char("#").code) {
+    while (
+        end < input.len() &&
+        !isSlash(input[end], true) &&
+        input[end] !== char("?").code &&
+        input[end] !== char("#").code
+    ) {
         end += 1;
     }
     if (end - start === 2 && startsWithDriveLetter(input, start)) {
@@ -58,7 +72,9 @@ function parseFileHost(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32)
     }
     if (end > start) {
         const host = parseHost(input.slice(start, end), false);
-        if (host === null) {return false;}
+        if (host === null) {
+            return false;
+        }
         url.host = host === "localhost" ? "" : host;
     }
     parsePathStart(url, input, end);
@@ -66,7 +82,9 @@ function parseFileHost(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32)
 }
 
 function parseFileSlash(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uint32>, start: uint32): boolean {
-    if (start < input.len() && isSlash(input[start], true)) {return parseFileHost(url, input, start + 1);}
+    if (start < input.len() && isSlash(input[start], true)) {
+        return parseFileHost(url, input, start + 1);
+    }
     if (base !== null && base.scheme === "file") {
         url.host = base.host;
         if (!startsWithDriveLetter(input, start) && hasDrive(base.segments)) {
@@ -84,7 +102,9 @@ function parseInFolder(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
     url.host = base.host;
     url.segments = [...base.segments];
     url.query = base.query;
-    if (start >= input.len()) {return;}
+    if (start >= input.len()) {
+        return;
+    }
     const c = input[start];
     if (c === char("#").code) {
         parseFragment(url, input, start + 1);
@@ -95,30 +115,47 @@ function parseInFolder(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
         parseQuery(url, input, start + 1);
         return;
     }
-    if (startsWithDriveLetter(input, start)) {url.segments.clear();}
-    else {shortenPath(url);}
+    if (startsWithDriveLetter(input, start)) {
+        url.segments.clear();
+    } else {
+        shortenPath(url);
+    }
     parsePath(url, input, start, false);
 }
 
 function parseFile(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uint32>, start: uint32): boolean {
     url.host = "";
-    if (start < input.len() && isSlash(input[start], true)) {return parseFileSlash(url, base, input, start + 1);}
-    if (base !== null && base.scheme === "file") {parseInFolder(url, base, input, start);}
-    else {parsePath(url, input, start, false);}
+    if (start < input.len() && isSlash(input[start], true)) {
+        return parseFileSlash(url, base, input, start + 1);
+    }
+    if (base !== null && base.scheme === "file") {
+        parseInFolder(url, base, input, start);
+    } else {
+        parsePath(url, input, start, false);
+    }
     return true;
 }
 
 // A URL that has a scheme, from the character after ':'.
 function parseAbsolute(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uint32>, start: uint32): boolean {
-    if (url.scheme === "file") {return parseFile(url, base, input, start);}
+    if (url.scheme === "file") {
+        return parseFile(url, base, input, start);
+    }
     const doubled = at(input, start) === char("/").code && at(input, start + 1) === char("/").code;
     if (isSpecial(url.scheme)) {
-        if (base !== null && base.scheme === url.scheme && !doubled) {return parseRelative(url, base, input, start);}
+        if (base !== null && base.scheme === url.scheme && !doubled) {
+            return parseRelative(url, base, input, start);
+        }
         return parseAuthority(url, input, skipSlashes(input, start));
     }
-    if (doubled) {return parseAuthority(url, input, start + 2);}
-    if (at(input, start) === char("/").code) {parsePath(url, input, start + 1, false);}
-    else {parseOpaquePath(url, input, start);}
+    if (doubled) {
+        return parseAuthority(url, input, start + 2);
+    }
+    if (at(input, start) === char("/").code) {
+        parsePath(url, input, start + 1, false);
+    } else {
+        parseOpaquePath(url, input, start);
+    }
     return true;
 }
 
@@ -126,7 +163,9 @@ function withoutScheme(base: UrlRecord, input: Slice<uint32>): UrlRecord | null 
     let url = new UrlRecord(base.scheme);
     const opaque = base.opaque;
     if (opaque !== null) {
-        if (at(input, 0) !== char("#").code) {return null;}
+        if (at(input, 0) !== char("#").code) {
+            return null;
+        }
         url.opaque = opaque;
         url.query = base.query;
         parseSuffix(url, input, 0);
@@ -139,15 +178,21 @@ function withoutScheme(base: UrlRecord, input: Slice<uint32>): UrlRecord | null 
 export function parseUrl(text: string, base: UrlRecord | null): UrlRecord | null {
     const input = cleaned(text, true);
     const length = schemeLength(input);
-    if (length === 0) {return base === null ? null : withoutScheme(base, input);}
+    if (length === 0) {
+        return base === null ? null : withoutScheme(base, input);
+    }
     let url = new UrlRecord(schemeText(input, length));
-    if (!parseAbsolute(url, base, input, length + 1)) {return null;}
+    if (!parseAbsolute(url, base, input, length + 1)) {
+        return null;
+    }
     return move(url);
 }
 
 export function required(input: string, base: UrlRecord | null): UrlRecord {
     const parsed = parseUrl(input, base);
-    if (parsed === null) {throw new Error("ERR_INVALID_URL: Invalid URL");}
+    if (parsed === null) {
+        throw new Error("ERR_INVALID_URL: Invalid URL");
+    }
     return move(parsed);
 }
 
@@ -159,7 +204,9 @@ export function relative(input: string, base: string): boolean {
 export function origin(url: UrlRecord): string {
     if (url.scheme === "blob") {
         const inner = parseUrl(pathText(url), null);
-        if (inner !== null && (inner.scheme === "http" || inner.scheme === "https")) {return originText(inner);}
+        if (inner !== null && (inner.scheme === "http" || inner.scheme === "https")) {
+            return originText(inner);
+        }
     }
     return originText(url);
 }

@@ -5,7 +5,17 @@ import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Delivery } from "../../../src/core/storage/delivery.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, ClosureSite, Instance, ordinaryForm, sequenceForm, taskForm } from "../../../src/core/bodies/function.js";
+import {
+    Application,
+    asyncSequenceForm,
+    type BodyForm,
+    Closure,
+    ClosureSite,
+    Instance,
+    ordinaryForm,
+    sequenceForm,
+    taskForm,
+} from "../../../src/core/bodies/function.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
@@ -17,7 +27,9 @@ import type { Draft } from "./bodies.tsonic.js";
 import { prescribed } from "./departures.tsonic.js";
 
 // Functions. `result` is one more than the position of a slot, or zero.
-export function functionResult(type: uint32, mode: uint32): Result { return new Result(typeAt(type), passing(mode)); }
+export function functionResult(type: uint32, mode: uint32): Result {
+    return new Result(typeAt(type), passing(mode));
+}
 
 function signature(builder: mut<Builder>, draft: Draft, output: Result): CallSignature {
     let inputs = new IdList<Input>();
@@ -44,36 +56,60 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows, types: T
     const code = move(draft.code);
     draft.code = move(empty);
     const body = written(move(code), draft, result);
-    if (!draft.byHand) {return checked(move(body), rows, types);}
+    if (!draft.byHand) {
+        return checked(move(body), rows, types);
+    }
     return prescribed(move(body), draft);
 }
 
 function bodyForm(number: uint32): BodyForm {
-    if (number === 0) {return ordinaryForm;}
-    if (number === 1) {return taskForm;}
+    if (number === 0) {
+        return ordinaryForm;
+    }
+    if (number === 1) {
+        return taskForm;
+    }
     return number === 2 ? sequenceForm : asyncSequenceForm;
 }
 
-export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, output: Result): uint32 {
+export function instance(
+    builder: mut<Builder>,
+    draft: owned<Draft>,
+    name: string,
+    result: uint32,
+    output: Result,
+): uint32 {
     const form = bodyForm(draft.form);
     const header = signature(builder, draft, output);
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
     const code = finish(move(draft), result, builder.rows, builder.types);
-    builder.rows.instances.append(new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, move(code)));
+    builder.rows.instances.append(
+        new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, move(code)),
+    );
     return position;
 }
 
-export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint32, type: uint32, mode: uint32): uint32 {
+export function closure(
+    builder: mut<Builder>,
+    draft: owned<Draft>,
+    result: uint32,
+    type: uint32,
+    mode: uint32,
+): uint32 {
     const form = bodyForm(draft.form);
     const header = signature(builder, draft, functionResult(type, mode));
     const position = builder.rows.closures.count();
     const code = finish(move(draft), result, builder.rows, builder.types);
-    builder.rows.closures.append(new Closure(new Id<InstanceKey>(0), new ClosureSite(origin(), typeAt(type)), form, header, move(code)));
+    builder.rows.closures.append(
+        new Closure(new Id<InstanceKey>(0), new ClosureSite(origin(), typeAt(type)), form, header, move(code)),
+    );
     return position;
 }
 
-export function member(builder: mut<Builder>, instance: uint32): void { builder.functions.append(new Id<InstanceKey>(instance)); }
+export function member(builder: mut<Builder>, instance: uint32): void {
+    builder.functions.append(new Id<InstanceKey>(instance));
+}
 
 export function delivery(builder: mut<Builder>, concrete: uint32, seen: uint32): uint32 {
     const functions = builder.rows.pool.run(builder.functions);

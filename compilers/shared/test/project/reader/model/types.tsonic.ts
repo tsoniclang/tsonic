@@ -74,9 +74,15 @@ export class ClassType {
     readonly arguments: (TypeReference | null)[];
     private readonly declaration: uint32;
 
-    private constructor(fields: owned<FieldAst[]>, construction: owned<ConstructorAst | null>,
-        hidden: boolean, drop: boolean, finish: boolean,
-        args: owned<(TypeReference | null)[]>, declaration: uint32) {
+    private constructor(
+        fields: owned<FieldAst[]>,
+        construction: owned<ConstructorAst | null>,
+        hidden: boolean,
+        drop: boolean,
+        finish: boolean,
+        args: owned<(TypeReference | null)[]>,
+        declaration: uint32,
+    ) {
         this.fields = move(fields);
         this.construction = move(construction);
         this.hidden = hidden;

@@ -20,11 +20,17 @@ const transformed: uint32 = 9;
 const end: uint32 = 10;
 
 function windowBits(bits: mut<Bits>, input: mut<Input>): uint32 {
-    if (bits.read(input, 1) === 0) {return 16;}
+    if (bits.read(input, 1) === 0) {
+        return 16;
+    }
     const large = bits.read(input, 3);
-    if (large !== 0) {return 17 + large;}
+    if (large !== 0) {
+        return 17 + large;
+    }
     const small = bits.read(input, 3);
-    if (small === 1) {return corrupt("Reserved Brotli window size");}
+    if (small === 1) {
+        return corrupt("Reserved Brotli window size");
+    }
     return small === 0 ? 17 : 8 + small;
 }
 
@@ -77,16 +83,22 @@ export class BrotliReader {
         }
         const nibbles = this.bits.read(input, 2) + 4;
         if (nibbles === 7) {
-            if (this.bits.read(input, 1) !== 0) {corrupt("Reserved Brotli metadata bit");}
+            if (this.bits.read(input, 1) !== 0) {
+                corrupt("Reserved Brotli metadata bit");
+            }
             const size = this.bits.read(input, 2);
             const value = this.bits.read(input, size * 8);
-            if (size > 1 && value < power((size - 1) * 8)) {corrupt("Nonminimal Brotli metadata length");}
+            if (size > 1 && value < power((size - 1) * 8)) {
+                corrupt("Nonminimal Brotli metadata length");
+            }
             this.bits.align(input);
             this.remaining = size === 0 ? 0 : value + 1;
             this.phase = skip;
         } else {
             const value = this.bits.read(input, nibbles * 4);
-            if (nibbles > 4 && value < power((nibbles - 1) * 4)) {corrupt("Nonminimal Brotli length");}
+            if (nibbles > 4 && value < power((nibbles - 1) * 4)) {
+                corrupt("Nonminimal Brotli length");
+            }
             if (!last && this.bits.read(input, 1) !== 0) {
                 this.bits.align(input);
                 this.phase = stored;
@@ -106,7 +118,9 @@ export class BrotliReader {
         const cc = copyCode(symbol);
         const literals = insertBase(ic) + this.bits.read(input, insertWidth(ic));
         const length = copyBase(cc) + this.bits.read(input, copyWidth(cc));
-        if (literals > this.remaining) {corrupt("Brotli insertion exceeds block");}
+        if (literals > this.remaining) {
+            corrupt("Brotli insertion exceeds block");
+        }
         this.layout.consumed(1);
         this.literals = literals;
         this.length = length;
@@ -117,10 +131,16 @@ export class BrotliReader {
     private context(mode: uint32): uint32 {
         const count = this.history.available();
         const a: uint32 = count === 0 ? 0 : uint32(this.history.previous(1));
-        if (mode === 0) {return a & 63;}
-        if (mode === 1) {return a >> 2;}
+        if (mode === 0) {
+            return a & 63;
+        }
+        if (mode === 1) {
+            return a >> 2;
+        }
         const b: uint32 = count < 2 ? 0 : uint32(this.history.previous(2));
-        if (mode === 2) {return uint32(this.first[a]) | uint32(this.second[b]);}
+        if (mode === 2) {
+            return uint32(this.first[a]) | uint32(this.second[b]);
+        }
         return (uint32(this.signed[a]) << 3) | uint32(this.signed[b]);
     }
 
@@ -132,18 +152,28 @@ export class BrotliReader {
             code = this.layout.distance(group, context, this.bits, input);
         }
         const distance = this.distances.read(code, this.layout.direct, this.layout.postfix, this.bits, input);
-        if (!this.implicit) {this.layout.consumed(2);}
+        if (!this.implicit) {
+            this.layout.consumed(2);
+        }
         const available = this.history.available();
         const limit = available < this.maximum ? available : this.maximum;
         if (distance > limit) {
-            if (this.words.len() === 0) {this.words = dictionary();}
+            if (this.words.len() === 0) {
+                this.words = dictionary();
+            }
             this.pending = word(this.words, this.length, distance - limit - 1);
-            if (this.pending.len() > this.remaining) {corrupt("Brotli word exceeds block");}
+            if (this.pending.len() > this.remaining) {
+                corrupt("Brotli word exceeds block");
+            }
             this.index = 0;
             this.phase = this.pending.len() === 0 ? command : transformed;
         } else {
-            if (this.length > this.remaining) {corrupt("Brotli copy exceeds block");}
-            if (code !== 0) {this.distances.remember(distance);}
+            if (this.length > this.remaining) {
+                corrupt("Brotli copy exceeds block");
+            }
+            if (code !== 0) {
+                this.distances.remember(distance);
+            }
             this.distance = distance;
             this.phase = copy;
         }
@@ -172,7 +202,9 @@ export class BrotliReader {
             const byte = uint8(this.bits.read(input, 8));
             this.emit(result, byte);
         } else if (this.phase === trees) {
-            if (this.layout.prepare(this.bits, input)) {this.phase = command;}
+            if (this.layout.prepare(this.bits, input)) {
+                this.phase = command;
+            }
         } else if (this.phase === command) {
             this.lengths(input);
         } else if (this.phase === insert) {
@@ -182,19 +214,25 @@ export class BrotliReader {
             this.layout.consumed(0);
             this.emit(result, byte);
             this.literals -= 1;
-            if (this.literals === 0) {this.phase = offset;}
+            if (this.literals === 0) {
+                this.phase = offset;
+            }
         } else if (this.phase === offset) {
             this.reference(input);
         } else if (this.phase === copy) {
             const byte = this.history.previous(this.distance);
             this.emit(result, byte);
             this.length -= 1;
-            if (this.length === 0) {this.phase = command;}
+            if (this.length === 0) {
+                this.phase = command;
+            }
         } else {
             const byte = this.pending[this.index];
             this.emit(result, byte);
             this.index += 1;
-            if (this.index === this.pending.len()) {this.phase = command;}
+            if (this.index === this.pending.len()) {
+                this.phase = command;
+            }
         }
     }
 
@@ -204,14 +242,18 @@ export class BrotliReader {
             try {
                 if (this.phase === end) {
                     this.bits.align(input);
-                    if (input.left() !== 0) {corrupt("Trailing Brotli bytes");}
+                    if (input.left() !== 0) {
+                        corrupt("Trailing Brotli bytes");
+                    }
                     input.drain(true);
                     break;
                 }
                 this.step(input, result);
                 this.bits.commit();
             } catch (error) {
-                if (!this.bits.short) {throw move(error);}
+                if (!this.bits.short) {
+                    throw move(error);
+                }
                 this.bits.rewind();
                 input.drain(false);
                 break;

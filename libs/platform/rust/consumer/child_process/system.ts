@@ -5,8 +5,12 @@ import { Plan, channelLease, request } from "./plan";
 export { Handle, signalChild, reapChild } from "../bridge/child";
 export type { Plan } from "./plan";
 export type Launch = {
-    handle: Handle, pid: int32, exit: Endpoint,
-    input: Endpoint | null, output: Endpoint | null, error: Endpoint | null
+    handle: Handle;
+    pid: int32;
+    exit: Endpoint;
+    input: Endpoint | null;
+    output: Endpoint | null;
+    error: Endpoint | null;
 };
 
 export function startChild(plan: owned<Plan>): Launch {

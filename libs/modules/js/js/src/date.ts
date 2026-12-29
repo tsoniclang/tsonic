@@ -10,7 +10,9 @@ function instant(value: float64): int64 {
         throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
     }
     const milliseconds = int64(value);
-    if (float64(milliseconds) !== value) {throw new Error("ERR_OUT_OF_RANGE: Invalid millisecond");}
+    if (float64(milliseconds) !== value) {
+        throw new Error("ERR_OUT_OF_RANGE: Invalid millisecond");
+    }
     return milliseconds;
 }
 
@@ -21,9 +23,13 @@ function nativeLocalOffset(milliseconds: int64): int32 {
     const hour = date.getHours() - date.getUTCHours();
     const minute = date.getMinutes() - date.getUTCMinutes();
     const value = ((day * 24.0 + hour) * 60.0 + minute) * 60.0 + date.getSeconds() - date.getUTCSeconds();
-    if (!(value >= -2147483648.0 && value <= 2147483647.0)) {throw new Error("ERR_OUT_OF_RANGE: Invalid offset");}
+    if (!(value >= -2147483648.0 && value <= 2147483647.0)) {
+        throw new Error("ERR_OUT_OF_RANGE: Invalid offset");
+    }
     const seconds = int32(value);
-    if (float64(seconds) !== value) {throw new Error("ERR_OUT_OF_RANGE: Invalid offset");}
+    if (float64(seconds) !== value) {
+        throw new Error("ERR_OUT_OF_RANGE: Invalid offset");
+    }
     return seconds;
 }
 
@@ -79,7 +85,15 @@ export class Date {
         this.milliseconds = fromLocal(parts);
     }
 
-    constructor(year: int32, month: int32, day: int32, hours: int32, minutes: int32, seconds: int32, milliseconds: int32) {
+    constructor(
+        year: int32,
+        month: int32,
+        day: int32,
+        hours: int32,
+        minutes: int32,
+        seconds: int32,
+        milliseconds: int32,
+    ) {
         const parts: int32[7] = [year, month, day, hours, minutes, seconds, milliseconds];
         this.milliseconds = fromLocal(parts);
     }
@@ -99,9 +113,11 @@ export class Date {
         hours: int32,
         minutes: int32,
         seconds: int32,
-        milliseconds: int32
+        milliseconds: int32,
     ): int64 | null {
-        if (month < 0 || month > 11) {return null;}
+        if (month < 0 || month > 11) {
+            return null;
+        }
         return millisecondsOf({ year, month: month + 1, day, hours, minutes, seconds, milliseconds });
     }
 

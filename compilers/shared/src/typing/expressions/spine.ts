@@ -14,10 +14,27 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { routeClosed } from "../../flow/routes.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow } from "../../platform/list.js";
-import { ArrayLiteral, RecordLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Template,
-    Unary } from "../../syntax/nodes/expression.js";
-import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression,
-    unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
+import {
+    ArrayLiteral,
+    RecordLiteral,
+    Arrow,
+    Binary,
+    Call,
+    Conditional,
+    Construct,
+    Index,
+    Member,
+    Template,
+    Unary,
+} from "../../syntax/nodes/expression.js";
+import {
+    binaryCoalesce,
+    binaryLogicalAnd,
+    binaryLogicalOr,
+    unaryAwait,
+    unaryGroupedExpression,
+    unaryLogicalNot,
+} from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
@@ -33,14 +50,45 @@ import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
 import { performed, written } from "../calls/externals.js";
-import { Awaiting, DirectCall, type ExpressionId, Faulty, StaticRead, Projection, Required, type TypedExpression } from "../rows/expressions.js";
+import {
+    Awaiting,
+    DirectCall,
+    type ExpressionId,
+    Faulty,
+    StaticRead,
+    Projection,
+    Required,
+    type TypedExpression,
+} from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { fixedInput, operatorOverloads } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
-import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, ReceiverChoice, Otherwise, Pair, Prefix, Ready, FirstInput, Require, Settle, Then, Through, Weave,
-    Selector, Sources } from "./tasks.js";
+import {
+    Alternatives,
+    Arms,
+    Contest,
+    Elements,
+    FirstElement,
+    Gathered,
+    Joined,
+    Listed,
+    Method,
+    ReceiverChoice,
+    Otherwise,
+    Pair,
+    Prefix,
+    Ready,
+    FirstInput,
+    Require,
+    Settle,
+    Then,
+    Through,
+    Weave,
+    Selector,
+    Sources,
+} from "./tasks.js";
 import { SelectField } from "../collections/members.js";
 import { domainFloat64 } from "../../names/declarations/standard.js";
 import { woven } from "../branches/joining.js";
@@ -83,22 +131,42 @@ class Spine {
         const shifted = operator !== null && shift(operator);
         const logical = data.operator.same(binaryLogicalAnd) || data.operator.same(binaryLogicalOr);
         const first = this.calls.stack.peers.inspect(syntax, left, reports);
-        if (reports.stopped()) {return;}
+        if (reports.stopped()) {
+            return;
+        }
         const second = this.calls.stack.peers.inspect(syntax, right, reports);
-        if (reports.stopped()) {return;}
+        if (reports.stopped()) {
+            return;
+        }
         const reverse = !shifted && !logical && first !== null && second === null;
         let expected: Expectation = null;
-        if (operator !== null && !comparison(operator) && request.expected !== null
-            && types.numbers(request.expected) !== null) {expected = request.expected;}
+        if (
+            operator !== null &&
+            !comparison(operator) &&
+            request.expected !== null &&
+            types.numbers(request.expected) !== null
+        ) {
+            expected = request.expected;
+        }
         const whole = operator !== null && bits(operator) && request.expected !== null;
-        if (whole) {expected = request.expected;}
+        if (whole) {
+            expected = request.expected;
+        }
         if (!shifted && first !== null && second !== null && expected === null) {
-            expected = types.existingPrimitive(first.same(domainFloat64) || second.same(domainFloat64) ? kindFloat64 : kindInt32);
+            expected = types.existingPrimitive(
+                first.same(domainFloat64) || second.same(domainFloat64) ? kindFloat64 : kindInt32,
+            );
         }
         // An operation on bits hands its type on. Otherwise an operand has none unless it is written in literals.
-        const later = shifted ? types.existingPrimitive(kindUInt32) : whole || (reverse ? first : second) !== null ? expected : null;
+        const later = shifted
+            ? types.existingPrimitive(kindUInt32)
+            : whole || (reverse ? first : second) !== null
+              ? expected
+              : null;
         this.calls.stack.push(new Pair(request, data, reverse, later));
-        this.calls.stack.push(request.child(reverse ? right : left, whole || (reverse ? second : first) !== null ? expected : null));
+        this.calls.stack.push(
+            request.child(reverse ? right : left, whole || (reverse ? second : first) !== null ? expected : null),
+        );
     }
 
     // The left side decides what the exponent is. A bare number there takes the type of a float on the right.
@@ -108,7 +176,9 @@ class Spine {
         const right = data.right.of(request.node);
         const bare = this.calls.stack.peers.inspect(syntax, left, reports);
         const exponent = reports.stopped() ? null : this.calls.stack.peers.inspect(syntax, right, reports);
-        if (reports.stopped()) {return;}
+        if (reports.stopped()) {
+            return;
+        }
         const reverse = request.expected === null && bare !== null && exponent === null;
         this.calls.stack.push(new Pair(request, data, reverse, null));
         const count = context.headers.types().existingPrimitive(kindUInt32);
@@ -119,8 +189,12 @@ class Spine {
     private exponent(context: Context, task: Pair, first: TypeId): Expectation {
         const types = context.headers.types();
         const set = types.numbers(first);
-        if (set === null) {return null;}
-        if (task.rightFirst) {return set.first(false) === null ? null : first;}
+        if (set === null) {
+            return null;
+        }
+        if (task.rightFirst) {
+            return set.first(false) === null ? null : first;
+        }
         return secondType(types, opPower, first);
     }
 
@@ -129,23 +203,37 @@ class Spine {
         const syntax = context.bindings.syntax();
         const base = writtenNumber(syntax, task.data.left.of(task.request.node));
         const exponent = writtenNumber(syntax, task.data.right.of(task.request.node));
-        if (base === null || exponent === null || base.floating || !exponent.floating) {return false;}
+        if (base === null || exponent === null || base.floating || !exponent.floating) {
+            return false;
+        }
         const wanted = secondType(context.headers.types(), opPower, first);
-        if (wanted.same(first)) {return false;}
+        if (wanted.same(first)) {
+            return false;
+        }
         const detail = new Advice(issueNUM01.diagnostic, term(context, wanted), "Float", rootOfInteger);
         reports.report(Finding.advised(detail, syntax.span(exponent.token), syntax.span(base.token)));
         return true;
     }
 
-    private conditional(this: mut<Spine>, context: Context, request: Request, data: Conditional, reports: mut<Reports>): void {
+    private conditional(
+        this: mut<Spine>,
+        context: Context,
+        request: Request,
+        data: Conditional,
+        reports: mut<Reports>,
+    ): void {
         const node = request.node;
         const syntax = context.bindings.syntax();
         const yes = request.arm(data.consequent.of(node), request.expected);
         const no = request.arm(data.alternative.of(node), request.expected);
         const left = request.expected === null && this.calls.stack.peers.inspect(syntax, yes.node, reports) !== null;
-        if (reports.stopped()) {return;}
+        if (reports.stopped()) {
+            return;
+        }
         const right = request.expected === null && this.calls.stack.peers.inspect(syntax, no.node, reports) !== null;
-        if (reports.stopped()) {return;}
+        if (reports.stopped()) {
+            return;
+        }
         const reverse = left && !right;
         const other = new Otherwise(reverse ? yes : no, reverse, left !== right);
         this.calls.stack.push(new Alternatives(request, reverse));
@@ -154,7 +242,13 @@ class Spine {
     }
 
     // The test and the first arm are there. The other arm is still a request.
-    private fallback(this: mut<Spine>, context: mut<Context>, rows: TypedRows, task: Fallback, reports: mut<Reports>): void {
+    private fallback(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: TypedRows,
+        task: Fallback,
+        reports: mut<Reports>,
+    ): void {
         let arms = new Arms(context, rows, task.choice.test, reports);
         arms.enter(context, true);
         this.calls.stack.results.append(task.choice.test);
@@ -164,7 +258,13 @@ class Spine {
         this.calls.stack.push(new Otherwise(task.choice.fallback, false, false));
     }
 
-    private next(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Pair, reports: mut<Reports>): void {
+    private next(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: Pair,
+        reports: mut<Reports>,
+    ): void {
         const first = this.calls.stack.results.pop();
         const role = task.data.operator;
         if (role.same(binaryCoalesce)) {
@@ -188,9 +288,13 @@ class Spine {
         const type = rows.expressions.at(first).type;
         const operator = binaryOperator(task.data.operator);
         const declared = operatorOverloads(context, operator, type, null);
-        if (declared !== null && (writtenNumber(context.bindings.syntax(), other) !== null || waitingArrow(context, other) !== null)) {
-            this.declared(new OperatorUse(request.node, declared,
-                task.rightFirst ? null : first, task.rightFirst ? first : null));
+        if (
+            declared !== null &&
+            (writtenNumber(context.bindings.syntax(), other) !== null || waitingArrow(context, other) !== null)
+        ) {
+            this.declared(
+                new OperatorUse(request.node, declared, task.rightFirst ? null : first, task.rightFirst ? first : null),
+            );
             return;
         }
         let expected = task.second;
@@ -201,17 +305,29 @@ class Spine {
             }
             expected = this.exponent(context, task, type);
         } else if (declared !== null) {
-            expected = this.calls.stack.peers.at(other) === null ? null : fixedInput(context, declared, task.rightFirst ? 0 : 1);
-        } else if ((operator === null || !shift(operator)) && context.headers.types().numbers(type) !== null
-            && this.calls.stack.peers.at(other) !== null) {expected = type;}
+            expected =
+                this.calls.stack.peers.at(other) === null
+                    ? null
+                    : fixedInput(context, declared, task.rightFirst ? 0 : 1);
+        } else if (
+            (operator === null || !shift(operator)) &&
+            context.headers.types().numbers(type) !== null &&
+            this.calls.stack.peers.at(other) !== null
+        ) {
+            expected = type;
+        }
         this.calls.stack.push(new Joined(task, first));
         this.calls.stack.push(request.child(other, expected));
     }
 
     // The operands lie on the stack in source order. One that waits is not there yet.
     private declared(this: mut<Spine>, use: OperatorUse): void {
-        if (use.left !== null) {this.calls.stack.results.append(use.left);}
-        if (use.right !== null) {this.calls.stack.results.append(use.right);}
+        if (use.left !== null) {
+            this.calls.stack.results.append(use.left);
+        }
+        if (use.right !== null) {
+            this.calls.stack.results.append(use.right);
+        }
         this.calls.stack.push(new Apply(use.invocation(), use.overloads));
     }
 
@@ -221,11 +337,18 @@ class Spine {
         this.calls.stack.push(task.request.child(task.index, types.existingPrimitive(kindUInt32)));
     }
 
-    private visit(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
-        reports: mut<Reports>): void {
+    private visit(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        request: Request,
+        reports: mut<Reports>,
+    ): void {
         const syntax = context.bindings.syntax();
         const node = request.node;
-        if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) {return;}
+        if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) {
+            return;
+        }
         const data = syntax.production(node);
         const known = this.calls.typed(node);
         if (known !== null) {
@@ -239,8 +362,13 @@ class Spine {
             const own = data.operator.same(unaryLogicalNot) || data.operator.same(unaryAwait);
             const operand = data.operand.of(node);
             const group = data.operator.same(unaryGroupedExpression);
-            this.calls.stack.push(group && request.changing ? request.receiver(operand)
-                : group ? request.arm(operand, request.expected) : request.child(operand, own ? null : request.expected));
+            this.calls.stack.push(
+                group && request.changing
+                    ? request.receiver(operand)
+                    : group
+                      ? request.arm(operand, request.expected)
+                      : request.child(operand, own ? null : request.expected),
+            );
         } else if (is<Conditional>(data)) {
             this.conditional(context, request, data, reports);
         } else if (is<Index>(data)) {
@@ -251,12 +379,17 @@ class Spine {
         } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
             this.calls.stack.base = ungroup(syntax, receiver);
-            if (this.calls.staticValue(context, rows, request, data, reports)) {return;}
+            if (this.calls.staticValue(context, rows, request, data, reports)) {
+                return;
+            }
             this.calls.stack.push(new SelectField(node, data.name.of(node), request.changing));
             this.calls.stack.push(request.receiver(receiver));
         } else if (is<Call | Construct>(data)) {
-            if (is<Construct>(data)) {sizes(context, rows, data.target.of(node), reports);}
-            else if (data.typeArguments !== null) {argumentsOf(context, rows, data.typeArguments.of(node), reports);}
+            if (is<Construct>(data)) {
+                sizes(context, rows, data.target.of(node), reports);
+            } else if (data.typeArguments !== null) {
+                argumentsOf(context, rows, data.typeArguments.of(node), reports);
+            }
             this.calls.call(context, rows, request, data, reports);
         } else if (is<Template>(data)) {
             this.calls.stack.push(new Weave(node, data.parts.count));
@@ -268,11 +401,21 @@ class Spine {
         } else if (is<RecordLiteral>(data)) {
             this.records.visit(context, rows, this.calls.stack, new Contest(request, data), reports);
         } else if (is<Arrow>(data)) {
-            this.calls.stack.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
-        } else {this.leaf(context, rows, request, reports);}
+            this.calls.stack.results.append(
+                new ArrowSite(node, node, false).check(context, rows, request.expected, reports),
+            );
+        } else {
+            this.leaf(context, rows, request, reports);
+        }
     }
 
-    private leaf(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request, reports: mut<Reports>): void {
+    private leaf(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        request: Request,
+        reports: mut<Reports>,
+    ): void {
         const node = request.node;
         const site = context.bindings.memberSite(node);
         if (site !== null && context.headers.types().calculations.required(site.position)) {
@@ -286,8 +429,11 @@ class Spine {
             }
         }
         const name = request.leaf(context, rows, reports);
-        if (context.bindings.computedExtent(node) && context.bindings.pointed(node)
-            && is<Identifier>(context.bindings.syntax().production(node))) {
+        if (
+            context.bindings.computedExtent(node) &&
+            context.bindings.pointed(node) &&
+            is<Identifier>(context.bindings.syntax().production(node))
+        ) {
             const field = new SelectField(node, node, false).select(context, rows, name, reports);
             this.calls.stack.results.append(field ?? faulty(context, rows, node));
             return;
@@ -297,14 +443,22 @@ class Spine {
     }
 
     // Both operands are there. `value` is the one that came last.
-    private joined(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Joined, value: ExpressionId,
-        reports: mut<Reports>): ExpressionId {
+    private joined(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: Joined,
+        value: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId {
         const pair = task.pair;
         const inputs = pair.rightFirst ? new Operands(value, task.first) : new Operands(task.first, value);
         const left = rows.expressions.at(inputs.left);
         const right = rows.expressions.at(inputs.right);
         const sound = !is<Faulty>(left.meaning) && !is<Faulty>(right.meaning);
-        const overloads = sound ? operatorOverloads(context, binaryOperator(pair.data.operator), left.type, right.type) : null;
+        const overloads = sound
+            ? operatorOverloads(context, binaryOperator(pair.data.operator), left.type, right.type)
+            : null;
         if (overloads !== null) {
             this.calls.stack.results.append(inputs.left);
             this.calls.stack.results.append(inputs.right);
@@ -322,10 +476,19 @@ class Spine {
         return result;
     }
 
-    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Settle | Require | Prefix | Joined | Weave | Gathered | Alternatives | Apply | SelectField | Subscript,
-        reports: mut<Reports>): ExpressionId {
-        if (is<Apply>(task)) {return task.finish(context, rows, this.calls.stack.results, reports);}
-        if (is<Settle>(task)) {return this.calls.settle(context, rows, reports);}
+    private finish(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: Settle | Require | Prefix | Joined | Weave | Gathered | Alternatives | Apply | SelectField | Subscript,
+        reports: mut<Reports>,
+    ): ExpressionId {
+        if (is<Apply>(task)) {
+            return task.finish(context, rows, this.calls.stack.results, reports);
+        }
+        if (is<Settle>(task)) {
+            return this.calls.settle(context, rows, reports);
+        }
         if (is<Weave>(task)) {
             const parts = this.calls.stack.last(task.count);
             const text = woven(context, rows, task.node, parts, reports);
@@ -337,24 +500,37 @@ class Spine {
         }
         const value = this.calls.stack.results.pop();
         if (is<Require>(task)) {
-            if (is<Faulty>(rows.expressions.at(value).meaning)) {return value;}
+            if (is<Faulty>(rows.expressions.at(value).meaning)) {
+                return value;
+            }
             const id = required(context, rows, task, value, reports);
             recall(context, rows, task.node, id);
-            if (rows.known.open(rows.expressions, id) && decisive(context.headers.types(), rows.expressions.at(id).type)) {rows.awaiting = true;}
+            if (
+                rows.known.open(rows.expressions, id) &&
+                decisive(context.headers.types(), rows.expressions.at(id).type)
+            ) {
+                rows.awaiting = true;
+            }
             return id;
         }
         if (is<Subscript>(task)) {
             const element = task.select(context, rows, this.calls.stack.results.pop(), value, reports);
-            if (element === null) {return faulty(context, rows, task.node);}
+            if (element === null) {
+                return faulty(context, rows, task.node);
+            }
             const refined = refine(context, rows, element, reports);
             return noteFunction(context, rows, refined);
         }
         if (is<SelectField>(task)) {
             const field = task.select(context, rows, value, reports);
-            if (field === null) {return faulty(context, rows, task.node);}
+            if (field === null) {
+                return faulty(context, rows, task.node);
+            }
             return selectedField(context, rows, task.node, field, reports);
         }
-        if (is<Prefix>(task)) {return task.request.unary(context, rows, task.unary, value, reports);}
+        if (is<Prefix>(task)) {
+            return task.request.unary(context, rows, task.unary, value, reports);
+        }
         if (is<Joined>(task)) {
             return this.joined(context, rows, task, value, reports);
         }
@@ -368,55 +544,101 @@ class Spine {
     }
 
     // What the completed operation means for control. An operand that never returns ends the path.
-    private reach(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, before: uint32, result: ExpressionId,
-        reports: mut<Reports>): void {
+    private reach(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        before: uint32,
+        result: ExpressionId,
+        reports: mut<Reports>,
+    ): void {
         let fails = false;
         const value: TypedExpression = rows.expressions.at(result);
         let suspends = false;
         for (let i = before; i < rows.expressions.count(); i += 1) {
             const meaning = rows.expressions.at(new Id<TypedExpression>(i)).meaning;
-            if (canFail(context, meaning)) {fails = true;}
-            if (is<Awaiting>(meaning)) {suspends = true;}
-            if (!is<DirectCall>(meaning)) {continue;}
+            if (canFail(context, meaning)) {
+                fails = true;
+            }
+            if (is<Awaiting>(meaning)) {
+                suspends = true;
+            }
+            if (!is<DirectCall>(meaning)) {
+                continue;
+            }
             const site = context.bindings.syntax().span(value.node);
             const mark = context.flow.facts.mark();
-            if (performed(context, rows, meaning, site, reports)) {this.calls.stack.failing = true;}
-            if (meaning.target.header.external !== null) {bound(context, rows, new Id<TypedExpression>(i), mark, reports);}
+            if (performed(context, rows, meaning, site, reports)) {
+                this.calls.stack.failing = true;
+            }
+            if (meaning.target.header.external !== null) {
+                bound(context, rows, new Id<TypedExpression>(i), mark, reports);
+            }
         }
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(value.node);
             this.calls.stack.failing = true;
             fail(context, site, reports);
-            if (suspends) {go(context, routeClosed, site, reports);}
+            if (suspends) {
+                go(context, routeClosed, site, reports);
+            }
         }
-        if (is<Faulty>(value.meaning)) {return;}
+        if (is<Faulty>(value.meaning)) {
+            return;
+        }
         const choice = context.choices.find(value.node);
-        const ends = choice === null ? context.headers.types().kind(value.type).same(kindNever) : context.choices.ends(choice);
-        if (ends) {context.exits.active = false;}
+        const ends =
+            choice === null ? context.headers.types().kind(value.type).same(kindNever) : context.choices.ends(choice);
+        if (ends) {
+            context.exits.active = false;
+        }
     }
 
-    run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse | Fallback,
-        reports: mut<Reports>): ExpressionId | null {
-        if (is<Request>(start)) {this.calls.stack.push(start);}
-        else if (is<Fallback>(start)) {this.fallback(context, rows, start, reports);}
-        else {this.declared(start);}
+    run(
+        this: mut<Spine>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        start: Request | OperatorUse | Fallback,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
+        if (is<Request>(start)) {
+            this.calls.stack.push(start);
+        } else if (is<Fallback>(start)) {
+            this.fallback(context, rows, start, reports);
+        } else {
+            this.declared(start);
+        }
         while (!this.calls.stack.empty()) {
             const task = this.calls.stack.next();
-            if (is<Request>(task)) {this.visit(context, rows, task, reports);}
-            else if (is<Ready>(task)) {this.calls.stack.results.append(task.id);}
-            else if (is<FirstElement>(task)) {this.calls.alike(context, rows, task, reports);}
-            else if (is<Elements>(task)) {this.calls.gather(context, rows, task, reports);}
-            else if (is<Apply>(task) && task.open()) {this.calls.solve(context, rows, task, reports);}
-            else if (is<Sources>(task)) {this.records.learn(context, rows, this.calls.stack, task.literal, reports);}
-            else if (is<Contest>(task)) {this.records.judge(context, rows, this.calls.stack, task, reports);}
-            else if (is<Selector | SelectField>(task) && this.calls.project(context, rows, task, reports)) {continue;}
-            else if (is<Selector>(task)) {this.select(context, task);}
-            else if (is<ReceiverChoice>(task)) {this.calls.stack.chosen(context, rows, task, reports);}
-            else if (is<Method>(task)) {this.calls.method(context, rows, task, reports);}
-            else if (is<Through>(task)) {this.calls.through(context, rows, task, reports);}
-            else if (is<FirstInput>(task)) {this.calls.firstInput(context, rows, task, reports);}
-            else if (is<Pair>(task)) {this.next(context, rows, task, reports);}
-            else if (is<Then>(task)) {
+            if (is<Request>(task)) {
+                this.visit(context, rows, task, reports);
+            } else if (is<Ready>(task)) {
+                this.calls.stack.results.append(task.id);
+            } else if (is<FirstElement>(task)) {
+                this.calls.alike(context, rows, task, reports);
+            } else if (is<Elements>(task)) {
+                this.calls.gather(context, rows, task, reports);
+            } else if (is<Apply>(task) && task.open()) {
+                this.calls.solve(context, rows, task, reports);
+            } else if (is<Sources>(task)) {
+                this.records.learn(context, rows, this.calls.stack, task.literal, reports);
+            } else if (is<Contest>(task)) {
+                this.records.judge(context, rows, this.calls.stack, task, reports);
+            } else if (is<Selector | SelectField>(task) && this.calls.project(context, rows, task, reports)) {
+                continue;
+            } else if (is<Selector>(task)) {
+                this.select(context, task);
+            } else if (is<ReceiverChoice>(task)) {
+                this.calls.stack.chosen(context, rows, task, reports);
+            } else if (is<Method>(task)) {
+                this.calls.method(context, rows, task, reports);
+            } else if (is<Through>(task)) {
+                this.calls.through(context, rows, task, reports);
+            } else if (is<FirstInput>(task)) {
+                this.calls.firstInput(context, rows, task, reports);
+            } else if (is<Pair>(task)) {
+                this.next(context, rows, task, reports);
+            } else if (is<Then>(task)) {
                 const test = this.calls.stack.results.at(this.calls.stack.results.count() - 1);
                 let arms = new Arms(context, rows, test, reports);
                 arms.enter(context, !task.second.yes);
@@ -432,8 +654,7 @@ class Spine {
                 const type = rows.expressions.at(first).type;
                 const numeric = task.peer && context.headers.types().numbers(type) !== null;
                 this.calls.stack.push(numeric ? task.request.arm(task.request.node, type) : task.request);
-            }
-            else if (is<LiteralInput>(task)) {
+            } else if (is<LiteralInput>(task)) {
                 if (reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(task.node))) {
                     const fitted = task.fit(context, rows, reports);
                     this.calls.stack.results.append(fitted === null ? faulty(context, rows, task.node) : fitted);
@@ -449,16 +670,24 @@ class Spine {
                 return null;
             }
         }
-        if (this.calls.stack.results.count() !== 1) {throw new Error("Expression did not produce one typed result");}
+        if (this.calls.stack.results.count() !== 1) {
+            throw new Error("Expression did not produce one typed result");
+        }
         const result = this.calls.stack.results.pop();
-        if (this.calls.stack.failing) {rows.fail(result);}
+        if (this.calls.stack.failing) {
+            rows.fail(result);
+        }
         return result;
     }
 }
 
 // The operands of an operator, and what a default stands for, were checked before, except for a written number.
-export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse | Fallback,
-    reports: mut<Reports>): ExpressionId | null {
+export function checkExpression(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    start: Request | OperatorUse | Fallback,
+    reports: mut<Reports>,
+): ExpressionId | null {
     let spine = new Spine();
     return spine.run(context, rows, start, reports);
 }
@@ -474,9 +703,13 @@ function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, 
 // Both spellings of a record projection have the same storage path.
 function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, id: ExpressionId): uint32 {
     const field = rows.expressions.at(id).meaning;
-    if (!is<Projection>(field)) {return node.position;}
+    if (!is<Projection>(field)) {
+        return node.position;
+    }
     const path = rows.places.stable(id);
-    if (path === null) {return node.position;}
+    if (path === null) {
+        return node.position;
+    }
     return context.extents.insert(path.position, 1, node.position) ?? node.position;
 }
 
@@ -486,11 +719,15 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
     const count: uint32 = direct ? 1 : context.headers.inputs(target);
     for (let i: uint32 = 0; i < count; i += 1) {
         const node = direct ? target : context.headers.input(target, i);
-        if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) {continue;}
+        if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) {
+            continue;
+        }
         const first = rows.expressions.count();
         const request = new Request(node, null, false);
         const id = checkExpression(context, rows, request, reports);
-        if (id === null || rows.faulty()) {return;}
+        if (id === null || rows.faulty()) {
+            return;
+        }
         const type = rows.expressions.at(id).type;
         const meaning = rows.expressions.at(id).meaning;
         if (is<StaticRead>(meaning)) {
@@ -498,35 +735,57 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
             continue;
         }
         const site = inputSite(context, rows, node, id);
-        if (!is<Required>(meaning)) {rows.expression(node, type, new Required(first, id, false));}
+        if (!is<Required>(meaning)) {
+            rows.expression(node, type, new Required(first, id, false));
+        }
         const term = context.headers.editTypes().computation(context.declaration, site, type);
         context.extents.insert(node.position, 0, term.position);
     }
 }
 
 // The initializer is the root of the path, so the same field checks apply as on an ordinary value.
-export function selectPath(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, root: ExpressionId,
-    reports: mut<Reports>): ExpressionId | null {
+export function selectPath(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    root: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId | null {
     let selected = root;
     const syntax = context.bindings.syntax();
     let sites = new IdList<Node>();
     let site = node;
     while (!context.bindings.pointed(site)) {
         const part = syntax.production(site);
-        if (!is<Member>(part)) {return null;}
+        if (!is<Member>(part)) {
+            return null;
+        }
         sites.append(site);
         site = part.receiver.of(site);
     }
     for (let i = sites.count(); i > 0; i -= 1) {
         const field = sites.at(i - 1);
-        const next = new SelectField(field, context.bindings.syntax().child(field, 1), false).select(context, rows, selected, reports);
-        if (next === null) {return null;}
+        const next = new SelectField(field, context.bindings.syntax().child(field, 1), false).select(
+            context,
+            rows,
+            selected,
+            reports,
+        );
+        if (next === null) {
+            return null;
+        }
         selected = next;
     }
     return selected;
 }
 
-function selectedField(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, field: ExpressionId, reports: mut<Reports>): ExpressionId {
+function selectedField(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    field: ExpressionId,
+    reports: mut<Reports>,
+): ExpressionId {
     const site = context.bindings.memberSite(node);
     if (site !== null) {
         const member = context.bindings.memberAt(site);
@@ -535,7 +794,9 @@ function selectedField(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         if (owner !== null) {
             if (context.application !== null) {
                 const term = context.headers.calculated(site.position, null, context.application.domain);
-                if (term === null) {return faulty(context, rows, node);}
+                if (term === null) {
+                    return faulty(context, rows, node);
+                }
                 return rows.expression(node, type, context.headers.types().staticValue(term));
             }
             context.headers.editTypes().calculations.member(site.position, true);
@@ -553,13 +814,21 @@ export function acknowledgedWrite(context: Context, node: NodeId): NodeId | null
     const syntax = bindings.syntax();
     const site = ungroup(syntax, node);
     const call = syntax.production(site);
-    if (!is<Call>(call) || call.inputs.count !== 1) {return null;}
+    if (!is<Call>(call) || call.inputs.count !== 1) {
+        return null;
+    }
     const callee = ungroup(syntax, call.callee.of(site));
-    if (!bindings.named(callee)) {return null;}
+    if (!bindings.named(callee)) {
+        return null;
+    }
     const name = bindings.value(callee);
-    if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) {return null;}
+    if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) {
+        return null;
+    }
     const body = written(bindings, new Invocation(site, site, call, null));
-    if (body === null) {return null;}
+    if (body === null) {
+        return null;
+    }
     const data = syntax.production(body);
     return is<Assignment>(data) && is<Index>(syntax.production(ungroup(syntax, data.target.of(body)))) ? body : null;
 }

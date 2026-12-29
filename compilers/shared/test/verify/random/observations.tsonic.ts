@@ -1,21 +1,41 @@
 import { Observations } from "../../../src/flow/facts.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
-export function observations(): Observations { return new Observations(); }
-export function enter(o: mut<Observations>, point: uint32): boolean { return o.enter(point); }
-export function observe(o: mut<Observations>, point: uint32, fact: uint32): boolean { return o.observe(point, fact); }
+export function observations(): Observations {
+    return new Observations();
+}
+export function enter(o: mut<Observations>, point: uint32): boolean {
+    return o.enter(point);
+}
+export function observe(o: mut<Observations>, point: uint32, fact: uint32): boolean {
+    return o.observe(point, fact);
+}
 export function together(o: mut<Observations>, point: uint32, left: uint32, right: uint32): boolean {
     return o.together(point, left, right);
 }
-export function reached(o: Observations, point: uint32): boolean { return o.reached(point); }
-export function observed(o: Observations, point: uint32, fact: uint32): boolean { return o.observed(point, fact); }
+export function reached(o: Observations, point: uint32): boolean {
+    return o.reached(point);
+}
+export function observed(o: Observations, point: uint32, fact: uint32): boolean {
+    return o.observed(point, fact);
+}
 export function paired(o: Observations, point: uint32, left: uint32, right: uint32): boolean {
     return o.paired(point, left, right);
 }
-export function singles(o: Observations, point: uint32): uint32 { return o.singleCount(point); }
-export function single(o: Observations, point: uint32, index: uint32): uint32 { return o.singleAt(point, index); }
-export function pairs(o: Observations, point: uint32): uint32 { return o.pairCount(point); }
-export function left(o: Observations, point: uint32, index: uint32): uint32 { return o.leftAt(point, index); }
-export function right(o: Observations, point: uint32, index: uint32): uint32 { return o.rightAt(point, index); }
+export function singles(o: Observations, point: uint32): uint32 {
+    return o.singleCount(point);
+}
+export function single(o: Observations, point: uint32, index: uint32): uint32 {
+    return o.singleAt(point, index);
+}
+export function pairs(o: Observations, point: uint32): uint32 {
+    return o.pairCount(point);
+}
+export function left(o: Observations, point: uint32, index: uint32): uint32 {
+    return o.leftAt(point, index);
+}
+export function right(o: Observations, point: uint32, index: uint32): uint32 {
+    return o.rightAt(point, index);
+}
 
 import { Regions } from "../../../src/flow/regions.js";
 import { Facts } from "../../../src/flow/facts.js";
@@ -34,10 +54,40 @@ export function affected(write: uint32, read: uint32, contents: boolean): boolea
     const any = r.element(second, null);
     const tag = r.field(first, 0);
     const value = r.field(shared, 0);
-    const a = write === 0 ? root : write === 1 ? shared : write === 2 ? first : write === 3 ? second : write === 4 ? element : any;
-    const b = read === 0 ? root : read === 1 ? shared : read === 2 ? first : read === 3 ? second : read === 4 ? element : read === 5 ? any : read === 6 ? tag : value;
+    const a =
+        write === 0
+            ? root
+            : write === 1
+              ? shared
+              : write === 2
+                ? first
+                : write === 3
+                  ? second
+                  : write === 4
+                    ? element
+                    : any;
+    const b =
+        read === 0
+            ? root
+            : read === 1
+              ? shared
+              : read === 2
+                ? first
+                : read === 3
+                  ? second
+                  : read === 4
+                    ? element
+                    : read === 5
+                      ? any
+                      : read === 6
+                        ? tag
+                        : value;
     const found = r.changed(a, contents);
-    for (let i: uint32 = 0; i < found.places.count(); i += 1) {if (found.places.at(i).same(b)) {return true;}}
+    for (let i: uint32 = 0; i < found.places.count(); i += 1) {
+        if (found.places.at(i).same(b)) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -65,7 +115,9 @@ export function seeded(keep: boolean): boolean {
     facts.undo(head.mark);
     const learned = changes(head, facts);
     facts.set(y, null);
-    if (keep) {facts.set(y, new Id<Held>(1));}
+    if (keep) {
+        facts.set(y, new Id<Held>(1));
+    }
     seed(learned, facts, rule);
     return facts.get(x) === null;
 }
@@ -76,12 +128,28 @@ import type { Region } from "../../../src/flow/regions.js";
 import { Access, by, Entry, granted } from "../../../src/verify/state/entries.js";
 import { noSupport, Supports } from "../../../src/verify/state/supports.js";
 import { Points } from "../../../src/verify/state/recording.js";
-import { empty, full, idle, includes, joined, loose, type StateId, unfinished, whole } from "../../../src/verify/state/state.js";
+import {
+    empty,
+    full,
+    idle,
+    includes,
+    joined,
+    loose,
+    type StateId,
+    unfinished,
+    whole,
+} from "../../../src/verify/state/state.js";
 
 function alternative(i: uint32): StateId {
-    if (i === 0) {return empty();}
-    if (i === 1) {return idle();}
-    if (i === 2) {return loose();}
+    if (i === 0) {
+        return empty();
+    }
+    if (i === 1) {
+        return idle();
+    }
+    if (i === 2) {
+        return loose();
+    }
     return i === 3 ? full() : unfinished();
 }
 
@@ -91,7 +159,9 @@ function visits(a: uint32, b: uint32, c: uint32): StateId {
 export function may(a: uint32, b: uint32, c: uint32, k: uint32): boolean {
     return includes(visits(a, b, c), alternative(k));
 }
-export function mustRead(a: uint32, b: uint32, c: uint32): boolean { return whole(visits(a, b, c)); }
+export function mustRead(a: uint32, b: uint32, c: uint32): boolean {
+    return whole(visits(a, b, c));
+}
 export function grants(reverse: boolean): boolean {
     let supports = new Supports();
     const source = new Id<Region>(0);
@@ -102,7 +172,9 @@ export function grants(reverse: boolean): boolean {
     const a = supports.withEntry(noSupport(), reverse ? second : first);
     const b = supports.withEntry(noSupport(), reverse ? first : second);
     const both = supports.union(a, b);
-    if (supports.entryCount(both) !== 2 || !both.same(supports.union(b, a))) {return false;}
+    if (supports.entryCount(both) !== 2 || !both.same(supports.union(b, a))) {
+        return false;
+    }
     const one = supports.brokenAt(both, reverse ? 1 : 0, new Id<OperationRow>(2));
     const found = supports.entryAt(one, 0);
     const next = supports.entryAt(one, 1);
@@ -110,8 +182,12 @@ export function grants(reverse: boolean): boolean {
     const other = found.status.cut === null ? found : next;
     const grant = broken.status.grant;
     const remaining = other.status.grant;
-    if (grant === null || remaining === null || grant.position !== 0 || remaining.position !== 1) {return false;}
-    if (broken.status.cut === null || other.status.cut !== null) {return false;}
+    if (grant === null || remaining === null || grant.position !== 0 || remaining.position !== 1) {
+        return false;
+    }
+    if (broken.status.cut === null || other.status.cut !== null) {
+        return false;
+    }
     const restored = supports.whole(one);
     const cases = supports.union(one, both);
     return restored.same(both) && supports.entryCount(cases) === 3;
@@ -121,14 +197,20 @@ export function pointHistory(): boolean {
     const from = points.point(0, 0, 0);
     const to = points.point(0, 1, 0);
     const nested = points.point(0, 1, 1);
-    if (to === from || nested === to) {return false;}
+    if (to === from || nested === to) {
+        return false;
+    }
     const a = points.edge(from, to, 0, 0);
     const b = points.edge(from, to, 0, 1);
     const c = points.edge(from, to, 0, null);
-    if (points.edge(from, to, 0, 0) !== a || points.incoming(to) !== 3 || points.incoming(nested) !== 0) {return false;}
+    if (points.edge(from, to, 0, 0) !== a || points.incoming(to) !== 3 || points.incoming(nested) !== 0) {
+        return false;
+    }
     const first = points.mate(a);
     const second = points.mate(b);
-    if (points.mate(c) !== null || first === null || second === null || first !== 0 || second !== 1) {return false;}
+    if (points.mate(c) !== null || first === null || second === null || first !== 0 || second !== 1) {
+        return false;
+    }
     return points.predecessor(to, 0) === a && points.predecessor(to, 1) === b && points.predecessor(to, 2) === c;
 }
 
@@ -146,11 +228,21 @@ class Checked implements ComparisonAnswers {
         this.completeSet = completeSet;
     }
 
-    count(): uint32 { return 1; }
-    pointAt(_index: uint32): uint32 { return 1; }
-    accounts(_index: uint32, edge: uint32): boolean { return edge === 0 || this.caller; }
-    settledAt(_index: uint32): boolean { return this.settled; }
-    complete(): boolean { return this.completeSet; }
+    count(): uint32 {
+        return 1;
+    }
+    pointAt(_index: uint32): uint32 {
+        return 1;
+    }
+    accounts(_index: uint32, edge: uint32): boolean {
+        return edge === 0 || this.caller;
+    }
+    settledAt(_index: uint32): boolean {
+        return this.settled;
+    }
+    complete(): boolean {
+        return this.completeSet;
+    }
 }
 export function evidenced(caller: boolean, settled: boolean, completeSet: boolean): boolean {
     let points = new Points(true);
@@ -177,11 +269,21 @@ import { Reports } from "../../../src/diagnostics/reports.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { type Bodies, type Effect, type EffectId, Effects, Escaped, solve, Summaries } from "../../../src/verify/effects/effects.js";
+import {
+    type Bodies,
+    type Effect,
+    type EffectId,
+    Effects,
+    Escaped,
+    solve,
+    Summaries,
+} from "../../../src/verify/effects/effects.js";
 import { Suppliers } from "../../../src/verify/effects/suppliers.js";
 import { lenient, possible, settled } from "../../../src/verify/state/state.js";
 
-export function arrivalIsSeparate(): boolean { return !lenient(possible()) && !settled(possible()); }
+export function arrivalIsSeparate(): boolean {
+    return !lenient(possible()) && !settled(possible());
+}
 
 // A and B call one another. B runs the end of C inside a protected
 // region. Only when C fails does B reach its handler, which throws.
@@ -196,16 +298,24 @@ class Recursion implements Bodies {
 
     walk(effects: Effects, body: EffectId, _reports: mut<Reports>): Escaped | null {
         const end: uint32 = this.early ? 0 : 2;
-        if (body.position === end) {return new Escaped(false, this.fails);}
-        if (body.position !== 1) {return effects.of(new Id<Effect>(1));}
-        if (effects.fails(new Id<InstanceKey>(end))) {return new Escaped(true, true);}
+        if (body.position === end) {
+            return new Escaped(false, this.fails);
+        }
+        if (body.position !== 1) {
+            return effects.of(new Id<Effect>(1));
+        }
+        if (effects.fails(new Id<InstanceKey>(end))) {
+            return new Escaped(true, true);
+        }
         return effects.of(new Id<Effect>(2 - end));
     }
 }
 
 export function effectsThroughCleanup(early: boolean, fails: boolean): boolean {
     let summaries = new Summaries(3);
-    for (let i: uint32 = 0; i < 3; i += 1) {summaries.effects.declare(true, false);}
+    for (let i: uint32 = 0; i < 3; i += 1) {
+        summaries.effects.declare(true, false);
+    }
     const a = new Id<InstanceKey>(early ? 2 : 0);
     const b = new Id<InstanceKey>(1);
     const end = new Id<InstanceKey>(early ? 0 : 2);
@@ -213,12 +323,22 @@ export function effectsThroughCleanup(early: boolean, fails: boolean): boolean {
     summaries.relies(b, a);
     summaries.relies(b, end);
     summaries.relies(b, end);
-    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
-        new EvaluationLimits(100, 100, 1000));
+    const limits = new ProjectLimits(
+        new SourceLimits(1, 1000, 1000, 100),
+        new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000),
+    );
     let reports = new Reports(limits, new Counter(budgetWork, 10000));
     const effects = solve<Recursion>(move(summaries), new Recursion(early, fails), reports);
-    if (effects === null || reports.stopped()) {return false;}
-    return effects.written(a) === fails && effects.written(b) === fails && effects.fails(end) === fails && !effects.written(end);
+    if (effects === null || reports.stopped()) {
+        return false;
+    }
+    return (
+        effects.written(a) === fails &&
+        effects.written(b) === fails &&
+        effects.fails(end) === fails &&
+        !effects.written(end)
+    );
 }
 
 export function delayedEffects(execute: boolean, close: boolean): boolean {
@@ -229,10 +349,16 @@ export function delayedEffects(execute: boolean, close: boolean): boolean {
     let first = new Escaped(execute, execute);
     effects.fail(id, first);
     let second = new Escaped(false, false);
-    if (close) {second.onClose();}
+    if (close) {
+        second.onClose();
+    }
     effects.fail(id, second);
-    return effects.completes(body) && !effects.fails(body) && effects.executionMayFail(body) === execute
-        && effects.closeMayFail(body) === close;
+    return (
+        effects.completes(body) &&
+        !effects.fails(body) &&
+        effects.executionMayFail(body) === execute &&
+        effects.closeMayFail(body) === close
+    );
 }
 
 export function uniqueFunction(kind: uint32): boolean {
@@ -291,9 +417,13 @@ export function emptyRoutes(jumping: boolean): boolean {
     const loop = new Id<OperationRow>(0);
     const first = graph.child(loop, 0, 0);
     const step = graph.child(loop, 1, 0);
-    if (first === step || graph.points.site(first) !== 1 || graph.points.site(step) !== 2) {return false;}
+    if (first === step || graph.points.site(first) !== 1 || graph.points.site(step) !== 2) {
+        return false;
+    }
     const target = graph.loop(loop, jumping ? after : enterStep, 0);
-    if (jumping) {return target !== step && graph.points.phase(target) === afterOperation;}
+    if (jumping) {
+        return target !== step && graph.points.phase(target) === afterOperation;
+    }
     return target === step && graph.points.phase(target) === emptyBlock;
 }
 
@@ -308,8 +438,12 @@ export function closingJump(kind: uint32): boolean {
     const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
     const edge = new Edge(id, kind === 3 ? wayClosed : wayLeft);
     const reason = waitingReason(body, new Departing(edge, null, false, true, true));
-    if (kind === 0) {return is<Breaking>(reason) && reason.loop.same(loop);}
-    if (kind === 1) {return is<Continuing>(reason) && reason.loop.same(loop);}
+    if (kind === 0) {
+        return is<Breaking>(reason) && reason.loop.same(loop);
+    }
+    if (kind === 1) {
+        return is<Continuing>(reason) && reason.loop.same(loop);
+    }
     return kind === 2 ? is<Returning>(reason) : is<ClosingBody>(reason);
 }
 export function closeContexts(): boolean {
@@ -317,19 +451,25 @@ export function closeContexts(): boolean {
     let graph = new Continuations(body, true);
     const id = new Id<OperationRow>(0);
     const resume = graph.here;
-    if (graph.points.hasFrames()) {return false;}
+    if (graph.points.hasFrames()) {
+        return false;
+    }
     const pending = graph.wait(id, new Returning(new Void()), resume, 0);
     const edge = new Edge(id, wayClosed);
     const waiting = graph.child(id, 0, pending);
     graph.here = waiting;
     graph.leave(edge);
     const first = graph.frame();
-    if (graph.points.frameAt(first).outer !== pending) {return false;}
+    if (graph.points.frameAt(first).outer !== pending) {
+        return false;
+    }
     const plain = graph.child(id, 0, 0);
     graph.here = plain;
     graph.leave(edge);
     const second = graph.frame();
-    if (!graph.points.hasFrames() || first === second || graph.points.frameAt(second).outer !== 0) {return false;}
+    if (!graph.points.hasFrames() || first === second || graph.points.frameAt(second).outer !== 0) {
+        return false;
+    }
     graph.here = waiting;
     graph.leave(edge);
     return graph.frame() === first;
@@ -344,9 +484,13 @@ export function closeInsideReturn(): boolean {
     const local = graph.wait(id, new Returning(new Void()), resume, outer);
     const step = graph.loop(id, enterStep, local);
     const kept = graph.points.frame(step);
-    if (kept !== local || graph.points.frameAt(kept).outer !== outer) {return false;}
+    if (kept !== local || graph.points.frameAt(kept).outer !== outer) {
+        return false;
+    }
     const resumed = graph.points.frameAt(local).resume;
-    if (resumed === null || resumed !== resume) {return false;}
+    if (resumed === null || resumed !== resume) {
+        return false;
+    }
     const enclosing = graph.points.frame(resumed);
     const cut = graph.points.frameAt(enclosing).closing;
     return enclosing === outer && cut !== null && cut.same(id);
@@ -363,7 +507,9 @@ export function testBasis(change: uint32): boolean {
     fields.append(rows.steps.add(new FieldStep(0, type)));
     const left = rows.places.add(new Place(slot, rows.pool.run(fields), type));
     fields.clear();
-    if (change !== 2) {fields.append(rows.steps.add(new FieldStep(change, type)));}
+    if (change !== 2) {
+        fields.append(rows.steps.add(new FieldStep(change, type)));
+    }
     const changed = rows.places.add(new Place(slot, rows.pool.run(fields), type));
     const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
     return invalidates(body, left, changed);
@@ -389,21 +535,35 @@ export function returnEdges(reverse: boolean, wrong: uint32): boolean {
     const entry = graph.here;
     graph.resume(calls, leftRoute);
     const end = graph.here;
-    if (graph.points.incoming(end) !== 1) {return false;}
+    if (graph.points.incoming(end) !== 1) {
+        return false;
+    }
     calls.append(reverse ? first : second);
     graph.enter(id, 1, reason, leftRoute, calls);
-    if (entry !== graph.here) {return false;}
-    if (wrong === 1) {calls.replace(1, entry);}
+    if (entry !== graph.here) {
+        return false;
+    }
+    if (wrong === 1) {
+        calls.replace(1, entry);
+    }
     graph.resume(calls, wrong === 2 ? completedRoute : leftRoute);
-    if (graph.here !== end || graph.points.incoming(end) !== 2 || graph.points.incoming(entry) !== 2) {return false;}
+    if (graph.here !== end || graph.points.incoming(end) !== 2 || graph.points.incoming(entry) !== 2) {
+        return false;
+    }
     for (let i: uint32 = 0; i < 2; i += 1) {
         const call = graph.points.predecessor(entry, i);
         const exit = graph.points.predecessor(end, i);
-        if (graph.points.from(call) !== calls.at(i) || graph.points.from(exit) !== entry) {return false;}
+        if (graph.points.from(call) !== calls.at(i) || graph.points.from(exit) !== entry) {
+            return false;
+        }
         const from = graph.points.mate(call);
         const to = graph.points.mate(exit);
-        if (from === null || to === null || from !== calls.at(i) || to !== calls.at(i)) {return false;}
-        if (graph.points.route(call) !== leftRoute || graph.points.route(exit) !== leftRoute) {return false;}
+        if (from === null || to === null || from !== calls.at(i) || to !== calls.at(i)) {
+            return false;
+        }
+        if (graph.points.route(call) !== leftRoute || graph.points.route(exit) !== leftRoute) {
+            return false;
+        }
     }
     return true;
 }
@@ -420,16 +580,24 @@ export function localContinuation(displaced: boolean): boolean {
     graph.enter(id, 1, reason, route, calls);
     const inner = graph.here;
     graph.resume(calls, route);
-    if (graph.points.phase(graph.here) !== resuming || graph.points.site(graph.here) !== first) {return false;}
+    if (graph.points.phase(graph.here) !== resuming || graph.points.site(graph.here) !== first) {
+        return false;
+    }
     const destination = graph.here;
     const outer = graph.wait(id, new Returning(new Void()), destination, 0);
     const second = graph.child(id, 0, outer);
     calls.replace(0, second);
     graph.enter(id, 1, reason, route, calls);
-    if (graph.here !== inner) {return false;}
+    if (graph.here !== inner) {
+        return false;
+    }
     graph.resume(calls, route);
-    if (displaced && (graph.here !== destination || graph.points.incoming(destination) !== 2)) {return false;}
-    if (!displaced && (graph.frame() !== outer || graph.points.site(graph.here) !== second)) {return false;}
+    if (displaced && (graph.here !== destination || graph.points.incoming(destination) !== 2)) {
+        return false;
+    }
+    if (!displaced && (graph.frame() !== outer || graph.points.site(graph.here) !== second)) {
+        return false;
+    }
     const incoming = graph.points.predecessor(graph.here, displaced ? 1 : 0);
     const mate = graph.points.mate(incoming);
     return mate !== null && mate === second;
@@ -442,15 +610,21 @@ import { includesWay } from "../../../src/verify/checks/ways.js";
 
 export function fieldOrder(first: uint32, emptied: boolean): uint32 {
     const building = unfinished();
-    if (!acquiresRank(building, empty()) || !acquiresRank(building, empty())) {return 99;}
+    if (!acquiresRank(building, empty()) || !acquiresRank(building, empty())) {
+        return 99;
+    }
     const before = emptied ? empty() : full();
     return acquiresRank(building, before) ? 1 - first : first;
 }
 
 export function constructionBranches(): boolean {
     const mixed = joined(unfinished(), full());
-    return !acquiresRank(full(), empty()) && acquiresRank(mixed, empty())
-        && readableOwner(mixed) && !readableOwner(joined(empty(), unfinished()));
+    return (
+        !acquiresRank(full(), empty()) &&
+        acquiresRank(mixed, empty()) &&
+        readableOwner(mixed) &&
+        !readableOwner(joined(empty(), unfinished()))
+    );
 }
 
 export function closedWay(change: uint32): boolean {
@@ -497,7 +671,9 @@ function guarded(replace: boolean): Body {
     ids.append(rows.operations.add(new OperationRow(at(2), new Scope(inside, block))));
     const body = rows.block(ids);
     ids.clear();
-    if (replace) {ids.append(rows.operations.add(new OperationRow(at(3), new Leave(new ThrowExit(new Id<Constant>(1))))));}
+    if (replace) {
+        ids.append(rows.operations.add(new OperationRow(at(3), new Leave(new ThrowExit(new Id<Constant>(1))))));
+    }
     const ending = rows.block(ids);
     ids.clear();
     ids.append(rows.operations.add(new OperationRow(at(4), new Scope(last, ending))));
@@ -513,20 +689,29 @@ function released(records: Records, building: boolean): uint32 {
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
         const row = records.journal.at(i);
-        if (is<Misuse>(row)) {return 98;}
-        if (!is<Departure>(row)) {continue;}
+        if (is<Misuse>(row)) {
+            return 98;
+        }
+        if (!is<Departure>(row)) {
+            continue;
+        }
         let next = row.releases;
         while (next.position !== 0) {
             const list = records.lists.at(next);
             const id = list.step;
             const rest = list.rest;
-            if (id === null || rest === null) {return 97;}
+            if (id === null || rest === null) {
+                return 97;
+            }
             const step = records.lists.step(id);
             if (is<OwnerStep>(step)) {
                 const part = records.subjects.at(step.subject);
                 const label: uint32 = is<FieldSubject>(part) ? part.position + 1 : 9;
-                if (building) {count = count * 10 + label;}
-                else if (step.subject.position === 0) {count += 1;}
+                if (building) {
+                    count = count * 10 + label;
+                } else if (step.subject.position === 0) {
+                    count += 1;
+                }
             }
             next = rest;
         }
@@ -543,21 +728,30 @@ function runOwner(body: Body, building: boolean): uint32 {
     addType(types, "nothing", false, "");
     addType(types, "release", false, "");
     addType(types, "release", false, "");
-    for (let i: uint32 = 0; i < 3; i += 1) {addField(types, 1, "owned");}
+    for (let i: uint32 = 0; i < 3; i += 1) {
+        addField(types, 1, "owned");
+    }
     const evidence = new Answers("", types, "");
     const effects = new Effects(0);
     const course = new Course(body, effects, evidence, askRight);
-    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
-        new EvaluationLimits(100, 100, 1000));
+    const limits = new ProjectLimits(
+        new SourceLimits(1, 1000, 1000, 100),
+        new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000),
+    );
     let reports = new Reports(limits, new Counter(budgetWork, 10000));
     const conditions = conditionsOf(course, course.fillers, reports);
-    if (conditions === null) {return 95;}
+    if (conditions === null) {
+        return 95;
+    }
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     rule.begin(walk.facts);
-    if (!walk.run(course, rule, reports) || reports.stopped()) {return 96;}
+    if (!walk.run(course, rule, reports) || reports.stopped()) {
+        return 96;
+    }
     return released(rule.records, building);
 }
 

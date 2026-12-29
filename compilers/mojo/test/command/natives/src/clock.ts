@@ -15,7 +15,7 @@ attr(native({ category: "owner", release: "platform" }), {
     constructor: native({ fails: false, requires: "nothing", thread: "program" }),
     add: native({ requires: "nothing", thread: "program", receiver: { escapes: "no" } }),
     total: native({ fails: false, requires: "nothing", thread: "program", receiver: { escapes: "no" } }),
-    largest: native({ fails: false, requires: "nothing", thread: "program" })
+    largest: native({ fails: false, requires: "nothing", thread: "program" }),
 });
 export declare class Meter {
     constructor(start: uint32);

@@ -19,21 +19,37 @@ export class Storage {
     }
 
     // For a value the variable, or the element of the array that holds it. For a loan its referent, or the base of the address.
-    place(this: mut<Storage>, slot: SlotId, home: ExpressionId): void { this.homes.replace(slot.position, home.position + 1); }
-    setKey(this: mut<Storage>, slot: SlotId, key: ExpressionId): void { this.keys.replace(slot.position, key.position + 1); }
+    place(this: mut<Storage>, slot: SlotId, home: ExpressionId): void {
+        this.homes.replace(slot.position, home.position + 1);
+    }
+    setKey(this: mut<Storage>, slot: SlotId, key: ExpressionId): void {
+        this.keys.replace(slot.position, key.position + 1);
+    }
 
     // The array with one element that holds the slot.
-    setBox(this: mut<Storage>, slot: SlotId, box: ExpressionId): void { this.boxes.replace(slot.position, box.position + 1); }
+    setBox(this: mut<Storage>, slot: SlotId, box: ExpressionId): void {
+        this.boxes.replace(slot.position, box.position + 1);
+    }
 
-    has(slot: SlotId): boolean { return this.homes.at(slot.position) !== 0; }
-    home(slot: SlotId): ExpressionId { return this.known(this.homes, slot); }
-    key(slot: SlotId): ExpressionId { return this.known(this.keys, slot); }
+    has(slot: SlotId): boolean {
+        return this.homes.at(slot.position) !== 0;
+    }
+    home(slot: SlotId): ExpressionId {
+        return this.known(this.homes, slot);
+    }
+    key(slot: SlotId): ExpressionId {
+        return this.known(this.keys, slot);
+    }
 
-    box(slot: SlotId): ExpressionId { return this.known(this.boxes, slot); }
+    box(slot: SlotId): ExpressionId {
+        return this.known(this.boxes, slot);
+    }
 
     private known(table: Uint32Vector, slot: SlotId): ExpressionId {
         const position = table.at(slot.position);
-        if (position === 0) {throw new Error("The slot has no storage yet");}
+        if (position === 0) {
+            throw new Error("The slot has no storage yet");
+        }
         return new Id<Expression>(position - 1);
     }
 }

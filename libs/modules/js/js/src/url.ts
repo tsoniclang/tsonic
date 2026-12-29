@@ -4,7 +4,7 @@ import {
     HostParameter_Object,
     nativeSearchParamsEntries as jsNativeSearchParamsEntries,
     nativeSearchParamsKeys,
-    nativeSearchParamsValues
+    nativeSearchParamsValues,
 } from "./url/host.js";
 import type { Address } from "common:url/endpoint";
 // Owns URL, URLSearchParams and URLSearchParamsEntry over the platform globals.
@@ -13,14 +13,16 @@ import { NativeURL, NativeURLSearchParams } from "./url/handles";
 function nativeSearchParamsSize(params: NativeURLSearchParams): uint32 {
     return uint32From(params.size());
 }
-type Parameter = { name: string, value: string };
+type Parameter = { name: string; value: string };
 function nativeSearchParamsEntries(params: NativeURLSearchParams): Parameter[] {
     return readParameterList(jsNativeSearchParamsEntries(params));
 }
 
 function parseUrl(input: string, base: string | null): NativeURL {
     try {
-        if (base === null) {return new NativeURL(input);}
+        if (base === null) {
+            return new NativeURL(input);
+        }
         return new NativeURL(input, base);
     } catch {
         throw new Error("ERR_INVALID_URL: Invalid URL");
@@ -69,8 +71,11 @@ export class URL implements Address, Clone {
     }
 
     setHref(value: string): void {
-        try { this.handle.href(value); }
-        catch { throw new Error("ERR_INVALID_URL: Invalid URL"); }
+        try {
+            this.handle.href(value);
+        } catch {
+            throw new Error("ERR_INVALID_URL: Invalid URL");
+        }
     }
 
     origin(): string {
@@ -258,13 +263,15 @@ export class URLSearchParams implements Clone {
 function readParameter(item: HostParameter_Object): Parameter {
     return {
         name: item.name(),
-        value: item.value()
+        value: item.value(),
     };
 }
 
 function readParameterList(items: HostParameter_Object[]): Parameter[] {
     let result: Parameter[] = [];
     result.reserve(items.len());
-    for (const item of items) {result.push(readParameter(item));}
+    for (const item of items) {
+        result.push(readParameter(item));
+    }
     return move(result);
 }

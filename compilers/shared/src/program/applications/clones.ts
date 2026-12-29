@@ -25,37 +25,61 @@ export class Clones {
         this.origins = new PairIndex();
     }
 
-    has(type: TypeId): boolean { return this.answers.lookup(type.position, 0) !== null; }
+    has(type: TypeId): boolean {
+        return this.answers.lookup(type.position, 0) !== null;
+    }
 
     record(this: mut<Clones>, type: TypeId, target: InstanceId | null, node: NodeId): void {
         this.answers.insert(type.position, 0, target === null ? 0 : target.position + 1);
-        if (target !== null) {this.origins.insert(target.position, 0, node.position);}
+        if (target !== null) {
+            this.origins.insert(target.position, 0, node.position);
+        }
     }
 
     at(type: TypeId): InstanceId | null {
         const entry = this.answers.lookup(type.position, 0);
-        if (entry === null) {throw new Error("Unreserved explicit copy");}
+        if (entry === null) {
+            throw new Error("Unreserved explicit copy");
+        }
         return entry === 0 ? null : new Id<InstanceKey>(entry - 1);
     }
 
     origin(position: uint32): Origin {
         const node = this.origins.lookup(position, 0);
-        if (node === null) {throw new Error("Missing copy request");}
+        if (node === null) {
+            throw new Error("Missing copy request");
+        }
         return new Origin(new Id<Node>(node), roleTransfer);
     }
 }
 
 export function requestedCopy(headers: Headers, row: TypedExpression): TypeId | null {
     const meaning = row.meaning;
-    if (is<Transfer>(meaning) && !meaning.moving) {return row.type;}
-    if (is<ResourceCall>(meaning) && meaning.operation.same(builtResize)) {return headers.types().argument(meaning.type, 0);}
+    if (is<Transfer>(meaning) && !meaning.moving) {
+        return row.type;
+    }
+    if (is<ResourceCall>(meaning) && meaning.operation.same(builtResize)) {
+        return headers.types().argument(meaning.type, 0);
+    }
     return null;
 }
 
-export function copyKey(bindings: Bindings, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): InstanceKey | null {
+export function copyKey(
+    bindings: Bindings,
+    headers: Headers,
+    type: TypeId,
+    site: Span,
+    reports: mut<Reports>,
+): InstanceKey | null {
     const types = headers.types();
-    if (types.open(type)) {throw new Error("Open copy in a closed body");}
-    if (supportsCopy(types, type, implicitCopy, reports, site)) {return null;}
-    const family = types.kind(type).same(kindNominal) ? bindings.operatorFamily(types.nominalOwner(type), slotClone) : null;
+    if (types.open(type)) {
+        throw new Error("Open copy in a closed body");
+    }
+    if (supportsCopy(types, type, implicitCopy, reports, site)) {
+        return null;
+    }
+    const family = types.kind(type).same(kindNominal)
+        ? bindings.operatorFamily(types.nominalOwner(type), slotClone)
+        : null;
     return new InstanceKey(family === null ? null : family.first, type, noArguments, null);
 }

@@ -12,9 +12,10 @@ function sourceOf(text: string): SourceText {
 }
 
 test("admitted unsigned ranges handle exact ends without adding through overflow", () => {
-    assert.deepEqual([
-        fits(10, 0, 10), fits(4, 6, 10), fits(11, 0, 10), fits(maximum - 1, 4, maximum),
-    ], [true, true, false, false]);
+    assert.deepEqual(
+        [fits(10, 0, 10), fits(4, 6, 10), fits(11, 0, 10), fits(maximum - 1, 4, maximum)],
+        [true, true, false, false],
+    );
     assert.equal(fits(0, maximum, maximum), true);
     assert.equal(fits(maximum, 0, maximum), true);
     assert.equal(fits(maximum, 1, maximum), false);
@@ -84,7 +85,9 @@ test("one traversal tracks UTF-8 bytes, UTF-16 diagnostics and complete line bre
         assert.equal(cursor.position(), source.length);
         assert.equal(cursor.mark().bytes, source.byteLength);
         const starts = [0];
-        for (const match of text.matchAll(/\r\n|[\r\n\u2028\u2029]/gu)) {starts.push(match.index + match[0].length);}
+        for (const match of text.matchAll(/\r\n|[\r\n\u2028\u2029]/gu)) {
+            starts.push(match.index + match[0].length);
+        }
         for (let point = 0; point <= text.length; point += 1) {
             const line = starts.findLastIndex(start => start <= point);
             const start = starts[line];
@@ -98,7 +101,9 @@ test("one traversal tracks UTF-8 bytes, UTF-16 diagnostics and complete line bre
 
 test("line starts survive repeated growth through a final empty line", () => {
     const cursor = new SourceCursor(sourceOf("\n".repeat(65_536)));
-    while (cursor.read() !== null) {continue;}
+    while (cursor.read() !== null) {
+        continue;
+    }
     for (const offset of [0, 32_768, 65_535, 65_536]) {
         assert.equal(cursor.lineAt(offset).ordinal(), offset);
         assert.equal(cursor.lineAt(offset).column(), 0);

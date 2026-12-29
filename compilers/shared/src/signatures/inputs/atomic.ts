@@ -8,7 +8,10 @@ import { addressField } from "./categories.js";
 // Shared LLD 9 §7. Unlike a native field the address itself cannot be optional.
 export function atomicPayload(bindings: Bindings, types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return atomicElement(kind, kind.same(kindNominal) && types.argumentCount(type) === 1 && addressField(bindings, types, type));
+    return atomicElement(
+        kind,
+        kind.same(kindNominal) && types.argumentCount(type) === 1 && addressField(bindings, types, type),
+    );
 }
 
 // A generic word has its width checked at each closed layout.

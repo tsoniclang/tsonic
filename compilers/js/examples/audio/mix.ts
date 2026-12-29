@@ -1,4 +1,3 @@
-
 export class Stereo {
     left: float32;
     right: float32;

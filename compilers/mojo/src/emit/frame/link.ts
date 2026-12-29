@@ -133,7 +133,9 @@ export class Link {
         this.nothing = this.tree.types.run(new IdList<Type>());
     }
 
-    item(this: mut<Link>, item: Item): void { appendRow(this.items, item); }
+    item(this: mut<Link>, item: Item): void {
+        appendRow(this.items, item);
+    }
 
     private use(this: mut<Link>, module: string, name: string, wanted: string): Id<Binding> {
         const binding = this.tree.bindings.add(new Binding(wanted));
@@ -144,8 +146,12 @@ export class Link {
     // A function, a type or a constant of the runtime.
     runtime(this: mut<Link>, needed: RuntimeName): Id<Binding> {
         const position = this.runtimeNames.intern(needed.name);
-        if (position === null) {throw new Error("Too many names of the runtime");}
-        if (position < this.runtimeBindings.count()) {return this.runtimeBindings.at(position);}
+        if (position === null) {
+            throw new Error("Too many names of the runtime");
+        }
+        if (position < this.runtimeBindings.count()) {
+            return this.runtimeBindings.at(position);
+        }
         const binding = this.use(needed.module, needed.name, needed.name);
         this.runtimeBindings.append(binding);
         return binding;
@@ -156,9 +162,13 @@ export class Link {
         const row = this.tree.expressions.at(value);
         const callee = is<Invoke>(row) ? this.tree.expressions.at(row.callee) : row;
         const known = this.runtimeNames.lookup(called.name);
-        if (known === null) {return false;}
+        if (known === null) {
+            return false;
+        }
         const binding = this.runtimeBindings.at(known);
-        if (is<Specialize>(callee)) {return callee.callee.same(binding);}
+        if (is<Specialize>(callee)) {
+            return callee.callee.same(binding);
+        }
         return is<Reference>(callee) && callee.binding.same(binding);
     }
 
@@ -170,14 +180,18 @@ export class Link {
 
     // The own binding of a module for something of this or another module.
     private own(this: mut<Link>, module: ModuleId, name: string): Id<Binding> {
-        if (this.module !== null && module.same(this.module)) {return this.tree.bindings.add(new Binding(name));}
+        if (this.module !== null && module.same(this.module)) {
+            return this.tree.bindings.add(new Binding(name));
+        }
         const path = this.names.modules.path(module);
         return this.use(path, name, name);
     }
 
     deviceRoutine(this: mut<Link>, index: uint32): Id<Binding> {
         const known = this.gpu.routines.lookup(index, 0);
-        if (known !== null) {return new Id<Binding>(known);}
+        if (known !== null) {
+            return new Id<Binding>(known);
+        }
         const binding = this.tree.bindings.add(new Binding("device"));
         this.gpu.routines.insert(index, 0, binding.position);
         return binding;
@@ -185,7 +199,9 @@ export class Link {
 
     host(this: mut<Link>, index: uint32): Id<Binding> {
         const known = this.gpu.hosts.at(index);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const body = rowAt(this.program.kernels.hosts, index).body;
         const module = homeOf(this.program, body);
         const name = this.names.host(index);
@@ -196,9 +212,13 @@ export class Link {
 
     elementFunction(this: mut<Link>, id: InstanceId, index: uint32): Id<Binding> {
         const first = this.names.elements.at(id, 0);
-        if (first !== null && first === index && !this.names.elements.ordinary(id)) {return this.instance(id);}
+        if (first !== null && first === index && !this.names.elements.ordinary(id)) {
+            return this.instance(id);
+        }
         const known = this.elements.at(index);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const module = this.program.instance(id).module;
         const name = this.names.elements.form(index).name;
         const binding = this.own(module, name);
@@ -207,7 +227,9 @@ export class Link {
     }
 
     entryResume(this: mut<Link>, id: InstanceId, name: string): Id<Binding> {
-        if (this.resume !== null) {return this.resume;}
+        if (this.resume !== null) {
+            return this.resume;
+        }
         const module = this.program.instance(id).module;
         const result = this.own(module, name);
         this.resume = result;
@@ -216,7 +238,9 @@ export class Link {
 
     instance(this: mut<Link>, id: InstanceId): Id<Binding> {
         const known = this.instances.at(id.position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const module = this.program.instance(id).module;
         const name = this.names.instance(id);
         const binding = this.own(module, name);
@@ -227,7 +251,9 @@ export class Link {
     // The function with the code of an arrow, and the struct of what it has captured.
     closure(this: mut<Link>, id: ClosureId): Id<Binding> {
         const known = this.closures.at(id.position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row = this.names.closures.at(id);
         const binding = this.own(row.module, row.name);
         this.closures.replace(id.position, binding.position + 1);
@@ -236,7 +262,9 @@ export class Link {
 
     environment(this: mut<Link>, id: ClosureId): Id<Binding> {
         const known = this.environments.at(id.position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row = this.names.closures.at(id);
         const binding = this.own(row.module, row.environment);
         this.environments.replace(id.position, binding.position + 1);
@@ -251,7 +279,9 @@ export class Link {
 
     frameAt(this: mut<Link>, position: uint32): Id<Binding> {
         const known = this.frames.at(position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row: FrameName = this.names.frames.row(position);
         const binding = this.own(row.module, row.name);
         this.frames.replace(position, binding.position + 1);
@@ -260,10 +290,14 @@ export class Link {
 
     inputsAt(this: mut<Link>, position: uint32): Id<Binding> {
         const known = this.unopened.at(position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row: FrameName = this.names.frames.row(position);
         const name = row.inputs;
-        if (name === null) {throw new Error("Expected an unopened sequence");}
+        if (name === null) {
+            throw new Error("Expected an unopened sequence");
+        }
         const binding = this.own(row.module, name);
         this.unopened.replace(position, binding.position + 1);
         return binding;
@@ -272,7 +306,9 @@ export class Link {
     step(this: mut<Link>, body: uint32): Id<Binding> {
         const position = this.names.frames.number(body, this.gpu.host) - 1;
         const known = this.steps.at(position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row: FrameName = this.names.frames.row(position);
         const binding = this.own(row.module, row.step);
         this.steps.replace(position, binding.position + 1);
@@ -286,10 +322,14 @@ export class Link {
 
     runAt(this: mut<Link>, position: uint32): Id<Binding> {
         const known = this.runs.at(position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row: FrameName = this.names.frames.row(position);
         const name = row.run;
-        if (name === null) {throw new Error("Expected a consuming entry");}
+        if (name === null) {
+            throw new Error("Expected a consuming entry");
+        }
         const binding = this.own(row.module, name);
         this.runs.replace(position, binding.position + 1);
         return binding;
@@ -297,22 +337,30 @@ export class Link {
 
     constant(this: mut<Link>, id: ModuleConstantId): Id<Binding> {
         const known = this.constants.at(id.position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const module = this.program.constant(id).module;
         const name = this.names.constant(id);
         const binding = this.own(module, name);
         this.constants.replace(id.position, binding.position + 1);
-        if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {this.markText(binding);}
+        if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {
+            this.markText(binding);
+        }
         return binding;
     }
 
     private markText(this: mut<Link>, binding: Id<Binding>): void {
-        while (this.texts.count() <= binding.position) {this.texts.append(0);}
+        while (this.texts.count() <= binding.position) {
+            this.texts.append(0);
+        }
         this.texts.replace(binding.position, 1);
     }
 
     // Whether the binding is a constant text.
-    text(binding: Id<Binding>): boolean { return binding.position < this.texts.count() && this.texts.at(binding.position) !== 0; }
+    text(binding: Id<Binding>): boolean {
+        return binding.position < this.texts.count() && this.texts.at(binding.position) !== 0;
+    }
 
     // The name of a constant that has none in the source, or null if this module has not written it.
     knownValue(id: ConstantId): Id<Binding> | null {
@@ -330,8 +378,12 @@ export class Link {
     library(this: mut<Link>, module: string, name: string): Id<Binding> {
         const full = concat(concat(module, "."), name);
         const position = this.libraryNames.intern(full);
-        if (position === null) {throw new Error("Too many names of a library");}
-        if (position < this.libraryBindings.count()) {return this.libraryBindings.at(position);}
+        if (position === null) {
+            throw new Error("Too many names of a library");
+        }
+        if (position < this.libraryBindings.count()) {
+            return this.libraryBindings.at(position);
+        }
         const binding = this.use(module, name, name);
         this.libraryBindings.append(binding);
         return binding;
@@ -345,41 +397,59 @@ export class Link {
     nativeRecord(this: mut<Link>, type: TypeId): Id<Binding> {
         const row = this.names.structs.at(type);
         const name = row.incoming;
-        if (name === null) {throw new Error("Expected a native supplier");}
+        if (name === null) {
+            throw new Error("Expected a native supplier");
+        }
         const module = row.module;
-        if (module === null) {return this.common(name);}
-        if (this.module !== null && module.same(this.module)) {return this.local(name);}
+        if (module === null) {
+            return this.common(name);
+        }
+        if (this.module !== null && module.same(this.module)) {
+            return this.local(name);
+        }
         const path = this.names.modules.path(module);
         return this.library(path, name);
     }
 
     private local(this: mut<Link>, name: string): Id<Binding> {
         const position = this.libraryNames.intern(name);
-        if (position === null) {throw new Error("Too many names of a library");}
-        if (position === this.libraryBindings.count()) {this.libraryBindings.append(this.tree.bindings.add(new Binding(name)));}
+        if (position === null) {
+            throw new Error("Too many names of a library");
+        }
+        if (position === this.libraryBindings.count()) {
+            this.libraryBindings.append(this.tree.bindings.add(new Binding(name)));
+        }
         return this.libraryBindings.at(position);
     }
 
     // The struct of a type of the program.
     struct(this: mut<Link>, type: TypeId): Id<Binding> {
         const known = this.structs.at(type.position);
-        if (known !== 0) {return new Id<Binding>(known - 1);}
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
+        }
         const row = this.names.structs.at(type);
         const module: ModuleId | null = row.module;
         const name: string = row.name;
         const binding = this.where(module, name);
         this.structs.replace(type.position, binding.position + 1);
-        if (this.program.types.kind(type).same(kindCallable)) {this.descriptors.append(type);}
+        if (this.program.types.kind(type).same(kindCallable)) {
+            this.descriptors.append(type);
+        }
         return binding;
     }
 
     private where(this: mut<Link>, module: ModuleId | null, name: string): Id<Binding> {
-        if (module !== null) {return this.own(module, name);}
+        if (module !== null) {
+            return this.own(module, name);
+        }
         return this.shared ? this.tree.bindings.add(new Binding(name)) : this.use(typesModule, name, name);
     }
 
     // A type without parts.
-    plain(this: mut<Link>, name: TypeName): Id<Type> { return this.tree.types.add(new Type(name, this.nothing)); }
+    plain(this: mut<Link>, name: TypeName): Id<Type> {
+        return this.tree.types.add(new Type(name, this.nothing));
+    }
 
     // The type of the output for a type of the program in one of its forms, or null if it was not made yet.
     knownType(id: TypeId, form: uint32): Id<Type> | null {

@@ -3,7 +3,13 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { createServer as listenTcp } from "node:net";
-import { nativeFetch, nativeFetchGuardCreate, nativeFetchGuardCancel, nativeResponseDetails, nativeResponseClone } from "../../../src/fetch/host.js";
+import {
+    nativeFetch,
+    nativeFetchGuardCreate,
+    nativeFetchGuardCancel,
+    nativeResponseDetails,
+    nativeResponseClone,
+} from "../../../src/fetch/host.js";
 import { wrapRequest } from "../../../src/fetch/platform.mjs";
 import { nativeWebSocketCreate } from "../../../src/websocket/host.js";
 
@@ -14,12 +20,15 @@ const onRedirect = Promise.withResolvers();
 
 async function upload(request, response) {
     const chunks = [];
-    for await (const chunk of request) {chunks.push(chunk);}
+    for await (const chunk of request) {
+        chunks.push(chunk);
+    }
     uploads.push({ bytes: Buffer.concat(chunks), type: request.headers["content-type"] });
-    if (request.url === "/body") {response.end("done");}
-    else {
+    if (request.url === "/body") {
+        response.end("done");
+    } else {
         response.writeHead(request.url === "/first" ? 307 : 308, {
-            location: request.url === "/first" ? "/again" : "/body"
+            location: request.url === "/first" ? "/again" : "/body",
         });
         response.end();
     }
@@ -38,7 +47,9 @@ function run(url, options, replayable = true) {
 
 async function receive(request, response) {
     let bytes = "";
-    for await (const chunk of request) {bytes += chunk.toString();}
+    for await (const chunk of request) {
+        bytes += chunk.toString();
+    }
     requests.push([request.method, bytes, request.headers.authorization, request.headers.cookie]);
     response.end("plain");
 }
@@ -48,10 +59,12 @@ const trap = listenTcp(socket => {
     socket.destroy();
 });
 const other = createServer(receive);
-const secure = "https://" + await listen(trap) + "/secret";
-const external = "http://" + await listen(other) + "/check";
+const secure = "https://" + (await listen(trap)) + "/secret";
+const external = "http://" + (await listen(other)) + "/check";
 const plain = createServer((request, response) => {
-    if (["/first", "/again", "/body"].includes(request.url)) {return upload(request, response);}
+    if (["/first", "/again", "/body"].includes(request.url)) {
+        return upload(request, response);
+    }
     if (request.url === "/waiting") {
         onRedirect.resolve();
         return;
@@ -60,12 +73,16 @@ const plain = createServer((request, response) => {
         response.writeHead(302, { location: "/refer", "referrer-policy": "origin, no-referrer, unknown" });
         return response.end();
     }
-    if (request.url === "/refer") {return response.end(request.headers.referer ?? "absent");}
+    if (request.url === "/refer") {
+        return response.end(request.headers.referer ?? "absent");
+    }
     if (request.url === "/chunks") {
         response.write("before");
         return response.end("after");
     }
-    if (request.url === "/check") {return receive(request, response);}
+    if (request.url === "/check") {
+        return receive(request, response);
+    }
     const [status, location] = {
         "/upgrade": [302, secure],
         "/wait": [302, "/waiting"],
@@ -75,12 +92,12 @@ const plain = createServer((request, response) => {
         "/post": [302, "check"],
         "/see": [303, "/check"],
         "/loop": [302, "/loop"],
-        "/external": [308, external]
+        "/external": [308, external],
     }[request.url];
     response.writeHead(status, { location });
     response.end("redirect");
 });
-const base = "http://" + await listen(plain);
+const base = "http://" + (await listen(plain));
 try {
     await assert.rejects(run(secure), refused);
     await assert.rejects(run("  " + secure.replace("https", "HtTpS") + " "), refused);
@@ -125,7 +142,8 @@ try {
     assert.equal(await hidden.response.text(), "absent");
 
     const digest = (algorithm, text) => algorithm + "-" + createHash(algorithm).update(text).digest("base64");
-    const strong = digest("sha512", "beforeafter"), otherDigest = digest("sha512", "before");
+    const strong = digest("sha512", "beforeafter"),
+        otherDigest = digest("sha512", "before");
     const weak = digest("sha256", "beforeafter");
     const full = await run(base + "/digest", { integrity: otherDigest + " " + strong });
     assert.equal(await full.response.text(), "beforeafter");
@@ -144,17 +162,29 @@ try {
         if (body === form) {
             assert.match(uploads[0].type, /^multipart\/form-data; boundary=/);
             assert.ok(uploads[0].bytes.includes(large));
-        } else {assert.deepEqual(uploads[0].bytes, Buffer.from(large));}
+        } else {
+            assert.deepEqual(uploads[0].bytes, Buffer.from(large));
+        }
         uploads.length = 0;
     }
-    const stream = new ReadableStream({ start(control) { control.enqueue(large); control.close(); } });
+    const stream = new ReadableStream({
+        start(control) {
+            control.enqueue(large);
+            control.close();
+        },
+    });
     await assert.rejects(run(base + "/first", { method: "PUT", body: stream, duplex: "half" }, false), /fetch failed/);
     assert.equal(uploads.length, 1);
 
     const guard = nativeFetchGuardCreate();
     const pending = nativeFetch(wrapRequest(new Request(base + "/wait")), guard);
     const canceled = assert.rejects(pending, { message: "stop redirect" });
-    await Promise.race([onRedirect.promise, pending.then(() => { throw new Error("expected a pending redirect"); })]);
+    await Promise.race([
+        onRedirect.promise,
+        pending.then(() => {
+            throw new Error("expected a pending redirect");
+        }),
+    ]);
     nativeFetchGuardCancel(guard, "stop redirect");
     await canceled;
     assert.equal(connections, 0);

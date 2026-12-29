@@ -1,14 +1,37 @@
 import {
-    sqrtSingle as sqrtSingleHost, rsqrtSingle as rsqrtSingleHost, expSingle as expSingleHost,
-    exp2Single as exp2SingleHost, logSingle as logSingleHost, log2Single as log2SingleHost,
-    log10Single as log10SingleHost, sinSingle as sinSingleHost, cosSingle as cosSingleHost,
-    tanhSingle as tanhSingleHost, powSingle as powSingleHost, fmaSingle as fmaSingleHost,
-    floorSingle as floorSingleHost, ceilSingle as ceilSingleHost, truncSingle as truncSingleHost
+    sqrtSingle as sqrtSingleHost,
+    rsqrtSingle as rsqrtSingleHost,
+    expSingle as expSingleHost,
+    exp2Single as exp2SingleHost,
+    logSingle as logSingleHost,
+    log2Single as log2SingleHost,
+    log10Single as log10SingleHost,
+    sinSingle as sinSingleHost,
+    cosSingle as cosSingleHost,
+    tanhSingle as tanhSingleHost,
+    powSingle as powSingleHost,
+    fmaSingle as fmaSingleHost,
+    floorSingle as floorSingleHost,
+    ceilSingle as ceilSingleHost,
+    truncSingle as truncSingleHost,
 } from "./scalar-host.js";
 
 export {
-    sqrtDouble, rsqrtDouble, expDouble, exp2Double, logDouble, log2Double, log10Double, sinDouble,
-    cosDouble, tanhDouble, powDouble, fmaDouble, floorDouble, ceilDouble, truncDouble
+    sqrtDouble,
+    rsqrtDouble,
+    expDouble,
+    exp2Double,
+    logDouble,
+    log2Double,
+    log10Double,
+    sinDouble,
+    cosDouble,
+    tanhDouble,
+    powDouble,
+    fmaDouble,
+    floorDouble,
+    ceilDouble,
+    truncDouble,
 } from "./scalar-host.js";
 
 export function sqrtSingle(x: float32): float32 {

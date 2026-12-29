@@ -1,48 +1,58 @@
 import assert from "node:assert/strict";
-import {execFileSync} from "node:child_process";
-import {cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from "node:fs";
-import {tmpdir} from "node:os";
-import {dirname, join} from "node:path";
-import {test} from "node:test";
-import {fileURLToPath} from "node:url";
-import {assets, digest, evaluated, image, pack} from "../../reader/packages/assets.mjs";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { assets, digest, evaluated, image, pack } from "../../reader/packages/assets.mjs";
 
 function project() {
     const folder = mkdtempSync(join(tmpdir(), "assembly reader "));
     const file = join(folder, "app.csproj");
     writeFileSync(file, "");
-    return {folder, file};
+    return { folder, file };
 }
 
 test("restore identifies the project and separates compile and runtime assets", () => {
-    const {folder, file} = project();
-    const evaluation = JSON.stringify({Properties:{RuntimeIdentifier:""},Items:{PackageReference:[],PackageVersion:[]}});
-    assert.throws(() => assets(file, "net11.0",evaluation), /project\.assets\.json.*dotnet restore/);
+    const { folder, file } = project();
+    const evaluation = JSON.stringify({
+        Properties: { RuntimeIdentifier: "" },
+        Items: { PackageReference: [], PackageVersion: [] },
+    });
+    assert.throws(() => assets(file, "net11.0", evaluation), /project\.assets\.json.*dotnet restore/);
     const location = join(folder, "obj/project.assets.json");
     mkdirSync(dirname(location));
     const data = {
-        project: {restore: {projectPath: file}},
-        packageFolders: {[folder]: {}},
-        libraries: {"Lib/1": {type: "package", path: "lib"}},
-        targets: {"net11.0": {"Lib/1": {compile: {"ref.dll": {}}, runtime: {"run.dll": {}}}}}
+        project: { restore: { projectPath: file } },
+        packageFolders: { [folder]: {} },
+        libraries: { "Lib/1": { type: "package", path: "lib" } },
+        targets: { "net11.0": { "Lib/1": { compile: { "ref.dll": {} }, runtime: { "run.dll": {} } } } },
     };
     mkdirSync(join(folder, "lib"));
-    for (const name of ["ref.dll","run.dll"]) {writeFileSync(join(folder,"lib",name), "bytes");}
+    for (const name of ["ref.dll", "run.dll"]) {
+        writeFileSync(join(folder, "lib", name), "bytes");
+    }
     writeFileSync(location, JSON.stringify(data));
-    assert.deepEqual(assets(file, "net11.0",evaluation), [
-        location, "compile","Lib/1",realpathSync(join(folder,"lib/ref.dll")),
-        "runtime","Lib/1",realpathSync(join(folder,"lib/run.dll"))
+    assert.deepEqual(assets(file, "net11.0", evaluation), [
+        location,
+        "compile",
+        "Lib/1",
+        realpathSync(join(folder, "lib/ref.dll")),
+        "runtime",
+        "Lib/1",
+        realpathSync(join(folder, "lib/run.dll")),
     ]);
-    const linux = JSON.stringify({...JSON.parse(evaluation),Properties:{RuntimeIdentifier:"linux-x64"}});
-    assert.throws(() => assets(file,"net11.0",linux),/No restored net11\.0\/linux-x64.*dotnet restore/);
-    data.targets["net11.0"]["Lib/1"].compile = {"../outside.dll": {}};
-    writeFileSync(join(folder,"outside.dll"), "");
+    const linux = JSON.stringify({ ...JSON.parse(evaluation), Properties: { RuntimeIdentifier: "linux-x64" } });
+    assert.throws(() => assets(file, "net11.0", linux), /No restored net11\.0\/linux-x64.*dotnet restore/);
+    data.targets["net11.0"]["Lib/1"].compile = { "../outside.dll": {} };
+    writeFileSync(join(folder, "outside.dll"), "");
     writeFileSync(location, JSON.stringify(data));
-    assert.throws(() => assets(file, "net11.0",evaluation), /outside package/);
+    assert.throws(() => assets(file, "net11.0", evaluation), /outside package/);
 });
 
 test("input byte budget applies before reading the image", () => {
-    const {file} = project();
+    const { file } = project();
     writeFileSync(file, Buffer.from([0, 128, 255]));
     assert.throws(() => image(file, 2), /budget/);
     assert.deepEqual([...image(file, 3)], [0, 128, 255]);
@@ -122,10 +132,14 @@ export function main(): void {
 `;
 
 test("read reference images without starting an SDK process", () => {
-    const paths = pack(join(process.env.DOTNET_ROOT || join(process.env.HOME,".dotnet"),"packs"), "11.0.0", "net11.0");
-    const {folder, file} = project();
+    const paths = pack(
+        join(process.env.DOTNET_ROOT || join(process.env.HOME, ".dotnet"), "packs"),
+        "11.0.0",
+        "net11.0",
+    );
+    const { folder, file } = project();
     writeFileSync(file, "MZ");
-    const selected = ["System.Runtime.dll","System.ComponentModel.Annotations.dll"].map(name => {
+    const selected = ["System.Runtime.dll", "System.ComponentModel.Annotations.dll"].map(name => {
         const path = paths.find(p => p.endsWith("/" + name));
         assert.ok(path, name);
         return path;
@@ -142,22 +156,27 @@ test("read reference images without starting an SDK process", () => {
 
 function runReader(folder, selected, program) {
     const source = join(folder, "src");
-    cpSync(fileURLToPath(new URL("../../reader",import.meta.url)), source, {recursive:true});
-    writeFileSync(join(source,"paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
-    writeFileSync(join(source,"main.ts"), program);
-    writeFileSync(join(folder,"tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["js"]}));
-    writeFileSync(join(folder,"package.json"), '{"type":"module","private":true}');
+    cpSync(fileURLToPath(new URL("../../reader", import.meta.url)), source, { recursive: true });
+    writeFileSync(join(source, "paths.ts"), "export const files: string[] = " + JSON.stringify(selected) + ";\n");
+    writeFileSync(join(source, "main.ts"), program);
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
     const start = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
-    execFileSync(process.execPath,[start,"build"],{cwd:folder});
-    execFileSync(process.execPath,["out/js/start.mjs"],{cwd:folder});
+    execFileSync(process.execPath, [start, "build"], { cwd: folder });
+    execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
 }
 
 function sample(features) {
-    const {folder, file} = project();
-    writeFileSync(file, `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+    const { folder, file } = project();
+    writeFileSync(
+        file,
+        `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
 <TargetFramework>net11.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-<Features>${features}</Features></PropertyGroup></Project>`);
-    writeFileSync(join(folder,"Sample.cs"), `using System;
+<Features>${features}</Features></PropertyGroup></Project>`,
+    );
+    writeFileSync(
+        join(folder, "Sample.cs"),
+        `using System;
 namespace Sample;
 public class MemorySizes {
     public static int Count() => 2;
@@ -186,14 +205,18 @@ public class SafeCursor : IDisposable {
     public bool MoveNext() => false;
     public int Current => 1;
     void IDisposable.Dispose() {}
-}`);
-    execFileSync("dotnet", ["build", file, "-m:1", "-p:UseSharedCompilation=false"], { cwd:folder, timeout:60000 });
-    return join(folder,"bin/Debug/net11.0/app.dll");
+}`,
+    );
+    execFileSync("dotnet", ["build", file, "-m:1", "-p:UseSharedCompilation=false"], { cwd: folder, timeout: 60000 });
+    return join(folder, "bin/Debug/net11.0/app.dll");
 }
 
 test("the reader checks module rules, method and field markers and implicit iterator steps", () => {
-    const {folder} = project();
-    runReader(folder, [sample(""), sample("updated-memory-safety-rules")], `
+    const { folder } = project();
+    runReader(
+        folder,
+        [sample(""), sample("updated-memory-safety-rules")],
+        `
 import { Reader } from "./describe";
 import { files } from "./paths";
 
@@ -235,32 +258,43 @@ export function main(): void {
     }
     throw new Error("No reason for the omitted step");
 }
-`);
+`,
+    );
 });
 
 test("the installed driver returns the program streams and a repeatable command", async () => {
-    const {runClient} = await import("./client.mjs");
+    const { runClient } = await import("./client.mjs");
     const folder = mkdtempSync(join(tmpdir(), "globals client "));
     mkdirSync(join(folder, "src"));
-    writeFileSync(join(folder, "src/main.ts"), `import { console } from "js:console";
-export function main(): void { console.log("client"); }`);
-    const result = await runClient(folder, process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname,"../../../../libs/modules/js/native"));
+    writeFileSync(
+        join(folder, "src/main.ts"),
+        `import { console } from "js:console";
+export function main(): void { console.log("client"); }`,
+    );
+    const result = await runClient(
+        folder,
+        process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname, "../../../../libs/modules/js/native"),
+    );
     assert.equal(result.ok, true, result.errors + result.output);
     assert.equal(result.code, 0);
     assert.equal(result.output, "client\n");
     assert.equal(result.errors, "");
     const [command, ...args] = result.command;
-    assert.equal(execFileSync(command, args, {cwd:folder, timeout:15000, encoding:"utf8"}), result.output);
+    assert.equal(execFileSync(command, args, { cwd: folder, timeout: 15000, encoding: "utf8" }), result.output);
 });
 
 test("the installed driver separates a failed build from a deliberate nonzero client exit", async () => {
-    const {runClient} = await import("./client.mjs");
-    const provider = process.env.TSONIC_NODE_CSHARP ?? join(import.meta.dirname,"../../../../libs/modules/node/native");
+    const { runClient } = await import("./client.mjs");
+    const provider =
+        process.env.TSONIC_NODE_CSHARP ?? join(import.meta.dirname, "../../../../libs/modules/node/native");
     for (const accepted of [true, false]) {
         const folder = mkdtempSync(join(tmpdir(), "node client "));
         mkdirSync(join(folder, "src"));
-        writeFileSync(join(folder, "src/main.ts"), `import { setExitCode } from "node:process";
-export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }`);
+        writeFileSync(
+            join(folder, "src/main.ts"),
+            `import { setExitCode } from "node:process";
+export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }`,
+        );
         const result = await runClient(folder, provider);
         assert.equal(result.ok, accepted, result.errors + result.output);
         assert.equal(result.code, accepted ? 3 : "build", result.errors + result.output);
@@ -272,70 +306,138 @@ export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }
 });
 
 function nativeAssets(app, query = "") {
-    const {file,folder} = project();
-    cpSync(fileURLToPath(new URL("../../reader/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
-    writeFileSync(file,'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
-    writeFileSync(join(folder,"Program.cs"),`using System;
+    const { file, folder } = project();
+    cpSync(fileURLToPath(new URL("../../reader/packages/assets.cs", import.meta.url)), join(folder, "Assets.cs"));
+    writeFileSync(
+        file,
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>',
+    );
+    writeFileSync(
+        join(folder, "Program.cs"),
+        `using System;
 using static backend_libraries_packages_assets;
 var query = Console.In.ReadToEnd();
 var rows = assets(args[0], "net11.0", query.Length == 0 ? evaluated(args[0], "")[8] : query);
-Console.Write(string.Join("\\n",rows));`);
-    const run = execFileSync("dotnet",["run","--project",file,"-c","Release","--",app],
-        {cwd:folder,timeout:60000,encoding:"utf8",input:query});
+Console.Write(string.Join("\\n",rows));`,
+    );
+    const run = execFileSync("dotnet", ["run", "--project", file, "-c", "Release", "--", app], {
+        cwd: folder,
+        timeout: 60000,
+        encoding: "utf8",
+        input: query,
+    });
     return run.split("\n");
 }
 
 test("NativeAOT restore keeps SDK packages outside the project requirements in both hosts", () => {
-    const {file,folder} = project();
-    writeFileSync(file,`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+    const { file, folder } = project();
+    writeFileSync(
+        file,
+        `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
         <TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><PublishAot>true</PublishAot>
-    </PropertyGroup></Project>`);
-    execFileSync("dotnet",["restore",file,"-p:NuGetAudit=false"],{cwd:folder,timeout:60000});
-    const rows = assets(file,"net11.0",evaluated(file,"")[8]);
-    const {dependencies} = JSON.parse(readFileSync(rows[0],"utf8")).project.frameworks["net11.0"];
-    for (const name of ["Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks"])
-        {assert.equal(dependencies[name].autoReferenced,true);}
-    assert.deepEqual(nativeAssets(file),rows);
-    for (let i = 1; i < rows.length; i += 3) {assert.ok(!["required","restored"].includes(rows[i]),rows[i+1]);}
+    </PropertyGroup></Project>`,
+    );
+    execFileSync("dotnet", ["restore", file, "-p:NuGetAudit=false"], { cwd: folder, timeout: 60000 });
+    const rows = assets(file, "net11.0", evaluated(file, "")[8]);
+    const { dependencies } = JSON.parse(readFileSync(rows[0], "utf8")).project.frameworks["net11.0"];
+    for (const name of ["Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks"]) {
+        assert.equal(dependencies[name].autoReferenced, true);
+    }
+    assert.deepEqual(nativeAssets(file), rows);
+    for (let i = 1; i < rows.length; i += 3) {
+        assert.ok(!["required", "restored"].includes(rows[i]), rows[i + 1]);
+    }
 });
 
 test("native and bootstrap hosts pass the same current and restored package requirements to the reader", () => {
-    const {folder} = project();
-    const fixture = join(folder,"fixture");
+    const { folder } = project();
+    const fixture = join(folder, "fixture");
     mkdirSync(fixture);
-    const app = join(fixture,"User.csproj");
-    writeFileSync(app,"<Project/>");
-    mkdirSync(join(fixture,"obj"));
-    const record = {restore:{projectPath:app},frameworks:{"net11.0":{dependencies:{
-        Keep:{target:"Package",version:"[1.0.0, )",autoReferenced:false}, Old:{target:"Package",version:"[3.0.0, )"},
-        Implicit:{target:"Package",version:"[2.0.0, )",autoReferenced:true}
-    }}}};
-    mkdirSync(join(fixture,"lib"));
-    for (const name of ["compile.dll","runtime.dll"]) {writeFileSync(join(fixture,"lib",name),"bytes");}
-    writeFileSync(join(fixture,"obj/project.assets.json"),JSON.stringify({project:record,
-        packageFolders:{[fixture]:{}}, libraries:{"Keep/2":{type:"package",path:"lib"}},
-        targets:{"net11.0":{"Keep/2":{compile:{"compile.dll":{}},runtime:{"wrong.dll":{}}}},
-            "net11.0/linux-x64":{"Keep/2":{compile:{"wrong.dll":{}},runtime:{"runtime.dll":{}}}}}}));
-    const query = JSON.stringify({Properties:{RuntimeIdentifier:"linux-x64"},Items:{PackageReference:[
-        {Identity:"Keep",Version:"1.0.0",VersionOverride:"2.0.0"},{Identity:"New"},
-        {Identity:"Implicit",Version:"2.0.0",IsImplicitlyDefined:"true"}
-    ],PackageVersion:[{Identity:"New",Version:"3.0.0"}]}});
-    const expected = [join(fixture,"obj/project.assets.json"),"central","New","3.0.0",
-        "required","Keep","2.0.0","required","New","","restored","Keep","[1.0.0, )","restored","Old","[3.0.0, )",
-        "compile","Keep/2",realpathSync(join(fixture,"lib/compile.dll")),
-        "runtime","Keep/2",realpathSync(join(fixture,"lib/runtime.dll"))];
-    assert.deepEqual(assets(app,"net11.0",query),expected);
-    assert.deepEqual(nativeAssets(app,query),expected);
+    const app = join(fixture, "User.csproj");
+    writeFileSync(app, "<Project/>");
+    mkdirSync(join(fixture, "obj"));
+    const record = {
+        restore: { projectPath: app },
+        frameworks: {
+            "net11.0": {
+                dependencies: {
+                    Keep: { target: "Package", version: "[1.0.0, )", autoReferenced: false },
+                    Old: { target: "Package", version: "[3.0.0, )" },
+                    Implicit: { target: "Package", version: "[2.0.0, )", autoReferenced: true },
+                },
+            },
+        },
+    };
+    mkdirSync(join(fixture, "lib"));
+    for (const name of ["compile.dll", "runtime.dll"]) {
+        writeFileSync(join(fixture, "lib", name), "bytes");
+    }
+    writeFileSync(
+        join(fixture, "obj/project.assets.json"),
+        JSON.stringify({
+            project: record,
+            packageFolders: { [fixture]: {} },
+            libraries: { "Keep/2": { type: "package", path: "lib" } },
+            targets: {
+                "net11.0": { "Keep/2": { compile: { "compile.dll": {} }, runtime: { "wrong.dll": {} } } },
+                "net11.0/linux-x64": { "Keep/2": { compile: { "wrong.dll": {} }, runtime: { "runtime.dll": {} } } },
+            },
+        }),
+    );
+    const query = JSON.stringify({
+        Properties: { RuntimeIdentifier: "linux-x64" },
+        Items: {
+            PackageReference: [
+                { Identity: "Keep", Version: "1.0.0", VersionOverride: "2.0.0" },
+                { Identity: "New" },
+                { Identity: "Implicit", Version: "2.0.0", IsImplicitlyDefined: "true" },
+            ],
+            PackageVersion: [{ Identity: "New", Version: "3.0.0" }],
+        },
+    });
+    const expected = [
+        join(fixture, "obj/project.assets.json"),
+        "central",
+        "New",
+        "3.0.0",
+        "required",
+        "Keep",
+        "2.0.0",
+        "required",
+        "New",
+        "",
+        "restored",
+        "Keep",
+        "[1.0.0, )",
+        "restored",
+        "Old",
+        "[3.0.0, )",
+        "compile",
+        "Keep/2",
+        realpathSync(join(fixture, "lib/compile.dll")),
+        "runtime",
+        "Keep/2",
+        realpathSync(join(fixture, "lib/runtime.dll")),
+    ];
+    assert.deepEqual(assets(app, "net11.0", query), expected);
+    assert.deepEqual(nativeAssets(app, query), expected);
 });
 
 test("socket signatures keep both IList identities and generic parameters", () => {
-    const paths = pack(join(process.env.DOTNET_ROOT || join(process.env.HOME,".dotnet"),"packs"), "11.0.0", "net11.0");
+    const paths = pack(
+        join(process.env.DOTNET_ROOT || join(process.env.HOME, ".dotnet"), "packs"),
+        "11.0.0",
+        "net11.0",
+    );
     const selected = ["System.Runtime.dll", "System.Collections.dll", "System.Net.Sockets.dll"].map(name => {
         const file = paths.find(path => path.endsWith("/" + name));
         assert.ok(file, name);
         return file;
     });
-    runReader(project().folder, selected, `
+    runReader(
+        project().folder,
+        selected,
+        `
 import { Reader } from "./describe";
 import { files } from "./paths";
 
@@ -364,5 +466,6 @@ export function main(): void {
     }
     throw new Error("type variable projected as metadata name");
 }
-`);
+`,
+    );
 });

@@ -1,8 +1,8 @@
 export type Item = {
-    label: string,
-    payload: uint8[],
-    limits: int64[2],
-    enabled: boolean | null
+    label: string;
+    payload: uint8[];
+    limits: int64[2];
+    enabled: boolean | null;
 };
 
 export function transfer(items: owned<Item[]>): Item[] {
@@ -16,7 +16,9 @@ export function first(item: Item): string {
 export function selected(values: Slice<boolean>): uint32[] {
     let matches: uint32[] = [];
     for (let i: uint32 = 0; i < values.len(); i += 1) {
-        if (values[i]) {matches.push(i);}
+        if (values[i]) {
+            matches.push(i);
+        }
     }
     return move(matches);
 }
@@ -26,13 +28,15 @@ export function limits(values: int64[2]): int64[2] {
 }
 
 export function requireName(name: string): string {
-    if (name === "") {throw new Error("Missing item name");}
+    if (name === "") {
+        throw new Error("Missing item name");
+    }
     return name;
 }
 
 export type Field = string | int32 | null;
 export type Flag = boolean | int64 | null;
-export type Selection = { field: Field, flags: Flag[] };
+export type Selection = { field: Field; flags: Flag[] };
 
 export function passField(value: owned<Field>): Field {
     return move(value);

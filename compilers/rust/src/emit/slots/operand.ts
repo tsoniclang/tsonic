@@ -12,14 +12,26 @@ import type { Frame } from "../frame/frame.js";
 import { constant } from "../values/constant.js";
 
 export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Taken): Id<Expression> | null {
-    if (is<Id<Constant>>(value)) {return constant(tree, new Forms(program, frame.layout), value);}
+    if (is<Id<Constant>>(value)) {
+        return constant(tree, new Forms(program, frame.layout), value);
+    }
     const name = frame.name(value);
     const variable = tree.read(name);
-    if (tree.bindings.at(name).manual) {return tree.verified(new Method(variable, "read"));}
+    if (tree.bindings.at(name).manual) {
+        return tree.verified(new Method(variable, "read"));
+    }
     return variable;
 }
 
-export function operand(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, value: Operand): Id<Expression> | null {
-    if (is<Id<Constant>>(value)) {return constant(tree, new Forms(program, frame.layout), value);}
+export function operand(
+    tree: mut<Tree>,
+    frame: Frame,
+    program: Program,
+    code: Verified,
+    value: Operand,
+): Id<Expression> | null {
+    if (is<Id<Constant>>(value)) {
+        return constant(tree, new Forms(program, frame.layout), value);
+    }
     return place(tree, frame, program, code, new Access(value, false, false));
 }

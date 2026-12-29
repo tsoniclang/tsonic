@@ -7,5 +7,7 @@ export function main(): void {
     unsafe(() => edit(p, 1))[0] += 1;
     const value: uint32 = unsafe(() => view(p, 1))[0];
     unsafe(() => freeBlock(p, 1));
-    if (value !== 8) {throw new Error("Projection");}
+    if (value !== 8) {
+        throw new Error("Projection");
+    }
 }

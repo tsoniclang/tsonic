@@ -18,9 +18,13 @@ export function lentSlots(body: BodyRows): Uint32Vector {
     const allOperations = body.operations.count();
     for (let row: uint32 = 0; row < allOperations; row += 1) {
         const op = body.operations.at(new Id<OperationRow>(row)).operation;
-        if (!is<Borrow>(op) || !op.access.mutable()) {continue;}
+        if (!is<Borrow>(op) || !op.access.mutable()) {
+            continue;
+        }
         const root = body.places.at(op.place).root;
-        if (is<Id<Slot>>(root)) {result.replace(root.position, 1);}
+        if (is<Id<Slot>>(root)) {
+            result.replace(root.position, 1);
+        }
     }
     return move(result);
 }
@@ -28,9 +32,15 @@ export function lentSlots(body: BodyRows): Uint32Vector {
 export class SlotNumbers {
     private values: Uint32Vector;
 
-    constructor(count: uint32) { this.values = zeros(count); }
-    at(slot: SlotId): uint32 { return this.values.at(slot.position); }
-    set(this: mut<SlotNumbers>, slot: SlotId, value: uint32): void { this.values.replace(slot.position, value); }
+    constructor(count: uint32) {
+        this.values = zeros(count);
+    }
+    at(slot: SlotId): uint32 {
+        return this.values.at(slot.position);
+    }
+    set(this: mut<SlotNumbers>, slot: SlotId, value: uint32): void {
+        this.values.replace(slot.position, value);
+    }
     add(this: mut<SlotNumbers>, slot: SlotId): void {
         const value = this.at(slot) + 1;
         this.set(slot, value);
@@ -38,19 +48,27 @@ export class SlotNumbers {
 }
 
 export function whole(body: Body, subject: Subject): SlotId | null {
-    if (is<Id<Slot>>(subject)) {return subject;}
+    if (is<Id<Slot>>(subject)) {
+        return subject;
+    }
     return is<Id<Place>>(subject) ? wholeSlot(body, subject) : null;
 }
 
 export function base(body: Body, subject: Subject): SlotId | null {
-    if (!is<Id<Place>>(subject)) {return is<Id<Slot>>(subject) ? subject : null;}
+    if (!is<Id<Place>>(subject)) {
+        return is<Id<Slot>>(subject) ? subject : null;
+    }
     const root = body.place(subject).root;
     return is<Id<Slot>>(root) ? root : null;
 }
 
 function silent(op: Operation): SlotId | null {
-    if (is<Test>(op)) {return op.result;}
-    if (is<Not>(op)) {return op.result;}
+    if (is<Test>(op)) {
+        return op.result;
+    }
+    if (is<Not>(op)) {
+        return op.result;
+    }
     return is<Borrow>(op) && !op.access.mutable() ? op.result : null;
 }
 
@@ -76,14 +94,21 @@ export class SlotAccess {
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
             const use = code.use(new Id<Use>(i));
             const root = base(code.body, use.subject);
-            if (root === null) {continue;}
+            if (root === null) {
+                continue;
+            }
             const site = use.site;
             if (is<Id<Action>>(site)) {
                 const work = code.action(site).work;
-                if (!is<RunEnd>(work) || !code.release(work.step).plain) {this.kept.set(root, 1);}
+                if (!is<RunEnd>(work) || !code.release(work.step).plain) {
+                    this.kept.set(root, 1);
+                }
             } else if (use.action.same(usePut)) {
-                if (whole(code.body, use.subject) !== null) {this.writes.add(root);}
-                else {this.kept.set(root, 1);}
+                if (whole(code.body, use.subject) !== null) {
+                    this.writes.add(root);
+                } else {
+                    this.kept.set(root, 1);
+                }
             } else {
                 this.observers.set(root, this.reads.at(root) === 0 ? site.position + 1 : 0);
                 this.reads.add(root);
@@ -100,10 +125,14 @@ export class SlotAccess {
     private keep(this: mut<SlotAccess>, body: Body, id: PlaceId): void {
         const place = body.place(id);
         const root = place.root;
-        if (is<Id<Slot>>(root)) {this.kept.set(root, 1);}
+        if (is<Id<Slot>>(root)) {
+            this.kept.set(root, 1);
+        }
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const index = selector(body.rows.steps.at(body.rows.pool.at(place.steps, i)));
-            if (index !== null) {this.kept.set(index, 1);}
+            if (index !== null) {
+                this.kept.set(index, 1);
+            }
         }
     }
 
@@ -112,13 +141,19 @@ export class SlotAccess {
             const frame = code.frameRow(new Id<Frame>(i));
             const outstanding = frame.outstanding;
             const ready = frame.ready;
-            if (outstanding !== null) {this.kept.set(outstanding, 1);}
-            if (ready !== null) {this.kept.set(ready, 1);}
+            if (outstanding !== null) {
+                this.kept.set(outstanding, 1);
+            }
+            if (ready !== null) {
+                this.kept.set(ready, 1);
+            }
         }
         for (let i: uint32 = 0; i < code.livePlaceCount(); i += 1) {
             const live = code.livePlace(new Id<LivePlace>(i));
             this.keep(code.body, live.place);
-            for (let j: uint32 = 0; j < live.indices.count; j += 1) {this.kept.set(code.at(live.indices, j), 1);}
+            for (let j: uint32 = 0; j < live.indices.count; j += 1) {
+                this.kept.set(code.at(live.indices, j), 1);
+            }
         }
     }
 
@@ -128,9 +163,14 @@ export class SlotAccess {
         for (let i: uint32 = 0; i < this.spared.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             const result = silent(code.body.row(id).operation);
-            if (result === null || this.kept.at(result) !== 0 || code.fails(id)) {continue;}
-            if (this.reads.at(result) === 0) {pending.append(id);}
-            else if (this.writes.at(result) === 1) {producers.set(result, i + 1);}
+            if (result === null || this.kept.at(result) !== 0 || code.fails(id)) {
+                continue;
+            }
+            if (this.reads.at(result) === 0) {
+                pending.append(id);
+            } else if (this.writes.at(result) === 1) {
+                producers.set(result, i + 1);
+            }
         }
         while (pending.count() !== 0) {
             const id = pending.pop();
@@ -138,25 +178,37 @@ export class SlotAccess {
             const uses = code.uses(id);
             for (let j: uint32 = 0; j < uses.count; j += 1) {
                 const use = code.use(code.at(uses, j));
-                if (use.action.same(usePut)) {continue;}
+                if (use.action.same(usePut)) {
+                    continue;
+                }
                 const root = base(code.body, use.subject);
-                if (root === null) {continue;}
+                if (root === null) {
+                    continue;
+                }
                 const left = this.reads.at(root) - 1;
                 this.reads.set(root, left);
                 const orders = this.order.at(root) ^ use.order;
                 this.order.set(root, orders);
                 const producer = producers.at(root);
-                if (left === 0 && producer !== 0) {pending.append(new Id<OperationRow>(producer - 1));}
+                if (left === 0 && producer !== 0) {
+                    pending.append(new Id<OperationRow>(producer - 1));
+                }
             }
         }
     }
 
     observer(slot: SlotId): OperationId | null {
         const position = this.observers.at(slot);
-        if (position === 0 || !this.sole(slot) || this.writes.at(slot) !== 1) {return null;}
+        if (position === 0 || !this.sole(slot) || this.writes.at(slot) !== 1) {
+            return null;
+        }
         return new Id<OperationRow>(position - 1);
     }
 
-    sole(slot: SlotId): boolean { return this.reads.at(slot) === 1 && this.kept.at(slot) === 0; }
-    spares(id: OperationId): boolean { return this.spared.at(id.position) !== 0; }
+    sole(slot: SlotId): boolean {
+        return this.reads.at(slot) === 1 && this.kept.at(slot) === 0;
+    }
+    spares(id: OperationId): boolean {
+        return this.spared.at(id.position) !== 0;
+    }
 }

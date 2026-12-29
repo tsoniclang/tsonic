@@ -37,27 +37,48 @@ export class CSharp implements Target {
     private references: References;
     private classLibrary: boolean;
 
-    constructor() { this.references = new References(); this.classLibrary = false; }
+    constructor() {
+        this.references = new References();
+        this.classLibrary = false;
+    }
 
-    name(): string { return "csharp"; }
-    program(): string { return identity(); }
-    sourceEnding(): string { return ".cs"; }
-    input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
+    name(): string {
+        return "csharp";
+    }
+    program(): string {
+        return identity();
+    }
+    sourceEnding(): string {
+        return ".cs";
+    }
+    input(content: owned<uint8[]>): InputBytes {
+        return input(move(content));
+    }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void {
         configure(own, plan);
         this.references.sources.generated = plan.output;
         this.classLibrary = plan.entries.count !== 0;
     }
-    installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
-    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void { this.references.describe(question, answer, this.classLibrary); }
+    installed(folder: string, application: boolean): Installed[] {
+        return installed(folder, application);
+    }
+    describe(this: mut<CSharp>, question: Question, answer: mut<Answer>): void {
+        this.references.describe(question, answer, this.classLibrary);
+    }
 
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) {return;}
+        if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) {
+            return;
+        }
         let options = createOptions();
         const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) {options.reports = new Reports(program, failure);}
+        if (failure !== null) {
+            options.reports = new Reports(program, failure);
+        }
         const broker: borrow<BrokerPlan | null> = plan.broker;
-        if (broker !== null) {options.broker = new BrokerEntries(broker);}
+        if (broker !== null) {
+            options.broker = new BrokerEntries(broker);
+        }
         options.events = plan.events;
         options.nativeSources = this.references.sources.active;
         options.test = plan.test;
@@ -74,14 +95,18 @@ export class CSharp implements Target {
             if (isFile(path)) {
                 const packageInfo = jsonOf(readFileSync(path, "utf8"));
                 const name = packageInfo.text("name");
-                if (!name.isEmpty) {options.identity = name;}
+                if (!name.isEmpty) {
+                    options.identity = name;
+                }
                 output.uses(path);
             }
         }
         options.digest = fingerprint;
         for (const module of this.references.modules) {
             for (const row of module.items) {
-                if (row.link.sites === 0) {continue;}
+                if (row.link.sites === 0) {
+                    continue;
+                }
                 options.markers.set(row.id, row.link.owner);
                 options.sites.set(row.id, row.link.sites);
             }
@@ -92,28 +117,47 @@ export class CSharp implements Target {
             return;
         }
         metadata(this.references.modules, options.names);
-        if (!local(program, selection, this.references.providers, options.names, output)) {return;}
-        for (const path of this.references.providers.inputs) {output.uses(path);}
+        if (!local(program, selection, this.references.providers, options.names, output)) {
+            return;
+        }
+        for (const path of this.references.providers.inputs) {
+            output.uses(path);
+        }
         const emission = emitProject(program, options, selection);
         const refused = emission.diagnostic;
-        if (refused !== null) {report(refused, output);}
+        if (refused !== null) {
+            report(refused, output);
+        }
         const project: borrow<CSharpProject | null> = emission.project;
-        if (project === null) {return;}
+        if (project === null) {
+            return;
+        }
         const digest = rawDigest(project);
         const extra: borrow<string[]> = this.references.sources.extra;
         const raw: borrow<RawSources> = this.references.sources.raw;
-        const targets = raw.files.count !== 0 || extra.count !== 0 || options.names.images.count !== 0 || digest !== null;
-        if (targets) {imageTargets(options.names.images, digest, raw, extra, plan, output);}
+        const targets =
+            raw.files.count !== 0 || extra.count !== 0 || options.names.images.count !== 0 || digest !== null;
+        if (targets) {
+            imageTargets(options.names.images, digest, raw, extra, plan, output);
+        }
         write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }
 
-    setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
-    handbook(): string { return "csharp"; }
+    setup(): string {
+        return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead.";
+    }
+    handbook(): string {
+        return "csharp";
+    }
 }
 
 function write(project: CSharpProject, refs: References, output: mut<Output>, targets: string | null): void {
-    for (const file of project.files) {output.text(file.path, file.text);}
-    for (const name of project.runtime) {output.copy("runtime/" + name, join(runtime(), name));}
+    for (const file of project.files) {
+        output.text(file.path, file.text);
+    }
+    for (const name of project.runtime) {
+        output.copy("runtime/" + name, join(runtime(), name));
+    }
     output.text("manifest.json", manifestText(project, refs, identity()));
     output.next(buildLine(targets));
 }
@@ -121,10 +165,18 @@ function write(project: CSharpProject, refs: References, output: mut<Output>, ta
 function report(refused: Refusal, output: mut<Output>): void {
     const site = refused.site;
     if (refused.code === internalCode) {
-        if (site === null) {output.fail(refused.message);}
-        else {output.fail(`${refused.message} at ${site.instance}/${site.source} (offset ${site.start})`);}
-    } else if (site === null) {output.refuse(refused.code, refused.message);}
-    else {output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);}
+        if (site === null) {
+            output.fail(refused.message);
+        } else {
+            output.fail(`${refused.message} at ${site.instance}/${site.source} (offset ${site.start})`);
+        }
+    } else if (site === null) {
+        output.refuse(refused.code, refused.message);
+    } else {
+        output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
+    }
 }
 
-function fingerprint(text: string): string { return content(text.toBytes()); }
+function fingerprint(text: string): string {
+    return content(text.toBytes());
+}

@@ -2,7 +2,8 @@ import { closeInputs, returnIterator } from "./library.mjs";
 
 // Only producers with work on Start.closed use this guard. Leave the request queue to the native iterator.
 export function guardInputs(inputs, open, end) {
-    let pending = true, iterator;
+    let pending = true,
+        iterator;
     function take() {
         pending = false;
         const owned = inputs;
@@ -11,14 +12,23 @@ export function guardInputs(inputs, open, end) {
         return owned;
     }
     function close() {
-        if (pending) {end(take(), false);}
-        else if (iterator) {returnIterator(iterator);}
+        if (pending) {
+            end(take(), false);
+        } else if (iterator) {
+            returnIterator(iterator);
+        }
     }
     function finish(value) {
-        if (iterator) {return iterator.return(value);}
+        if (iterator) {
+            return iterator.return(value);
+        }
         try {
             const result = pending ? end(take(), true) : undefined;
-            if (result !== undefined) {return Promise.resolve(result).then(() => value).then(done);}
+            if (result !== undefined) {
+                return Promise.resolve(result)
+                    .then(() => value)
+                    .then(done);
+            }
             return Promise.resolve(value).then(done);
         } catch (error) {
             return Promise.reject(error);
@@ -26,19 +36,27 @@ export function guardInputs(inputs, open, end) {
     }
     return {
         next(value) {
-            if (pending) {iterator = open(take());}
+            if (pending) {
+                iterator = open(take());
+            }
             return iterator ? iterator.next(value) : Promise.resolve(done(undefined));
         },
         return: finish,
         [closeInputs]: close,
-        [Symbol.asyncIterator]() { return this; },
+        [Symbol.asyncIterator]() {
+            return this;
+        },
     };
 }
 
-function done(value) { return { value, done: true }; }
+function done(value) {
+    return { value, done: true };
+}
 
 async function* converted(sequence, change) {
-    for await (const value of sequence) {yield change(value);}
+    for await (const value of sequence) {
+        yield change(value);
+    }
 }
 
 export function asyncItems(sequence, change) {
@@ -50,16 +68,22 @@ export function asyncItems(sequence, change) {
 export function itemsOf(sequence, change) {
     let ended = false;
     function finish(value) {
-        if (ended) {return done(value);}
+        if (ended) {
+            return done(value);
+        }
         ended = true;
         return sequence.return?.(value) ?? done(value);
     }
     return {
         next() {
-            if (ended) {return done(undefined);}
+            if (ended) {
+                return done(undefined);
+            }
             ended = true;
             const result = sequence.next();
-            if (result.done) {return result;}
+            if (result.done) {
+                return result;
+            }
             ended = false;
             try {
                 return { done: false, value: change(result.value) };
@@ -69,6 +93,8 @@ export function itemsOf(sequence, change) {
             }
         },
         return: finish,
-        [Symbol.iterator]() { return this; },
+        [Symbol.iterator]() {
+            return this;
+        },
     };
 }

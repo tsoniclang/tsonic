@@ -82,12 +82,22 @@ export class Ambients {
         this.incomplete = new TextIndex(0xffff_ffff);
     }
 
-    add(this: mut<Ambients>, row: AmbientModule): void { appendRow(this.rows, row); }
-    miss(this: mut<Ambients>, owner: string): void { this.incomplete.intern(owner); }
-    addFile(this: mut<Ambients>, targeted: boolean): void { this.targeted.append(targeted ? 1 : 0); }
+    add(this: mut<Ambients>, row: AmbientModule): void {
+        appendRow(this.rows, row);
+    }
+    miss(this: mut<Ambients>, owner: string): void {
+        this.incomplete.intern(owner);
+    }
+    addFile(this: mut<Ambients>, targeted: boolean): void {
+        this.targeted.append(targeted ? 1 : 0);
+    }
 
-    count(): uint32 { return rowCount(this.rows); }
-    at(position: uint32): borrow<AmbientModule, this> { return rowAt(this.rows, position); }
+    count(): uint32 {
+        return rowCount(this.rows);
+    }
+    at(position: uint32): borrow<AmbientModule, this> {
+        return rowAt(this.rows, position);
+    }
 
     // The module for the files of this package. A module does not look into itself.
     among(position: uint32, file: uint32, key: ModuleKey): AmbientModule | null {
@@ -96,15 +106,25 @@ export class Ambients {
     }
 
     // Whether an unknown name can be one of a module that was not found.
-    lacks(owner: string): boolean { return this.incomplete.lookup(owner) !== null; }
+    lacks(owner: string): boolean {
+        return this.incomplete.lookup(owner) !== null;
+    }
 
-    allowed(row: AmbientModule, file: uint32): boolean { return !row.restricted || this.targeted.at(file) !== 0; }
+    allowed(row: AmbientModule, file: uint32): boolean {
+        return !row.restricted || this.targeted.at(file) !== 0;
+    }
 
     copied(): Ambients {
         let result = new Ambients();
-        for (let position: uint32 = 0; position < this.count(); position += 1) {result.add(this.at(position));}
-        for (let file: uint32 = 0; file < this.targeted.count(); file += 1) {result.addFile(this.targeted.at(file) !== 0);}
-        for (let owner: uint32 = 0; owner < this.incomplete.count(); owner += 1) {result.miss(this.incomplete.key(owner));}
+        for (let position: uint32 = 0; position < this.count(); position += 1) {
+            result.add(this.at(position));
+        }
+        for (let file: uint32 = 0; file < this.targeted.count(); file += 1) {
+            result.addFile(this.targeted.at(file) !== 0);
+        }
+        for (let owner: uint32 = 0; owner < this.incomplete.count(); owner += 1) {
+            result.miss(this.incomplete.key(owner));
+        }
         return move(result);
     }
 }
@@ -112,19 +132,25 @@ export class Ambients {
 // Two modules have different declarations with the name.
 export class AmbientConflict implements ImplicitlyCopyable {
     readonly second: AmbientModule;
-    constructor(second: AmbientModule) { this.second = second; }
+    constructor(second: AmbientModule) {
+        this.second = second;
+    }
 }
 
 // The description of the module has left the declaration out.
 export class AmbientOmission implements ImplicitlyCopyable {
     readonly reason: string;
-    constructor(reason: string) { this.reason = reason; }
+    constructor(reason: string) {
+        this.reason = reason;
+    }
 }
 
 // The file is for all targets and the module is not.
 export class AmbientRestriction implements ImplicitlyCopyable {
     readonly module: AmbientModule;
-    constructor(module: AmbientModule) { this.module = module; }
+    constructor(module: AmbientModule) {
+        this.module = module;
+    }
 }
 
 // The export, or an entry of the settings, has a finding at another place.
@@ -135,8 +161,14 @@ export type AmbientMatch = Targets | AmbientProblem;
 
 // Null if another place has the finding.
 export function ambientFinding(match: AmbientMatch, span: Span, name: string): Finding | null {
-    if (is<Targets>(match) || is<AmbientFailure>(match)) {return null;}
-    if (is<AmbientConflict>(match)) {return Finding.ambiguous(span, name, null, match.second.place);}
-    if (is<AmbientOmission>(match)) {return Finding.unavailable(issueLINK10, span, name, match.reason);}
+    if (is<Targets>(match) || is<AmbientFailure>(match)) {
+        return null;
+    }
+    if (is<AmbientConflict>(match)) {
+        return Finding.ambiguous(span, name, null, match.second.place);
+    }
+    if (is<AmbientOmission>(match)) {
+        return Finding.unavailable(issueLINK10, span, name, match.reason);
+    }
     return Finding.named(issueLINK09, span, match.module.specifier, match.module.place);
 }

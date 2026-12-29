@@ -1,7 +1,24 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 
-import { faultFile, slotsFile, armFile, numberFile, numberTextFile, textFile, blockFile, packedFile, placeFile, listFile,
-    sliceFile, objectFile, loopFile, frameFile, poolFile, taskFile, producerFile } from "./files.js";
+import {
+    faultFile,
+    slotsFile,
+    armFile,
+    numberFile,
+    numberTextFile,
+    textFile,
+    blockFile,
+    packedFile,
+    placeFile,
+    listFile,
+    sliceFile,
+    objectFile,
+    loopFile,
+    frameFile,
+    poolFile,
+    taskFile,
+    producerFile,
+} from "./files.js";
 
 // A function, a type or a constant of the runtime.
 class RuntimeName implements ImplicitlyCopyable {
@@ -174,7 +191,6 @@ export const runtimeFirstpart = new RuntimeName(sliceFile, "firstpart", false);
 export const runtimeSecondpart = new RuntimeName(sliceFile, "secondpart", false);
 export const runtimeExchangeat = new RuntimeName(sliceFile, "exchangeat", true);
 
-
 export const runtimeObjectof = new RuntimeName(objectFile, "objectof", false);
 export const runtimeNoobject = new RuntimeName(objectFile, "noobject", false);
 export const runtimeNewobject = new RuntimeName(objectFile, "newobject", false);
@@ -182,7 +198,6 @@ export const runtimeKnown = new RuntimeName(objectFile, "known", false);
 export const runtimeViewobject = new RuntimeName(objectFile, "viewobject", false);
 export const runtimeKnownview = new RuntimeName(objectFile, "knownview", false);
 export const runtimeTakeobject = new RuntimeName(objectFile, "takeobject", false);
-
 
 export const runtimeAtomicLoad = new RuntimeName(placeFile, "atomicload", false);
 export const runtimeAtomicStore = new RuntimeName(placeFile, "atomicstore", false);
@@ -194,7 +209,6 @@ export const runtimeEndprogram = new RuntimeName(loopFile, "endprogram", false);
 export const runtimeLoop = new RuntimeName(loopFile, "Loop", false);
 export const runtimeCallbacks = new RuntimeName(loopFile, "callbacks", false);
 export const runtimeState = new RuntimeName(loopFile, "state", false);
-
 
 export const runtimeKeep = new RuntimeName(frameFile, "Keep", false);
 export const runtimeBase = new RuntimeName(frameFile, "Base", false);
@@ -245,9 +259,6 @@ export const runtimeThread = new RuntimeName(poolFile, "Thread", false);
 export const runtimeStartthread = new RuntimeName(poolFile, "startthread", true);
 export const runtimeAnswers = new RuntimeName(frameFile, "answers", true);
 export const runtimeFinish = new RuntimeName(frameFile, "finish", true);
-
-
-
 
 export const runtimeSlots = new RuntimeName(slotsFile, "Slots", false);
 export const runtimeInterior = new RuntimeName(slotsFile, "Interior", false);

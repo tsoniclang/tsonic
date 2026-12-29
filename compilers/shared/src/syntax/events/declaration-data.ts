@@ -2,7 +2,17 @@ import { ParameterRole, ModuleAction, LinkRole } from "../tokens/declaration-rol
 import type { Children } from "./events.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type Child, Siblings } from "../nodes/children.js";
-import { Constructor, Decorator, Field, Link, ModuleConstant, ModuleList, OperatorKey, Parameter, Parameters } from "../nodes/declaration.js";
+import {
+    Constructor,
+    Decorator,
+    Field,
+    Link,
+    ModuleConstant,
+    ModuleList,
+    OperatorKey,
+    Parameter,
+    Parameters,
+} from "../nodes/declaration.js";
 
 export class Prefix implements ImplicitlyCopyable {
     readonly slot: uint32;
@@ -22,15 +32,21 @@ export const plain = new Prefix(0, null, false, false);
 
 export function parameters(parts: Children, prefix: Prefix, types: Child | null, receiver: Child | null): Parameters {
     let first = prefix.slot + 1;
-    if (types !== null) {first += 1;}
-    if (receiver !== null) {first += 1;}
+    if (types !== null) {
+        first += 1;
+    }
+    if (receiver !== null) {
+        first += 1;
+    }
     return new Parameters(types, receiver, parts.from(first));
 }
 
 export function constructorMember(parts: Children, prefix: Prefix, external: boolean): Constructor {
     const name = prefix.slot;
     const inputs = parts.count - name - 1;
-    if (external) {return new Constructor(parts.at(name), new Siblings(name + 1, inputs), null, prefix.restricted);}
+    if (external) {
+        return new Constructor(parts.at(name), new Siblings(name + 1, inputs), null, prefix.restricted);
+    }
     return new Constructor(parts.at(name), new Siblings(name + 1, inputs - 1), parts.last(), prefix.restricted);
 }
 
@@ -61,4 +77,6 @@ export function operatorKey(parts: Children): OperatorKey {
     return new OperatorKey(parts.at(0), parts.at(1));
 }
 
-export function decorator(parts: Children): Decorator { return new Decorator(parts.at(0)); }
+export function decorator(parts: Children): Decorator {
+    return new Decorator(parts.at(0));
+}

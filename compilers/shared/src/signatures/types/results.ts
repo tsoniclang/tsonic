@@ -48,23 +48,42 @@ export class ReturnSource implements ImplicitlyCopyable {
 function reasonFor(bindings: Bindings, id: DeclarationId, data: Routine): string | null {
     const role = data.modifiers.role;
     const suspension = data.modifiers.suspension;
-    if (suspension !== null && suspension.yields()) {return generator;}
-    if (role.same(routineRequirement)) {return requirement;}
-    if (data.body === null) {return bodiless;}
-    if (bindings.operatorMethod(id) !== null) {return operator;}
+    if (suspension !== null && suspension.yields()) {
+        return generator;
+    }
+    if (role.same(routineRequirement)) {
+        return requirement;
+    }
+    if (data.body === null) {
+        return bodiless;
+    }
+    if (bindings.operatorMethod(id) !== null) {
+        return operator;
+    }
     const member = bindings.parent(id) !== null;
     const family = member ? bindings.siblings(id) : bindings.family(nameId(bindings.syntax(), bindings.nameNode(id)));
-    if (family !== null && family.count() > 1) {return several;}
-    if ((role.same(routineMethod) || role.same(routineStaticMethod)) && !data.modifiers.restricted) {return method;}
+    if (family !== null && family.count() > 1) {
+        return several;
+    }
+    if ((role.same(routineMethod) || role.same(routineStaticMethod)) && !data.modifiers.restricted) {
+        return method;
+    }
     return !member && bindings.exportsFunction(id) ? exported : null;
 }
 
 // The finding for a function whose result depends on itself, with the uses that lead around the circle.
-export function circularResult(bindings: Bindings, id: DeclarationId, sites: List<Span>, reports: mut<Reports>): boolean {
+export function circularResult(
+    bindings: Bindings,
+    id: DeclarationId,
+    sites: List<Span>,
+    reports: mut<Reports>,
+): boolean {
     const syntax = bindings.syntax();
     const name = bindings.nameNode(id);
     let rest = createList<Span>();
-    for (let i: uint32 = 1; i < rowCount(sites); i += 1) {appendRow(rest, rowAt(sites, i));}
+    for (let i: uint32 = 1; i < rowCount(sites); i += 1) {
+        appendRow(rest, rowAt(sites, i));
+    }
     const detail = new Unavailable(issueRESULT01.diagnostic, spelling(syntax, name), circular);
     return reports.report(Finding.explained(detail, syntax.span(name), rowAt(sites, 0), move(rest)));
 }
@@ -82,20 +101,26 @@ export function demandResult(bindings: Bindings, id: DeclarationId, reason: stri
 // Whether the body can decide the result. Otherwise there is a finding.
 export function inferable(bindings: Bindings, id: DeclarationId, data: Routine, reports: mut<Reports>): boolean {
     const reason = reasonFor(bindings, id, data);
-    if (reason !== null) {demandResult(bindings, id, reason, reports);}
+    if (reason !== null) {
+        demandResult(bindings, id, reason, reports);
+    }
     return reason === null;
 }
 
 // Whether a `return` of the function itself has an expression. Without one the result is `void`, and no type has to be known.
 function givesValue(syntax: Syntax, definition: NodeId): boolean {
     const body = bodyOf(syntax, definition);
-    if (body === null) {return false;}
+    if (body === null) {
+        return false;
+    }
     const end = syntax.subtreeEnd(body);
     let position = body.position;
     while (position < end) {
         const node = new Id<Node>(position);
         const data = syntax.production(node);
-        if (is<Return>(data) && data.value !== null) {return true;}
+        if (is<Return>(data) && data.value !== null) {
+            return true;
+        }
         position = is<Arrow>(data) ? syntax.subtreeEnd(node) : position + 1;
     }
     return false;
@@ -109,14 +134,21 @@ export function inferred(syntax: Syntax, definition: NodeId): boolean {
 
 // What a caller gets if the body gives this type. An `async` function gives a task of it.
 export function outcome(syntax: Syntax, signature: NodeId, result: TypeId, types: mut<Types>): TypeId {
-    if (suspensionOf(syntax.production(signature)) === null) {return result;}
+    if (suspensionOf(syntax.production(signature)) === null) {
+        return result;
+    }
     let inner = new IdList<TypeRow>();
     inner.append(result);
     return types.library(kindTask, inner);
 }
 
 // The type of a function or an arrow whose body gives the result. Null after a finding.
-export function inferredSignature(bindings: Bindings, origins: CallableOrigins, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+export function inferredSignature(
+    bindings: Bindings,
+    origins: CallableOrigins,
+    types: mut<Types>,
+    reports: mut<Reports>,
+): TypeId | null {
     const syntax = bindings.syntax();
     const before = reports.findingCount();
     const binding = inferredBinding(bindings, types, origins, reports);
@@ -124,9 +156,14 @@ export function inferredSignature(bindings: Bindings, origins: CallableOrigins, 
     if (binding !== null && (suspension === null || binding.same(types.ownedBinding()))) {
         return types.callable(origins.parameters, origins.result, binding);
     }
-    if (reports.stopped() || reports.findingCount() !== before) {return null;}
+    if (reports.stopped() || reports.findingCount() !== before) {
+        return null;
+    }
     const name = origins.annotation(syntax);
-    if (binding === null || suspension === null) {demand(syntax, name, lent, reports);}
-    else {reports.report(Finding.hinted(issueSUSPEND01, syntax.span(name), suspension.word, wantedResult(suspension)));}
+    if (binding === null || suspension === null) {
+        demand(syntax, name, lent, reports);
+    } else {
+        reports.report(Finding.hinted(issueSUSPEND01, syntax.span(name), suspension.word, wantedResult(suspension)));
+    }
     return null;
 }

@@ -30,16 +30,32 @@ export class AgentOptions implements Copy {
 export class Agent implements Clone {
     private readonly pool: Rc<Manager>;
 
-    constructor() { this.pool = createAgent(new AgentOptions()); }
-    constructor(options: AgentOptions) { this.pool = createAgent(options); }
-    constructor(slot: AgentSlot) { this.pool = slot.value.clone(); }
-    select(slot: mut<AgentSlot>): void { slot.value = this.pool.clone(); }
-    destroy(): void { this.pool.value.destroy(); }
+    constructor() {
+        this.pool = createAgent(new AgentOptions());
+    }
+    constructor(options: AgentOptions) {
+        this.pool = createAgent(options);
+    }
+    constructor(slot: AgentSlot) {
+        this.pool = slot.value.clone();
+    }
+    select(slot: mut<AgentSlot>): void {
+        slot.value = this.pool.clone();
+    }
+    destroy(): void {
+        this.pool.value.destroy();
+    }
 }
 
-export function globalAgent(): Agent { return new Agent(new AgentSlot(defaultManager())); }
-export function METHODS(): string[] { return methods(); }
-export function STATUS_CODES(): Map<uint32, string> { return statuses(); }
+export function globalAgent(): Agent {
+    return new Agent(new AgentSlot(defaultManager()));
+}
+export function METHODS(): string[] {
+    return methods();
+}
+export function STATUS_CODES(): Map<uint32, string> {
+    return statuses();
+}
 
 export { Headers } from "./http/headers";
 export { ServerOptions, RequestOptions } from "./http/options";
@@ -48,5 +64,9 @@ export { ServerResponse } from "./http/response";
 export { ClientRequest, request, get } from "./http/client";
 export { Server, createServer } from "./http/server";
 
-export function validateHeaderName(name: string): void { validateHeaderNameStrict(name); }
-export function validateHeaderValue(name: string, value: string): void { validateHeaderValueText(name, value); }
+export function validateHeaderName(name: string): void {
+    validateHeaderNameStrict(name);
+}
+export function validateHeaderValue(name: string, value: string): void {
+    validateHeaderValueText(name, value);
+}

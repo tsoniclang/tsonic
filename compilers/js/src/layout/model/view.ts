@@ -6,4 +6,6 @@ export const releaseName = "release";
 export const stepName = "step";
 
 // Positions belong to the contract. A spelling such as then cannot make an interface a promise.
-export function memberName(position: uint32): string { return concat("$m", decimal(position)); }
+export function memberName(position: uint32): string {
+    return concat("$m", decimal(position));
+}

@@ -13,8 +13,15 @@ import { Headers, validateToken } from "./headers";
 import type { RequestInit } from "./model";
 import { parseForm } from "./multipart";
 import {
-    checkCache, checkCredentials, checkDuplex, checkMode, checkPriority, checkRedirect, checkReferrerPolicy,
-    decodeUtf8, linkedSignal
+    checkCache,
+    checkCredentials,
+    checkDuplex,
+    checkMode,
+    checkPriority,
+    checkRedirect,
+    checkReferrerPolicy,
+    decodeUtf8,
+    linkedSignal,
 } from "./validation";
 
 export class NativeRequest implements Clone {
@@ -39,70 +46,131 @@ function methodName(text: string): string {
     if (name === "TRACE" || name === "CONNECT" || name === "TRACK") {
         throw new Error("ERR_INVALID_ARG_VALUE: Forbidden request method");
     }
-    if (name === "GET" || name === "PUT" || name === "POST" || name === "DELETE" || name === "HEAD" || name === "OPTIONS") {
+    if (
+        name === "GET" ||
+        name === "PUT" ||
+        name === "POST" ||
+        name === "DELETE" ||
+        name === "HEAD" ||
+        name === "OPTIONS"
+    ) {
         return name;
     }
     return text;
 }
 
 function address(text: string): string {
-    if (!URL.canParse(text)) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid request URL");}
+    if (!URL.canParse(text)) {
+        throw new Error("ERR_INVALID_ARG_VALUE: Invalid request URL");
+    }
     const url = new URL(text);
-    if (url.username() !== "" || url.password() !== "") {throw new Error("ERR_INVALID_ARG_VALUE: Credentials in URL");}
+    if (url.username() !== "" || url.password() !== "") {
+        throw new Error("ERR_INVALID_ARG_VALUE: Credentials in URL");
+    }
     return url.href();
 }
 
 function referrerUrl(text: string): string {
-    if (text === "") {return "";}
-    if (!URL.canParse(text)) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid request referrer");}
+    if (text === "") {
+        return "";
+    }
+    if (!URL.canParse(text)) {
+        throw new Error("ERR_INVALID_ARG_VALUE: Invalid request referrer");
+    }
     return new URL(text).href();
 }
 
 function overrides(init: RequestInit): boolean {
-    return init.method !== null || init.headers !== null || init.body !== null ||
-        init.redirect !== null || init.mode !== null || init.credentials !== null ||
-        init.cache !== null || init.integrity !== null || init.keepalive !== null ||
-        init.referrer !== null || init.referrerPolicy !== null || init.duplex !== null || init.priority !== null;
+    return (
+        init.method !== null ||
+        init.headers !== null ||
+        init.body !== null ||
+        init.redirect !== null ||
+        init.mode !== null ||
+        init.credentials !== null ||
+        init.cache !== null ||
+        init.integrity !== null ||
+        init.keepalive !== null ||
+        init.referrer !== null ||
+        init.referrerPolicy !== null ||
+        init.duplex !== null ||
+        init.priority !== null
+    );
 }
 
 function requestBody(
-    base: Request | null, init: RequestInit | null, method: string, bytes: owned<uint8[] | null>
+    base: Request | null,
+    init: RequestInit | null,
+    method: string,
+    bytes: owned<uint8[] | null>,
 ): BodyHold {
     const get = method === "GET" || method === "HEAD";
     if (bytes !== null) {
-        if (get) {throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");}
+        if (get) {
+            throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
+        }
         return new BodyHold(ReadableStream.from(move(bytes)), "");
     }
     if (init === null || init.body === null) {
-        if (base === null) {return new BodyHold();}
-        if (base.bodyUsed()) {throw new Error("ERR_BODY_USED: The body is already in use");}
+        if (base === null) {
+            return new BodyHold();
+        }
+        if (base.bodyUsed()) {
+            throw new Error("ERR_BODY_USED: The body is already in use");
+        }
         const handle = original(base);
-        if (get && handle.body.present) {throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");}
+        if (get && handle.body.present) {
+            throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
+        }
         const stream = handle.body.body();
-        if (stream === null) {return new BodyHold();}
+        if (stream === null) {
+            return new BodyHold();
+        }
         return new BodyHold(move(stream), handle.body.type);
     }
-    if (get) {throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");}
-    if (is<string>(init.body)) {return new BodyHold(init.body);}
-    if (is<uint8[]>(init.body)) {return new BodyHold(init.body);}
-    if (is<FormData>(init.body)) {return new BodyHold(init.body);}
-    if (is<Blob>(init.body)) {return new BodyHold(init.body);}
-    if (init.keepalive ?? false) {throw new Error("ERR_INVALID_ARG_VALUE: A stream cannot be sent with keepalive");}
+    if (get) {
+        throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
+    }
+    if (is<string>(init.body)) {
+        return new BodyHold(init.body);
+    }
+    if (is<uint8[]>(init.body)) {
+        return new BodyHold(init.body);
+    }
+    if (is<FormData>(init.body)) {
+        return new BodyHold(init.body);
+    }
+    if (is<Blob>(init.body)) {
+        return new BodyHold(init.body);
+    }
+    if (init.keepalive ?? false) {
+        throw new Error("ERR_INVALID_ARG_VALUE: A stream cannot be sent with keepalive");
+    }
     return new BodyHold(init.body.clone());
 }
 
 function signalFor(base: Request | null, init: RequestInit | null): AbortSignal {
-    if (init !== null && init.signal !== null) {return linkedSignal(init.signal);}
-    if (base !== null) {return linkedSignal(base.signal);}
+    if (init !== null && init.signal !== null) {
+        return linkedSignal(init.signal);
+    }
+    if (base !== null) {
+        return linkedSignal(base.signal);
+    }
     return linkedSignal(null);
 }
 
 function fields(base: Request | null, init: RequestInit | null, body: BodyHold): Headers {
     let out: Headers;
-    if (init !== null && init.headers !== null) {out = new Headers(init.headers);}
-    else if (base !== null) {out = new Headers(base.headers);}
-    else {out = new Headers();}
-    if (body.type !== "" && !out.has("content-type")) {out.set("content-type", body.type);}
+    if (init !== null && init.headers !== null) {
+        out = new Headers(init.headers);
+    } else if (base !== null) {
+        out = new Headers(base.headers);
+    } else {
+        out = new Headers();
+    }
+    if (body.type !== "" && !out.has("content-type")) {
+        out.set("content-type", body.type);
+    }
     return move(out);
 }
 
@@ -161,7 +229,7 @@ export class RequestHead {
             this.referrerPolicy = base.referrerPolicy;
         } else {
             this.referrer = init === null || init.referrer === null ? "about:client" : referrerUrl(init.referrer);
-            this.referrerPolicy = init === null ? "" : checkReferrerPolicy(init.referrerPolicy) ?? "";
+            this.referrerPolicy = init === null ? "" : (checkReferrerPolicy(init.referrerPolicy) ?? "");
         }
         if (init !== null) {
             checkDuplex(init.duplex);
@@ -178,17 +246,24 @@ export class RequestHead {
         const body = requestBody(base, init, this.method, move(bytes));
         this.headers = fields(base, init, body);
         let replayable = true;
-        if (init !== null && init.body !== null) {replayable = !is<ReadableStream>(init.body);}
-        else if (!transferred && base !== null) {replayable = original(base).replayable;}
+        if (init !== null && init.body !== null) {
+            replayable = !is<ReadableStream>(init.body);
+        } else if (!transferred && base !== null) {
+            replayable = original(base).replayable;
+        }
         this.handle = new NativeRequest(move(body), replayable);
     }
 }
 
 export function prepare(text: string, base: Request | null, init: owned<RequestInit>): RequestHead {
-    if (base !== null && base.bodyUsed()) {throw new Error("ERR_BODY_USED: The body is already in use");}
+    if (base !== null && base.bodyUsed()) {
+        throw new Error("ERR_BODY_USED: The body is already in use");
+    }
     let options = move(init);
     const body = replace(options.body, null);
-    if (is<uint8[]>(body)) {return new RequestHead(text, base, options, move(body));}
+    if (is<uint8[]>(body)) {
+        return new RequestHead(text, base, options, move(body));
+    }
     options.body = move(body);
     return new RequestHead(text, base, options, null);
 }
@@ -329,12 +404,24 @@ export class Request implements Clone {
         this.handle = new NativeRequest(move(body), source.handle.replayable);
     }
 
-    prepare(target: mut<FetchInput<NativeRequest>>): void { target.value = this.handle.clone(); }
-    bodyUsed(): boolean { return this.handle.body.used(); }
-    body(this: mut<Request>): ReadableStream | null { return this.handle.body.body(); }
-    values(this: mut<Request>): AsyncSequence<uint8[]> | null { return this.handle.body.values(); }
-    async bytes(this: mut<Request>): Task<uint8[]> { return await this.handle.body.bytes(); }
-    async text(this: mut<Request>): Task<string> { return decodeUtf8(await this.handle.body.bytes()); }
+    prepare(target: mut<FetchInput<NativeRequest>>): void {
+        target.value = this.handle.clone();
+    }
+    bodyUsed(): boolean {
+        return this.handle.body.used();
+    }
+    body(this: mut<Request>): ReadableStream | null {
+        return this.handle.body.body();
+    }
+    values(this: mut<Request>): AsyncSequence<uint8[]> | null {
+        return this.handle.body.values();
+    }
+    async bytes(this: mut<Request>): Task<uint8[]> {
+        return await this.handle.body.bytes();
+    }
+    async text(this: mut<Request>): Task<string> {
+        return decodeUtf8(await this.handle.body.bytes());
+    }
     async blob(this: mut<Request>): Task<Blob> {
         const type = this.headers.get("content-type") ?? "";
         return blobFromBytes(await this.handle.body.bytes(), type);
@@ -345,5 +432,7 @@ export class Request implements Clone {
         return parseForm(await this.handle.body.bytes(), type);
     }
 
-    clone(this: mut<Request>): Request { return new Request(this, this.handle.body.clone()); }
+    clone(this: mut<Request>): Request {
+        return new Request(this, this.handle.body.clone());
+    }
 }

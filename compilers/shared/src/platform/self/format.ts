@@ -2,8 +2,12 @@
 import { NumericBits } from "@platform/bits";
 import { createFloatCodec, unpackFloat } from "@platform/ieee";
 
-export function concat(a: string, b: string): string { return a + b; }
-export function decimal(value: uint32): string { return `${value}`; }
+export function concat(a: string, b: string): string {
+    return a + b;
+}
+export function decimal(value: uint32): string {
+    return `${value}`;
+}
 
 export function binaryDigits(high: uint32, low: uint32, single: boolean): string {
     let codec = createFloatCodec();

@@ -1,7 +1,15 @@
 import type { Id } from "../../base/identity/id.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import type { Field } from "../../core/storage/layout.js";
-import { ArmStep, FieldStep, type Place, type PlaceId, SharedStep, stepType, TargetStep } from "../../core/storage/place.js";
+import {
+    ArmStep,
+    FieldStep,
+    type Place,
+    type PlaceId,
+    SharedStep,
+    stepType,
+    TargetStep,
+} from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import { hasSeparateElements } from "../../types/domains/domains.js";
@@ -57,7 +65,9 @@ export class LoanPlaces {
 
     private field(type: TypeId, position: uint32): Id<Field> {
         const fields = this.program.rows.fieldsOf(type);
-        if (fields === null) {throw new Error("Missing layout of a class or a record with a field");}
+        if (fields === null) {
+            throw new Error("Missing layout of a class or a record with a field");
+        }
         return this.program.rows.pool.at<Field>(fields, position);
     }
 
@@ -68,7 +78,9 @@ export class LoanPlaces {
     // Whether a member with this field is a class with shared objects.
     private common(step: SharedStep): boolean {
         for (let position: uint32 = 0; position < step.fields.count; position += 1) {
-            if (this.shared(this.rows.members.at(this.rows.pool.at(step.fields, position)).member)) {return true;}
+            if (this.shared(this.rows.members.at(this.rows.pool.at(step.fields, position)).member)) {
+                return true;
+            }
         }
         return false;
     }
@@ -83,11 +95,15 @@ export class LoanPlaces {
             const step = this.rows.steps.at(this.rows.pool.at(place.steps, position));
             const kind = this.program.types.kind(type);
             const rest = place.steps.count - position - 1;
-            if (is<TargetStep>(step)) {start = new PlaceStart(holder, true, rest, false, true);}
-            else if (!is<ArmStep>(step)) {
-                const other = hasSeparateElements(kind) || this.shared(type) || (is<SharedStep>(step) && this.common(step));
+            if (is<TargetStep>(step)) {
+                start = new PlaceStart(holder, true, rest, false, true);
+            } else if (!is<ArmStep>(step)) {
+                const other =
+                    hasSeparateElements(kind) || this.shared(type) || (is<SharedStep>(step) && this.common(step));
                 start = new PlaceStart(start.node, start.lent, start.rest, start.crosses || other, false);
-                if (is<FieldStep>(step)) {holder = this.nodes.field(this.field(type, step.position));}
+                if (is<FieldStep>(step)) {
+                    holder = this.nodes.field(this.field(type, step.position));
+                }
             }
             type = stepType(step);
         }
@@ -99,12 +115,18 @@ export class LoanPlaces {
         const place = this.rows.places.at(id);
         const root = place.root;
         if (place.steps.count === 0) {
-            return is<Id<Slot>>(root) && !this.rows.slots.at(root).content.owned() ? this.nodes.slot(this.body, root) : null;
+            return is<Id<Slot>>(root) && !this.rows.slots.at(root).content.owned()
+                ? this.nodes.slot(this.body, root)
+                : null;
         }
         const last = this.rows.steps.at(this.rows.pool.at(place.steps, place.steps.count - 1));
-        if (!is<FieldStep>(last)) {return null;}
-        const before = place.steps.count === 1 ? this.rootType(place)
-            : stepType(this.rows.steps.at(this.rows.pool.at(place.steps, place.steps.count - 2)));
+        if (!is<FieldStep>(last)) {
+            return null;
+        }
+        const before =
+            place.steps.count === 1
+                ? this.rootType(place)
+                : stepType(this.rows.steps.at(this.rows.pool.at(place.steps, place.steps.count - 2)));
         const field = this.field(before, last.position);
         return this.program.rows.fields.at(field).content.owned() ? null : this.nodes.field(field);
     }

@@ -1,7 +1,19 @@
 export const delimiter: string;
 export const sep: string;
-export interface ParsedPath { root: string; dir: string; base: string; name: string; ext: string }
-export interface FormatInputPathObject { root?: string; dir?: string; base?: string; name?: string; ext?: string }
+export interface ParsedPath {
+    root: string;
+    dir: string;
+    base: string;
+    name: string;
+    ext: string;
+}
+export interface FormatInputPathObject {
+    root?: string;
+    dir?: string;
+    base?: string;
+    name?: string;
+    ext?: string;
+}
 export function basename(path: string, suffix?: string): string;
 export function dirname(path: string): string;
 export function extname(path: string): string;

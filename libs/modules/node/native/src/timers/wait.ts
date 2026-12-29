@@ -18,10 +18,17 @@ export class IntervalHandle {
         const ready = new Wake();
         this.ticks = ticks.clone();
         this.ready = ready.clone();
-        this.timer = setInterval(move((): void => {
-            if (ticks.push()) {ready.wake();}
-        }), delay);
-        if (!referenced) {this.timer.unref();}
+        this.timer = setInterval(
+            move((): void => {
+                if (ticks.push()) {
+                    ready.wake();
+                }
+            }),
+            delay,
+        );
+        if (!referenced) {
+            this.timer.unref();
+        }
     }
 }
 
@@ -32,7 +39,9 @@ export function startInterval(delay: uint32, referenced: boolean): IntervalHandl
 export async function intervalWait(handle: IntervalHandle): Task<void> {
     const ticks = handle.ticks.clone();
     const ready = handle.ready.clone();
-    while (!ticks.take()) {await ready.wait();}
+    while (!ticks.take()) {
+        await ready.wait();
+    }
 }
 
 export function clearInterval(handle: IntervalHandle): void {

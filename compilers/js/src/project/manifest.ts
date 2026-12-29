@@ -47,7 +47,9 @@ export class JavaScriptBinding implements ImplicitlyCopyable {
 }
 
 // A caller outside the program passes base and key for a place with an address.
-function passing(place: boolean): string { return place ? "Location" : "Direct"; }
+function passing(place: boolean): string {
+    return place ? "Location" : "Direct";
+}
 
 function describe(program: Program, links: Links, row: Entry): JavaScriptExport {
     const signature = program.instance(row.instance).signature;
@@ -57,29 +59,51 @@ function describe(program: Program, links: Links, row: Entry): JavaScriptExport 
     }
     const result = passing(returnsPlace(program, signature));
     const module = links.modules.at(links.modules.position(row.root));
-    return new JavaScriptExport(module.path, program.main === null ? module.types : null, row.name, move(parameters), result);
+    return new JavaScriptExport(
+        module.path,
+        program.main === null ? module.types : null,
+        row.name,
+        move(parameters),
+        result,
+    );
 }
 
-export function exportRows(program: Program, layout: Layout, links: Links, selection: Selection): List<JavaScriptExport> | Refusal {
+export function exportRows(
+    program: Program,
+    layout: Layout,
+    links: Links,
+    selection: Selection,
+): List<JavaScriptExport> | Refusal {
     const receivers = new Receivers(program, selection);
     let rows = createList<JavaScriptExport>();
     for (let position: uint32 = 0; position < rowCount(selection.entries); position += 1) {
         const entry = rowAt(selection.entries, position);
         let row = describe(program, links, entry);
         const rejected = receivers.check(layout, entry, row.takeBack);
-        if (rejected !== null) {return rejected;}
+        if (rejected !== null) {
+            return rejected;
+        }
         appendRow(rows, move(row));
     }
     return move(rows);
 }
 
 // `used` has the functions in the order of the rows of `links`. What has no module loads nothing.
-export function bindingRows(program: Program, used: IdList<ExternalKey>, links: List<FunctionLink>): List<JavaScriptBinding> {
+export function bindingRows(
+    program: Program,
+    used: IdList<ExternalKey>,
+    links: List<FunctionLink>,
+): List<JavaScriptBinding> {
     let rows = createList<JavaScriptBinding>();
     for (let position: uint32 = 0; position < rowCount(links); position += 1) {
         const link = rowAt(links, position);
-        if (link.target.specifier === "") {continue;}
-        appendRow(rows, new JavaScriptBinding(link.id, program.external(used.at(position)).name, link.target.specifier));
+        if (link.target.specifier === "") {
+            continue;
+        }
+        appendRow(
+            rows,
+            new JavaScriptBinding(link.id, program.external(used.at(position)).name, link.target.specifier),
+        );
     }
     return move(rows);
 }

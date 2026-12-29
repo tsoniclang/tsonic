@@ -83,13 +83,18 @@ test("wide constants and System.Int128 signatures retain both halves", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp wide "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main: "src/main.ts", targets: ["csharp"]}));
-    writeFileSync(join(cwd, "src/Wide.cs"), `namespace Sample;
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/Wide.cs"),
+        `namespace Sample;
 public static class Wide {
     public static System.UInt128 Bits(System.Int128 n) => unchecked((System.UInt128)n);
     public static System.Int128 Signed(System.UInt128 n) => unchecked((System.Int128)n);
-}`);
-    writeFileSync(join(cwd, "src/main.ts"), `import { Wide } from "./Wide.cs";
+}`,
+    );
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
 import { checked } from "lang:arithmetic";
 import { attr, native } from "lang:attributes";
@@ -116,19 +121,24 @@ export function main(): void {
     if (top / 18446744073709551616 !== 9223372036854775808 || top % 18446744073709551616 !== 0) throw new Error("divide");
     if (classify(top >> 63) !== 2 || classify(high) !== 3) throw new Error("case");
     if (!overflow(high) || bits(-1) + 1 !== 0) throw new Error("add");
-}`);
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel", "--disable-build-servers"],
-        {cwd, timeout: 60000});
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});
+}`,
+    );
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel", "--disable-build-servers"], {
+        cwd,
+        timeout: 60000,
+    });
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
 });
 
 test("closed packed classes retain logical fields, odd offsets and array strides", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp packed "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main: "src/main.ts", targets: ["csharp"]}));
-    writeFileSync(join(cwd, "src/main.ts"), `import { attr, packed as cap, align } from "lang:attributes";
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { attr, packed as cap, align } from "lang:attributes";
 import { Plain } from "lang:capabilities";
 import { borrow } from "lang:ownership";
 
@@ -158,11 +168,12 @@ export function main(): void {
     const p = new Pair(27);
     const a = new Aligned(p.count);
     if (p.marker !== 5 || first(a) !== 27 || a.tag !== 2) throw new Error("offset");
-}`);
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(types, /Size = 5, Pack = 1\)[^}]*FieldOffset\(1\)\]\s+internal uint length;/);
     assert.match(types, /Size = 6, Pack = 2\)[^}]*FieldOffset\(2\)\]\s+internal uint count;/);
     assert.match(types, /Size = 8, Pack = 4\)[^}]*FieldOffset\(4\)\]\s+internal byte tag;/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
 });

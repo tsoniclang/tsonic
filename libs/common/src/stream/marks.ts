@@ -4,10 +4,14 @@ import { Marks } from "../stream";
 
 class Defaults {
     readonly marks: Mutex<Marks>;
-    constructor() { this.marks = new Mutex<Marks>(new Marks()); }
+    constructor() {
+        this.marks = new Mutex<Marks>(new Marks());
+    }
 }
 
-function create(): Defaults { return new Defaults(); }
+function create(): Defaults {
+    return new Defaults();
+}
 
 export function getDefaultHighWaterMark(objectMode: boolean): uint32 {
     const state = slot<Defaults>(executor, create);

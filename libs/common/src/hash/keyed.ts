@@ -7,8 +7,12 @@ function prefix(name: string, key: Slice<uint8>, mask: uint8): Engine {
     const block = blockSize(name);
     let pad: uint8[] = [];
     pad.reserve(block);
-    for (const byte of key) {pad.push(byte ^ mask);}
-    while (pad.len() < block) {pad.push(mask);}
+    for (const byte of key) {
+        pad.push(byte ^ mask);
+    }
+    while (pad.len() < block) {
+        pad.push(mask);
+    }
     let state = new Engine(name);
     state.update(pad);
     return move(state);
@@ -29,7 +33,9 @@ export class Mac {
         }
     }
 
-    start(): Engine { return this.inner.copy(); }
+    start(): Engine {
+        return this.inner.copy();
+    }
 
     finish(message: Engine): uint8[] {
         let next = this.outer.copy();

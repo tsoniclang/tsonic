@@ -8,20 +8,28 @@ import type { Origin } from "./origin.js";
 export class InputSlot implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class CaptureSlot implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 }
 
 export class SlotUse implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: SlotUse): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: SlotUse): boolean {
+        return this.label === other.label;
+    }
 }
 
 export const localSlot = new SlotUse("local");

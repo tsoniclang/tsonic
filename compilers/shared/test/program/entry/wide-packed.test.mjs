@@ -3,7 +3,9 @@ import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
 
 let api;
-before(async () => { api = await compileClient("test/program/entry/wide-packed.tsonic.ts", { roots: ["src/index.ts"] }); });
+before(async () => {
+    api = await compileClient("test/program/entry/wide-packed.tsonic.ts", { roots: ["src/index.ts"] });
+});
 
 function check(text, code = null) {
     const project = api.createProject(false);
@@ -50,30 +52,43 @@ const header = `class Header implements Plain {
 }`;
 const reversed = header.replace("tag: uint8; length: uint32;", "length: uint32; tag: uint8;");
 
-for (const [cap, stride, offset] of [[1, 5, 1], [2, 6, 2], [4, 8, 4]]) {
+for (const [cap, stride, offset] of [
+    [1, 5, 1],
+    [2, 6, 2],
+    [4, 8, 4],
+]) {
     test("written order and natural extent under packed " + cap, () => {
-        const program = check(markers + `attr(packed(${cap})); ${header}
+        const program = check(
+            markers +
+                `attr(packed(${cap})); ${header}
             type Alias = Header;
-            export function get(h: Alias): uint32 { return h.length; }`);
+            export function get(h: Alias): uint32 { return h.length; }`,
+        );
         assert.deepEqual(api.packedFacts(program, 0), [stride, stride, cap, 0, 0, 1, offset]);
     });
 }
 
 test("two nominal classes retain written field order and outer alignment", () => {
-    const program = check(markers + `attr(packed(1)); ${header}
+    const program = check(
+        markers +
+            `attr(packed(1)); ${header}
         attr(packed(1), align(4)); ${reversed.replace("Header", "Two")}
-        export function get(a: Header, b: Two): uint32 { return a.length + b.length; }`);
+        export function get(a: Header, b: Two): uint32 { return a.length + b.length; }`,
+    );
     assert.deepEqual(api.packedFacts(program, 0), [5, 5, 1, 0, 0, 1, 1]);
     assert.deepEqual(api.packedFacts(program, 1), [8, 8, 4, 0, 0, 1, 4]);
 });
 
 test("closed applications use the actual field width including uint128", () => {
-    const program = check(markers + `attr(packed(2));
+    const program = check(
+        markers +
+            `attr(packed(2));
         class Packet<T extends Plain> implements Plain {
             tag: uint8; value: T;
             constructor(x: owned<T>) { this.tag = 0; this.value = move(x); }
         }
-        export function get(a: Packet<uint32>, b: Packet<uint128>): uint32 { return a.value; }`);
+        export function get(a: Packet<uint32>, b: Packet<uint128>): uint32 { return a.value; }`,
+    );
     assert.deepEqual(api.packedFacts(program, 0), [6, 6, 2, 0, 0, 1, 2]);
     assert.deepEqual(api.packedFacts(program, 1), [18, 18, 2, 0, 0, 1, 2]);
 });
@@ -86,7 +101,9 @@ test("an aligned loan works and the unaligned field permits only value access", 
 });
 
 test("a nested loan depends on the total displacement", () => {
-    const source = markers + `attr(packed(1)); ${header}
+    const source =
+        markers +
+        `attr(packed(1)); ${header}
         attr(packed(1), align(4));
         class Outer implements Plain {
             a: uint8; b: uint16; h: Header;

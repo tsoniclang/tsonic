@@ -23,17 +23,29 @@ function inactive(doc: Document, item: uint32): boolean {
     const j: borrow<Json> = doc.json;
     const triple = j.field(j.get(j.root, "target"), "triple");
     const apple = triple === "aarch64-apple-darwin";
-    if (!apple && triple !== "x86_64-unknown-linux-gnu") {return false;}
+    if (!apple && triple !== "x86_64-unknown-linux-gnu") {
+        return false;
+    }
     const os = apple ? "macos" : "linux";
     const vendor = apple ? "apple" : "unknown";
     for (const attr of j.children(j.get(item, "attrs"))) {
         const text = j.field(attr, "other");
-        if (text === "#[doc(cfg(windows))]") {return true;}
-        if (text === "#[doc(cfg(unix))]") {continue;}
-        const parts = text.split("\"");
-        if (parts.count !== 3 || parts[2] !== "))]") {continue;}
-        if (parts[0] === "#[doc(cfg(target_os = " && parts[1] !== os) {return true;}
-        if (parts[0] === "#[doc(cfg(target_vendor = " && parts[1] !== vendor) {return true;}
+        if (text === "#[doc(cfg(windows))]") {
+            return true;
+        }
+        if (text === "#[doc(cfg(unix))]") {
+            continue;
+        }
+        const parts = text.split('"');
+        if (parts.count !== 3 || parts[2] !== "))]") {
+            continue;
+        }
+        if (parts[0] === "#[doc(cfg(target_os = " && parts[1] !== os) {
+            return true;
+        }
+        if (parts[0] === "#[doc(cfg(target_vendor = " && parts[1] !== vendor) {
+            return true;
+        }
     }
     return false;
 }
@@ -83,16 +95,22 @@ export class Homes {
             const item = this.entries[at].item;
             const path = this.entries[at].path;
             at += 1;
-            if (doc.json.key(doc.inner(item)) !== "module") { continue; }
+            if (doc.json.key(doc.inner(item)) !== "module") {
+                continue;
+            }
             this.modules.add(path);
             let ancestor = alias;
             let cycle = item === doc.root;
             const parts = path.split("::");
             for (let i: uint32 = 1; i < parts.count; i += 1) {
-                if (this.modules.has(ancestor) && (modules.get(ancestor) ?? 0) === item) { cycle = true; }
+                if (this.modules.has(ancestor) && (modules.get(ancestor) ?? 0) === item) {
+                    cycle = true;
+                }
                 ancestor += "::" + parts[i];
             }
-            if (cycle) { continue; }
+            if (cycle) {
+                continue;
+            }
             modules.set(path, item);
             let active = new Set<uint32>();
             active.add(item);
@@ -105,14 +123,18 @@ export class Homes {
     private primitives(this: mut<Homes>, doc: Document, root: string): void {
         const module = root + "::primitive";
         const core = root === "core" && doc.json.field(doc.root, "name") === "core";
-        if (!core && !(this.standard && (this.redirects.get(module) ?? "") === "core::primitive")) {return;}
+        if (!core && !(this.standard && (this.redirects.get(module) ?? "") === "core::primitive")) {
+            return;
+        }
         let items = new Map<string, uint32>();
         for (const entry of this.entries) {
             if (entry.module === root && doc.json.key(doc.inner(entry.item)) === "primitive") {
                 items.set(entry.name, entry.item);
             }
         }
-        if (items.count === 0) {return;}
+        if (items.count === 0) {
+            return;
+        }
         this.modules.add(module);
         for (const item of items) {
             const path = module + "::" + item.key;
@@ -123,13 +145,19 @@ export class Homes {
     }
 
     available(path: string): boolean {
-        for (const prefix of this.excluded) {if (path.startsWith(prefix)) {return false;}}
+        for (const prefix of this.excluded) {
+            if (path.startsWith(prefix)) {
+                return false;
+            }
+        }
         return true;
     }
 
     sourceName(doc: Document, home: Home): string {
         const name = spelling(home.name);
-        if (this.nominal.has(home.path) && doc.json.key(doc.inner(home.item)) === "function") {return name + "_";}
+        if (this.nominal.has(home.path) && doc.json.key(doc.inner(home.item)) === "function") {
+            return name + "_";
+        }
         return name;
     }
 
@@ -137,10 +165,14 @@ export class Homes {
     // a module the caller can import. Only public traversal grants a home.
     definitions(doc: Document, result: mut<Map<string, string>>): void {
         for (const entry of this.entries) {
-            if (entry.item === 0 || (this.paths.get(entry.item) ?? "") !== entry.path) {continue;}
+            if (entry.item === 0 || (this.paths.get(entry.item) ?? "") !== entry.path) {
+                continue;
+            }
             const id = doc.json.field(entry.item, "id");
             const path = doc.canonical(id);
-            if (path.isEmpty) {continue;}
+            if (path.isEmpty) {
+                continue;
+            }
             const known = result.get(path);
             result.set(path, known === null || known === entry.path ? entry.path : "");
         }
@@ -150,7 +182,9 @@ export class Homes {
         const j: borrow<Json> = doc.json;
         for (const ref of j.children(j.get(doc.inner(parent), "items"))) {
             let item = doc.item(j.text(ref));
-            if (j.field(item, "visibility") !== "public") { continue; }
+            if (j.field(item, "visibility") !== "public") {
+                continue;
+            }
             let name = j.field(item, "name");
             const inner = doc.inner(item);
             if (j.key(inner) === "use") {
@@ -158,23 +192,34 @@ export class Homes {
                 const id = j.field(inner, "id");
                 item = doc.item(id);
                 const kind = doc.kind(id);
-                if (item === 0 && module === "core::primitive" && id.isEmpty && j.field(inner, "source") === name) {continue;}
-                if (kind === "proc_derive") { this.derives.add(module + "::" + name); }
+                if (item === 0 && module === "core::primitive" && id.isEmpty && j.field(inner, "source") === name) {
+                    continue;
+                }
+                if (kind === "proc_derive") {
+                    this.derives.add(module + "::" + name);
+                }
                 if (item === 0 && (kind === "module" || kind === "struct" || kind === "enum" || kind === "trait")) {
                     const path = doc.canonical(id);
                     if (path.startsWith("core::") || path.startsWith("alloc::")) {
                         const key = module + "::" + name;
                         this.redirects.set(key, path);
-                        if (kind !== "module") { this.imported.set(id, key); }
-                        else { continue; }
+                        if (kind !== "module") {
+                            this.imported.set(id, key);
+                        } else {
+                            continue;
+                        }
                     }
                 }
                 if (j.field(inner, "is_glob") === "true") {
-                    if (item !== 0 && seen.add(item)) { this.visit(doc, item, module, seen); }
+                    if (item !== 0 && seen.add(item)) {
+                        this.visit(doc, item, module, seen);
+                    }
                     continue;
                 }
             }
-            if (name.isEmpty) { continue; }
+            if (name.isEmpty) {
+                continue;
+            }
             const target = doc.inner(item);
             if (this.standard && j.key(target) === "module" && inactive(doc, item)) {
                 this.excluded.add(module + "::" + name + "::");
@@ -185,7 +230,10 @@ export class Homes {
             }
             // A use can precede its public declaration. Prefer the declaration
             // in that same module, retaining an alias for a private original.
-            if (item !== 0 && (!this.names.has(item) || (j.key(inner) !== "use" && (this.owners.get(item) ?? "") === module))) {
+            if (
+                item !== 0 &&
+                (!this.names.has(item) || (j.key(inner) !== "use" && (this.owners.get(item) ?? "") === module))
+            ) {
                 this.names.set(item, name);
                 this.owners.set(item, module);
                 this.paths.set(item, module + "::" + name);

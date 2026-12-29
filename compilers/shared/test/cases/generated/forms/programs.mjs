@@ -18,7 +18,8 @@ const helped = /\b(sink|keep|look|later|parts|probe)<⟨T⟩>/g;
 const words = { plain: "function", async: "async function", sequence: "function*" };
 const guard = 'if (guard()) throw new Error("g");';
 const constant = "function yes(): boolean { return true; }";
-const anyProbe = "switch (v) { case is<Bad>: note(13); case is<string>: case is<int32>: note(16); case has<{ id: int32 }>: note(17); default: note(14); }";
+const anyProbe =
+    "switch (v) { case is<Bad>: note(13); case is<string>: case is<int32>: note(16); case has<{ id: int32 }>: note(17); default: note(14); }";
 
 function helper(name, parameters) {
     const [, async, star, rest] = /^(async )?(\* )?(.*)$/.exec(helpers.get(name));
@@ -40,33 +41,45 @@ class Program {
         this.values = this.copyable ? copied(fixture) : owned(fixture);
         const count = 2 + random.below(2);
         this.bodies = [];
-        for (let i = 0; i < count; i += 1) {this.bodies.push(new Body(random, i, this.copyable, this.kind, fixture).parts());}
+        for (let i = 0; i < count; i += 1) {
+            this.bodies.push(new Body(random, i, this.copyable, this.kind, fixture).parts());
+        }
         this.types = [];
         while (this.types.length < 4) {
             const type = random.of(Object.keys(this.values));
-            if (!this.types.includes(type)) {this.types.push(type);}
+            if (!this.types.includes(type)) {
+                this.types.push(type);
+            }
         }
     }
 
     // The type of the values for a type argument, and a value of it.
-    shape(type) { return this.copyable ? type : `${type}[]`; }
+    shape(type) {
+        return this.copyable ? type : `${type}[]`;
+    }
 
-    value(type) { return this.copyable ? this.values[type] : `[${this.values[type]}]`; }
+    value(type) {
+        return this.copyable ? this.values[type] : `[${this.values[type]}]`;
+    }
 
     inputs() {
-        if (this.kind === "plain") {return "(x: mut<⟨T⟩[]>, make: () => origins<⟨T⟩, never>): int32";}
+        if (this.kind === "plain") {
+            return "(x: mut<⟨T⟩[]>, make: () => origins<⟨T⟩, never>): int32";
+        }
         return `(xs: owned<⟨T⟩[]>, mk: owned<Owner<MakerView<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
     }
 
     define(name, parameters, body) {
         const text = `${words[this.kind]} ${name}${parameters}${this.inputs()} ${body}`;
-        const invoke = this.kind === "plain" ? "make()" : this.fixture.handles?.invoke ?? "mk.share().f()";
+        const invoke = this.kind === "plain" ? "make()" : (this.fixture.handles?.invoke ?? "mk.share().f()");
         return text.replaceAll("make()", invoke);
     }
 
     // The function that uses the last body with each type. `callee` gives the name for a type.
     run(callee) {
-        const uses = this.types.map(type => this.kind === "plain" ? this.use(type, callee(type)) : this.start(type, callee(type)));
+        const uses = this.types.map(type =>
+            this.kind === "plain" ? this.use(type, callee(type)) : this.start(type, callee(type)),
+        );
         const result = this.kind === "async" ? "Task<string>" : "string";
         return `export ${this.kind === "async" ? "async " : ""}function run(): ${result} { let out = "";
 ${uses.map(use => `{ note(77); try { ${use} } catch (e) { note(99); out += "e "; } }`).join("\n")}
@@ -82,36 +95,66 @@ return result(out); }`;
     }
 
     start(type, callee) {
-        const shape = this.shape(type), value = this.value(type), call = `${callee}([${value}], move(m))`;
-        const source = this.fixture.handles ? `new MakerView<${shape}>(move(${this.callback(type)}))` : `new Make${this.types.indexOf(type)}()`;
+        const shape = this.shape(type),
+            value = this.value(type),
+            call = `${callee}([${value}], move(m))`;
+        const source = this.fixture.handles
+            ? `new MakerView<${shape}>(move(${this.callback(type)}))`
+            : `new Make${this.types.indexOf(type)}()`;
         const maker = `const m = new Owner<MakerView<${shape}>>(${source});`;
-        if (this.kind === "sequence") {return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;}
-        if (this.seed % 5 !== 0) {return `${maker} const r = await ${call}; out += \`r\${r} \`;`;}
+        if (this.kind === "sequence") {
+            return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;
+        }
+        if (this.seed % 5 !== 0) {
+            return `${maker} const r = await ${call}; out += \`r\${r} \`;`;
+        }
         return `${maker} const r = ${call}; await none(); await none(); note(8);${this.fixture.await("r")}`;
     }
 
     // Every body with every type is also used from outside, so none is left out.
     entries(callee) {
         const given = this.kind === "plain" ? "(x, make)" : "(move(xs), move(mk))";
-        return this.bodies.flatMap((_, i) => this.types.map((type, j) =>
-            `export function e${i}x${j}${this.inputs().replaceAll("⟨T⟩", this.shape(type))} { return ${callee(i, type)}${given}; }`));
+        return this.bodies.flatMap((_, i) =>
+            this.types.map(
+                (type, j) =>
+                    `export function e${i}x${j}${this.inputs().replaceAll("⟨T⟩", this.shape(type))} { return ${callee(i, type)}${given}; }`,
+            ),
+        );
     }
 
     generic() {
         const bound = this.copyable ? "<T extends Clone>" : "<T>";
         const open = text => text.replace(helped, "$1<T>").replaceAll("⟨T⟩", this.shape("T")).replaceAll("⟨U⟩", "T");
-        const spell = parts => parts.map(part => typeof part === "string" ? part : part.call !== undefined ? `f${part.call}<${part.arg}>`
-            : `if (${questions[part.test].text}(${part.on})) { ${spell(part.yes)} } else { ${spell(part.no)} }`).join(" ");
+        const spell = parts =>
+            parts
+                .map(part =>
+                    typeof part === "string"
+                        ? part
+                        : part.call !== undefined
+                          ? `f${part.call}<${part.arg}>`
+                          : `if (${questions[part.test].text}(${part.on})) { ${spell(part.yes)} } else { ${spell(part.no)} }`,
+                )
+                .join(" ");
         const last = this.bodies.length - 1;
-        return [prelude(this.fixture), makers(this), constant, this.copyable ? "" : probe("probe<T>", "T", { id: "has<{ id: int32 }>(v)", arm: anyProbe }),
+        return [
+            prelude(this.fixture),
+            makers(this),
+            constant,
+            this.copyable ? "" : probe("probe<T>", "T", { id: "has<{ id: int32 }>(v)", arm: anyProbe }),
             ...[...helpers.keys()].map(name => open(helper(name, bound))),
             ...this.bodies.map((parts, i) => open(this.define(`f${i}`, bound, spell(parts)))),
-            this.run(type => `f${last}<${type}>`), ...this.entries((i, type) => `f${i}<${type}>`)].join("\n");
+            this.run(type => `f${last}<${type}>`),
+            ...this.entries((i, type) => `f${i}<${type}>`),
+        ].join("\n");
     }
 
     written() {
-        const closed = new Closed(this), last = this.bodies.length - 1;
-        const uses = [this.run(type => closed.name(`f${last}`, type)), ...this.entries((i, type) => closed.name(`f${i}`, type))];
+        const closed = new Closed(this),
+            last = this.bodies.length - 1;
+        const uses = [
+            this.run(type => closed.name(`f${last}`, type)),
+            ...this.entries((i, type) => closed.name(`f${i}`, type)),
+        ];
         return [prelude(this.fixture), makers(this), constant, ...closed.functions(), ...uses].join("\n");
     }
 }
@@ -135,33 +178,63 @@ class Closed {
 
     functions() {
         const result = [];
-        while (this.waiting.length > 0) {result.push(this.write(this.waiting.shift()));}
+        while (this.waiting.length > 0) {
+            result.push(this.write(this.waiting.shift()));
+        }
         return result;
     }
 
     write({ callee, type, name }) {
-        if (callee === "probe") {return probe(name, type, probes[type] ?? unprobed);}
-        if (helpers.has(callee)) {return this.text(helper(callee, ""), type).replace(callee, name);}
-        return this.text(this.program.define(name, "", this.body(this.program.bodies[Number(callee.slice(1))], type)), type);
+        if (callee === "probe") {
+            return probe(name, type, probes[type] ?? unprobed);
+        }
+        if (helpers.has(callee)) {
+            return this.text(helper(callee, ""), type).replace(callee, name);
+        }
+        return this.text(
+            this.program.define(name, "", this.body(this.program.bodies[Number(callee.slice(1))], type)),
+            type,
+        );
     }
 
-    text(text, type) { return text.replace(helped, (_, callee) => this.name(callee, type)).replaceAll("⟨T⟩", this.program.shape(type)); }
+    text(text, type) {
+        return text.replace(helped, (_, callee) => this.name(callee, type)).replaceAll("⟨T⟩", this.program.shape(type));
+    }
 
     body(parts, type) {
-        return parts.map(part => {
-            if (typeof part === "string") {return this.text(part, type);}
-            if (part.call !== undefined) {return this.name("f" + part.call, part.arg === "⟨U⟩" ? type : part.arg.replaceAll("⟨T⟩", this.program.shape(type)));}
-            const known = answer(part.test, type);
-            if (known !== null) {return `if (yes()) { ${this.body(known ? part.yes : part.no, type)} }`;}
-            return `if (${questions[part.test].text}(${part.on})) { ${this.body(part.yes, type)} } else { ${this.body(part.no, type)} }`;
-        }).join(" ");
+        return parts
+            .map(part => {
+                if (typeof part === "string") {
+                    return this.text(part, type);
+                }
+                if (part.call !== undefined) {
+                    return this.name(
+                        "f" + part.call,
+                        part.arg === "⟨U⟩" ? type : part.arg.replaceAll("⟨T⟩", this.program.shape(type)),
+                    );
+                }
+                const known = answer(part.test, type);
+                if (known !== null) {
+                    return `if (yes()) { ${this.body(known ? part.yes : part.no, type)} }`;
+                }
+                return `if (${questions[part.test].text}(${part.on})) { ${this.body(part.yes, type)} } else { ${this.body(part.no, type)} }`;
+            })
+            .join(" ");
     }
 }
 
 export function formsOf(seed, fixture = sequences) {
-    const program = new Program(seed, fixture), generic = program.generic(), written = program.written();
-    const plain = text => text.replaceAll("GUARD ", ""), guarded = text => text.replaceAll("GUARD", guard);
-    return { generic: plain(generic), "generic with guards": guarded(generic), written: plain(written), "written with guards": guarded(written) };
+    const program = new Program(seed, fixture),
+        generic = program.generic(),
+        written = program.written();
+    const plain = text => text.replaceAll("GUARD ", ""),
+        guarded = text => text.replaceAll("GUARD", guard);
+    return {
+        generic: plain(generic),
+        "generic with guards": guarded(generic),
+        written: plain(written),
+        "written with guards": guarded(written),
+    };
 }
 
 // Reconstruct the expected number from the individual observations. A missing
@@ -170,14 +243,17 @@ function checkTrace(text, name) {
     const match = /\[(-?\d+(?:,-?\d+)*),\] (\d+) live 0$/.exec(text);
     assert.ok(match, name + " " + text);
     const live = new Set();
-    let next = 1, hash = 0;
+    let next = 1,
+        hash = 0;
     for (const event of match[1].split(",").map(Number)) {
         if (event < 0) {
             assert.equal(-event, next, name + " birth");
             live.add(next++);
         } else {
             const value = Math.floor(event / 2);
-            if (event % 2) {assert.ok(live.delete(value), name + " invalid release " + value);}
+            if (event % 2) {
+                assert.ok(live.delete(value), name + " invalid release " + value);
+            }
             hash = (31 * hash + value) % 1000003;
         }
     }
@@ -198,7 +274,9 @@ export async function compareForms(compiler, size, options, fixture = sequences)
                 yield { name, source, turn: true, boundary: true, refused };
             }
             assert.equal(group.length, 4);
-            if (seed !== 7) {groups.push(group);}
+            if (seed !== 7) {
+                groups.push(group);
+            }
         }
     }
     const { answers, counts } = await runSet(compiler, programs(), options);

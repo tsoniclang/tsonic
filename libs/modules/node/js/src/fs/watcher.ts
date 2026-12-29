@@ -4,10 +4,7 @@ import { FSWatcherHandle } from "./watch-host.js";
 import { WatchOptions } from "./options";
 import { WatchEvent } from "./stats";
 
-import {
-    closeWatchNative, startWatchNative,
-    listenChanges, listenErrors, watchEventSequence
-} from "./watch";
+import { closeWatchNative, startWatchNative, listenChanges, listenErrors, watchEventSequence } from "./watch";
 
 export class FSWatcher {
     private readonly handle: FSWatcherHandle;
@@ -31,7 +28,9 @@ export class FSWatcher {
         this.initial.close();
         closeWatchNative(this.handle);
     }
-    isClosed(): boolean { return this.handle.closed(); }
+    isClosed(): boolean {
+        return this.handle.closed();
+    }
 }
 
 export function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener> {
@@ -39,7 +38,9 @@ export function watch(path: string, listener: owned<(event: WatchEvent) => void>
 }
 
 export function watch(
-    path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>
+    path: string,
+    options: WatchOptions,
+    listener: owned<(event: WatchEvent) => void>,
 ): origins<FSWatcher, listener> {
     const handle = startWatchNative(path, options.persistent ?? true, options.recursive ?? false);
     return new FSWatcher(move(handle), move(listener));

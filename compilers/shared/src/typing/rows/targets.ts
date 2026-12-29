@@ -26,7 +26,13 @@ export class Selected implements ImplicitlyCopyable {
     readonly header: CallableHeader;
     readonly bound: NodeId | null;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, header: CallableHeader, bound: NodeId | null) {
+    constructor(
+        declaration: DeclarationId,
+        owner: TypeId | null,
+        actuals: TypeRange,
+        header: CallableHeader,
+        bound: NodeId | null,
+    ) {
         this.bound = bound;
         this.declaration = declaration;
         this.owner = owner;
@@ -37,11 +43,19 @@ export class Selected implements ImplicitlyCopyable {
 
 export function declaredOwner(bindings: Bindings, headers: Headers, declaration: DeclarationId): TypeId | null {
     const parent = bindings.parent(declaration);
-    if (parent === null) {return null;}
+    if (parent === null) {
+        return null;
+    }
     const definition = bindings.syntax().production(bindings.definition(declaration));
-    if (beside(definition)) {return null;}
+    if (beside(definition)) {
+        return null;
+    }
     const owner = headers.at(parent);
-    if (is<InterfaceHeader>(owner)) {return owner.self;}
-    if (!is<ClassHeader>(owner)) {throw new Error("Missing type of callable owner");}
+    if (is<InterfaceHeader>(owner)) {
+        return owner.self;
+    }
+    if (!is<ClassHeader>(owner)) {
+        throw new Error("Missing type of callable owner");
+    }
     return owner.type;
 }

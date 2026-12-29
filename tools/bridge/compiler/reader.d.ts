@@ -39,6 +39,11 @@ export interface CheckedFailure {
     readonly factory: number;
     readonly report: number;
     readonly detail: number;
-    readonly kinds: readonly { id: number, name: string }[];
+    readonly kinds: readonly { id: number; name: string }[];
 }
-export function checkedFailure(program: Program, instance: string, module: string, factory: string): CheckedFailure | null;
+export function checkedFailure(
+    program: Program,
+    instance: string,
+    module: string,
+    factory: string,
+): CheckedFailure | null;

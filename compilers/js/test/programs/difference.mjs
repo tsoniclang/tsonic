@@ -6,8 +6,7 @@ export function differences(expected, found, at = "") {
         return expected === found ? [] : [{ at, expected, found }];
     }
     const names = new Set([...Object.keys(expected), ...Object.keys(found)]);
-    return [...names].flatMap(name =>
-        differences(expected[name], found[name], at === "" ? name : at + "." + name));
+    return [...names].flatMap(name => differences(expected[name], found[name], at === "" ? name : at + "." + name));
 }
 
 export function complaints(expected, found) {

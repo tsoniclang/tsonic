@@ -18,10 +18,15 @@ function check(text, expected = []) {
     api.addModule(project, "app", "entry.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
-    assert.deepEqual(result.diagnostics.map(d => d.code), expected, text + JSON.stringify(result.diagnostics));
+    assert.deepEqual(
+        result.diagnostics.map(d => d.code),
+        expected,
+        text + JSON.stringify(result.diagnostics),
+    );
     assert.equal(result.program !== null, expected.length === 0, text);
     return result.diagnostics.map(d => ({
-        ...d, argument: source.slice(d.site.start, d.site.end),
+        ...d,
+        argument: source.slice(d.site.start, d.site.end),
     }));
 }
 
@@ -30,21 +35,37 @@ import { comptime } from "lang:comptime";
 `;
 
 test("static order inputs include named constants and generic arguments", () => {
-    check(words + `const readOrder: uint8 = 1;
-        export function read(a: Word<int32>): int32 { const alias = readOrder; return readWord<int32, alias>(a); }`);
-    for (const [value, expected] of [[1, []], [2, ["CALL03"]]]) {
-        check(words + `function read<N extends comptime<uint8>>(a: Word<int32>): int32 { return readWord<int32, N>(a); }
-            export function run(a: Word<int32>): int32 { return read<${value}>(a); }`, expected);
+    check(
+        words +
+            `const readOrder: uint8 = 1;
+        export function read(a: Word<int32>): int32 { const alias = readOrder; return readWord<int32, alias>(a); }`,
+    );
+    for (const [value, expected] of [
+        [1, []],
+        [2, ["CALL03"]],
+    ]) {
+        check(
+            words +
+                `function read<N extends comptime<uint8>>(a: Word<int32>): int32 { return readWord<int32, N>(a); }
+            export function run(a: Word<int32>): int32 { return read<${value}>(a); }`,
+            expected,
+        );
     }
 });
 
 test("every single order and both uint8 boundaries", () => {
     for (const order of [0, 1, 2, 3, 4, 5, 255]) {
-        for (const [op, valid] of [["readWord", [0,1,4]], ["store", [0,2,4]],
-            ["exchange", [0,1,2,3,4]], ["fetchAdd", [0,1,2,3,4]]]) {
+        for (const [op, valid] of [
+            ["readWord", [0, 1, 4]],
+            ["store", [0, 2, 4]],
+            ["exchange", [0, 1, 2, 3, 4]],
+            ["fetchAdd", [0, 1, 2, 3, 4]],
+        ]) {
             const args = op === "readWord" ? "a" : "a, 1";
-            const [finding] = check(words + `export function run(a: Word<int32>): void { ${op}<int32, ${order}>(${args}); }`,
-                valid.includes(order) ? [] : ["CALL03"]);
+            const [finding] = check(
+                words + `export function run(a: Word<int32>): void { ${op}<int32, ${order}>(${args}); }`,
+                valid.includes(order) ? [] : ["CALL03"],
+            );
             if (finding) {
                 assert.equal(finding.argument, String(order));
                 assert.equal(finding.expected, "memory order " + valid.join(", "));
@@ -55,7 +76,9 @@ test("every single order and both uint8 boundaries", () => {
 });
 
 test("word source operations evaluate through the six machine actions with one stable identity", () => {
-    check(words + `function update<S extends comptime<uint8>, F extends comptime<uint8>>(w: Word<uint8>): uint8 {
+    check(
+        words +
+            `function update<S extends comptime<uint8>, F extends comptime<uint8>>(w: Word<uint8>): uint8 {
         return compareExchange<uint8, S, F>(w, 8, 255);
     }
     function exercise(): uint8 {
@@ -69,56 +92,90 @@ test("word source operations evaluate through the six machine actions with one s
         if (readWord<uint8, 4>(w) !== 1) throw new Error("wrap");
         return readWord<uint8, 0>(w);
     }
-    export function run(): uint8 { return comptime(exercise()); }`);
+    export function run(): uint8 { return comptime(exercise()); }`,
+    );
 });
 
 test("word element admission covers every integer width, boolean and registered native addresses", () => {
-    for (const type of ["int8","uint8","int16","uint16","int32","uint32","int64","uint64"]) {
-        check(words + `export function change(w: Word<${type}>, v: ${type}): ${type} { return fetchAdd<${type}, 0>(w, v); }`);
+    for (const type of ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"]) {
+        check(
+            words +
+                `export function change(w: Word<${type}>, v: ${type}): ${type} { return fetchAdd<${type}, 0>(w, v); }`,
+        );
     }
     check(words + `export function flag(w: Word<boolean>): boolean { return exchange<boolean, 4>(w, true); }`);
     const pointer = words + `import { Address } from "./address"; type Ptr = Address<uint8>;`;
     check(pointer + `export function swap(w: Word<Ptr>, p: Ptr): Ptr { return exchange<Ptr, 0>(w, p); }`);
-    check(pointer + `export function set(w: Word<Ptr>, p: Ptr): Ptr {
+    check(
+        pointer +
+            `export function set(w: Word<Ptr>, p: Ptr): Ptr {
         const other = init<Ptr>(p);
         store<Ptr, 4>(other, exchange<Ptr, 2>(w, p));
         return compareExchange<Ptr, 3, 1>(w, readWord<Ptr, 1>(other), p);
-    }`);
+    }`,
+    );
     check(words + "class Pointer {} export function bad(a: Word<Pointer>): void {}", ["RESOURCE01"]);
-    check(pointer + `export function add(w: Word<Ptr>, p: Ptr): Ptr { return fetchAdd<Ptr, 0>(w, p); }`, ["RESOURCE01"]);
-    for (const type of ["string","float32","float64","int128","uint128","uint8 | null"]) {
+    check(pointer + `export function add(w: Word<Ptr>, p: Ptr): Ptr { return fetchAdd<Ptr, 0>(w, p); }`, [
+        "RESOURCE01",
+    ]);
+    for (const type of ["string", "float32", "float64", "int128", "uint128", "uint8 | null"]) {
         check(words + `export function bad(w: Word<${type}>): void {}`, ["RESOURCE01"]);
     }
     check(words + `export function bad(): void { init<string>("x"); }`, ["RESOURCE01"]);
-    check(words + `import { clone } from "lang:ownership";
-        export function bad(w: Word<int32>): Word<int32> { return w.clone(); }`, ["CAP04"]);
+    check(
+        words +
+            `import { clone } from "lang:ownership";
+        export function bad(w: Word<int32>): Word<int32> { return w.clone(); }`,
+        ["CAP04"],
+    );
 });
 
 test("generic declarations cannot hide invalid word fields or a noninteger addition", () => {
     const generic = words + `import { Copy } from "lang:capabilities"; import { origins } from "lang:ownership";`;
-    check(generic + `class Box<T extends Copy> {
+    check(
+        generic +
+            `class Box<T extends Copy> {
         readonly w: Word<T>;
         constructor(v: T) { this.w = init<T>(v); }
     }
-    export function take(box: Box<float64>): void {}`, ["RESOURCE01"]);
-    for (const [type, expected] of [["uint32", []], ["boolean", ["RESOURCE01"]]]) {
+    export function take(box: Box<float64>): void {}`,
+        ["RESOURCE01"],
+    );
+    for (const [type, expected] of [
+        ["uint32", []],
+        ["boolean", ["RESOURCE01"]],
+    ]) {
         for (const code of ["0", "O"]) {
-            check(generic + `function add<T extends Copy, O extends comptime<uint8>>(w: Word<T>, n: T): origins<T, w> {
+            check(
+                generic +
+                    `function add<T extends Copy, O extends comptime<uint8>>(w: Word<T>, n: T): origins<T, w> {
                 return fetchAdd<T, ${code}>(w, n);
             }
-            export function change(w: Word<${type}>, n: ${type}): ${type} { return add<${type}, 0>(w, n); }`, expected);
+            export function change(w: Word<${type}>, n: ${type}): ${type} { return add<${type}, 0>(w, n); }`,
+                expected,
+            );
         }
     }
 });
 
 test("word validation checks type and operand arities separately and requires static orders", () => {
-    check(words + `export function literal(): Word<uint8> { return init(1); }
-        export function infer(n: int32): int32 { const w = init(n); return readWord<int32, 0>(w); }`);
-    for (const call of ["readWord(w)", "readWord<uint32>(w)", "store<uint32, 2, 1>(w, 1)", "compareExchange<uint32, 0>(w, 1, 2)"]) {
+    check(
+        words +
+            `export function literal(): Word<uint8> { return init(1); }
+        export function infer(n: int32): int32 { const w = init(n); return readWord<int32, 0>(w); }`,
+    );
+    for (const call of [
+        "readWord(w)",
+        "readWord<uint32>(w)",
+        "store<uint32, 2, 1>(w, 1)",
+        "compareExchange<uint32, 0>(w, 1, 2)",
+    ]) {
         check(words + `export function bad(w: Word<uint32>): void { ${call}; }`, ["SIG03"]);
     }
     check(words + `export function bad(w: Word<uint32>): void { store<uint32, 2>(w); }`, ["CALL02"]);
-    const [bad] = check(words + `export function bad(w: Word<uint32>, n: uint8): void { readWord<uint32, n>(w); }`, ["CONST03"]);
+    const [bad] = check(words + `export function bad(w: Word<uint32>, n: uint8): void { readWord<uint32, n>(w); }`, [
+        "CONST03",
+    ]);
     assert.equal(bad.argument, "n");
     check(words + `export function bad(w: Word<uint32>): void { readWord<uint32, 2>(w); }`, ["CALL03"]);
     check(words + `export function bad(w: Word<uint32>): void { store<uint32, 1>(w, 0); }`, ["CALL03"]);
@@ -129,13 +186,21 @@ test("word orders have independent domains and point at the offending written ty
         for (const failure of [0, 1, 2, 3, 4, 5, 255]) {
             const first = success > 4;
             const expected = first || ![0, 1, 4].includes(failure) ? ["CALL03"] : [];
-            const [direct] = check(words + `export function pair(w: Word<uint32>): uint32 {
+            const [direct] = check(
+                words +
+                    `export function pair(w: Word<uint32>): uint32 {
                 return compareExchange<uint32, ${success}, ${failure}>(w, 1, 2);
-            }`, expected);
-            const [generic] = check(words + `function pair<S extends comptime<uint8>, F extends comptime<uint8>>(w: Word<uint32>): uint32 {
+            }`,
+                expected,
+            );
+            const [generic] = check(
+                words +
+                    `function pair<S extends comptime<uint8>, F extends comptime<uint8>>(w: Word<uint32>): uint32 {
                 return compareExchange<uint32, S, F>(w, 1, 2);
             }
-            export function run(w: Word<uint32>): uint32 { return pair<${success}, ${failure}>(w); }`, expected);
+            export function run(w: Word<uint32>): uint32 { return pair<${success}, ${failure}>(w); }`,
+                expected,
+            );
             if (expected.length) {
                 const allowed = first ? "memory order 0, 1, 2, 3, 4" : "failure order 0, 1, 4";
                 for (const finding of [generic, direct]) {
@@ -149,10 +214,14 @@ test("word orders have independent domains and point at the offending written ty
         }
     }
     for (const pair of ["S, 2", "5, S"]) {
-        const [bad] = check(words + `function unused<S extends comptime<uint8>>(w: Word<uint32>): uint32 {
+        const [bad] = check(
+            words +
+                `function unused<S extends comptime<uint8>>(w: Word<uint32>): uint32 {
             return compareExchange<uint32, ${pair}>(w, 1, 2);
         }
-        export function main(): void {}`, ["CALL03"]);
+        export function main(): void {}`,
+            ["CALL03"],
+        );
         assert.equal(bad.argument, pair.startsWith("5") ? "5" : "2");
     }
 });

@@ -21,11 +21,15 @@ function adapter(name, parameter, result, value) {
 }
 
 export function makers(program) {
-    if (program.kind === "plain" || program.fixture.handles) {return "";}
-    const adapters = program.copyable ? [
-        adapter("OptionalMaker", "T extends Clone", "T | null", "this.inner.f()"),
-        adapter("BoxMaker", "T extends Clone", "Box<T>", "new Box<T>(this.inner.f())"),
-    ] : [adapter("ListMaker", "T", "T[]", "[this.inner.f()]")];
+    if (program.kind === "plain" || program.fixture.handles) {
+        return "";
+    }
+    const adapters = program.copyable
+        ? [
+              adapter("OptionalMaker", "T extends Clone", "T | null", "this.inner.f()"),
+              adapter("BoxMaker", "T extends Clone", "Box<T>", "new Box<T>(this.inner.f())"),
+          ]
+        : [adapter("ListMaker", "T", "T[]", "[this.inner.f()]")];
     const roots = program.types.map((type, i) => {
         const shape = program.shape(type);
         return `class Make${i} implements MakerView<${shape}> {
@@ -34,7 +38,11 @@ export function makers(program) {
     fresh(): origins<MakerView<${shape}>, never> { return new Make${i}(); }
 }`;
     });
-    return ["interface MakerView<T> { f(): origins<T, never>; fresh(): origins<MakerView<T>, never>; }", ...adapters, ...roots].join("\n");
+    return [
+        "interface MakerView<T> { f(): origins<T, never>; fresh(): origins<MakerView<T>, never>; }",
+        ...adapters,
+        ...roots,
+    ].join("\n");
 }
 
 export const prelude = fixture => `
@@ -45,14 +53,18 @@ import { reference, drop } from "lang:classes";
 import { Sequence } from "lang:sequences";
 import { operators } from "lang:arithmetic";
 ${items}
-${fixture.handles?.source ?? owner + `
+${
+    fixture.handles?.source ??
+    owner +
+        `
 class Held implements Clone {
     n: int32;
     constructor() { this.n = born(); }
     [operators.clone](this: Held): Held { return new Held(); }
     @drop end(this: mut<Held>): void { dies(this.n); }
 }
-function holdValue(): Held { const original = new Held(); return original.clone(); }`}
+function holdValue(): Held { const original = new Held(); return original.clone(); }`
+}
 // notes takes the log. Intermediate reads put the events back in the same order.
 function history(): int32[] {
     const entries = notes();
@@ -113,8 +125,11 @@ class Box<T extends Clone> implements Clone { v: T; constructor(v: owned<T>) { t
 @reference class Cell<T extends Clone> { v: T; constructor(v: owned<T>) { this.v = move(v); } }
 function idOf(b: Bad): int32 { return b.id; }
 function thing(b: owned<Item>): origins<Thing, never> { return move(b); }
-${fixture.boundary ? "function* hold(b: owned<Bad>): Sequence<int32> { yield b.id; }"
-    : "async function hold(b: owned<Bad>): Task<int32> { try { await none(); return b.id; } finally { } }"}
+${
+    fixture.boundary
+        ? "function* hold(b: owned<Bad>): Sequence<int32> { yield b.id; }"
+        : "async function hold(b: owned<Bad>): Task<int32> { try { await none(); return b.id; } finally { } }"
+}
 function closure(b: owned<Bad>): origins<() => int32, never> { const c = move(b); return move((): int32 => idOf(c)); }
 function maybe(): Bad | null { if (flip()) return new Bad(); return null; }
 function either(): Loud | Bad { if (flip()) return new Bad(); return new Loud(); }
@@ -127,7 +142,8 @@ function mixed(): int32 | { id: int32, b: Bad } { if (flip()) return { id: 4, b:
 `;
 
 // Types whose values can be copied. The library variants count the shared payload once.
-const shared = "Held", make = "holdValue()";
+const shared = "Held",
+    make = "holdValue()";
 export const copied = fixture => ({
     int32: "5",
     string: '"ab"',
@@ -157,7 +173,7 @@ export const owned = fixture => ({
     Circle: "new Circle(2)",
     "Owner<Bad>": "new Owner<Bad>(new Bad())",
     Thing: "thing(new Item())",
-    ...fixture.boundary ? { "Sequence<int32>": "started(hold(new Bad()))" } : { "Task<int32>": "hold(new Bad())" },
+    ...(fixture.boundary ? { "Sequence<int32>": "started(hold(new Bad()))" } : { "Task<int32>": "hold(new Bad())" }),
     "(() => int32)": "closure(new Bad())",
     "(int32 | { id: int32, b: Bad })": "mixed()",
     "Bad[]": "[new Bad(), new Bad(), new Bad()]",
@@ -165,19 +181,40 @@ export const owned = fixture => ({
 
 // The questions of a generic body, and the types for which the answer is yes, or for which the value decides (null).
 export const questions = {
-    id: { text: "has<{ id: int32 }>", answers: new Map([[`{ a: ${shared}, id: int32 }`, true], [`(int32 | { id: int32, b: ${shared} })`, null]]) },
-    bad: { text: "is<Held>", answers: new Map([[shared, true], [`(${shared} | null)`, null], [`(${shared} | string)`, null]]) },
+    id: {
+        text: "has<{ id: int32 }>",
+        answers: new Map([
+            [`{ a: ${shared}, id: int32 }`, true],
+            [`(int32 | { id: int32, b: ${shared} })`, null],
+        ]),
+    },
+    bad: {
+        text: "is<Held>",
+        answers: new Map([
+            [shared, true],
+            [`(${shared} | null)`, null],
+            [`(${shared} | string)`, null],
+        ]),
+    },
 };
 
 export function answer(question, type) {
-    const { answers } = questions[question], optional = /^\((.*) \| null\)$/.exec(type);
-    if (type.startsWith("Box<")) {return false;}
-    if (answers.has(type)) {return answers.get(type);}
+    const { answers } = questions[question],
+        optional = /^\((.*) \| null\)$/.exec(type);
+    if (type.startsWith("Box<")) {
+        return false;
+    }
+    if (answers.has(type)) {
+        return answers.get(type);
+    }
     return optional !== null && answer(question, optional[1]) !== false ? null : false;
 }
 
 // What `probe` finds in an owned value: whether it has an `id`, and the arm of the `switch`, in closed code.
-const none = "note(14);", scalar = "note(16);", bad = "note(13);", id = "note(17);";
+const none = "note(14);",
+    scalar = "note(16);",
+    bad = "note(13);",
+    id = "note(17);";
 const choose = (test, yes, no) => `if (${test}) { ${yes} } else { ${no} }`;
 export const probes = {
     int32: { id: null, arm: scalar },

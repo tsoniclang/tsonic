@@ -9,7 +9,9 @@ function invalidCharacter(): Error {
 export function btoa(data: string): string {
     let bytes: uint8[] = [];
     for (const c of data) {
-        if (c.code > 255) {throw invalidCharacter();}
+        if (c.code > 255) {
+            throw invalidCharacter();
+        }
         bytes.push(uint8(c.code));
     }
     return encodeBytes(bytes, false);
@@ -17,10 +19,16 @@ export function btoa(data: string): string {
 
 export function atob(data: string): string {
     const bytes = decodeText(data, false);
-    if (bytes === null) {throw invalidCharacter();}
+    if (bytes === null) {
+        throw invalidCharacter();
+    }
     let out: uint8[] = [];
-    for (const byte of bytes) {addUtf8(out, uint32(byte));}
+    for (const byte of bytes) {
+        addUtf8(out, uint32(byte));
+    }
     const text = fromBytes(out);
-    if (text === null) {throw invalidCharacter();}
+    if (text === null) {
+        throw invalidCharacter();
+    }
     return text;
 }

@@ -54,24 +54,42 @@ impl<'a> Input<'a> {
 }`;
 
 function minimum(type) {
-    if (type.width !== null) {return type.width;}
-    if (type.kind === "record") {return type.fields.reduce((n, field) => n + minimum(field.value), 0);}
-    if (type.kind === "fixed") {return type.extent * minimum(type.item);}
-    if (type.kind === "optional" || type.kind === "union") {return 4;}
+    if (type.width !== null) {
+        return type.width;
+    }
+    if (type.kind === "record") {
+        return type.fields.reduce((n, field) => n + minimum(field.value), 0);
+    }
+    if (type.kind === "fixed") {
+        return type.extent * minimum(type.item);
+    }
+    if (type.kind === "optional" || type.kind === "union") {
+        return 4;
+    }
     return 8;
 }
 
 function owning(type) {
     switch (type.kind) {
-        case "string": return "tsonic_runtime::Text";
-        case "bytes": return "Vec<u8>";
-        case "boolean": return "bool";
-        case "record": return type.binding;
-        case "union": return type.none < 0 ? type.binding : "Option<" + type.binding + ">";
-        case "optional": return "Option<" + owning(type.item) + ">";
-        case "fixed": return "[" + owning(type.item) + ";" + type.extent + "]";
-        case "slice": case "list": return "Vec<" + owning(type.item) + ">";
-        default: return type.rs;
+        case "string":
+            return "tsonic_runtime::Text";
+        case "bytes":
+            return "Vec<u8>";
+        case "boolean":
+            return "bool";
+        case "record":
+            return type.binding;
+        case "union":
+            return type.none < 0 ? type.binding : "Option<" + type.binding + ">";
+        case "optional":
+            return "Option<" + owning(type.item) + ">";
+        case "fixed":
+            return "[" + owning(type.item) + ";" + type.extent + "]";
+        case "slice":
+        case "list":
+            return "Vec<" + owning(type.item) + ">";
+        default:
+            return type.rs;
     }
 }
 
@@ -79,31 +97,55 @@ function alternative(type, arm) {
     let value = "None";
     if (arm.value) {
         value = arm.variant + "(" + decode(arm.value) + ")";
-        if (type.none >= 0) {value = "Some(" + value + ")";}
+        if (type.none >= 0) {
+            value = "Some(" + value + ")";
+        }
     }
-    if (arm.padding) {value = "{ let item = " + value + "; input.padding(" + arm.padding + ")?; item }";}
+    if (arm.padding) {
+        value = "{ let item = " + value + "; input.padding(" + arm.padding + ")?; item }";
+    }
     return arm.tag + " => " + value + ", ";
 }
 
 function decode(type) {
     switch (type.kind) {
-        case "string": return "input.text()?";
-        case "bytes": return "input.bytes()?.to_vec()";
-        case "boolean": return "input.flag()?";
-        case "record": return type.binding + "::new(" + type.fields.map(field => decode(field.value)).join(", ") + ")";
-        case "union": return "match u32::from_le_bytes(input.word()?) { " +
-            type.cases.map(arm => alternative(type, arm)).join("") + "_ => return Err(BAD) }";
+        case "string":
+            return "input.text()?";
+        case "bytes":
+            return "input.bytes()?.to_vec()";
+        case "boolean":
+            return "input.flag()?";
+        case "record":
+            return type.binding + "::new(" + type.fields.map(field => decode(field.value)).join(", ") + ")";
+        case "union":
+            return (
+                "match u32::from_le_bytes(input.word()?) { " +
+                type.cases.map(arm => alternative(type, arm)).join("") +
+                "_ => return Err(BAD) }"
+            );
         case "optional": {
             const padding = type.item.width ? "input.padding(" + type.item.width + ")?; " : "";
-            return "match u32::from_le_bytes(input.word()?) { " + type.none + " => { " + padding + "None }, " +
-                type.some + " => Some(" + decode(type.item) + "), _ => return Err(BAD) }";
+            return (
+                "match u32::from_le_bytes(input.word()?) { " +
+                type.none +
+                " => { " +
+                padding +
+                "None }, " +
+                type.some +
+                " => Some(" +
+                decode(type.item) +
+                "), _ => return Err(BAD) }"
+            );
         }
-        case "slice": case "list": case "fixed": {
+        case "slice":
+        case "list":
+        case "fixed": {
             const count = type.kind === "fixed" ? type.extent : "input.count(" + minimum(type.item) + ")?";
             const fixed = type.kind === "fixed" ? ".try_into().map_err(|_| BAD)?" : "";
             return "{ let n = " + count + "; input.list(n, |input| Ok(" + decode(type.item) + "))?" + fixed + " }";
         }
-        default: return type.rs + "::from_le_bytes(input.word()?)";
+        default:
+            return type.rs + "::from_le_bytes(input.word()?)";
     }
 }
 
@@ -112,19 +154,26 @@ export function decodedInput(arg) {
     const actual = arg.rust.replaceAll(" ", "");
     const name = arg.id + "_value";
     let expression;
-    if (actual === expected) {expression = name;}
-    else if (arg.mode === "read" && actual === "&" + expected) {expression = "&" + name;}
-    else if (arg.mode === "read" && arg.kind === "slice" && actual === "&[" + owning(arg.item) + "]") {
+    if (actual === expected) {
+        expression = name;
+    } else if (arg.mode === "read" && actual === "&" + expected) {
+        expression = "&" + name;
+    } else if (arg.mode === "read" && arg.kind === "slice" && actual === "&[" + owning(arg.item) + "]") {
         expression = name + ".as_slice()";
     } else if (arg.mode === "read" && arg.kind === "optional" && actual === "Option<&" + owning(arg.item) + ">") {
         expression = name + ".as_ref()";
-    } else {throw Error(arg.name + " missing checked conversion to " + arg.rust);}
-    return { expression, prepare: [
-        "let " + name + ": " + expected + " = {",
-        "    let mut input = Input(" + arg.id + ");",
-        "    let decoded = " + decode(arg) + ";",
-        "    if !input.0.is_empty() { return Err(BAD); }",
-        "    decoded",
-        "};"
-    ] };
+    } else {
+        throw Error(arg.name + " missing checked conversion to " + arg.rust);
+    }
+    return {
+        expression,
+        prepare: [
+            "let " + name + ": " + expected + " = {",
+            "    let mut input = Input(" + arg.id + ");",
+            "    let decoded = " + decode(arg) + ";",
+            "    if !input.0.is_empty() { return Err(BAD); }",
+            "    decoded",
+            "};",
+        ],
+    };
 }

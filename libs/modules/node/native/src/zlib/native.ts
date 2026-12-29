@@ -10,20 +10,31 @@ function create(method: string, options: NativeOptions, supplied: boolean, dicti
 }
 
 export function compressSync(
-    method: string, data: Slice<uint8>, options: NativeOptions, supplied: boolean, dictionary: Slice<uint8>
+    method: string,
+    data: Slice<uint8>,
+    options: NativeOptions,
+    supplied: boolean,
+    dictionary: Slice<uint8>,
 ): uint8[] {
     let codec = create(method, options, supplied, [...dictionary]);
     return codec.collect([...data]);
 }
 
 export function compress(
-    method: string, data: owned<uint8[]>, options: NativeOptions, supplied: boolean, dictionary: owned<uint8[]>
+    method: string,
+    data: owned<uint8[]>,
+    options: NativeOptions,
+    supplied: boolean,
+    dictionary: owned<uint8[]>,
 ): Task<uint8[]> {
     return task(create(method, options, supplied, move(dictionary)), move(data));
 }
 
 export function createTransform(
-    method: string, options: owned<NativeOptions>, supplied: boolean, dictionary: owned<uint8[]>
+    method: string,
+    options: owned<NativeOptions>,
+    supplied: boolean,
+    dictionary: owned<uint8[]>,
 ): Transform {
     return transform(create(method, options, supplied, move(dictionary)));
 }

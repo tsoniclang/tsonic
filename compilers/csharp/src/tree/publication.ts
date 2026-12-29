@@ -62,7 +62,10 @@ export class Projection {
 export class PublicAlias implements ImplicitlyCopyable {
     readonly root: PublicRoot;
     readonly name: string;
-    constructor(root: PublicRoot, name: string) { this.root = root; this.name = name; }
+    constructor(root: PublicRoot, name: string) {
+        this.root = root;
+        this.name = name;
+    }
 }
 
 export class PublicType {
@@ -93,8 +96,12 @@ export class PublicType {
         row.source = this.source;
         row.instance = this.instance;
         row.start = this.start;
-        for (const part of this.parts) {row.parts.add(part);}
-        for (const alias of this.aliases) {row.aliases.add(alias);}
+        for (const part of this.parts) {
+            row.parts.add(part);
+        }
+        for (const alias of this.aliases) {
+            row.aliases.add(alias);
+        }
         return move(row);
     }
 }

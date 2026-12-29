@@ -25,6 +25,10 @@ export class Operands implements InputSink {
 
     input(this: mut<Operands>, _value: SlotInput): void {}
     path(this: mut<Operands>, _id: PlaceId): void {}
-    constant(this: mut<Operands>, id: ConstantId, _take: boolean): void { this.values.append(id); }
-    global(this: mut<Operands>, id: ModuleConstantId): void { this.globals.append(id); }
+    constant(this: mut<Operands>, id: ConstantId, _take: boolean): void {
+        this.values.append(id);
+    }
+    global(this: mut<Operands>, id: ModuleConstantId): void {
+        this.globals.append(id);
+    }
 }

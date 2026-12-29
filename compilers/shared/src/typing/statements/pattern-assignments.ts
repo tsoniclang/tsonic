@@ -15,7 +15,13 @@ import { type Facing, writtenPlaces } from "../patterns/steps.js";
 import type { Sequence } from "../rows/statements.js";
 
 // `[a, b] = value`. All parts are taken first, and then each place is evaluated and written, from left to right.
-export function distribute(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment, reports: mut<Reports>): Sequence | null {
+export function distribute(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    data: Assignment,
+    reports: mut<Reports>,
+): Sequence | null {
     const site = context.bindings.syntax().span(node);
     const pattern = data.target.of(node);
     let naming = new Naming(rows, writtenPlaces);

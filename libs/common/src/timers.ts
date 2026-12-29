@@ -51,26 +51,37 @@ function remaining(delay: uint32, origin: int64, current: int64): uint32 {
     return passed >= int64(delay) ? uint32(0) : delay - uint32(passed);
 }
 
-async function waitForTurn(alarm: owned<Rc<Alarm>>, generation: uint64, delay: uint32, referenced: boolean): Task<void> {
+async function waitForTurn(
+    alarm: owned<Rc<Alarm>>,
+    generation: uint64,
+    delay: uint32,
+    referenced: boolean,
+): Task<void> {
     try {
         await start(delay, referenced);
         let retired: Stop | null = null;
         {
             let guard = alarm.value.plan.lock();
-            if (guard.value.generation !== generation || alarm.value.life.closed()) {return;}
+            if (guard.value.generation !== generation || alarm.value.life.closed()) {
+                return;
+            }
             retired = replace(guard.value.stop, null);
             guard.value.firing = true;
             guard.value.origin = null;
         }
         alarm.value.life.invoke(alarm.value.repeat, alarm.value.callback);
-        if (alarm.value.life.closed()) {return;}
+        if (alarm.value.life.closed()) {
+            return;
+        }
         {
             let guard = alarm.value.plan.lock();
             guard.value.firing = false;
         }
         schedule(alarm, false, null);
     } catch (error) {
-        if (current(alarm, generation)) {alarm.value.life.retire();}
+        if (current(alarm, generation)) {
+            alarm.value.life.retire();
+        }
         throw move(error);
     }
 }
@@ -81,7 +92,9 @@ function current(alarm: Rc<Alarm>, generation: uint64): boolean {
 }
 
 function schedule(alarm: Rc<Alarm>, refresh: boolean, reference: boolean | null): void {
-    if (alarm.value.life.closed()) {return;}
+    if (alarm.value.life.closed()) {
+        return;
+    }
     const time = now(false);
     let stop: Stop | null = null;
     let generation: uint64 = 0;
@@ -90,12 +103,18 @@ function schedule(alarm: Rc<Alarm>, refresh: boolean, reference: boolean | null)
     {
         let guard = alarm.value.plan.lock();
         if (reference !== null) {
-            if (guard.value.referenced === reference) {return;}
+            if (guard.value.referenced === reference) {
+                return;
+            }
             guard.value.referenced = reference;
         }
-        if (refresh) {guard.value.origin = time;}
+        if (refresh) {
+            guard.value.origin = time;
+        }
         // Changes inside a callback apply to the next tick when it returns.
-        if (guard.value.firing) {return;}
+        if (guard.value.firing) {
+            return;
+        }
         const origin = guard.value.origin ?? time;
         guard.value.origin = origin;
         delay = remaining(delay, origin, time);
@@ -105,7 +124,9 @@ function schedule(alarm: Rc<Alarm>, refresh: boolean, reference: boolean | null)
         stop = replace(guard.value.stop, null);
     }
     try {
-        if (stop !== null) {stop();}
+        if (stop !== null) {
+            stop();
+        }
         const cancel = background(waitForTurn(alarm.clone(), generation, delay, referenced));
         let guard = alarm.value.plan.lock();
         guard.value.stop = move(cancel);
@@ -137,33 +158,53 @@ export class TimerHandle implements Clone {
     }
 
     close(): void {
-        if (!this.life.cancel()) {return;}
+        if (!this.life.cancel()) {
+            return;
+        }
         const alarm = this.alarm.upgrade();
-        if (alarm === null) {return;}
+        if (alarm === null) {
+            return;
+        }
         let stop: Stop | null = null;
         {
             let guard = alarm.value.plan.lock();
             stop = replace(guard.value.stop, null);
         }
-        if (stop !== null) {stop();}
+        if (stop !== null) {
+            stop();
+        }
     }
 
     private change(reference: boolean | null): void {
         const alarm = this.alarm.upgrade();
-        if (alarm !== null) {schedule(alarm, reference === null, reference);}
+        if (alarm !== null) {
+            schedule(alarm, reference === null, reference);
+        }
     }
 
-    refresh(): void { this.change(null); }
-    ref(): void { this.change(true); }
-    unref(): void { this.change(false); }
+    refresh(): void {
+        this.change(null);
+    }
+    ref(): void {
+        this.change(true);
+    }
+    unref(): void {
+        this.change(false);
+    }
 
     hasRef(): boolean {
         const alarm = this.alarm.upgrade();
-        if (alarm === null || this.life.closed()) {return false;}
+        if (alarm === null || this.life.closed()) {
+            return false;
+        }
         let guard = alarm.value.plan.lock();
         return guard.value.referenced;
     }
 
-    isClosed(): boolean { return this.life.closed(); }
-    cancelled(): boolean { return this.life.wasCancelled(); }
+    isClosed(): boolean {
+        return this.life.closed();
+    }
+    cancelled(): boolean {
+        return this.life.wasCancelled();
+    }
 }

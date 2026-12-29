@@ -119,17 +119,31 @@ export class Subjects {
         this.scopeSizes = zeros(body.rows.scopes.count());
     }
 
-    at(id: SubjectId): borrow<Subject, this> { return this.rows.at(id); }
-    count(): uint32 { return this.rows.count(); }
+    at(id: SubjectId): borrow<Subject, this> {
+        return this.rows.at(id);
+    }
+    count(): uint32 {
+        return this.rows.count();
+    }
 
-    parts(id: SubjectId): uint32 { return this.sizes.at(id.position); }
+    parts(id: SubjectId): uint32 {
+        return this.sizes.at(id.position);
+    }
 
-    scopeParts(scope: ScopeId): uint32 { return this.scopeSizes.at(scope.position); }
+    scopeParts(scope: ScopeId): uint32 {
+        return this.scopeSizes.at(scope.position);
+    }
 
-    slot(id: SlotId): SubjectId { return new Id<Subject>(id.position); }
+    slot(id: SlotId): SubjectId {
+        return new Id<Subject>(id.position);
+    }
 
-    firstBelow(id: SubjectId): SubjectId | null { return listed(this.below.at(id.position)); }
-    next(id: SubjectId): SubjectId | null { return listed(this.rest.at(id.position)); }
+    firstBelow(id: SubjectId): SubjectId | null {
+        return listed(this.below.at(id.position));
+    }
+    next(id: SubjectId): SubjectId | null {
+        return listed(this.rest.at(id.position));
+    }
 
     private add(this: mut<Subjects>, row: Subject, over: SubjectId): SubjectId {
         const id = this.rows.add(row);
@@ -161,7 +175,9 @@ export class Subjects {
 
     field(this: mut<Subjects>, object: SubjectId, position: uint32): SubjectId {
         const known = this.fields.lookup(object.position, position);
-        if (known !== null) {return new Id<Subject>(known);}
+        if (known !== null) {
+            return new Id<Subject>(known);
+        }
         const field = this.evidence.field(this.type(object), position);
         const duty = field.content.same(ownedPassing) ? dutyOf(this.evidence, this.judges, field.type) : dutyNothing;
         const id = this.add(new FieldSubject(object, position, field.type, duty, field.origin), object);
@@ -172,7 +188,9 @@ export class Subjects {
     // Both are fields of the same object.
     arrival(this: mut<Subjects>, first: SubjectId, second: SubjectId): SubjectId {
         const known = this.arrivals.lookup(first.position, second.position);
-        if (known !== null) {return new Id<Subject>(known);}
+        if (known !== null) {
+            return new Id<Subject>(known);
+        }
         const object = this.object(first);
         const id = this.add(new ArrivalSubject(first, second), object);
         this.arrivals.insert(first.position, second.position, id.position);
@@ -187,13 +205,17 @@ export class Subjects {
 
     type(id: SubjectId): TypeId {
         const row = this.at(id);
-        if (is<SlotSubject>(row)) {return row.type;}
+        if (is<SlotSubject>(row)) {
+            return row.type;
+        }
         return is<FieldSubject>(row) ? row.type : this.type(row.first);
     }
 
     duty(id: SubjectId): Duty {
         const row = this.at(id);
-        if (is<SlotSubject>(row)) {return row.duty;}
+        if (is<SlotSubject>(row)) {
+            return row.duty;
+        }
         return is<FieldSubject>(row) ? row.duty : dutyNothing;
     }
 
@@ -214,7 +236,9 @@ export class Subjects {
         return this.evidence.armCount(this.type(id)) !== 0 && this.finishes(id);
     }
 
-    fieldCount(id: SubjectId): uint32 { return this.evidence.fieldCount(this.type(id)); }
+    fieldCount(id: SubjectId): uint32 {
+        return this.evidence.fieldCount(this.type(id));
+    }
 
     // The object around a field, or the subject itself.
     object(id: SubjectId): SubjectId {
@@ -226,7 +250,9 @@ export class Subjects {
         let at = id;
         while (true) {
             const row = this.at(at);
-            if (is<SlotSubject>(row)) {return row.slot;}
+            if (is<SlotSubject>(row)) {
+                return row.slot;
+            }
             at = is<FieldSubject>(row) ? row.object : row.first;
         }
     }
@@ -237,8 +263,11 @@ export class Subjects {
         let arm = false;
         for (let position: uint32 = 0; position < steps.count; position += 1) {
             const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(steps, position));
-            if (is<ArmStep>(step)) {arm = true;}
-            else if (arm || !is<FieldStep>(step)) {return false;}
+            if (is<ArmStep>(step)) {
+                arm = true;
+            } else if (arm || !is<FieldStep>(step)) {
+                return false;
+            }
         }
         return arm;
     }
@@ -247,15 +276,21 @@ export class Subjects {
     target(this: mut<Subjects>, id: PlaceId): Target | null {
         const place: Place = this.body.rows.places.at(id);
         const root = place.root;
-        if (!is<Id<Slot>>(root)) {return null;}
+        if (!is<Id<Slot>>(root)) {
+            return null;
+        }
         let subject = this.slot(root);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(place.steps, position));
-            if (!is<FieldStep>(step)) {return new Target(subject, false);}
+            if (!is<FieldStep>(step)) {
+                return new Target(subject, false);
+            }
             subject = this.field(subject, step.position);
         }
         return new Target(subject, true);
     }
 }
 
-function listed(entry: uint32): SubjectId | null { return entry === 0 ? null : new Id<Subject>(entry - 1); }
+function listed(entry: uint32): SubjectId | null {
+    return entry === 0 ? null : new Id<Subject>(entry - 1);
+}

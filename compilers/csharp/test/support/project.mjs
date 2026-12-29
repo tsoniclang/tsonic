@@ -8,7 +8,9 @@ import { join, resolve } from "node:path";
 
 export function application(cwd) {
     installExecutor(cwd);
-    writeFileSync(join(cwd, "Example.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
+    writeFileSync(
+        join(cwd, "Example.csproj"),
+        `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -19,38 +21,45 @@ export function application(cwd) {
     <Compile Remove="node_modules/**/*.cs" />
   </ItemGroup>
 </Project>
-`);
+`,
+    );
 }
 
 // Source methods and common helpers are partial declarations of M0.
 export function moduleSource(cwd) {
-    const out = join(cwd,"out/csharp");
-    const {files} = JSON.parse(readFileSync(join(out,"manifest.json"),"utf8"));
-    if (!files.includes("generated/M0.cs")) {throw new Error("Missing common module");}
+    const out = join(cwd, "out/csharp");
+    const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
+    if (!files.includes("generated/M0.cs")) {
+        throw new Error("Missing common module");
+    }
     for (const file of files) {
         if (file.startsWith("generated/") && file.endsWith(".cs")) {
-            inspectOutput(file,readFileSync(join(out,file),"utf8"));
+            inspectOutput(file, readFileSync(join(out, file), "utf8"));
         }
     }
-    return files.filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path))
-        .map(path => readFileSync(join(out,path),"utf8")).join("\n");
+    return files
+        .filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path))
+        .map(path => readFileSync(join(out, path), "utf8"))
+        .join("\n");
 }
 
 function stage(folder, name, common) {
-    const provider = join(folder,"node_modules/@tsonic",name);
-    mkdirSync(provider,{recursive:true});
-    cpSync(join(common,"src"),join(provider,"src"),{recursive:true});
-    if (existsSync(join(common,"runtimes")))
-        {cpSync(join(common,"runtimes"), join(provider,"runtimes"), {recursive:true});}
-    for (const file of ["package.json","tsonic.json",name + ".csproj"])
-        {copyFileSync(join(common,file),join(provider,file));}
+    const provider = join(folder, "node_modules/@tsonic", name);
+    mkdirSync(provider, { recursive: true });
+    cpSync(join(common, "src"), join(provider, "src"), { recursive: true });
+    if (existsSync(join(common, "runtimes"))) {
+        cpSync(join(common, "runtimes"), join(provider, "runtimes"), { recursive: true });
+    }
+    for (const file of ["package.json", "tsonic.json", name + ".csproj"]) {
+        copyFileSync(join(common, file), join(provider, file));
+    }
     return "@tsonic/" + name;
 }
 
 export function providerProject(source, providers) {
-    const folder = mkdtempSync(join(tmpdir(),"tsonic providers "));
-    mkdirSync(join(folder,"src"));
-    writeFileSync(join(folder,"src/main.ts"),source);
+    const folder = mkdtempSync(join(tmpdir(), "tsonic providers "));
+    mkdirSync(join(folder, "src"));
+    writeFileSync(join(folder, "src/main.ts"), source);
     installProviders(folder, providers);
     return folder;
 }
@@ -59,12 +68,13 @@ export function installProviders(folder, providers) {
     application(folder);
     const keys = providers.map(([name, common]) => stage(folder, name, common));
     const dependencies = Object.fromEntries(keys.map(key => [key, "*"]));
-    writeFileSync(join(folder,"package.json"),JSON.stringify({private:true,dependencies}));
-    writeFileSync(join(folder,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    const project = join(folder,"Example.csproj");
-    const reference = keys.map(key =>
-        `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`).join("\n");
-    writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",reference + "</ItemGroup>"));
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies }));
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    const project = join(folder, "Example.csproj");
+    const reference = keys
+        .map(key => `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`)
+        .join("\n");
+    writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>", reference + "</ItemGroup>"));
 }
 
 export function project(settings) {
@@ -79,7 +89,9 @@ export function build(cwd, source, expected = 0) {
     writeFileSync(join(cwd, "src/main.ts"), source);
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [command, "build"], { cwd, timeout: 60000, encoding: "utf8" });
-    if (result.error) {throw result.error;}
+    if (result.error) {
+        throw result.error;
+    }
     const report = result.stdout + result.stderr;
     assert.equal(result.status, expected, report);
     return report;

@@ -30,8 +30,11 @@ class Parent {
 
     @drop
     disconnect(this: mut<Parent>): void {
-        try { this.link.close(); }
-        catch (error) { reportError(move(error)); }
+        try {
+            this.link.close();
+        } catch (error) {
+            reportError(move(error));
+        }
     }
 }
 
@@ -48,17 +51,23 @@ class State {
 
     @drop
     disconnect(this: mut<State>): void {
-        for (const entry of this.listeners.entries) {entry.value.handler.closed.value.store(true);}
+        for (const entry of this.listeners.entries) {
+            entry.value.handler.closed.value.store(true);
+        }
     }
 }
 
 function detach(weak: Weak<Mutex<State>>, id: uint64): void {
     const state = weak.upgrade();
-    if (state === null) {return;}
+    if (state === null) {
+        return;
+    }
     let removed: Rc<Entry<Listener>> | null = null;
     {
         let guard = state.value.lock();
-        if (guard.value.reason !== null) {return;}
+        if (guard.value.reason !== null) {
+            return;
+        }
         removed = guard.value.listeners.remove(id);
     }
 }
@@ -69,7 +78,9 @@ function abort(state: Rc<Mutex<State>>, reason: string): void {
         let parents: Parent[];
         {
             let guard = state.value.lock();
-            if (guard.value.reason !== null) {return;}
+            if (guard.value.reason !== null) {
+                return;
+            }
             guard.value.reason = reason;
             listeners = guard.value.listeners.drain();
             parents = replace(guard.value.parents, []);
@@ -78,10 +89,15 @@ function abort(state: Rc<Mutex<State>>, reason: string): void {
     }
     for (const entry of listeners) {
         const listener: borrow<Listener> = entry.value.handler;
-        if (listener.closed.value.load()) {continue;}
+        if (listener.closed.value.load()) {
+            continue;
+        }
         listener.closed.value.store(true);
-        try { listener.run(reason); }
-        catch (error) { reportError(move(error)); }
+        try {
+            listener.run(reason);
+        } catch (error) {
+            reportError(move(error));
+        }
     }
 }
 
@@ -106,21 +122,32 @@ export class NativeAbortSignal implements Clone {
         let id: uint64;
         {
             let guard = this.state.value.lock();
-            if (guard.value.reason !== null) {return new EventSubscription(closedSubscriptionHandle());}
+            if (guard.value.reason !== null) {
+                return new EventSubscription(closedSubscriptionHandle());
+            }
             id = guard.value.listeners.append(new Listener(closed.clone(), move(run)));
         }
         const weak = this.state.downgrade();
         const key = id;
-        const handle = new SubscriptionHandle(move((): void => { detach(weak, key); }), closed);
+        const handle = new SubscriptionHandle(
+            move((): void => {
+                detach(weak, key);
+            }),
+            closed,
+        );
         return new EventSubscription(handle);
     }
 
     follow(source: NativeAbortSignal): void {
         const weak = this.state.downgrade();
-        const link = source.listen(move((reason: string): void => {
-            const target = weak.upgrade();
-            if (target !== null) {abort(target, reason);}
-        }));
+        const link = source.listen(
+            move((reason: string): void => {
+                const target = weak.upgrade();
+                if (target !== null) {
+                    abort(target, reason);
+                }
+            }),
+        );
         let guard = this.state.value.lock();
         guard.value.parents.push(new Parent(source, move(link)));
     }

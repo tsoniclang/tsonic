@@ -27,7 +27,9 @@ import { conventionRead } from "../../src/tree/type.js";
 
 export function selectionOf(program: Program, options: MojoOptions): Selection {
     const selection = selectForOutput(program, options.entries, null, null, null);
-    if (is<Refusal>(selection)) {throw new Error(selection.message);}
+    if (is<Refusal>(selection)) {
+        throw new Error(selection.message);
+    }
     return move(selection);
 }
 
@@ -38,7 +40,9 @@ export function firstInput(program: Program, selection: Selection): TypeId {
 
 export function otherBody(program: Program): InstanceId {
     const main = program.main;
-    if (main === null || program.instances() !== 2) {throw new Error("Expected an application with one other body");}
+    if (main === null || program.instances() !== 2) {
+        throw new Error("Expected an application with one other body");
+    }
     return new Id<InstanceKey>(main.position === 0 ? 1 : 0);
 }
 
@@ -58,24 +62,34 @@ export function addCarriers(types: mut<Types>): void {
 
 export function selectedInput(program: Program, options: MojoOptions, selection: Selection): boolean {
     const executor = selection.driver.executor;
-    if (executor === null) {return false;}
+    if (executor === null) {
+        return false;
+    }
     const order = new OutputOrder(program, selection);
     const functions = selectLinks(program, order, options.links);
-    if (is<Refusal>(functions)) {throw new Error(functions.message);}
+    if (is<Refusal>(functions)) {
+        throw new Error(functions.message);
+    }
     const layout = new Layout(program, selection, functions.calls());
     const previous: ExecutorPlan | null = null;
     const names = new OutputNames(program, order, layout, move(functions), selection.entries, null, previous, null);
     let link = new Link(program, layout, names, "fixture", false);
     const input = loopInput(link);
     const actual = valueType(link, executor);
-    if (!input.convention.same(conventionRead) || !input.type.same(actual)) {return false;}
+    if (!input.convention.same(conventionRead) || !input.type.same(actual)) {
+        return false;
+    }
     let carriers: uint32 = 0;
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (program.types.at(type).open || program.types.carrier(type) === null) {continue;}
+        if (program.types.at(type).open || program.types.carrier(type) === null) {
+            continue;
+        }
         const form = valueType(link, type);
         const cached = valueType(link, type);
-        if (!form.same(cached)) {return false;}
+        if (!form.same(cached)) {
+            return false;
+        }
         carriers += 1;
     }
     return carriers === 3;
@@ -83,9 +97,15 @@ export function selectedInput(program: Program, options: MojoOptions, selection:
 
 export function operationName(target: MachineTarget): string {
     const op = target.operation;
-    if (is<Storage>(op) && !is<Allocate>(op.action)) {return storageName(op).name;}
-    if (is<Interior>(op) && !is<Enclose>(op.action) && !is<Open>(op.action)) {return interiorName(op).name;}
-    if (is<Atomic>(op) && !is<Init>(op.action)) {return wordName(op).name;}
+    if (is<Storage>(op) && !is<Allocate>(op.action)) {
+        return storageName(op).name;
+    }
+    if (is<Interior>(op) && !is<Enclose>(op.action) && !is<Open>(op.action)) {
+        return interiorName(op).name;
+    }
+    if (is<Atomic>(op) && !is<Init>(op.action)) {
+        return wordName(op).name;
+    }
     return "";
 }
 
@@ -93,11 +113,15 @@ export function operationName(target: MachineTarget): string {
 // declaration. Use the checked input of the instantiated function.
 export function wordElement(program: Program, generic: boolean): TypeId {
     const entry = program.entry(0).instance;
-    if (generic && program.instances() !== 2) {throw new Error("Missing closed generic body");}
+    if (generic && program.instances() !== 2) {
+        throw new Error("Missing closed generic body");
+    }
     const body = generic ? new Id<InstanceKey>(entry.position === 0 ? 1 : 0) : entry;
     const signature = program.instance(body).signature;
     const element = program.input(program.at(signature.inputs, 0)).type;
-    if (program.types.at(element).open) {throw new Error("Expected a closed input");}
+    if (program.types.at(element).open) {
+        throw new Error("Expected a closed input");
+    }
     return element;
 }
 

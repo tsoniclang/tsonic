@@ -26,9 +26,13 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     let recursive = false;
     for (let i: uint32 = 0; i < arms.count; i += 1) {
         const arm = tree.variants.at(tree.variants.item(arms, i));
-        if (arm.recursive) {recursive = true;}
+        if (arm.recursive) {
+            recursive = true;
+        }
         out.line();
-        if (!is<LoanEnum>(row)) {out.text("#[allow(dead_code)] ");}
+        if (!is<LoanEnum>(row)) {
+            out.text("#[allow(dead_code)] ");
+        }
         typeSpelling(out, arm.name);
         out.text(arm.name);
         out.text("(");
@@ -38,9 +42,15 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     out.depth -= 1;
     out.line();
     out.text("}");
-    if (is<LoanEnum>(row)) {return;}
-    if (recursive) {return enumStep(out, tree, row);}
-    if (row.releases) {release(out, tree, row);}
+    if (is<LoanEnum>(row)) {
+        return;
+    }
+    if (recursive) {
+        return enumStep(out, tree, row);
+    }
+    if (row.releases) {
+        release(out, tree, row);
+    }
 }
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
@@ -52,8 +62,9 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
         out.line();
         out.text("Self::");
         out.text(arm.name);
-        if (!arm.release) {out.text(row.fails ? "(_) => Ok(())," : "(_) => {},");}
-        else {
+        if (!arm.release) {
+            out.text(row.fails ? "(_) => Ok(())," : "(_) => {},");
+        } else {
             const lift = row.fails && !arm.fails;
             out.text(lift ? "(item) => { " : "(item) => ");
             out.text(endCall(arm.fails, arm.executor));

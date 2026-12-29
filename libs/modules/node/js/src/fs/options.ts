@@ -2,7 +2,9 @@ import { isEmpty } from "common:text";
 export class MakeDirectoryOptions {
     recursive: boolean | null;
 
-    constructor() { this.recursive = null; }
+    constructor() {
+        this.recursive = null;
+    }
 }
 
 export class RmOptions {
@@ -18,13 +20,17 @@ export class RmOptions {
 export class ReadDirectoryOptions {
     recursive: boolean | null;
 
-    constructor() { this.recursive = null; }
+    constructor() {
+        this.recursive = null;
+    }
 }
 
 export class ReadDirectoryEntriesOptions {
     recursive: boolean | null;
 
-    constructor() { this.recursive = null; }
+    constructor() {
+        this.recursive = null;
+    }
 }
 
 export class CopyOptions {
@@ -46,12 +52,12 @@ export class CopyOptions {
 }
 
 export type CopySettings = {
-    recursive: boolean,
-    dereference: boolean,
-    force: boolean,
-    errorOnExist: boolean,
-    preserveTimestamps: boolean,
-    verbatimSymlinks: boolean
+    recursive: boolean;
+    dereference: boolean;
+    force: boolean;
+    errorOnExist: boolean;
+    preserveTimestamps: boolean;
+    verbatimSymlinks: boolean;
 };
 
 export function copySettings(options: CopyOptions): CopySettings {
@@ -66,7 +72,7 @@ export function copySettings(options: CopyOptions): CopySettings {
         force: options.force ?? true,
         errorOnExist: options.errorOnExist ?? false,
         preserveTimestamps: options.preserveTimestamps ?? false,
-        verbatimSymlinks: verbatimSymlinks
+        verbatimSymlinks: verbatimSymlinks,
     };
 }
 
@@ -139,11 +145,15 @@ export class GlobOptions {
 export class StatOptions {
     throwIfNoEntry: boolean | null;
 
-    constructor() { this.throwIfNoEntry = null; }
+    constructor() {
+        this.throwIfNoEntry = null;
+    }
 }
 
 export function validateTextEncoding(name: string): void {
-    if (name.isEmpty()) {throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");}
+    if (name.isEmpty()) {
+        throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");
+    }
 }
 
 export function validateTime(value: float64): void {

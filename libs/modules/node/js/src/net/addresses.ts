@@ -20,10 +20,12 @@ export class AddressInfo {
     }
 }
 
-export type AddressFields = { address: string, family: string, port: uint32 };
+export type AddressFields = { address: string; family: string; port: uint32 };
 
 export function addressInfo(fields: AddressFields | null): AddressInfo | null {
-    if (fields === null) {return null;}
+    if (fields === null) {
+        return null;
+    }
     return new AddressInfo(fields.address, fields.family, fields.port);
 }
 
@@ -47,13 +49,19 @@ export class SocketAddress {
         }
         checkPort(port);
         if (kind === "ipv4") {
-            if (parseIPv4(address) === null) {throw new Error("ERR_INVALID_ADDRESS: Invalid socket address");}
+            if (parseIPv4(address) === null) {
+                throw new Error("ERR_INVALID_ADDRESS: Invalid socket address");
+            }
             this.address = address;
             this.flowlabel = 0;
         } else {
             const parsed = parseIPv6(address);
-            if (parsed === null) {throw new Error("ERR_INVALID_ADDRESS: Invalid socket address");}
-            if (flowlabel > 1048575) {throw new Error("ERR_OUT_OF_RANGE: The flowlabel must be at most 1048575");}
+            if (parsed === null) {
+                throw new Error("ERR_INVALID_ADDRESS: Invalid socket address");
+            }
+            if (flowlabel > 1048575) {
+                throw new Error("ERR_OUT_OF_RANGE: The flowlabel must be at most 1048575");
+            }
             this.address = formatIPv6(parsed);
             this.flowlabel = flowlabel;
         }

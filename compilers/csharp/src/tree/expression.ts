@@ -36,8 +36,20 @@ export class Reference {
     address: boolean;
     take: boolean;
     retain: boolean;
-    constructor(slot: uint32) { this.descriptor = false; this.scalarArm = false; this.arm = null; this.lend = false; this.materialize = null; this.constant = false; this.slot = slot; this.fields = []; this.borrowed = false;
-        this.address = false; this.take = false; this.retain = false; }
+    constructor(slot: uint32) {
+        this.descriptor = false;
+        this.scalarArm = false;
+        this.arm = null;
+        this.lend = false;
+        this.materialize = null;
+        this.constant = false;
+        this.slot = slot;
+        this.fields = [];
+        this.borrowed = false;
+        this.address = false;
+        this.take = false;
+        this.retain = false;
+    }
 }
 
 export class Literal implements ImplicitlyCopyable {
@@ -85,7 +97,9 @@ export class Binary {
 
 export class Negated {
     value: Operand;
-    constructor(value: owned<Operand>) { this.value = move(value); }
+    constructor(value: owned<Operand>) {
+        this.value = move(value);
+    }
 }
 
 export class View implements ImplicitlyCopyable {
@@ -148,7 +162,23 @@ export class MachineUnit {
     }
 }
 
-export type Expression = MachineUnit | View | Environment | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression =
+    | MachineUnit
+    | View
+    | Environment
+    | TextCall
+    | OptionalElement
+    | CollectionCall
+    | Widening
+    | ArmTest
+    | Allocate
+    | NumericCall
+    | Cast
+    | DefaultValue
+    | Operand
+    | Binary
+    | Negated
+    | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;

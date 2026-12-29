@@ -85,14 +85,22 @@ class Probe
 }`;
 
 test("error retains its message and source origin", () => {
-    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs",
-        "collections/Items.cs", "numbers/SmallFloat.cs"], probe);
+    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "collections/Items.cs", "numbers/SmallFloat.cs"], probe);
 });
 
 test("128-bit integer boundaries survive conversion and interpolation", () => {
-    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "collections/Items.cs",
-        "numbers/SmallFloat.cs", "numbers/Number.cs", "text/Format.cs", "numbers/NumberText.cs"],
-    `using System;
+    run(
+        [
+            "Fault.cs",
+            "text/Message.cs",
+            "storage/Managed.cs",
+            "collections/Items.cs",
+            "numbers/SmallFloat.cs",
+            "numbers/Number.cs",
+            "text/Format.cs",
+            "numbers/NumberText.cs",
+        ],
+        `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
 static class Probe {
@@ -118,5 +126,6 @@ static class Probe {
         try { Number.Left(low, 128, false, 7); return 11; } catch (Fault) {}
         return 0;
     }
-}`);
+}`,
+    );
 });

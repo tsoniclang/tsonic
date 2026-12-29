@@ -18,5 +18,7 @@ export function smallLiteral(type: Type, value: uint32): Literal {
 
 export class Character implements ImplicitlyCopyable {
     readonly scalar: uint32;
-    constructor(scalar: uint32) { this.scalar = scalar; }
+    constructor(scalar: uint32) {
+        this.scalar = scalar;
+    }
 }

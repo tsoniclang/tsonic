@@ -3,10 +3,34 @@ import { IdList } from "@base/identity/list";
 import { Arithmetic, Convert, Unary } from "@core/operations/compute";
 import type { Place } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
-    domainFloat32, domainFloat64, type NumericDomain } from "@names/declarations/standard";
-import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate,
-    opRemainder, opShiftLeft, opShiftRight, opSubtract } from "@syntax/tokens/operators";
+import {
+    domainInt8,
+    domainInt16,
+    domainInt32,
+    domainInt64,
+    domainUInt8,
+    domainUInt16,
+    domainUInt32,
+    domainUInt64,
+    domainFloat32,
+    domainFloat64,
+    type NumericDomain,
+} from "@names/declarations/standard";
+import {
+    type NumericOperator,
+    opAdd,
+    opBitAnd,
+    opBitOr,
+    opBitXor,
+    opComplement,
+    opDivide,
+    opMultiply,
+    opNegate,
+    opRemainder,
+    opShiftLeft,
+    opShiftRight,
+    opSubtract,
+} from "@syntax/tokens/operators";
 import { modeChecked, modeWrapping, NumericConversion, NumericOperation } from "@types/domains/operators";
 import { Error, is, move, type mut, type origins } from "@platform/core";
 import { reference } from "../../src/emit/frame/expression.js";
@@ -37,32 +61,76 @@ export function createModule(request: JavaScriptRequest, linked: Links): origins
 }
 
 function domain(name: string): NumericDomain {
-    if (name === "int8") {return domainInt8;}
-    if (name === "int16") {return domainInt16;}
-    if (name === "int32") {return domainInt32;}
-    if (name === "int64") {return domainInt64;}
-    if (name === "uint8") {return domainUInt8;}
-    if (name === "uint16") {return domainUInt16;}
-    if (name === "uint32") {return domainUInt32;}
-    if (name === "uint64") {return domainUInt64;}
-    if (name === "float32") {return domainFloat32;}
-    if (name === "float64") {return domainFloat64;}
+    if (name === "int8") {
+        return domainInt8;
+    }
+    if (name === "int16") {
+        return domainInt16;
+    }
+    if (name === "int32") {
+        return domainInt32;
+    }
+    if (name === "int64") {
+        return domainInt64;
+    }
+    if (name === "uint8") {
+        return domainUInt8;
+    }
+    if (name === "uint16") {
+        return domainUInt16;
+    }
+    if (name === "uint32") {
+        return domainUInt32;
+    }
+    if (name === "uint64") {
+        return domainUInt64;
+    }
+    if (name === "float32") {
+        return domainFloat32;
+    }
+    if (name === "float64") {
+        return domainFloat64;
+    }
     throw new Error("Unknown domain");
 }
 
 function operator(name: string): NumericOperator {
-    if (name === "Add") {return opAdd;}
-    if (name === "Subtract") {return opSubtract;}
-    if (name === "Multiply") {return opMultiply;}
-    if (name === "Divide") {return opDivide;}
-    if (name === "Remainder") {return opRemainder;}
-    if (name === "BitAnd") {return opBitAnd;}
-    if (name === "BitOr") {return opBitOr;}
-    if (name === "BitXor") {return opBitXor;}
-    if (name === "ShiftLeft") {return opShiftLeft;}
-    if (name === "ShiftRight") {return opShiftRight;}
-    if (name === "Negate") {return opNegate;}
-    if (name === "Complement") {return opComplement;}
+    if (name === "Add") {
+        return opAdd;
+    }
+    if (name === "Subtract") {
+        return opSubtract;
+    }
+    if (name === "Multiply") {
+        return opMultiply;
+    }
+    if (name === "Divide") {
+        return opDivide;
+    }
+    if (name === "Remainder") {
+        return opRemainder;
+    }
+    if (name === "BitAnd") {
+        return opBitAnd;
+    }
+    if (name === "BitOr") {
+        return opBitOr;
+    }
+    if (name === "BitXor") {
+        return opBitXor;
+    }
+    if (name === "ShiftLeft") {
+        return opShiftLeft;
+    }
+    if (name === "ShiftRight") {
+        return opShiftRight;
+    }
+    if (name === "Negate") {
+        return opNegate;
+    }
+    if (name === "Complement") {
+        return opComplement;
+    }
     throw new Error("Unknown operator");
 }
 
@@ -83,7 +151,13 @@ export function addConversion(link: mut<Link>, name: string, from: string, to: s
     publishNumber(link, name, new NumericConversion(domain(from), domain(to), policy), "Convert", mode);
 }
 
-function publishNumber(link: mut<Link>, name: string, rule: NumericOperation | NumericConversion, operation: string, mode: string): void {
+function publishNumber(
+    link: mut<Link>,
+    name: string,
+    rule: NumericOperation | NumericConversion,
+    operation: string,
+    mode: string,
+): void {
     const left = link.tree.bindings.add(new Binding("a"));
     const right = link.tree.bindings.add(new Binding("b"));
     let inputs = new IdList<Binding>();
@@ -106,7 +180,13 @@ function publishNumber(link: mut<Link>, name: string, rule: NumericOperation | N
         const one = operation === "Negate" || operation === "Complement";
         const value = one
             ? single(frame, new Unary(result, rule, input, mode !== "sure"), first, fault)
-            : arithmetic(frame, new Arithmetic(result, rule, input, new Id<Place>(1), mode !== "sure"), first, second, fault);
+            : arithmetic(
+                  frame,
+                  new Arithmetic(result, rule, input, new Id<Place>(1), mode !== "sure"),
+                  first,
+                  second,
+                  fault,
+              );
         frame.statement(new Return(value));
     }
     const body = frame.finish();

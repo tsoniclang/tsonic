@@ -1,7 +1,13 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant } from "../../core/storage/constant.js";
+import {
+    AggregateConstant,
+    ChangedElement,
+    type Constant,
+    type ConstantId,
+    FilledConstant,
+} from "../../core/storage/constant.js";
 import type { Cleanup, Field } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import type { ConstantRows } from "../../evaluate/state/source.js";
@@ -26,16 +32,34 @@ export class Writer implements ConstantRows {
         this.table = types;
     }
 
-    types(): borrow<Types> { return this.table; }
-    fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
-    shared(type: TypeId): boolean { return this.rows.shared(type); }
-    cleanup(type: TypeId): Cleanup | null { return this.rows.cleanup(type); }
-    field(run: Run<Field>, position: uint32): Field { return this.rows.fields.at(this.rows.pool.at(run, position)); }
+    types(): borrow<Types> {
+        return this.table;
+    }
+    fieldsOf(type: TypeId): Run<Field> | null {
+        return this.rows.fieldsOf(type);
+    }
+    shared(type: TypeId): boolean {
+        return this.rows.shared(type);
+    }
+    cleanup(type: TypeId): Cleanup | null {
+        return this.rows.cleanup(type);
+    }
+    field(run: Run<Field>, position: uint32): Field {
+        return this.rows.fields.at(this.rows.pool.at(run, position));
+    }
 
-    addConstant(this: mut<Writer>, row: Constant): ConstantId { return this.rows.constants.add(row); }
-    addChange(this: mut<Writer>, row: ChangedElement): Id<ChangedElement> { return this.rows.changes.add(row); }
-    components(this: mut<Writer>, ids: IdList<Constant>): Run<Constant> { return this.rows.pool.run(ids); }
-    changes(this: mut<Writer>, ids: IdList<ChangedElement>): Run<ChangedElement> { return this.rows.pool.run(ids); }
+    addConstant(this: mut<Writer>, row: Constant): ConstantId {
+        return this.rows.constants.add(row);
+    }
+    addChange(this: mut<Writer>, row: ChangedElement): Id<ChangedElement> {
+        return this.rows.changes.add(row);
+    }
+    components(this: mut<Writer>, ids: IdList<Constant>): Run<Constant> {
+        return this.rows.pool.run(ids);
+    }
+    changes(this: mut<Writer>, ids: IdList<ChangedElement>): Run<ChangedElement> {
+        return this.rows.pool.run(ids);
+    }
 }
 
 // Results form a contiguous suffix. Each child was written before its parent.
@@ -57,11 +81,15 @@ export class Values {
 
     value(position: uint32): ConstantId {
         const id = this.ready.lookup(position, 0);
-        if (id === null) {throw new Error("Missing private answer");}
+        if (id === null) {
+            throw new Error("Missing private answer");
+        }
         return new Id<Constant>(id);
     }
 
-    close(this: mut<Values>, end: uint32): void { this.end = end; }
+    close(this: mut<Values>, end: uint32): void {
+        this.end = end;
+    }
 
     hide(this: mut<Values>, first: uint32, end: uint32): void {
         this.hidden.insert(first, 0, end);
@@ -69,7 +97,9 @@ export class Values {
 
     relocate(id: ConstantId): ConstantId {
         const position = this.published.lookup(id.position, 0);
-        if (position === null) {throw new Error("Private value in a published one");}
+        if (position === null) {
+            throw new Error("Private value in a published one");
+        }
         return new Id<Constant>(position);
     }
 
@@ -92,8 +122,17 @@ export class Values {
         return row;
     }
 
-    publish(this: mut<Values>, bindings: Bindings, headers: Headers, requests: PrivateGroup, source: ProgramRows, target: mut<ProgramRows>): void {
-        if (target.constants.count() !== 0) {throw new Error("Expected module values before executable operands");}
+    publish(
+        this: mut<Values>,
+        bindings: Bindings,
+        headers: Headers,
+        requests: PrivateGroup,
+        source: ProgramRows,
+        target: mut<ProgramRows>,
+    ): void {
+        if (target.constants.count() !== 0) {
+            throw new Error("Expected module values before executable operands");
+        }
         const limit = this.end ?? source.constants.count();
         for (let i = this.first; i < limit; i += 1) {
             const end = this.hidden.lookup(i, 0);
@@ -108,12 +147,18 @@ export class Values {
         }
         for (let i: uint32 = 0; i < requests.count(); i += 1) {
             const id = requests.at(i);
-            if (bindings.isPattern(id) || bindings.syntax().outlined(bindings.definition(id))) {continue;}
+            if (bindings.isPattern(id) || bindings.syntax().outlined(bindings.definition(id))) {
+                continue;
+            }
             const header = headers.at(id);
             const position = this.ready.lookup(i, 0);
-            if (!is<ConstantHeader>(header) || position === null) {throw new Error("Missing constant result");}
+            if (!is<ConstantHeader>(header) || position === null) {
+                throw new Error("Missing constant result");
+            }
             const value = this.relocate(new Id<Constant>(position));
-            target.moduleConstants.append(new ModuleConstant(definition(bindings, id), bindings.parent(id), header.type, value));
+            target.moduleConstants.append(
+                new ModuleConstant(definition(bindings, id), bindings.parent(id), header.type, value),
+            );
         }
     }
 }

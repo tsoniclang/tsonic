@@ -17,20 +17,28 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
     const steps = new Steps(layout.shapes, layout.releasing);
     for (let index: uint32 = 0; index < tree.methods.count; index += 1) {
         const row: borrow<Routine> = tree.methods[index];
-        if (row.captures.count === 0) {continue;}
+        if (row.captures.count === 0) {
+            continue;
+        }
         const body: borrow<Body> = bodies.code(program, row.method).body;
         let end = new Routine(row.method, new Type(`E${row.method}`));
         let i = row.captures.count;
         while (i !== 0) {
             i -= 1;
             const field = body.slot(new Id<Slot>(row.captures[i]));
-            if (!field.content.owned() || !layout.releasing.has(field.type)) {continue;}
-            if (layout.releasing.throws(field.type)) {end.collecting = true;}
+            if (!field.content.owned() || !layout.releasing.has(field.type)) {
+                continue;
+            }
+            if (layout.releasing.throws(field.type)) {
+                end.collecting = true;
+            }
             let place = new Reference(0);
             place.fields.add(new Member("f", i));
             stepRelease(steps, field.type, place, end, layout.releasing.group(field.type));
         }
-        if (end.nodes.count === 0) {continue;}
+        if (end.nodes.count === 0) {
+            continue;
+        }
         end.consumesEnvironment = consuming.has(row.method);
         tree.methods[index].consumesEnvironment = end.consumesEnvironment;
         tree.environments.add(move(end));
@@ -47,11 +55,17 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
     }
     let actions = new Set<uint32>();
     for (const type of layout.structs) {
-        if (layout.releasing.group(type) !== null) {actions.add(type.position);}
+        if (layout.releasing.group(type) !== null) {
+            actions.add(type.position);
+        }
     }
     // Lists and arrays can themselves implement Indexed. They have no
     // generated record declaration to discover the box through.
-    for (const id of layout.boxes) {if (!layout.containers.has(id)) {actions.add(id);}}
+    for (const id of layout.boxes) {
+        if (!layout.containers.has(id)) {
+            actions.add(id);
+        }
+    }
     for (const id of actions) {
         const type = new Id<TypeRow>(id);
         let step = new Routine(type.position, armType(layout.shapes, type));
@@ -67,19 +81,48 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
 function policies(layout: Layout, tree: mut<Tree>): void {
     let seen = new Set<uint32>();
     let queue: uint32[] = [];
-    for (const id of layout.policies) {if (seen.add(id)) {queue.add(id);}}
-    for (const row of tree.methods) {for (const id of row.endPolicies) {if (seen.add(id)) {queue.add(id);}}}
-    for (const row of tree.environments) {for (const id of row.endPolicies) {if (seen.add(id)) {queue.add(id);}}}
-    for (const row of tree.steps) {for (const id of row.endPolicies) {if (seen.add(id)) {queue.add(id);}}}
+    for (const id of layout.policies) {
+        if (seen.add(id)) {
+            queue.add(id);
+        }
+    }
+    for (const row of tree.methods) {
+        for (const id of row.endPolicies) {
+            if (seen.add(id)) {
+                queue.add(id);
+            }
+        }
+    }
+    for (const row of tree.environments) {
+        for (const id of row.endPolicies) {
+            if (seen.add(id)) {
+                queue.add(id);
+            }
+        }
+    }
+    for (const row of tree.steps) {
+        for (const id of row.endPolicies) {
+            if (seen.add(id)) {
+                queue.add(id);
+            }
+        }
+    }
     const steps = new Steps(layout.shapes, layout.releasing);
     for (let i: uint32 = 0; i < queue.count; i += 1) {
         const id = queue[i];
         const type = new Id<TypeRow>(id);
         let policy = new Routine(id, armType(layout.shapes, type));
         policy.collecting = layout.releasing.throws(type);
-        if (layout.releasing.group(type) === null) {expand(steps, type, new Reference(0), policy);}
-        else {stepRelease(steps, type, new Reference(0), policy, null);}
-        for (const child of policy.endPolicies) {if (seen.add(child)) {queue.add(child);}}
+        if (layout.releasing.group(type) === null) {
+            expand(steps, type, new Reference(0), policy);
+        } else {
+            stepRelease(steps, type, new Reference(0), policy, null);
+        }
+        for (const child of policy.endPolicies) {
+            if (seen.add(child)) {
+                queue.add(child);
+            }
+        }
         tree.policies.add(move(policy));
     }
 }

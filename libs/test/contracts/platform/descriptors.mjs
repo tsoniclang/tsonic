@@ -8,7 +8,7 @@ export const descriptorEntries = [
     ["descriptor", "writeAt", ["int32", ...span, "int64", ...span]],
     ["descriptor", "readSome", ["int32", ...span, ...span]],
     ["descriptor", "writeSome", ["int32", ...span, ...span]],
-    ["descriptor", "waitReady", [...span, ...span, "int32", ...span]]
+    ["descriptor", "waitReady", [...span, ...span, "int32", ...span]],
 ];
 
 function count(status, result, n) {
@@ -36,7 +36,9 @@ function bytes(fd, calls, claim) {
 }
 
 function poll(fd, waitReady, claim) {
-    const descriptors = Buffer.alloc(16), flags = Buffer.alloc(10), ticket = Buffer.alloc(24);
+    const descriptors = Buffer.alloc(16),
+        flags = Buffer.alloc(10),
+        ticket = Buffer.alloc(24);
     descriptors.writeBigUInt64LE(2n);
     descriptors.writeInt32LE(fd, 8);
     descriptors.writeInt32LE(fd, 12);
@@ -59,8 +61,9 @@ function poll(fd, waitReady, claim) {
 }
 
 export function checkDescriptors(host, names, claim, path) {
-    const calls = Object.fromEntries(descriptorEntries.map(([module, name]) =>
-        [name, host.functions[names.entry([module, name])]]));
+    const calls = Object.fromEntries(
+        descriptorEntries.map(([module, name]) => [name, host.functions[names.entry([module, name])]]),
+    );
     const fd = openSync(path, "wx+", 0o600);
     try {
         bytes(fd, calls, claim);

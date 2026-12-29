@@ -15,21 +15,40 @@ export function casesOf(text) {
     const cases = [];
     let step = null;
     for (const line of text.split("\n")) {
-        const mark = marks.exec(line)?.[0].trim(), rest = line.slice((mark?.length ?? 0) + 1);
-        if (mark === "==") {cases.push({ title: rest, steps: [] });}
-        else if (mark === "$") {cases.at(-1).steps.push(step = { run: rest.split(" "), output: "", errors: "", open: false });}
-        else if (mark === "--") {cases.at(-1).steps.push(step = { write: rest, text: "" });}
-        else if (mark === "+") {cases.at(-1).steps.push(step = { read: rest, text: "" });}
-        else if (mark === "-") { cases.at(-1).steps.push({ absent: rest }); step = null; }
-        else if (mark === "~") { cases.at(-1).steps.push({ link: rest.split(" ") }); step = null; }
-        else if (mark === "!") {step.errors += rest + "\n";}
-        else if (mark === ">") {step.output += rest + "\n";}
-        else if (mark === "...") {step.open = true;}
-        else if (mark === "=") {step.code = Number(rest);}
-        else if (step?.text !== undefined) {step.text += line + "\n";}
+        const mark = marks.exec(line)?.[0].trim(),
+            rest = line.slice((mark?.length ?? 0) + 1);
+        if (mark === "==") {
+            cases.push({ title: rest, steps: [] });
+        } else if (mark === "$") {
+            cases.at(-1).steps.push((step = { run: rest.split(" "), output: "", errors: "", open: false }));
+        } else if (mark === "--") {
+            cases.at(-1).steps.push((step = { write: rest, text: "" }));
+        } else if (mark === "+") {
+            cases.at(-1).steps.push((step = { read: rest, text: "" }));
+        } else if (mark === "-") {
+            cases.at(-1).steps.push({ absent: rest });
+            step = null;
+        } else if (mark === "~") {
+            cases.at(-1).steps.push({ link: rest.split(" ") });
+            step = null;
+        } else if (mark === "!") {
+            step.errors += rest + "\n";
+        } else if (mark === ">") {
+            step.output += rest + "\n";
+        } else if (mark === "...") {
+            step.open = true;
+        } else if (mark === "=") {
+            step.code = Number(rest);
+        } else if (step?.text !== undefined) {
+            step.text += line + "\n";
+        }
     }
     // The empty line before the next title belongs to no file.
-    for (const { steps } of cases) {if (steps.at(-1).text !== undefined) {steps.at(-1).text = steps.at(-1).text.replace(/\n\n$/, "\n");}}
+    for (const { steps } of cases) {
+        if (steps.at(-1).text !== undefined) {
+            steps.at(-1).text = steps.at(-1).text.replace(/\n\n$/, "\n");
+        }
+    }
     return cases;
 }
 
@@ -37,12 +56,15 @@ export function casesOf(text) {
 export function launch(executable, prefix, folder, words, { before = [], env = process.env, timeout = 60000 } = {}) {
     return new Promise((done, fail) => {
         const child = spawn(executable, [...before, ...prefix, ...words], { cwd: folder, env, timeout });
-        const out = [], error = [];
+        const out = [],
+            error = [];
         child.stdout.on("data", part => out.push(part));
         child.stderr.on("data", part => error.push(part));
         child.on("error", fail);
         child.on("close", (code, signal) => {
-            if (signal) {return fail(new Error(words.join(" ") + " ended with " + signal));}
+            if (signal) {
+                return fail(new Error(words.join(" ") + " ended with " + signal));
+            }
             done({ code, output: Buffer.concat(out).toString(), errors: Buffer.concat(error).toString() });
         });
     });
@@ -57,14 +79,22 @@ export async function exercise(command, { steps }, folder) {
         } else if (step.link !== undefined) {
             await mkdir(dirname(join(folder, step.link[0])), { recursive: true });
             await symlink(step.link[1], join(folder, step.link[0]));
-        } else if (step.read !== undefined) {assert.deepEqual(await readFile(join(folder, step.read), "utf8"), step.text, step.read);}
-        else if (step.absent !== undefined) {assert.deepEqual(existsSync(join(folder, step.absent)), false, step.absent);}
-        else {
+        } else if (step.read !== undefined) {
+            assert.deepEqual(await readFile(join(folder, step.read), "utf8"), step.text, step.read);
+        } else if (step.absent !== undefined) {
+            assert.deepEqual(existsSync(join(folder, step.absent)), false, step.absent);
+        } else {
             const before = step.run[0] === "check" ? await treeOf(folder) : null;
             const { code, output, errors } = await command(folder, step.run);
-            if (before !== null) {assert.deepEqual(await treeOf(folder), before, "check changed the folder");}
+            if (before !== null) {
+                assert.deepEqual(await treeOf(folder), before, "check changed the folder");
+            }
             const actual = step.open ? errors.slice(0, step.errors.length) : errors;
-            assert.deepEqual({ code, output, errors: actual }, { code: step.code, output: step.output, errors: step.errors }, step.run.join(" "));
+            assert.deepEqual(
+                { code, output, errors: actual },
+                { code: step.code, output: step.output, errors: step.errors },
+                step.run.join(" "),
+            );
         }
     }
 }

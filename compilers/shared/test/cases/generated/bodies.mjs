@@ -12,7 +12,9 @@ function calls({ source, ways }) {
 // Reduction keeps a difference in the result, not a check that refuses the smaller program.
 async function differs(compiler, sample, options) {
     const checked = prepare(compiler, sample.source, false, true);
-    if (!checked.program) {return false;}
+    if (!checked.program) {
+        return false;
+    }
     const name = "smaller";
     const { answers } = await runSet(compiler, [{ name, checked, calls: calls(sample), inspect: () => {} }], options);
     return compareCalls(calls(sample), answers.get(name)).length !== 0;
@@ -31,14 +33,25 @@ export async function bodies(compiler, { count, seed }, options) {
                 continue;
             }
             const expected = calls(sample);
-            yield { name, checked, calls: expected, async inspect(result) {
-                const differences = compareCalls(expected, result);
-                if (!differences.length) {return;}
-                const small = await least(sample, async next => {
-                    try { return await differs(compiler, next, options); } catch { return false; }
-                });
-                wrong.push(`${name} ${differences.join(", ")}\n${small.source}`);
-            } };
+            yield {
+                name,
+                checked,
+                calls: expected,
+                async inspect(result) {
+                    const differences = compareCalls(expected, result);
+                    if (!differences.length) {
+                        return;
+                    }
+                    const small = await least(sample, async next => {
+                        try {
+                            return await differs(compiler, next, options);
+                        } catch {
+                            return false;
+                        }
+                    });
+                    wrong.push(`${name} ${differences.join(", ")}\n${small.source}`);
+                },
+            };
         }
     }
     const { counts } = await runSet(compiler, cases(), options);

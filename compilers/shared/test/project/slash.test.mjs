@@ -14,7 +14,15 @@ function add(project, owner, path, source) {
 }
 
 function setting(project, owner, specifier) {
-    api.useSlash(project, owner, specifier, "literal", "cfg/tsonic.json", api.settingsSpan(11, 22), api.settingsSpan(34, 43));
+    api.useSlash(
+        project,
+        owner,
+        specifier,
+        "literal",
+        "cfg/tsonic.json",
+        api.settingsSpan(11, 22),
+        api.settingsSpan(34, 43),
+    );
 }
 
 function project(source = 'export function run(): string { return "ok"; }') {
@@ -39,8 +47,10 @@ test("a package setting requests only its export and follows an alias through a 
     const p = project();
     setting(p, "app", "pkg:pattern");
     for (let i = 0; i < 2; i++) {
-        assert.deepEqual(api.wantedModules(p).rows.map(r => [r.instance, r.module, r.start, r.end, r.specifier, r.path, r.names]),
-            [["app", "cfg/tsonic.json", 11, 22, "pkg:pattern", null, ["literal"]]]);
+        assert.deepEqual(
+            api.wantedModules(p).rows.map(r => [r.instance, r.module, r.start, r.end, r.specifier, r.path, r.names]),
+            [["app", "cfg/tsonic.json", 11, 22, "pkg:pattern", null, ["literal"]]],
+        );
     }
     add(p, "patterns", "outer.ts", 'export * from "./inner";');
     add(p, "patterns", "inner.ts", 'export { parse as literal } from "./parse";');
@@ -55,9 +65,15 @@ test("a package setting requests only its export and follows an alias through a 
 test("relative factory paths resolve at the setting and do not introduce an ambient callable", () => {
     const p = project('export function run(): void { literal("a", ""); }');
     setting(p, "app", "./parse");
-    assert.deepEqual(api.wantedModules(p).rows.map(r => [r.path, r.names]), [["cfg/parse.ts", ["literal"]]]);
+    assert.deepEqual(
+        api.wantedModules(p).rows.map(r => [r.path, r.names]),
+        [["cfg/parse.ts", ["literal"]]],
+    );
     add(p, "app", "cfg/parse.ts", factory.replace("function parse", "function literal"));
-    assert.deepEqual(check(p).diagnostics.map(d => [d.code, d.site.module]), [["BIND04", "main.ts"]]);
+    assert.deepEqual(
+        check(p).diagnostics.map(d => [d.code, d.site.module]),
+        [["BIND04", "main.ts"]],
+    );
 });
 
 test("only reached owners request a factory, once per owner including a transitive dependency", () => {
@@ -69,7 +85,10 @@ test("only reached owners request a factory, once per owner including a transiti
     setting(p, "tools", "pattern:tools");
     api.mapModule(p, "app", "pattern:root", "tools", "factory.ts");
     const rows = api.wantedModules(p).rows;
-    assert.deepEqual(rows.map(r => [r.instance, r.specifier, r.names]), [["tools", "pattern:tools", ["literal"]]]);
+    assert.deepEqual(
+        rows.map(r => [r.instance, r.specifier, r.names]),
+        [["tools", "pattern:tools", ["literal"]]],
+    );
 });
 
 test("unresolved module and missing or type-only factory point at distinct setting values", () => {
@@ -85,8 +104,10 @@ test("unresolved module and missing or type-only factory point at distinct setti
             api.mapModule(p, "app", "pkg:pattern", "patterns", "pattern.ts");
         }
         const result = check(p);
-        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.module, d.site.start, d.site.end, d.site.line, d.site.column]),
-            [[code, "cfg/tsonic.json", start, end, null, null]]);
+        assert.deepEqual(
+            result.diagnostics.map(d => [d.code, d.site.module, d.site.start, d.site.end, d.site.line, d.site.column]),
+            [[code, "cfg/tsonic.json", start, end, null, null]],
+        );
     }
 });
 
@@ -121,7 +142,9 @@ test("a repeated driver slot and an unknown driver slot are refused on admission
     for (const slots of [["launch", "launch"], ["suspend"]]) {
         const p = project();
         add(p, "driver", "entry.ts", launch);
-        for (const slot of slots) {api.addDriver(p, slot, "driver", "entry.ts", "launch");}
+        for (const slot of slots) {
+            api.addDriver(p, slot, "driver", "entry.ts", "launch");
+        }
         const result = api.checkSource(p);
         assert.equal(result.program, null);
         assert.equal(result.issue?.field, "driver");

@@ -66,5 +66,15 @@ export class Tree {
     constants: Data[];
     methods: Routine[];
     dispatches: Dispatch[];
-    constructor() { this.hosts = new Map<uint32, Transport>(); this.adapters = []; this.notes = []; this.policies = []; this.environments = []; this.steps = []; this.constants = []; this.methods = []; this.dispatches = []; }
+    constructor() {
+        this.hosts = new Map<uint32, Transport>();
+        this.adapters = [];
+        this.notes = [];
+        this.policies = [];
+        this.environments = [];
+        this.steps = [];
+        this.constants = [];
+        this.methods = [];
+        this.dispatches = [];
+    }
 }

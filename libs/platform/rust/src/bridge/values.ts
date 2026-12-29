@@ -1,7 +1,7 @@
 import { Address } from "../network/types";
 
-export type AddressData = { family: int32, text: string, port: uint16, scope: uint32 };
-export type PacketData = { source: AddressData, count: uint32 };
+export type AddressData = { family: int32; text: string; port: uint16; scope: uint32 };
+export type PacketData = { source: AddressData; count: uint32 };
 
 export function describe(address: Address): AddressData {
     return { family: address.family, text: address.text, port: address.port, scope: address.scope };

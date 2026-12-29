@@ -34,7 +34,9 @@ function read(lines: mut<string[]>, row: PlainRow): void {
         if (count !== 0) {
             const leaf = `L${row.children[0]}`;
             lines.add(`            for (uint i = 0; i < ${count}U; ++i)`);
-            lines.add(`                value = value.Initial(i, ${leaf}.Read(checked(at + (nint)(i * ${leaf}.Stride))));`);
+            lines.add(
+                `                value = value.Initial(i, ${leaf}.Read(checked(at + (nint)(i * ${leaf}.Stride))));`,
+            );
         }
     } else {
         lines.add(`            var value = new ${row.name}();`);
@@ -75,14 +77,18 @@ export function plainSource(rows: PlainRow[]): string {
         "namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;",
         "internal static class RawLayouts",
         "{",
-        "    private static nuint Align(nuint n, uint a) => checked(n + (a - 1U)) & ~(nuint)(a - 1U);"
+        "    private static nuint Align(nuint n, uint a) => checked(n + (a - 1U)) & ~(nuint)(a - 1U);",
     ];
     for (const row of rows) {
         lines.add(`    internal static class L${row.id}`);
         lines.add("    {");
         dimensions(lines, row);
-        if (row.read) {read(lines, row);}
-        if (row.write) {write(lines, row);}
+        if (row.read) {
+            read(lines, row);
+        }
+        if (row.write) {
+            write(lines, row);
+        }
         lines.add("    }");
     }
     lines.add("}");

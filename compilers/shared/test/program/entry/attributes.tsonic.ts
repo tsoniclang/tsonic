@@ -6,8 +6,10 @@ import { ByName, type Choice, select, SelectionIssue } from "../../../src/progra
 
 export function deprecation(program: Program, entry: uint32, input: uint32 | null): string | null {
     const origin = program.instance(program.entry(entry).instance).origin;
-    const request = input === null ? program.attributes.find(origin, attrDeprecated)
-        : program.attributes.parameter(origin, input, attrDeprecated);
+    const request =
+        input === null
+            ? program.attributes.find(origin, attrDeprecated)
+            : program.attributes.parameter(origin, input, attrDeprecated);
     return request === null ? null : program.attributes.text(request);
 }
 
@@ -32,7 +34,9 @@ export function selectedSubjects(program: Program, name: string): List<string> {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ByName(program.entry(0).root, name));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) {throw new Error(selected.reason);}
+    if (is<SelectionIssue>(selected)) {
+        throw new Error(selected.reason);
+    }
     let labels = createList<string>();
     for (let i: uint32 = 0; i < rowCount(selected.attributes); i += 1) {
         const position = rowAt(selected.attributes, i);

@@ -4,7 +4,8 @@ import { compile, exercise } from "../../../support/project.mjs";
 import { foreign, lent } from "../../../support/foreign.mjs";
 
 test("a converted record can hold a class that carries a loan", () => {
-    const output = foreign(`
+    const output = foreign(
+        `
         import { Cell, size } from "./foreign.js";
         import type { Options } from "./foreign.js";
         export function run(): int32 {
@@ -14,16 +15,22 @@ test("a converted record can hold a class that carries a loan", () => {
             request.cell.n += count;
             return number;
         }
-    `, ["run"], [{ declaration: "size(options: Options): int32", parameters: { options: lent } }], {
-        header: `export class Cell { n: mut<int32>; constructor(n: mut<int32>) { this.n = n; } }
+    `,
+        ["run"],
+        [{ declaration: "size(options: Options): int32", parameters: { options: lent } }],
+        {
+            header: `export class Cell { n: mut<int32>; constructor(n: mut<int32>) { this.n = n; } }
             export type Options = { bytes: uint8[]; cell: Cell };\n`,
-        native: "export const size = options => options.bytes instanceof Uint8Array && options.cell ? options.bytes.length : -1;",
-    });
+            native: "export const size = options => options.bytes instanceof Uint8Array && options.cell ? options.bytes.length : -1;",
+        },
+    );
     exercise(output, "assert.equal(api.run(), 8);");
 });
 
 test("a constructor calls a method on the completed receiver or keeps the receiver private", () => {
-    const output = compile({ "main.ts": `
+    const output = compile(
+        {
+            "main.ts": `
         class Seen {
             x: int32;
             constructor(log: mut<int32>) { this.x = 2; this.note(log); this.x = 5; }
@@ -39,12 +46,17 @@ test("a constructor calls a method on the completed receiver or keeps the receiv
             const plain = new Plain(7);
             return log * 100 + seen.x * 10 + plain.x;
         }
-    ` }, { names: ["run"] });
+    `,
+        },
+        { names: ["run"] },
+    );
     exercise(output, "assert.equal(api.run(), 257);");
 });
 
 test("a branch that stops leaves no arguments pending and an ignored sequence still advances", () => {
-    const output = compile({ "main.ts": `
+    const output = compile(
+        {
+            "main.ts": `
         function stop(): never { throw new Error("stop"); }
         function two(a: int32, b: int32): int32 { return a + b; }
         function first(log: mut<int32>): int32 { log += 1; return log; }
@@ -61,12 +73,16 @@ test("a branch that stops leaves no arguments pending and an ignored sequence st
             for (const ignored of steps(copy(log))) {}
             return log.value.load();
         }
-    ` }, { names: ["run", "all"] });
+    `,
+        },
+        { names: ["run", "all"] },
+    );
     exercise(output, "assert.deepEqual([api.run(true), api.run(false), api.all()], [7, 11, 3]);");
 });
 
 test("constructor failure uses arrival ranks until the last field and the whole hook thereafter", () => {
-    traced(`
+    traced(
+        `
         class Item {
             n: int32;
             constructor(n: int32) { this.n = n; }
@@ -97,7 +113,9 @@ test("constructor failure uses arrival ranks until the last field and the whole 
             const row = new Row(reverse, fail);
             note(6);
         }
-    `, ["run"], `
+    `,
+        ["run"],
+        `
         assert.throws(() => api.run(false, 1), /partial/); events(1, 2, 4);
         assert.throws(() => api.run(true, 1), /partial/); events(1, 4, 2);
         for (const reverse of [true, false]) {
@@ -106,5 +124,6 @@ test("constructor failure uses arrival ranks until the last field and the whole 
             assert.throws(() => api.run(reverse, 3), /complete/); events(1, 9, 3, 2, 4);
             assert.throws(() => api.run(reverse, 4), /last/); events(1, 9, 3, 2, 4);
         }
-    `);
+    `,
+    );
 });

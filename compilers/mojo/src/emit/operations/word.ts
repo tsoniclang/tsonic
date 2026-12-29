@@ -5,7 +5,14 @@ import { type Atomic, CompareExchange, Exchange, Init, Load, Store, validWord } 
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindBoolean } from "@types/domains/domains";
 import type { Carrier } from "@types/rows/carrier";
-import { type RuntimeName, runtimeAtomicAdd, runtimeAtomicCompare, runtimeAtomicExchange, runtimeAtomicLoad, runtimeAtomicStore } from "../../runtime/catalog.js";
+import {
+    type RuntimeName,
+    runtimeAtomicAdd,
+    runtimeAtomicCompare,
+    runtimeAtomicExchange,
+    runtimeAtomicLoad,
+    runtimeAtomicStore,
+} from "../../runtime/catalog.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
 import { intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
@@ -21,29 +28,52 @@ import type { TypeId } from "@types/rows/type-rows";
 import { valueType } from "../types/typing.js";
 
 export function wordName(op: Atomic): RuntimeName {
-    if (is<Load>(op.action)) {return runtimeAtomicLoad;}
-    if (is<Store>(op.action)) {return runtimeAtomicStore;}
-    if (is<Exchange>(op.action)) {return runtimeAtomicExchange;}
-    if (is<CompareExchange>(op.action)) {return runtimeAtomicCompare;}
-    if (is<Init>(op.action)) {throw new Error("Invalid ordered word operation");}
+    if (is<Load>(op.action)) {
+        return runtimeAtomicLoad;
+    }
+    if (is<Store>(op.action)) {
+        return runtimeAtomicStore;
+    }
+    if (is<Exchange>(op.action)) {
+        return runtimeAtomicExchange;
+    }
+    if (is<CompareExchange>(op.action)) {
+        return runtimeAtomicCompare;
+    }
+    if (is<Init>(op.action)) {
+        throw new Error("Invalid ordered word operation");
+    }
     return runtimeAtomicAdd;
 }
 
 function ordered(link: mut<Link>, op: Atomic): ExpressionId {
     const binding = link.runtime(wordName(op));
     const success = op.order;
-    if (success === null) {throw new Error("An atomic access needs an order");}
+    if (success === null) {
+        throw new Error("An atomic access needs an order");
+    }
     let params = new IdList<Type>();
     params.append(link.plain(new CountName(success.code)));
     const failure = op.failure;
-    if (failure !== null) {params.append(link.plain(new CountName(failure.code)));}
+    if (failure !== null) {
+        params.append(link.plain(new CountName(failure.code)));
+    }
     const types = link.tree.types.run(params);
     return link.tree.expressions.add(new Specialize(binding, types));
 }
 
-export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atomic, carrier: Carrier, owner: TypeId): ExpressionId {
+export function wordCall(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call,
+    op: Atomic,
+    carrier: Carrier,
+    owner: TypeId,
+): ExpressionId {
     const kind = source.program.types.kind(carrier.element);
-    if (!validWord(op, kind, false)) {throw new Error("Invalid element for the selected atomic operation");}
+    if (!validWord(op, kind, false)) {
+        throw new Error("Invalid element for the selected atomic operation");
+    }
     const init = is<Init>(op.action);
     const byte = kind.same(kindBoolean);
     let values = new IdList<Expression>();
@@ -52,7 +82,9 @@ export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atom
         if (!init && i === 0) {
             requirePlace(frame.link, value);
             values.append(value);
-        } else {values.append(byte ? plainInvoke(frame.link, intrinsicUInt8, value) : value);}
+        } else {
+            values.append(byte ? plainInvoke(frame.link, intrinsicUInt8, value) : value);
+        }
     }
     if (init) {
         const type = valueType(frame.link, owner);
@@ -61,7 +93,9 @@ export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atom
     }
     const functionName = ordered(frame.link, op);
     const result = invoke(frame.link.tree, functionName, values);
-    if (!byte || is<Store>(op.action)) {return result;}
+    if (!byte || is<Store>(op.action)) {
+        return result;
+    }
     const zero = integer(frame.link.tree, 0);
     return binary(frame.link.tree, operatorNotEqual, result, zero);
 }

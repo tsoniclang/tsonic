@@ -1,7 +1,4 @@
-import {
-    process_seed as nativeProcessSeed,
-    unit_word as nativeUnitWord
-} from "./native/hash.rs";
+import { process_seed as nativeProcessSeed, unit_word as nativeUnitWord } from "./native/hash.rs";
 import { black_box } from "std::hint";
 
 export function keep(value: uint32): uint32 {

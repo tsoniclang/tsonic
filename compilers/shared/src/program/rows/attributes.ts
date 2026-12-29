@@ -4,10 +4,35 @@ import type { CoreMarker } from "../../names/declarations/core.js";
 import type { AttributePlace } from "../../source/facts.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { type borrow, Error, move, type owned, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    move,
+    type owned,
+    type ImplicitlyCopyable,
+    is,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-export { attrInline, attrAlign, attrPacked, attrCname, attrDeprecated, type CoreMarker } from "../../names/declarations/core.js";
-export { attrFunction, attrClass, attrRecord, attrMethod, attrField, attrConstructor, attrParameter, type AttributePlace } from "../../source/facts.js";
+export {
+    attrInline,
+    attrAlign,
+    attrPacked,
+    attrCname,
+    attrDeprecated,
+    type CoreMarker,
+} from "../../names/declarations/core.js";
+export {
+    attrFunction,
+    attrClass,
+    attrRecord,
+    attrMethod,
+    attrField,
+    attrConstructor,
+    attrParameter,
+    type AttributePlace,
+} from "../../source/facts.js";
 
 import type { Scalar } from "../../types/domains/value.js";
 
@@ -29,7 +54,13 @@ export class AttributeSubject implements ImplicitlyCopyable {
     readonly member: string;
     readonly parameter: uint32 | null;
 
-    constructor(declaration: DeclarationId, origin: Origin, place: AttributePlace, label: string, member: AttributeMember | null) {
+    constructor(
+        declaration: DeclarationId,
+        origin: Origin,
+        place: AttributePlace,
+        label: string,
+        member: AttributeMember | null,
+    ) {
         this.declaration = declaration;
         this.origin = origin;
         this.place = place;
@@ -108,37 +139,53 @@ export class Attributes {
         this.argumentsList = createList<AttributeArgument>();
     }
 
-    link(this: mut<Attributes>, links: owned<PairIndex>): void { this.links = move(links); }
+    link(this: mut<Attributes>, links: owned<PairIndex>): void {
+        this.links = move(links);
+    }
 
     // The marked set is also the work list. Equal layouts are never keys.
     selected(subjects: mut<PairIndex>, result: mut<List<uint32>>): void {
         const links: borrow<PairIndex | null> = this.links;
-        if (links === null) {throw new Error("Missing attribute subjects");}
+        if (links === null) {
+            throw new Error("Missing attribute subjects");
+        }
         for (let i: uint32 = 0; i < subjects.count(); i += 1) {
             const from = subjects.leftAt(i);
             for (let j: uint32 = 0; ; j += 1) {
                 const to = links.lookup(from, j);
-                if (to === null) {break;}
+                if (to === null) {
+                    break;
+                }
                 subjects.insert(to, 0, 0);
             }
         }
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (subjects.lookup(this.at(i).subject.node.position, 0) !== null) {appendRow(result, i);}
+            if (subjects.lookup(this.at(i).subject.node.position, 0) !== null) {
+                appendRow(result, i);
+            }
         }
     }
 
-    count(): uint32 { return rowCount(this.requests); }
-    at(index: uint32): borrow<Attribute, this> { return rowAt(this.requests, index); }
+    count(): uint32 {
+        return rowCount(this.requests);
+    }
+    at(index: uint32): borrow<Attribute, this> {
+        return rowAt(this.requests, index);
+    }
 
     text(request: Attribute): string {
         const value = this.argument(request, 0).value;
-        if (is<string>(value)) {return value;}
+        if (is<string>(value)) {
+            return value;
+        }
         throw new Error("Expected a text attribute");
     }
 
     alignment(request: Attribute): uint32 {
         const value = this.argument(request, 0).value;
-        if (is<string>(value)) {throw new Error("Expected an alignment");}
+        if (is<string>(value)) {
+            throw new Error("Expected an alignment");
+        }
         return value.bits.word3;
     }
 
@@ -149,27 +196,35 @@ export class Attributes {
 
     parameter(subject: Origin, position: uint32, marker: CoreMarker): Attribute | null {
         const slot = this.parameters.lookup(subject.node.position, position);
-        if (slot === null) {return null;}
+        if (slot === null) {
+            return null;
+        }
         const index = this.marked.lookup(slot, marker.index);
         return index === null ? null : this.at(index);
     }
 
     argument(request: Attribute, index: uint32): AttributeArgument {
-        if (index >= request.count) {throw new Error("No such attribute argument");}
+        if (index >= request.count) {
+            throw new Error("No such attribute argument");
+        }
         return rowAt(this.argumentsList, request.first + index);
     }
 
     addInputs(this: mut<Attributes>, supplied: List<AttributeArgument>): Inputs {
         const first = rowCount(this.argumentsList);
         const count = rowCount(supplied);
-        for (let i: uint32 = 0; i < count; i += 1) {appendRow(this.argumentsList, rowAt(supplied, i));}
+        for (let i: uint32 = 0; i < count; i += 1) {
+            appendRow(this.argumentsList, rowAt(supplied, i));
+        }
         return new Inputs(first, count);
     }
 
     add(this: mut<Attributes>, request: Attribute): void {
         const core = request.core;
         const index = this.count();
-        if (core !== null && request.member === "") {this.direct.insert(request.subject.node.position, core.index, index);}
+        if (core !== null && request.member === "") {
+            this.direct.insert(request.subject.node.position, core.index, index);
+        }
         if (core !== null && request.parameter !== null) {
             const next = this.parameters.count();
             const slot = this.parameters.insert(request.subject.node.position, request.parameter, next);

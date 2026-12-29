@@ -1,6 +1,9 @@
 // Shared declarations for every target. Native code lives with the adapters.
 export const boundary = {
-    instance: "app", module: "boundary", logical: "boundary.ts", path: "src/boundary.ts",
+    instance: "app",
+    module: "boundary",
+    logical: "boundary.ts",
+    path: "src/boundary.ts",
     text: `import { attr, native } from "lang:attributes";
 import { finish } from "lang:classes";
 import { Copy } from "lang:capabilities";

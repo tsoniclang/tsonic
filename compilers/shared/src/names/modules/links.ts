@@ -2,25 +2,59 @@ import { TextIndex } from "../../base/text/text-index.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { issueBIND01, issueBODY05, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../../diagnostics/codes.js";
+import {
+    issueBIND01,
+    issueBODY05,
+    issueLINK03,
+    issueLINK04,
+    issueLINK05,
+    issueLINK10,
+} from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { Link, ModuleList } from "../../syntax/nodes/declaration.js";
-import { type LinkRole, moduleExportList, moduleTypeExport, moduleTypeImport, namespaceLink, typeOnlyLink } from "../../syntax/tokens/declaration-roles.js";
+import {
+    type LinkRole,
+    moduleExportList,
+    moduleTypeExport,
+    moduleTypeImport,
+    namespaceLink,
+    typeOnlyLink,
+} from "../../syntax/tokens/declaration-roles.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
 import type { NameId, Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { AmbientConflict, ambientFinding, AmbientFailure, type AmbientMatch, type AmbientModule, AmbientOmission, AmbientRestriction,
-    Ambients, SlashBinding, type SlashModule } from "../bindings/ambient.js";
+import {
+    AmbientConflict,
+    ambientFinding,
+    AmbientFailure,
+    type AmbientMatch,
+    type AmbientModule,
+    AmbientOmission,
+    AmbientRestriction,
+    Ambients,
+    SlashBinding,
+    type SlashModule,
+} from "../bindings/ambient.js";
 import type { Closure, ModuleTarget } from "../bindings/closure.js";
 import { Components } from "./components.js";
 import { type DeclarationId, definitionName, nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
-import { DeclaredType, Family, firstSource, NamedLink, NamespaceValue, sameType, sameValue, Targets, type TypeTarget,
-    type ValueBinding } from "../declarations/symbol.js";
+import {
+    DeclaredType,
+    Family,
+    firstSource,
+    NamedLink,
+    NamespaceValue,
+    sameType,
+    sameValue,
+    Targets,
+    type TypeTarget,
+    type ValueBinding,
+} from "../declarations/symbol.js";
 
 // What a link asks for: a name, or with `* as n` the module.
 class Asked implements ImplicitlyCopyable {
@@ -44,10 +78,18 @@ class Asked implements ImplicitlyCopyable {
     // Only the Link children of a ModuleList reach this reader. Stars have their own requests.
     static link(syntax: Syntax, node: NodeId, typeOnly: boolean): Asked {
         const link = syntax.production(node);
-        if (!is<Link>(link)) {throw new Error("Expected a module link");}
+        if (!is<Link>(link)) {
+            throw new Error("Expected a module link");
+        }
         const requested = link.name.of(node);
         const alias = link.alias;
-        return new Asked(requested, alias === null ? requested : alias.of(node), spelling(syntax, requested), link.role, typeOnly);
+        return new Asked(
+            requested,
+            alias === null ? requested : alias.of(node),
+            spelling(syntax, requested),
+            link.role,
+            typeOnly,
+        );
     }
 }
 
@@ -72,7 +114,9 @@ class Resolved implements ImplicitlyCopyable {}
 
 class Failed implements ImplicitlyCopyable {
     readonly site: NodeId;
-    constructor(site: NodeId) { this.site = site; }
+    constructor(site: NodeId) {
+        this.site = site;
+    }
 }
 
 class Active implements ImplicitlyCopyable {
@@ -107,11 +151,19 @@ class Group {
         this.other = null;
     }
 
-    site(): NodeId | null { return this.typeSite ?? this.valueSite; }
-    valueOrigin(): NodeId | null { return this.star ?? this.valueSite; }
+    site(): NodeId | null {
+        return this.typeSite ?? this.valueSite;
+    }
+    valueOrigin(): NodeId | null {
+        return this.star ?? this.valueSite;
+    }
 
-    waiting(): boolean { return is<Waiting>(this.state); }
-    resolving(): boolean { return is<Active>(this.state); }
+    waiting(): boolean {
+        return is<Waiting>(this.state);
+    }
+    resolving(): boolean {
+        return is<Active>(this.state);
+    }
 
     failed(): boolean {
         const state = this.state;
@@ -120,45 +172,63 @@ class Group {
 
     // Collection of the whole component ends before the first group starts.
     add(this: mut<Group>, edge: Edge): void {
-        if (!this.waiting()) {throw new Error("Late named binding");}
+        if (!this.waiting()) {
+            throw new Error("Late named binding");
+        }
         appendRow(this.edges, edge);
     }
 
     // A waiting group enters the stack once. Only active groups are on it.
     begin(this: mut<Group>): void {
-        if (!this.waiting()) {throw new Error("Repeated named binding");}
+        if (!this.waiting()) {
+            throw new Error("Repeated named binding");
+        }
         this.state = new Active(0, null);
     }
 
-    first(): NodeId { return rowAt(this.edges, 0).asked.bound; }
+    first(): NodeId {
+        return rowAt(this.edges, 0).asked.bound;
+    }
 
     // The top group advances after each answered edge and finishes only at the end.
     current(): Edge | null {
         const state = this.state;
-        if (!is<Active>(state)) {throw new Error("Inactive named binding");}
+        if (!is<Active>(state)) {
+            throw new Error("Inactive named binding");
+        }
         return state.next === rowCount(this.edges) ? null : rowAt(this.edges, state.next);
     }
 
     advance(this: mut<Group>, failure: NodeId | null): void {
         const state = this.state;
-        if (!is<Active>(state) || state.next >= rowCount(this.edges)) {throw new Error("Missing named binding");}
+        if (!is<Active>(state) || state.next >= rowCount(this.edges)) {
+            throw new Error("Missing named binding");
+        }
         const issue = failure === null ? null : new Failed(failure);
         this.state = new Active(state.next + 1, state.failure ?? issue);
     }
 
     finish(this: mut<Group>): void {
         const state = this.state;
-        if (!is<Active>(state) || state.next !== rowCount(this.edges)) {throw new Error("Unfinished named binding");}
+        if (!is<Active>(state) || state.next !== rowCount(this.edges)) {
+            throw new Error("Unfinished named binding");
+        }
         this.state = state.failure ?? new Resolved();
         this.edges = createList<Edge>();
     }
 
     install(this: mut<Group>, name: NodeId, link: NamedLink): NodeId | null {
-        const prior = link.type !== null && this.typeSite !== null ? this.typeSite
-            : link.value !== null ? this.valueSite : null;
-        if (prior !== null) {return prior;}
-        if (link.type !== null) {this.typeSite = name;}
-        if (link.value !== null) {this.valueSite = name;}
+        const prior =
+            link.type !== null && this.typeSite !== null ? this.typeSite : link.value !== null ? this.valueSite : null;
+        if (prior !== null) {
+            return prior;
+        }
+        if (link.type !== null) {
+            this.typeSite = name;
+        }
+        if (link.value !== null) {
+            this.valueSite = name;
+        }
         this.answer = new Targets(link.type ?? this.answer.type, link.value ?? this.answer.value);
         return null;
     }
@@ -168,9 +238,13 @@ class Group {
         const prior = this.star;
         const given = new Targets(link.type, link.value);
         const both = prior === null ? given : shared(this.answer, given);
-        if (both === null) {return prior;}
+        if (both === null) {
+            return prior;
+        }
         this.answer = both;
-        if (prior !== null) {return null;}
+        if (prior !== null) {
+            return null;
+        }
         this.star = site;
         this.typeSite = place;
         return null;
@@ -180,18 +254,29 @@ class Group {
     told(this: mut<Group>, site: NodeId): boolean {
         const star = this.star;
         const other = this.other;
-        if ((star !== null && star.same(site)) || (other !== null && other.same(site))) {return true;}
+        if ((star !== null && star.same(site)) || (other !== null && other.same(site))) {
+            return true;
+        }
         this.other = site;
         return false;
     }
 }
 
 function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Id<SyntaxFile>, reports: mut<Reports>): void {
-    if (!syntax.file(source.position).parsed.complete()) {return;}
+    if (!syntax.file(source.position).parsed.complete()) {
+        return;
+    }
     const name = edge.asked.name;
     const left = syntax.items.left(syntax.file(source.position).parsed.unit().key(), name);
     if (left !== null) {
-        reports.report(Finding.unavailable(issueLINK10, syntax.span(edge.asked.requested), name, syntax.items.omission(left).reason));
+        reports.report(
+            Finding.unavailable(
+                issueLINK10,
+                syntax.span(edge.asked.requested),
+                name,
+                syntax.items.omission(left).reason,
+            ),
+        );
         return;
     }
     const hidden = edge.key === null ? null : heads.definition(syntax, edge.key);
@@ -204,14 +289,22 @@ class LeftOut implements ImplicitlyCopyable {}
 
 function select(syntax: Syntax, asked: Asked, available: Targets, reports: mut<Reports>): NamedLink | null {
     if (is<NamespaceValue>(available.value)) {
-        reports.report(Finding.expected(issueBODY05, syntax.span(asked.requested), syntax.span(available.value.site), "Callable"));
+        reports.report(
+            Finding.expected(issueBODY05, syntax.span(asked.requested), syntax.span(available.value.site), "Callable"),
+        );
         return null;
     }
     if (asked.typeOnly && available.type === null) {
         const first = firstSource(available.value);
         const name = first === null ? null : definitionName(syntax, syntax.definition(first.position));
-        reports.report(Finding.named(issueLINK05, syntax.span(asked.requested),
-            asked.name, name === null ? null : syntax.span(name)));
+        reports.report(
+            Finding.named(
+                issueLINK05,
+                syntax.span(asked.requested),
+                asked.name,
+                name === null ? null : syntax.span(name),
+            ),
+        );
         return null;
     }
     return new NamedLink(available.type, asked.typeOnly ? null : available.value);
@@ -231,14 +324,22 @@ function twice(name: string): string {
 function shared(left: Targets, right: Targets): Targets | null {
     const type = left.type !== null && right.type !== null;
     const value = left.value !== null && right.value !== null;
-    if ((!type && !value) || (type && !sameType(left.type, right.type)) || (value && !sameValue(left.value, right.value))) {return null;}
+    if (
+        (!type && !value) ||
+        (type && !sameType(left.type, right.type)) ||
+        (value && !sameValue(left.value, right.value))
+    ) {
+        return null;
+    }
     return new Targets(left.type ?? right.type, left.value ?? right.value);
 }
 
 // A module has no export with the name behind `n.`. It can have a declaration that is not exported.
 export class MissingMember implements ImplicitlyCopyable {
     readonly hidden: NodeId | null;
-    constructor(hidden: NodeId | null) { this.hidden = hidden; }
+    constructor(hidden: NodeId | null) {
+        this.hidden = hidden;
+    }
 }
 
 export class Links {
@@ -276,15 +377,21 @@ export class Links {
                 links.collect(syntax, closure, heads, order.file(index));
             }
             for (let position = start; position < rowCount(links.groups); position += 1) {
-                if (!rowAt(links.groups, position).waiting()) {continue;}
+                if (!rowAt(links.groups, position).waiting()) {
+                    continue;
+                }
                 editRow(links.groups, position).begin();
                 stack.append(new Id<Group>(position));
-                if (!links.resolve(syntax, heads, stack, reports)) {return null;}
+                if (!links.resolve(syntax, heads, stack, reports)) {
+                    return null;
+                }
             }
         }
         for (let slot: uint32 = 0; slot < links.lists.count(); slot += 1) {
             const value = rowAt(links.groups, links.lists.at(slot).position).answer.value;
-            if (is<Family>(value)) {links.passed.insert(value.first.position, 0, slot);}
+            if (is<Family>(value)) {
+                links.passed.insert(value.first.position, 0, slot);
+            }
         }
         for (let i: uint32 = 0; i < rowCount(closure.slashes); i += 1) {
             links.bindSlash(syntax, heads, rowAt(closure.slashes, i), reports);
@@ -305,21 +412,29 @@ export class Links {
         }
         const left = syntax.items.left(syntax.file(row.module.position).parsed.unit().key(), name);
         if (left !== null) {
-            reports.report(Finding.unavailable(issueLINK10, setting.nameSpan, name, syntax.items.omission(left).reason));
+            reports.report(
+                Finding.unavailable(issueLINK10, setting.nameSpan, name, syntax.items.omission(left).reason),
+            );
             return;
         }
         reports.report(Finding.named(issueLINK03, setting.nameSpan, name, null));
     }
 
-    slashCount(): uint32 { return rowCount(this.slashes); }
-    slashAt(position: uint32): SlashBinding { return rowAt(this.slashes, position); }
+    slashCount(): uint32 {
+        return rowCount(this.slashes);
+    }
+    slashAt(position: uint32): SlashBinding {
+        return rowAt(this.slashes, position);
+    }
     slash(owner: string): SlashBinding | null {
         const index = this.slashOwners.lookup(owner);
         return index === null ? null : this.slashAt(index);
     }
 
     // Whether a list exports the functions of this family.
-    exportsFamily(first: DeclarationId): boolean { return this.passed.lookup(first.position, 0) !== null; }
+    exportsFamily(first: DeclarationId): boolean {
+        return this.passed.lookup(first.position, 0) !== null;
+    }
 
     private group(name: NameId, external: boolean): uint32 | null {
         return external ? this.exports.lookup(name.position, 0) : this.imports.lookup(name.position, 0);
@@ -332,23 +447,33 @@ export class Links {
         for (let index: uint32 = 0; index < syntax.childCount(root); index += 1) {
             const item = syntax.child(root, index);
             const data = syntax.production(item);
-            if (!is<ModuleList>(data)) {continue;}
+            if (!is<ModuleList>(data)) {
+                continue;
+            }
             const exporting = data.role.same(moduleExportList) || data.role.same(moduleTypeExport);
             const typed = data.role.same(moduleTypeImport) || data.role.same(moduleTypeExport);
             const remote = data.path !== null;
             const source: ModuleTarget = remote ? closure.target(position, path) : new Id<SyntaxFile>(position);
-            if (remote) {path += 1;}
+            if (remote) {
+                path += 1;
+            }
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
                 const node = syntax.child(item, data.links.first + slot);
-                if (!closure.follows(file.parsed, position, data, node.position - file.start)) {continue;}
+                if (!closure.follows(file.parsed, position, data, node.position - file.start)) {
+                    continue;
+                }
                 const edge = new Edge(syntax, Asked.link(syntax, node, typed), source, remote);
                 const name = nameId(syntax, edge.asked.bound);
                 this.add(edge, name, exporting, new Group(syntax, heads.direct(syntax, name, exporting)));
             }
         }
         // Each list with a path consumes one path, even if none of its names is needed.
-        if (path !== file.parsed.pathCount()) {throw new Error("Missing module edge");}
-        if (closure.unsure(position)) {this.unsure.insert(position, 0, 0);}
+        if (path !== file.parsed.pathCount()) {
+            throw new Error("Missing module edge");
+        }
+        if (closure.unsure(position)) {
+            this.unsure.insert(position, 0, 0);
+        }
         for (let next = closure.firstPassed(position); next < closure.firstPassed(position + 1); next += 1) {
             const row = closure.passedAt(next);
             const name = file.nameOf(row.word);
@@ -362,16 +487,25 @@ export class Links {
     // `fresh` is for a name that has no link yet.
     private add(this: mut<Links>, edge: Edge, name: NameId, exporting: boolean, fresh: owned<Group>): void {
         const next = rowCount(this.groups);
-        const prior = exporting ? this.exports.insert(name.position, 0, next) : this.imports.insert(name.position, 0, next);
+        const prior = exporting
+            ? this.exports.insert(name.position, 0, next)
+            : this.imports.insert(name.position, 0, next);
         if (prior === null) {
             appendRow(this.groups, move(fresh));
-            if (exporting) {this.lists.append(new Id<Group>(next));}
+            if (exporting) {
+                this.lists.append(new Id<Group>(next));
+            }
         }
         editRow(this.groups, prior ?? next).add(edge);
     }
 
-    private resolve(this: mut<Links>, syntax: Syntax, heads: Heads, stack: mut<IdList<Group>>,
-        reports: mut<Reports>): boolean {
+    private resolve(
+        this: mut<Links>,
+        syntax: Syntax,
+        heads: Heads,
+        stack: mut<IdList<Group>>,
+        reports: mut<Reports>,
+    ): boolean {
         while (stack.count() !== 0) {
             const position = stack.at(stack.count() - 1).position;
             const edge = rowAt(this.groups, position).current();
@@ -381,7 +515,9 @@ export class Links {
                 continue;
             }
             const link = this.follow(syntax, heads, edge, reports);
-            if (reports.stopped()) {return false;}
+            if (reports.stopped()) {
+                return false;
+            }
             if (is<Id<Group>>(link)) {
                 editRow(this.groups, link.position).begin();
                 stack.append(link);
@@ -397,13 +533,20 @@ export class Links {
             }
             const asked = edge.asked;
             const place = asked.star && edge.key !== null ? this.exportSite(syntax, heads, edge.key) : null;
-            const prior = asked.star ? editRow(this.groups, position).join(asked.bound, link, place)
+            const prior = asked.star
+                ? editRow(this.groups, position).join(asked.bound, link, place)
                 : editRow(this.groups, position).install(asked.bound, link);
             if (prior !== null) {
                 editRow(this.groups, position).advance(asked.bound);
-                if (asked.star && editRow(this.groups, position).told(asked.bound)) {continue;}
+                if (asked.star && editRow(this.groups, position).told(asked.bound)) {
+                    continue;
+                }
                 const reason = asked.star ? twice(asked.name) : null;
-                if (!reports.report(Finding.hinted(issueBIND01, syntax.span(asked.bound), syntax.span(prior), reason))) {return false;}
+                if (
+                    !reports.report(Finding.hinted(issueBIND01, syntax.span(asked.bound), syntax.span(prior), reason))
+                ) {
+                    return false;
+                }
                 continue;
             }
             editRow(this.groups, position).advance(null);
@@ -412,28 +555,48 @@ export class Links {
     }
 
     // Return the group to resolve first, or the answer to this request.
-    private follow(syntax: Syntax, heads: Heads, edge: Edge, reports: mut<Reports>): NamedLink | LeftOut | Id<Group> | null {
+    private follow(
+        syntax: Syntax,
+        heads: Heads,
+        edge: Edge,
+        reports: mut<Reports>,
+    ): NamedLink | LeftOut | Id<Group> | null {
         const source = edge.source;
-        if (source === null) {return null;}
+        if (source === null) {
+            return null;
+        }
         const asked = edge.asked;
-        if (asked.whole) {return new NamedLink(null, new NamespaceValue(asked.bound, source, asked.typeOnly));}
+        if (asked.whole) {
+            return new NamedLink(null, new NamespaceValue(asked.bound, source, asked.typeOnly));
+        }
         const target = edge.key === null ? null : this.group(edge.key, edge.external);
         let available = target === null && edge.key !== null ? heads.direct(syntax, edge.key, edge.external) : null;
         if (target === null && (available === null || (available.type === null && available.value === null))) {
             if (edge.external) {
-                if (this.unsure.lookup(source.position, 0) !== null) {return null;}
-            } else if (syntax.file(source.position).parsed.unit().key().language()) {available = heads.language(asked.name);}
-            else {available = null;}
+                if (this.unsure.lookup(source.position, 0) !== null) {
+                    return null;
+                }
+            } else if (syntax.file(source.position).parsed.unit().key().language()) {
+                available = heads.language(asked.name);
+            } else {
+                available = null;
+            }
         }
         // A missing local export may come from an automatic import.
         const ambient = target === null && !edge.external && available === null;
         const dependency = ambient ? this.unread(syntax, source, asked.name) : target;
         if (dependency !== null) {
             const group = rowAt(this.groups, dependency);
-            if (group.waiting()) {return new Id<Group>(dependency);}
-            if (group.failed()) {return null;}
+            if (group.waiting()) {
+                return new Id<Group>(dependency);
+            }
+            if (group.failed()) {
+                return null;
+            }
             if (group.resolving()) {
-                reports.report(Finding.named(issueLINK04, syntax.span(asked.requested), asked.name, syntax.span(group.first())));
+                reports.report(
+                    Finding.named(issueLINK04, syntax.span(asked.requested), asked.name, syntax.span(group.first())),
+                );
                 return null;
             }
             available = group.answer;
@@ -441,12 +604,16 @@ export class Links {
             const match = this.ambient(syntax, heads, source.position, asked.name, asked.typeOnly);
             if (match !== null && !is<Targets>(match)) {
                 const finding = ambientFinding(match, syntax.span(asked.requested), asked.name);
-                if (finding !== null) {reports.report(move(finding));}
+                if (finding !== null) {
+                    reports.report(move(finding));
+                }
                 return null;
             }
             available = match;
         }
-        if (asked.star && asked.typeOnly && available !== null && available.type === null) {return new LeftOut();}
+        if (asked.star && asked.typeOnly && available !== null && available.type === null) {
+            return new LeftOut();
+        }
         if (available === null || (available.type === null && available.value === null)) {
             missing(syntax, heads, edge, source, reports);
             return null;
@@ -464,11 +631,21 @@ export class Links {
         const file = syntax.file(source.position);
         const key = file.findName(name);
         const position = key === null ? null : this.group(key, true);
-        if (position !== null && rowAt(this.groups, position).failed()) {return null;}
-        const found = position !== null ? rowAt(this.groups, position).answer
-            : key === null ? null : heads.direct(syntax, key, true);
-        if (found !== null && (found.type !== null || found.value !== null)) {return found;}
-        if (!file.parsed.complete() || this.unsure.lookup(source.position, 0) !== null) {return null;}
+        if (position !== null && rowAt(this.groups, position).failed()) {
+            return null;
+        }
+        const found =
+            position !== null
+                ? rowAt(this.groups, position).answer
+                : key === null
+                  ? null
+                  : heads.direct(syntax, key, true);
+        if (found !== null && (found.type !== null || found.value !== null)) {
+            return found;
+        }
+        if (!file.parsed.complete() || this.unsure.lookup(source.position, 0) !== null) {
+            return null;
+        }
         const hidden = key === null ? null : heads.definition(syntax, key);
         return new MissingMember(hidden === null ? null : definitionName(syntax, hidden));
     }
@@ -480,9 +657,13 @@ export class Links {
             const row = this.ambients.among(position, source.position, key);
             const word = row === null ? null : syntax.file(row.module.position).findName(name);
             const group = word === null ? null : this.group(word, true);
-            if (group === null) {continue;}
+            if (group === null) {
+                continue;
+            }
             const binding = rowAt(this.groups, group);
-            if (binding.waiting() || binding.resolving()) {return group;}
+            if (binding.waiting() || binding.resolving()) {
+                return group;
+            }
         }
         return null;
     }
@@ -496,22 +677,37 @@ export class Links {
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, file, key);
             const found = row === null ? null : this.offered(syntax, heads, row, name);
-            if (row === null || found === null) {continue;}
-            if (is<AmbientFailure>(found)) {return found;}
-            if (match === null) {match = found;}
-            else {
+            if (row === null || found === null) {
+                continue;
+            }
+            if (is<AmbientFailure>(found)) {
+                return found;
+            }
+            if (match === null) {
+                match = found;
+            } else {
                 const both = is<Targets>(match) && is<Targets>(found) ? shared(match, found) : null;
-                if (both === null) {return new AmbientConflict(row);}
+                if (both === null) {
+                    return new AmbientConflict(row);
+                }
                 match = both;
             }
             // Choose a route for each meaning without hiding a conflicting declaration.
-            if (!is<Targets>(found)) {continue;}
+            if (!is<Targets>(found)) {
+                continue;
+            }
             const allowed = this.ambients.allowed(row, file);
-            if (found.type !== null && (typeRoute === null || allowed)) {typeRoute = row;}
-            if (found.value !== null && (valueRoute === null || allowed)) {valueRoute = row;}
+            if (found.type !== null && (typeRoute === null || allowed)) {
+                typeRoute = row;
+            }
+            if (found.value !== null && (valueRoute === null || allowed)) {
+                valueRoute = row;
+            }
         }
-        const route = typeOnly ? typeRoute ?? valueRoute : valueRoute ?? typeRoute;
-        if (route !== null && !this.ambients.allowed(route, file)) {return new AmbientRestriction(route);}
+        const route = typeOnly ? (typeRoute ?? valueRoute) : (valueRoute ?? typeRoute);
+        if (route !== null && !this.ambients.allowed(route, file)) {
+            return new AmbientRestriction(route);
+        }
         return match === null && this.ambients.lacks(key.instance) ? new AmbientFailure() : match;
     }
 
@@ -520,15 +716,26 @@ export class Links {
         const key = syntax.file(file).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, file, key);
-            if (row !== null && syntax.file(row.module.position).parsed.unit().described()) {return true;}
+            if (row !== null && syntax.file(row.module.position).parsed.unit().described()) {
+                return true;
+            }
         }
         return false;
     }
 
-    private offered(syntax: Syntax, heads: Heads, row: AmbientModule, name: string): Targets | AmbientOmission | AmbientFailure | null {
+    private offered(
+        syntax: Syntax,
+        heads: Heads,
+        row: AmbientModule,
+        name: string,
+    ): Targets | AmbientOmission | AmbientFailure | null {
         const found = this.member(syntax, heads, row.module, name);
-        if (found === null) {return new AmbientFailure();}
-        if (is<Targets>(found)) {return found;}
+        if (found === null) {
+            return new AmbientFailure();
+        }
+        if (is<Targets>(found)) {
+            return found;
+        }
         const left = syntax.items.left(syntax.file(row.module.position).parsed.unit().key(), name);
         return left === null ? null : new AmbientOmission(syntax.items.omission(left).reason);
     }
@@ -556,7 +763,9 @@ export class Links {
     // The name in a list, or that of the declaration.
     exportSite(syntax: Syntax, heads: Heads, name: NameId): NodeId | null {
         const position = this.group(name, true);
-        if (position !== null) {return rowAt(this.groups, position).site();}
+        if (position !== null) {
+            return rowAt(this.groups, position).site();
+        }
         const definition = heads.definition(syntax, name);
         return definition === null ? null : definitionName(syntax, definition);
     }

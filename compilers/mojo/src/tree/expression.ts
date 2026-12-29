@@ -10,14 +10,18 @@ import type { Type } from "./type.js";
 export class Reference implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
 
-    constructor(binding: Id<Binding>) { this.binding = binding; }
+    constructor(binding: Id<Binding>) {
+        this.binding = binding;
+    }
 }
 
 // The object in a function of its struct.
 class Receiver implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) { this.text = text; }
+    constructor(text: string) {
+        this.text = text;
+    }
 }
 
 export type { Receiver };
@@ -88,7 +92,9 @@ export class Choice implements ImplicitlyCopyable {
 export class Take implements ImplicitlyCopyable {
     readonly place: Id<Expression>;
 
-    constructor(place: Id<Expression>) { this.place = place; }
+    constructor(place: Id<Expression>) {
+        this.place = place;
+    }
 }
 
 // `value.name`
@@ -154,15 +160,39 @@ export class Named implements ImplicitlyCopyable {
 export class ListLiteral implements ImplicitlyCopyable {
     readonly items: Run<Expression>;
 
-    constructor(items: Run<Expression>) { this.items = items; }
+    constructor(items: Run<Expression>) {
+        this.items = items;
+    }
 }
 
 // A type that is called, or that has a function, such as `List[Int32](capacity=4)`.
 export class TypeValue implements ImplicitlyCopyable {
     readonly type: Id<Type>;
 
-    constructor(type: Id<Type>) { this.type = type; }
+    constructor(type: Id<Type>) {
+        this.type = type;
+    }
 }
 
-export type Expression = Reference | Receiver | Intrinsic | TextLiteral | TruthLiteral | IntegerLiteral | FloatLiteral | AbsentLiteral | ListLiteral
-    | Invoke | Specialize | TypeValue | Unary | Binary | Choice | Take | Member | Load | Subscript | ByteRange | Named;
+export type Expression =
+    | Reference
+    | Receiver
+    | Intrinsic
+    | TextLiteral
+    | TruthLiteral
+    | IntegerLiteral
+    | FloatLiteral
+    | AbsentLiteral
+    | ListLiteral
+    | Invoke
+    | Specialize
+    | TypeValue
+    | Unary
+    | Binary
+    | Choice
+    | Take
+    | Member
+    | Load
+    | Subscript
+    | ByteRange
+    | Named;

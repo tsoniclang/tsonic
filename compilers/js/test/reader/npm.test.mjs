@@ -8,7 +8,9 @@ import { built, project } from "../support/packages.mjs";
 // Programs that call functions of Node and of packages. The real compiler checks and writes them, and Node runs them.
 
 test("a program uses functions of Node", () => {
-    const output = built({}, `
+    const output = built(
+        {},
+        `
         import { existsSync, readFileSync, writeFileSync } from "fs";
         import * as paths from "path";
         export function copy(folder: string, from: string, to: string): string {
@@ -20,14 +22,19 @@ test("a program uses functions of Node", () => {
         }
         export function read(path: string): string { return readFileSync(path, "utf8"); }
         export function readable(path: string): boolean { try { readFileSync(path, "utf8"); return true; } catch { return false; } }
-    `, ["copy", "read", "readable"]);
+    `,
+        ["copy", "read", "readable"],
+    );
     writeFileSync(join(output.cwd, "a.txt"), "text");
-    exercise(output, `
+    exercise(
+        output,
+        `
         assert.equal(api.copy(process.cwd(), "a.txt", "b.txt"), "text");
         assert.equal(api.copy(process.cwd(), "c.txt", "b.txt"), "c.txt");
         assert.throws(() => api.read("none"), error => error instanceof Error && error.message.startsWith("ENOENT: no such file"));
         assert.deepEqual([api.readable("a.txt"), api.readable("none")], [true, false]);
-    `);
+    `,
+    );
     assert.deepEqual([...new Set(output.manifest.bindings.map(row => row.specifier))].sort(), ["node:fs", "node:path"]);
 });
 
@@ -101,7 +108,9 @@ const shapes = {
 };
 
 test("classes of a package with their members", () => {
-    const output = built({ shapes }, `
+    const output = built(
+        { shapes },
+        `
         import { Circle, draw, Shape, Style } from "shapes";
         export function name(text: string): string { return new Shape(text).name(); }
         export function sides(): float64 { return Shape.square("a").sides() * 10 + new Shape("b", 5).sides(); }
@@ -116,37 +125,51 @@ test("classes of a package with their members", () => {
             style.width = null;
             return draw(new Shape("a"), other);
         }
-    `, ["name", "sides", "area", "same", "owner", "base", "drawn"]);
-    exercise(output, `
+    `,
+        ["name", "sides", "area", "same", "owner", "base", "drawn"],
+    );
+    exercise(
+        output,
+        `
         import { seen } from "shapes";
         assert.equal(api.name("a"), "a"); assert.throws(() => api.name(""), /^Error: a name is needed$/);
         assert.equal(api.sides(), 45); assert.equal(api.area(), 24); assert.equal(api.same(), true);
         assert.deepEqual([api.owner(true), api.owner(false), api.base()], [true, false, 0]);
         assert.equal(api.drawn(true), "awide"); assert.equal(api.drawn(false), "awide");
         assert.deepEqual(seen, [{ mode: "wide", label: "label", width: 2 }, { mode: "wide", label: null }]);
-    `);
+    `,
+    );
 });
 
 test("a program waits for a promise of a library, and a library for a task", () => {
-    const output = built({ shapes }, `
+    const output = built(
+        { shapes },
+        `
         import { finish, later, many, never } from "shapes";
         export async function twice(value: owned<string>): Task<string> { return (await later(1, value)) + (await later(1, value)); }
         export async function caught(): Task<string> { try { return await later(1, "bad"); } catch (error) { return error.message; } }
         export async function count(ms: owned<float64>): Task<uint32> { await never(1); const found = await many(ms); return found === null ? 0 : found.count; }
         export function given(value: string): void { const own = value; finish(twice(own)); }
         export function dropped(): void { const work = later(1, "bad"); throw new Error("caller"); }
-    `, ["twice", "caught", "count", "given", "dropped"]);
-    exercise(output, `
+    `,
+        ["twice", "caught", "count", "given", "dropped"],
+    );
+    exercise(
+        output,
+        `
         import * as shapes from "shapes";
         assert.equal(await api.twice("a"), "aa"); await assert.rejects(api.twice("bad"), /^Error: late$/);
         assert.equal(await api.caught(), "late"); assert.deepEqual([await api.count(0), await api.count(1)], [0, 2]);
         assert.throws(() => api.dropped(), /caller/); api.given("b"); await new Promise(resolve => setTimeout(resolve, 30)); assert.equal(shapes.result, "bb");
         api.given("bad"); await new Promise(resolve => setTimeout(resolve, 30)); assert.equal(shapes.result, "late");
-    `);
+    `,
+    );
 });
 
 test("everything that a library throws is an error of the program", () => {
-    const output = built({ words }, `
+    const output = built(
+        { words },
+        `
         import { broken, half, next } from "words";
         export function error(): void { broken("error"); }
         export function text(): void { broken("text"); }
@@ -154,21 +177,30 @@ test("everything that a library throws is an error of the program", () => {
         export function unfit(): string { return half(); }
         export function handled(): boolean { try { broken("nothing"); return false; } catch { return true; } }
         export function later(): void { let call = next(); call(); call(); }
-    `, ["error", "text", "nothing", "handled", "later", "unfit"]);
-    exercise(output, `
+    `,
+        ["error", "text", "nothing", "handled", "later", "unfit"],
+    );
+    exercise(
+        output,
+        `
         for (const [name, message] of [["error", /^an error$/], ["text", /^a text$/], ["nothing", /./], ["later", /^again$/], ["unfit", /half of a surrogate pair/]]) {
             assert.throws(api[name], error => error instanceof Error && message.test(error.message), name);
         }
         assert.equal(api.handled(), true);
-    `);
+    `,
+    );
 });
 
 test("a function is a value, and the function that calls the library is written once in a module", () => {
-    const output = built({ words }, `
+    const output = built(
+        { words },
+        `
         import { show } from "words";
         function use(call: (value: string | null) => string | null, value: string): string { return call(value) ?? "none"; }
         export function twice(value: string): string { return use(show, show(value) ?? "none"); }
-    `, ["twice"]);
+    `,
+        ["twice"],
+    );
     exercise(output, 'assert.equal(api.twice("a"), "a");');
     const file = text(output, output.manifest.exports[0].module);
     assert.equal(file.match(/^function show/gm).length, 1);
@@ -177,24 +209,46 @@ test("a function is a value, and the function that calls the library is written 
 
 test("the output has to load the package that was described", () => {
     const cwd = project({ words });
-    writeFileSync(join(cwd, "main.ts"), 'import { version } from "words"; export function main(): void { if (version() !== "1.2") throw new Error("other"); }');
+    writeFileSync(
+        join(cwd, "main.ts"),
+        'import { version } from "words"; export function main(): void { if (version() !== "1.2") throw new Error("other"); }',
+    );
     // Another copy of the package is nearer to this output.
     const at = join(cwd, "inner/node_modules/words");
     mkdirSync(at, { recursive: true });
-    for (const [name, content] of [["package.json", JSON.stringify({ name: "words", version: "2.0.0", type: "module", exports: { types: "./index.d.ts", default: "./index.js" } })], ["index.d.ts", words.types], ["index.js", words.code]]) {
+    for (const [name, content] of [
+        [
+            "package.json",
+            JSON.stringify({
+                name: "words",
+                version: "2.0.0",
+                type: "module",
+                exports: { types: "./index.d.ts", default: "./index.js" },
+            }),
+        ],
+        ["index.d.ts", words.types],
+        ["index.js", words.code],
+    ]) {
         writeFileSync(join(at, name), content);
     }
     const { stderr } = build(cwd, { output: "inner/out" }, 1);
-    assert.match(stderr, /^main\.ts:1:69 JS_PROVIDER version of \S+ is in a copy of words that the output cannot load\.\n$/);
+    assert.match(
+        stderr,
+        /^main\.ts:1:69 JS_PROVIDER version of \S+ is in a copy of words that the output cannot load\.\n$/,
+    );
     build(cwd, { output: "outer/deep/out" });
     assert.equal(execute(cwd, 'await import("./outer/deep/out/start.mjs");').stdout, "");
 });
 
 test("an imported Camera and its copy have one identity, unlike a second Camera", () => {
-    const output = built({ sample: {
-        types: "export declare class Camera { focus(): void; }",
-        code: "export class Camera { focus() {} }",
-    } }, `
+    const output = built(
+        {
+            sample: {
+                types: "export declare class Camera { focus(): void; }",
+                code: "export class Camera { focus() {} }",
+            },
+        },
+        `
         import { Camera } from "sample";
         export function same(): boolean {
             const first = new Camera();
@@ -202,6 +256,8 @@ test("an imported Camera and its copy have one identity, unlike a second Camera"
             const other = new Camera();
             return first === second && first !== other;
         }
-    `, ["same"]);
+    `,
+        ["same"],
+    );
     exercise(output, "assert.equal(api.same(), true);");
 });

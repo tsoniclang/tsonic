@@ -14,5 +14,5 @@ export {
     relative,
     resolve,
     sep,
-    toNamespacedPath
+    toNamespacedPath,
 } from "../path";

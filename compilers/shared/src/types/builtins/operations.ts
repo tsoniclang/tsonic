@@ -67,7 +67,9 @@ class Inputs implements ImplicitlyCopyable {
     }
 
     at(position: uint32): PassingMode {
-        if (position > 2) {return ownedPassing;}
+        if (position > 2) {
+            return ownedPassing;
+        }
         return position === 0 ? this.first : position === 1 ? this.second : this.third;
     }
 }
@@ -81,8 +83,12 @@ const filling = new Inputs(mutablePassing, ownedPassing, readPassing);
 class Family implements ImplicitlyCopyable {
     readonly label: string;
 
-    constructor(label: string) { this.label = label; }
-    same(other: Family): boolean { return this.label === other.label; }
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: Family): boolean {
+        return this.label === other.label;
+    }
 }
 
 const familyResource = new Family("resource");
@@ -104,16 +110,24 @@ class BuiltIn implements ImplicitlyCopyable {
         this.effect = effect;
     }
 
-    same(other: BuiltIn): boolean { return this.label === other.label; }
+    same(other: BuiltIn): boolean {
+        return this.label === other.label;
+    }
 
     // Whether a call with this number of inputs can fail.
-    fails(inputs: uint32): boolean { return this.effect.failsWith !== 0 && inputs >= this.effect.failsWith; }
+    fails(inputs: uint32): boolean {
+        return this.effect.failsWith !== 0 && inputs >= this.effect.failsWith;
+    }
 
     // Whether a call writes the whole of what its first input refers to. A target needs no storage for this loan.
-    replaces(): boolean { return this.family.same(familyPlace); }
+    replaces(): boolean {
+        return this.family.same(familyPlace);
+    }
 
     resultMode(): PassingMode {
-        if (!this.effect.lends) {return ownedPassing;}
+        if (!this.effect.lends) {
+            return ownedPassing;
+        }
         // Raw interior access grants an exclusive loan through a read of the cell.
         return this.same(builtCellAccess) ? mutablePassing : this.inputs.at(0);
     }

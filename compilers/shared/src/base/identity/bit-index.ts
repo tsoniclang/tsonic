@@ -20,7 +20,9 @@ export class BitIndex {
         this.patterns = new PairIndex();
     }
 
-    count(): uint32 { return this.patterns.count(); }
+    count(): uint32 {
+        return this.patterns.count();
+    }
 
     lookup(bits: NumericBits): uint32 | null {
         const first = this.upper.lookup(bits.word0, bits.word1);

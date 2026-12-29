@@ -15,7 +15,7 @@ export class CpuInfo {
         timesNiceMs: float64,
         timesSysMs: float64,
         timesIdleMs: float64,
-        timesIrqMs: float64
+        timesIrqMs: float64,
     ) {
         this.model = model;
         this.speedMhz = speedMhz;
@@ -41,7 +41,7 @@ export class NetworkAddress {
         family: string,
         mac: string,
         internal: boolean,
-        scopeId: uint32 | null
+        scopeId: uint32 | null,
     ) {
         this.address = address;
         this.netmask = netmask;
@@ -69,13 +69,7 @@ export class UserInfo {
     readonly shell: string | null;
     readonly homedir: string;
 
-    constructor(
-        username: string,
-        uid: int32,
-        gid: int32,
-        shell: string | null,
-        homedir: string
-    ) {
+    constructor(username: string, uid: int32, gid: int32, shell: string | null, homedir: string) {
         this.username = username;
         this.uid = uid;
         this.gid = gid;
@@ -92,7 +86,7 @@ export class OsConstants {
     constructor(
         signals: owned<Map<string, int32>>,
         errno: owned<Map<string, int32>>,
-        priority: owned<Map<string, int32>>
+        priority: owned<Map<string, int32>>,
     ) {
         this.signals = move(signals);
         this.errno = move(errno);

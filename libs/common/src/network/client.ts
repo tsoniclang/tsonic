@@ -23,7 +23,10 @@ export class Received {
 }
 
 export async function readResponse(
-    connection: owned<Connection>, method: string, observer: owned<Observer | null>, upload: owned<Upload | null>
+    connection: owned<Connection>,
+    method: string,
+    observer: owned<Observer | null>,
+    upload: owned<Upload | null>,
 ): Task<Received> {
     let decoder = new Decoder(true, method, fieldLimit);
     try {
@@ -31,23 +34,33 @@ export async function readResponse(
             const head = decoder.head();
             if (head !== null) {
                 if (decoder.informational()) {
-                    if (observer !== null) {observer.inform(head);}
+                    if (observer !== null) {
+                        observer.inform(head);
+                    }
                     continue;
                 }
-                if (upload !== null) {upload.check(true);}
+                if (upload !== null) {
+                    upload.check(true);
+                }
                 return new Received(move(head), move(decoder));
             }
             const bytes = await connection.read(16384);
             if (bytes === null) {
-                if (observer !== null) {observer.ended();}
+                if (observer !== null) {
+                    observer.ended();
+                }
                 decoder.end();
             } else {
-                if (observer !== null) {observer.read();}
+                if (observer !== null) {
+                    observer.read();
+                }
                 decoder.put(move(bytes));
             }
         }
     } catch (error) {
-        if (upload !== null) {upload.check(false);}
+        if (upload !== null) {
+            upload.check(false);
+        }
         throw move(error);
     }
 }

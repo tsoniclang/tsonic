@@ -1,4 +1,15 @@
-import type { ArithmeticPolicy, Budget, CopyRequirement, DiagnosticCode, Fault, Kind, NumericDomain, NumericOperator, PassingMode, Activity } from "./client.mjs";
+import type {
+    ArithmeticPolicy,
+    Budget,
+    CopyRequirement,
+    DiagnosticCode,
+    Fault,
+    Kind,
+    NumericDomain,
+    NumericOperator,
+    PassingMode,
+    Activity,
+} from "./client.mjs";
 
 export const budgetBytes: Budget;
 export const budgetDiagnostics: Budget;

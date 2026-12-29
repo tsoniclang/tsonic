@@ -38,10 +38,7 @@ export function text(source: owned<ReadableSource>): Task<string> {
     return text(move(source), "utf8");
 }
 
-export async function text(
-    source: owned<ReadableSource>,
-    encoding: string
-): Task<string> {
+export async function text(source: owned<ReadableSource>, encoding: string): Task<string> {
     let parts: string[] = [];
     try {
         let decoder = new StringDecoder(encoding);

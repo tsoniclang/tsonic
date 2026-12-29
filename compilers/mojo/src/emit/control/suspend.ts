@@ -18,8 +18,21 @@ import { Advance, Await, type Background, Element, Produce, Scalar, type Start, 
 import type { OperationId } from "@core/operations/operation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeCharacterat, runtimeCharacterwidth, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
-    runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
+import {
+    runtimeAddress,
+    runtimeArrived,
+    runtimeAsks,
+    runtimeBackground,
+    runtimeCharacterat,
+    runtimeCharacterwidth,
+    type RuntimeName,
+    runtimeReceived,
+    runtimeStepends,
+    runtimeStepitem,
+    runtimeStepwaits,
+    runtimeTakeitem,
+    runtimeWaits,
+} from "../../runtime/catalog.js";
 import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
@@ -28,7 +41,19 @@ import { Assign, Evaluate, For, If, Return, type Statement, Variable } from "../
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, truth, typeValue } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke1,
+    invoke2,
+    member,
+    method0,
+    method1,
+    reference,
+    truth,
+    typeValue,
+} from "../frame/expression.js";
 import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import { infallible } from "../releases/handler.js";
@@ -44,7 +69,9 @@ export function innerType(source: Source): TypeId {
 // frame.base.head, or another part of the base
 export function basePart(frame: mut<Frame>, name: string): ExpressionId {
     const own = frame.fields.frame;
-    if (own === null) {throw new Error("A body that waits without a frame");}
+    if (own === null) {
+        throw new Error("A body that waits without a frame");
+    }
     const base = member(frame.link.tree, own, "base");
     return member(frame.link.tree, base, name);
 }
@@ -56,7 +83,9 @@ export function headPart(frame: mut<Frame>, name: string): ExpressionId {
 
 function loopOf(frame: Frame): ExpressionId {
     const loop = frame.loop;
-    if (loop === null) {throw new Error("A body that waits without the loop");}
+    if (loop === null) {
+        throw new Error("A body that waits without the loop");
+    }
     return loop;
 }
 
@@ -67,7 +96,9 @@ function named(frame: mut<Frame>, name: RuntimeName): ExpressionId {
 
 // The step ends here. The next one goes on at this point.
 function leaving(frame: mut<Frame>, discard: IdList<Statement>, result: RuntimeName): void {
-    for (let i: uint32 = 0; i < discard.count(); i += 1) {frame.include(discard.at(i));}
+    for (let i: uint32 = 0; i < discard.count(); i += 1) {
+        frame.include(discard.at(i));
+    }
     const step = named(frame, result);
     frame.statement(new Return(step));
 }
@@ -88,12 +119,20 @@ function deliver(frame: mut<Frame>, value: ExpressionId): void {
 
 function positionOf(frame: Frame): ExpressionId {
     const position = frame.fields.frame;
-    if (position === null) {throw new Error("An await needs a coroutine frame");}
+    if (position === null) {
+        throw new Error("An await needs a coroutine frame");
+    }
     return position;
 }
 
 // The part of an operation before its point. False if the step ends there in any case.
-export function ask(frame: mut<Frame>, source: Source, operation: Start | Await | Yield | Advance, number: uint32, discard: IdList<Statement>): boolean {
+export function ask(
+    frame: mut<Frame>,
+    source: Source,
+    operation: Start | Await | Yield | Advance,
+    number: uint32,
+    discard: IdList<Statement>,
+): boolean {
     if (is<Await>(operation)) {
         const task = taken(frame, source, operation.task);
         if (frame.link.names.functions.mixed && source.form.same(taskForm)) {
@@ -121,21 +160,34 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
         const value = taken(frame, source, operation.value);
         deliver(frame, value);
         pause(frame, number, runtimeStepitem, discard);
-    } else {pause(frame, number, runtimeStepwaits, discard);}
+    } else {
+        pause(frame, number, runtimeStepwaits, discard);
+    }
     return false;
 }
 
 // if waits(frame.base.head, 2): return stepwaits
-export function wait(frame: mut<Frame>, source: Source, number: uint32, discard: IdList<Statement>, awaits: boolean): void {
+export function wait(
+    frame: mut<Frame>,
+    source: Source,
+    number: uint32,
+    discard: IdList<Statement>,
+    awaits: boolean,
+): void {
     const head = basePart(frame, "head");
     const point = integer(frame.link.tree, number);
     const owner = loopOf(frame);
     const subscribed = awaits && frame.link.names.functions.mixed && source.form.same(taskForm);
     const place = positionOf(frame);
-    const test = subscribed ? pendingAnswer(frame.link, owner, place) : runtimeCall2(frame.link, runtimeWaits, head, point);
+    const test = subscribed
+        ? pendingAnswer(frame.link, owner, place)
+        : runtimeCall2(frame.link, runtimeWaits, head, point);
     frame.enter();
-    if (subscribed) {pause(frame, number, runtimeStepwaits, discard);}
-    else {leaving(frame, discard, runtimeStepwaits);}
+    if (subscribed) {
+        pause(frame, number, runtimeStepwaits, discard);
+    } else {
+        leaving(frame, discard, runtimeStepwaits);
+    }
     const inside = frame.leave();
     const block = frame.link.tree.block(inside);
     frame.statement(new If(test, block, null));
@@ -150,7 +202,9 @@ export function leaveClosed(frame: mut<Frame>): void {
         const closed = integer(frame.link.tree, 2);
         frame.statement(new Assign(delivery.leaving, closed));
     }
-    if (frame.visitor !== null && delivery === null) {return frame.statement(new Return(null));}
+    if (frame.visitor !== null && delivery === null) {
+        return frame.statement(new Return(null));
+    }
     const step = delivery !== null ? truth(frame.link.tree, false) : named(frame, runtimeStepends);
     frame.statement(new Return(step));
 }
@@ -188,14 +242,18 @@ function received(frame: mut<Frame>, source: Source, task: SlotId, type: Id<Type
 // received[String](frame.base.head, loop)
 export function receive(frame: mut<Frame>, source: Source, variables: Variables, operation: Await): void {
     const task = operation.task;
-    if (is<Id<Constant>>(task)) {throw new Error("Expected a task with a slot");}
+    if (is<Id<Constant>>(task)) {
+        throw new Error("Expected a task with a slot");
+    }
     if (frame.link.names.functions.mixed && source.form.same(taskForm)) {
         const owner = loopOf(frame);
         const place = positionOf(frame);
         let action = new IdList<Statement>();
         const key = takeAnswer(frame.link, owner, place, action);
         const output = operation.result;
-        if (output === null) {return frame.includeAll(action);}
+        if (output === null) {
+            return frame.includeAll(action);
+        }
         const type = source.slot(task).type;
         const value = takeValue(frame.link, type, owner, key, action);
         frame.includeAll(action);
@@ -247,35 +305,64 @@ function quiet(source: Source, projection: Projection, operation: OperationId, w
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const id = source.code.at(starts, i);
         const site = source.code.start(id).site;
-        if (!is<Edge>(site) || !site.way.same(way)) {continue;}
+        if (!is<Edge>(site) || !site.way.same(way)) {
+            continue;
+        }
         const answer = source.code.answer(id);
-        if (!is<Possible>(answer)) {continue;}
-        if (source.code.route(answer.route).first !== null || projection.changes(id).count() !== 0) {return false;}
+        if (!is<Possible>(answer)) {
+            continue;
+        }
+        if (source.code.route(answer.route).first !== null || projection.changes(id).count() !== 0) {
+            return false;
+        }
     }
     return true;
 }
 
 function storage(frame: mut<Frame>, waits: boolean, value: ExpressionId): ExpressionId {
     const type = frame.link.plain(intrinsicInt);
-    if (!waits) {return frame.keep(value, type);}
+    if (!waits) {
+        return frame.keep(value, type);
+    }
     const zero = integer(frame.link.tree, 0);
     const home = frame.field("progress", type, zero);
-    if (home === null) {throw new Error("Expected storage for a loop across a wait");}
+    if (home === null) {
+        throw new Error("Expected storage for a loop across a wait");
+    }
     frame.statement(new Assign(home, value));
     return home;
 }
 
-export function progress(frame: mut<Frame>, source: Source, loop: OperationId, waits: boolean, projection: Projection): Progress | Traversal | null {
+export function progress(
+    frame: mut<Frame>,
+    source: Source,
+    loop: OperationId,
+    waits: boolean,
+    projection: Projection,
+): Progress | Traversal | null {
     const request = source.code.request(loop);
-    if (request === null) {return null;}
+    if (request === null) {
+        return null;
+    }
     const operation = source.code.body.row(request).operation;
-    if (!is<Advance>(operation)) {throw new Error("Expected the published loop request");}
-    if (is<Produce>(operation.item)) {return null;}
+    if (!is<Advance>(operation)) {
+        throw new Error("Expected the published loop request");
+    }
+    if (is<Produce>(operation.item)) {
+        return null;
+    }
     let view = slotValue(frame, source, operation.source);
-    if (is<Scalar>(operation.item)) {view = method0(frame.link.tree, view, "as_bytes");}
-    if (!waits && is<Element>(operation.item) && !source.slot(operation.source).content.mutable()
-        && source.program.copies(source.program.types.argument(source.slot(operation.source).type, 0))
-        && quiet(source, projection, request, wayEnded) && quiet(source, projection, source.code.body.operation(operation.end, 0), wayLeft)) {
+    if (is<Scalar>(operation.item)) {
+        view = method0(frame.link.tree, view, "as_bytes");
+    }
+    if (
+        !waits &&
+        is<Element>(operation.item) &&
+        !source.slot(operation.source).content.mutable() &&
+        source.program.copies(source.program.types.argument(source.slot(operation.source).type, 0)) &&
+        quiet(source, projection, request, wayEnded) &&
+        quiet(source, projection, source.code.body.operation(operation.end, 0), wayLeft)
+    ) {
         const name = itemName(source, request);
         const binding = frame.link.tree.bindings.add(new Binding(name));
         const value = reference(frame.link.tree, binding);
@@ -292,16 +379,26 @@ export function progress(frame: mut<Frame>, source: Source, loop: OperationId, w
 // Use the local installed from the item, including the write after an unnamed read.
 function itemName(source: Source, request: OperationId): string | null {
     const read = following(source.code, request);
-    if (read === null) {return null;}
+    if (read === null) {
+        return null;
+    }
     const body: borrow<Body> = source.code.body;
     const item = filled(body, body.row(read).operation);
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     const name = source.wanted(item);
-    if (name !== null) {return name;}
+    if (name !== null) {
+        return name;
+    }
     const install = following(source.code, read);
-    if (install === null) {return null;}
+    if (install === null) {
+        return null;
+    }
     const op = body.row(install).operation;
-    if (!is<Write>(op) || !is<Id<Slot>>(op.value) || !op.value.same(item)) {return null;}
+    if (!is<Write>(op) || !is<Id<Slot>>(op.value) || !op.value.same(item)) {
+        return null;
+    }
     const slot = filled(body, op);
     return slot === null ? null : source.wanted(slot);
 }
@@ -341,7 +438,9 @@ export function answer(frame: mut<Frame>, source: Source, operation: Advance, cu
 // The answer of a sequence: `rows^.next(loop)`, or `arrived(frame.base.head, loop)` behind a point.
 function produced(frame: mut<Frame>, source: Source, operation: Advance): ExpressionId {
     const request = operation.item;
-    if (!is<Produce>(request)) {throw new Error("Expected a sequence request");}
+    if (!is<Produce>(request)) {
+        throw new Error("Expected a sequence request");
+    }
     if (request.waits) {
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
@@ -359,7 +458,9 @@ function produced(frame: mut<Frame>, source: Source, operation: Advance): Expres
 function keepAnswer(frame: mut<Frame>, source: Source, found: ExpressionId): ExpressionId {
     const address = frame.link.runtimeType(runtimeAddress);
     const type = typeOf1(frame.link, intrinsicOptional, address);
-    if (source.fails(frame.current)) {return frame.keep(found, type);}
+    if (source.fails(frame.current)) {
+        return frame.keep(found, type);
+    }
     const name = frame.link.tree.bindings.add(new Binding(null));
     frame.statement(new Variable(name, type, null));
     const result = reference(frame.link.tree, name);
@@ -370,7 +471,13 @@ function keepAnswer(frame: mut<Frame>, source: Source, found: ExpressionId): Exp
 }
 
 // The sequence and its item, if there is one.
-export function item(frame: mut<Frame>, source: Source, variables: Variables, operation: Advance, found: ExpressionId): void {
+export function item(
+    frame: mut<Frame>,
+    source: Source,
+    variables: Variables,
+    operation: Advance,
+    found: ExpressionId,
+): void {
     const request = operation.item;
     if (is<Scalar>(request)) {
         const view = slotValue(frame, source, operation.source);
@@ -388,7 +495,9 @@ export function item(frame: mut<Frame>, source: Source, variables: Variables, op
         const one = integer(frame.link.tree, 1);
         return bump(frame, found, one);
     }
-    if (!is<Produce>(request)) {throw new Error("Expected a sequence request");}
+    if (!is<Produce>(request)) {
+        throw new Error("Expected a sequence request");
+    }
     const kind = source.slot(operation.source).type;
     const form = valueType(frame.link, kind);
     const callee = typeValue(frame.link.tree, form);
@@ -407,8 +516,9 @@ export function item(frame: mut<Frame>, source: Source, variables: Variables, op
 
 // The body gives its result, or a sequence ends.
 export function conclude(frame: mut<Frame>, source: Source, value: ExpressionId | null): void {
-    if (value !== null) {deliver(frame, value);}
-    else if (source.form.waits && !source.form.yields) {
+    if (value !== null) {
+        deliver(frame, value);
+    } else if (source.form.waits && !source.form.yields) {
         const nothing = frame.link.tree.expressions.add(absent);
         deliver(frame, nothing);
     }

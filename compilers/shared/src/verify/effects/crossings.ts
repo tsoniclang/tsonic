@@ -18,7 +18,9 @@ export class Crossings {
         this.needed = new PairIndex();
     }
 
-    any(): boolean { return this.pending.count() !== 0; }
+    any(): boolean {
+        return this.pending.count() !== 0;
+    }
 
     note(this: mut<Crossings>, grant: Id<Entry>, cut: OperationId, input: uint32): Id<Crossing> {
         const known = this.grants.insert(grant.position, cut.position, this.pending.count());
@@ -30,6 +32,10 @@ export class Crossings {
         this.needed.insert(row.input, row.cut.position, id.position);
     }
 
-    count(): uint32 { return this.needed.count(); }
-    at(row: uint32): Crossing { return this.pending.at(new Id<Crossing>(this.needed.valueAt(row))); }
+    count(): uint32 {
+        return this.needed.count();
+    }
+    at(row: uint32): Crossing {
+        return this.pending.at(new Id<Crossing>(this.needed.valueAt(row)));
+    }
 }

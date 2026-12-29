@@ -2,7 +2,8 @@ type uint32 = number;
 type mut<T> = T;
 
 export class PairIndex {
-    private readonly brand: void; constructor();
+    private readonly brand: void;
+    constructor();
     lookup(left: uint32, right: uint32): uint32 | null;
     pop(this: mut<PairIndex>): void;
     leftAt(row: uint32): uint32;
@@ -13,7 +14,8 @@ export class PairIndex {
 }
 
 export class TextIndex {
-    private readonly brand: void; constructor(limit: uint32);
+    private readonly brand: void;
+    constructor(limit: uint32);
     lookup(key: string): uint32 | null;
     intern(this: mut<TextIndex>, key: string): uint32 | null;
     key(index: uint32): string;
@@ -21,7 +23,8 @@ export class TextIndex {
 }
 
 export class Uint32Vector {
-    private readonly brand: void; constructor(limit: uint32);
+    private readonly brand: void;
+    constructor(limit: uint32);
     count(): uint32;
     at(index: uint32): uint32;
     append(this: mut<Uint32Vector>, value: uint32): void;

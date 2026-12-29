@@ -3,7 +3,15 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { ExternalRules, OperationRule, RulesId } from "../../source/external.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
@@ -22,8 +30,13 @@ export class CallableHeader implements ImplicitlyCopyable {
     // `async` and `*` before the function.
     readonly suspension: FunctionModifier | null;
 
-    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: RulesId | null,
-        suspension: FunctionModifier | null) {
+    constructor(
+        signature: TypeId,
+        receiver: PassingMode | null,
+        bodyResult: TypeId,
+        external: RulesId | null,
+        suspension: FunctionModifier | null,
+    ) {
         this.signature = signature;
         this.receiver = receiver;
         this.bodyResult = bodyResult;
@@ -60,13 +73,17 @@ export class ClassHeader implements ImplicitlyCopyable {
     }
 
     // Two values can be asked whether they are the same object.
-    compares(): boolean { return this.reference || (this.rule !== null && this.rule.identity); }
+    compares(): boolean {
+        return this.reference || (this.rule !== null && this.rule.identity);
+    }
 }
 
 export class InterfaceHeader implements ImplicitlyCopyable {
     readonly self: TypeId;
 
-    constructor(self: TypeId) { this.self = self; }
+    constructor(self: TypeId) {
+        this.self = self;
+    }
 }
 
 export class FieldHeader implements ImplicitlyCopyable {
@@ -111,13 +128,17 @@ export class Place implements ImplicitlyCopyable {
 export class AliasHeader implements ImplicitlyCopyable {
     readonly target: TypeId;
 
-    constructor(target: TypeId) { this.target = target; }
+    constructor(target: TypeId) {
+        this.target = target;
+    }
 }
 
 export class ConstantHeader implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeader | AliasHeader | ConstantHeader;
@@ -160,15 +181,23 @@ export class Declarations {
         this.modules = new PairIndex();
         this.answers = new PairIndex();
         this.hooks = new PairIndex();
-        for (let index: uint32 = 0; index < count; index += 1) {this.headers.append(null);}
+        for (let index: uint32 = 0; index < count; index += 1) {
+            this.headers.append(null);
+        }
     }
 
     extend(this: mut<Declarations>, count: uint32): void {
-        while (this.headers.count() < count) {this.headers.append(null);}
+        while (this.headers.count() < count) {
+            this.headers.append(null);
+        }
     }
 
-    count(): uint32 { return this.headers.count(); }
-    at(id: DeclarationId): borrow<Header | null, this> { return this.headers.at(id); }
+    count(): uint32 {
+        return this.headers.count();
+    }
+    at(id: DeclarationId): borrow<Header | null, this> {
+        return this.headers.at(id);
+    }
 
     contract(this: mut<Declarations>, rules: owned<ExternalRules>): RulesId {
         const id = new Id<ExternalRules>(this.contracts.count());
@@ -176,7 +205,9 @@ export class Declarations {
         return id;
     }
 
-    rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
+    rules(id: owned<RulesId>): borrow<ExternalRules> {
+        return this.contracts.at(id);
+    }
 
     // Complete the contract once the fields of every result type are known.
     completeRules(this: mut<Declarations>, id: RulesId, effects: OperationRule): void {
@@ -186,7 +217,9 @@ export class Declarations {
 
     split(this: mut<Declarations>, id: RulesId, places: owned<List<Place>>): void {
         const position = rowCount(this.places);
-        if (this.results.insert(id.position, 0, position) !== null) {throw new Error("Repeated result");}
+        if (this.results.insert(id.position, 0, position) !== null) {
+            throw new Error("Repeated result");
+        }
         appendRow(this.places, move(places));
     }
 
@@ -197,7 +230,9 @@ export class Declarations {
 
     place(id: RulesId, index: uint32): Place {
         const position = this.results.lookup(id.position, 0);
-        if (position === null) {throw new Error("Missing result");}
+        if (position === null) {
+            throw new Error("Missing result");
+        }
         return rowAt(rowAt(this.places, position), index);
     }
 
@@ -207,7 +242,13 @@ export class Declarations {
         return known === null ? null : new Id<ExternalRules>(known);
     }
 
-    apply(this: mut<Declarations>, rules: RulesId, owner: uint32, actuals: uint32, closed: owned<ExternalRules>): RulesId {
+    apply(
+        this: mut<Declarations>,
+        rules: RulesId,
+        owner: uint32,
+        actuals: uint32,
+        closed: owned<ExternalRules>,
+    ): RulesId {
         const next = this.families.count();
         const family = this.families.insert(rules.position, owner, next) ?? next;
         const id = this.contract(move(closed));
@@ -216,19 +257,25 @@ export class Declarations {
     }
 
     publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
-        if (this.at(id) !== null) {throw new Error("Header already published");}
+        if (this.at(id) !== null) {
+            throw new Error("Header already published");
+        }
         this.headers.exchange(id, header);
     }
 
     open(this: mut<Declarations>, header: owned<OpenFunction>): void {
         const id = header.id;
-        if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) {throw new Error("Header already published");}
+        if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) {
+            throw new Error("Header already published");
+        }
         appendRow(this.openings, move(header));
     }
 
     // The body gave the result with these `return` expressions.
     give(this: mut<Declarations>, id: DeclarationId, returns: owned<List<ReturnSource>>): void {
-        if (this.given.insert(id.position, 0, rowCount(this.returns)) !== null) {throw new Error("Repeated result");}
+        if (this.given.insert(id.position, 0, rowCount(this.returns)) !== null) {
+            throw new Error("Repeated result");
+        }
         appendRow(this.returns, move(returns));
     }
 
@@ -239,31 +286,47 @@ export class Declarations {
 
     returnAt(id: DeclarationId, position: uint32): ReturnSource {
         const row = this.given.lookup(id.position, 0);
-        if (row === null) {throw new Error("The function has a written result");}
+        if (row === null) {
+            throw new Error("The function has a written result");
+        }
         return rowAt(rowAt(this.returns, row), position);
     }
 
     // Whether the function has no result, because its body was not checked or was refused.
-    unfinished(id: DeclarationId): boolean { return this.opened.lookup(id.position, 0) !== null && this.at(id) === null; }
+    unfinished(id: DeclarationId): boolean {
+        return this.opened.lookup(id.position, 0) !== null && this.at(id) === null;
+    }
 
     // Whether the function waits for the result of its body.
-    waits(id: DeclarationId): boolean { return this.unfinished(id) && this.refused.lookup(id.position, 0) === null; }
+    waits(id: DeclarationId): boolean {
+        return this.unfinished(id) && this.refused.lookup(id.position, 0) === null;
+    }
 
     opening(id: DeclarationId): borrow<OpenFunction, this> {
         const row = this.opened.lookup(id.position, 0);
-        if (row === null) {throw new Error("The function has a written result");}
+        if (row === null) {
+            throw new Error("The function has a written result");
+        }
         return rowAt(this.openings, row);
     }
 
     // The body gives no result, or it cannot run. There is a finding for that.
-    refuseBody(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
-    refusedBody(id: DeclarationId): boolean { return this.refused.lookup(id.position, 0) !== null; }
-
-    number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
-        if (this.modules.insert(id.position, 0, position) !== null) {throw new Error("Repeated constant declaration");}
+    refuseBody(this: mut<Declarations>, id: DeclarationId): void {
+        this.refused.insert(id.position, 0, 0);
+    }
+    refusedBody(id: DeclarationId): boolean {
+        return this.refused.lookup(id.position, 0) !== null;
     }
 
-    module(id: DeclarationId): uint32 | null { return this.modules.lookup(id.position, 0); }
+    number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
+        if (this.modules.insert(id.position, 0, position) !== null) {
+            throw new Error("Repeated constant declaration");
+        }
+    }
+
+    module(id: DeclarationId): uint32 | null {
+        return this.modules.lookup(id.position, 0);
+    }
 
     // The numbers were given in order.
     numbered(position: uint32): DeclarationId | null {
@@ -276,10 +339,14 @@ export class Declarations {
     }
 
     answer(this: mut<Declarations>, id: DeclarationId, term: TypeId): void {
-        if (this.terms.insert(id.position, 0, term.position) !== null) {throw new Error("Repeated initializer");}
+        if (this.terms.insert(id.position, 0, term.position) !== null) {
+            throw new Error("Repeated initializer");
+        }
     }
 
-    learn(this: mut<Declarations>, node: NodeId, term: TypeId): void { this.answers.insert(node.position, 0, term.position); }
+    learn(this: mut<Declarations>, node: NodeId, term: TypeId): void {
+        this.answers.insert(node.position, 0, term.position);
+    }
 
     learned(node: NodeId): TypeId | null {
         const position = this.answers.lookup(node.position, 0);
@@ -287,15 +354,21 @@ export class Declarations {
     }
 
     // The request or question at the node has no value: it failed, or the project was refused before.
-    refuseAnswer(this: mut<Declarations>, node: NodeId): void { this.answers.insert(node.position, 1, 0); }
-    unanswered(node: NodeId): boolean { return this.answers.lookup(node.position, 1) !== null; }
+    refuseAnswer(this: mut<Declarations>, node: NodeId): void {
+        this.answers.insert(node.position, 1, 0);
+    }
+    unanswered(node: NodeId): boolean {
+        return this.answers.lookup(node.position, 1) !== null;
+    }
 
     dropHook(id: DeclarationId): DeclarationId | null {
         const hook = this.hooks.lookup(id.position, 0);
         return hook === null ? null : new Id<Declaration>(hook);
     }
 
-    requiresFinish(id: DeclarationId): boolean { return this.hooks.lookup(id.position, 1) !== null; }
+    requiresFinish(id: DeclarationId): boolean {
+        return this.hooks.lookup(id.position, 1) !== null;
+    }
 }
 
 // The conformance pass writes evidence once. The pending domain checks
@@ -320,9 +393,15 @@ export class MemberEvidence {
     }
 
     // The pairs of a requirement and the method that supplies it.
-    count(): uint32 { return this.implementations.count(); }
-    required(pair: uint32): DeclarationId { return new Id<Declaration>(this.implementations.rightAt(pair)); }
-    supplier(pair: uint32): DeclarationId { return new Id<Declaration>(this.implementations.valueAt(pair)); }
+    count(): uint32 {
+        return this.implementations.count();
+    }
+    required(pair: uint32): DeclarationId {
+        return new Id<Declaration>(this.implementations.rightAt(pair));
+    }
+    supplier(pair: uint32): DeclarationId {
+        return new Id<Declaration>(this.implementations.valueAt(pair));
+    }
 
     recordRequirement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, signature: TypeId): void {
         this.requirements.insert(head.position, required.position, signature.position);

@@ -60,19 +60,37 @@ class Inputs {
     }
 }
 
-export function inputsFor(op: string): Inputs { return new Inputs(op); }
+export function inputsFor(op: string): Inputs {
+    return new Inputs(op);
+}
 
-function site(id: uint32): Origin { return new Origin(new Id<Node>(id), roleWritten); }
+function site(id: uint32): Origin {
+    return new Origin(new Id<Node>(id), roleWritten);
+}
 
 function calculation(op: string, result: SlotId, input: PlaceId): Operation {
-    if (op === "not") {return new Not(result, input);}
-    if (op === "move") {return new Move(result, input);}
-    if (op === "copy" || op === "through" || op === "below") {return new Copy(result, input);}
-    if (op === "negate") {return new Unary(result, new NumericOperation(opNegate, domainInt32, modeWrapping), input, false);}
-    if (op === "narrow") {return new Convert(result, new NumericConversion(domainInt32, domainInt8, modeWrapping), input, false);}
+    if (op === "not") {
+        return new Not(result, input);
+    }
+    if (op === "move") {
+        return new Move(result, input);
+    }
+    if (op === "copy" || op === "through" || op === "below") {
+        return new Copy(result, input);
+    }
+    if (op === "negate") {
+        return new Unary(result, new NumericOperation(opNegate, domainInt32, modeWrapping), input, false);
+    }
+    if (op === "narrow") {
+        return new Convert(result, new NumericConversion(domainInt32, domainInt8, modeWrapping), input, false);
+    }
     const right = new Id<Place>(1);
-    if (op === "less") {return new Compare(result, relationLess, domainInt32, input, right);}
-    if (op === "add") {return new Arithmetic(result, new NumericOperation(opAdd, domainInt32, modeWrapping), input, right, false);}
+    if (op === "less") {
+        return new Compare(result, relationLess, domainInt32, input, right);
+    }
+    if (op === "add") {
+        return new Arithmetic(result, new NumericOperation(opAdd, domainInt32, modeWrapping), input, right, false);
+    }
     throw new Error("Unknown operation");
 }
 
@@ -104,12 +122,22 @@ export function programFor(input: owned<Inputs>, code: owned<Verified>): Program
     const definition = new Definition(site(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
     let args = new IdList<Input>();
-    for (let i: uint32 = 0; i < input.arity; i += 1) {args.append(input.rows.inputs.add(new Input(input.parameter, ownedPassing)));}
-    const signature = new CallSignature(input.rows.pool.run(args), false, input.result, ownedPassing, input.types.ownedBinding());
+    for (let i: uint32 = 0; i < input.arity; i += 1) {
+        args.append(input.rows.inputs.add(new Input(input.parameter, ownedPassing)));
+    }
+    const signature = new CallSignature(
+        input.rows.pool.run(args),
+        false,
+        input.result,
+        ownedPassing,
+        input.types.ownedBinding(),
+    );
     input.rows.instances.append(new Instance(definition, application, ordinaryForm, signature, move(code)));
     input.rows.entries.add(new Entry(module, "run", new Id<InstanceKey>(0), definition.origin));
     let sites = new Table<Node, Site>();
-    for (let n: uint32 = 0; n < 4; n += 1) {sites.append(new Site(module, n, n + 1));}
+    for (let n: uint32 = 0; n < 4; n += 1) {
+        sites.append(new Site(module, n, n + 1));
+    }
     let lines = createList<Lines>();
     appendRow(lines, new Lines());
     appendRow(lines, new Lines());
@@ -120,6 +148,8 @@ export function programFor(input: owned<Inputs>, code: owned<Verified>): Program
     const rows = move(input.rows);
     input.rows = move(noRows);
     const program = new Program(move(types), move(rows), move(sites), move(lines), null);
-    if (!validateProgram(program)) {throw new Error("Invalid arithmetic fixture");}
+    if (!validateProgram(program)) {
+        throw new Error("Invalid arithmetic fixture");
+    }
     return move(program);
 }

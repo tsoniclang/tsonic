@@ -13,7 +13,17 @@ import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from
 import { Choice, Element, type Expression } from "../../tree/expression.js";
 import { intrinsicArrayFrom } from "../../tree/intrinsic.js";
 import { operatorCoalesce, operatorLess } from "../../tree/operator.js";
-import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, list, member, nothing } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    intrinsic1,
+    invoke,
+    invoke1,
+    list,
+    member,
+    nothing,
+} from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { behind, fieldRow, operand, slotValue, Stored } from "../values/place.js";
@@ -27,13 +37,21 @@ function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, 
     let object = slotValue(frame, source, value);
     let used: uint32 = 0;
     for (let position: uint32 = 0; position < parts.count; position += 1) {
-        if (homes.read(source.code.body.at(parts, position))) {used += 1;}
+        if (homes.read(source.code.body.at(parts, position))) {
+            used += 1;
+        }
     }
-    if (used === 0) {frame.effect(object);}
-    if (used > 1) {object = frame.keep(object, null);}
+    if (used === 0) {
+        frame.effect(object);
+    }
+    if (used > 1) {
+        object = frame.keep(object, null);
+    }
     for (let position: uint32 = 0; position < parts.count; position += 1) {
         const slot = source.code.body.at(parts, position);
-        if (!homes.read(slot)) {continue;}
+        if (!homes.read(slot)) {
+            continue;
+        }
         const part = member(frame.link.tree, object, fieldRow(source, type, position).name);
         give(frame, source, homes, slot, new Stored(part, null));
     }
@@ -50,23 +68,31 @@ class Elements implements ImplicitlyCopyable {
 
     constructor(source: Source, object: ExpressionId, type: TypeId) {
         const shape = source.layout.shapes.at(type);
-        if (!is<ArrayShape | ListShape>(shape)) {throw new Error("Expected an array or a list");}
+        if (!is<ArrayShape | ListShape>(shape)) {
+            throw new Error("Expected an array or a list");
+        }
         this.object = object;
         this.type = type;
         this.packed = is<ListShape>(shape) ? shape.packed : shape.packed;
         this.grows = is<ListShape>(shape);
     }
 
-    count(frame: mut<Frame>): ExpressionId { return member(frame.link.tree, this.object, this.grows && this.packed ? "count" : "length"); }
+    count(frame: mut<Frame>): ExpressionId {
+        return member(frame.link.tree, this.object, this.grows && this.packed ? "count" : "length");
+    }
 
-    data(frame: mut<Frame>): ExpressionId { return this.grows && this.packed ? member(frame.link.tree, this.object, "data") : this.object; }
+    data(frame: mut<Frame>): ExpressionId {
+        return this.grows && this.packed ? member(frame.link.tree, this.object, "data") : this.object;
+    }
 
     // The element, or absence if a list does not have it.
     at(frame: mut<Frame>, position: uint32): ExpressionId {
         const data = this.data(frame);
         const index = integer(frame.link.tree, position);
         const item = frame.link.tree.expressions.add(new Element(data, index));
-        if (!this.grows) {return item;}
+        if (!this.grows) {
+            return item;
+        }
         if (!this.packed) {
             const absent = nothing(frame.link.tree);
             return binary(frame.link.tree, operatorCoalesce, item, absent);
@@ -85,7 +111,9 @@ class Elements implements ImplicitlyCopyable {
         const callee = member(frame.link.tree, data, "slice");
         let inputs = new IdList<Expression>();
         inputs.append(integer(frame.link.tree, start));
-        if (this.grows && this.packed) {inputs.append(this.count(frame));}
+        if (this.grows && this.packed) {
+            inputs.append(this.count(frame));
+        }
         const part = invoke(frame.link.tree, callee, inputs);
         return this.packed ? frame.link.invoke1(runtimeMakeBytes, part) : part;
     }
@@ -99,8 +127,12 @@ class Elements implements ImplicitlyCopyable {
             const view = invoke1(frame.link.tree, take, begin);
             return intrinsic1(frame.link.tree, intrinsicArrayFrom, view);
         }
-        if ((this.packed && !this.grows) || source.layout.fixed.fixed(this.type)) {return this.copied(frame, start);}
-        if (start === 0) {return this.object;}
+        if ((this.packed && !this.grows) || source.layout.fixed.fixed(this.type)) {
+            return this.copied(frame, start);
+        }
+        if (start === 0) {
+            return this.object;
+        }
         let inputs = new IdList<Expression>();
         if (this.packed) {
             inputs.append(this.object);
@@ -129,10 +161,14 @@ class Elements implements ImplicitlyCopyable {
             const kept = frame.link.invoke(hasTail ? runtimeGaps : runtimeLeaveOut, inputs);
             give(frame, source, homes, skipped, new Stored(kept, null));
         }
-        if (!hasTail) {return;}
+        if (!hasTail) {
+            return;
+        }
         const rest = spans.at(spans.count() - 1);
         const tail = rest.destination;
-        if (tail === null || !homes.read(tail)) {return;}
+        if (tail === null || !homes.read(tail)) {
+            return;
+        }
         const value = this.rest(frame, source, rest.first);
         give(frame, source, homes, tail, new Stored(value, null));
     }
@@ -151,10 +187,15 @@ function positions(frame: mut<Frame>, spans: Pattern, hasTail: boolean): Express
     for (let i: uint32 = 0; i < count; i += 1) {
         const gap = spans.at(i);
         const after = gap.after;
-        if (after === null || gap.destination === null) {continue;}
-        if (!hasTail) {items.append(integer(frame.link.tree, after));}
-        else {
-            for (let index = gap.first; index < after; index += 1) {items.append(integer(frame.link.tree, index));}
+        if (after === null || gap.destination === null) {
+            continue;
+        }
+        if (!hasTail) {
+            items.append(integer(frame.link.tree, after));
+        } else {
+            for (let index = gap.first; index < after; index += 1) {
+                items.append(integer(frame.link.tree, index));
+            }
         }
     }
     return list(frame.link.tree, items);
@@ -171,7 +212,9 @@ function elements(frame: mut<Frame>, source: Source, homes: Homes, id: Operation
     }
     for (let next: uint32 = 0; next < row.named.count; next += 1) {
         const named = namedAt(source, row.named, next);
-        if (!homes.read(named.slot)) {continue;}
+        if (!homes.read(named.slot)) {
+            continue;
+        }
         const item = known.at(frame, named.position);
         give(frame, source, homes, named.slot, new Stored(item, null));
     }
@@ -192,7 +235,9 @@ function halves(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId
         const first = whole.before(frame, at);
         give(frame, source, homes, operation.first, new Stored(first, null));
     }
-    if (!homes.read(operation.second)) {return;}
+    if (!homes.read(operation.second)) {
+        return;
+    }
     const second = whole.after(frame, at, null);
     give(frame, source, homes, operation.second, new Stored(second, null));
 }
@@ -203,6 +248,9 @@ export function takeApart(frame: mut<Frame>, source: Source, homes: Homes, id: O
         halves(frame, source, homes, id, operation);
         return;
     }
-    if (is<Unpack>(operation)) {fields(frame, source, homes, partsOf(operation), operation.parts);}
-    else {elements(frame, source, homes, id, operation);}
+    if (is<Unpack>(operation)) {
+        fields(frame, source, homes, partsOf(operation), operation.parts);
+    } else {
+        elements(frame, source, homes, id, operation);
+    }
 }

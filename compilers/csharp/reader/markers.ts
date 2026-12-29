@@ -8,8 +8,16 @@ import { Item, Link } from "./links";
 
 function argument(type: Type): string {
     const kind = scalar(type.name);
-    if (type.reference || kind.isEmpty || kind === "void" ||
-        type.name.endsWith("Ptr") || type.name === "System.Char" || type.name === "System.Half") { return ""; }
+    if (
+        type.reference ||
+        kind.isEmpty ||
+        kind === "void" ||
+        type.name.endsWith("Ptr") ||
+        type.name === "System.Char" ||
+        type.name === "System.Half"
+    ) {
+        return "";
+    }
     return kind;
 }
 
@@ -18,11 +26,17 @@ function usage(source: Assembly, row: uint32): Usage {
     let index: uint32 = 0;
     let seen = new Set<uint32>();
     while (seen.add(at)) {
-        if (index === 0) { index = source.attrs.index(at * 32 + 3, "System.AttributeUsageAttribute"); }
+        if (index === 0) {
+            index = source.attrs.index(at * 32 + 3, "System.AttributeUsageAttribute");
+        }
         const parent = base(source.doc, at);
-        if (parent === "System.Attribute") { return new Usage(source.doc, index); }
+        if (parent === "System.Attribute") {
+            return new Usage(source.doc, index);
+        }
         const next = source.members.names.get(parent);
-        if (next === null) { throw new Error("Unresolved attribute base " + parent); }
+        if (next === null) {
+            throw new Error("Unresolved attribute base " + parent);
+        }
         at = next;
     }
     throw new Error("Circular attribute base");
@@ -49,22 +63,36 @@ export class Marker {
         this.named = [];
         this.types = [];
         const doc: borrow<Document> = source.doc;
-        if ((doc.get(2, row, 0) & 128) !== 0 || owner.contains("\u0060")) { throw new Error("Abstract or open attribute"); }
-        if (owner.startsWith("System.Runtime.CompilerServices.") || owner.startsWith("System.Runtime.InteropServices.") ||
-            owner.startsWith("System.Diagnostics.") || owner === "System.ObsoleteAttribute") {
+        if ((doc.get(2, row, 0) & 128) !== 0 || owner.contains("\u0060")) {
+            throw new Error("Abstract or open attribute");
+        }
+        if (
+            owner.startsWith("System.Runtime.CompilerServices.") ||
+            owner.startsWith("System.Runtime.InteropServices.") ||
+            owner.startsWith("System.Diagnostics.") ||
+            owner === "System.ObsoleteAttribute"
+        ) {
             throw new Error("Compiler-controlled attribute " + owner);
         }
         const end = doc.limit(2, row, 5, 6);
         for (let method = doc.get(2, row, 5); method < end; method += 1) {
-            if ((doc.get(6, method, 2) & 23) !== 6) { continue; }
+            if ((doc.get(6, method, 2) & 23) !== 6) {
+                continue;
+            }
             const name = doc.text(6, method, 3);
-            if (name !== ".ctor" && !name.startsWith("set_")) { continue; }
-            if (name === ".ctor" && method !== selected) { continue; }
+            if (name !== ".ctor" && !name.startsWith("set_")) {
+                continue;
+            }
+            if (name === ".ctor" && method !== selected) {
+                continue;
+            }
             const sig = new Signature(doc, method);
             if (name === ".ctor") {
                 for (const input of sig.inputs) {
                     const kind = argument(input);
-                    if (kind.isEmpty) { throw new Error("Unsupported attribute argument"); }
+                    if (kind.isEmpty) {
+                        throw new Error("Unsupported attribute argument");
+                    }
                     this.parameters.add(kind);
                 }
             } else if (sig.inputs.count === 1 && (doc.get(6, method, 2) & 2048) !== 0) {
@@ -77,7 +105,9 @@ export class Marker {
         }
         const last = doc.limit(2, row, 4, 4);
         for (let field = doc.get(2, row, 4); field < last; field += 1) {
-            if ((doc.get(4, field, 0) & 119) !== 6) { continue; }
+            if ((doc.get(4, field, 0) & 119) !== 6) {
+                continue;
+            }
             const kind = argument(fieldType(doc, field));
             if (!kind.isEmpty) {
                 this.named.add(doc.text(4, field, 1));
@@ -100,16 +130,28 @@ export class Marker {
         }
         item.link.signature = "(" + this.parameters.join(",") + ")";
         item.text = "export declare function " + name + "(" + args.join(", ") + "): void;";
-        if ((this.sites & 4) !== 0) { item.whole("markerSite", "class"); }
-        if ((this.sites & 8) !== 0) { item.whole("markerSite", "record"); }
-        if ((this.sites & 32) !== 0) { item.whole("markerSite", "constructor"); }
+        if ((this.sites & 4) !== 0) {
+            item.whole("markerSite", "class");
+        }
+        if ((this.sites & 8) !== 0) {
+            item.whole("markerSite", "record");
+        }
+        if ((this.sites & 32) !== 0) {
+            item.whole("markerSite", "constructor");
+        }
         if ((this.sites & 64) !== 0) {
             item.whole("markerSite", "function");
             item.whole("markerSite", "method");
         }
-        if ((this.sites & 384) !== 0) { item.whole("markerSite", "field"); }
-        if ((this.sites & 2048) !== 0) { item.whole("markerSite", "parameter"); }
-        if (item.facts.count === 0) { throw new Error("No applicable destination for " + name); }
+        if ((this.sites & 384) !== 0) {
+            item.whole("markerSite", "field");
+        }
+        if ((this.sites & 2048) !== 0) {
+            item.whole("markerSite", "parameter");
+        }
+        if (item.facts.count === 0) {
+            throw new Error("No applicable destination for " + name);
+        }
         item.whole("markerRepeatable", this.repeatable ? "yes" : "no");
         for (let i: uint32 = 0; i < this.named.count; i += 1) {
             item.whole("markerNamed", this.named[i] + ":" + this.types[i]);
@@ -125,17 +167,27 @@ export function constructors(source: Assembly, path: string): Marker[] {
     let result: Marker[] = [];
     let keys = new Set<string>();
     for (let method = doc.get(2, row, 5); method < end; method += 1) {
-        if ((doc.get(6, method, 2) & 23) !== 6 || doc.text(6, method, 3) !== ".ctor") { continue; }
+        if ((doc.get(6, method, 2) & 23) !== 6 || doc.text(6, method, 3) !== ".ctor") {
+            continue;
+        }
         const sig = new Signature(doc, method);
         let supported = true;
         for (const input of sig.inputs) {
-            if (argument(input).isEmpty) { supported = false; }
+            if (argument(input).isEmpty) {
+                supported = false;
+            }
         }
-        if (!supported) { continue; }
+        if (!supported) {
+            continue;
+        }
         let marker = new Marker(source, path, row, method);
-        if (!keys.add(marker.parameters.join(","))) { throw new Error("Ambiguous constructor for " + path); }
+        if (!keys.add(marker.parameters.join(","))) {
+            throw new Error("Ambiguous constructor for " + path);
+        }
         result.add(move(marker));
     }
-    if (result.count === 0) { throw new Error("No supported public constructor for " + path); }
+    if (result.count === 0) {
+        throw new Error("No supported public constructor for " + path);
+    }
     return move(result);
 }

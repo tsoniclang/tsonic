@@ -18,7 +18,17 @@ import { operatorEqual, operatorIs, operatorNotEqual } from "../../tree/operator
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke1, invoke3, member, method0, reference, text } from "../frame/expression.js";
+import {
+    binary,
+    type ExpressionId,
+    integer,
+    invoke1,
+    invoke3,
+    member,
+    method0,
+    reference,
+    text,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
 import { inUnion, someValue, widenValue } from "../values/arm.js";
@@ -75,7 +85,14 @@ function decoder(link: mut<Link>, kind: TypeId, plan: FailurePlan): Id<Binding> 
     return name;
 }
 
-function withKind(link: mut<Link>, body: mut<IdList<Statement>>, factory: ExpressionId, inputs: IdList<Expression>, plan: FailurePlan, host: TypeId): void {
+function withKind(
+    link: mut<Link>,
+    body: mut<IdList<Statement>>,
+    factory: ExpressionId,
+    inputs: IdList<Expression>,
+    plan: FailurePlan,
+    host: TypeId,
+): void {
     const optional = plan.detail;
     const kind = fieldAt(link.program, host, 0).type;
     const decode = decoder(link, kind, plan);
@@ -110,7 +127,9 @@ export function writeHost(link: mut<Link>, id: ExternalId, plan: FailurePlan, fa
         inputs.append(reference(link.tree, name));
     }
     const host = onlyArm(link.program, plan.detail);
-    if (host === null) {throw new Error("Expected a checked optional host detail");}
+    if (host === null) {
+        throw new Error("Expected a checked optional host detail");
+    }
     const binding = link.instance(plan.factory);
     const factory = reference(link.tree, binding);
     let statements = new IdList<Statement>();

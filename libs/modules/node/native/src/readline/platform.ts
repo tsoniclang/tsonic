@@ -4,12 +4,12 @@ import { dispatch, uncaught } from "../events/transport";
 export { Editor } from "common:readline/editor";
 
 export type EditorOptions = {
-    prompt: string | null,
-    terminal: boolean | null,
-    historySize: uint32 | null,
-    removeHistoryDuplicates: boolean | null,
-    crlfDelay: uint32 | null,
-    tabSize: uint32 | null
+    prompt: string | null;
+    terminal: boolean | null;
+    historySize: uint32 | null;
+    removeHistoryDuplicates: boolean | null;
+    crlfDelay: uint32 | null;
+    tabSize: uint32 | null;
 };
 
 export function createEditor(options: EditorOptions): Editor {

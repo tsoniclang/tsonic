@@ -28,7 +28,10 @@ function compile(text, { client = api, native = null, named = [], library = fals
     }
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);
-    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]), []);
+    assert.deepEqual(
+        [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]),
+        [],
+    );
     assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
     return result.program;
 }
@@ -36,15 +39,28 @@ function compile(text, { client = api, native = null, named = [], library = fals
 // The number of a body by its name. The arrows are `arrow 1` and so on.
 function bodiesOf(program) {
     let arrows = 0;
-    return new Map(range(api.bodyCount(program)).map(body => [api.bodyText(program, body) ?? "arrow " + (arrows += 1), body]));
+    return new Map(
+        range(api.bodyCount(program)).map(body => [api.bodyText(program, body) ?? "arrow " + (arrows += 1), body]),
+    );
 }
-const typesOf = program => new Map(range(api.typeCount(program)).map(type => [api.typeText(program, type), type]).filter(([text]) => text !== null));
-const at = (names, name) => { assert.ok(names.has(name), name + " in " + [...names.keys()].join("; ")); return names.get(name); };
+const typesOf = program =>
+    new Map(
+        range(api.typeCount(program))
+            .map(type => [api.typeText(program, type), type])
+            .filter(([text]) => text !== null),
+    );
+const at = (names, name) => {
+    assert.ok(names.has(name), name + " in " + [...names.keys()].join("; "));
+    return names.get(name);
+};
 
 // The names of the bodies and of the types whose release comes to the thing.
 function reaching(program, reached) {
     return {
-        bodies: [...bodiesOf(program)].filter(([, body]) => api.bodyReaches(reached, body)).map(([name]) => name).sort(),
+        bodies: [...bodiesOf(program)]
+            .filter(([, body]) => api.bodyReaches(reached, body))
+            .map(([name]) => name)
+            .sort(),
         value: name => api.valueReaches(reached, at(typesOf(program), name)),
         requirement: (name, slot) => api.requirementReaches(program, reached, at(typesOf(program), name), slot),
         release: name => api.releaseReaches(reached, at(typesOf(program), name)),
@@ -53,16 +69,23 @@ function reaching(program, reached) {
 
 // Whether what the operations of these kinds make stays in the body, in their order.
 function madeIn(program, name) {
-    const body = at(bodiesOf(program), name), marks = api.stays(program, body);
-    return range(api.operationCount(program, body)).filter(row => ["arrow", "interface"].includes(api.makes(program, body, row)))
-        .map(row => api.marked(marks, row) ? "inside" : "out");
+    const body = at(bodiesOf(program), name),
+        marks = api.stays(program, body);
+    return range(api.operationCount(program, body))
+        .filter(row => ["arrow", "interface"].includes(api.makes(program, body, row)))
+        .map(row => (api.marked(marks, row) ? "inside" : "out"));
 }
 
 // For each call of a task or a sequence in the body whether the frame lies in that of the body.
 function framesIn(program, name) {
-    const body = at(bodiesOf(program), name), frames = api.frames(program);
+    const body = at(bodiesOf(program), name),
+        frames = api.frames(program);
     return range(api.operationCount(program, body))
-        .filter(row => api.makes(program, body, row) === "call" && /^(Task|Sequence|AsyncSequence)</.test(api.madeType(program, body, row)))
+        .filter(
+            row =>
+                api.makes(program, body, row) === "call" &&
+                /^(Task|Sequence|AsyncSequence)</.test(api.madeType(program, body, row)),
+        )
         .map(row => api.frameInside(frames, body, row));
 }
 
@@ -90,8 +113,12 @@ export function main(): void {
 }
 `);
     const found = reaching(program, api.startsTask(api.callers(program)));
-    for (const name of ["step", "load", "start", "drop", "clear", "main"]) {assert.ok(found.bodies.includes(name), name);}
-    for (const name of ["nameOf", "plain", "each"]) {assert.ok(!found.bodies.includes(name), name);}
+    for (const name of ["step", "load", "start", "drop", "clear", "main"]) {
+        assert.ok(found.bodies.includes(name), name);
+    }
+    for (const name of ["nameOf", "plain", "each"]) {
+        assert.ok(!found.bodies.includes(name), name);
+    }
     assert.deepEqual(["Job", "Row", "Person"].map(found.release), [true, false, false]);
 });
 
@@ -126,10 +153,17 @@ export function main(): void {
 }
 `);
     const found = reaching(program, api.startsTask(api.callers(program)));
-    for (const name of ["begins", "busy", "draw", "main"]) {assert.ok(found.bodies.includes(name), name);}
-    for (const name of ["twice", "calm", "area", "apply", "rewrites", "keeps", "ends", "drops"]) {assert.ok(!found.bodies.includes(name), name);}
+    for (const name of ["begins", "busy", "draw", "main"]) {
+        assert.ok(found.bodies.includes(name), name);
+    }
+    for (const name of ["twice", "calm", "area", "apply", "rewrites", "keeps", "ends", "drops"]) {
+        assert.ok(!found.bodies.includes(name), name);
+    }
     assert.deepEqual([found.value("(int32, int32) => int32"), found.value("(int32) => int32")], [false, true]);
-    assert.deepEqual([0, 1].map(slot => found.requirement("Shape", slot)), [false, true]);
+    assert.deepEqual(
+        [0, 1].map(slot => found.requirement("Shape", slot)),
+        [false, true],
+    );
 });
 
 test("a function that code outside of the program can give can do everything", () => {
@@ -141,19 +175,31 @@ export function own(): int32 { const f = (n: int32): int32 => n; return f(1); }
 `;
     const program = compile(text, { library: true });
     const found = reaching(program, api.startsTask(api.callers(program)));
-    assert.deepEqual(["given", "gives", "own"].map(name => found.bodies.includes(name)), [true, false, false]);
-    assert.deepEqual(["(int32) => void", "(boolean) => void", "(int32) => int32"].map(found.value), [true, true, false]);
+    assert.deepEqual(
+        ["given", "gives", "own"].map(name => found.bodies.includes(name)),
+        [true, false, false],
+    );
+    assert.deepEqual(["(int32) => void", "(boolean) => void", "(int32) => int32"].map(found.value), [
+        true,
+        true,
+        false,
+    ]);
 });
 
 test("a target says what it does not have yet, with the place in the source", () => {
     const text = "function first(): void { }\nexport function main(): void { first(); }";
-    const program = compile(text), row = api.refused(program, at(bodiesOf(program), "first"));
-    assert.deepEqual([row.code, row.message], ["MOJO_UNSUPPORTED", "This target does not have it yet: a weak reference"]);
+    const program = compile(text),
+        row = api.refused(program, at(bodiesOf(program), "first"));
+    assert.deepEqual(
+        [row.code, row.message],
+        ["MOJO_UNSUPPORTED", "This target does not have it yet: a weak reference"],
+    );
     assert.deepEqual([row.site.instance, row.site.source, row.site.start], ["app", "entry.ts", 0]);
 });
 
 test("the release inside a call reaches the constants used by its hook", () => {
-    const program = compile(`
+    const program = compile(
+        `
 class Item { @drop end(this: mut<Item>): void { const name = "marked"; } }
 class Bag {
     items: Item[];
@@ -163,7 +209,9 @@ class Bag {
 export function clear(items: mut<Item[]>): void { items.clear(); }
 export function empty(bag: mut<Bag>): void { bag.drain(); }
 export function count(items: Item[]): uint32 { return items.len(); }
-`, { library: true });
+`,
+        { library: true },
+    );
     const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
     assert.ok(found.bodies.includes("clear"));
     assert.ok(found.bodies.includes("empty"));
@@ -185,10 +233,18 @@ export function main(): void { other(); element(0); calls(); }
 
 const free = { fails: false, thread: "any", requires: "nothing" };
 
-nativeReleaseTests(() => api, () => slow, compile, free, reaching, differences);
+nativeReleaseTests(
+    () => api,
+    () => slow,
+    compile,
+    free,
+    reaching,
+    differences,
+);
 
 test("an arrow stays in its function if no value of it leaves", () => {
-    const program = compile(`
+    const program = compile(
+        `
 function use(f: (n: int32) => int32): int32 { return f(1); }
 function keep(f: owned<(n: int32) => int32>): int32 { return f(1); }
 export function local(base: int32): int32 { const f = (n: int32): int32 => n + base; return use(f) + f(2); }
@@ -198,25 +254,39 @@ export function passed(base: int32): int32 { return keep(n => n + base); }
 export function field(base: int32): void { const row = { f: (n: int32): int32 => n + base }; }
 export function round(rows: int32[]): int32 { let sum = 0; for (const n of rows) { const g = (k: int32): int32 => k + n; sum += use(g); } return sum; }
 export function last(rows: int32[]): int32 { let f = (k: int32): int32 => k; for (const n of rows) { const m: int32 = n; f = move((k: int32): int32 => k + m); } return use(f); }
-`, { library: true });
-    const found = Object.fromEntries(["local", "given", "named", "passed", "field", "round", "last"].map(name => [name, madeIn(program, name)]));
+`,
+        { library: true },
+    );
+    const found = Object.fromEntries(
+        ["local", "given", "named", "passed", "field", "round", "last"].map(name => [name, madeIn(program, name)]),
+    );
     assert.deepEqual(found, {
-        local: ["inside"], given: ["out"], named: ["out"], passed: ["out"], field: ["out"], round: ["inside"], last: ["inside", "out"],
+        local: ["inside"],
+        given: ["out"],
+        named: ["out"],
+        passed: ["out"],
+        field: ["out"],
+        round: ["inside"],
+        last: ["inside", "out"],
     });
 });
 
 test("an object behind an interface stays in its function if no value of it leaves", () => {
-    const program = compile(`
+    const program = compile(
+        `
 interface Counter { next(this: mut<this>): int32; }
 class Up implements Counter { n: int32; constructor() { this.n = 0; } next(this: mut<Up>): int32 { this.n += 1; return this.n; } }
 export function local(): int32 { let c: Counter = new Up(); return c.next() + c.next(); }
 export function given(): Counter { return new Up(); }
-`, { library: true });
+`,
+        { library: true },
+    );
     assert.deepEqual([madeIn(program, "local"), madeIn(program, "given")], [["inside"], ["out"]]);
 });
 
 test("the frame of a task lies in the caller if nothing waits before its own await", () => {
-    const program = compile(`
+    const program = compile(
+        `
 async function step(): Task<int32> { return 1; }
 export async function direct(): Task<int32> { return await step(); }
 export async function named(): Task<int32> { const t = step(); const n = 1 + 2; return n + await move(t); }
@@ -227,12 +297,27 @@ export async function chosen(first: boolean): Task<int32> { let t = step(); if (
 export async function rounds(count: owned<int32>): Task<int32> { let sum = 0; for (let i = 0; i < count; i += 1) { const n = await step(); sum += n; } return sum; }
 export async function walk(n: owned<int32>): Task<int32> { return n === 0 ? 0 : 1 + await walk(n - 1); }
 export function outside(): Task<int32> { return step(); }
-`, { library: true });
-    const found = Object.fromEntries(["direct", "named", "both", "given", "chosen", "rounds", "walk", "outside"].map(name => [name, framesIn(program, name)]));
+`,
+        { library: true },
+    );
+    const found = Object.fromEntries(
+        ["direct", "named", "both", "given", "chosen", "rounds", "walk", "outside"].map(name => [
+            name,
+            framesIn(program, name),
+        ]),
+    );
     assert.deepEqual(found, {
-        direct: [true], named: [true], both: [false, true], given: [false, true], chosen: [false, false], rounds: [true], walk: [false], outside: [false],
+        direct: [true],
+        named: [true],
+        both: [false, true],
+        given: [false, true],
+        chosen: [false, false],
+        rounds: [true],
+        walk: [false],
+        outside: [false],
     });
-    const bodies = bodiesOf(program), frames = api.frames(program);
+    const bodies = bodiesOf(program),
+        frames = api.frames(program);
     assert.notEqual(api.frameCircle(frames, bodies.get("walk")), null);
     assert.equal(api.frameCircle(frames, bodies.get("direct")), null);
     assert.notEqual(api.maker(program, bodies.get("named"), "t"), null);
@@ -241,30 +326,39 @@ export function outside(): Task<int32> { return step(); }
 });
 
 test("the frame of a sequence lies in the caller also if the loop waits", () => {
-    const program = compile(`
+    const program = compile(
+        `
 async function step(): Task<void> { }
 function* count(): Sequence<int32> { yield 1; yield 2; }
 export async function sum(): Task<int32> { let sum = 0; for (const n of count()) { await step(); sum += n; } return sum; }
 export function* more(): Sequence<int32> { yield* count(); }
-`, { library: true });
+`,
+        { library: true },
+    );
     assert.deepEqual([framesIn(program, "sum"), framesIn(program, "more")], [[true, true], [true]]);
 });
 
 test("a finalizer saves the pending error in a separate owned local", () => {
-    const program = compile(`export function run(): void {
+    const program = compile(
+        `export function run(): void {
         try { throw new Error("body"); } finally { throw new Error("end"); }
-    }`, { library: true });
+    }`,
+        { library: true },
+    );
     assert.equal(api.savedError(program, bodiesOf(program).get("run")), true);
 });
 
 test("what the place of a loan needs lives as long as the loan in a temporary", () => {
-    const program = compile(`
+    const program = compile(
+        `
 class Point { x: int32; constructor() { this.x = 1; } }
 async function step(): Task<int32> { return 1; }
 function points(): Point[] { return [new Point(), new Point()]; }
 function add(a: Point, b: int32): int32 { return a.x + b; }
 export async function run(at: owned<uint32>): Task<int32> { return add(points()[at], await step()); }
-`, { library: true });
+`,
+        { library: true },
+    );
     const run = bodiesOf(program).get("run");
     assert.equal(api.livingLoans(program, run) > 0, true);
     assert.equal(api.lostPlaces(program, run), 0);
@@ -279,25 +373,43 @@ test("a library with only type exports has no native entry", () => {
 // entry separately when those choices cannot form one native boundary.
 function selections(program) {
     const all = api.selectedEntries(program, null);
-    if (all !== null) {return [all];}
+    if (all !== null) {
+        return [all];
+    }
     return range(api.entryCount(program)).map(id => api.selectedEntries(program, id));
 }
 
 test("each overload can be selected by id even when their public names coincide", () => {
-    const program = compile(`
+    const program = compile(
+        `
 export function pick(n: int32): int32 { return n; }
 export function pick(s: string): string { return s; }
-`, { library: true });
+`,
+        { library: true },
+    );
     assert.equal(api.selectedEntries(program, null), null);
     const entries = selections(program);
     assert.equal(entries.length, 2);
-    for (const entry of entries) {assert.ok(entry);}
+    for (const entry of entries) {
+        assert.ok(entry);
+    }
 });
 
 test("an owner of a list crosses threads only through code outside of the program", () => {
     const native = "export declare function send(f: owned<() => int32>): void;";
-    const named = [{ id: "native#send", name: "send", facts: { ...free, fails: true, inputs: [{ keeps: true, escapes: "no", calls: ["later"], accepts: "native" }] } }];
-    const program = compile(`
+    const named = [
+        {
+            id: "native#send",
+            name: "send",
+            facts: {
+                ...free,
+                fails: true,
+                inputs: [{ keeps: true, escapes: "no", calls: ["later"], accepts: "native" }],
+            },
+        },
+    ];
+    const program = compile(
+        `
 import { send } from "./native.js";
 class Inside { n: int32; constructor() { this.n = 1; } }
 class Outside { n: int32; constructor() { this.n = 1; } }
@@ -306,19 +418,32 @@ export function main(): void {
     const sent: Outside[] = [new Outside()];
     send(move(() => sent[0].n));
 }
-`, { native, named });
-    const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
-    assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
+`,
+        { native, named },
+    );
+    const owners = api.owners(program, api.selectedEntries(program, null)),
+        types = typesOf(program);
+    assert.deepEqual(
+        ["Inside", "Outside"].map(name => api.cross(owners, at(types, name))),
+        [false, true],
+    );
 });
 
 test("a function that a library exports can give an owner to another thread", () => {
-    const program = compile(`
+    const program = compile(
+        `
 class Inside { n: int32; constructor() { this.n = 1; } }
 export class Outside { n: int32; constructor() { this.n = 1; } }
 export function make(): Outside[] { const kept: Inside[] = [new Inside()]; return [new Outside()]; }
-`, { library: true });
-    const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
-    assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
+`,
+        { library: true },
+    );
+    const owners = api.owners(program, api.selectedEntries(program, null)),
+        types = typesOf(program);
+    assert.deepEqual(
+        ["Inside", "Outside"].map(name => api.cross(owners, at(types, name))),
+        [false, true],
+    );
 });
 
 test("a type is in a group if a value of it can own another one", () => {
@@ -341,16 +466,34 @@ export function main(): void {
     const shape: Shape = new Group();
 }
 `);
-    const selected = api.selectedEntries(program, null), types = typesOf(program), group = name => api.releaseGroup(selected, at(types, name));
-    for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) {assert.notEqual(group(name), null, name);}
-    for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) {assert.equal(group(name), null, name);}
+    const selected = api.selectedEntries(program, null),
+        types = typesOf(program),
+        group = name => api.releaseGroup(selected, at(types, name));
+    for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) {
+        assert.notEqual(group(name), null, name);
+    }
+    for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) {
+        assert.equal(group(name), null, name);
+    }
     assert.equal(group("Tree"), group("Branch"));
     assert.equal(group("Linked"), group("Cell"));
     assert.equal(group("Group"), group("Shape"));
     assert.notEqual(group("Node"), group("Tree"));
     // Without anything of the platform only a hook does something.
-    assert.deepEqual(["Lease", "Leases", "Node", "Point"].map(name => api.releases(program, selected, at(types, name))), [true, true, false, false]);
-    assert.deepEqual(["Lease", "Leases"].map(name => [api.throwing(selected, at(types, name)), api.hookThrowing(selected, at(types, name))]), [[false, false], [false, false]]);
+    assert.deepEqual(
+        ["Lease", "Leases", "Node", "Point"].map(name => api.releases(program, selected, at(types, name))),
+        [true, true, false, false],
+    );
+    assert.deepEqual(
+        ["Lease", "Leases"].map(name => [
+            api.throwing(selected, at(types, name)),
+            api.hookThrowing(selected, at(types, name)),
+        ]),
+        [
+            [false, false],
+            [false, false],
+        ],
+    );
 });
 
 test("an interface of the program has a requirement without an id for each function", () => {
@@ -360,11 +503,15 @@ class Box implements Shape { constructor() { } size(this: Box): int32 { return 1
 export function main(): void { const shape: Shape = new Box(); shape.size(); }
 `);
     const row = range(api.interfaceCount(program)).find(row => api.interfaceName(program, row) === "Shape");
-    assert.deepEqual(range(api.requirementCount(program, row)).map(slot => api.requirement(program, row, slot)), [null, null]);
+    assert.deepEqual(
+        range(api.requirementCount(program, row)).map(slot => api.requirement(program, row, slot)),
+        [null, null],
+    );
 });
 
 test("the graph has one node for each requirement, however many types there are", () => {
-    const names = range(128).map(i => "f" + i), others = range(20).map(i => `class C${i} { constructor() { } }`);
+    const names = range(128).map(i => "f" + i),
+        others = range(20).map(i => `class C${i} { constructor() { } }`);
     const program = compile(`
 interface Large { ${names.map(name => `${name}(this: this): int32;`).join(" ")} }
 interface Small { g(this: this): int32; }
@@ -372,42 +519,76 @@ class Box implements Large, Small { constructor() { } g(this: Box): int32 { retu
 ${others.join("\n")}
 export function main(): void {
     const large: Large = new Box(); large.f127(); const small: Small = new Box(); small.g();
-    ${range(20).map(i => `const c${i} = new C${i}();`).join(" ")}
+    ${range(20)
+        .map(i => `const c${i} = new C${i}();`)
+        .join(" ")}
 }
 `);
-    const requirements = range(api.interfaceCount(program)).reduce((sum, row) => sum + api.requirementCount(program, row), 0);
+    const requirements = range(api.interfaceCount(program)).reduce(
+        (sum, row) => sum + api.requirementCount(program, row),
+        0,
+    );
     assert.equal(requirements, 129);
-    assert.equal(api.nodeCount(program), api.bodyCount(program) + 2 * api.typeCount(program) + api.rowCounts(program) + requirements + 1);
+    assert.equal(
+        api.nodeCount(program),
+        api.bodyCount(program) + 2 * api.typeCount(program) + api.rowCounts(program) + requirements + 1,
+    );
 });
 
 // Every answer that differs from the second calculation. Each client has its own program of the same case.
 function differences(program, other) {
-    const found = [], started = api.startsTask(api.callers(program)), frames = api.frames(program), callees = [];
+    const found = [],
+        started = api.startsTask(api.callers(program)),
+        frames = api.frames(program),
+        callees = [];
     for (const body of range(api.bodyCount(program))) {
         const name = api.bodyText(program, body) ?? "arrow " + body;
-        if (api.lostPlaces(program, body) > 0) {found.push(name + " loses the place of a loan");}
-        if (api.bodyReaches(started, body) !== slow.slowBody(other, body)) {found.push(name + " starts a task");}
-        const stays = api.stays(program, body), second = slow.slowStays(other, body);
+        if (api.lostPlaces(program, body) > 0) {
+            found.push(name + " loses the place of a loan");
+        }
+        if (api.bodyReaches(started, body) !== slow.slowBody(other, body)) {
+            found.push(name + " starts a task");
+        }
+        const stays = api.stays(program, body),
+            second = slow.slowStays(other, body);
         for (const row of range(api.operationCount(program, body))) {
-            if (api.marked(stays, row) !== (slow.marked(second, row))) {found.push(`${name} operation ${row} stays`);}
+            if (api.marked(stays, row) !== slow.marked(second, row)) {
+                found.push(`${name} operation ${row} stays`);
+            }
             const callee = slow.slowCallee(other, body, row);
-            if (callee !== null || api.frameInside(frames, body, row)) {callees.push({ body, row, callee, name });}
+            if (callee !== null || api.frameInside(frames, body, row)) {
+                callees.push({ body, row, callee, name });
+            }
         }
     }
     const reaches = (from, to) => {
         const seen = new Set([from]);
-        for (const body of seen) {for (const row of callees) {if (row.body === body && row.callee !== null) {seen.add(row.callee);}}}
+        for (const body of seen) {
+            for (const row of callees) {
+                if (row.body === body && row.callee !== null) {
+                    seen.add(row.callee);
+                }
+            }
+        }
         return seen.has(to);
     };
     for (const { body, row, callee, name } of callees) {
-        if (api.frameInside(frames, body, row) !== (callee !== null && !reaches(callee, body))) {found.push(`${name} operation ${row} frame`);}
+        if (api.frameInside(frames, body, row) !== (callee !== null && !reaches(callee, body))) {
+            found.push(`${name} operation ${row} frame`);
+        }
     }
     for (const type of range(api.typeCount(program))) {
-        if (api.valueReaches(started, type) !== slow.slowValue(other, type)) {found.push(`a function ${api.typeText(program, type)}`);}
-        for (const slot of range(api.requirementsOf(program, type))) {
-            if (api.requirementReaches(program, started, type, slot) !== slow.slowRequirement(other, type, slot)) {found.push(`${api.typeText(program, type)} at ${slot}`);}
+        if (api.valueReaches(started, type) !== slow.slowValue(other, type)) {
+            found.push(`a function ${api.typeText(program, type)}`);
         }
-        if (api.releaseReaches(started, type) !== slow.slowRelease(other, type)) {found.push(`release of ${api.typeText(program, type)}`);}
+        for (const slot of range(api.requirementsOf(program, type))) {
+            if (api.requirementReaches(program, started, type, slot) !== slow.slowRequirement(other, type, slot)) {
+                found.push(`${api.typeText(program, type)} at ${slot}`);
+            }
+        }
+        if (api.releaseReaches(started, type) !== slow.slowRelease(other, type)) {
+            found.push(`release of ${api.typeText(program, type)}`);
+        }
     }
     return found;
 }
@@ -419,11 +600,14 @@ export function f(a: int32[]): int32 {
     for (const x of a) n = n + x;
     return n;
 }`;
-    const program = compile(text, { library: true }), other = compile(text, { client: slow, library: true });
+    const program = compile(text, { library: true }),
+        other = compile(text, { client: slow, library: true });
     const body = at(bodiesOf(program), "f");
     assert.equal(api.bodyReaches(api.startsTask(api.callers(program)), body), false);
     const marks = api.stays(program, body);
-    for (const row of range(api.operationCount(program, body))) {assert.equal(api.marked(marks, row), false);}
+    for (const row of range(api.operationCount(program, body))) {
+        assert.equal(api.marked(marks, row), false);
+    }
     assert.deepEqual(differences(program, other), []);
 });
 
@@ -437,7 +621,8 @@ test("the independent search visits the body supplied to a single foreign call",
 async function tick(): Task<void> {}
 export function run(pid: int32): void { apply(move((): int32 => { ${body} return pid; })); }`;
         const options = { native, named, library: true };
-        const program = compile(text, options), other = compile(text, { ...options, client: slow });
+        const program = compile(text, options),
+            other = compile(text, { ...options, client: slow });
         assert.deepEqual(differences(program, other), []);
     }
 });
@@ -447,7 +632,9 @@ function exerciseEntries(program, project, name) {
     try {
         chosen = selections(program);
     } catch (error) {
-        if (!["Missing driver executor", "Missing driver uncaught", "Missing driver start"].includes(error.message)) {throw error;}
+        if (!["Missing driver executor", "Missing driver uncaught", "Missing driver start"].includes(error.message)) {
+            throw error;
+        }
         const checked = withDriver(api, build(api, project), name);
         return inspectSelection(checked, selections(checked));
     }
@@ -465,7 +652,9 @@ test("the answers for every program of the corpus are those of a second calculat
     let programs = 0;
     const wrong = [];
     for (const { name, content } of await readCases()) {
-        if (content.accepted === undefined) {continue;}
+        if (content.accepted === undefined) {
+            continue;
+        }
         const project = projectOf(content);
         const { program } = api.checkSource(build(api, project));
         const other = slow.checkSource(build(slow, project)).program;
@@ -486,28 +675,60 @@ test("an external keeps the source position of its overload including unused dec
 export declare class C { ${declarations("static ")} }`;
     const named = [{ name: "C", id: "owner", facts: { category: "owner", release: "platform" } }];
     for (const prefix of ["", "C."]) {
-        for (const type of types) {named.push({ name: `${prefix}tag(${type})`, id: "op" + (9 - named.length),
-            facts: { ...free, reenters: false, inputs: [{ keeps: false, escapes: "no" }] } });}
+        for (const type of types) {
+            named.push({
+                name: `${prefix}tag(${type})`,
+                id: "op" + (9 - named.length),
+                facts: { ...free, reenters: false, inputs: [{ keeps: false, escapes: "no" }] },
+            });
+        }
     }
-    const program = compile(`import { C, tag } from "./native.js";
-export function f(): int32 { return tag("x") + C.tag("x"); }`, { native, named, library: true });
-    assert.deepEqual(range(2).map(i => api.externalClass(program, i)), [null, "C"]);
-    assert.deepEqual(range(2).map(i => api.externalOverload(program, i)), [2, 2]);
+    const program = compile(
+        `import { C, tag } from "./native.js";
+export function f(): int32 { return tag("x") + C.tag("x"); }`,
+        { native, named, library: true },
+    );
+    assert.deepEqual(
+        range(2).map(i => api.externalClass(program, i)),
+        [null, "C"],
+    );
+    assert.deepEqual(
+        range(2).map(i => api.externalOverload(program, i)),
+        [2, 2],
+    );
 });
 
 test("static native members retain their declaring classes without any class layout", () => {
     const native = `export declare class First<T> { private data: T[]; static size(): int32; }
 export declare class Second { static size(): int32; }
 export declare function size(): int32;`;
-    const owner = { category: "owner", release: "platform" }, operation = { ...free, reenters: false, inputs: [] };
-    const named = Object.entries({ First: owner, Second: owner, "First.size": operation, "Second.size": operation, size: operation })
-        .map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
-    const program = compile(`import { First, Second, size } from "./native.js";
-export function f(): int32 { return First.size() + Second.size() + size(); }`, { native, named, library: true });
+    const owner = { category: "owner", release: "platform" },
+        operation = { ...free, reenters: false, inputs: [] };
+    const named = Object.entries({
+        First: owner,
+        Second: owner,
+        "First.size": operation,
+        "Second.size": operation,
+        size: operation,
+    }).map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
+    const program = compile(
+        `import { First, Second, size } from "./native.js";
+export function f(): int32 { return First.size() + Second.size() + size(); }`,
+        { native, named, library: true },
+    );
     assert.equal(api.classLayouts(program), 0);
-    assert.deepEqual(range(3).map(i => api.externalOverload(program, i)), [0, 0, 0]);
-    assert.deepEqual(range(3).map(i => api.externalClass(program, i)), ["First", "Second", null]);
-    assert.deepEqual(range(3).map(i => api.externalConstructs(program, i)), [false, false, false]);
+    assert.deepEqual(
+        range(3).map(i => api.externalOverload(program, i)),
+        [0, 0, 0],
+    );
+    assert.deepEqual(
+        range(3).map(i => api.externalClass(program, i)),
+        ["First", "Second", null],
+    );
+    assert.deepEqual(
+        range(3).map(i => api.externalConstructs(program, i)),
+        [false, false, false],
+    );
 });
 
 test("a static factory keeps its own result even when that result contains its class", () => {
@@ -518,19 +739,35 @@ test("a static factory keeps its own result even when that result contains its c
     size(): int32;
 }`;
     const operation = { ...free, reenters: false, inputs: [] };
-    const named = Object.entries({ File: { category: "owner", release: "platform" }, "File.constructor": operation,
-        "File.open": operation, "File.openTask": operation, "File.size": { ...operation, receiver: { escapes: "no" } } })
-        .map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
-    const program = compile(`import { File } from "./native.js";
+    const named = Object.entries({
+        File: { category: "owner", release: "platform" },
+        "File.constructor": operation,
+        "File.open": operation,
+        "File.openTask": operation,
+        "File.size": { ...operation, receiver: { escapes: "no" } },
+    }).map(([name, facts], index) => ({ name, facts, id: "opaque" + index }));
+    const program = compile(
+        `import { File } from "./native.js";
 export function f(): Task<File> { const a = new File(); const b = File.open(); a.size(); return File.openTask(); }`,
-        { native, named, library: true });
-    assert.deepEqual(range(4).map(i => api.externalClass(program, i)), ["File", "File", "File", "File"]);
-    assert.deepEqual(range(4).map(i => api.externalConstructs(program, i)), [true, false, false, false]);
-    assert.deepEqual(range(4).map(i => api.externalResult(program, i)), ["File", "File", "int32", "Task<File>"]);
+        { native, named, library: true },
+    );
+    assert.deepEqual(
+        range(4).map(i => api.externalClass(program, i)),
+        ["File", "File", "File", "File"],
+    );
+    assert.deepEqual(
+        range(4).map(i => api.externalConstructs(program, i)),
+        [true, false, false, false],
+    );
+    assert.deepEqual(
+        range(4).map(i => api.externalResult(program, i)),
+        ["File", "File", "int32", "Task<File>"],
+    );
 });
 
 test("interface slots without calls or deliveries retain closed inputs, results and origins", () => {
-    const program = compile(`
+    const program = compile(
+        `
 interface Cell<T> {
     get(): T;
     put(this: mut<this>, value: T): void;
@@ -538,10 +775,13 @@ interface Cell<T> {
     echo(source: T): borrow<T, source>;
 }
 export function observe(a: Cell<int32>, b: Cell<string>): void {}
-`, { library: true });
+`,
+        { library: true },
+    );
     const types = typesOf(program);
     for (const item of ["int32", "string"]) {
-        const receiver = `Cell<${item}>`, type = at(types, receiver);
+        const receiver = `Cell<${item}>`,
+            type = at(types, receiver);
         assert.equal(api.requirementsOf(program, type), 4);
         assert.equal(api.slotInput(program, type, 0, 0), receiver);
         assert.equal(api.slotResult(program, type, 0), item);
@@ -555,13 +795,19 @@ export function observe(a: Cell<int32>, b: Cell<string>): void {}
 });
 
 test("an interface receiver is independent of which implementation is delivered first", () => {
-    for (const [first, second] of [["A", "B"], ["B", "A"]]) {
-        const program = compile(`
+    for (const [first, second] of [
+        ["A", "B"],
+        ["B", "A"],
+    ]) {
+        const program = compile(
+            `
 interface Size { size(): int32; }
 class A implements Size { size(): int32 { return 1; } }
 class B implements Size { size(): int32 { return 2; } }
 export function select(flag: boolean): Size { if (flag) return new ${first}(); return new ${second}(); }
-`, { library: true });
+`,
+            { library: true },
+        );
         const type = at(typesOf(program), "Size");
         assert.equal(api.slotInput(program, type, 0, 0), "Size");
         assert.equal(api.slotResult(program, type, 0), "int32");
@@ -569,11 +815,14 @@ export function select(flag: boolean): Size { if (flag) return new ${first}(); r
 });
 
 test("recursive slots and a class used only by a slot have closed layouts", () => {
-    const program = compile(`
+    const program = compile(
+        `
 class Item { value: int32; constructor() { this.value = 1; } }
 interface Chain<T> { next(): Chain<T>; read(): T; }
 export function observe(c: Chain<Item>): void {}
-`, { library: true });
+`,
+        { library: true },
+    );
     const type = at(typesOf(program), "Chain<Item>");
     assert.equal(api.slotResult(program, type, 0), "Chain<Item>");
     assert.equal(api.slotResult(program, type, 1), "Item");
@@ -582,16 +831,39 @@ export function observe(c: Chain<Item>): void {}
 
 test("a library slot keeps its external id and its applied signature", () => {
     const project = projectOf({
-        modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts",
-            text: 'import { Src } from "lib"; export function see(s: Src<string>): void {}' }],
-        library: true, maps: [["app", "lib", ["sys", "lib"]]],
-        libraries: [{ instance: "sys", module: "lib", native: "Lib", content: "1",
-            items: [{ id: "Src", name: "Src", text: "export interface Src<T>", facts: {},
-                members: [{ id: "Src.0", text: "next(this: mut<this>): T;", facts: {} }] }] }]
+        modules: [
+            {
+                instance: "app",
+                module: "entry",
+                logical: "entry.ts",
+                path: "src/entry.ts",
+                text: 'import { Src } from "lib"; export function see(s: Src<string>): void {}',
+            },
+        ],
+        library: true,
+        maps: [["app", "lib", ["sys", "lib"]]],
+        libraries: [
+            {
+                instance: "sys",
+                module: "lib",
+                native: "Lib",
+                content: "1",
+                items: [
+                    {
+                        id: "Src",
+                        name: "Src",
+                        text: "export interface Src<T>",
+                        facts: {},
+                        members: [{ id: "Src.0", text: "next(this: mut<this>): T;", facts: {} }],
+                    },
+                ],
+            },
+        ],
     });
     const result = api.checkSource(build(api, project));
     assert.deepEqual([...result.diagnostics], []);
-    const program = result.program, type = at(typesOf(program), "Src<string>");
+    const program = result.program,
+        type = at(typesOf(program), "Src<string>");
     assert.equal(api.requirement(program, 0, 0), "Src.0");
     assert.equal(api.slotResult(program, type, 0), "string");
     assert.equal(api.mutableReceiver(program, type, 0), true);

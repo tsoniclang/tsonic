@@ -7,7 +7,9 @@ export function sample(n) {
         const alias = root;
         const weak = new WeakRef(alias);
         const strong = weak.deref();
-        if (!strong) {throw new Error("Unexpected absence");}
+        if (!strong) {
+            throw new Error("Unexpected absence");
+        }
         sum += strong.value * i;
     }
     return sum;

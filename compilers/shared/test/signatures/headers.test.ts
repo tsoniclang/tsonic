@@ -4,9 +4,13 @@ import { test } from "node:test";
 import { bound } from "../fixtures/declarations.ts";
 
 test("headers share semantic result and callable types", () => {
-    const { syntax, reports, bindings } = bound("function helper(): boolean {}\nexport function main(): void {}\nfunction third(): boolean {}");
+    const { syntax, reports, bindings } = bound(
+        "function helper(): boolean {}\nexport function main(): void {}\nfunction third(): boolean {}",
+    );
     const headers = resolveHeaders(bindings, reports);
-    if (headers === null) {assert.fail("Unexpected stop during header resolution");}
+    if (headers === null) {
+        assert.fail("Unexpected stop during header resolution");
+    }
     assert.equal(headers.count(), 3);
     assert.equal(reports.errorCount(), 0);
     const types = headers.types();
@@ -24,15 +28,23 @@ test("headers share semantic result and callable types", () => {
     assert.equal(headers.callableType(syntax, helper).position, headers.callableType(syntax, third).position);
     assert.notEqual(headers.resultType(syntax, main).position, headers.resultType(syntax, helper).position);
     assert.notEqual(headers.callableType(syntax, main).position, headers.callableType(syntax, helper).position);
-    assert.equal(types.resultType(headers.callableType(syntax, helper)).position, headers.resultType(syntax, helper).position);
-    assert.equal(types.resultType(headers.callableType(syntax, main)).position, headers.resultType(syntax, main).position);
+    assert.equal(
+        types.resultType(headers.callableType(syntax, helper)).position,
+        headers.resultType(syntax, helper).position,
+    );
+    assert.equal(
+        types.resultType(headers.callableType(syntax, main)).position,
+        headers.resultType(syntax, main).position,
+    );
     assert.throws(() => types.resultType(headers.resultType(syntax, helper)));
 });
 
 test("opposite result order keeps semantic kinds", () => {
     const { syntax, reports, bindings } = bound("function a(): void {} function b(): boolean {}");
     const headers = resolveHeaders(bindings, reports);
-    if (headers === null) {assert.fail("Unexpected stop during header resolution");}
+    if (headers === null) {
+        assert.fail("Unexpected stop during header resolution");
+    }
     assert.equal(headers.count(), 2);
     const first = bindings.declarationAt(0);
     const second = bindings.declarationAt(1);
@@ -41,15 +53,23 @@ test("opposite result order keeps semantic kinds", () => {
     assert.equal(typeName(types.kind(headers.resultType(syntax, second))), "Boolean");
     assert.equal(typeName(types.kind(headers.callableType(syntax, first))), "Callable");
     assert.equal(typeName(types.kind(headers.callableType(syntax, second))), "Callable");
-    assert.equal(types.resultType(headers.callableType(syntax, first)).position, headers.resultType(syntax, first).position);
-    assert.equal(types.resultType(headers.callableType(syntax, second)).position, headers.resultType(syntax, second).position);
+    assert.equal(
+        types.resultType(headers.callableType(syntax, first)).position,
+        headers.resultType(syntax, first).position,
+    );
+    assert.equal(
+        types.resultType(headers.callableType(syntax, second)).position,
+        headers.resultType(syntax, second).position,
+    );
 });
 
 test("duplicate declarations resolve independent headers with only BIND01", () => {
     const { syntax, reports, bindings } = bound("function a(): boolean {} function a(): void {}");
     assert.equal(reports.errorCount(), 0);
     const headers = resolveHeaders(bindings, reports);
-    if (headers === null) {assert.fail("Unexpected stop during header resolution");}
+    if (headers === null) {
+        assert.fail("Unexpected stop during header resolution");
+    }
     assert.equal(headers.count(), 2);
     const first = bindings.declarationAt(0);
     const second = bindings.declarationAt(1);
@@ -64,7 +84,8 @@ test("duplicate declarations resolve independent headers with only BIND01", () =
 });
 
 test("interface matching uses closed headers, never a callee body or a receiver-independent cache key", () => {
-    const text = "interface Compare<T>{compare(a:this, b:T):boolean;}" +
+    const text =
+        "interface Compare<T>{compare(a:this, b:T):boolean;}" +
         "class Left implements Compare<string>{compare(one:Left,two:string):boolean{return missing;}}" +
         "class Right implements Compare<string>{compare(one:Right,two:string):boolean{}}";
     const { syntax, reports, bindings } = bound(text);

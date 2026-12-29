@@ -26,13 +26,24 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         const body = program.closure(row.body).code.body.captures;
         const input = program.closure(row.body).code.body.at<Slot>(body, i);
         const field = program.closure(row.body).code.body.slot(input);
-        const byValue = field.content.read() && (slot.type.scalar || slot.type.keyword === "global::Tsonic.Runtime.Binding");
-        const loan = !byValue && !field.content.owned() && !slot.type.view && slot.type.keyword !== "global::Tsonic.Runtime.UnionLoan";
-        if (loan && routine.outcome !== null && !slot.captured) {routine.nativeSlots.add(source);}
-        if (field.content.owned() && plan.releasing.has(field.type)) {closure.releases = true;}
+        const byValue =
+            field.content.read() && (slot.type.scalar || slot.type.keyword === "global::Tsonic.Runtime.Binding");
+        const loan =
+            !byValue &&
+            !field.content.owned() &&
+            !slot.type.view &&
+            slot.type.keyword !== "global::Tsonic.Runtime.UnionLoan";
+        if (loan && routine.outcome !== null && !slot.captured) {
+            routine.nativeSlots.add(source);
+        }
+        if (field.content.owned() && plan.releasing.has(field.type)) {
+            closure.releases = true;
+        }
         closure.captures.add(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));
     }
-    if (local !== null) {routine.cells.set(local, new Type(closure.releases ? "Frame" : `Cell<E${method}>`));}
+    if (local !== null) {
+        routine.cells.set(local, new Type(closure.releases ? "Frame" : `Cell<E${method}>`));
+    }
     let assignment = new Assign(row.result.position, move(closure));
     assignment.install = routine.slots[row.result.position].type.storage();
     routine.add(move(assignment));

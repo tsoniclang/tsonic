@@ -7,9 +7,7 @@ import { parseUrl, required, relative, origin } from "common:url/parser";
 import { Parameters, standalone } from "common:url/params";
 import { UrlRecord, hostText, pathText, serialize } from "common:url/record";
 import type { Address } from "common:url/endpoint";
-import {
-    setHash, setHost, setPassword, setPathname, setPort, setProtocol, setUsername
-} from "common:url/setters";
+import { setHash, setHost, setPassword, setPathname, setPort, setProtocol, setUsername } from "common:url/setters";
 
 import { Document, document, sharedList } from "./url/params";
 import { URLSearchParamsEntry } from "common:url/query";
@@ -18,10 +16,18 @@ export { URLSearchParamsEntry } from "common:url/query";
 export class URLSearchParams implements Clone {
     private readonly state: Rc<Mutex<Parameters>>;
 
-    constructor() { this.state = sharedList(new Parameters([], null)); }
-    constructor(init: string | null) { this.state = sharedList(new Parameters(standalone(init ?? ""), null)); }
-    constructor(init: Slice<URLSearchParamsEntry>) { this.state = sharedList(new Parameters([...init], null)); }
-    constructor(state: owned<Rc<Mutex<Parameters>>>) { this.state = move(state); }
+    constructor() {
+        this.state = sharedList(new Parameters([], null));
+    }
+    constructor(init: string | null) {
+        this.state = sharedList(new Parameters(standalone(init ?? ""), null));
+    }
+    constructor(init: Slice<URLSearchParamsEntry>) {
+        this.state = sharedList(new Parameters([...init], null));
+    }
+    constructor(state: owned<Rc<Mutex<Parameters>>>) {
+        this.state = move(state);
+    }
 
     append(name: string, value: string): void {
         let guard = this.state.value.lock();
@@ -90,14 +96,18 @@ export class URLSearchParams implements Clone {
 
     forEach(callback: (entry: URLSearchParamsEntry) => void): void {
         const items = this.entries();
-        for (const entry of items) {callback(entry);}
+        for (const entry of items) {
+            callback(entry);
+        }
     }
 
     entries(): URLSearchParamsEntry[] {
         let result: URLSearchParamsEntry[] = [];
         let guard = this.state.value.lock();
         result.reserve(guard.value.size());
-        for (const entry of guard.value.list) {result.push(new URLSearchParamsEntry(entry.name, entry.value));}
+        for (const entry of guard.value.list) {
+            result.push(new URLSearchParamsEntry(entry.name, entry.value));
+        }
         return move(result);
     }
 }
@@ -110,8 +120,11 @@ export class URL implements Address, Clone {
     }
 
     constructor(input: string, base: string | null) {
-        if (base === null) {this.state = document(required(input, null));}
-        else {this.state = document(required(input, required(base, null)));}
+        if (base === null) {
+            this.state = document(required(input, null));
+        } else {
+            this.state = document(required(input, required(base, null)));
+        }
     }
 
     static canParse(input: string): boolean {
@@ -123,17 +136,23 @@ export class URL implements Address, Clone {
     }
 
     static parse(input: string): URL | null {
-        try { return new URL(input); }
-        catch (error) {
-            if (error.message.startsWith("ERR_INVALID_URL:")) {return null;}
+        try {
+            return new URL(input);
+        } catch (error) {
+            if (error.message.startsWith("ERR_INVALID_URL:")) {
+                return null;
+            }
             throw move(error);
         }
     }
 
     static parse(input: string, base: string): URL | null {
-        try { return new URL(input, base); }
-        catch (error) {
-            if (error.message.startsWith("ERR_INVALID_URL:")) {return null;}
+        try {
+            return new URL(input, base);
+        } catch (error) {
+            if (error.message.startsWith("ERR_INVALID_URL:")) {
+                return null;
+            }
             throw move(error);
         }
     }

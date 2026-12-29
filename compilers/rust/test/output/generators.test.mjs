@@ -21,8 +21,12 @@ for (const exposed of [false, true]) {
         const code = project.files.map(row => row.text).join("\n");
         assert.equal(code.match(/sequence::relay\(&mut \w+, each\)/g)?.length, 2);
         assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
-        if (!exposed) {assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);}
-        runClient(project, `
+        if (!exposed) {
+            assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);
+        }
+        runClient(
+            project,
+            `
 ${heap}
 fn main() {
     tsonic_runtime::start::enter(|| {
@@ -30,7 +34,9 @@ fn main() {
         assert_eq!(library::read(4, false)?, 4321);
         assert_eq!(library::read(4, true)?, 4);
         assert_eq!(heap::REQUESTED.load(Relaxed), before);
-        ${exposed ? `
+        ${
+            exposed
+                ? `
         use tsonic_runtime::sequence::Advance;
         let mut xs = unsafe { library::outer(4)?.transfer() };
         for n in [4, 3, 2, 1] {
@@ -38,10 +44,13 @@ fn main() {
             assert_eq!(item, n);
             xs = rest;
         }
-        assert!(matches!(xs.next(), Advance::Exhausted));` : ""}
+        assert!(matches!(xs.next(), Advance::Exhausted));`
+                : ""
+        }
         Ok(())
     }).unwrap();
-}`);
+}`,
+        );
     });
 }
 
@@ -56,13 +65,16 @@ test("recursive changed items keep a finite Rust consumer type", () => {
             return 0;
         }`);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::enter(|| {
         assert_eq!(library::read(7)?, 8);
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("an infallible async advance still routes close through finally", () => {
@@ -85,14 +97,17 @@ test("an infallible async advance still routes close through finally", () => {
     // still have to enter their own finally, even if no test can stall it.
     assert.match(code, /Advance::Closed\(_closed\) => \{[^}]*break 'finish\d+/);
     assert.match(code, /items\.give\([^]*?Delivery::Closed\(_closed\) => \{[^}]*break 'finish\d+/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::finish(async {
         let value = library::sum()?.wait().await;
         assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(2)));
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("an early return routes release failure to the catch enclosing the released scope", () => {
@@ -105,7 +120,9 @@ test("an early return routes release failure to the catch enclosing the released
         }
     `);
     assert.equal(diagnostic, null);
-    runClient(project, `
+    runClient(
+        project,
+        `
 use tsonic_runtime::{fault, Owned, TryRelease, task::Delivery::*, sequence::async_sequence};
 fn main() {
     tsonic_runtime::start::finish(async {
@@ -126,7 +143,8 @@ fn main() {
         }
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("a comptime choice assigns its result on every reachable Rust branch", () => {
@@ -177,7 +195,9 @@ export function retry(n: int32): int32 {
     assert.match(response, /break 'catch\d+ error/);
     const request = retry.slice(response.length, retry.indexOf("break 'step"));
     assert.match(request, /try_release[^]*try_release[^]*return Err\(ts0_error\)/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::enter(|| {
         assert_eq!(library::retry(0)?, 0);
@@ -185,7 +205,8 @@ fn main() {
         assert_eq!(library::retry(-1).unwrap_err().message().as_str(), "close");
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("a conditional yield uses the same producer from inside and outside the module", () => {
@@ -206,7 +227,9 @@ test("a conditional yield uses the same producer from inside and outside the mod
     assert.doesNotMatch(code, /sequence::walk\(/);
     assert.doesNotMatch(code, /sequence::local::<_, _, false>/);
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::sequence/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 ${heap}
 fn main() {
     tsonic_runtime::start::enter(|| {
@@ -228,7 +251,8 @@ fn main() {
         assert_eq!(answer, 332667);
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
     assert.doesNotMatch(code, /_cursor\(|sequence::cursor\(/);
 });
 
@@ -263,7 +287,9 @@ export async function run(bad: boolean): Task<int32> {
     assert.equal(code.match(/task::local\(/g)?.length, 1, code);
     assert.equal(code.match(/\.wait\(\)\.await/g)?.length, 1, code);
     assert.doesNotMatch(code, /task::ready|task::begin/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
@@ -272,7 +298,8 @@ fn main() {
         }
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("direct traversal keeps both yields and a failing finalizer at early close", () => {
@@ -295,7 +322,9 @@ test("direct traversal keeps both yields and a failing finalizer at early close"
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
     assert.doesNotMatch(code, /async fn produce_/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::enter(|| {
         for stop in [true, false] {
@@ -306,7 +335,8 @@ fn main() {
         }
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("direct rounds resume return, error and labelled continue after the matching close", () => {
@@ -355,7 +385,9 @@ test("direct rounds resume return, error and labelled continue after the matchin
     const code = project.files.map(row => row.text).join("\n");
     assert.equal(code.match(/sequence::walk\(/g)?.length, 4);
     assert.doesNotMatch(code, /sequence::local::/);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::enter(|| {
         assert_eq!(library::run(0, false)?, 123);
@@ -366,7 +398,8 @@ fn main() {
         assert_eq!(library::run(2, true)?, 1245);
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("a consuming round relays only an unchanged item and continues at the first unclaimed one", () => {
@@ -389,7 +422,9 @@ test("a consuming round relays only an unchanged item and continues at the first
     assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
     assert.equal(code.match(/sequence::walk\(/g)?.length, 1);
     assert.equal(code.match(/sequence::prepare\(/g)?.length, 2);
-    runClient(project, `
+    runClient(
+        project,
+        `
 use std::cell::Cell;
 use tsonic_runtime::{Owned, TryRelease, sequence::{sequence, Advance}, task::Delivery::*};
 fn main() {
@@ -423,7 +458,8 @@ fn main() {
         }
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });
 
 test("a nested immediate task delivers once at each await including failure", () => {
@@ -440,7 +476,9 @@ test("a nested immediate task delivers once at each await including failure", ()
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.doesNotMatch(body, /task::(?:local|ready|begin)|pin!|\.wait\(\)/);
     assert.equal(body.match(/\.await/g)?.length, 2, body);
-    runClient(project, `
+    runClient(
+        project,
+        `
 fn main() {
     tsonic_runtime::start::finish(async {
         for (bad, expected) in [(false, 4), (true, 5)] {
@@ -449,5 +487,6 @@ fn main() {
         }
         Ok(())
     }).unwrap();
-}`);
+}`,
+    );
 });

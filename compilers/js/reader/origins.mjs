@@ -7,13 +7,22 @@ const isLent = item => !item.text.startsWith("owned<");
 // loan. The result has the texts of the inputs and of the result, the input that is its origin, and whether the receiver is
 // owned.
 export function given(inputs, result) {
-    if (!holds(result.convert)) {return { texts: inputs.map(item => item.text), text: result.text, origin: null, owned: false };}
-    const copied = item => item.copy && isLent(item), left = inputs.filter(item => !copied(item) && item.kind !== "promise");
+    if (!holds(result.convert)) {
+        return { texts: inputs.map(item => item.text), text: result.text, origin: null, owned: false };
+    }
+    const copied = item => item.copy && isLent(item),
+        left = inputs.filter(item => !copied(item) && item.kind !== "promise");
     const origin = left.find(item => !isLent(item)) ?? left[0] ?? null;
-    return { texts: inputs.map(item => copied(item) ? "owned<" + item.text + ">" : item.text),
-        text: left.length < 2 ? result.text : "origins<" + result.text + ", " + origin.name + ">", origin, owned: true };
+    return {
+        texts: inputs.map(item => (copied(item) ? "owned<" + item.text + ">" : item.text)),
+        text: left.length < 2 ? result.text : "origins<" + result.text + ", " + origin.name + ">",
+        origin,
+        owned: true,
+    };
 }
 
 // The text of the result of a function of the program. It can come from every input.
-export const returned = (inputs, result) => holds(result.convert) && inputs.length > 1
-    ? "origins<" + result.text + ", " + inputs.map(item => item.name).join(" | ") + ">" : result.text;
+export const returned = (inputs, result) =>
+    holds(result.convert) && inputs.length > 1
+        ? "origins<" + result.text + ", " + inputs.map(item => item.name).join(" | ") + ">"
+        : result.text;

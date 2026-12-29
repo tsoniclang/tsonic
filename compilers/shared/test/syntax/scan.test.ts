@@ -1,7 +1,18 @@
 import {
     Catalog,
-    Counter, ModuleId, ModuleKey, Reports, Scanner, SourceCursor, type TokenKind, SourcePaths, UnitSource,
-    budgetWork, decodeSource, leftValue, tokenName,
+    Counter,
+    ModuleId,
+    ModuleKey,
+    Reports,
+    Scanner,
+    SourceCursor,
+    type TokenKind,
+    SourcePaths,
+    UnitSource,
+    budgetWork,
+    decodeSource,
+    leftValue,
+    tokenName,
 } from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,17 +27,25 @@ interface ExpectedToken {
 
 function makeUnit(text: string): UnitSource {
     const source = leftValue(decodeSource(new TextEncoder().encode(text), 0xffff_ffff));
-    return new UnitSource(new ModuleId(0), new ModuleKey("app", "entry", 0), new SourcePaths("entry.ts", "entry.ts", "entry.ts"), source, null);
+    return new UnitSource(
+        new ModuleId(0),
+        new ModuleKey("app", "entry", 0),
+        new SourcePaths("entry.ts", "entry.ts", "entry.ts"),
+        source,
+        null,
+    );
 }
 
-function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner: Scanner; cursor: SourceCursor; reports: Reports } {
+function makeScanner(
+    text: string,
+    diagnostics: number = 0xffff_ffff,
+): { scanner: Scanner; cursor: SourceCursor; reports: Reports } {
     const unit = makeUnit(text);
     const cursor = new SourceCursor(unit.text());
     return {
         cursor,
         scanner: new Scanner(unit.key(), unit.text(), cursor),
-        reports: new Reports(limitsOf({ diagnostics }),
-            new Counter(budgetWork, 0xffff_ffff)),
+        reports: new Reports(limitsOf({ diagnostics }), new Counter(budgetWork, 0xffff_ffff)),
     };
 }
 
@@ -41,7 +60,9 @@ function expectToken(scanner: Scanner, reports: Reports, expected: ExpectedToken
 function advanceToEnd(scanner: Scanner, reports: Reports): void {
     for (let step = 0; step < 10; step++) {
         assert.equal(scanner.scan(reports), true);
-        if (tokenName(scanner.kind()) === "End") {return;}
+        if (tokenName(scanner.kind()) === "End") {
+            return;
+        }
     }
     assert.fail("Expected EOF after the nine-token declaration");
 }
@@ -60,7 +81,9 @@ test("scanner reports exact tokens for a complete declaration", () => {
         { kind: "RBrace", start: 30, end: 31, lineBefore: false },
         { kind: "End", start: 31, end: 31, lineBefore: false },
     ];
-    for (const token of expected) {expectToken(scanner, reports, token);}
+    for (const token of expected) {
+        expectToken(scanner, reports, token);
+    }
     expectToken(scanner, reports, { kind: "End", start: 31, end: 31, lineBefore: false });
     assert.equal(reports.hasErrors(), false);
 });
@@ -101,7 +124,9 @@ test("scanner reads each maximal word before keyword comparison", () => {
         { kind: "Word", start: 15, end: 27, lineBefore: false },
         { kind: "End", start: 27, end: 27, lineBefore: false },
     ];
-    for (const token of expected) {expectToken(scanner, reports, token);}
+    for (const token of expected) {
+        expectToken(scanner, reports, token);
+    }
 });
 
 test("scanner skips every named whitespace but not next line", () => {
@@ -111,7 +136,10 @@ test("scanner skips every named whitespace but not next line", () => {
     }
     const skipped = makeScanner(namedWhitespace + "word");
     expectToken(skipped.scanner, skipped.reports, {
-        kind: "Word", start: namedWhitespace.length, end: namedWhitespace.length + 4, lineBefore: false,
+        kind: "Word",
+        start: namedWhitespace.length,
+        end: namedWhitespace.length + 4,
+        lineBefore: false,
     });
     const nextLine = makeScanner("\u0085word");
     expectToken(nextLine.scanner, nextLine.reports, { kind: "Other", start: 0, end: 1, lineBefore: false });
@@ -123,7 +151,10 @@ test("scanner marks line breaks outside and inside comments", () => {
     for (const prefix of prefixes) {
         const { scanner, reports } = makeScanner(prefix + "word");
         expectToken(scanner, reports, {
-            kind: "Word", start: prefix.length, end: prefix.length + 4, lineBefore: true,
+            kind: "Word",
+            start: prefix.length,
+            end: prefix.length + 4,
+            lineBefore: true,
         });
     }
 });

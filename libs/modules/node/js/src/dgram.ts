@@ -2,22 +2,33 @@ import { Mutex } from "common:mutex";
 import { Rc } from "common:rc";
 import { Buffer } from "./buffer";
 import {
-    createSocketNative, bindNative, setTTLNative, setFlagNative,
-    membershipNative, closeSocket, sendNative, connectNative,
-    disconnectNative, boundFields, peerFields, setBufferSize,
-    bufferSize, queueSize, queueCount, reference,
-    listenMessage, listenConnect, listenListening, listenError,
-    listenClose
+    createSocketNative,
+    bindNative,
+    setTTLNative,
+    setFlagNative,
+    membershipNative,
+    closeSocket,
+    sendNative,
+    connectNative,
+    disconnectNative,
+    boundFields,
+    peerFields,
+    setBufferSize,
+    bufferSize,
+    queueSize,
+    queueCount,
+    reference,
+    listenMessage,
+    listenConnect,
+    listenListening,
+    listenError,
+    listenClose,
 } from "./dgram/platform";
 import { AddressInfo, checkPort } from "./net/addresses";
 import { EventSubscription } from "./events";
 import { SocketHandle } from "./dgram/handles";
 import { Wake } from "common:tasks/completion";
-import {
-    RemoteInfo,
-    SocketOptions,
-    SocketStatus
-} from "./dgram/state";
+import { RemoteInfo, SocketOptions, SocketStatus } from "./dgram/state";
 
 export { RemoteInfo, SocketOptions } from "./dgram/state";
 
@@ -171,7 +182,7 @@ export class Socket {
         reference(this.handle.socket, false);
     }
     onMessage(
-        handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
+        handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>,
     ): origins<EventSubscription, handler> {
         return listenMessage(this.handle.socket, move(handler));
     }
@@ -188,7 +199,9 @@ export class Socket {
         return listenClose(this.handle.socket, move(handler));
     }
     private ensureOpen(): void {
-        if (this.isClosed()) {throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");}
+        if (this.isClosed()) {
+            throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
+        }
     }
     private async bindTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
@@ -230,12 +243,10 @@ export class Socket {
             throw move(error);
         }
     }
-    private async sendBytesTask(
-        message: owned<uint8[]>,
-        port: uint32 | null,
-        address: string | null
-    ): Task<uint32> {
-        if (port !== null) {checkPort(port);}
+    private async sendBytesTask(message: owned<uint8[]>, port: uint32 | null, address: string | null): Task<uint32> {
+        if (port !== null) {
+            checkPort(port);
+        }
         const state = this.state.clone();
         const native = this.handle.socket.clone();
         const sendWake = this.sendWake.clone();
@@ -310,14 +321,14 @@ function createSocketFromOptions(options: SocketOptions): Socket {
         options.reuseAddr,
         options.ipv6Only,
         options.recvBufferSize,
-        options.sendBufferSize
+        options.sendBufferSize,
     );
     return new Socket(new SocketHandle(move(native)));
 }
 
 export function createSocket(
     options: SocketOptions,
-    messageListener: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
+    messageListener: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>,
 ): Socket {
     const socket = createSocketFromOptions(options);
     socket.onMessage(move(messageListener));
@@ -328,7 +339,7 @@ export function createSocket(options: SocketOptions): Socket {
 }
 export function createSocket(
     family: string,
-    messageListener: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
+    messageListener: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>,
 ): Socket {
     return createSocket(new SocketOptions(family), move(messageListener));
 }

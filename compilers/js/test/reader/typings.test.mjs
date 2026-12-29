@@ -21,11 +21,14 @@ const cases = [
 ];
 for (const [form, declaration] of cases) {
     test("a named import rejects " + form + " and gives the adapter remedy", () => {
-        const { stderr } = compile({
-            "main.ts": 'import { choose } from "./helper.js"; export function main(): void {}',
-            "helper.js": 'throw new Error("do not run this file"); export function choose() {}',
-            "helper.d.ts": declaration,
-        }, { reject: /choose.*small \.js file with simple types/ });
+        const { stderr } = compile(
+            {
+                "main.ts": 'import { choose } from "./helper.js"; export function main(): void {}',
+                "helper.js": 'throw new Error("do not run this file"); export function choose() {}',
+                "helper.d.ts": declaration,
+            },
+            { reject: /choose.*small \.js file with simple types/ },
+        );
         assert.match(stderr, new RegExp(form));
         assert.match(stderr, /main\.ts/);
         assert.doesNotMatch(stderr, /do not run this file/);

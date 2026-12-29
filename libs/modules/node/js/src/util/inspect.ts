@@ -3,7 +3,7 @@ import {
     inspectBytes as jsInspectBytes,
     inspectNumbers as jsInspectNumbers,
     inspectText as jsInspectText,
-    numericField as jsNumericField
+    numericField as jsNumericField,
 } from "./inspect-host.js";
 export { inspectNumber } from "./inspect-host.js";
 import type { ResolvedOptions } from "./options";
@@ -23,7 +23,9 @@ export function numericField(text: string, spec: uint32): float64 {
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) {return null;}
+    if (item === null) {
+        return null;
+    }
     return float64(item);
 }
 
@@ -38,6 +40,6 @@ function sendResolvedOptions(item: ResolvedOptions): HostResolvedOptions {
         sendInt32OrNull(item.maxStringLength),
         item.sorted,
         item.getters,
-        item.numericSeparator
+        item.numericSeparator,
     );
 }

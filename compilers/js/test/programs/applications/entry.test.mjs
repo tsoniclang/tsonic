@@ -14,7 +14,10 @@ const conditional = examplesOf["short-circuit"].source;
 let api;
 
 before(async () => {
-    api = await compileClient("test/programs/applications/source.ts", { contracts: target.contracts, roots: ["src/index.ts"] });
+    api = await compileClient("test/programs/applications/source.ts", {
+        contracts: target.contracts,
+        roots: ["src/index.ts"],
+    });
 });
 
 async function emit(text, { application = false, dependency = null } = {}) {
@@ -24,7 +27,9 @@ async function emit(text, { application = false, dependency = null } = {}) {
     assert.ok(checked.program);
     const options = api.createOptions(false);
     const choices = api.createChoices();
-    if (!application) {api.selectName(choices, 0, "run");}
+    if (!application) {
+        api.selectName(choices, 0, "run");
+    }
     const { request, issue } = api.prepareJavaScript(checked.program, choices);
     assert.equal(issue, null);
     const emission = api.emitJavaScript(request, options);
@@ -36,7 +41,10 @@ async function emit(text, { application = false, dependency = null } = {}) {
 
 async function library(text, dependency = null) {
     const { project, path } = await emit(text, { dependency });
-    assert.deepEqual(project.exports.map(entry => entry.name), ["run"]);
+    assert.deepEqual(
+        project.exports.map(entry => entry.name),
+        ["run"],
+    );
     assert.equal(project.launcher, null);
     const { run } = await import(path(project.exports[0].module));
     return { run, project };
@@ -63,7 +71,12 @@ test("short circuit skips a failing expression and the taken path reports its so
     assert.equal(run(false), "ok");
     const start = conditional.indexOf("1 / 0");
     assert.throws(() => run(true), {
-        name: "Error", category: "ZeroDivisor", packageInstance: "app", source: "entry.ts", start, end: start + 5,
+        name: "Error",
+        category: "ZeroDivisor",
+        packageInstance: "app",
+        source: "entry.ts",
+        start,
+        end: start + 5,
     });
 });
 

@@ -13,7 +13,9 @@ import { TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { nameId } from "./declaration.js";
 
 export function namesFields(data: Production): boolean {
-    if (is<TypeSequence>(data)) {return data.role.same(sequenceRecord);}
+    if (is<TypeSequence>(data)) {
+        return data.role.same(sequenceRecord);
+    }
     return is<RecordLiteral>(data) || (is<Parts>(data) && data.named);
 }
 
@@ -30,14 +32,22 @@ export function distinctFields(syntax: Syntax, site: NodeId, reports: mut<Report
         const field = syntax.child(site, index);
         const data = syntax.production(field);
         // `...source` has no name here.
-        if (is<Spread>(data) || (is<Parts>(syntax.production(site)) && !is<Part>(data))) {continue;}
+        if (is<Spread>(data) || (is<Parts>(syntax.production(site)) && !is<Part>(data))) {
+            continue;
+        }
         const name = syntax.child(field, 0);
         const prior = seen.insert(nameId(syntax, name).position, 0, index);
-        if (prior === null) {continue;}
+        if (prior === null) {
+            continue;
+        }
         // Two equal names have their own finding.
-        if (isShort(syntax, field) && isShort(syntax, syntax.child(site, prior))) {continue;}
+        if (isShort(syntax, field) && isShort(syntax, syntax.child(site, prior))) {
+            continue;
+        }
         const first = syntax.child(syntax.child(site, prior), 0);
-        if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) {return false;}
+        if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) {
+            return false;
+        }
     }
     return true;
 }

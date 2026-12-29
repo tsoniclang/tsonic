@@ -12,7 +12,16 @@ import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindAbsence, kindNever, lengthVaries } from "../../types/domains/domains.js";
 import { type PassingMode, mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Element, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
+import {
+    Element,
+    Present,
+    Projection,
+    Transfer,
+    Choice,
+    type ExpressionId,
+    type TypedExpression,
+    View,
+} from "../../typing/rows/expressions.js";
 import { type Fill, Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath, needsPin } from "../places/pins.js";
@@ -53,7 +62,9 @@ export class Visit implements ImplicitlyCopyable {
 export class Finish implements ImplicitlyCopyable {
     readonly visit: Visit;
 
-    constructor(visit: Visit) { this.visit = visit; }
+    constructor(visit: Visit) {
+        this.visit = visit;
+    }
 }
 
 export class Arm implements ImplicitlyCopyable {
@@ -82,7 +93,9 @@ export class Project implements ImplicitlyCopyable {
     }
 
     finish(frame: mut<Frame>, rows: TypedRows, root: Taken | null, segments: Arena<Segment>): Taken | null {
-        if (!is<Id<Slot>>(root)) {return root;}
+        if (!is<Id<Slot>>(root)) {
+            return root;
+        }
         const place = this.path.place(frame, rows, root, segments);
         const row = rows.expressions.at(this.path.leaf);
         const node = row.node;
@@ -95,27 +108,40 @@ export class Project implements ImplicitlyCopyable {
                 // The excluded arms of a narrowed place need not even support Clone.
                 const loan = viewed(frame, node, place, readPassing, destination);
                 const source = widen(frame, row, stored, destination, loan);
-                if (!is<Id<Slot>>(source)) {return null;}
+                if (!is<Id<Slot>>(source)) {
+                    return null;
+                }
                 const input = through(frame, source);
                 const copied = explicit(frame, call, input, false);
                 return deliver(frame, call, copied, this.visit.mode);
             }
             const result = explicit(frame, call, place, transfer.moving);
-            if (frame.targets.kind(stored).same(kindNever)) {return null;}
+            if (frame.targets.kind(stored).same(kindNever)) {
+                return null;
+            }
             const converted = widen(frame, row, stored, destination, result);
             return deliver(frame, call, converted, this.visit.mode);
         }
         const mode = this.visit.mode;
-        if (mode === null) {throw new Error("A named place needs an access");}
+        if (mode === null) {
+            throw new Error("A named place needs an access");
+        }
         const form = row.meaning;
         // A test can retain a loan of a constant even for an expression that gives a fresh value.
-        if (is<Present>(form) && form.temporary && mode.owned() && this.path.next === null
-            && frame.builder.rows.slots.at(root).content.owned()) {
+        if (
+            is<Present>(form) &&
+            form.temporary &&
+            mode.owned() &&
+            this.path.next === null &&
+            frame.builder.rows.slots.at(root).content.owned()
+        ) {
             return takePresent(frame, row, place, stored);
         }
         // The rows of a path behind a choice do not say what each arm holds.
         const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored);
-        if (frame.targets.kind(stored).same(kindNever)) {return null;}
+        if (frame.targets.kind(stored).same(kindNever)) {
+            return null;
+        }
         return this.path.next === null ? widen(frame, row, stored, row.type, input) : input;
     }
 }
@@ -135,7 +161,9 @@ export class Selection implements ImplicitlyCopyable {
 export class Computed implements ImplicitlyCopyable {
     readonly project: Project;
 
-    constructor(project: Project) { this.project = project; }
+    constructor(project: Project) {
+        this.project = project;
+    }
 }
 
 export class ConvertInput implements ImplicitlyCopyable {
@@ -185,7 +213,9 @@ export class IndexInput implements ImplicitlyCopyable {
 
     begin(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, values: List<Taken | null>): Snapshot {
         const pin = this.pin;
-        if (pin === null) {return new Snapshot(this.id, this.element, null, null);}
+        if (pin === null) {
+            return new Snapshot(this.id, this.element, null, null);
+        }
         const root = rowAt(values, rowCount(values) - 1);
         const place = pin.place(frame, rows, segments, root);
         const hold = place !== null && needsPin(rows, this.element.index) ? pin.hold(frame, place) : null;
@@ -194,7 +224,13 @@ export class IndexInput implements ImplicitlyCopyable {
 }
 
 // A segment follows the selected branch of a choice. Schedule outer indices last.
-export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Arena<Segment>>, path: Segment, tasks: mut<List<Task>>): void {
+export function scheduleIndices(
+    frame: Frame,
+    rows: TypedRows,
+    segments: mut<Arena<Segment>>,
+    path: Segment,
+    tasks: mut<List<Task>>,
+): void {
     let leaves = new IdList<TypedExpression>();
     leaves.append(path.leaf);
     let next = path.next;
@@ -209,9 +245,11 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
         while (!current.same(root)) {
             const row = rows.expressions.at(current);
             const op = row.meaning;
-            if (is<Projection>(op)) {current = op.base;}
-            else if (is<View>(op)) {current = op.base;}
-            else if (is<Element>(op)) {
+            if (is<Projection>(op)) {
+                current = op.base;
+            } else if (is<View>(op)) {
+                current = op.base;
+            } else if (is<Element>(op)) {
                 let pin: ArrayPin | null = null;
                 const kind = frame.targets.kind(rows.expressions.at(op.base).type);
                 if (needsPin(rows, op.index) || lengthVaries(kind)) {
@@ -220,7 +258,9 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
                 }
                 appendRow<Task>(tasks, new IndexInput(current, op, pin));
                 current = op.base;
-            } else {break;}
+            } else {
+                break;
+            }
         }
     }
 }
@@ -239,7 +279,9 @@ export class JobInput implements ImplicitlyCopyable {
     }
 
     finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
-        if (value === null) {return null;}
+        if (value === null) {
+            return null;
+        }
         const result = frame.temporary(this.type);
         let values = new IdList<Taken>();
         values.append(frame.builder.rows.taken.add(value));
@@ -249,4 +291,16 @@ export class JobInput implements ImplicitlyCopyable {
     }
 }
 
-export type Task = JobInput | IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Fill | Finish | Arm | Project | Selection | Computed;
+export type Task =
+    | JobInput
+    | IndexInput
+    | Snapshot
+    | ConvertInput
+    | CopiedInput
+    | Visit
+    | Fill
+    | Finish
+    | Arm
+    | Project
+    | Selection
+    | Computed;

@@ -35,8 +35,13 @@ export class External {
     readonly deviceBody: InstanceId | null;
     readonly rules: ExternalRules;
 
-    constructor(definition: Definition, overload: Overload, application: Application,
-        signature: CallSignature, rules: owned<ExternalRules>) {
+    constructor(
+        definition: Definition,
+        overload: Overload,
+        application: Application,
+        signature: CallSignature,
+        rules: owned<ExternalRules>,
+    ) {
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;
@@ -48,7 +53,9 @@ export class External {
         this.rules = move(rules);
     }
 
-    constructs(): boolean { return this.application.owner !== null && !this.signature.receiver; }
+    constructs(): boolean {
+        return this.application.owner !== null && !this.signature.receiver;
+    }
 }
 
 export class ModuleConstant implements ImplicitlyCopyable {
@@ -113,7 +120,9 @@ export class Module implements ImplicitlyCopyable {
     }
 
     // The source of the language, such as `FunctionAst`. It is the last one and has no name for people.
-    language(): boolean { return this.packageInstance === "" && this.name === "" && this.path === ""; }
+    language(): boolean {
+        return this.packageInstance === "" && this.name === "" && this.path === "";
+    }
 }
 
 export class Site implements ImplicitlyCopyable {

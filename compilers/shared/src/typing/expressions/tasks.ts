@@ -214,8 +214,11 @@ export class Arms {
     }
 
     private take(this: mut<Arms>, context: mut<Context>, answer: boolean, reports: mut<Reports>): void {
-        if (answer) {context.flow.collect(this.answers.yes, context.headers.editTypes(), this.site, reports);}
-        else {context.flow.collect(this.answers.no, context.headers.editTypes(), this.site, reports);}
+        if (answer) {
+            context.flow.collect(this.answers.yes, context.headers.editTypes(), this.site, reports);
+        } else {
+            context.flow.collect(this.answers.no, context.headers.editTypes(), this.site, reports);
+        }
     }
 
     short(this: mut<Arms>, context: mut<Context>, decisive: boolean, reports: mut<Reports>): void {
@@ -228,11 +231,17 @@ export class Arms {
 
     capture(this: mut<Arms>, context: mut<Context>, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): void {
         // An arm that never returns leaves nothing behind.
-        if (!this.reached || (this.entered && !context.exits.active)) {return;}
+        if (!this.reached || (this.entered && !context.exits.active)) {
+            return;
+        }
         this.continues = true;
         const arm = context.flow.split(rows, id, context.headers.editTypes(), this.site, reports);
-        if (arm.enter(context.flow.facts, true)) {this.take(context, true, reports);}
-        if (arm.enter(context.flow.facts, false)) {this.take(context, false, reports);}
+        if (arm.enter(context.flow.facts, true)) {
+            this.take(context, true, reports);
+        }
+        if (arm.enter(context.flow.facts, false)) {
+            this.take(context, false, reports);
+        }
     }
 
     finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {
@@ -272,7 +281,9 @@ export class Require implements ImplicitlyCopyable {
 export class Ready implements ImplicitlyCopyable {
     readonly id: ExpressionId;
 
-    constructor(id: ExpressionId) { this.id = id; }
+    constructor(id: ExpressionId) {
+        this.id = id;
+    }
 }
 
 // What stands in brackets after a value.
@@ -304,7 +315,9 @@ export class Contest implements ImplicitlyCopyable {
 export class Sources implements ImplicitlyCopyable {
     readonly literal: Contest;
 
-    constructor(literal: Contest) { this.literal = literal; }
+    constructor(literal: Contest) {
+        this.literal = literal;
+    }
 }
 
 // The values of a record literal. Without a type they say which one it is.
@@ -320,4 +333,29 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | FirstInput | ReceiverChoice | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task =
+    | Ready
+    | Contest
+    | Sources
+    | Gathered
+    | Selector
+    | FirstElement
+    | Elements
+    | Settle
+    | Require
+    | Subscript
+    | Then
+    | Otherwise
+    | FirstInput
+    | ReceiverChoice
+    | Method
+    | Through
+    | Request
+    | LiteralInput
+    | SelectField
+    | Prefix
+    | Pair
+    | Joined
+    | Weave
+    | Alternatives
+    | Apply;

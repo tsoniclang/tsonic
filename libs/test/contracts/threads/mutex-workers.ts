@@ -3,7 +3,10 @@ import { scope } from "common:threads";
 class Account {
     count: uint32;
     amount: uint32;
-    constructor() { this.count = 0; this.amount = 0; }
+    constructor() {
+        this.count = 0;
+        this.amount = 0;
+    }
 }
 
 function deposit(account: Mutex<Account>, amount: uint32): void {
@@ -23,5 +26,7 @@ export function main(): void {
         group.spawn(() => deposit(account, 11));
     });
     let held = account.lock();
-    if (held.value.count !== 4000 || held.value.amount !== 22000) {throw new Error("lost deposit");}
+    if (held.value.count !== 4000 || held.value.amount !== 22000) {
+        throw new Error("lost deposit");
+    }
 }

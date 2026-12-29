@@ -5,12 +5,16 @@ import { fromCode, join, toLowercase, toUppercase } from "common:text";
 export function main(): void {
     let hash = createHash("sha256");
     for (let start: uint32 = 0; start < 0x110000; start += 0x400) {
-        if (start >= 0xd800 && start < 0xe000) {continue;}
+        if (start >= 0xd800 && start < 0xe000) {
+            continue;
+        }
         let alone: string[] = [];
         let beside: string[] = [];
         for (let code: uint32 = start; code < start + 0x400; code += 1) {
             const letter = fromCode(code);
-            if (letter === null) {throw new Error("Valid scalar refused");}
+            if (letter === null) {
+                throw new Error("Valid scalar refused");
+            }
             alone.push(letter + "\n");
             beside.push("a" + letter + "Σ " + letter + "Σ aΣ" + letter + "\n");
         }

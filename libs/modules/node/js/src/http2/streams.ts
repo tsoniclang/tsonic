@@ -12,16 +12,11 @@ import {
     subscribeStreamWantTrailers,
     subscribeStreamTimeout,
     subscribeStreamError,
-    subscribeStreamClose
+    subscribeStreamClose,
 } from "./channel";
 import { EventSubscription } from "../events";
 import { Headers, HeaderSnapshot } from "../http/headers";
-import type {
-    ReadableSource,
-    StreamCompletion,
-    StreamStage,
-    WritableSink
-} from "../stream/contracts";
+import type { ReadableSource, StreamCompletion, StreamStage, WritableSink } from "../stream/contracts";
 import { StreamPlatform } from "./handles";
 import { Wake } from "common:tasks/completion";
 import { chooseError, wakeAll, WaitTicket } from "../stream/state";
@@ -43,7 +38,7 @@ function submitTrailers(native: StreamPlatform, headers: Headers): void {
 
 function subscribeTrailers(
     native: StreamPlatform,
-    handler: owned<(headers: owned<Headers>) => void>
+    handler: owned<(headers: owned<Headers>) => void>,
 ): origins<EventSubscription, handler> {
     const callback = move(handler);
     const sink = move((nativeHeaders: owned<HeaderSnapshot>): void => {
@@ -112,19 +107,45 @@ export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamSt
         return subscribeStreamWantTrailers(this.handle, move(handler));
     }
 
-    read(): Task<uint8[] | null> { return this.core.read(); }
-    readText(): Task<string | null> { return this.core.readText(); }
-    write(data: owned<uint8[]>): Task<void> { return this.core.write(move(data)); }
-    write(data: string): Task<void> { return this.core.writeText(data); }
-    end(): Task<void> { return this.core.end(); }
-    end(data: string): Task<void> { return this.core.endText(data); }
-    end(data: owned<uint8[]>): Task<void> { return this.core.endBytes(move(data)); }
-    close(): void { this.core.close(); }
-    closeWithCode(code: uint32): void { this.core.closeWithCode(code); }
-    id(): uint32 { return this.core.id(); }
-    closed(): boolean { return this.core.closed(); }
-    destroyed(): boolean { return this.core.destroyed(); }
-    setTimeout(milliseconds: uint32): void { this.core.setTimeout(milliseconds); }
+    read(): Task<uint8[] | null> {
+        return this.core.read();
+    }
+    readText(): Task<string | null> {
+        return this.core.readText();
+    }
+    write(data: owned<uint8[]>): Task<void> {
+        return this.core.write(move(data));
+    }
+    write(data: string): Task<void> {
+        return this.core.writeText(data);
+    }
+    end(): Task<void> {
+        return this.core.end();
+    }
+    end(data: string): Task<void> {
+        return this.core.endText(data);
+    }
+    end(data: owned<uint8[]>): Task<void> {
+        return this.core.endBytes(move(data));
+    }
+    close(): void {
+        this.core.close();
+    }
+    closeWithCode(code: uint32): void {
+        this.core.closeWithCode(code);
+    }
+    id(): uint32 {
+        return this.core.id();
+    }
+    closed(): boolean {
+        return this.core.closed();
+    }
+    destroyed(): boolean {
+        return this.core.destroyed();
+    }
+    setTimeout(milliseconds: uint32): void {
+        this.core.setTimeout(milliseconds);
+    }
 
     onTrailers(handler: owned<(headers: owned<Headers>) => void>): origins<EventSubscription, handler> {
         return subscribeTrailers(this.handle, move(handler));
@@ -142,8 +163,12 @@ export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamSt
         return subscribeStreamClose(this.handle, move(handler));
     }
 
-    values(): AsyncSequence<uint8[]> { return this.core.values(); }
-    finished(): Task<void> { return this.core.finished(); }
+    values(): AsyncSequence<uint8[]> {
+        return this.core.values();
+    }
+    finished(): Task<void> {
+        return this.core.finished();
+    }
 }
 
 export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
@@ -154,21 +179,28 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
     constructor(handle: owned<StreamPlatform>) {
         this.handle = move(handle);
         this.core = new Http2StreamCore(this.handle);
-        this.response = new Rc<Mutex<StreamResponseState>>(
-            new Mutex<StreamResponseState>(new StreamResponseState())
-        );
+        this.response = new Rc<Mutex<StreamResponseState>>(new Mutex<StreamResponseState>(new StreamResponseState()));
         const arrived = this.response.clone();
-        subscribeStreamResponse(this.handle, move((nativeHeaders: owned<HeaderSnapshot>): void => {
-            deliverResponse(arrived.clone(), move(nativeHeaders));
-        }));
+        subscribeStreamResponse(
+            this.handle,
+            move((nativeHeaders: owned<HeaderSnapshot>): void => {
+                deliverResponse(arrived.clone(), move(nativeHeaders));
+            }),
+        );
         const failed = this.response.clone();
-        subscribeStreamError(this.handle, move((error: Error): void => {
-            failResponseHeaders(failed.clone(), error.message.clone());
-        }));
+        subscribeStreamError(
+            this.handle,
+            move((error: Error): void => {
+                failResponseHeaders(failed.clone(), error.message.clone());
+            }),
+        );
         const closed = this.response.clone();
-        subscribeStreamClose(this.handle, move((): void => {
-            failResponseHeaders(closed.clone(), "ERR_STREAM_PREMATURE_CLOSE: Premature close");
-        }));
+        subscribeStreamClose(
+            this.handle,
+            move((): void => {
+                failResponseHeaders(closed.clone(), "ERR_STREAM_PREMATURE_CLOSE: Premature close");
+            }),
+        );
     }
 
     async responseHeaders(): Task<Headers> {
@@ -177,9 +209,13 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
             let ticket: WaitTicket;
             {
                 let guard = state.value.lock();
-                if (guard.value.headers !== null) {return headersFromNative(guard.value.headers);}
+                if (guard.value.headers !== null) {
+                    return headersFromNative(guard.value.headers);
+                }
                 const failure = guard.value.failure;
-                if (failure !== null) {throw new Error(failure);}
+                if (failure !== null) {
+                    throw new Error(failure);
+                }
                 ticket = guard.value.waiters.add();
             }
             try {
@@ -199,19 +235,45 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
         return subscribeStreamWantTrailers(this.handle, move(handler));
     }
 
-    read(): Task<uint8[] | null> { return this.core.read(); }
-    readText(): Task<string | null> { return this.core.readText(); }
-    write(data: owned<uint8[]>): Task<void> { return this.core.write(move(data)); }
-    write(data: string): Task<void> { return this.core.writeText(data); }
-    end(): Task<void> { return this.core.end(); }
-    end(data: string): Task<void> { return this.core.endText(data); }
-    end(data: owned<uint8[]>): Task<void> { return this.core.endBytes(move(data)); }
-    close(): void { this.core.close(); }
-    closeWithCode(code: uint32): void { this.core.closeWithCode(code); }
-    id(): uint32 { return this.core.id(); }
-    closed(): boolean { return this.core.closed(); }
-    destroyed(): boolean { return this.core.destroyed(); }
-    setTimeout(milliseconds: uint32): void { this.core.setTimeout(milliseconds); }
+    read(): Task<uint8[] | null> {
+        return this.core.read();
+    }
+    readText(): Task<string | null> {
+        return this.core.readText();
+    }
+    write(data: owned<uint8[]>): Task<void> {
+        return this.core.write(move(data));
+    }
+    write(data: string): Task<void> {
+        return this.core.writeText(data);
+    }
+    end(): Task<void> {
+        return this.core.end();
+    }
+    end(data: string): Task<void> {
+        return this.core.endText(data);
+    }
+    end(data: owned<uint8[]>): Task<void> {
+        return this.core.endBytes(move(data));
+    }
+    close(): void {
+        this.core.close();
+    }
+    closeWithCode(code: uint32): void {
+        this.core.closeWithCode(code);
+    }
+    id(): uint32 {
+        return this.core.id();
+    }
+    closed(): boolean {
+        return this.core.closed();
+    }
+    destroyed(): boolean {
+        return this.core.destroyed();
+    }
+    setTimeout(milliseconds: uint32): void {
+        this.core.setTimeout(milliseconds);
+    }
 
     onTrailers(handler: owned<(headers: owned<Headers>) => void>): origins<EventSubscription, handler> {
         return subscribeTrailers(this.handle, move(handler));
@@ -229,6 +291,10 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
         return subscribeStreamClose(this.handle, move(handler));
     }
 
-    values(): AsyncSequence<uint8[]> { return this.core.values(); }
-    finished(): Task<void> { return this.core.finished(); }
+    values(): AsyncSequence<uint8[]> {
+        return this.core.values();
+    }
+    finished(): Task<void> {
+        return this.core.finished();
+    }
 }

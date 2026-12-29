@@ -37,7 +37,13 @@ export class Effects implements ImplicitlyCopyable {
     readonly yields: boolean;
     readonly attributes: Run<Mark> | null;
 
-    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean, entries: uint32) {
+    constructor(
+        fails: boolean,
+        convention: Convention,
+        attributes: Run<Mark> | null,
+        inline: boolean,
+        entries: uint32,
+    ) {
         this.entries = entries;
         this.callsSelf = convention.callsSelf;
         this.acknowledged = convention.acknowledged;

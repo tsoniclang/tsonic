@@ -7,7 +7,9 @@ function folder(): string {
 
 export function runtime(): string {
     const path = Path.Combine(folder(), "runtime");
-    if (!Directory.Exists(path)) {throw new Error("Missing runtime " + path);}
+    if (!Directory.Exists(path)) {
+        throw new Error("Missing runtime " + path);
+    }
     return path;
 }
 

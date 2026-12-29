@@ -11,16 +11,28 @@ export type { Entry, Entries, Keys } from "./collections/cursor";
 export class Map<K extends Key, V> {
     private rows: Order<K, V>;
 
-    constructor() { this.rows = new Order<K, V>(); }
+    constructor() {
+        this.rows = new Order<K, V>();
+    }
 
-    len(): uint32 { return this.rows.len(); }
-    reserve(this: mut<Map<K, V>>, additional: uint32): void { this.rows.reserve(additional); }
-    clear(this: mut<Map<K, V>>): void { this.rows.clear(); }
-    containsKey(key: K): boolean { return this.rows.find(key) !== null; }
+    len(): uint32 {
+        return this.rows.len();
+    }
+    reserve(this: mut<Map<K, V>>, additional: uint32): void {
+        this.rows.reserve(additional);
+    }
+    clear(this: mut<Map<K, V>>): void {
+        this.rows.clear();
+    }
+    containsKey(key: K): boolean {
+        return this.rows.find(key) !== null;
+    }
 
     get<U extends NonNull>(this: Map<K, U>, key: K): borrow<U | null, this> {
         const link = this.rows.find(key);
-        if (link === null) {return null;}
+        if (link === null) {
+            return null;
+        }
         return this.rows.row(link).value;
     }
 
@@ -52,12 +64,22 @@ export class Map<K extends Key, V> {
 export class Set<K extends Key> {
     private rows: Order<K, Unit>;
 
-    constructor() { this.rows = new Order<K, Unit>(); }
+    constructor() {
+        this.rows = new Order<K, Unit>();
+    }
 
-    len(): uint32 { return this.rows.len(); }
-    reserve(this: mut<Set<K>>, additional: uint32): void { this.rows.reserve(additional); }
-    clear(this: mut<Set<K>>): void { this.rows.clear(); }
-    contains(key: K): boolean { return this.rows.find(key) !== null; }
+    len(): uint32 {
+        return this.rows.len();
+    }
+    reserve(this: mut<Set<K>>, additional: uint32): void {
+        this.rows.reserve(additional);
+    }
+    clear(this: mut<Set<K>>): void {
+        this.rows.clear();
+    }
+    contains(key: K): boolean {
+        return this.rows.find(key) !== null;
+    }
 
     insert(this: mut<Set<K>>, key: K): boolean {
         return this.rows.exchange(key, new Unit()) === null;

@@ -1,19 +1,13 @@
 import { coded } from "../events/transport.mjs";
 
-import {
-    cpSync,
-    globSync,
-    lstatSync,
-    mkdirSync,
-    readFileSync,
-    readdirSync,
-    statfsSync,
-    statSync
-} from "fs";
+import { cpSync, globSync, lstatSync, mkdirSync, readFileSync, readdirSync, statfsSync, statSync } from "fs";
 
 export function readTextNative(path, encoding) {
-    try { return readFileSync(path, encoding); }
-    catch (error) { throw coded(error); }
+    try {
+        return readFileSync(path, encoding);
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
 export function statNative(path, follow, throwIfNoEntry) {
@@ -34,7 +28,7 @@ export function statfsNative(path) {
         bfree: String(found.bfree),
         bavail: String(found.bavail),
         files: String(found.files),
-        ffree: String(found.ffree)
+        ffree: String(found.ffree),
     };
 }
 

@@ -25,15 +25,23 @@ test("only the checked lease may access a borrowed descriptor", () => {
 
 test("ordinary output rejects raw C# and library access even when the compiler allows it", () => {
     const reject = [
-        "unsafe { }", "fixed (int* p = &n) {}", "delegate *<int> f;",
-        "Unsafe.As<int, byte>(ref n)", "System.Runtime.InteropServices.NativeMemory.Free(p)",
+        "unsafe { }",
+        "fixed (int* p = &n) {}",
+        "delegate *<int> f;",
+        "Unsafe.As<int, byte>(ref n)",
+        "System.Runtime.InteropServices.NativeMemory.Free(p)",
         "using static System.Runtime.InteropServices.MemoryMarshal;",
         "using Alias = System.Runtime.InteropServices.CollectionsMarshal;",
         "using X = global::System.Runtime.InteropServices.Marshal;",
-        "var h=GCHandle.Alloc(a);", "NativeLibrary.Load(name);", "[UnscopedRef]",
-        "[LibraryImportAttribute(name)]", "[DllImport(name)]", "[UnmanagedCallersOnly]",
+        "var h=GCHandle.Alloc(a);",
+        "NativeLibrary.Load(name);",
+        "[UnscopedRef]",
+        "[LibraryImportAttribute(name)]",
+        "[DllImport(name)]",
+        "[UnmanagedCallersOnly]",
         "using Alias = System.Runtime.CompilerServices.\\u0055nsafe;",
-        'var s = $"{Marshal.SizeOf(x)}";', "Unsafe /*...*/ .AsRef(x)"
+        'var s = $"{Marshal.SizeOf(x)}";',
+        "Unsafe /*...*/ .AsRef(x)",
     ];
     for (const input of reject) {
         assert.throws(() => inspectManaged("M0.cs", input), /forbidden/, input);
@@ -46,14 +54,19 @@ test("ordinary output rejects raw C# and library access even when the compiler a
 test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () => {
     const stub = [
         '    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = "twice_i32",',
-        '        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]',
-        '    public static int Symbol3(int v0) => F3(v0);'
+        "        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]",
+        "    public static int Symbol3(int v0) => F3(v0);",
     ].join("\n");
     const file = "generated/NativeSymbols.cs";
     inspectOutput(file, stub);
     assert.throws(() => inspectOutput("generated/M0.cs", stub), /forbidden/);
-    for (const code of [stub.replace("Cdecl","Stdcall"), stub.replace("int v0","nint v0"),
-        stub.replace("F3","F4"), stub + "\nunsafe { }", stub.replace("v0);","Unsafe.Read(v0));")]) {
+    for (const code of [
+        stub.replace("Cdecl", "Stdcall"),
+        stub.replace("int v0", "nint v0"),
+        stub.replace("F3", "F4"),
+        stub + "\nunsafe { }",
+        stub.replace("v0);", "Unsafe.Read(v0));"),
+    ]) {
         assert.throws(() => inspectOutput(file, code), /forbidden/);
     }
 });
@@ -70,13 +83,16 @@ test("the signed C# import decisions confer no additional ordinary sites", () =>
 });
 
 test("the outstanding package list can only shrink", () => {
-    for (const [name, handles] of [["pending.json",false], ["pending-handles.json",true]]) {
-        const prior = readFileSync(new URL(name,import.meta.url), "utf8");
-        const next = shrink(JSON.parse(prior),pending(handles));
+    for (const [name, handles] of [
+        ["pending.json", false],
+        ["pending-handles.json", true],
+    ]) {
+        const prior = readFileSync(new URL(name, import.meta.url), "utf8");
+        const next = shrink(JSON.parse(prior), pending(handles));
         assert.ok(next === prior, "Remove obsolete rows from test/architecture/" + name);
     }
-    assert.throws(() => shrink({"a":["unsafe"]},{"a":["unsafe","unsafe"]}), /unapproved/);
-    assert.throws(() => shrink({"a":["unsafe"]},{"b":["unsafe"]}), /unapproved/);
+    assert.throws(() => shrink({ "a": ["unsafe"] }, { "a": ["unsafe", "unsafe"] }), /unapproved/);
+    assert.throws(() => shrink({ "a": ["unsafe"] }, { "b": ["unsafe"] }), /unapproved/);
 });
 
 test("native files require core approval or an unchanged replacement entry", async () => {
@@ -89,18 +105,30 @@ test("native files require core approval or an unchanged replacement entry", asy
 test("only the selected package image may declare an exact foreign call", () => {
     const library = "libts_" + "b".repeat(64) + ".so";
     const source = [
-        "namespace Tsonic.Generated;", "internal static partial class M0", "{",
+        "namespace Tsonic.Generated;",
+        "internal static partial class M0",
+        "{",
         "    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]",
         `    [global::System.Runtime.InteropServices.DllImport("${library}", EntryPoint = "read_bytes", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`,
         "    private static extern uint Foreign9(in byte a0, ulong a1, ref byte a2);",
-        "}", ""
+        "}",
+        "",
     ].join("\n");
     const file = "generated/ForeignCalls.cs";
     inspectOutput(file, source);
     inspectOutput(file, source.replace(".so", ".dylib"));
     assert.throws(() => inspectOutput("generated/M0.cs", source), /forbidden/);
-    for (const [from,to] of [[library,"libc"], ["Winapi","Cdecl"], ["read_bytes","a.b"], ["ref byte","ref int"],
-        ["uint","nint"], ["a2","a3"], ["true","false"], ["AssemblyDirectory","System32"], ["}", "void More() {}\n}"]]) {
+    for (const [from, to] of [
+        [library, "libc"],
+        ["Winapi", "Cdecl"],
+        ["read_bytes", "a.b"],
+        ["ref byte", "ref int"],
+        ["uint", "nint"],
+        ["a2", "a3"],
+        ["true", "false"],
+        ["AssemblyDirectory", "System32"],
+        ["}", "void More() {}\n}"],
+    ]) {
         assert.throws(() => inspectOutput(file, source.replace(from, to)), /forbidden/);
     }
 });

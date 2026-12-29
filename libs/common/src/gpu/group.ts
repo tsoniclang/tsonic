@@ -6,8 +6,19 @@ type Read<T extends Numeric> = (index: uint32) => T;
 type Write<T extends Numeric> = (index: uint32, value: T) => void;
 
 // Scratch belongs to this original group call. No lane may skip a barrier.
-export function group<T extends Numeric>(at: At, value: T, width: uint32, read: Read<T>, write: Write<T>, scan: boolean,
-    combine: Combine<T>, vote: (test: boolean) => uint64, shuffle: Shuffle<T>, first: BitIndex, leading: BitIndex): T {
+export function group<T extends Numeric>(
+    at: At,
+    value: T,
+    width: uint32,
+    read: Read<T>,
+    write: Write<T>,
+    scan: boolean,
+    combine: Combine<T>,
+    vote: (test: boolean) => uint64,
+    shuffle: Shuffle<T>,
+    first: BitIndex,
+    leading: BitIndex,
+): T {
     const shape = at.grid.threads;
     const count = threads(shape);
     const index = linear(at.thread, shape);
@@ -23,7 +34,9 @@ export function group<T extends Numeric>(at: At, value: T, width: uint32, read: 
             const total = part + value;
             write(wave, total);
         }
-    } else if (local === 0) {write(wave, part);}
+    } else if (local === 0) {
+        write(wave, part);
+    }
     at.barrier();
     if (index < waves) {
         const subtotal = read(index);
@@ -36,16 +49,26 @@ export function group<T extends Numeric>(at: At, value: T, width: uint32, read: 
     return scan ? answer + part : answer;
 }
 
-export function broadcast<T extends Numeric>(at: At, value: T, source: uint32, read: Read<T>, write: Write<T>,
-    site: uint32, record: Fault): T {
+export function broadcast<T extends Numeric>(
+    at: At,
+    value: T,
+    source: uint32,
+    read: Read<T>,
+    write: Write<T>,
+    site: uint32,
+    record: Fault,
+): T {
     const shape = at.grid.threads;
     const index = linear(at.thread, shape);
     // One slot for each possible thread of this group.
     write(index, value);
     at.barrier();
     let result: T = 0;
-    if (source < threads(shape)) {result = read(source);}
-    else {record(4, site);}
+    if (source < threads(shape)) {
+        result = read(source);
+    } else {
+        record(4, site);
+    }
     at.barrier();
     return result;
 }

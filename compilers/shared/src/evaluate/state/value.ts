@@ -34,14 +34,18 @@ export class CellPlace implements ImplicitlyCopyable {
 export class ConstantPlace implements ImplicitlyCopyable {
     readonly constant: ConstantId;
 
-    constructor(constant: ConstantId) { this.constant = constant; }
+    constructor(constant: ConstantId) {
+        this.constant = constant;
+    }
 }
 
 // An element of a module constant that the constant does not list.
 export class ZeroPlace implements ImplicitlyCopyable {
     readonly type: TypeId;
 
-    constructor(type: TypeId) { this.type = type; }
+    constructor(type: TypeId) {
+        this.type = type;
+    }
 }
 
 export type Whole = CellPlace | ConstantPlace | ZeroPlace;
@@ -64,7 +68,9 @@ export type Location = Whole | SlicePlace;
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) { this.text = text; }
+    constructor(text: string) {
+        this.text = text;
+    }
 }
 
 export class FunctionValue implements ImplicitlyCopyable {
@@ -125,6 +131,10 @@ export class Cell implements ImplicitlyCopyable {
 export const emptyCell = new Cell(null, null);
 
 // Without the value. The arm stays, because another payload can be written to the same place.
-export function emptied(cell: Cell): Cell { return new Cell(null, cell.arm); }
+export function emptied(cell: Cell): Cell {
+    return new Cell(null, cell.arm);
+}
 
-export function plainCell(value: Value): Cell { return new Cell(value, null); }
+export function plainCell(value: Value): Cell {
+    return new Cell(value, null);
+}

@@ -22,7 +22,13 @@ export class Remainder {
     // No bare parameter is without a type, and no other member is undecided.
     readonly settled: boolean;
 
-    constructor(site: NodeId, rest: owned<TypeList>, slots: owned<Slots | null>, open: uint32 | null, settled: boolean) {
+    constructor(
+        site: NodeId,
+        rest: owned<TypeList>,
+        slots: owned<Slots | null>,
+        open: uint32 | null,
+        settled: boolean,
+    ) {
         this.site = site;
         this.rest = move(rest);
         this.slots = move(slots);
@@ -33,8 +39,13 @@ export class Remainder {
 
 function members(types: Types, type: TypeId): TypeList {
     let result = new IdList<TypeRow>();
-    if (!types.kind(type).same(kindUnion)) {result.append(type);}
-    else {for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {result.append(types.alternative(type, i));}}
+    if (!types.kind(type).same(kindUnion)) {
+        result.append(type);
+    } else {
+        for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
+            result.append(types.alternative(type, i));
+        }
+    }
     return move(result);
 }
 
@@ -42,7 +53,9 @@ function members(types: Types, type: TypeId): TypeList {
 class Rest {
     types: TypeList;
 
-    constructor(types: owned<TypeList>) { this.types = move(types); }
+    constructor(types: owned<TypeList>) {
+        this.types = move(types);
+    }
 
     left(this: owned<Rest>): TypeList {
         const empty = new IdList<TypeRow>();
@@ -53,13 +66,19 @@ class Rest {
 
     take(this: mut<Rest>, position: uint32): void {
         let left = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < this.types.count(); i += 1) {if (i !== position) {left.append(this.types.at(i));}}
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) {
+            if (i !== position) {
+                left.append(this.types.at(i));
+            }
+        }
         this.types = move(left);
     }
 
     takeSame(this: mut<Rest>, type: TypeId): void {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
-            if (!this.types.at(i).same(type)) {continue;}
+            if (!this.types.at(i).same(type)) {
+                continue;
+            }
             this.take(i);
             return;
         }
@@ -89,17 +108,24 @@ class Built {
     }
 
     add(this: mut<Built>, types: Types, pattern: TypeId): void {
-        if (this.slots.variable(types, pattern) === null) {this.patterns.append(pattern);}
-        else {this.names.append(pattern);}
+        if (this.slots.variable(types, pattern) === null) {
+            this.patterns.append(pattern);
+        } else {
+            this.names.append(pattern);
+        }
     }
 
     // A parameter that has its type takes this type and its members, before the others are compared.
     private known(this: mut<Built>, types: Types, rest: mut<Rest>): void {
         for (let i: uint32 = 0; i < this.names.count(); i += 1) {
             const position = this.slots.variable(types, this.names.at(i));
-            if (position === null || this.slots.at(position).site === null || this.named.insert(i, 0, 0) !== null) {continue;}
+            if (position === null || this.slots.at(position).site === null || this.named.insert(i, 0, 0) !== null) {
+                continue;
+            }
             const known = members(types, this.slots.at(position).type);
-            for (let next: uint32 = 0; next < known.count(); next += 1) {rest.takeSame(known.at(next));}
+            for (let next: uint32 = 0; next < known.count(); next += 1) {
+                rest.takeSame(known.at(next));
+            }
         }
     }
 
@@ -114,7 +140,9 @@ class Built {
     // Whether another member could take it too.
     private shared(context: Context, position: uint32, actual: TypeId, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.patterns.count(); i += 1) {
-            if (i !== position && this.taken.lookup(i, 0) === null && this.fit(context, i, actual, reports) !== null) {return true;}
+            if (i !== position && this.taken.lookup(i, 0) === null && this.fit(context, i, actual, reports) !== null) {
+                return true;
+            }
         }
         return false;
     }
@@ -125,20 +153,28 @@ class Built {
         const site = context.bindings.syntax().span(this.equation.site);
         let unsure = false;
         for (let i: uint32 = 0; i < this.patterns.count(); i += 1) {
-            if (this.taken.lookup(i, 0) !== null) {continue;}
-            if (!reports.admitWork(chargeCandidate, rest.types.count(), site)) {return true;}
+            if (this.taken.lookup(i, 0) !== null) {
+                continue;
+            }
+            if (!reports.admitWork(chargeCandidate, rest.types.count(), site)) {
+                return true;
+            }
             const known = !this.slots.waits(types, this.patterns.at(i), site, reports);
             let count: uint32 = 0;
             let at: uint32 = 0;
             let slots: Slots | null = null;
             for (let next: uint32 = 0; next < rest.types.count(); next += 1) {
                 let fit = this.fit(context, i, rest.types.at(next), reports);
-                if (fit === null) {continue;}
+                if (fit === null) {
+                    continue;
+                }
                 count += 1;
                 at = next;
                 slots = move(fit);
             }
-            if (count === 0 || slots === null) {continue;}
+            if (count === 0 || slots === null) {
+                continue;
+            }
             if (count > 1 || (!known && this.shared(context, i, rest.types.at(at), reports))) {
                 unsure = true;
                 continue;
@@ -157,7 +193,9 @@ class Built {
         while (true) {
             this.known(context.headers.types(), rest);
             const unsure = this.step(context, rest, reports);
-            if (unsure !== null || reports.stopped()) {return unsure ?? true;}
+            if (unsure !== null || reports.stopped()) {
+                return unsure ?? true;
+            }
         }
     }
 }
@@ -170,40 +208,63 @@ export function remainder(context: Context, slots: Slots, equation: UnionEquatio
     let built = new Built(equation, slots.copy());
     for (let i: uint32 = 0; i < patterns.count(); i += 1) {
         const pattern = patterns.at(i);
-        if (!types.open(pattern)) {rest.takeSame(pattern);}
-        else {built.add(types, pattern);}
+        if (!types.open(pattern)) {
+            rest.takeSame(pattern);
+        } else {
+            built.add(types, pattern);
+        }
     }
     const unsure = built.solve(context, rest, reports);
     let open: uint32 | null = null;
     let bare: uint32 = 0;
     for (let i: uint32 = 0; i < patterns.count(); i += 1) {
         const position = slots.variable(types, patterns.at(i));
-        if (position === null) {continue;}
-        if (built.slots.at(position).site !== null) {continue;}
+        if (position === null) {
+            continue;
+        }
+        if (built.slots.at(position).site !== null) {
+            continue;
+        }
         open = position;
         bare += 1;
     }
     const only = bare === 1 && !unsure ? open : null;
     let solution: Slots | null = null;
-    if (built.found) {solution = built.slots.copy();}
+    if (built.found) {
+        solution = built.slots.copy();
+    }
     return new Remainder(equation.site, move(rest).left(), move(solution), only, bare === 0 && !unsure);
 }
 
 // The parameter that a written number or array goes to in this union. Null if another member takes it.
-export function free(context: Context, slots: Slots, pattern: TypeId, literal: NodeId, reports: mut<Reports>): uint32 | null {
+export function free(
+    context: Context,
+    slots: Slots,
+    pattern: TypeId,
+    literal: NodeId,
+    reports: mut<Reports>,
+): uint32 | null {
     const types = context.headers.types();
-    if (!types.kind(pattern).same(kindUnion)) {return null;}
+    if (!types.kind(pattern).same(kindUnion)) {
+        return null;
+    }
     let open: uint32 | null = null;
     for (let i: uint32 = 0; i < types.alternativeCount(pattern); i += 1) {
         const member = types.alternative(pattern, i);
         const position = slots.variable(types, member);
         if (position !== null && slots.at(position).site === null) {
-            if (open !== null) {return null;}
+            if (open !== null) {
+                return null;
+            }
             open = position;
             continue;
         }
         const known = members(types, position === null ? member : slots.at(position).type);
-        for (let next: uint32 = 0; next < known.count(); next += 1) {if (takes(context, known.at(next), literal, reports)) {return null;}}
+        for (let next: uint32 = 0; next < known.count(); next += 1) {
+            if (takes(context, known.at(next), literal, reports)) {
+                return null;
+            }
+        }
     }
     return open;
 }
@@ -211,7 +272,9 @@ export function free(context: Context, slots: Slots, pattern: TypeId, literal: N
 // Whether the type has this number, with its sign.
 function takes(context: Context, type: TypeId, literal: NodeId, reports: mut<Reports>): boolean {
     const types = context.headers.types();
-    if (types.numbers(type) === null) {return false;}
+    if (types.numbers(type) === null) {
+        return false;
+    }
     const value = fitNumber(context.bindings.syntax(), types, literal, type, reports);
     return value !== null && !is<Unfit>(value);
 }
