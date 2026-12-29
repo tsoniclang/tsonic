@@ -18,6 +18,7 @@ import {
     Loop,
     Offer,
     Part,
+    PatternCheck,
     Producer,
     Protected,
     type Protocol,
@@ -27,6 +28,7 @@ import {
     Split,
     type StatementKind,
     Store,
+    StoreCondition,
     ThrowValue,
     Traversal,
     Update,
@@ -146,12 +148,29 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
     if (is<Destructure<Child>>(value)) {
         return pattern(ids, value);
     }
+    if (is<PatternCheck<Child>>(value)) {
+        return new PatternCheck<Child>(ids.child(value.limit), value.index, ids.point(value.check));
+    }
     if (is<Store<Child>>(value)) {
+        const place = ids.child(value.place);
+        const test = value.condition;
+        let condition: StoreCondition | null = null;
+        if (test !== null) {
+            const change: borrow<Specialization | Renumbering> = ids.change;
+            if (is<Renumbering>(change) && change.retained().choice(test.decision) !== null) {
+                if (!survives(ids, value.value)) {
+                    return new Evaluate<Child>(place);
+                }
+            } else {
+                condition = new StoreCondition(ids.point(test.old), test.presence, ids.point(test.decision), test.when);
+            }
+        }
         return new Store<Child>(
-            ids.child(value.place),
+            place,
             ids.child(value.value),
             ids.point(value.replace),
             ids.point(value.install),
+            condition,
         );
     }
     if (is<Update<Child>>(value)) {
@@ -263,8 +282,9 @@ class Additions {
         const row = rowAt(ids.source.expressions, value.expression.position);
         const owner = ids.statement(ids.source.root).owner;
         const predicate = new ExpressionRef(owner, rowCount(this.values));
-        const test = new Point(predicate, 0);
         let phases = createList<Phase>();
+        appendRow<Phase>(phases, new Observe());
+        const test = new Point(predicate, rowCount(phases));
         appendRow<Phase>(phases, new Test());
         const site = new Site(row.site.origin, move(phases));
         if (survives(ids, value)) {
