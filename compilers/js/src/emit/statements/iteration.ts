@@ -11,7 +11,6 @@ import { operatorEqual, operatorAdd, operatorLess } from "../../tree/operator.js
 import { Break, Finalized, ForOf, If, Protect, Repeat } from "../../tree/statement.js";
 import { cell } from "../../layout/loans/forms.js";
 import { copied, same } from "../adapters/helper.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { complete, onExit } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
@@ -136,7 +135,6 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
 export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
     const event = eventAt(source.body, loop.exhausted);
     if (event.reachable) {
-        applyChanges(frame, event.changes);
         const outcomes = outcomesAt(event, frame.context, source.cleanup);
         onExit(frame, source, outcomes.exhausted);
     }

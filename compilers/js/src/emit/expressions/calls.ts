@@ -22,7 +22,6 @@ import { replaceable } from "../../layout/model/shape.js";
 import { memberName, methodsName } from "../../layout/model/view.js";
 import { runtimeRetainTask } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { eventAt } from "../frame/events.js";
 import { create, type ExpressionId, nothing, invoke as callNative, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -30,11 +29,6 @@ import type { Source } from "../frame/source.js";
 import { Stored } from "../values/place.js";
 import { viewed } from "../values/view.js";
 import { emitMachine } from "./machine.js";
-
-export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, inputs: List<Stored>): void {
-    const event = eventAt(source.body, call.handoff);
-    applyChanges(frame, event.changes);
-}
 
 function resultKey(source: Source, target: Invocation): boolean {
     const signature = target.signature;

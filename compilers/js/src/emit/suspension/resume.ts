@@ -1,9 +1,8 @@
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Outcomes, type Resumption, type Suspension } from "@program/targets/control/events";
-import { applyChanges } from "../cleanup/ends.js";
-import { onExit } from "../cleanup/entries.js";
-import { eventAt, matches, outcomesAt } from "../frame/events.js";
+import { complete } from "../cleanup/entries.js";
+import { eventAt, matches } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -20,17 +19,9 @@ export function activeCase(frame: Frame, source: Source, waiting: Suspension): u
 }
 
 export function suspend(frame: mut<Frame>, source: Source, waiting: Suspension): void {
-    const pending = eventAt(source.body, waiting.pending);
-    if (pending.reachable) {
-        applyChanges(frame, pending.changes);
-    }
+    complete(frame, source, waiting.pending);
 }
 
 export function resume(frame: mut<Frame>, source: Source, waiting: Suspension, active: Resumption): void {
-    const point = eventAt(source.body, waiting.resume);
-    if (point.reachable) {
-        applyChanges(frame, point.changes);
-        const outcomes = outcomesAt(point, frame.context, source.cleanup);
-        onExit(frame, source, outcomes.completed);
-    }
+    complete(frame, source, waiting.resume);
 }

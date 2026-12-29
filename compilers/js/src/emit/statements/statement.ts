@@ -67,7 +67,6 @@ import {
     Switch,
     Variable,
 } from "../../tree/statement.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { complete, onExit, protectedWork, quiet } from "../cleanup/entries.js";
 import {
     bounds,
@@ -127,7 +126,6 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable && !end.resumesWaiting) {
-        applyChanges(frame, end.changes);
         const exits = outcomesAt(end, frame.context, source.cleanup);
         onExit(frame, source, exits.completed);
         onExit(frame, source, exits.left);
@@ -311,8 +309,9 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const point = eventAt(source.body, node.compute);
     const site = point.check === null ? null : new FaultSite("Update", point.site);
     const value = arithmetic(frame, node.operation, old, input.value, site);
-    applyChanges(frame, point.changes);
-    replace(frame, source, node, target, new Stored(value, null));
+    const computed = quiet(frame, source, node.compute) ? value : frame.keep(value, "next");
+    complete(frame, source, node.compute);
+    replace(frame, source, node, target, new Stored(computed, null));
 }
 
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
@@ -644,7 +643,6 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
         if (is<Leave>(event.phase) && event.reachable) {
-            applyChanges(frame, event.changes);
             const outcomes = outcomesAt(event, frame.context, source.cleanup);
             if (is<Task>(source.body.form)) {
                 frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));

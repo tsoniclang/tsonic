@@ -76,7 +76,7 @@ export function writeGeneral(
 
 function installOnBoth(frame: Frame, source: Source, step: Action, failure: Departure, owner: EntryKey): boolean {
     const successor = step.success;
-    if (successor === null || rowCount(failure.changes) !== 0 || !soleInstall(source.cleanup, successor, owner)) {
+    if (successor === null || !soleInstall(source.cleanup, successor, owner)) {
         return false;
     }
     const entry = rowAt(source.cleanup.entries, failure.entry.position);

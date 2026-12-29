@@ -50,6 +50,12 @@ export class Stored implements ImplicitlyCopyable {
     }
 }
 
+export function held(frame: mut<Frame>, value: Stored): Stored {
+    const base = frame.keep(value.value, null);
+    const key = value.key;
+    return new Stored(base, key === null ? null : frame.keep(key, "key"));
+}
+
 export function content(tree: mut<Tree>, address: Address): ExpressionId {
     const key = address.key;
     if (key !== null) {

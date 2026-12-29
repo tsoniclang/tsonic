@@ -86,7 +86,6 @@ export function enterCleanup(
     installation: Block | null,
 ): void {
     let key: EntryKey | null = is<Departure>(start) ? start.entry : start;
-    let first = true;
     while (key !== null) {
         if (key.owner.serial !== source.cleanup.owner.serial) {
             throw new Error("Departure belongs to another selected body");
@@ -96,10 +95,6 @@ export function enterCleanup(
         for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
             capture(frame, rowAt(entry.sample, i));
         }
-        if (first && is<Departure>(start)) {
-            applyChanges(frame, start.changes);
-        }
-        first = false;
         applyChanges(frame, entry.changes);
         const at = entry.start;
         if (is<OrderedStart>(at)) {
@@ -116,7 +111,6 @@ export function enterCleanup(
 export function complete(frame: mut<Frame>, source: Source, point: Point): void {
     const event = eventAt(source.body, point);
     if (event.reachable) {
-        applyChanges(frame, event.changes);
         const exits = outcomesAt(event, frame.context, source.cleanup);
         onExit(frame, source, exits.completed);
     }
@@ -128,5 +122,5 @@ export function quiet(frame: Frame, source: Source, point: Point): boolean {
         return true;
     }
     const exits = outcomesAt(event, frame.context, source.cleanup);
-    return rowCount(event.changes) === 0 && silent(source.cleanup, exits.completed, frame.limits);
+    return silent(source.cleanup, exits.completed, frame.limits);
 }

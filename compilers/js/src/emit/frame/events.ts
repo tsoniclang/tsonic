@@ -130,7 +130,7 @@ export function silent(cleanup: Cleanup, signal: Outcome | null, limits: Uint32V
 }
 
 export function silentTransfer(cleanup: Cleanup, departure: Departure, limits: Uint32Vector | null): boolean {
-    return rowCount(departure.changes) === 0 && silentChain(cleanup, departure.entry, limits);
+    return silentChain(cleanup, departure.entry, limits);
 }
 
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {

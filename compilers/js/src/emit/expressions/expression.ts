@@ -43,7 +43,7 @@ import {
 } from "@core/bodies/expressions";
 import { Acquire, BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import type { Outcome, Location, Change, Suspension, Use } from "@program/targets/control/events";
+import type { Outcome, Location, Suspension, Use } from "@program/targets/control/events";
 import {
     Host,
     type Target,
@@ -52,7 +52,7 @@ import {
     type Invocation,
     Submissions,
 } from "@program/targets/control/bodies";
-import { Address, content, fieldAddress, fieldRow, emptyObject, Stored } from "../values/place.js";
+import { Address, content, held, fieldAddress, fieldRow, emptyObject, Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -73,7 +73,6 @@ import {
     operatorOr,
 } from "../../tree/operator.js";
 import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
-import { applyChanges } from "../cleanup/ends.js";
 import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
@@ -87,7 +86,7 @@ import { formatted, joined } from "../values/text.js";
 import { active, present, untagged, widen, widensByArm } from "../values/union.js";
 import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
-import { handoff, invoke } from "./calls.js";
+import { invoke } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, installField } from "./construction.js";
 import { observe, save } from "./places.js";
@@ -549,10 +548,9 @@ export function writeCall(
         appendRow(args, item);
     }
     const event = eventAt(source.body, node.invoke);
-    const changes: borrow<List<Change>> = eventAt(source.body, node.handoff).changes;
     const target: borrow<Target> = node.target.target;
     let barrier =
-        rowCount(changes) !== 0 ||
+        !quiet(frame, source, node.handoff) ||
         is<DispatchSlot>(target) ||
         is<MachineTarget>(target) ||
         is<Submissions>(kernel) ||
@@ -574,7 +572,7 @@ export function writeCall(
             }
         }
     }
-    handoff(frame, source, node, args);
+    complete(frame, source, node.handoff);
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = invoke(frame, source, node, args, kernel);
@@ -726,12 +724,6 @@ function load(frame: mut<Frame>, value: Stored): ExpressionId {
     return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
 }
 
-function held(frame: mut<Frame>, value: Stored): Stored {
-    const base = frame.keep(value.value, null);
-    const key = value.key;
-    return new Stored(base, key === null ? null : frame.keep(key, "key"));
-}
-
 export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
     const event = eventAt(source.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -857,9 +849,8 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
             frame.include(items.at(i));
         }
     }
-    if (rowCount(event.changes) !== 0 || !silent(source.cleanup, outcomes.completed, frame.limits)) {
+    if (!silent(source.cleanup, outcomes.completed, frame.limits)) {
         result = held(frame, result);
-        applyChanges(frame, event.changes);
         onExit(frame, source, outcomes.completed);
     }
     return result;
@@ -946,11 +937,10 @@ export function decision(
     const exits = outcomesAt(event, frame.context, source.cleanup);
     const yes = !silent(source.cleanup, exits.yes, frame.limits);
     const no = !silent(source.cleanup, exits.no, frame.limits);
-    if (!yes && !no && rowCount(event.changes) === 0 && silent(source.cleanup, exits.completed, frame.limits)) {
+    if (!yes && !no && silent(source.cleanup, exits.completed, frame.limits)) {
         return result;
     }
     const saved = held(frame, result);
-    applyChanges(frame, event.changes);
     onExit(frame, source, exits.completed);
     if (yes || no) {
         const current = load(frame, saved);
