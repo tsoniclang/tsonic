@@ -65,7 +65,7 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] Whether a retained or passed loan needs this whole binding beyond lexical capture. */
+    /** [lld] Whether a whole replacement through a loan requires this binding's address. */
     requiresAddress(node: uint32): boolean {
         design();
     }
@@ -84,14 +84,14 @@ export class StorageUses {
  *
  * Keep three independent requirements per node. For a whole replacement,
  * start from LoanFlow.replaced and the actual loan of a declared external
- * whole write on either exit. Close replacement first. For an address,
- * start from observed identity, returned loans and mutable arguments whose
- * referent can be replaced through that call. A change to a member alone
- * does not require an address for the whole. Carry each requirement back
- * through transfers and reborrows of the same whole referent. Use
- * LentPlace.whole, including an arm selected by narrowing. Stop at
- * proper projections and the common outside node. Neither a lexical capture
- * nor a pause supplies an address requirement on its own.
+ * whole write on either exit. Close replacement first. Require an address
+ * where a mutable loan can replace its whole referent across a call (both
+ * actual and formal), a return or storage in a local or field. Carry each
+ * requirement back through transfers and reborrows of the same whole
+ * referent. Use LentPlace.whole, including an arm selected by narrowing.
+ * Stop at proper projections and the common outside node. Identity,
+ * retention, lexical capture and suspension alone impose no address.
+ * A write through a projected loan does not replace its containing binding.
  *
  * Seed lasting projections from returned, captured, suspended and escaping
  * views and uses requiring a stable element address. Follow the selected
