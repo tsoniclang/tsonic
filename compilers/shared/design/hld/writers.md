@@ -11,6 +11,9 @@ A null optional field means the stated absence. A missing required answer
 is a publication failure. No writer retries by checking syntax or by
 matching the name of a type.
 
+Storage flags alone never require an end, a wrapper or a field, and a
+plain value without an end stays a plain local.
+
 ## Native export identity
 
 A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the number of formal slots in the native implementation. Count defaults and rest as one slot each. Exclude an implicit receiver. Count explicit receiver parameters and hidden formals. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
