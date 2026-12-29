@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { selection } from "./readings.mjs";
+
+function fieldOf(body, name) {
+    const binding = body.bindings.find(item => item.name === name);
+    assert.ok(binding, name);
+    return binding.storage;
+}
+
+function example(api, source, entry = "run") {
+    return selection(api, { library: true, source }, entry);
+}
+
+const edit = `
+    class Edit {
+        v: mut<int32, v>;
+        constructor(v: mut<int32>) { this.v = v; }
+        @drop end(this: mut<Edit>): void { this.v = 9; }
+    }
+`;
+
+export async function storedFields(api) {
+    const input = await readFile("test/cases/corpus/closures/calls/arguments/closure-release-5.ts", "utf8");
+    const selected = example(api, input, "f");
+    const work = api.textBody(selected, "work", null);
+    const log = fieldOf(work, "log");
+    assert.equal(log.storedLoan, true);
+    assert.equal(log.captured, false);
+    assert.equal(log.escapes, false);
+    assert.equal(log.addressRequired, false);
+    assert.equal(log.replacesInput, false);
+    assert.equal(fieldOf(work, "a").storedLoan, false);
+    assert.equal(fieldOf(api.textBody(selected, "f", null), "log").storedLoan, false);
+
+    for (const [file, entry, name] of [
+        ["unions/copies/a-loan-for-change", "go", "v"],
+        ["unions/copies/a-loan-for-change-inside-of-a-record", "go", "v"],
+        ["unions/copies/a-loan-for-change-inside-of-a-class", "go", null],
+        ["maps/loans/clear-a-list-of-loans", "run", "n"],
+    ]) {
+        const source = await readFile("test/cases/corpus/" + file + ".ts", "utf8");
+        const program = example(api, source, entry);
+        const local = fieldOf(api.textBody(program, entry, null), "x");
+        assert.equal(local.addressRequired, true, file);
+        assert.equal(local.storedLoan, false, file);
+        if (name !== null) {
+            const formal = fieldOf(api.textMethod(program, "constructor", null), name);
+            assert.equal(formal.storedLoan, true, file);
+            assert.equal(formal.addressRequired, true, file);
+            assert.equal(formal.replacesInput, false, file);
+        }
+    }
+    const writes = example(
+        api,
+        edit +
+            `
+        function work(x: mut<int32>): void { const e = new Edit(x); }
+        export function run(): int32 { let x: int32 = 1; work(x); return x; }
+    `,
+    );
+    const x = fieldOf(api.textBody(writes, "run", null), "x");
+    assert.equal(x.addressRequired, true);
+    assert.equal(x.storedLoan, false);
+    const formal = fieldOf(api.textBody(writes, "work", null), "x");
+    assert.equal(formal.storedLoan, true);
+    assert.equal(formal.replacesInput, true);
+}
+
+export function storedOrigins(api) {
+    const indirect = example(
+        api,
+        edit +
+            `
+        function keep(n: mut<int32>): void { const e = new Edit(n); }
+        function work(f: (x: mut<int32>) => void, x: mut<int32>): void { f(x); }
+        export function run(x: mut<int32>): void { work(keep, x); }
+    `,
+    );
+    for (const [name, variable] of [
+        ["run", "x"],
+        ["work", "x"],
+        ["keep", "n"],
+    ]) {
+        assert.equal(fieldOf(api.textBody(indirect, name, null), variable).storedLoan, true, name);
+    }
+    const through = example(
+        api,
+        edit +
+            `
+        function lend(n: mut<int32>): mut<int32, n> { return n; }
+        export function run(x: mut<int32>): void { const m = new Edit(lend(x)); }
+    `,
+    );
+    assert.equal(fieldOf(api.textBody(through, "run", null), "x").storedLoan, true);
+
+    const projected = example(
+        api,
+        edit +
+            `
+        class Box { n: int32; constructor() { this.n = 0; } }
+        export function run(box: mut<Box>): void { const e = new Edit(box.n); }
+    `,
+    );
+    const box = fieldOf(api.textBody(projected, "run", null), "box");
+    assert.equal(box.storedLoan, true);
+    assert.equal(box.addressRequired, false);
+    assert.equal(box.replacesInput, false);
+
+    const captured = example(
+        api,
+        `
+        class C {
+            n: int32;
+            constructor() { this.n = 5; }
+            see(): int32 { const f = (): int32 => this.n; return f(); }
+        }
+        export function run(): int32 { return new C().see(); }
+    `,
+    );
+    const method = api.textMethod(captured, "see", null);
+    assert.equal(api.textBinding(method, method.signature.receiver.position).storage.storedLoan, true);
+
+    const control = example(
+        api,
+        `
+        class Box { n: int32; constructor(n: int32) { this.n = n; } }
+        function change(x: mut<int32>): void { x = 4; }
+        export function run(x: mut<int32>, y: int32): int32 { change(x); return new Box(y).n; }
+    `,
+    );
+    const body = api.textBody(control, "run", null);
+    assert.equal(fieldOf(body, "x").replacesInput, true);
+    assert.ok(body.bindings.every(binding => binding.storage.storedLoan === false));
+}
+
+export function storedExternal(api) {
+    const attribute = `
+        import { attr, native } from "lang:attributes";
+        attr(native({ fails: false, reenters: false, executor: "caller", thread: "program", requires: "nothing" }), {
+            x: native({ escapes: "result", writes: ["none", "none"] }),
+            y: native({ escapes: "no", writes: ["none", "none"] }),
+        });
+    `;
+    for (const [result, use, stored] of [
+        ["mut<int32, x>", "new Holder(lend(x, y))", true],
+        ["origins<Holder, x>", "lend(x, y)", true],
+        ["mut<int32, x>", "lend(x, y)", false],
+    ]) {
+        const selected = example(
+            api,
+            `
+            ${attribute}
+            declare function lend(x: mut<int32>, y: mut<int32>): ${result};
+            class Holder { n: mut<int32, n>; constructor(n: mut<int32>) { this.n = n; } }
+            export function run(x: mut<int32>, y: mut<int32>): void { const h = ${use}; }
+        `,
+        );
+        const body = api.textBody(selected, "run", null);
+        for (const name of ["x", "y"]) {
+            const input = fieldOf(body, name);
+            assert.equal(input.storedLoan, stored && name === "x", result + " " + use + " " + name);
+            assert.equal(input.addressRequired, stored && name === "x", result + " " + use + " " + name);
+            assert.equal(input.replacesInput, false);
+        }
+    }
+}
