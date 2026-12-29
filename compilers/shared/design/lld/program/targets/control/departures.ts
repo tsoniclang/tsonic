@@ -26,6 +26,12 @@ import type { Observations } from "./observations.js";
  * the surviving destination in that entry. Never resume the displaced work.
  * Evaluate the operand first in its incoming context. An inner catch that
  * keeps the finalizer active and normal fallthrough retain their resumptions.
+ * Resolve all arrivals and saved continuations through the named signal
+ * owner. Sequence fallthrough presents the final outcome, including entry
+ * to a finalizer. No public continuation can refer to ProofOnly.
+ * Share a local completion across waits only for equal work, changes,
+ * crossed scopes and destinations. The surrounding waits are unchanged.
+ * Keep distinct resumptions at the boundary of a completing finalizer.
  * Reserve entry keys before following failed ends or saved continuations.
  * Use SignalOwners before partitioning. Each observable start has one
  * named point per path and context. Never overwrite a start carrying work.
@@ -134,6 +140,11 @@ export class Departures {
      * Refuse a missing or conflicting answer before exposing a body.
      */
     complete(): boolean {
+        design();
+    }
+
+    /** [lld] On success continue through the scope entries of a verified invisible completion. */
+    onward(start: StartId): EntryKey | null {
         design();
     }
 }

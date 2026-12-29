@@ -28,6 +28,7 @@ import {
     BreakLoop,
     Choose,
     ContinueLoop,
+    Cursor as IteratorCalls,
     Declare,
     Destructure,
     Elements,
@@ -812,6 +813,51 @@ function pattern(code: Verified, points: PointUses, kind: Destructure<Child>, de
 
 // The statement order walk already visits a containing block before its arms.
 // Mark the writing block once and carry that identity through nested choices.
+// A cursor is initialized by the iterator call, then borrowed on each
+// request. Neither the iterable backing nor the current item is that cursor.
+function cursorStorage(code: Verified, points: PointUses, source: Child, advance: Child): boolean {
+    const tree = code.body.structure();
+    const make = rowAt(tree.expressions, source.expression.position);
+    const step = rowAt(tree.expressions, advance.expression.position);
+    if (
+        !is<InvokeValue<Child, Target>>(make.kind) ||
+        !is<InvokeValue<Child, Target>>(step.kind) ||
+        !is<Acquire>(phase(tree, source.take)) ||
+        points.count(source.take) !== 1 ||
+        points.count(make.kind.invoke) !== 1
+    ) {
+        return false;
+    }
+    const created = code.body.row(points.operation(make.kind.invoke, 0)).operation;
+    const write = code.body.row(points.operation(source.take, 0)).operation;
+    const receiver = step.kind.receiver;
+    if (
+        !is<Call>(created) ||
+        !is<Write>(write) ||
+        !is<Id<Slot>>(write.value) ||
+        receiver === null ||
+        !receiver.mode.mutable()
+    ) {
+        return false;
+    }
+    const result = created.result;
+    const destination = wholeSlot(code.body, write.place);
+    const location = points.place(receiver.expression);
+    const read = rowAt(tree.expressions, receiver.expression.position);
+    if (
+        result === null ||
+        !write.value.same(result) ||
+        destination === null ||
+        location === null ||
+        !is<Read>(read.kind) ||
+        !is<BindingRef>(read.kind.root)
+    ) {
+        return false;
+    }
+    const root = wholeSlot(code.body, location);
+    return root !== null && root.same(destination) && acquired(tree, read.kind.root, destination);
+}
+
 function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): boolean {
     const tree = code.body.structure();
     let deliveries = new Deliveries();
@@ -837,6 +883,10 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
             }
             const copy = code.body.row(points.operation(kind.old, 0)).operation;
             if (!is<Copy>(copy) || !acquired(tree, kind.saved, copy.result)) {
+                return false;
+            }
+        } else if (is<Traversal<Child, Pause, Point>>(kind) && is<IteratorCalls<Child>>(kind.protocol)) {
+            if (!cursorStorage(code, points, kind.source, kind.protocol.advance)) {
                 return false;
             }
         } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind, deliveries)) {
