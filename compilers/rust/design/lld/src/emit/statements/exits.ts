@@ -5,7 +5,7 @@
 
 import type { Arrive } from "@program/targets/control/cleanup";
 import type { ScopeRef } from "@core/bodies/structure";
-import type { EntryKey } from "@program/targets/control/events";
+import type { Use, EntryKey } from "@program/targets/control/events";
 import type { Sequence } from "@core/bodies/statements";
 import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
@@ -73,5 +73,10 @@ export function unchanged(page: Source, exit: Departure): boolean {
 
 /** [lld] Follow only empty entries. Return the first remaining work or the selected arrival. */
 export function afterEmpty(page: Source, first: EntryKey | Arrive): EntryKey | Arrive {
+    design();
+}
+
+/** [lld] A read or literal with no saved observation or changes may stay in the native invocation. */
+export function inlineInput(page: Source, use: Use): boolean {
     design();
 }

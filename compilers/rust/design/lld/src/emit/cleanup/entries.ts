@@ -40,7 +40,7 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
     design();
 }
 
-/** [lld] Read the named entry. Sample all guards before applying transfer and entry changes once. Emit PassOn, EnterCleanup or Handler according to the selected failure disposition. */
+/** [lld] Read the named entry. Sample all guards before applying the projected entry changes once, including at NoWork, continuation and failed end. Emit PassOn, EnterCleanup or Handler according to the selected failure disposition. */
 export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure, input: CleanupInput): void {
     design();
 }

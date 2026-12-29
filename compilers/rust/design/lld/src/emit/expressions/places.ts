@@ -20,7 +20,7 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
     design();
 }
 
-/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. */
+/** [lld] At observe choose a copy, move, loan or pure selection. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
