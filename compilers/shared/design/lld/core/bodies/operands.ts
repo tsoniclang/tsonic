@@ -15,7 +15,7 @@ import type { Call } from "./expressions.js";
 import type { Child, Site } from "./links.js";
 import type { Test as Presence } from "../operations/compute.js";
 import type { SlotId } from "../storage/slot.js";
-import type { ExpressionRef, Occurrence, Point, StatementRef } from "./structure.js";
+import type { ExpressionRef, Occurrence, Phase, Point, StatementRef } from "./structure.js";
 import type { Use, Verified } from "./verified.js";
 
 /** [lld] Compare family, body stamp and position. */
@@ -50,7 +50,7 @@ export class AccessProof {
     }
 
     /** [lld] Require a single transfer at each acquisition and check its place in the result chain. */
-    accept(this: mut<AccessProof>, code: Verified, point: Point, operations: IdList<OperationRow>, acquire: boolean): boolean {
+    accept(this: mut<AccessProof>, code: Verified, point: Point, operations: IdList<OperationRow>, phase: Phase): boolean {
         design();
     }
 
