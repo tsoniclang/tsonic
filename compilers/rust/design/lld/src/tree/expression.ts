@@ -35,6 +35,15 @@ export class Instruction implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Select the saved route by number or take the displaced return owner from this finalizer’s pending tuple. */
+export class PendingPart implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly payload: boolean;
+    constructor(label: uint32, payload: boolean) {
+        design();
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {
@@ -321,6 +330,7 @@ export type Expression =
     | Builtin
     | Cloned
     | Literal
+    | PendingPart
     | Variable
     | Binary
     | Negated

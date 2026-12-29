@@ -6,7 +6,7 @@
 import { Prepared } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
-import type { Use } from "@program/targets/control/events";
+import type { Event, Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -27,5 +27,11 @@ export function replace(
 
 /** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. A null source consumes the prepared value of the current operation. Consume this duty once. */
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
+    design();
+}
+
+
+/** [lld] Match the existing route number to the innermost Waiting.entry of each supplied native group. Stage the right operand only once. */
+function splitReplacement(frame: mut<Frame>, page: Source, event: Event, input: Prepared): boolean {
     design();
 }

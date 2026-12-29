@@ -53,6 +53,10 @@ export class Frame {
     readonly storage: List<Home>;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: FinalizeAt | null;
+    /** [lld] Keep the full pending tuple for any selector emitted inside the current finalizer. */
+    usesPending: boolean;
+    /** [lld] A finalizer is still executing its body. After this, Resume binds its own payload. */
+    insideFinalizer: boolean;
     /** [lld] The current native path has assembled the selected constructor receiver. */
     assembled: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */

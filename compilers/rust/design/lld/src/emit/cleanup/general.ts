@@ -7,7 +7,8 @@ import type { CleanupInput } from "./entries.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
+import type { Prepared } from "./entries.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { GeneralRef, StepRef } from "@program/targets/control/cleanup";
 
 /** [lld] Emit the referenced projection once. Name each step before edges use it. Lower guard snapshots and joins to native control with a shared suffix. */
@@ -17,5 +18,10 @@ export function writeGeneral(frame: mut<Frame>, page: Source, plan: GeneralRef):
 
 /** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Read Entry.install on that action without entering the entry again. */
 export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: CleanupInput): void {
+    design();
+}
+
+/** [lld] Use the evaluated replacement pair once at a common element installation and return the displaced owner. */
+function exchange(frame: mut<Frame>, input: Prepared): ExpressionId {
     design();
 }
