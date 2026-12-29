@@ -1,4 +1,4 @@
-import { Address, Builtin, Element, type Expression } from "../../tree/expression.js";
+import { Address, Builtin, Element, Part, type Expression } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import { Raise, Finish, EntryKey } from "@program/targets/control/events";
@@ -70,7 +70,7 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
             after !== null &&
             is<EndValue>(work) &&
             is<Prepared>(input) &&
-            is<Element>(frame.tree.expressions.at(input.place))
+            is<Element | Part>(frame.tree.expressions.at(input.place))
         ) {
             const following = rowAt(rowAt(page.cleanup.generals, after.plan.position).steps, after.position);
             if (is<Action>(following) && following.failure === null && rowCount(following.before) === 0) {
@@ -162,7 +162,7 @@ function commonInstall(frame: mut<Frame>, page: Source, step: Action, failed: De
         throw new Error("Missing common installation");
     }
     const saved = frame.fresh();
-    if (is<Prepared>(input) && is<EndValue>(end) && is<Element>(frame.tree.expressions.at(input.place))) {
+    if (is<Prepared>(input) && is<EndValue>(end) && is<Element | Part>(frame.tree.expressions.at(input.place))) {
         const old = exchange(frame, input);
         const executor = page.layout.releaseExecutor(end.type) !== null;
         frame.statement(new EndCall(old, new SaveEnd(saved), executor));

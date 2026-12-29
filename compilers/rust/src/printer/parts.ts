@@ -1,7 +1,8 @@
+import { ReplaceValue } from "@core/operations/machine";
 import type { Attempt } from "../tree/statement.js";
 import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
-import { Load, Matches, Method, type Expression } from "../tree/expression.js";
+import { Instruction, Load, Matches, Method, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -236,6 +237,17 @@ export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy 
 }
 
 export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
+    if (!tree.mixed(row.part.owner)) {
+        if (row.part.whole) {
+            out.text(binding(tree, row.part.owner));
+            out.text(".");
+            out.text(row.part.name);
+        } else {
+            out.text(binding(tree, row.part.local));
+        }
+        out.text(" = ");
+        return expression(out, tree, row.value);
+    }
     out.text("{ let ts0_field = ");
     expression(out, tree, row.value);
     out.text("; if let Some(whole) = ");
@@ -269,6 +281,11 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     // that this particular call returns Infallible (part 2, Divergence).
     if (row.stops) {
         out.text("#[allow(unreachable_code)] { let _ = ");
+    } else {
+        const value = tree.expressions.at(row.value);
+        if (is<Instruction>(value) && is<ReplaceValue>(value.operation)) {
+            out.text("let _ = ");
+        }
     }
     expression(out, tree, row.value);
     if (row.stops) {

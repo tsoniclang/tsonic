@@ -77,7 +77,8 @@ export function depart(
     let saved = result;
     const form = page.body.form;
     if (saved === null && is<ConstructorBody>(form) && is<ReturnResult>(exit.pending.reason)) {
-        saved = frame.local(form.receiver);
+        const receiver = frame.name(form.receiver);
+        saved = frame.tree.receiverUse(receiver, true, false);
     }
     const direct = directFinish(page, exit);
     if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
@@ -336,7 +337,7 @@ export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
     }
     const answers = outcomesAt(page.body, event, frame.context);
     if (answers.completesReceiver) {
-        assembleReceiver(frame, page);
+        assembleReceiver(frame, page, answers.conditionalReceiver);
     }
     const outcome: borrow<Outcome | null> = answers.completed;
     if (is<Path>(outcome)) {

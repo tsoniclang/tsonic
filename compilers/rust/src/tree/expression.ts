@@ -43,8 +43,12 @@ export class PendingPart implements ImplicitlyCopyable {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    take: boolean;
+    write: boolean;
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {
+        this.take = false;
+        this.write = false;
         this.name = name;
     }
 }
@@ -329,8 +333,6 @@ export type Expression =
     | Instruction
     | ByteStep
     | RuntimeOperation
-    | Separated
-    | Joined
     | Part
     | Callback
     | Converted
@@ -680,36 +682,18 @@ export class Callback implements ImplicitlyCopyable {
 
 // During construction the fields are separately owned until the first
 // checked use of the complete value. A join consumes each field once.
-export class Joined implements ImplicitlyCopyable {
-    readonly owner: Id<Binding>;
-    readonly value: Id<Expression>;
-    readonly consume: boolean;
-    constructor(owner: Id<Binding>, value: Id<Expression>, consume: boolean) {
-        this.owner = owner;
-        this.value = value;
-        this.consume = consume;
-    }
-}
-
 export class Part implements ImplicitlyCopyable {
+    readonly whole: boolean;
     readonly owner: Id<Binding>;
     readonly local: Id<Binding>;
     readonly name: string;
     readonly write: boolean;
-    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean) {
+    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
+        this.whole = whole;
         this.owner = owner;
         this.local = local;
         this.name = name;
         this.write = write;
-    }
-}
-
-export class Separated implements ImplicitlyCopyable {
-    readonly part: Part;
-    readonly fields: Run<Initializer>;
-    constructor(part: Part, fields: Run<Initializer>) {
-        this.part = part;
-        this.fields = fields;
     }
 }
 

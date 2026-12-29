@@ -261,8 +261,12 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
         if (row.authored) {
             origin(out, tree, row.variable.name, true, false);
         }
-        out.text("let ");
-        parameter(out, tree, row.variable);
+        if (tree.mixed(row.variable.name)) {
+            initialize(out, tree, new Storage(row.variable, false));
+        } else {
+            out.text("let ");
+            parameter(out, tree, row.variable);
+        }
     } else if (is<Store>(row)) {
         store(out, tree, row);
     } else if (is<Pair>(row)) {
@@ -274,7 +278,13 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
         if (tree.liveFlag(row.target)) {
             return setFlag(out, tree, row);
         }
-        const manual = tree.bindings.at(row.target).manual;
+        const mixed = row.assembly && tree.mixed(row.target);
+        if (mixed) {
+            out.text("if ");
+            out.text(binding(tree, row.target));
+            out.text(".is_none() { ");
+        }
+        const manual = mixed || tree.bindings.at(row.target).manual;
         if (row.authored) {
             origin(out, tree, row.target, false, true);
         }
@@ -283,6 +293,9 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
         expression(out, tree, row.value);
         if (manual) {
             out.text(")");
+        }
+        if (mixed) {
+            out.text("; }");
         }
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);

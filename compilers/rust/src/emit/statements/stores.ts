@@ -5,7 +5,7 @@ import { FinalizeAt, Deref, type Event } from "@program/targets/control/events";
 import { Type } from "../../tree/type.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { IdList } from "@base/identity/list";
-import { Load, Optional, PendingPart, Excluded, type Expression } from "../../tree/expression.js";
+import { Part, Load, Optional, PendingPart, Excluded, type Expression } from "../../tree/expression.js";
 import { Prepared } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { Action, Install, StepRef } from "@program/targets/control/cleanup";
@@ -48,6 +48,10 @@ export function replace(
     ) {
         const name = frame.name(written);
         frame.tree.markWrite(name);
+    }
+    const field = frame.tree.expressions.at(place);
+    if (is<Part>(field) && !field.whole && eventAt(page.body, installation).priorWrite) {
+        frame.tree.markWrite(field.local);
     }
     const occupied =
         selected !== null &&

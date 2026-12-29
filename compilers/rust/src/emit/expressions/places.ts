@@ -1,3 +1,4 @@
+import { receiverField } from "./construction.js";
 import { proceed } from "../statements/exits.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -40,8 +41,9 @@ import type { Location, Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 
 export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
-    const home = frame.local(root);
-    const binding = frame.tree.bindings.at(frame.name(root));
+    const slot = frame.name(root);
+    const home = frame.tree.receiverUse(slot, take, write);
+    const binding = frame.tree.bindings.at(slot);
     if (!binding.manual || binding.local === null) {
         return home;
     }
@@ -70,17 +72,16 @@ export function selectPlace(
     let result = value;
     let first: uint32 = 0;
     const form = page.body.form;
-    if (
-        is<BindingRef>(root) &&
-        rowCount(place.path) > 0 &&
-        (is<ConstructorBody>(form) && form.receiver.position === root.position
-            ? !frame.assembled
-            : page.body.binding(root).storage.partial)
-    ) {
+    if (is<BindingRef>(root) && rowCount(place.path) > 0) {
         const head = rowAt(place.path, 0);
-        if (is<FieldPath>(head)) {
-            const part = frame.part(root, head.index);
-            result = frame.tree.read(part);
+        const receiver = is<ConstructorBody>(form) && form.receiver.position === root.position;
+        if (is<FieldPath>(head) && (receiver || page.body.binding(root).storage.partial)) {
+            if (receiver) {
+                result = receiverField(frame, page, root, head.index, write);
+            } else {
+                const part = frame.part(root, head.index);
+                result = frame.tree.read(part);
+            }
             type = head.type;
             first = 1;
         }
@@ -150,7 +151,12 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     let selectedPlace = value;
     if (is<Read>(kind)) {
         const name = kind.root;
-        if (is<BindingRef>(name) && frame.tree.bindings.at(frame.name(name)).manual) {
+        const form = page.body.form;
+        if (
+            is<BindingRef>(name) &&
+            (frame.tree.bindings.at(frame.name(name)).manual ||
+                (is<ConstructorBody>(form) && form.receiver.position === name.position))
+        ) {
             if (is<MoveValue>(use.access)) {
                 return ownerValue(frame, name, true, false);
             }

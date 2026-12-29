@@ -1,4 +1,4 @@
-import { Hold } from "./statement.js";
+import { Installed, Hold } from "./statement.js";
 import type { ClosureCase } from "./expression.js";
 import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
@@ -17,6 +17,7 @@ import {
     Address,
     IfValue,
     TailValue,
+    Part,
     Variable,
     Load,
     type Expression,
@@ -115,6 +116,31 @@ export class Tree {
         return slot.position < this.nested.count() && this.nested.at(slot.position) !== 0;
     }
 
+    private mixedHomes: PairIndex;
+
+    markMixed(this: mut<Tree>, slot: Id<Binding>): void {
+        if (!this.mixed(slot)) {
+            this.mixedHomes.insert(slot.position, 0, 1);
+        }
+    }
+
+    mixed(slot: Id<Binding>): boolean {
+        return this.mixedHomes.lookup(slot.position, 0) !== null;
+    }
+
+    receiverUse(this: mut<Tree>, slot: Id<Binding>, take: boolean, write: boolean): Id<Expression> {
+        if (this.inlined(slot) || (!take && !write)) {
+            return this.read(slot);
+        }
+        if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
+            this.observed.insert(slot.position, 0, 1);
+        }
+        let access = new Variable(slot);
+        access.take = take;
+        access.write = write;
+        return this.expressions.add(access);
+    }
+
     read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
         if (this.inlined(slot)) {
             return new Id<Expression>(this.nested.at(slot.position) - 1);
@@ -176,7 +202,9 @@ export class Tree {
         } else if (is<Hold>(row)) {
             this.assigned(row.target, false);
         } else if (is<Assign>(row)) {
-            this.assigned(row.target, loop);
+            if (!row.assembly) {
+                this.assigned(row.target, loop);
+            }
         } else if (is<Delivery>(row)) {
             this.assigned(row.target, loop);
         } else if (is<Request>(row)) {
@@ -201,8 +229,7 @@ export class Tree {
         }
     }
 
-    // Two writes in different arms need not reach one another. Until shared
-    // grants that case, use a role only for a single recorded initialization.
+    // A synthesized role is useful only for a single native definition.
     localName(id: Id<Binding>): LocalName | null {
         const name = this.bindings.at(id).local;
         if (name === null || name.authored || name.input) {
@@ -292,6 +319,7 @@ export class Tree {
     }
 
     constructor() {
+        this.mixedHomes = new PairIndex();
         this.driver = null;
         this.unicodeModule = false;
         this.childBoundary = false;
@@ -335,6 +363,12 @@ export class Tree {
     }
 
     addStatement(this: mut<Tree>, statement: Statement, loop: boolean): Id<Statement> {
+        if (is<Store>(statement)) {
+            const place = this.expressions.at(statement.place);
+            if (is<Part>(place)) {
+                return this.statements.add(new Installed(place, statement.value));
+            }
+        }
         this.destinationsOf(statement, loop);
         if (is<PushItem | Grow>(statement)) {
             const expr = this.expressions.at(is<PushItem>(statement) ? statement.target : statement.target);

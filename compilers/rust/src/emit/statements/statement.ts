@@ -75,7 +75,7 @@ import { assembleReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
 import { enterCleanup, enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
-import { save } from "../expressions/places.js";
+import { save, ownerValue } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { TraversalInput, request, deliver, close } from "./iteration.js";
 import { inlineInput, depart, chainStart, writeChain, directFinish, unchanged } from "./exits.js";
@@ -795,7 +795,11 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const input: borrow<Use | null> = node.value;
     const form = page.body.form;
     const value =
-        input !== null ? operand(frame, page, input) : is<ConstructorBody>(form) ? frame.local(form.receiver) : null;
+        input !== null
+            ? operand(frame, page, input)
+            : is<ConstructorBody>(form)
+              ? ownerValue(frame, form.receiver, true, false)
+              : null;
     if (input !== null && value !== null) {
         const output = page.body.signature.result.type;
         const target = is<Task>(form) ? page.program.types.argument(output, 0) : output;
@@ -822,7 +826,7 @@ function writeContinueLoop(frame: mut<Frame>, page: Source, id: StatementRef, no
 
 function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node: CloseBody): void {
     const form = page.body.form;
-    const value = is<ConstructorBody>(form) ? frame.local(form.receiver) : null;
+    const value = is<ConstructorBody>(form) ? ownerValue(frame, form.receiver, true, false) : null;
     leave(frame, page, id, value);
 }
 
@@ -862,7 +866,7 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
     }
     const answers = outcomesAt(page.body, event, frame.context);
     if (answers.completesReceiver) {
-        assembleReceiver(frame, page);
+        assembleReceiver(frame, page, answers.conditionalReceiver);
     }
     const outcome: borrow<Outcome | null> = answers.completed;
     const left: borrow<Outcome | null> = answers.left;

@@ -87,7 +87,7 @@ import { bound } from "../values/text.js";
 import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
-import { installField, installGroup, appendRange, completeReceiver } from "./construction.js";
+import { installField, installGroup, appendRange, receiverField, completeReceiver } from "./construction.js";
 import { save, observe, ownerValue, projectionPlace } from "./places.js";
 
 import {
@@ -270,11 +270,10 @@ function writeProjection(
         const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
             node.base.expression,
         ).kind;
-        if (!frame.assembled && is<ConstructorBody>(form) && is<Read>(base)) {
+        if (is<ConstructorBody>(form) && is<Read>(base)) {
             const root = base.root;
             if (is<BindingRef>(root) && root.position === form.receiver.position) {
-                const field = frame.part(root, part.position);
-                return frame.tree.read(field);
+                return receiverField(frame, page, root, part.position, false);
             }
         }
         const name = fieldPath(page.program, page.layout.fields, type, part.position);

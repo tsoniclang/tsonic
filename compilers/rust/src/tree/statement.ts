@@ -32,12 +32,14 @@ export class Hold implements ImplicitlyCopyable {
 }
 
 export class Assign implements ImplicitlyCopyable {
+    assembly: boolean;
     authored: boolean;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
         this.authored = false;
+        this.assembly = false;
         this.target = target;
         this.value = value;
     }

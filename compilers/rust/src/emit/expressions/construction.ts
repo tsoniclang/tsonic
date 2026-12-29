@@ -8,7 +8,7 @@ import { IdList } from "@base/identity/list";
 import { type uint32 } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
 import { rowAt, rowCount } from "@platform/list";
-import { Field, Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
+import { Field, Part, Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
 import { Assign, Declare, Hold, Grow, PushItem } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
@@ -46,7 +46,7 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const part = frame.part(receiver, i);
-            const value = frame.tree.read(part);
+            const value = frame.tree.receiverUse(part, true, false);
             const name = fieldPath(page.program, page.layout.fields, type, i);
             initializers.append(frame.tree.initializers.add(new Named(name, value)));
         }
@@ -54,17 +54,41 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     const values = frame.tree.initializers.run(initializers);
     return frame.expression(new ObjectValue(page.layout.structs.path(type), values, identity(page.program, type)));
 }
-export function assembleReceiver(frame: mut<Frame>, page: Source): void {
+export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
     const form = page.body.form;
     if (!is<ConstructorBody>(form)) {
         throw new Error("Receiver completion outside a constructor");
     }
-    if (!frame.assembled) {
-        const target = frame.name(form.receiver);
-        const value = completeReceiver(frame, page, form.receiver);
-        frame.statement(new Assign(target, value));
-        frame.assembled = true;
+    const target = frame.name(form.receiver);
+    if (conditional) {
+        frame.tree.markMixed(target);
+        const fields = page.program.fieldsOf(page.body.binding(form.receiver).type);
+        if (fields !== null) {
+            for (let i: uint32 = 0; i < fields.count; i += 1) {
+                const part = frame.part(form.receiver, i);
+                frame.tree.markMixed(part);
+            }
+        }
     }
+    const value = completeReceiver(frame, page, form.receiver);
+    let assignment = new Assign(target, value);
+    assignment.assembly = true;
+    frame.statement(assignment);
+    frame.assembled = true;
+}
+
+export function receiverField(
+    frame: mut<Frame>,
+    page: Source,
+    receiver: BindingRef,
+    index: uint32,
+    write: boolean,
+): ExpressionId {
+    const name = fieldPath(page.program, page.layout.fields, page.body.binding(receiver).type, index);
+    const owner = frame.name(receiver);
+    const part = frame.part(receiver, index);
+    const whole = frame.assembled;
+    return frame.expression(new Part(owner, part, name, write, whole));
 }
 
 export function installField(

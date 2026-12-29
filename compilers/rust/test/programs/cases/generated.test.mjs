@@ -273,3 +273,26 @@ export function run(): int32[] { try { leave(); } catch { record(3); } return no
     ];
     await runSet(engine(), rows, { runAll });
 });
+
+test("a constructor preserves whole and separate fields through a branch and a loop", async () => {
+    const type = body => `class C {
+    n: int32;
+    constructor(b: boolean) { ${body} }
+    bump(this: mut<C>): void { this.n += 1; }
+}
+export function run(): int32 {
+    const a = new C(true);
+    const b = new C(false);
+    return a.n + b.n;
+}`;
+    const rows = [
+        ["conditional completion", "if (b) { this.n = 1; this.bump(); } this.n = 2;", 4],
+        ["loop completion", "let i: int32 = 0; while (b && i < 2) { this.n = i; this.bump(); i += 1; } this.n = 3;", 6],
+        ["two first writes", "if (b) { this.n = 2; } else { this.n = 3; }", 5],
+    ];
+    await runSet(
+        engine(),
+        rows.map(([name, body, gives]) => ({ name, source: type(body), calls: [{ call: "run", gives }] })),
+        { runAll },
+    );
+});
