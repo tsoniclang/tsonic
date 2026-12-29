@@ -316,7 +316,7 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present pending")],
     ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
-    ["program/targets/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
+    ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
