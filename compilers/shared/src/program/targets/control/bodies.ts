@@ -198,8 +198,9 @@ export class Invocation {
         this.requiresExecutor = effects.requiresExecutor;
         this.acknowledged = effects.acknowledged;
         this.retainsTask = effects.retainsTask;
+        const emptySuppliers = createList<List<CallbackSupplier> | null>();
         this.suppliers = move(effects.suppliers);
-        effects.suppliers = createList<List<CallbackSupplier> | null>();
+        effects.suppliers = move(emptySuppliers);
     }
 }
 
@@ -428,8 +429,9 @@ export class SelectedBody {
         execution.initial = null;
         this.cost = execution.cost;
         this.taskLoss = execution.taskLoss;
+        const emptyBindings = createList<Binding>();
         this.bindings = move(rows.bindings);
-        rows.bindings = createList<Binding>();
+        rows.bindings = move(emptyBindings);
         this.rows = move(rows);
     }
 
