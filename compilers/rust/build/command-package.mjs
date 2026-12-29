@@ -7,6 +7,8 @@ import { portable } from "@tsonic/host/build";
 
 import { sources as backendSources } from "./target-sources.mjs";
 
+const project = new URL("../build/project.mjs", import.meta.resolve("@tsonic/javascript"));
+export const { compilerImports } = await import(project);
 const root = fileURLToPath(new URL("..", import.meta.url));
 // The functions on text and bytes of the compiler that is built.
 const platform = join(root, "dist/compiler/platform.mjs");
@@ -123,7 +125,7 @@ export async function commandPackage(directory, reader = null) {
     for (const [path, { text }] of sources) {
         await write("src/" + path, text);
     }
-    const settings = { main, autoImport: ["lang:all"], targets: ["js"] };
+    const settings = { main, autoImport: compilerImports, targets: ["js"] };
     await write("tsonic.json", JSON.stringify(settings) + "\n");
     return { output, sources, settings };
 }

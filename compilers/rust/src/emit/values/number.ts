@@ -26,7 +26,6 @@ import { signedInteger, widthOf } from "@types/domains/numbers";
 import { domainBFloat16, domainFloat16, type NumericDomain } from "@names/declarations/standard";
 import { floating } from "@types/domains/domains";
 import {
-    modeChecked,
     type Relation,
     relationEqual,
     relationGreater,
@@ -193,9 +192,9 @@ function operationName(row: Arithmetic): string {
         return "::unsigned_right";
     }
     if (op.same(opShiftLeft)) {
-        return row.policy.same(modeChecked) ? "::left::<true>" : "::left::<false>";
+        return "::left::<false>";
     }
-    return row.policy.same(modeChecked) ? "::divide::<true>" : "::divide::<false>";
+    return "::divide::<false>";
 }
 
 function small(domain: NumericDomain): boolean {
@@ -212,7 +211,7 @@ function invoke(tree: mut<Tree>, name: string, value: Id<Expression>, place: str
     return tree.expressions.add(new Builtin(name, run, place !== null));
 }
 
-export function single(tree: mut<Tree>, row: Unary, value: Id<Expression>, place: string): Id<Expression> {
+export function single(tree: mut<Tree>, row: Unary, value: Id<Expression>): Id<Expression> {
     if (row.operator.same(opPositive)) {
         return value;
     }
@@ -222,11 +221,7 @@ export function single(tree: mut<Tree>, row: Unary, value: Id<Expression>, place
     if (floating(row.domain)) {
         return tree.expressions.add(new Minus(value));
     }
-    if (!row.fails) {
-        return tree.expressions.add(new Method(value, "wrapping_neg"));
-    }
-    const checked = tree.expressions.add(new Method(value, "checked_neg"));
-    return invoke(tree, "tsonic_runtime::number::checked", checked, place);
+    return tree.expressions.add(new Method(value, "wrapping_neg"));
 }
 
 export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, place: string): Id<Expression> | null {

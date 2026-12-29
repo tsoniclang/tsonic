@@ -54,7 +54,7 @@ export function marks(
         if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {
             if (
                 type !== null &&
-                program.copies(type) &&
+                program.implicit(type) &&
                 mark.name === "derive" &&
                 (mark.text === "core::clone::Clone" || mark.text === "std::clone::Clone")
             ) {

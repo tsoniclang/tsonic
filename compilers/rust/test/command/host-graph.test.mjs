@@ -52,7 +52,9 @@ function invalidImports(dir, cli) {
 }
 
 function sourceFiles(write) {
-    const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds"] };
+    const exports = {
+        "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds", "Report", "Detail", "Kind"],
+    };
     exports["src/thread.ts"] = ["launch"];
     write(
         "src/thread.ts",
@@ -112,6 +114,10 @@ platform_rust={path="node_modules/@tsonic/platform-rust"}
         `import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
+import { FailureReport, HostFailure, type HostKind } from "common:failure";
+export type Report = FailureReport;
+export type Detail = HostFailure;
+export type Kind = HostKind;
 export function architecture(): string { return ARCH(); }
 export function seconds(): int64 { return unsafe(() => time(null)); }
 export class Stamp implements Copy {
@@ -140,7 +146,9 @@ test(
         run(dir, process.execPath, await executable(), "build");
         assert.equal(existsSync(path), false);
         run(dir, process.execPath, compiler, "build");
-        const { operations, shapes, aliases, failurePlan } = json(path);
+        const graph = json(path);
+        assert.equal(Object.hasOwn(graph, "failurePlan"), false);
+        const { operations, shapes, aliases } = graph;
         if (process.platform === "linux" && process.arch === "x64") {
             assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
             assert.ok(operations.some(row => row.name === "owner"));
@@ -191,19 +199,20 @@ test(
         assert.ok(record.parts.every(part => part.type === guard.result.type));
         assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
         assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
-        assert.ok(Number.isInteger(failurePlan.factory));
         const byId = id => shapes.find(shape => shape.id === id);
         assert.equal(byId(guard.result.type).implicit, false);
         assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
-        assert.equal(byId(failurePlan.report).parts[3].type, failurePlan.detail);
-        const detail = byId(failurePlan.detail)
-            .parts.map(p => byId(p.type))
-            .find(item => item.parts.length === 2);
-        assert.deepEqual(
-            failurePlan.kinds.map(k => k.id),
-            byId(detail.parts[0].type).parts.map(p => p.type),
-        );
-        assert.ok(failurePlan.kinds.every(k => k.name === byId(k.id).label));
+        const named = name => byId(aliases.find(alias => alias.name === name).type);
+        const report = named("Report");
+        const detail = named("Detail");
+        const kind = named("Kind");
+        const optional = byId(report.parts.find(part => part.name === "detail").type);
+        assert.ok(optional.parts.some(part => part.type === detail.id));
+        assert.equal(detail.parts.find(part => part.name === "kind").type, kind.id);
+        const kinds = kind.parts.map(part => byId(part.type).label);
+        assert.ok(kinds.includes("PermissionDenied"));
+        assert.ok(kinds.includes("Other"));
+        assert.equal(new Set(kinds).size, kinds.length);
         assert.deepEqual(
             detail.parts.map(part => part.name),
             ["kind", "nativeCode"],

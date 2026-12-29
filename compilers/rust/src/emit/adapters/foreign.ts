@@ -48,7 +48,7 @@ export function foreign(
     forms: Forms,
     id: ExternalId,
     links: Links,
-    link: Link | string,
+    link: Link | null,
 ): Refusal | null {
     const program: borrow<Program> = forms.program;
     const external = program.external(id);
@@ -59,13 +59,13 @@ export function foreign(
         return args;
     }
     const inputs = args.inputs;
-    if (is<string>(link)) {
+    if (link === null) {
         return runtimeBody(
             tree,
             forms,
             id,
             inputs,
-            nativeEffects(external.rules.effects.mayFail, addresses(link), true),
+            nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime), true),
         );
     }
     const result = contentType(tree, forms, signature.result, signature.content, false);
@@ -266,7 +266,7 @@ function argumentsOf(
     forms: Forms,
     id: ExternalId,
     links: Links,
-    link: Link | string,
+    link: Link | null,
 ): Arguments | Refusal {
     const program: borrow<Program> = forms.program;
     const external = program.external(id);
@@ -276,7 +276,7 @@ function argumentsOf(
     let argumentsList = new IdList<Expression>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
-        if (!is<string>(link) && links.conversion(link, i) === once) {
+        if (link !== null && links.conversion(link, i) === once) {
             const result = nativeArgument(tree, forms, program.types.resultType(input.type));
             if (result === null) {
                 return internal("native closure result", site);
@@ -299,7 +299,7 @@ function argumentsOf(
         }
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
-        if (is<string>(link)) {
+        if (link === null) {
             continue;
         }
         const variable = tree.expressions.add(new Variable(name));

@@ -89,8 +89,12 @@ When a closure owns a view whose hook may read its backing, releasing
 the environment also needs that backing. Preserve this requirement through
 later moves of the closure and replacement of the owning slot.
 
-A chain of any length can be released: the release of a type that can
-contain itself uses no native stack that grows with the depth. Order, exactly
+A chain of any length through fields, list elements, unions, interface values
+and captures can be released: these releases use no native stack that grows
+with the depth. A `@drop` method is ordinary code. When it ends an owner whose
+own `@drop` does the same, each level is a nested call and the depth is limited
+by the stack of the platform. This applies to a class of a library as to any
+other class, for example to `Rc` and `Map` from `common:`. Order, exactly
 once and errors are those of nested releases. Closing a task or a sequence is
 a call: a chain of tasks in which each one waits for the next is as long as the
 stack allows. What happens to the program beyond that belongs to the platform.

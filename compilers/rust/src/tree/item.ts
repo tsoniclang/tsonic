@@ -18,13 +18,11 @@ export class Module implements ImplicitlyCopyable {
 }
 
 export class Start implements ImplicitlyCopyable {
-    readonly mode: string;
     readonly fails: boolean;
     readonly module: string;
     readonly name: string;
 
-    constructor(module: string, name: string, fails: boolean, mode: string) {
-        this.mode = mode;
+    constructor(module: string, name: string, fails: boolean) {
         this.fails = fails;
         this.module = module;
         this.name = name;
@@ -438,75 +436,5 @@ export class PublicName implements ImplicitlyCopyable {
         this.representation = representation;
         this.target = target;
         this.name = name;
-    }
-}
-
-export class DriverCall implements ImplicitlyCopyable {
-    readonly path: string;
-    readonly fails: boolean;
-
-    constructor(path: string, fails: boolean) {
-        this.path = path;
-        this.fails = fails;
-    }
-}
-
-export class DriverEntries implements ImplicitlyCopyable {
-    readonly enter: DriverCall;
-    readonly stop: DriverCall;
-    readonly port: DriverCall;
-    readonly post: DriverCall;
-    readonly run: DriverCall;
-
-    constructor(enter: DriverCall, stop: DriverCall, port: DriverCall, post: DriverCall, run: DriverCall) {
-        this.enter = enter;
-        this.stop = stop;
-        this.port = port;
-        this.post = post;
-        this.run = run;
-    }
-}
-
-export class Subscription implements ImplicitlyCopyable {
-    readonly current: DriverCall;
-    readonly subscribe: DriverCall;
-    readonly cancel: DriverCall;
-    readonly register: string;
-    readonly deliver: string;
-
-    constructor(current: DriverCall, subscribe: DriverCall, cancel: DriverCall, register: string, deliver: string) {
-        this.current = current;
-        this.subscribe = subscribe;
-        this.cancel = cancel;
-        this.register = register;
-        this.deliver = deliver;
-    }
-}
-
-export class WorkerEntries implements ImplicitlyCopyable {
-    readonly current: DriverCall;
-    readonly worker: DriverCall;
-
-    constructor(current: DriverCall, worker: DriverCall) {
-        this.current = current;
-        this.worker = worker;
-    }
-}
-
-export class Driver implements ImplicitlyCopyable {
-    pool: WorkerEntries | null;
-    readonly entries: DriverEntries;
-    readonly port: string;
-    readonly resume: string;
-    readonly end: string;
-    readonly subscription: Subscription | null;
-
-    constructor(entries: DriverEntries, port: string, resume: string, end: string, subscription: Subscription | null) {
-        this.entries = entries;
-        this.port = port;
-        this.resume = resume;
-        this.end = end;
-        this.subscription = subscription;
-        this.pool = null;
     }
 }

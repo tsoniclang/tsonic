@@ -57,7 +57,7 @@ export function acknowledgedCall(out: mut<Writer>, tree: Tree, row: Foreign): vo
 }
 
 export function ioConstructor(out: mut<Writer>): void {
-    const path = out.report ? "crate::ts0_io" : "tsonic_runtime::Failure::from_io";
+    const path = "tsonic_runtime::Failure::from_io";
     out.text(path);
 }
 

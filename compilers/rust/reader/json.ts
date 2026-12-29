@@ -7,17 +7,17 @@ export class Json {
 
     constructor(data: owned<string[]>, base: uint32) {
         let ends: uint32[] = [0];
-        for (let i = base; i < data.count; i += 4) {
-            if (data.count - i < 4) {
+        for (let i = base; i < data.len(); i += 4) {
+            if (data.len() - i < 4) {
                 throw new Error("Incomplete JSON row");
             }
-            const end = uint32.parse(data[i + 3]);
-            if (end === null || end < ends.count) {
+            const end = parseUint32(data[i + 3]);
+            if (end === null || end < ends.len()) {
                 throw new Error("Invalid JSON extent");
             }
-            ends.add(end + 1);
+            ends.push(end + 1);
         }
-        this.root = ends.count > 1 ? 1 : 0;
+        this.root = ends.len() > 1 ? 1 : 0;
         this.data = move(data);
         this.base = base;
         this.ends = move(ends);
@@ -53,7 +53,7 @@ export class Json {
     children(id: uint32): uint32[] {
         let result: uint32[] = [];
         for (let child = this.first(id); child !== 0; child = this.next(id, child)) {
-            result.add(child);
+            result.push(child);
         }
         return move(result);
     }

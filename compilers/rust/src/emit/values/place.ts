@@ -1,4 +1,3 @@
-import { readEntry } from "../operations/map.js";
 import { fieldWidth } from "./number.js";
 import { Bound, below } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
@@ -10,17 +9,7 @@ import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import type { Constant } from "@core/storage/constant";
-import {
-    stepType,
-    SharedStep,
-    ArmStep,
-    EntryStep,
-    PayloadStep,
-    ElementStep,
-    FieldStep,
-    type PlaceId,
-    TargetStep,
-} from "@core/storage/place";
+import { stepType, SharedStep, ArmStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -31,19 +20,7 @@ import { pointer } from "../../layout/loan.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, selectArm } from "./arm.js";
 import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
-import {
-    Adapt,
-    Lent,
-    Global,
-    Method,
-    Address,
-    Builtin,
-    Element,
-    Field,
-    type Expression,
-    Load,
-    Variable,
-} from "../../tree/expression.js";
+import { Adapt, Lent, Global, Address, Builtin, Element, Field, type Expression, Load } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "./constant.js";
@@ -116,9 +93,6 @@ export function place(
             } else if (pointer(program, type, content, frame.layout)) {
                 value = tree.dereference(value);
             }
-        } else if (is<PayloadStep>(step)) {
-            const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
-            value = tree.expressions.add(new Load(address, true));
         } else if (is<ArmStep>(step)) {
             const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)), access.write);
             const arm =
@@ -152,12 +126,6 @@ export function place(
             } else {
                 value = member(tree, new Forms(program, frame.layout), value, type, step.position);
             }
-        } else if (is<EntryStep>(step)) {
-            const selected = entry(tree, frame, step, value, access.write);
-            if (selected === null) {
-                return null;
-            }
-            value = selected;
         } else if (is<ElementStep>(step)) {
             const premise = packed ? null : acknowledged(program, code, step, frame.test);
             const index = elementIndex(frame, step, program.types.kind(type).same(kindArray), packed);
@@ -206,29 +174,6 @@ function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression
     args.append(tree.expressions.add(new Address(object, false, false)));
     const inputs = tree.expressions.run(args);
     return tree.expressions.add(new Builtin(concat(readPath(type), "::Object"), inputs, false));
-}
-
-function entry(
-    tree: mut<Tree>,
-    frame: Frame,
-    step: EntryStep,
-    value: Id<Expression>,
-    write: boolean,
-): Id<Expression> | null {
-    if (step.key && write) {
-        return null;
-    }
-    const index = tree.expressions.add(new Variable(frame.name(step.entry)));
-    if (!write) {
-        const selected = readEntry(tree, value, index, step.key);
-        return tree.expressions.add(new Load(selected, true));
-    }
-    let args = new IdList<Expression>();
-    args.append(tree.expressions.add(new Address(value, true, false)));
-    args.append(index);
-    const run = tree.expressions.run(args);
-    const selected = tree.verified(new Builtin("tsonic_runtime::map::value_mut", run, false));
-    return tree.expressions.add(new Load(selected, false));
 }
 
 class Subscript implements ImplicitlyCopyable {

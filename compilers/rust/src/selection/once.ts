@@ -7,7 +7,7 @@ import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
-import { boundReceiver, boundExclusiveGuard, boundFresh } from "@source/external";
+import { boundReceiver, boundFresh } from "@source/external";
 import { argument, buildAt } from "@program/rows/function-source";
 import type { OperationRow } from "@core/operations/operation";
 import type { ExternalKey } from "@core/storage/key";
@@ -28,13 +28,13 @@ export function callbacks(
     program: Program,
     layout: mut<Layout>,
     providers: Providers,
-    rows: List<Link | string>,
+    rows: List<Link | null>,
     links: Links,
 ): Refusal | null {
     let inputs = new PairIndex();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const link = rowAt(rows, i);
-        if (is<string>(link)) {
+        if (link === null) {
             continue;
         }
         const key = providers.externals.at(i);
@@ -53,13 +53,6 @@ export function callbacks(
             }
             if (fresh) {
                 layout.environments.token(program.types.parameterType(input.type, 0));
-            }
-            if (bound !== null && bound.same(boundExclusiveGuard) && conversion !== "&mut") {
-                return new Refusal(
-                    "RUST_LINK",
-                    "An exclusive guard needs a mutable native reference",
-                    siteOf(program, row.origin),
-                );
             }
             const job = bound !== null && bound.same(boundReceiver);
             if (job !== (conversion === "job")) {
@@ -135,7 +128,7 @@ function inspect(
         if (!is<Call>(op)) {
             continue;
         }
-        const target = op.target;
+        const target = layout.selection.index.target(body, id, op);
         if (!is<Id<ExternalKey>>(target)) {
             continue;
         }

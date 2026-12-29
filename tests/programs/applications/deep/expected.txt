@@ -10,6 +10,6 @@ leaf 1
 1 1
 end of zero
 two owners
-end of owner 150000
+end of owner 500
 end of owner 0
 done

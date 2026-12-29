@@ -9,14 +9,14 @@ import { RustManifest } from "../src/project/manifest";
 export function manifestText(manifest: RustManifest, program: string, crates: Crate[]): string {
     let packages: string[] = [];
     for (const crate of crates) {
-        packages.add(
+        packages.push(
             `{ "name": ${quoted(crate.name)}, "version": ${quoted(crate.version)}, "checksum": ${quoted(crate.checksum)} }`,
         );
     }
     let types: string[] = [];
     for (let i: uint32 = 0; i < rowCount(manifest.types); i += 1) {
         const row = rowAt(manifest.types, i);
-        types.add(
+        types.push(
             `{ "name": ${quoted(row.name)}, "kind": ${quoted(row.category)}, "parts": ${texts(row.parts)}, "origin": ${quoted(row.origin)}, "aliases": ${texts(row.aliases)}, "nativeOwner": ${row.nativeOwner ? "true" : "false"}, "extended": ${row.extended ? "true" : "false"} }`,
         );
     }
@@ -24,7 +24,7 @@ export function manifestText(manifest: RustManifest, program: string, crates: Cr
     for (let i: uint32 = 0; i < rowCount(manifest.exports); i += 1) {
         const row = rowAt(manifest.exports, i);
         const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}, "task": ${row.task ? "true" : "false"}`;
-        entries.add(
+        entries.push(
             `{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, "types": ${texts(row.types)}, ${flags} }`,
         );
     }

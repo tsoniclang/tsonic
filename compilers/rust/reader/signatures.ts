@@ -7,7 +7,7 @@ export function argumentsOf(j: Json, path: uint32): uint32[] {
     for (const arg of j.children(j.get(list, "args"))) {
         const type = j.get(arg, "type");
         if (type !== 0 || j.get(arg, "lifetime") === 0) {
-            result.add(type);
+            result.push(type);
         }
     }
     return move(result);
@@ -26,7 +26,7 @@ export function associated(j: Json, path: uint32, name: string): uint32 {
 export function nativePath(doc: Document, path: uint32): string {
     const id = doc.json.field(path, "id");
     const name = doc.canonical(id);
-    return name.isEmpty ? doc.json.field(path, "path") : name;
+    return name.isEmpty() ? doc.json.field(path, "path") : name;
 }
 
 export function parameter(j: Json, pair: uint32): uint32 {
@@ -38,7 +38,7 @@ export function nameOf(j: Json, pair: uint32, position: uint32): string {
     if (name === "self") {
         return "this";
     }
-    if (name.isEmpty || name === "_" || name.split(" ").count > 1 || name.split("(").count > 1) {
+    if (name.isEmpty() || name === "_" || name.split(" ").len() > 1 || name.split("(").len() > 1) {
         return `arg${position}`;
     }
     return spelling(name);
@@ -47,7 +47,7 @@ export function nameOf(j: Json, pair: uint32, position: uint32): string {
 export function spelling(name: string): string {
     const keywords =
         " arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield ";
-    return keywords.split(" " + name + " ").count > 1 ? name + "_" : name;
+    return keywords.split(" " + name + " ").len() > 1 ? name + "_" : name;
 }
 
 export function scalar(name: string): string {
@@ -126,10 +126,10 @@ function matches(doc: Document, owner: uint32, impl: uint32): boolean {
     const args = j.get(j.get(path, "args"), "angle_bracketed");
     const actual = j.children(j.get(args, "args"));
     const params = j.children(j.get(j.get(owner, "generics"), "params"));
-    if (params.count !== actual.count) {
+    if (params.len() !== actual.len()) {
         return false;
     }
-    for (let i: uint32 = 0; i < actual.count; i += 1) {
+    for (let i: uint32 = 0; i < actual.len(); i += 1) {
         const name = j.field(params[i], "name");
         const kind = j.get(params[i], "kind");
         if (j.get(kind, "lifetime") !== 0) {
@@ -159,7 +159,7 @@ export function projection(doc: Document, owner: uint32, row: uint32): uint32 {
     const j: borrow<Json> = doc.json;
     const trait = j.get(row, "trait");
     const id = j.field(trait, "id");
-    if (id.isEmpty || j.field(j.get(row, "self_type"), "generic") !== "Self") {
+    if (id.isEmpty() || j.field(j.get(row, "self_type"), "generic") !== "Self") {
         return 0;
     }
     if (j.first(j.get(row, "args")) !== 0 || j.first(j.get(trait, "args")) !== 0) {
@@ -204,7 +204,7 @@ export function onType(doc: Document, implementation: uint32, item: uint32): boo
     const j: borrow<Json> = doc.json;
     const target = j.get(implementation, "for");
     const primitive = j.field(target, "primitive");
-    if (!primitive.isEmpty) {
+    if (!primitive.isEmpty()) {
         const inner = doc.inner(item);
         return j.key(inner) === "primitive" && j.field(inner, "name") === primitive;
     }
@@ -213,17 +213,17 @@ export function onType(doc: Document, implementation: uint32, item: uint32): boo
 }
 
 export function qualifiedTrait(j: Json, trait: uint32, name: string): string {
-    if (name.isEmpty) {
+    if (name.isEmpty()) {
         return "";
     }
     let parameters: string[] = [];
     const angle = j.get(j.get(trait, "args"), "angle_bracketed");
     for (const arg of j.children(j.get(angle, "args"))) {
         if (j.get(arg, "type") !== 0) {
-            parameters.add("_");
+            parameters.push("_");
         }
     }
-    return parameters.count === 0 ? name : name + "<" + parameters.join(",") + ">";
+    return parameters.len() === 0 ? name : name + "<" + parameters.join(",") + ">";
 }
 
 export class Form {
@@ -281,7 +281,7 @@ export function direct(text: string, copy: boolean): Form {
 }
 
 export function lockInput(identity: string, payload: owned<Form>): Form {
-    if (!payload.error.isEmpty) {
+    if (!payload.error.isEmpty()) {
         return move(payload);
     }
     if (payload.conversion !== "direct" && !payload.conversion.startsWith("param(")) {
