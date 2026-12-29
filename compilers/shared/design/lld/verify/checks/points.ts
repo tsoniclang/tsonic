@@ -37,6 +37,7 @@ import type { Verified } from "../../core/bodies/verified.js";
  * arm performs no replacement. A presence test of the absent alternatives
  * requires the exact negation of its result before the branch. The absence
  * of an install requires proof that the writing arm cannot complete.
+ * Require the private update binding to name exactly the old copy result.
  * PointUses checks each handoff and its input transfers. Require the
  * closed invocation at its invoke point. A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed

@@ -11,6 +11,23 @@ import type { Block } from "../../../core/storage/block.js";
 import { type PlaceId } from "../../../core/storage/place.js";
 import { type uint32 } from "../../../platform/core.js";
 
+import type { Outline } from "../../rows/outline.js";
+
+/** [lld] Follow a sole read loan and its widening conversions to the copied source, never through a named slot. */
+export function borrowedCopy(code: Verified, makers: Fillers, maker: OperationId): OperationId | null {
+    design();
+}
+
+/** [lld]
+ * Permit the original input through handoff only for an implicit copy whose
+ * checked backing, selectors and loans remain stable. Include changes made
+ * by simultaneous arguments and their parent rights. An explicit clone,
+ * a crossing suspension or uncertain protection requires a saved value.
+ */
+export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
+    design();
+}
+
 export function wholeBacking(code: Verified, use: Use): PlaceId | null {
     design();
 }

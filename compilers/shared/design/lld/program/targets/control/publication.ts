@@ -38,6 +38,7 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
 /** [lld]
  * Before exposing a body, reject any lost or multiply assigned observable
  * transition at its source site. No writer reconstructs a proof-only exit.
+ * An update uses the selected old snapshot if needed, before its right use.
  * Map the count and skipped homes with the other pattern bindings. Preserve
  * each switch arm’s closed constants in label order alongside its predicates.
  * Bind the existing statement and expression alternatives in place order.
