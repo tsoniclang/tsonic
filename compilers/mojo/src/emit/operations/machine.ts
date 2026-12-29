@@ -2,33 +2,32 @@
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
 import {
-    Allocate,
+    storageAllocate,
     Atomic,
-    Capacity,
-    CharCode,
-    Code8,
-    Code16,
-    Edit,
-    Enclose,
-    End,
+    storageCapacity,
+    scalarCharCode,
+    scalarCode8,
+    scalarCode16,
+    storageEdit,
+    interiorEnclose,
+    storageEnd,
     ErrorAction,
-    Exclusive,
-    Free,
-    Inspect,
+    interiorExclusive,
+    storageFree,
+    interiorInspect,
     Interior,
     ListAction,
     type MachineTarget,
-    Message,
-    NativeError,
-    Open,
-    Put,
-    Read,
+    errorMessage,
+    errorNativeError,
+    interiorOpen,
+    storagePut,
+    storageRead,
     ScalarUnit,
     SliceAction,
-    Slide,
+    storageSlide,
     Storage,
-    Transfer,
-    validMachineShape,
+    storageTransfer,
 } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut } from "@platform/core";
@@ -74,28 +73,28 @@ function exchange(frame: mut<Frame>, source: Source, operation: Call): Expressio
 
 export function storageName(row: Storage): RuntimeName {
     const action = row.action;
-    if (is<Capacity>(action)) {
+    if (action.same(storageCapacity)) {
         return runtimeSlotcount;
     }
-    if (is<Put>(action)) {
+    if (action.same(storagePut)) {
         return runtimePutslot;
     }
-    if (is<Read>(action)) {
+    if (action.same(storageRead)) {
         return runtimeReadslot;
     }
-    if (is<Edit>(action)) {
+    if (action.same(storageEdit)) {
         return runtimeEditslot;
     }
-    if (is<Transfer>(action)) {
+    if (action.same(storageTransfer)) {
         return runtimeTransferslots;
     }
-    if (is<Slide>(action)) {
+    if (action.same(storageSlide)) {
         return runtimeSlideslots;
     }
-    if (is<Free>(action)) {
+    if (action.same(storageFree)) {
         return runtimeEndvalue;
     }
-    if (is<Allocate>(action)) {
+    if (action.same(storageAllocate)) {
         throw new Error("Allocate uses the closed block constructor");
     }
     return runtimeTakeslot;
@@ -103,13 +102,13 @@ export function storageName(row: Storage): RuntimeName {
 
 export function interiorName(row: Interior): RuntimeName {
     const action = row.action;
-    if (is<Exclusive>(action)) {
+    if (action.same(interiorExclusive)) {
         return runtimeExclusivecell;
     }
-    if (is<Inspect>(action)) {
+    if (action.same(interiorInspect)) {
         return runtimeInspectcell;
     }
-    if (is<Enclose>(action) || is<Open>(action)) {
+    if (action.same(interiorEnclose) || action.same(interiorOpen)) {
         throw new Error("Expected an interior projection");
     }
     return runtimeAccesscell;
@@ -131,7 +130,7 @@ function storage(
     carrier: Carrier,
 ): ExpressionId {
     const result = plainCall(frame, source, id, call, storageName(row));
-    if (!is<End>(row.action)) {
+    if (!row.action.same(storageEnd)) {
         return result;
     }
     if (!frame.link.layout.releasing.has(carrier.element)) {
@@ -165,12 +164,12 @@ function codeUnit(
 
 function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ScalarUnit): ExpressionId {
     const action = row.action;
-    if (is<CharCode>(action)) {
+    if (action.same(scalarCharCode)) {
         return input(frame, source, call, 0);
     }
-    if (is<Code8>(action) || is<Code16>(action)) {
+    if (action.same(scalarCode8) || action.same(scalarCode16)) {
         const code = input(frame, source, call, 0);
-        return codeUnit(frame, source, id, code, is<Code8>(action));
+        return codeUnit(frame, source, id, code, action.same(scalarCode8));
     }
     return plainCall(frame, source, id, call, runtimeCheckedscalar);
 }
@@ -185,15 +184,12 @@ export function machineCall(
     target: MachineTarget,
 ): ExpressionId {
     const carrier = source.program.types.carrier(target.type);
-    if (!validMachineShape(target, carrier, call.inputs.count)) {
-        throw new Error("Malformed machine instruction");
-    }
     const row = target.operation;
     if (is<Storage>(row) || is<Interior>(row) || is<Atomic>(row)) {
         if (carrier === null) {
             throw new Error("Missing closed carrier");
         }
-        if (is<Storage>(row) && is<Allocate>(row.action)) {
+        if (is<Storage>(row) && row.action.same(storageAllocate)) {
             return construct(frame, source, call, target);
         }
         if (is<Storage>(row)) {
@@ -202,10 +198,10 @@ export function machineCall(
         if (is<Atomic>(row)) {
             return wordCall(frame, source, call, row, carrier, target.type);
         }
-        if (is<Enclose>(row.action)) {
+        if (row.action.same(interiorEnclose)) {
             return construct(frame, source, call, target);
         }
-        if (is<Open>(row.action)) {
+        if (row.action.same(interiorOpen)) {
             const cell = input(frame, source, call, 0);
             return method0(frame.link.tree, cell, "opencell");
         }
@@ -222,20 +218,20 @@ export function machineCall(
     }
     if (is<ErrorAction>(row)) {
         const value = input(frame, source, call, 0);
-        if (is<Message>(row.action)) {
+        if (row.action.same(errorMessage)) {
             const message = member(frame.link.tree, value, "text");
             return method0(frame.link.tree, message, "copy");
         }
         const place = frame.link.place(source.code.body.row(id).origin);
         return runtimeCall2(
             frame.link,
-            is<NativeError>(row.action) ? runtimeFromnative : runtimeMakefailure,
+            row.action.same(errorNativeError) ? runtimeFromnative : runtimeMakefailure,
             value,
             place,
         );
     }
     const old = exchange(frame, source, call);
-    const view = target.view;
+    const view = row.view;
     if (view === null || view.same(target.type)) {
         return old;
     }

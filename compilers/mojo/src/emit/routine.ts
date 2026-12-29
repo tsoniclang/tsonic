@@ -1,5 +1,4 @@
 import { positionType } from "./values/position.js";
-import { raises } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -117,7 +116,10 @@ export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId
               ? null
               : contentType(frame.link, source.slot(object).type, ownedPassing);
     const parameters = frame.link.tree.parameters.run(incoming.parameters);
-    const error = frame.link.gpu.device === null && raises(source.code) ? frame.link.runtimeType(runtimeFailure) : null;
+    const error =
+        frame.link.gpu.device === null && source.layout.selected.failures.body(source.body)
+            ? frame.link.runtimeType(runtimeFailure)
+            : null;
     return sourceRoutine(frame.link, source.body, parameters, new Outcome(type, error), body);
 }
 

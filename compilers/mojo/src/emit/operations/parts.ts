@@ -5,7 +5,7 @@ import type { Constant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import { type NamedElement, type Parts, Unpack, UnpackList } from "@core/operations/parts";
 import type { Taken } from "@core/storage/place";
-import type { Run } from "@core/storage/run";
+import type { Run, BodyPool } from "@core/storage/run";
 import type { Split } from "@core/operations/split";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { kindArray } from "@types/domains/domains";
@@ -162,7 +162,7 @@ class Elements implements ImplicitlyCopyable {
     }
 }
 
-function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
+function namedAt(source: Source, named: Run<NamedElement, BodyPool>, position: uint32): NamedElement {
     return source.code.body.element(source.code.body.at(named, position));
 }
 

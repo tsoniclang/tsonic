@@ -13,7 +13,6 @@ import { encodePosition, forwardPosition } from "../values/position.js";
 import { returnedPosition } from "../../selection/paths.js";
 import { slotValue } from "../values/place.js";
 import { constantValue } from "../values/constant.js";
-import { raises } from "../../layout/raising.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -437,7 +436,7 @@ function propagate(frame: mut<Frame>, source: Source, scopes: Scopes, error: Exp
     const body = frame.link.tree.block(path);
     const check = new If(failed, body, null);
     if (
-        raises(source.code) ||
+        source.layout.selected.failures.body(source.body) ||
         scopes.protectedBody() ||
         frame.suspends() ||
         frame.delivery !== null ||

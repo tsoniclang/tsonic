@@ -5,7 +5,7 @@ import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { rowAt, rowCount } from "@platform/list";
-import { UnsafeCell, Word } from "@types/rows/carrier";
+import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import { type Kind, kindSlice, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "./release.js";
@@ -93,7 +93,7 @@ export class Loans {
             }
             const position = type.position;
             const carrier = program.types.carrier(type);
-            if (carrier !== null && (is<UnsafeCell>(carrier.kind) || is<Word>(carrier.kind))) {
+            if (carrier !== null && (carrier.kind.same(carrierUnsafeCell) || carrier.kind.same(carrierWord))) {
                 this.cells.replace(position, 1);
             }
             if (foreignClassName(program, type) !== null) {

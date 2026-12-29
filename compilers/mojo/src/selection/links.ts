@@ -1,3 +1,16 @@
+import {
+    type RuntimeRole,
+    roleFailureClaim,
+    roleFailureHost,
+    rolePointer,
+    rolePointerAddress,
+    rolePointerCast,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+    roleTargetLinux,
+} from "@source/facts";
 import { NativeCalls } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -85,10 +98,10 @@ export class FunctionLink implements ImplicitlyCopyable {
 
 // A checked operation has no companion file, native parameter list or conversions.
 export class RuntimeLink implements ImplicitlyCopyable {
-    readonly role: string;
+    readonly role: RuntimeRole;
     readonly needs: Needs;
 
-    constructor(role: string, needs: Needs) {
+    constructor(role: RuntimeRole, needs: Needs) {
         this.role = role;
         this.needs = needs;
     }
@@ -103,26 +116,19 @@ export class ArchiveLink implements ImplicitlyCopyable {
     }
 }
 
-function operation(role: string): RuntimeLink | null {
-    if (role === "failure.host") {
+function operation(role: RuntimeRole): RuntimeLink | null {
+    if (roleFailureHost.same(role)) {
         return new RuntimeLink(role, new Needs(true, false, null));
-    }
-    if (role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join") {
-        return new RuntimeLink(role, new Needs(true, false, null));
-    }
-    if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") {
-        return new RuntimeLink(role, nothing);
-    }
-    if (role === "failure.damaged" || role === "failure.detail" || role === "failure.claim") {
-        return new RuntimeLink(role, nothing);
     }
     if (
-        role === "target.linux" ||
-        role === "pointer.address" ||
-        role === "pointer.cast" ||
-        role === "pointer.read" ||
-        role === "pointer.write" ||
-        role === "pointer.offset"
+        rolePointerCopyPrefix.same(role) ||
+        roleFailureClaim.same(role) ||
+        roleTargetLinux.same(role) ||
+        rolePointerAddress.same(role) ||
+        rolePointerCast.same(role) ||
+        rolePointerRead.same(role) ||
+        rolePointerWrite.same(role) ||
+        rolePointerOffset.same(role)
     ) {
         return new RuntimeLink(role, nothing);
     }
@@ -517,12 +523,9 @@ export class FunctionLinks {
         if (role === null) {
             throw new Error("Expected a runtime role or archive symbol");
         }
-        if (role === "process.slot") {
-            return "this target has no safe value for the whole process";
-        }
         const selected = operation(role);
         if (selected === null) {
-            return concat("No Mojo runtime operation for ", role);
+            return concat("No Mojo runtime operation for ", role.key);
         }
         this.add(id, selected);
         return null;
@@ -537,12 +540,12 @@ export class FunctionLinks {
         const role = layout.form.runtime;
         if (role !== null) {
             if (link !== null) {
-                return concat("Two links for ", role);
+                return concat("Two links for ", role.key);
             }
-            if (role === "pointer.Pointer" || role === "thread.handle") {
+            if (rolePointer.same(role)) {
                 return null;
             }
-            return concat("No Mojo runtime type for ", role);
+            return concat("No Mojo runtime type for ", role.key);
         }
         if (link === null) {
             return concat("No link for ", layout.form.external);

@@ -161,7 +161,7 @@ export function foreignCall(
         return archiveCall(link, id, binding.symbol, given);
     }
     if (is<RuntimeLink>(binding)) {
-        return runtimeExpression(link, id, binding.role, given, place);
+        return runtimeExpression(link, id, binding.role, given);
     }
     const value = calling(link, loop, id, given);
     const number = link.names.frames.answer(id);

@@ -8,7 +8,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Invoke, receiver, Reference } from "../../tree/expression.js";
+import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Handler, Protect, Return, type Statement } from "../../tree/statement.js";
@@ -56,14 +56,6 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
         null,
         new Routine(empty, new Outcome(null, null), block, false, null),
     );
-}
-
-// Delivery transfers the underlying result out of its last-owner wrapper.
-export function delivery(link: mut<Link>, result: TypeId, value: ExpressionId): ExpressionId {
-    if (!link.layout.releasing.requiresPlan(result)) {
-        return value;
-    }
-    return method0(link.tree, value, "open");
 }
 
 // The function is closed over the result type, never over the submitting loop.
@@ -189,15 +181,6 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     link.item(new StructItem(name, form, data, functions, null));
     link.inside = inside;
     return name;
-}
-
-export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>): ExpressionId {
-    const signature = link.program.external(id).signature;
-    const operation = link.program.input(link.program.at(signature.inputs, 0)).type;
-    const name = transfer(link, id, operation);
-    const constructor = reference(link.tree, name);
-    const job = take(link.tree, inputs.at(0));
-    return invoke1(link.tree, constructor, job);
 }
 
 // The caller has already taken this argument. Do not move its captures again.

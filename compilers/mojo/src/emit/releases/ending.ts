@@ -2,8 +2,8 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
-import { UnsafeCell } from "@types/rows/carrier";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { carrierUnsafeCell } from "@types/rows/carrier";
+import { Error, move, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindList, kindSequence, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
@@ -96,7 +96,7 @@ function releaseCall(
     }
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
-        if (!is<UnsafeCell>(carrier.kind)) {
+        if (!carrier.kind.same(carrierUnsafeCell)) {
             return runtimeCall(link, runtimeEndvalue, value);
         }
         const item = method0(link.tree, value, "opencell");

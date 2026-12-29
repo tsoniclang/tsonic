@@ -3,7 +3,6 @@ import { applicationEntry } from "../emit/adapters/driver.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents } from "@program/types/type-contents";
 import { scalar } from "../layout/union.js";
-import { raises } from "../layout/raising.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
@@ -63,7 +62,7 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
         const module = names.modules.path(instance.module);
         // A task keeps its error.
         const body = layout.bodies.instance(entry.instance);
-        const fails = !names.frames.has(body) && raises(instance.code);
+        const fails = !names.frames.has(body) && layout.selected.failures.body(body);
         const waits = program.types.kind(instance.signature.result).same(kindTask);
         const selected = new ExportName(program.module(entry.root).name, entry.name);
         appendRow(result, new MojoExport(selected, module, names.instance(entry.instance), fails, waits));
@@ -229,5 +228,9 @@ function application(program: Program, layout: Layout, names: OutputNames, main:
     }
     const entry = applicationEntry(layout.selected.driver, rowAt(layout.selected.entries, 0).instance);
     const instance = program.instance(entry);
-    return startModule(names.modules.path(instance.module), names.instance(entry), raises(instance.code));
+    return startModule(
+        names.modules.path(instance.module),
+        names.instance(entry),
+        layout.selected.failures.body(layout.bodies.instance(entry)),
+    );
 }

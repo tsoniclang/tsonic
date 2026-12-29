@@ -28,7 +28,6 @@ import {
     runtimeReturned,
     runtimeSpace,
     runtimeTask,
-    runtimeThread,
     runtimeUnionLoan,
     runtimeWhich,
     runtimeWideLoan,
@@ -202,11 +201,6 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
     }
     if (foreignClassName(link.program, type) !== null) {
         const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
-        if (layout !== null && (layout.form.runtime ?? "") === "thread.handle") {
-            const inner = link.program.types.argument(type, 0);
-            const output = workerResult(link, inner);
-            return runtime1(link, runtimeThread, output);
-        }
         if (rawPointer(layout)) {
             const element = link.program.types.argument(type, 0);
             const target = valueType(link, element);

@@ -6,7 +6,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { Fillers } from "@core/bodies/fillers";
-import { Len, ListAction, MachineTarget } from "@core/operations/machine";
+import { listLen, ListAction, MachineTarget, Resize } from "@core/operations/machine";
 import { Call, ValueTarget } from "@core/operations/call";
 import { Borrow, Pin, Write } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
@@ -205,7 +205,7 @@ function lengthRead(selection: Selection, body: uint32, code: Verified, id: Oper
         return false;
     }
     const action = target.operation;
-    if (!is<ListAction>(action) || !is<Len>(action.action)) {
+    if (!is<ListAction>(action) || is<Resize>(action.action) || !action.action.same(listLen)) {
         return false;
     }
     const input = code.body.taken(code.body.at(call.inputs, 0));

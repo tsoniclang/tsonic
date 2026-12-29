@@ -152,10 +152,6 @@ function functionProblem(
     site: External,
     links: SuppliedLinks,
 ): string | null {
-    const role = site.rules.effects.runtime;
-    if (role !== null && (role === "task.spawn" || role === "thread.spawn")) {
-        return workerProblem(program, layout, site);
-    }
     if (site.signature.receiver && site.signature.inputs.count === 2) {
         const grant = site.rules.input(1).bound;
         if (grant !== null && grant.same(boundReceiver)) {

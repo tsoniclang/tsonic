@@ -1,4 +1,16 @@
 // Lowering §22. Only shared, checked runtime roles arrive here.
+import {
+    type RuntimeRole,
+    roleFailureClaim,
+    roleFailureHost,
+    rolePointerAddress,
+    rolePointerCast,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+    roleTargetLinux,
+} from "@source/facts";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { Error, type mut } from "@platform/core";
@@ -14,7 +26,6 @@ import {
     invoke0,
     invoke1,
     load,
-    member,
     method0,
     method1,
     reference,
@@ -51,44 +62,28 @@ function spanAddress(link: mut<Link>, view: ExpressionId, change: boolean): Expr
 export function runtimeExpression(
     link: mut<Link>,
     id: ExternalId,
-    role: string,
+    role: RuntimeRole,
     given: IdList<Expression>,
-    place: ExpressionId,
 ): ExpressionId {
-    if (role === "failure.host") {
+    if (roleFailureHost.same(role)) {
         const name = link.library(faultFile, "raiseHost");
         const callee = reference(link.tree, name);
         return invoke(link.tree, callee, given);
     }
-    if (role === "failure.detail") {
-        const detail = member(link.tree, given.at(0), "detail");
-        return method0(link.tree, detail, "copy");
-    }
-    if (role === "failure.damaged") {
-        return damaged(link, given.at(0));
-    }
-    if (role === "target.linux") {
+    if (roleTargetLinux.same(role)) {
         const target = link.library("std.sys.info", "CompilationTarget");
         const name = reference(link.tree, target);
         return method0(link.tree, name, "is_linux");
     }
-    if (
-        role === "thread.spawn" ||
-        role === "thread.join" ||
-        role === "failure.claim" ||
-        role === "diagnostics.stack" ||
-        role === "pointer.heapAllocate" ||
-        role === "pointer.freeBlock" ||
-        role === "pointer.copyPrefix"
-    ) {
-        return localCall(link, id, role, given, place);
+    if (roleFailureClaim.same(role) || rolePointerCopyPrefix.same(role)) {
+        return localCall(link, id, role, given);
     }
     const signature = link.program.external(id).signature;
-    if (role === "pointer.address") {
+    if (rolePointerAddress.same(role)) {
         const span = link.program.input(link.program.at(signature.inputs, 0));
         return spanAddress(link, given.at(0), span.content.mutable());
     }
-    if (role === "pointer.cast") {
+    if (rolePointerCast.same(role)) {
         // §22.1.1. The closed return type fixes the new element. The native operation
         // changes neither address nor origin and makes no access to the pointee.
         const element = link.program.types.argument(signature.result, 0);
@@ -98,20 +93,20 @@ export function runtimeExpression(
         const method = link.tree.expressions.add(new Member(given.at(0), "unsafe_bitcast", types));
         return invoke0(link.tree, method);
     }
-    if (role === "pointer.read") {
+    if (rolePointerRead.same(role)) {
         const element = load(link.tree, given.at(0), false);
         if (plainType(link.program, signature.result)) {
             return element;
         }
         return method0(link.tree, element, "copy");
     }
-    if (role === "pointer.write") {
+    if (rolePointerWrite.same(role)) {
         const type = link.program.input(link.program.at(signature.inputs, 1)).type;
         const input = given.at(1);
         const value = plainType(link.program, type) ? input : method0(link.tree, input, "copy");
         return method1(link.tree, given.at(0), "write", value);
     }
-    if (role === "pointer.offset") {
+    if (rolePointerOffset.same(role)) {
         // Part 30 requires a signed representable displacement within the live block or one past it.
         const width = link.plain(intrinsicInt);
         const cast = typeValue(link.tree, width);

@@ -12,7 +12,7 @@ import type { OperationId } from "@core/operations/operation";
 import { Borrow, Write } from "@core/operations/transfer";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { ArmStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
-import type { Run } from "@core/storage/run";
+import type { Run, VerifiedPool } from "@core/storage/run";
 import { InputSlot, isTemporary, type Slot, type SlotId } from "@core/storage/slot";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -24,9 +24,14 @@ class Selected implements ImplicitlyCopyable {
     readonly grant: OperationId;
     readonly forward: SlotId | null;
     readonly callee: InstanceId | null;
-    readonly rights: Run<Support>;
+    readonly rights: Run<Support, VerifiedPool>;
 
-    constructor(grant: OperationId, forward: SlotId | null, callee: InstanceId | null, rights: Run<Support>) {
+    constructor(
+        grant: OperationId,
+        forward: SlotId | null,
+        callee: InstanceId | null,
+        rights: Run<Support, VerifiedPool>,
+    ) {
         this.grant = grant;
         this.forward = forward;
         this.callee = callee;
@@ -97,7 +102,7 @@ export function initialized(code: Verified, fillers: Fillers, slot: SlotId, call
     return source !== null && source.same(call);
 }
 
-export function supports(code: Verified, rights: Run<Support>, slot: SlotId): boolean {
+export function supports(code: Verified, rights: Run<Support, VerifiedPool>, slot: SlotId): boolean {
     for (let i: uint32 = 0; i < rights.count; i += 1) {
         const root = wholeSlot(code.body, code.support(code.at(rights, i)).backing);
         if (root !== null && root.same(slot)) {
@@ -146,7 +151,13 @@ function sameRoute(program: Program, left: Route, right: Route): boolean {
     return true;
 }
 
-function forwarded(code: Verified, fillers: Fillers, call: Call, rights: Run<Support>, route: Route): Route | null {
+function forwarded(
+    code: Verified,
+    fillers: Fillers,
+    call: Call,
+    rights: Run<Support, VerifiedPool>,
+    route: Route,
+): Route | null {
     if (route.input >= call.inputs.count) {
         return null;
     }

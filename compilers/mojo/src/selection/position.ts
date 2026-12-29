@@ -8,7 +8,7 @@ import type { Verified } from "@core/bodies/verified";
 import { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import type { InstanceKey } from "@core/storage/key";
-import type { Run } from "@core/storage/run";
+import type { Run, VerifiedPool } from "@core/storage/run";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -25,7 +25,13 @@ export class Landing implements ImplicitlyCopyable {
     }
 }
 
-function backing(code: Verified, fillers: Fillers, call: Call, input: uint32, rights: Run<Support>): SlotId | null {
+function backing(
+    code: Verified,
+    fillers: Fillers,
+    call: Call,
+    input: uint32,
+    rights: Run<Support, VerifiedPool>,
+): SlotId | null {
     if (input >= call.inputs.count) {
         return null;
     }
@@ -133,7 +139,7 @@ export class Positions {
     }
 }
 
-function singleGrant(code: Verified, rights: Run<Support>, holder: SlotId, grant: OperationId): boolean {
+function singleGrant(code: Verified, rights: Run<Support, VerifiedPool>, holder: SlotId, grant: OperationId): boolean {
     for (let i: uint32 = 0; i < rights.count; i += 1) {
         const right = code.support(code.at(rights, i));
         const at = wholeSlot(code.body, right.at);

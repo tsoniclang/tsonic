@@ -1,21 +1,19 @@
-import { delivery, worker } from "./worker.js";
 // Lowering §22.2. Typed platform routines for closed runtime operations.
+import { type RuntimeRole, roleFailureClaim } from "@source/facts";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeFailure, runtimeMakefailure, runtimeStartthread } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
-import { intrinsicError, intrinsicInt, intrinsicStaticString, intrinsicString } from "../../tree/intrinsic.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
-import { IntegerLiteral } from "../../tree/literal.js";
-import { operatorEqual, operatorFloorDivide, operatorGreater, operatorOr } from "../../tree/operator.js";
+import { operatorEqual, operatorOr } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, If, Raise, Return, type Statement } from "../../tree/statement.js";
-import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
+import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import { Outcome, Parameter, type Type } from "../../tree/type.js";
 import {
     binary,
     type ExpressionId,
@@ -25,18 +23,13 @@ import {
     invoke1,
     invoke3,
     member,
-    method0,
-    method1,
     named,
     reference,
-    take,
-    text,
     truth,
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
-import { runtimeCall2 } from "./apply.js";
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
     let types = new IdList<Type>();
@@ -46,16 +39,9 @@ function specialized(link: mut<Link>, module: string, name: string, element: Id<
     return link.tree.expressions.add(new Specialize(operation, run));
 }
 
-function pointer(
-    link: mut<Link>,
-    id: ExternalId,
-    role: string,
-    inputs: IdList<Expression>,
-    body: mut<IdList<Statement>>,
-): void {
+function pointer(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>, body: mut<IdList<Statement>>): void {
     const signature = link.program.external(id).signature;
-    const allocate = role === "pointer.heapAllocate";
-    const address = allocate ? signature.result : link.program.input(link.program.at(signature.inputs, 0)).type;
+    const address = link.program.input(link.program.at(signature.inputs, 0)).type;
     const payload = link.program.types.argument(address, 0);
     const element = valueType(link, payload);
     const size = specialized(link, "std.sys", "size_of", element);
@@ -68,53 +54,20 @@ function pointer(
     const unit = binary(link.tree, operatorEqual, stride, zero);
     const skip = binary(link.tree, operatorOr, empty, unit);
     let none = new IdList<Statement>();
-    if (allocate) {
-        // A-2327. The caller has zero bytes and cannot read or write the sentinel.
-        const type = valueType(link, address);
-        const target = typeValue(link.tree, type);
-        const sentinel = method0(link.tree, target, "unsafe_dangling");
-        none.append(link.tree.addStatement(new Return(sentinel)));
-    } else {
-        none.append(link.tree.addStatement(new Return(null)));
-    }
+    none.append(link.tree.addStatement(new Return(null)));
     const first = link.tree.block(none);
     body.append(link.tree.addStatement(new If(skip, first, null)));
-    if (allocate) {
-        const max = link.tree.expressions.add(new IntegerLiteral(0x7fff_ffff, 0xffff_ffff, false));
-        // Divide by the positive count so even a statically zero stride has a valid expression.
-        const capacity = binary(link.tree, operatorFloorDivide, max, count);
-        const overflow = binary(link.tree, operatorGreater, stride, capacity);
-        let failure = new IdList<Statement>();
-        const message = text(link.tree, "Allocation is too large");
-        const error = runtimeCall2(link, runtimeMakefailure, message, inputs.at(1));
-        failure.append(link.tree.addStatement(new Raise(error)));
-        const rejected = link.tree.block(failure);
-        body.append(link.tree.addStatement(new If(overflow, rejected, null)));
-        // A-2327. Both factors are positive and the product fits a signed native Int.
-        const alloc = specialized(link, "std.memory.alloc", "unsafe_alloc", element);
-        const value = invoke1(link.tree, alloc, count);
-        body.append(link.tree.addStatement(new Return(value)));
-    } else if (role === "pointer.freeBlock") {
-        // A-2327. The caller supplies the same allocation and count exactly once.
-        const release = method0(link.tree, inputs.at(0), "unsafe_free");
-        body.append(link.tree.addStatement(new Evaluate(release, true)));
-    } else {
-        // A-2327. The caller supplies two live disjoint prefixes of this element count.
-        const name = link.library("std.memory", "unsafe_memcpy");
-        const copy = reference(link.tree, name);
-        const dest = named(link.tree, "dest", inputs.at(0));
-        const source = named(link.tree, "src", inputs.at(1));
-        const amount = named(link.tree, "count", count);
-        const value = invoke3(link.tree, copy, dest, source, amount);
-        body.append(link.tree.addStatement(new Evaluate(value, true)));
-    }
+    // A-2327. The caller supplies two live disjoint prefixes of this element count.
+    const name = link.library("std.memory", "unsafe_memcpy");
+    const copy = reference(link.tree, name);
+    const dest = named(link.tree, "dest", inputs.at(0));
+    const source = named(link.tree, "src", inputs.at(1));
+    const amount = named(link.tree, "count", count);
+    const value = invoke3(link.tree, copy, dest, source, amount);
+    body.append(link.tree.addStatement(new Evaluate(value, true)));
 }
 
-function needsPlace(role: string): boolean {
-    return role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join";
-}
-
-function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
+function adapter(link: mut<Link>, id: ExternalId, role: RuntimeRole): Id<Binding> {
     const signature = link.program.external(id).signature;
     let parameters = new IdList<Parameter>();
     let names = new IdList<Expression>();
@@ -125,15 +78,8 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         names.append(reference(link.tree, name));
     }
-    const fails = needsPlace(role);
-    if (needsPlace(role)) {
-        const place = link.tree.bindings.add(new Binding("place"));
-        const location = link.plain(intrinsicStaticString);
-        parameters.append(link.tree.parameters.add(new Parameter(conventionRead, place, location)));
-        names.append(reference(link.tree, place));
-    }
     let body = new IdList<Statement>();
-    if (role === "failure.claim") {
+    if (roleFailureClaim.same(role)) {
         // §24.6. The caller owns this report through the whole update.
         const marked = member(link.tree, names.at(0), "offered");
         let already = new IdList<Statement>();
@@ -144,47 +90,18 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         const yes = truth(link.tree, true);
         body.append(link.tree.addStatement(new Assign(marked, yes)));
         body.append(link.tree.addStatement(new Return(yes)));
-    } else if (role === "thread.spawn") {
-        const work = worker(link, id, names);
-        const thread = runtimeCall2(link, runtimeStartthread, work, names.at(signature.inputs.count));
-        body.append(link.tree.addStatement(new Return(thread)));
-    } else if (role === "thread.join") {
-        const owner = take(link.tree, names.at(0));
-        const answer = method1(link.tree, owner, "join", names.at(signature.inputs.count));
-        const result = delivery(link, signature.result, answer);
-        if (link.program.types.kind(signature.result).same(kindVoid)) {
-            body.append(link.tree.addStatement(new Evaluate(result, false)));
-        } else {
-            body.append(link.tree.addStatement(new Return(result)));
-        }
     } else {
-        pointer(link, id, role, names, body);
+        pointer(link, id, names, body);
     }
     const result = link.program.types.kind(signature.result).same(kindVoid) ? null : valueType(link, signature.result);
-    const error = fails ? link.runtimeType(runtimeFailure) : null;
     const statements = link.tree.block(body);
     const form = link.tree.parameters.run(parameters);
     const name = link.tree.bindings.add(new Binding(concat("platform_call_", decimal(id.position))));
-    link.item(new FunctionItem(name, new Routine(form, new Outcome(result, error), statements, false, null)));
+    link.item(new FunctionItem(name, new Routine(form, new Outcome(result, null), statements, false, null)));
     return name;
 }
 
-export function localCall(
-    link: mut<Link>,
-    id: ExternalId,
-    role: string,
-    given: IdList<Expression>,
-    place: ExpressionId,
-): ExpressionId {
-    if (role === "diagnostics.stack") {
-        const error = link.tree.expressions.add(intrinsicError);
-        const message = text(link.tree, "");
-        const current = invoke1(link.tree, error, message);
-        const stack = method0(link.tree, current, "get_stack_trace");
-        const value = link.tree.expressions.add(intrinsicString);
-        const empty = invoke0(link.tree, value);
-        return method1(link.tree, stack, "or_else", empty);
-    }
+export function localCall(link: mut<Link>, id: ExternalId, role: RuntimeRole, given: IdList<Expression>): ExpressionId {
     let position = link.localAdapters.lookup(id.position, 0);
     if (position === null) {
         const inside = link.inside;
@@ -194,12 +111,5 @@ export function localCall(
         link.localAdapters.insert(id.position, 0, position);
     }
     const callee = reference(link.tree, new Id<Binding>(position));
-    let inputs = new IdList<Expression>();
-    for (let i: uint32 = 0; i < given.count(); i += 1) {
-        inputs.append(given.at(i));
-    }
-    if (needsPlace(role)) {
-        inputs.append(place);
-    }
-    return invoke(link.tree, callee, inputs);
+    return invoke(link.tree, callee, given);
 }

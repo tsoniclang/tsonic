@@ -238,7 +238,7 @@ class Dispatch {
 function foreignPlace(link: mut<Link>, id: ExternalId): ExpressionId {
     const row = link.names.functions.binding(id);
     if (is<RuntimeLink>(row)) {
-        return text(link.tree, row.role);
+        return text(link.tree, row.role.key);
     }
     if (is<ArchiveLink>(row)) {
         return text(link.tree, row.symbol);

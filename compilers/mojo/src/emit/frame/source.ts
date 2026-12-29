@@ -128,7 +128,7 @@ export class Source {
         this.program = program;
         this.layout = layout;
         this.code = code;
-        this.handlers = new Handlers(code, layout.native, layout.demand, body);
+        this.handlers = new Handlers(program, layout.native, layout.selected, body);
         this.body = body;
         this.looped = layout.looped(body);
         this.running = false;
@@ -448,7 +448,7 @@ export class Source {
         return this.placements.nesting.spares(id);
     }
     fails(id: OperationId): boolean {
-        return this.code.fails(id) && !this.layout.native.infallible(this.layout.demand, this.body, this.code, id);
+        return this.layout.native.fails(this.program, this.layout.selected, this.body, id);
     }
     completes(id: OperationId): boolean {
         return this.code.completes(id);

@@ -11,7 +11,7 @@ import {
     ScalarConstant,
     TextConstant,
 } from "@core/storage/constant";
-import type { Run } from "@core/storage/run";
+import type { Run, ProgramPool } from "@core/storage/run";
 import {
     domainBFloat16,
     domainFloat16,
@@ -275,7 +275,7 @@ function shared(link: mut<Link>, program: Program, id: ConstantId, type: TypeId)
     return inMemory(link, name);
 }
 
-function inputs(link: mut<Link>, program: Program, components: Run<Constant>): IdList<Expression> {
+function inputs(link: mut<Link>, program: Program, components: Run<Constant, ProgramPool>): IdList<Expression> {
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < components.count; position += 1) {
         const part = program.at(components, position);

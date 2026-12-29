@@ -8,7 +8,7 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Supply } from "@program/targets/supply";
 import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
-import { Word } from "@types/rows/carrier";
+import { carrierWord } from "@types/rows/carrier";
 import { rawPointer } from "../layout/class.js";
 import type { TypeRow } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
@@ -68,7 +68,7 @@ function unsupportedWord(program: Program): Refusal | null {
             continue;
         }
         const carrier = program.types.carrier(type);
-        if (carrier === null || !is<Word>(carrier.kind)) {
+        if (carrier === null || !carrier.kind.same(carrierWord)) {
             continue;
         }
         const layout = program.classLayout(carrier.element);
