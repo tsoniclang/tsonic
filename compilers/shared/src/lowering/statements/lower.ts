@@ -716,7 +716,7 @@ export function operand(
     const rows: borrow<TypedRows> = fragment.rows;
     const row = rows.expressions.at(fragment.input);
     const output = new BodyResult(row.type, ownedPassing, false);
-    let group = new Group(inputs.arrows, true, constants.count());
+    let group = new Group(inputs.arrows, inputs.targets, true, constants.count());
     const targets: borrow<Targets> = inputs.targets;
     const around = new Surroundings(stamps.next(), group.numbers, freePlaces(rows, fragment.range));
     let frame = new Frame(output, around, targets, constants, reports);
@@ -736,11 +736,11 @@ export function operand(
     const fallthrough = frame.builder.point(new LeavePhase());
     closeSequence(frame, scope, enter, fallthrough);
     const root = move(frame).finish();
-    if (!group.inside(stamps, rows, fragment.range, targets, constants, reports)) {
+    if (!group.inside(stamps, rows, fragment.range, constants, reports)) {
         return null;
     }
     group.put(0, move(root), null);
-    return group.finish(constants, targets);
+    return group.finish(constants);
 }
 
 function lowerBody(
@@ -805,13 +805,15 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
 // The bodies of a group while they are lowered. The function comes first.
 class Group {
     private readonly first: uint32;
+    private readonly targets: borrow<Targets, targets>;
     readonly numbers: Numbers;
     private bodies: List<Body | null>;
 
     private readonly firstConstant: uint32;
     private needsFalse: boolean;
 
-    constructor(arrows: Arrows, operand: boolean, firstConstant: uint32) {
+    constructor(arrows: Arrows, targets: Targets, operand: boolean, firstConstant: uint32) {
+        this.targets = targets;
         this.firstConstant = firstConstant;
         this.needsFalse = false;
         let numbers = new Numbers(operand);
@@ -854,7 +856,6 @@ class Group {
         stamps: mut<BodyStamps>,
         rows: TypedRows,
         range: Range,
-        targets: Targets,
         constants: mut<Arena<Constant>>,
         reports: mut<Reports>,
     ): boolean {
@@ -870,7 +871,7 @@ class Group {
             const body = lowerBody(
                 typed,
                 new Surroundings(stamps.next(), this.numbers, enclosed(rows, form)),
-                targets,
+                this.targets,
                 constants,
                 reports,
             );
@@ -880,7 +881,7 @@ class Group {
             const position = this.numbers.at(form.arrow).position - this.first;
             this.put(position + 1, move(body), typed.rows);
             const inner = new Range(typed.rows, 0, typed.rows.expressions.count());
-            if (!this.inside(stamps, typed.rows, inner, targets, constants, reports)) {
+            if (!this.inside(stamps, typed.rows, inner, constants, reports)) {
                 return false;
             }
         }
@@ -889,7 +890,7 @@ class Group {
 
     // Specialization can retain effects before an impossible match. Its
     // false result uses an ordinary constant from this template's own range.
-    private supplyFalse(constants: mut<Arena<Constant>>, targets: Targets): void {
+    private supplyFalse(constants: mut<Arena<Constant>>): void {
         for (let i = this.firstConstant; i < constants.count(); i += 1) {
             const value = constants.at(new Id<Constant>(i));
             const flag = is<ScalarConstant>(value) ? value.value.booleanValue() : null;
@@ -897,12 +898,12 @@ class Group {
                 return;
             }
         }
-        constants.add(new ScalarConstant(targets.primitive(kindBoolean), truth(false)));
+        constants.add(new ScalarConstant(this.targets.primitive(kindBoolean), truth(false)));
     }
 
-    finish(this: mut<Group>, constants: mut<Arena<Constant>>, targets: Targets): List<Body> {
+    finish(this: mut<Group>, constants: mut<Arena<Constant>>): List<Body> {
         if (this.needsFalse) {
-            this.supplyFalse(constants, targets);
+            this.supplyFalse(constants);
         }
         let result = createList<Body>();
         for (let i: uint32 = 0; i < rowCount(this.bodies); i += 1) {
@@ -924,7 +925,7 @@ export function lower(
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
-    let group = new Group(inputs.arrows, false, constants.count());
+    let group = new Group(inputs.arrows, inputs.targets, false, constants.count());
     const targets: borrow<Targets> = inputs.targets;
     const outer = lowerBody(
         body,
@@ -934,9 +935,9 @@ export function lower(
         reports,
     );
     const range = new Range(body.rows, 0, body.rows.expressions.count());
-    if (outer === null || !group.inside(stamps, body.rows, range, targets, constants, reports)) {
+    if (outer === null || !group.inside(stamps, body.rows, range, constants, reports)) {
         return null;
     }
     group.put(0, move(outer), body.rows);
-    return group.finish(constants, targets);
+    return group.finish(constants);
 }
