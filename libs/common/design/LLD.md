@@ -914,6 +914,11 @@ common:executor/loop to generated Future or coroutine adapters.
   returns true on completion. End owns close and unread result cleanup.
   Keep typed results in the adapter. Stop once at a safe boundary.
   Queue at most one wake during execution. One main per executor.
+  tasks/frame.ts implements [pending frames](../../../compilers/shared/design/hld/writers.md#pending-frames).
+  Register each independent root once. Acquire its port before admission.
+  Return stop on the owner and a Send wake action containing the port
+  and ticket. Mark worker() only when this poll reports a foreign
+  producer. Launch already holds the main claim. Background holds none.
 * port() returns a copyable Port after broker.arm opens the existing
   pair. post(port, ticket) is the only operation off owner. Publish the
   result first. Share only a guarded accepting bit and FIFO of ticket

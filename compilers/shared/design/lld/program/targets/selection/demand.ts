@@ -12,6 +12,7 @@ import type { Entry } from "../../rows/boundary.js";
 import { Demand, DemandIndex } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import type { Program } from "../../rows/program.js";
+import type { Outside } from "../../types/outside.js";
 import type { Reached } from "./invocations.js";
 import { type Context, Requests } from "./cycles.js";
 
@@ -43,7 +44,7 @@ export class Discovery {
         design();
     }
 
-    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached): boolean {
+    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached, outside: Outside): boolean {
         design();
     }
 
