@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { outcome } from "../escapes/outcomes.mjs";
 import { compileClient } from "../../bootstrap/client.mjs";
 
 let client;
@@ -102,5 +103,15 @@ test("a pattern bound precedes one conditional destination and the right side is
                 );
             }
         }
+    }
+});
+
+test("an optional loop step survives exactly when the generic body can reach it", () => {
+    for (const exit of ["return;", "break;", "if (i === 1) continue; return;"]) {
+        const source = `
+            function f<T>(x: T): void { for (let i = 0; i < 2; i += 1) { ${exit} } }
+            export function run(): void { f<int32>(1); }
+        `;
+        assert.equal(outcome({ source, library: true }), "accepted", exit);
     }
 });
