@@ -26,6 +26,10 @@ export function linkDriver(program, options) {
     for (const site of api.externals(program)) {
         if (driverSite(site)) {
             api.linkFunction(options, site.id, "support", "", site.name);
+            if (site.name === "registerFrame") {
+                api.linkCallback(options, 0, "support", "CasePoll");
+                api.linkCallback(options, 1, "support", "CaseEnd");
+            }
             api.linkNeeds(options, site.fails, false, "");
             linked.add(site.id);
         }

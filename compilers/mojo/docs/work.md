@@ -15,7 +15,6 @@ The original implementation plan is complete. Follow the [current design](../des
 | `node --test test/runtime/runtime.test.mjs` | each file of the runtime, optimized and with the address checker. `--test-name-pattern=text` takes one of them. |
 | `node --test test/command/command.test.mjs` | type-checks and builds `command` and `libraries` with `tsonic-js`, and builds a package with the result |
 | `TSONIC_SELF=1 node --test test/self/self.test.mjs` | builds the finished command, lets it compile itself and compares the output |
-| `node build/unicode.mjs` | writes `runtime/text/unicode.mojo` |
 | `npm test` | the suite without the two self tests. Use `TSONIC_SELF=1 npm test` to include them. |
 
 For a self build set `TSONIC_JS_ROOT` to the absolute path of the built
