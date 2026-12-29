@@ -2,7 +2,8 @@ import { type Destructure, Store, type Update } from "@core/bodies/statements";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { viewed } from "../adapters/view.js";
-import { save } from "../expressions/places.js";
+import { deliveredType, save } from "../expressions/places.js";
+import { unionInput } from "../values/union.js";
 import { kindList } from "@types/domains/domains";
 import { integer, list, method1, type ExpressionId } from "../frame/expression.js";
 import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
@@ -20,7 +21,7 @@ import { signalReplacement, writtenSignal } from "@program/targets/control/bodie
 import { If, Evaluate, Assign } from "../../tree/statement.js";
 import type { Block } from "../../tree/block.js";
 import { inGroup } from "../values/guard.js";
-import { ActiveRow, type Frame } from "../frame/frame.js";
+import { ActiveRow, type Frame, heldAs, holding } from "../frame/frame.js";
 import { type Use, type Location, Deref } from "@program/targets/control/events";
 import { type ImplicitlyCopyable, type uint32, is, type borrow, Error, type mut } from "@platform/core";
 import { followed, movedOut } from "../slots/moved.js";
@@ -235,4 +236,12 @@ function immediateInstall(reading: Reading, entry: Entry): boolean {
     }
     const work: borrow<Work> = step.work;
     return is<Install>(work) && work.entry.position === entry.key.position;
+}
+
+export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>, value: ExpressionId): ExpressionId {
+    const target = reading.body.expression(node.place.expression).type;
+    const source = deliveredType(reading, node.value);
+    const given = unionInput(frame, source, target, node.value.mode.owned(), value);
+    const held = heldAs(frame.link, target, node.value.mode);
+    return holding(frame.link, given, held);
 }

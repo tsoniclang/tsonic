@@ -1,4 +1,4 @@
-import { splitOwner, replace } from "./stores.js";
+import { splitOwner, replace, storeInput } from "./stores.js";
 import {
     checkedOperation,
     returnScalar,
@@ -86,7 +86,7 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { reserveHome, save, projectField } from "../expressions/places.js";
+import { deliveredType, reserveHome, save, projectField } from "../expressions/places.js";
 import {
     Inferred,
     Assign,
@@ -292,7 +292,7 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
         if (value === null) {
             return;
         }
-        const input = reading.body.expression(initial.expression).type;
+        const input = deliveredType(reading, initial);
         const target = reading.body.binding(node.binding);
         const given = unionInput(frame, input, target.type, target.mode.owned(), value);
         save(reading, frame, node.binding, given);
@@ -380,9 +380,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
         if (observed === null) {
             return;
         }
-        const type = reading.body.expression(node.value.expression).type;
-        const held = heldAs(frame.link, type, node.value.mode);
-        const value = holding(frame.link, observed, held);
+        const value = storeInput(reading, frame, node, observed);
         if (!replace(reading, frame, node, place, value)) {
             complete(reading, frame, node.install);
         }
@@ -400,8 +398,9 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     }
     decide(reading, frame, condition.decision);
     frame.begin();
-    const value = writeUse(reading, frame, node.value);
-    if (value !== null) {
+    const observed = writeUse(reading, frame, node.value);
+    if (observed !== null) {
+        const value = storeInput(reading, frame, node, observed);
         if (!replace(reading, frame, node, old, value)) {
             complete(reading, frame, node.install);
         }
@@ -764,7 +763,7 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
                 return;
             }
             const output = reading.body.signature.result;
-            const source = reading.body.expression(result.expression).type;
+            const source = deliveredType(reading, result);
             const given = is<Ordinary>(reading.body.form)
                 ? unionInput(frame, source, output.type, output.mode.owned(), observed)
                 : observed;

@@ -214,3 +214,22 @@ export function main(): void {
 `,
     );
 });
+
+test("a discarded call ends its saved result once at observation", () => {
+    check(
+        "discarded-call",
+        mark +
+            `
+function work(): void {
+    let list: Mark[] = [new Mark(1), new Mark(2)];
+    list.pop();
+    note(9);
+}
+export function main(): void {
+    work();
+    const log = notes();
+    if (log.len() !== 3 || log[0] !== 2 || log[1] !== 9 || log[2] !== 1) throw new Error("order");
+}
+`,
+    );
+});

@@ -2,7 +2,7 @@ import { samePoint, type Point, BindingRef, type ExpressionRef } from "@core/bod
 import {
     takeOwner,
     loanBacking,
-    backingOwner,
+    savedUnion,
     savedOperand,
     reserveBackings,
     readCarrier,
@@ -153,7 +153,7 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
                 ? unionInput(frame, node.type, storage.type, true, observed)
                 : observed;
         result = savedOperand(reading, frame, use, saved, received);
-        if (is<Call<Use, Invocation>>(kind)) {
+        if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
             complete(reading, frame, kind.invoke);
         }
         if (consumes && storage.mode.owned()) {
@@ -814,17 +814,10 @@ function writeCall(
         if (is<CallSignature>(signature)) {
             const offset = signature.receiver && receiver !== null ? i + 1 : i;
             const formal = reading.program.input(reading.program.at(signature.inputs, offset));
-            const saved = input.save === null ? backingOwner(reading, input) : input.save;
-            const savedSum =
-                saved !== null &&
-                reading.body.binding(saved).mode.owned() &&
-                reading.program.types.kind(reading.body.binding(saved).type).same(kindUnion);
-            const actual =
-                saved !== null && savedSum
-                    ? reading.body.binding(saved).type
-                    : reading.body.expression(input.expression).type;
+            const sum = savedUnion(reading, input);
+            const actual = sum === null ? reading.body.expression(input.expression).type : sum;
             const loan = !formal.content.owned() && !formal.content.mutable();
-            const owner = savedSum || (input.place !== null && !readCarrier(reading, input));
+            const owner = sum !== null || (input.place !== null && !readCarrier(reading, input));
             const operand =
                 loan && owner && fieldChoice(frame.link, actual) ? method0(frame.link.tree, value, "lent") : value;
             const delivered = unionInput(frame, actual, formal.type, formal.content.owned(), operand);

@@ -270,13 +270,31 @@ export function backingOwner(reading: Reading, use: Use): BindingRef | null {
 
 export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     const node = reading.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
     const place: borrow<Location | null> = node.place;
-    if (place !== null && rowCount(place.path) === 0) {
-        const root = place.root;
-        if (is<BindingRef>(root) && frame.kept(root)) {
-            const home = frame.home(root);
-            return method0(frame.link.tree, home, "take");
-        }
+    let root: BindingRef | null = null;
+    if (is<Read>(kind) && is<BindingRef>(kind.root)) {
+        root = kind.root;
+    } else if (place !== null && rowCount(place.path) === 0 && is<BindingRef>(place.root)) {
+        root = place.root;
+    }
+    if (root !== null && frame.kept(root)) {
+        const home = frame.home(root);
+        return method0(frame.link.tree, home, "take");
     }
     return movedOut(frame.link, node.type, value);
+}
+
+export function savedUnion(reading: Reading, use: Use): TypeId | null {
+    const saved = use.save === null ? backingOwner(reading, use) : use.save;
+    if (saved === null) {
+        return null;
+    }
+    const storage = reading.body.binding(saved);
+    return storage.mode.owned() && reading.program.types.kind(storage.type).same(kindUnion) ? storage.type : null;
+}
+
+export function deliveredType(reading: Reading, use: Use): TypeId {
+    const sum = savedUnion(reading, use);
+    return sum === null ? reading.body.expression(use.expression).type : sum;
 }
