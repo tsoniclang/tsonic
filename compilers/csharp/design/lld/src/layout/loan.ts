@@ -28,7 +28,7 @@ export function lend(use: Use, binding: Binding): boolean {
     design();
 }
 
-/** [lld] Use the same selected formal for its declaration, direct call and CLR export. A stored, captured or suspended loan requires a stable address. An escaping loan returned by native reference can use in or ref, while an owned result carrying the loan needs a descriptor. A lazy iterator or a suspending task transports every by-reference input to its activation. Keep an existing view, read sum or callable representation. Scalars travel by value only without address or escape. Signature.homes identifies independent copies explicitly. Their original read inputs can enter an activation by value without introducing a loan for a synthetic binding. */
+/** [lld] Use the same selected formal for its declaration, direct call and CLR export. A stored, captured or suspended loan requires a stable address. An escaping loan returned by native reference can use in or ref, while an owned result carrying the loan needs a descriptor. A lazy iterator or a suspending task transports every by-reference input to its activation. Keep an existing view, read sum or callable representation. Scalars travel by value only without address or escape. Signature.homes identifies independent copies explicitly. Their original read inputs can enter an activation by value without introducing a loan for a synthetic binding. Use Signature.homes before Storage. A direct non-retained argument keeps in or ref. AddressRequired by itself requires no closure. */
 export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boolean {
     design();
 }

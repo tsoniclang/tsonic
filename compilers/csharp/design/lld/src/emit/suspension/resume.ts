@@ -9,7 +9,7 @@ export function execution(source: Source, routine: Routine): Execution {
     design();
 }
 
-/** [lld] Use native await or yield when legal. Use the CLR awaiter for synchronous completion of ready children and the published close opportunity at a pending gate. */
+/** [lld] Use native await or yield when legal. Use the CLR awaiter for synchronous completion of ready children and the published close opportunity at a pending gate. Protect the actual await at pending. Success reaches resume. The body of the handler runs the pending failed transfer before rethrowing. Keep close independent. */
 export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, job: boolean): uint32 {
     design();
 }

@@ -1,10 +1,11 @@
+import type { Event } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Traversal } from "@core/bodies/statements";
 import type { Use, ItemDelivery, Suspension } from "@program/targets/control/events";
 
-/** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. */
+/** [lld] Use the selected elements, scalars, cursor call or producer request once. Await only the named waiting request. Protect the request at its own event. Keep the bool of a native advance distinct from the item. Its out slot is visible after a protected call. */
 export function request(
     frame: mut<Frame>,
     source: Source,
@@ -24,12 +25,12 @@ export function deliver(
     design();
 }
 
-/** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. */
+/** [lld] Take the named exhausted outcome without reading a nonexistent item. Follow each selected native group’s exhausted path. Read exhausted on request or its resumption. Then follow left at the named exhaustion point. The two events can have different work. */
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     design();
 }
 
-/** [lld] Run the selected early source close after the current item. Preserve failed-request consumption and failure precedence. */
+/** [lld] Run the selected early source close after the current item. Preserve failed-request consumption and failure precedence. Follow onBreak at the common close. When that point owns a producer end the checked guard and end replace an additional unconditional Dispose. */
 export function close(
     frame: mut<Frame>,
     source: Source,
@@ -55,11 +56,26 @@ export function traversalElement(
     design();
 }
 
-/** [lld] Evaluate the traversal source once. For a suspended, unchanged read descriptor with no address requirement reserve a value save. Other byref saves keep their location. */
+/** [lld] Evaluate the traversal source once. For a suspended, unchanged read descriptor with no address requirement reserve a value save. Other byref saves keep their location. Finish the source handoff after the saved value is available. Its guard can feed both failure and exhaustion. */
 export function traversalSource(
     frame: mut<Frame>,
     source: Source,
     loop: Traversal<Use, Suspension, ItemDelivery>,
 ): uint32 {
+    design();
+}
+
+/** [lld] At a loop test or a traversal exhaustion, follow each active implicit left edge in its group. A native break implements the destination. */
+export function implicitLeave(frame: mut<Frame>, source: Source, event: Event): void {
+    design();
+}
+
+/** [lld] An implicit native request needs no separate work on success, exhaustion, failure or close. An explicit advance is required when any selected start still has work. */
+export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): boolean {
+    design();
+}
+
+/** [lld] Read only the native residual work of the request or close point. Never infer a lifetime from its place. */
+function requestWork(source: Source, event: Event): boolean {
     design();
 }

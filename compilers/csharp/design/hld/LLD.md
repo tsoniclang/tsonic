@@ -911,6 +911,19 @@ a stable address. `Storage.storedLoan` requires that address even for
 a function with a value result unrelated to the input. Use `layout/loan.storedInput` for this decision in the declaration,
 the call and the public wrapper. Selection and emission both depend
 on layout.
+A direct scalar call uses a value, `in` or `ref`. Neither
+`addressRequired` nor mutability asks for an allocated getter.
+Exclude the original inputs copied through `Signature.homes`.
+For a loan which is neither a view nor a self-contained read descriptor,
+the retaining facts are `storedLoan`, `captured`, `suspended`, or
+`escapes` into an owned result. Sequence activations and a task
+with `canSuspend` also keep their inputs across the call boundary.
+A field retaining a loan captures the address in the containing value.
+At any such site forward a descriptor, an existing whole cell or a
+typed index directly when possible. Only a captured or suspended
+projection with no such representation needs `Loan.Of(() => ref ...)`.
+It costs a delegate and a capture object. Evaluate selectors once
+before capture and refer to their stable values.
 A wrapper converts a kept input into a cell and passes its location,
 then writes a mutable cell back through the original CLR parameter.
 A separate activation takes the prepared input by its actual name.
@@ -1166,3 +1179,21 @@ against actual emitted code. A complete mask cannot prove order.
 For target dispatch the only input from a link is `Dispatch.callable`.
 Its supplier selects a body number or an external key. Use the
 published callable type directly without a reverse table of nodes.
+
+The failure boundary belongs to the operation that can fail. For
+`consume(move(x), 1 / n)`, an exception from division runs the
+`Observe.failed` entry before control reaches the user's handler.
+The call has not received `x` yet. A failure from an awaited
+operation similarly belongs to `Suspension.pending`. The writer
+shares one `protectedValue` for these and invocation. It emits a
+catch only for residual work outside existing protection.
+
+A traversal advances inside its test. On a missing item follow
+`request.exhausted` (or the named asynchronous resumption), then
+`left` at `Traversal.exhausted`. The item is unavailable on this
+edge. On success take completion before delivery. A native `foreach`
+supplies the test when every outcome is native and the source and
+element facts permit it. A guard update on either outcome requires
+an explicit advance. A source `break` skips the missing-item path
+and meets it at `onBreak`. The corresponding implicit leave of
+an ordinary loop is the negative test edge, including for `do`.

@@ -41,7 +41,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. A lexical function owns the same initialization phases as its expression. Apply its Complete and native outcomes at the declaration. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -76,17 +76,17 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. */
+/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. For constant labels use the shared operation on the arm at the native label. Shared owns its covered comparisons and final test. An ordered key or guard uses writeTest so its handoff stays on the tested edge. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
 
-/** [lld] Place initial, test, body and step at the given phases, respecting testAfterBody and exact continue destinations. */
+/** [lld] Place initial, test, body and step at the given phases, respecting testAfterBody and exact continue destinations. Place the implicit Leave in the negative test branch. When it has work expand the test, including a trailing do test. A source break already has a separate departure. */
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     design();
 }
 
-/** [lld] Observe Traversal.source.save before selecting the iteration form. Keep a suspended readonly list descriptor by value when sourceUnchanged and the selected source binding does not require an address. Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. Exclude escaping or address-bearing items from foreach. A direct by-value iteration variable has the collection element representation even for a read sum. Convert it at an actual borrowed use. */
+/** [lld] Observe Traversal.source.save before selecting the iteration form. Keep a suspended readonly list descriptor by value when sourceUnchanged and the selected source binding does not require an address. Use foreach for a stable source and a value item when request and close match. Otherwise use the supplied protocol, item and destinations. Exclude escaping or address-bearing items from foreach. A direct by-value iteration variable has the collection element representation even for a read sum. Convert it at an actual borrowed use. For a native loop write the request alternatives at the native test. Explicit producers and cursors take the exhausted path inside the negative arm before any read of Current. */
 export function writeTraversal(
     frame: mut<Frame>,
     source: Source,
@@ -152,7 +152,7 @@ function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint3
 }
 
 /** [lld] Place the condition prefix and negative break at the actual loop test point. */
-function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
+function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
     design();
 }
 
@@ -184,5 +184,16 @@ function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32
 
 /** [lld] Write a reachable arm normally. For an explicit arm excluded by shared reachability emit an unreachable throw, so C# cannot introduce a new path past this switch. */
 function switchBody(frame: mut<Frame>, source: Source, id: StatementRef): uint32 {
+    design();
+}
+
+/** [lld] Use a saved reader. Request inside each iteration, run the failed or exhausted transfer only on that outcome and deliver the item only on success. The selected close runs outside the body. */
+function writeProducer(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    collection: uint32,
+    body: uint32,
+): void {
     design();
 }
