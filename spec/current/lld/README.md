@@ -71,17 +71,16 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | base/identity | Allocates and indexes typed identities and their sets | — | arena bit-index id list pair-index sets table uint32-vector | — | 01 | model |
 | base/order | Orders graphs and work lists, detects cycles and tracks ranges | identity | circles graph order range stack | — | 01 | model |
 | base/text | Counts and compares text, digits, offsets and scalar rows | identity | digits scalar-rows text-index text-order units | — | 01 | types |
-| patterns | Keeps the letters of names and the source text of a slash literal | — | characters pattern | name-rows property-names | 10 | syntax |
 | source | Owns source locations, input facts and project limits | — | catalog conditions cursor external facts items limits position project span | — | 01 14 | project |
 | diagnostics | Admits and orders findings, their source evidence and resource refusals | — | admission charge codes counter detail diagnostics dimensions finding input location made refusal reports withheld | — | 01 23 | public |
-| syntax/tokens | Reads characters into tokens with their exact spelling and roles | — | assignment declaration-roles labels leaves modifier operation-roles operators scan terminals | escapes numbers punctuation token | 01 02 | syntax |
+| syntax/tokens | Reads characters into tokens with their exact spelling and roles | — | assignment characters declaration-roles labels leaves modifier operation-roles operators scan terminals | escapes name-rows numbers punctuation token | 01 02 | syntax |
 | syntax/nodes | Defines the shapes of syntax and their child and operand edges | tokens | children declaration expression node parts pattern production statement type-syntax | — | 01 19 20 | syntax |
 | syntax/events | Records parser events and resolves their boundaries into a source tree | nodes tokens | builder declaration-data events file file-tree statement-data type-data | — | 01 | syntax |
 | syntax/grammar | Decides which production may begin at a token and how far it extends | events nodes tokens | grammar lookahead modules pattern-names precedence skim switches types | left-out | 01 19 20 | syntax |
 | syntax/tree | Retrieves complete syntax and source ranges from the stored tree | events grammar nodes tokens | expression-data tree | — | 01 | syntax |
 | syntax/expressions | Parses the operand structure of expressions and patterns | events grammar nodes tokens tree | destructuring expressions operands | records | 01 20 | syntax |
 | syntax/declarations | Parses complete units of code in a declaration or a statement | events expressions grammar nodes tokens | computed declarations | members statements | 01 23 | syntax |
-| names/declarations | Defines which names can be introduced and what each one denotes | — | ast-source captures core declaration destructuring fields language outline standard symbol | — | 01 10 13 20 | architecture |
+| names/declarations | Defines which names can be introduced and what each one denotes | — | captures core declaration destructuring fields language outline standard symbol | — | 01 10 13 20 | architecture |
 | names/bindings | Assigns each newly introduced name to a scope and its enclosing declaration | declarations | ambient arguments closure heads inputs locals members quoted selectors | — | 01 13 22 | binding |
 | names/modules | Resolves paths, components, exports and namespaces between modules | bindings declarations | ambient-names discovery links namespaces paths relative resolution stars | components | 01 13 | binding |
 | names/resolution | Resolves occurrences and orders type names, including generated code | bindings declarations modules | computed scopes type-order | class-constants resolve-names | 01 13 23 | binding |
@@ -102,7 +101,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | typing/places | Establishes valid storage and transfer of a value and marks its source | context rows | findings installation missing pattern-sources places shared-fields transfers | return-places | 02 03 20 | program/ownership |
 | typing/inputs | Binds input slots and resolves receiver and static arguments before selecting a function | context rows | callee construction static | — | 03 05 | program/typing |
 | typing/values | Determines how a scalar value fits the expected type or operator | context inputs places rows | conversions literals operators patterns peers quotations slices | — | 02 04 05 22 | program/typing |
-| typing/branches | Determines what survives each way out of a statement | context places rows | endings errors exits guards joining releases | — | 02 05 08 10 | program/typing |
+| typing/branches | Determines what survives each way out of a statement | context places rows | endings errors exits joining releases | — | 02 05 08 10 | program/typing |
 | typing/closures | Checks arrow parameters, callable values and captured inputs | context inputs places rows | arrows callables captures | enclosing | 06 | program/ownership |
 | typing/inference | Solves argument equations and compares overloads and interface requirements | closures context inputs places rows values | alternatives claims inference interfaces overloads | equations unions | 05 | program/typing |
 | typing/resources | Determines which resources and inputs can remain live across suspension | closures context inference inputs places rows values | resources suspension words | orders | 03 09 | program/typing |

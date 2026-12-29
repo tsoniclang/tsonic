@@ -97,20 +97,9 @@ the producers and remove the superseded rows as their consumers move.
 ### Files that leave
 
 These files are still in the tree and have no place in the final design.
-The named cut deletes the file together with its row here and in the
-module map. A new file never gets a row in this table.
-
-| File | What it holds | Cut |
-| --- | --- | --- |
-| typing/branches/guards | The old form of a lock | S5 |
-| patterns/characters | The letters of names, which move to `syntax/tokens/characters` | S6 |
-| patterns/name-rows | Their table, which moves to `syntax/tokens/name-rows` | S6 |
-| patterns/pattern | The values of a regular expression, which are in the package | S6 |
-| patterns/property-names | The names of properties, which are in the package | S6 |
-| names/declarations/ast-source | Private declarations of the graph | S6 |
-
-Outside of `src` these leave as well. Their rows in
-[part 21](../21-command.md) end with the same cut.
+The named cut deletes the file together with its row here and in
+[part 21](../21-command.md). A new file never gets a row in this table.
+No file of `src` is left in it.
 
 | File | What it holds | Cut |
 | --- | --- | --- |
@@ -273,9 +262,9 @@ the call. All other inputs use the ordinary inference rules.
   `evaluate/operations/describe` and `program/assembly/requests` bind
   the graph schema and pure slash request. `program/assembly/rounds`
   orders requests with other evaluation, including generated code.
-  Keep delimiter recognition in `syntax/tokens/scan`. Transfer the
-  grammar from `patterns` into the package and retire private graph
-  declarations in `names/declarations/ast-source`. Run a deliberately
+  Keep delimiter recognition in `syntax/tokens/scan`. The grammar
+  and the graph declarations are in the packages, and the letters of
+  names in `syntax/tokens/characters`. Run a deliberately
   different grammar against an aliased export.
 * Supply the [package inputs](library-surface.md) in dependency order.
   Begin with numeric, exchange, index and text, then graph and patterns,
