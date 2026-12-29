@@ -71,6 +71,7 @@ const schema = {
         close: "Use",
     },
     Elements: { index: "BindingRef" },
+    Scalars: { index: "BindingRef" },
     Cursor: { advance: "Use" },
     ItemDelivery: { point: "Point", access: "?DeliveryAccess" },
     Protected: { body: "StatementRef", handler: "CatchAt", finalizer: "StatementRef", after: "Point" },
