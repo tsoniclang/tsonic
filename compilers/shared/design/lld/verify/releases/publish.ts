@@ -34,7 +34,7 @@ export class Publication {
     }
 
     /** [lld]
-     * Bind the fieldless receiver at body entry. For each completed direct receiver
+     * Bind a fieldless receiver from the checked body form at entry. For each completed direct receiver
      * write take the proof from its own settled point. Neither evaluation failures
      * nor replacement starts carry that proof.
      */

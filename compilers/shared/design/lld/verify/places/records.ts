@@ -45,7 +45,9 @@ export class Records {
         design();
     }
 
-    /** [lld] Only a direct field of the constructor's own receiver can finish its assembly. */
+    /** [lld] Only a direct field of the receiver in the checked body form can finish its assembly.
+     * A generated clone builds its result with Begin but has no constructor receiver.
+     */
     receiverAt(place: PlaceId): SubjectId | null {
         design();
     }
