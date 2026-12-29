@@ -584,8 +584,13 @@ export class Members {
                 );
             }
             const takes = new InputForms(!this.external, true);
+            const inputsAt = events.count();
             if (!this.scanner.scan(reports) || !this.parameters(events, null, takes, reports)) {
                 return false;
+            }
+            // Its presence suppresses the implicit constructor. Its inputs are private.
+            if (this.headers && mark.prefix.restricted) {
+                events.discard(inputsAt);
             }
             return this.construction(mark, events, reports);
         }
@@ -595,6 +600,10 @@ export class Members {
             }
             if (!this.callable(shared ? routineStaticMethod : routineMethod, mark, name, events, reports)) {
                 return false;
+            }
+            // A decorated method can still contribute a drop or finish obligation.
+            if (this.headers && mark.prefix.restricted && !decorated) {
+                events.discard(mark.first);
             }
             return this.next(reports);
         }

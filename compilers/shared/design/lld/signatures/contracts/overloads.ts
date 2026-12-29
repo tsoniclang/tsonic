@@ -10,6 +10,8 @@ import { type Reports } from "../../diagnostics/reports.js";
 import { Types } from "../../types/formation/formation.js";
 import { SignatureFormation } from "../types/annotations.js";
 
+// A private constructor of a displaced class only suppresses implicit construction.
+// Its signature participates in overload checks on the targets selecting the class.
 export function checkOverloads(
     bindings: Bindings,
     types: mut<Types>,

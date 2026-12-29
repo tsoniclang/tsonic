@@ -1,5 +1,6 @@
 /** [lld]
  * Data and work: Reached modules, parsed files, their requests, and the order of the files at the end
+ * Displace private dependencies before requesting the imports of a common form. Selected files keep every field.
  * Excludes: reading rows of the caller
  */
 

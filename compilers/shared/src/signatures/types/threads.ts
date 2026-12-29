@@ -10,7 +10,7 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
-import { Routine, Field } from "../../syntax/nodes/declaration.js";
+import { Contract, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import {
     kindChar,
@@ -328,9 +328,14 @@ class Derivation {
         const target = types.nominalOwner(demand.type);
         const declared = syntax.definition(target.position);
         const contract = syntax.production(declared);
-        if (externalClass(contract) && syntax.outlined(declared)) {
-            this.stated = false;
-            return true;
+        if (syntax.outlined(declared)) {
+            if (types.bounds.statesThread(target, demand.capability)) {
+                return true;
+            }
+            if (externalClass(contract) || (is<Contract>(contract) && contract.hiddenStorage)) {
+                this.stated = false;
+                return true;
+            }
         }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
         if (stated !== null) {

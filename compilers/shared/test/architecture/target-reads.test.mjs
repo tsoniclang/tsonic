@@ -553,6 +553,17 @@ test("part 24 exposes the checked origin of each entry for reading only", () => 
     );
 });
 
+test("a writer reads the source coordinates and selected report without changing either", () => {
+    const imports =
+        'import type { SourceSite } from "@program/targets/refusal"; import type { Selection } from "@program/targets/selection/selection";';
+    check(
+        imports +
+            "function read(s: SourceSite, t: Selection) { return [s.source, s.instance, s.start, t.driver.report]; }",
+    );
+    assert.throws(() => check(imports + "function write(s: SourceSite) { s.start = 0; }"), /write/);
+    assert.throws(() => check(imports + "function write(t: Selection) { t.driver.report = null; }"), /write/);
+});
+
 test("a target reads the selected duty without recomputing it from shared seeds", () => {
     const imports =
         'import type { Selection } from "@program/targets/selection/selection"; import type { TypeId } from "@types/rows/type-rows";';

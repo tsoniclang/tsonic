@@ -4,11 +4,12 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { patternNames } from "../../syntax/grammar/pattern-names.js";
 import { Parts } from "../../syntax/nodes/parts.js";
-import { Contract, Link, ModuleConstant, ModuleList, Routine } from "../../syntax/nodes/declaration.js";
+import { Contract, Field, Link, ModuleConstant, ModuleList, Routine } from "../../syntax/nodes/declaration.js";
 import {
     contractInterface,
     moduleExportList,
     moduleImport,
+    moduleTypeImport,
     moduleTypeExport,
     typeOnlyLink,
 } from "../../syntax/tokens/declaration-roles.js";
@@ -128,6 +129,60 @@ function recordBinding(file: ParsedFile, node: uint32, words: mut<Uint32Vector>,
     }
 }
 
+function usedName(file: ParsedFile, data: Identifier): string | null {
+    if (
+        data.role.same(linkNameRole) ||
+        data.role.same(memberNameRole) ||
+        data.role.same(bindingNameRole) ||
+        data.role.same(receiverNameRole)
+    ) {
+        return null;
+    }
+    const text = file.rows.words.key(data.name.position);
+    const name = pointed(text);
+    return name === null ? text : name.space;
+}
+
+// For a class parameter with the same spelling as an import the field uses the parameter.
+function omittedFields(file: ParsedFile, imports: TextIndex): Uint32Vector {
+    let omitted = zeros(file.count());
+    let local = zeros(file.rows.words.count());
+    for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
+        const node = file.rows.child(0, index);
+        const data = file.rows.production(node);
+        if (!is<Contract>(data)) {
+            continue;
+        }
+        const parameters = data.header.parameters;
+        if (parameters !== null) {
+            const list = node + parameters.offset;
+            for (let slot: uint32 = 0; slot < file.rows.childCount(list); slot += 1) {
+                const parameter = file.rows.child(list, slot);
+                recordBinding(file, file.rows.child(parameter, 0), local, node + file.rows.width(node));
+            }
+        }
+        for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
+            const member = file.rows.child(node, data.members.first + slot);
+            const field = file.rows.production(member);
+            if (!is<Field>(field) || !field.restricted) {
+                continue;
+            }
+            const end = member + file.rows.width(member);
+            for (let at = member + field.annotation.offset; at < end; at += 1) {
+                const use = file.rows.production(at);
+                if (is<Identifier>(use) && local.at(use.name.position) <= at) {
+                    const name = usedName(file, use);
+                    if (name !== null && imports.lookup(name) !== null) {
+                        omitted.replace(member, 1);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return move(omitted);
+}
+
 export class Outline {
     private used: TextIndex;
 
@@ -139,18 +194,47 @@ export class Outline {
             if (is<ModuleList>(data) && data.path === null) {
                 this.list(file, node, data);
             }
-            if (
-                !is<Identifier>(data) ||
-                data.role.same(linkNameRole) ||
-                data.role.same(memberNameRole) ||
-                data.role.same(bindingNameRole) ||
-                data.role.same(receiverNameRole)
-            ) {
+            if (is<Field>(data) && data.restricted && file.unit().form()) {
+                const width = file.rows.width(node);
+                node += width - 1;
                 continue;
             }
-            const text = file.rows.words.key(data.name.position);
-            const name = pointed(text);
-            this.used.intern(name === null ? text : name.space);
+            if (is<Identifier>(data)) {
+                const name = usedName(file, data);
+                if (name !== null) {
+                    this.used.intern(name);
+                }
+            }
+        }
+    }
+
+    // An imported name needed anywhere in the retained headers still resolves normally.
+    displace(file: mut<ParsedFile>): void {
+        let imports = new TextIndex(0xffff_ffff);
+        for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
+            const node = file.rows.child(0, index);
+            const data = file.rows.production(node);
+            if (!is<ModuleList>(data) || (!data.role.same(moduleImport) && !data.role.same(moduleTypeImport))) {
+                continue;
+            }
+            for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
+                const child = file.rows.child(node, data.links.first + slot);
+                const link = file.rows.production(child);
+                if (is<Link>(link) && !this.follows(file, data, child)) {
+                    const alias = link.alias;
+                    imports.intern(nameAt(file, child + (alias === null ? link.name.offset : alias.offset)));
+                }
+            }
+        }
+        if (imports.count() === 0) {
+            return;
+        }
+        const omitted = omittedFields(file, imports);
+        for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
+            const node = file.rows.child(0, index);
+            if (is<Contract>(file.rows.production(node))) {
+                file.rows.omitFields(node, omitted);
+            }
         }
     }
 
