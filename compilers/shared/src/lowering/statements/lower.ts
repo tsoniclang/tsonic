@@ -60,7 +60,7 @@ import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../
 import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { truth } from "../../types/domains/value.js";
-import { kindBoolean, kindString, kindUInt32, kindVoid } from "../../types/domains/domains.js";
+import { kindBoolean, kindNever, kindString, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import {
@@ -581,11 +581,14 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
 }
 
 function resultStatement(frame: mut<Frame>, origin: Origin, action: Return, result: ReturnExit | null): void {
+    if (result === null) {
+        frame.endExpression(origin);
+        frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
+        return;
+    }
     const leave = frame.builder.point(new LeavePhase());
     const value = action.value === null ? null : frame.occurrences.child(leave);
-    if (result !== null) {
-        frame.emitAt(origin, new Leave(result), leave);
-    }
+    frame.emitAt(origin, new Leave(result), leave);
     frame.endExpression(origin);
     frame.occurrences.endStatement(frame.builder, new ReturnValue<Child>(value));
 }
@@ -677,6 +680,12 @@ function step(frame: mut<Frame>, rows: TypedRows, id: StatementId, names: mut<Pa
         frame.beginExpression();
         const value = expression(frame, rows, action.value);
         if (frame.stopped()) {
+            return;
+        }
+        if (value === null) {
+            const origin = new Origin(row.node, roleWritten);
+            frame.endExpression(origin);
+            frame.occurrences.interrupted(frame.builder, origin, frame.targets.primitive(kindNever));
             return;
         }
         const transfer = frame.builder.point(new Acquire());

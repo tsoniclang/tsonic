@@ -6,7 +6,7 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
-import { finalizerStorage, protectedOffers } from "./finalizer.mjs";
+import { finalizerStorage, protectedOffers, terminalTransfers } from "./finalizer.mjs";
 import { relay } from "./relay.mjs";
 import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
 import { compareFlow, compareWaitingReturns } from "./flow-order.mjs";
@@ -149,6 +149,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
         traversalStorage(api),
     );
     await context.test("delegate with ordinary item access and separate request and end failures", () => relay(api));
+    await context.test("keep only evaluation of a terminal transfer operand", () => terminalTransfers(api));
     await context.test("mark reached offers in each protected child", () => protectedOffers(api));
     await context.test("compare whole-owner presence across finalizer entries", () => finalizerStorage(api));
     await context.test("report conditional occupancy even without a replacement", () => conditionalStorage(api));

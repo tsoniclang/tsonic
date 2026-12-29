@@ -74,3 +74,36 @@ export function protectedOffers(api) {
         assert.deepEqual(flags, expected, code);
     }
 }
+
+export function terminalTransfers(api) {
+    for (const code of [
+        "function* run(): Sequence<int32> { try { yield bad(); } finally {} }",
+        "function run(): int32 { return bad(); }",
+        "function run(): int32 { try { return bad(); } finally { return 1; } }",
+        "function run(): int32 { throw bad(); }",
+        "async function run(): Task<void> { await bad(); }",
+        "async function run(): Task<int32> { return await bad(); }",
+    ]) {
+        const body = selectedRun(api, 'function bad(): never { throw new Error("bad"); } export ' + code);
+        const first = ref => api.textStatement(body, api.textStatement(body, ref).kind.value.children[0]);
+        let row = first(body.root);
+        if (api.variantStatement(row.kind) === "Protected") {
+            assert.equal(row.kind.value.offers.body, false);
+            row = first(row.kind.value.body);
+        }
+        assert.equal(api.variantStatement(row.kind), "Evaluate", code);
+        const operand = api.textExpression(body, row.kind.value.value.expression);
+        assert.equal(api.variantExpression(operand.kind), "Call", code);
+        // A generator can suspend on its initial request, independently of this statement.
+        const phases = row.events.map(event => api.phaseName(event.phase));
+        assert.ok(phases.includes("Complete"), code);
+        assert.deepEqual(
+            phases.filter(phase => ["Leave", "Suspend", "Resume", "Close"].includes(phase)),
+            [],
+            code,
+        );
+    }
+    const ordinary = selectedRun(api, "function end(): void {} export function run(): void { return end(); }");
+    const root = api.textStatement(ordinary, ordinary.root).kind.value;
+    assert.equal(api.variantStatement(api.textStatement(ordinary, root.children[0]).kind), "ReturnValue");
+}
