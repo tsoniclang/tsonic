@@ -229,13 +229,13 @@ export class Producer implements ImplicitlyCopyable {}
 
 export type Protocol<U> = Elements | Scalars | Cursor<U> | Producer;
 
-export class Traversal<U, W> {
+export class Traversal<U, W, D> {
     readonly source: origins<U, source>;
     readonly protocol: origins<Protocol<U>, protocol>;
     readonly request: Point;
     readonly waiting: origins<W | null, waiting>;
     readonly item: BindingRef;
-    readonly deliver: Point;
+    readonly deliver: origins<D, deliver>;
     readonly body: StatementRef;
     readonly onContinue: Point;
     readonly onBreak: Point;
@@ -248,7 +248,7 @@ export class Traversal<U, W> {
         request: Point,
         waiting: owned<W | null>,
         item: BindingRef,
-        deliver: Point,
+        deliver: owned<D>,
         body: StatementRef,
         onContinue: Point,
         onBreak: Point,
@@ -260,7 +260,7 @@ export class Traversal<U, W> {
         this.request = request;
         this.waiting = move(waiting);
         this.item = item;
-        this.deliver = deliver;
+        this.deliver = move(deliver);
         this.body = body;
         this.onContinue = onContinue;
         this.onBreak = onBreak;
@@ -341,7 +341,7 @@ export class Offer<U, W> {
     }
 }
 
-export type StatementKind<U, W> =
+export type StatementKind<U, W, D> =
     | Sequence
     | Evaluate<U>
     | Declare<U>
@@ -352,7 +352,7 @@ export type StatementKind<U, W> =
     | Branch<U>
     | Choose<U>
     | Loop<U>
-    | Traversal<U, W>
+    | Traversal<U, W, D>
     | Protected
     | ReturnValue<U>
     | ThrowValue<U>

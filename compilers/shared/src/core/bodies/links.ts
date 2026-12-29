@@ -50,9 +50,9 @@ export class Pause implements ImplicitlyCopyable {
 
 export class StatementRow {
     readonly site: Site;
-    readonly kind: StatementKind<Child, Pause>;
+    readonly kind: StatementKind<Child, Pause, Point>;
 
-    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause>>) {
+    constructor(site: owned<Site>, kind: owned<StatementKind<Child, Pause, Point>>) {
         this.site = move(site);
         this.kind = move(kind);
     }

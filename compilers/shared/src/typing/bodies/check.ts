@@ -76,6 +76,7 @@ import {
     assigned,
     type Combine,
     Branch,
+    type SwitchChoice,
     Evaluation,
     Handler,
     Iteration,
@@ -160,7 +161,7 @@ class Checker {
         node: NodeId,
         data: Switch,
         reports: mut<Reports>,
-    ): Branch | Sequence | null {
+    ): SwitchChoice | Sequence | null {
         const opened = Cases.open(context, this.rows, node, data, reports);
         if (opened === null) {
             return null;
@@ -173,13 +174,13 @@ class Checker {
             if (!is<Clause>(form)) {
                 throw new Error("Expected the cases of a body");
             }
-            const test = cases.enter(context, this.rows, clause, form, reports);
+            const keys = cases.enter(context, this.rows, clause, form, reports);
             this.inCase = true;
             const body = this.statement(context, form.body.of(clause), reports);
             this.inCase = outer;
-            cases.leave(context, clause, test, body, reports);
+            cases.leave(context, clause, move(keys), body, reports);
         }
-        return cases.close(context, this.rows, reports);
+        return move(cases).close(context, this.rows, reports);
     }
 
     private loop(
