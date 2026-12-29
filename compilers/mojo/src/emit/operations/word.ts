@@ -5,7 +5,6 @@ import { type Atomic, CompareExchange, Exchange, Init, Load, Store, successOrder
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { MemoryOrder } from "@types/builtins/orders";
 import { kindBoolean } from "@types/domains/domains";
-import type { Carrier } from "@types/rows/carrier";
 import {
     type RuntimeName,
     runtimeAtomicAdd,
@@ -70,14 +69,11 @@ function ordered(link: mut<Link>, op: Atomic): ExpressionId {
     return link.tree.expressions.add(new Specialize(binding, types));
 }
 
-export function wordCall(
-    frame: mut<Frame>,
-    source: Source,
-    call: Call,
-    op: Atomic,
-    carrier: Carrier,
-    owner: TypeId,
-): ExpressionId {
+export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atomic, owner: TypeId): ExpressionId {
+    const carrier = source.program.types.carrier(owner);
+    if (carrier === null) {
+        throw new Error("Missing closed atomic carrier");
+    }
     const kind = source.program.types.kind(carrier.element);
     const init = is<Init>(op.action);
     const byte = kind.same(kindBoolean);

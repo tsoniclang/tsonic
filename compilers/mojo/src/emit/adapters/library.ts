@@ -51,10 +51,10 @@ export function libraryCall(
     frame: mut<Frame>,
     source: Source,
     variables: Variables,
-    id: OperationId,
     operation: Call,
     target: ExternalId,
 ): void {
+    const id = frame.current;
     const translates = frame.link.names.functions.translates(target);
     if (translates) {
         frame.beginHandler();

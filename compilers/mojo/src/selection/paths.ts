@@ -221,8 +221,8 @@ export class Returns {
     paths(body: uint32): Paths {
         return rowAt(this.sets, this.seen.at(body) - 2);
     }
-    route(paths: Paths, tag: uint32): Route {
-        return rowAt(this.routes, paths.first + tag);
+    route(paths: Paths, offset: uint32): Route {
+        return rowAt(this.routes, paths.first + offset);
     }
     tag(body: uint32, exit: OperationId, alternative: uint32): uint32 {
         const tag = this.tags.lookup(body, exit.position);
@@ -233,14 +233,14 @@ export class Returns {
     }
 
     private include(this: mut<Returns>, program: Program, routes: mut<List<Route>>, route: Route): void {
-        let tag: uint32 = 0;
-        while (tag < rowCount(routes) && !sameRoute(program, rowAt(routes, tag), route)) {
-            tag += 1;
+        let offset: uint32 = 0;
+        while (offset < rowCount(routes) && !sameRoute(program, rowAt(routes, offset), route)) {
+            offset += 1;
         }
-        if (tag === rowCount(routes)) {
+        if (offset === rowCount(routes)) {
             appendRow(routes, route);
         }
-        this.mapped.append(tag);
+        this.mapped.append(offset);
     }
 
     collect(this: mut<Returns>, program: Program, selection: Selection, target: InstanceId): Paths | null {
@@ -320,8 +320,8 @@ export class Returns {
                 depth = nested.depth;
             }
             this.tags.insert(target.position, id.position, this.mapped.count());
-            for (let tag: uint32 = 0; tag < nested.count; tag += 1) {
-                const route = forwarded(code, fillers, from, selected.rights, this.route(nested, tag));
+            for (let offset: uint32 = 0; offset < nested.count; offset += 1) {
+                const route = forwarded(code, fillers, from, selected.rights, this.route(nested, offset));
                 if (route === null) {
                     return null;
                 }

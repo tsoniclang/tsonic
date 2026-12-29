@@ -58,7 +58,7 @@ import { infallible } from "../releases/handler.js";
 import { movedOut } from "../slots/moved.js";
 import { give, resultValue, taken, whole } from "../slots/operand.js";
 import type { Variables } from "../slots/variable.js";
-import { contentType, loopParameter, storeType, typeOf1 } from "../types/typing.js";
+import { contentType, loopParameter, storeType } from "../types/typing.js";
 import { negated } from "./control.js";
 import { roundOf } from "./finalizer.js";
 import type { Jumps } from "./jump.js";
@@ -149,7 +149,7 @@ function local(frame: mut<Frame>, text: string, type: Id<Type>, value: Expressio
 
 function pending(frame: mut<Frame>, name: string): ExpressionId {
     const failure = frame.link.runtimeType(runtimeFailure);
-    const type = typeOf1(frame.link, intrinsicOptional, failure);
+    const type = frame.link.typeOf1(intrinsicOptional, failure);
     const none = frame.link.tree.expressions.add(absent);
     return local(frame, name, type, none);
 }

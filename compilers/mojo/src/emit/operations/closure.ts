@@ -3,9 +3,8 @@ import { IdList } from "@base/identity/list";
 import type { ClosureBuild } from "@core/operations/build";
 import { type Call, type ValueTarget } from "@core/operations/call";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
-import type { BodyId, ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
+import type { ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
-import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -17,7 +16,7 @@ import { operatorEqual, operatorSubtract } from "../../tree/operator.js";
 import { Assign, Evaluate, Inferred, Protect, type Statement, Variable } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
-import { plainFunction, valueOf } from "../types/dispatch.js";
+import { plainFunction, valueOf } from "../types/receiver.js";
 import { objectName, captureCount, nameOnly, captureName, captureSlot, environmentType } from "../types/environment.js";
 import {
     binary,
@@ -38,7 +37,7 @@ import {
 } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import { movedOut } from "../slots/moved.js";
-import { finish, give, passed, stored, taken } from "../slots/operand.js";
+import { Argument, finish, give, passed, stored, taken } from "../slots/operand.js";
 import { giveFrame } from "../frame/placement.js";
 import type { Source } from "../frame/source.js";
 import { fixedSlot } from "../types/fixed.js";
@@ -162,10 +161,13 @@ function knownFunction(
     frame: mut<Frame>,
     source: Source,
     variables: Variables,
-    body: BodyId,
     target: ValueTarget,
     inputs: mut<IdList<Expression>>,
-): ExpressionId {
+): ExpressionId | null {
+    const body = target.known;
+    if (!is<Id<InstanceKey>>(body) && !is<Id<ClosureKey>>(body)) {
+        return null;
+    }
     const callee = target.callee;
     const typed = is<Id<Slot>>(callee) && variables.directEnvironment(callee);
     const value = typed || nameOnly(source, target) ? null : prepared(frame, source, target);
@@ -191,14 +193,11 @@ function knownFunction(
 // Restore before the enclosing handler or any later operand can observe the list.
 function splitCall(
     frame: mut<Frame>,
-    source: Source,
-    variables: Variables,
-    id: OperationId,
-    operation: Call,
     method: ExpressionId,
     inputs: mut<IdList<Expression>>,
-    type: TypeId,
-): void {
+    element: TypeId,
+    result: TypeId | null,
+): ExpressionId | null {
     const front = inputs.count() - 2;
     const left = frame.link.tree.expressions.at(inputs.at(front));
     const right = frame.link.tree.expressions.at(inputs.at(front + 1));
@@ -226,18 +225,16 @@ function splitCall(
     inputs.replace(front + 1, saved);
     const call = invoke(frame.link.tree, method, inputs);
     let inside = new IdList<Statement>();
-    const result = operation.result;
     let answer: ExpressionId | null = null;
-    if (result === null || !source.completes(id)) {
+    if (result === null) {
         inside.append(frame.link.tree.addStatement(new Evaluate(call, true)));
     } else {
         const binding = frame.link.tree.bindings.add(new Binding(null));
-        const type = valueType(frame.link, source.slot(result).type);
+        const type = valueType(frame.link, result);
         frame.statement(new Variable(binding, type, null));
         answer = reference(frame.link.tree, binding);
         inside.append(frame.link.tree.addStatement(new Assign(answer, call)));
     }
-    const element = source.program.types.parameterType(type, 1);
     const restore = movedOut(frame.link, element, saved);
     const append = method1(frame.link.tree, list, "append", restore);
     let cleanup = new IdList<Statement>();
@@ -246,9 +243,7 @@ function splitCall(
     const action = frame.link.tree.block(inside);
     const after = frame.link.tree.block(cleanup);
     frame.statement(new Protect(action, null, after));
-    if (answer !== null) {
-        finish(frame, source, variables, id, answer);
-    }
+    return answer;
 }
 
 // f.call(loop, a, b), or a direct call if it is known which function the value is
@@ -256,18 +251,17 @@ export function valueCall(
     frame: mut<Frame>,
     source: Source,
     variables: Variables,
-    id: OperationId,
     operation: Call,
     target: ValueTarget,
 ): void {
+    const id = frame.current;
     const callee = target.callee;
     const type = is<Id<Constant>>(callee) ? callableType(source.program, callee) : source.slot(callee).type;
     let inputs = new IdList<Expression>();
     const split = frame.link.names.elements.split(source.body, id);
-    const known = target.known;
-    const body = is<Id<InstanceKey>>(known) || is<Id<ClosureKey>>(known) ? known : null;
+    const known = knownFunction(frame, source, variables, target, inputs);
     let method: ExpressionId;
-    if (body === null) {
+    if (known === null) {
         let value = prepared(frame, source, target);
         if (split && !is<Reference>(frame.link.tree.expressions.at(value))) {
             const binding = frame.link.tree.bindings.add(new Binding(null));
@@ -278,19 +272,26 @@ export function valueCall(
         giveLoop(frame, inputs, source.layout.valueLooped(type));
         method = member(frame.link.tree, value, "call");
     } else {
-        method = knownFunction(frame, source, variables, body, target, inputs);
+        method = known;
     }
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const input = source.program.types.parameterType(type, position);
         const access = source.program.types.parameterAccess(type, position);
         const confined = source.program.types.resultBinding(type).count() === 0;
-        inputs.append(passed(frame, source, given, input, access, confined));
+        inputs.append(passed(frame, source, new Argument(given, input, access), confined));
     }
     if (split) {
-        return splitCall(frame, source, variables, id, operation, method, inputs, type);
+        const slot = operation.result;
+        const resultType = slot === null || !source.completes(id) ? null : source.slot(slot).type;
+        const element = source.program.types.parameterType(type, 1);
+        const answer = splitCall(frame, method, inputs, element, resultType);
+        if (answer !== null) {
+            finish(frame, source, variables, id, answer);
+        }
+        return;
     }
-    if (body !== null) {
+    if (known !== null) {
         giveFrame(frame, source, operation, inputs);
     }
     const result = invoke(frame.link.tree, method, inputs);

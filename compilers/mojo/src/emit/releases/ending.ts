@@ -42,7 +42,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { changesLoans, readsLoans, typeOf1, valueType } from "../types/typing.js";
+import { changesLoans, readsLoans, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
 export function stepRelease(number: uint32): string {
@@ -208,7 +208,7 @@ export class Endings {
         }
         const pending = link.tree.bindings.add(new Binding("pending"));
         const error = link.runtimeType(runtimeFailure);
-        const type = incoming === null ? typeOf1(link, intrinsicOptional, error) : error;
+        const type = incoming === null ? link.typeOf1(intrinsicOptional, error) : error;
         const initial = incoming ?? link.tree.expressions.add(absent);
         result.append(link.tree.addStatement(new Variable(pending, type, initial)));
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {

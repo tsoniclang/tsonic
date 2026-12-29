@@ -1,3 +1,4 @@
+import type { OperationId } from "@core/operations/operation";
 import { Id } from "@base/identity/id";
 import { Borrow } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
@@ -82,9 +83,9 @@ export class Spot implements ImplicitlyCopyable {
 
 // §§33.4 and 36. Use only the producer's path shape. Its operands
 // are callee slots, so take the actual owner and index from the frame.
-function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uint32, saved: ExpressionId): Spot {
-    const owner = frame.link.names.elements.positions.owner(landing, tag);
-    const route = frame.link.names.elements.positions.returns.route(landing.paths, tag);
+function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, offset: uint32, saved: ExpressionId): Spot {
+    const owner = frame.link.names.elements.positions.owner(landing, offset);
+    const route = frame.link.names.elements.positions.returns.route(landing.paths, offset);
     const producer: borrow<Verified> = source.program.instance(route.producer).code;
     const steps = producer.body.place(route.place).steps;
     let component: uint32 = 0;
@@ -109,20 +110,32 @@ function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uin
             throw new Error("Unknown step in a saved position");
         }
     }
+    const body = frame.link.layout.bodies.instance(route.producer);
+    return checkedAddress(frame.link, spot, body, null, route.place);
+}
+
+// A saved route already identifies its producer place. A local borrow must
+// also match the operation that requested the address.
+function checkedAddress(
+    link: mut<Link>,
+    spot: Spot,
+    body: uint32,
+    operation: OperationId | null,
+    place: PlaceId,
+): Spot {
     const path = spot.packed;
     if (path === null) {
         return spot;
     }
-    const body = frame.link.layout.bodies.instance(route.producer);
-    for (let i: uint32 = 0; i < source.program.addressCount(body); i += 1) {
-        const proof = source.program.address(body, i);
-        if (!proof.place.same(route.place)) {
+    for (let i: uint32 = 0; i < link.program.addressCount(body); i += 1) {
+        const proof = link.program.address(body, i);
+        if (!proof.place.same(place) || (operation !== null && !proof.operation.same(operation))) {
             continue;
         }
-        const value = packedLoan(frame.link, path, spot.type, body, proof.operation, proof.place);
+        const value = packedLoan(link, path, spot.type);
         return new Spot(value, spot.type, spot.content);
     }
-    throw new Error("No producer proof for a returned packed address");
+    throw new Error("A packed loan needs a checked address demand");
 }
 
 function projected(frame: mut<Frame>, source: Source, slot: SlotId, landing: Landing): Spot {
@@ -186,12 +199,10 @@ export function slotValue(frame: mut<Frame>, source: Source, slot: SlotId): Expr
 
 export function placeSpot(frame: mut<Frame>, source: Source, id: PlaceId): Spot {
     const spot = placeUntil(frame, source, id, source.place(id).steps.count);
-    const path = spot.packed;
-    if (path === null || !is<Borrow>(source.code.body.row(frame.current).operation)) {
+    if (!is<Borrow>(source.code.body.row(frame.current).operation)) {
         return spot;
     }
-    const value = packedLoan(frame.link, path, spot.type, source.body, frame.current, id);
-    return new Spot(value, spot.type, spot.content);
+    return checkedAddress(frame.link, spot, source.body, frame.current, id);
 }
 
 // The place after this many of its steps.

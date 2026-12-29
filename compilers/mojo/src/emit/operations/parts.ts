@@ -57,10 +57,8 @@ function transfer(
     source: Source,
     variables: Variables,
     operation: Unpack,
-    object: ExpressionId,
-    name: string,
+    call: ExpressionId,
 ): void {
-    const call = method0(frame.link.tree, object, name);
     let outputs = new IdList<Binding>();
     for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
         outputs.append(frame.link.tree.bindings.add(new Binding(null)));
@@ -87,7 +85,8 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const value = taken(frame, source, operation.value);
     const name = frame.link.gpu.device === null ? frame.link.names.methods.transfer(type) : null;
     if (name !== null) {
-        return transfer(frame, source, variables, operation, value, name);
+        const call = method0(frame.link.tree, value, name);
+        return transfer(frame, source, variables, operation, call);
     }
     const object = frame.keep(value, form);
     // A register-passable callable is read by value. Its enclosing planned

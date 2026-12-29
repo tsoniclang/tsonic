@@ -34,7 +34,7 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { inputForm, typeOf1, valueType } from "../types/typing.js";
+import { inputForm, valueType } from "../types/typing.js";
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
     let types = new IdList<Type>();
@@ -85,7 +85,7 @@ function detail(link: mut<Link>, code: Spot, kind: Kind): ExpressionId {
         const payload = arm(link, code, type).value;
         const owned = kind.same(kindString) ? method0(link.tree, payload, "copy") : payload;
         const value = valueType(link, type);
-        const optional = typeOf1(link, intrinsicOptional, value);
+        const optional = link.typeOf1(intrinsicOptional, value);
         const make = typeValue(link.tree, optional);
         const some = invoke1(link.tree, make, owned);
         const none = link.tree.expressions.add(absent);

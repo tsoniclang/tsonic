@@ -16,7 +16,7 @@ import { applied, applied2 } from "../adapters/apply.js";
 import { type ExpressionId, integer, invoke, load, member, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { intrinsicNoneType } from "../../tree/intrinsic.js";
-import { origin, pointerTo, typeOf1, valueType } from "./typing.js";
+import { origin, pointerTo, valueType } from "./typing.js";
 
 // Local alternatives are numbered from zero by the selected rows. The last UInt32 is never a row.
 export const nativeCode: uint32 = 0xffff_ffff;
@@ -55,7 +55,7 @@ export function nativeReceiver(
 ): ExpressionId {
     const name = link.nativeRecord(type);
     const from = origin(link, false);
-    const form = typeOf1(link, name, from);
+    const form = link.typeOf1(name, from);
     if (!consume) {
         const pointer = applied(link, runtimeKnown, form, object);
         return load(link.tree, pointer, false);

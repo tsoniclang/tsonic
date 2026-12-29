@@ -13,7 +13,6 @@ import type { Scopes } from "../control/scope.js";
 import { binary, type ExpressionId, integer, method0, reference, take } from "../frame/expression.js";
 import type { Guard } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
-import { typeOf1 } from "../types/typing.js";
 
 // A variable of a finalizer before the `try`, or the field of the frame that stands for it.
 function begin(frame: mut<Frame>, place: ExpressionId, type: Id<Type>, value: ExpressionId): void {
@@ -39,7 +38,7 @@ export function waiting(frame: mut<Frame>, guard: Guard, numbered: boolean): voi
         return;
     }
     const failed = frame.link.runtimeType(runtimeFailure);
-    const type = typeOf1(frame.link, intrinsicOptional, failed);
+    const type = frame.link.typeOf1(intrinsicOptional, failed);
     const nothing = frame.link.tree.expressions.add(absent);
     begin(frame, error, type, nothing);
 }

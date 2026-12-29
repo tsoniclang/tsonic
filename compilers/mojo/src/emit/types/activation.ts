@@ -78,7 +78,6 @@ import {
     loopParameter,
     readsLoans,
     storeType,
-    typeOf1,
     usesOrigin,
     valueType,
 } from "./typing.js";
@@ -184,7 +183,7 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
         const landing = frame.link.names.elements.positions.landing(source.body, slot);
         if (landing !== null) {
             const width = positionType(frame.link, landing.paths);
-            const optional = typeOf1(frame.link, intrinsicOptional, width);
+            const optional = frame.link.typeOf1(intrinsicOptional, width);
             const none = frame.link.tree.expressions.add(absent);
             const saved = frame.field(inputName(source.wanted(slot)) ?? "position", optional, none);
             if (saved === null) {
@@ -289,7 +288,7 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     const value = valueType(link, inner);
     link.inside = false;
     const base = link.runtime(runtimeBase);
-    const first = typeOf1(link, base, value);
+    const first = link.typeOf1(base, value);
     rows.append(link.tree.fields.add(new StructField("base", first)));
     for (let position: uint32 = 0; position < fields.count(); position += 1) {
         const field = fields.row(position);
@@ -326,7 +325,7 @@ function emptyFrame(
 ): ExpressionId {
     const value = valueType(link, inner);
     const binding = link.runtime(runtimeBase);
-    const type = typeOf1(link, binding, value);
+    const type = link.typeOf1(binding, value);
     const base = typeValue(link.tree, type);
     let inputs = new IdList<Expression>();
     const empty = invoke0(link.tree, base);
@@ -354,7 +353,7 @@ function argument(link: mut<Link>, source: Source, incoming: Incoming, position:
 }
 
 function optionalCell(link: mut<Link>, incoming: mut<Incoming>, name: string, type: Id<Type>): ExpressionId {
-    const optional = typeOf1(link, intrinsicOptional, type);
+    const optional = link.typeOf1(intrinsicOptional, type);
     const home = link.tree.bindings.add(new Binding(name));
     let parameter = new Parameter(conventionRead, home, optional);
     parameter.defaultNone = true;
@@ -402,7 +401,7 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     const head = typeValue(link.tree, header);
     args.append(invoke0(link.tree, head));
     const address = link.runtimeType(runtimeAddress);
-    const home = typeOf1(link, intrinsicOptional, address);
+    const home = link.typeOf1(intrinsicOptional, address);
     rows.append(link.tree.fields.add(new StructField("home", home)));
     args.append(optionalCell(link, incoming, "home", address));
     if (captured(link, source)) {

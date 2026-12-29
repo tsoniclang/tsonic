@@ -29,7 +29,7 @@ import {
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
-import { changesLoans, readsLoans, typeOf1, valueType, workerResult } from "../types/typing.js";
+import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 
 function field(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.expressions.add(receiver);
@@ -141,7 +141,7 @@ function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Ext
         throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
-    const report = typeOf1(link, name, result);
+    const report = link.typeOf1(name, result);
     const invoke = perform(link, operation, null, report, id);
     add(link, body, invoke);
     const empty = link.tree.parameters.run(new IdList<Parameter>());

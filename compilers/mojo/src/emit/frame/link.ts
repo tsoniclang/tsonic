@@ -434,6 +434,21 @@ export class Link {
         return this.shared ? this.tree.bindings.add(new Binding(name)) : this.use(typesModule, name, name);
     }
 
+    typeOf1(this: mut<Link>, name: TypeName, first: Id<Type>): Id<Type> {
+        let inputs = new IdList<Type>();
+        inputs.append(first);
+        const run = this.tree.types.run(inputs);
+        return this.tree.types.add(new Type(name, run));
+    }
+
+    typeOf2(this: mut<Link>, name: TypeName, first: Id<Type>, second: Id<Type>): Id<Type> {
+        let inputs = new IdList<Type>();
+        inputs.append(first);
+        inputs.append(second);
+        const run = this.tree.types.run(inputs);
+        return this.tree.types.add(new Type(name, run));
+    }
+
     // A type without parts.
     plain(this: mut<Link>, name: TypeName): Id<Type> {
         return this.tree.types.add(new Type(name, this.nothing));

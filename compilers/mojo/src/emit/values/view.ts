@@ -23,12 +23,12 @@ import { intrinsicNever, intrinsicNoneType } from "../../tree/intrinsic.js";
 import { Evaluate } from "../../tree/statement.js";
 import { applied, appliedTo, runtimeCall } from "../adapters/apply.js";
 import { giveLoop } from "../operations/closure.js";
-import { readView } from "../types/receiver.js";
-import { requirement, valueOf } from "../types/dispatch.js";
+import { readView, valueOf } from "../types/receiver.js";
+import { requirement } from "../types/dispatch.js";
 import { type ExpressionId, invoke, member } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import { counted } from "../adapters/view.js";
-import { finish, give, input, inputType, passed, taken } from "../slots/operand.js";
+import { Argument, finish, give, input, inputType, passed, taken } from "../slots/operand.js";
 import { slotValue } from "./place.js";
 import type { Source } from "../frame/source.js";
 import { contentType, inputForm } from "../types/typing.js";
@@ -94,7 +94,7 @@ function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: C
             continue;
         }
         const row = source.slot(given);
-        const value = passed(frame, source, given, row.type, row.content, true);
+        const value = passed(frame, source, new Argument(given, row.type, row.content), true);
         const gone = row.content.owned() && !plainType(source.program, row.type);
         const form = inputForm(frame.link, row.type, row.content).type;
         const call = applied(frame.link, gone ? runtimeForget : runtimeHanded, form, value);
@@ -112,10 +112,10 @@ export function viewCall(
     frame: mut<Frame>,
     source: Source,
     variables: Variables,
-    id: OperationId,
     operation: Call,
     target: SlotTarget,
 ): void {
+    const id = frame.current;
     const type = inputType(source, operation, 0);
     if (!frame.link.layout.outside.gives(type) && rowCount(frame.link.names.callables.of(type)) === 0) {
         const never = nobody(frame, source, id, operation);
@@ -129,7 +129,7 @@ export function viewCall(
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const row = source.program.input(source.program.at(signature.inputs, position));
         const confined = source.program.types.binding(signature.origins).count() === 0;
-        inputs.append(passed(frame, source, given, row.type, row.content, confined));
+        inputs.append(passed(frame, source, new Argument(given, row.type, row.content), confined));
     }
     const method = member(frame.link.tree, value, memberName(target.position));
     const result = invoke(frame.link.tree, method, inputs);

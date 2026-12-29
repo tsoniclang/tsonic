@@ -20,7 +20,7 @@ import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
-import { finish, passed, variableOf } from "../slots/operand.js";
+import { Argument, finish, passed, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import { valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -99,7 +99,7 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const row = source.program.input(source.program.at(rows, position));
-        const given = passed(frame, source, value, row.type, row.content, confined);
+        const given = passed(frame, source, new Argument(value, row.type, row.content), confined);
         if (form !== null && form.projects(position)) {
             const part = frame.link.tree.expressions.at(given);
             if (!is<Subscript>(part)) {
@@ -145,13 +145,13 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         return finish(frame, source, variables, id, value);
     }
     if (frame.link.gpu.device !== null) {
-        return deviceCall(frame, source, variables, id, operation, target);
+        return deviceCall(frame, source, variables, operation, target);
     }
     if (is<SlotTarget>(target)) {
-        return viewCall(frame, source, variables, id, operation, target);
+        return viewCall(frame, source, variables, operation, target);
     }
     if (is<ValueTarget>(target)) {
-        return valueCall(frame, source, variables, id, operation, target);
+        return valueCall(frame, source, variables, operation, target);
     }
     if (is<Id<InstanceKey>>(target)) {
         const value = direct(frame, source, operation, target);
@@ -177,5 +177,5 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
     if (!is<Id<ExternalKey>>(target)) {
         throw new Error("Expected a closed call target");
     }
-    libraryCall(frame, source, variables, id, operation, target);
+    libraryCall(frame, source, variables, operation, target);
 }

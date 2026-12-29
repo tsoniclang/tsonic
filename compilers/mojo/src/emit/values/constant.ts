@@ -52,7 +52,7 @@ import { Return, type Statement } from "../../tree/statement.js";
 import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
 import { newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
-import { plainFunction } from "../types/dispatch.js";
+import { plainFunction } from "../types/receiver.js";
 import {
     binary,
     type ExpressionId,

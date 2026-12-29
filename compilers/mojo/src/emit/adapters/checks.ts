@@ -31,7 +31,7 @@ import {
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { storeType, typeOf1, valueType } from "../types/typing.js";
+import { storeType, valueType } from "../types/typing.js";
 import { arithmetic } from "../values/number.js";
 
 // A source node has one number throughout the program, including across modules and queue submissions.
@@ -90,7 +90,7 @@ export function deviceBound(
 function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): ExpressionId {
     const form = valueType(frame.link, type);
     const binding = frame.link.library("std.memory", "MaybeUninit");
-    const box = typeOf1(frame.link, binding, form);
+    const box = frame.link.typeOf1(binding, form);
     const constructor = typeValue(frame.link.tree, box);
     const space = storeType(frame.link, form, false);
     const home = typeValue(frame.link.tree, space);

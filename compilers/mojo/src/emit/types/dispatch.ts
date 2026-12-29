@@ -25,7 +25,6 @@ import {
     runtimeFailure,
     runtimeKnown,
     runtimeKnownview,
-    runtimeNoobject,
     runtimeTakeobject,
     runtimeUnreached,
 } from "../../runtime/catalog.js";
@@ -65,15 +64,11 @@ import {
     integer,
     invoke,
     invoke0,
-    invoke1,
-    invoke2,
-    invoke3,
     load,
     member,
     reference,
     take,
     text,
-    typeValue,
 } from "../frame/expression.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
@@ -600,36 +595,4 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
         }
         writeEdge(link, type, edge, action, release);
     }
-}
-
-// Function_a1b2c3d4(1, object): the value of a function type or of an interface. If a slice can be behind it, a count follows.
-export function valueOf(
-    link: mut<Link>,
-    type: TypeId,
-    number: uint32,
-    object: ExpressionId,
-    count: ExpressionId | null,
-): ExpressionId {
-    const form = valueType(link, type);
-    const callee = typeValue(link.tree, form);
-    const code = integer(link.tree, number);
-    if (!link.layout.views.counts(type)) {
-        return invoke2(link.tree, callee, code, object);
-    }
-    const zero = integer(link.tree, 0);
-    return invoke3(link.tree, callee, code, object, count ?? zero);
-}
-
-// A function that has captured nothing.
-export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): ExpressionId {
-    if (!link.layout.functionObject(type)) {
-        const form = valueType(link, type);
-        const callee = typeValue(link.tree, form);
-        const code = integer(link.tree, number);
-        return invoke1(link.tree, callee, code);
-    }
-    const binding = link.runtime(runtimeNoobject);
-    const callee = reference(link.tree, binding);
-    const nothing = invoke0(link.tree, callee);
-    return valueOf(link, type, number, nothing, null);
 }

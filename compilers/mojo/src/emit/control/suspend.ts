@@ -55,7 +55,7 @@ import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import { infallible } from "../releases/handler.js";
 import type { Source } from "../frame/source.js";
-import { contentType, frameType, typeOf1, valueType } from "../types/typing.js";
+import { contentType, frameType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
 // The type of the result of a task, or of the items of a sequence.
@@ -402,7 +402,7 @@ function produced(frame: mut<Frame>, source: Source, operation: Advance): Expres
 // Only the latter lacks a checked failure edge for the other live owners.
 function keepAnswer(frame: mut<Frame>, source: Source, found: ExpressionId): ExpressionId {
     const address = frame.link.runtimeType(runtimeAddress);
-    const type = typeOf1(frame.link, intrinsicOptional, address);
+    const type = frame.link.typeOf1(intrinsicOptional, address);
     if (source.fails(frame.current)) {
         return frame.keep(found, type);
     }

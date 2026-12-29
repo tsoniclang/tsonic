@@ -93,7 +93,7 @@ export class OutputNames {
             appendRow(this.hosts, names.free(homeOf(program, body).position, "launch"));
         }
         this.elements = new ElementCalls(program, order, names, this.variants);
-        this.methods = new Methods(program, order, layout, this.structs, this.variants, this.elements);
+        this.methods = new Methods(program, layout, this.structs, this.variants, this.elements);
         this.constructors = move(constructors);
     }
 

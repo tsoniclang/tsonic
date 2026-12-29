@@ -105,8 +105,8 @@ export class Positions {
                     continue;
                 }
                 const base = this.owners.count();
-                for (let tag: uint32 = 0; tag < paths.count; tag += 1) {
-                    const route = this.returns.route(paths, tag);
+                for (let offset: uint32 = 0; offset < paths.count; offset += 1) {
+                    const route = this.returns.route(paths, offset);
                     const owner = backing(code, fillers, call, route.input, rights);
                     if (owner === null) {
                         break;
@@ -134,8 +134,8 @@ export class Positions {
         return at === null ? null : rowAt(this.landings, at);
     }
 
-    owner(landing: Landing, tag: uint32): SlotId {
-        return new Id<Slot>(this.owners.at(landing.base + tag));
+    owner(landing: Landing, offset: uint32): SlotId {
+        return new Id<Slot>(this.owners.at(landing.base + offset));
     }
 }
 

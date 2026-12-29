@@ -8,7 +8,6 @@ import { rowAt, rowCount } from "@platform/list";
 import type { KernelLaunch } from "@program/rows/kernels";
 import type { Program } from "@program/rows/program";
 import { Spot } from "../values/place.js";
-import { typeOf1 } from "../types/typing.js";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeKnown, runtimePlaceas } from "../../runtime/catalog.js";
@@ -222,7 +221,7 @@ class Submission {
             if (link.gpu.needsPacking(type.position)) {
                 const module = link.gpu.provider;
                 const wrapper = link.library(module, "DeviceCapture");
-                const carrier = typeOf1(link, wrapper, type);
+                const carrier = link.typeOf1(wrapper, type);
                 const make = typeValue(link.tree, carrier);
                 const packed = invoke1(link.tree, make, value);
                 this.body.append(link.tree.addStatement(new Variable(binding, carrier, packed)));

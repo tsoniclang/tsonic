@@ -195,9 +195,12 @@ export function machineCall(
     call: Call,
     target: MachineTarget,
 ): ExpressionId {
-    const carrier = source.program.types.carrier(target.type);
     const row = target.operation;
-    if (is<Storage>(row) || is<Interior>(row) || is<Atomic>(row)) {
+    if (is<Atomic>(row)) {
+        return wordCall(frame, source, call, row, target.type);
+    }
+    if (is<Storage>(row) || is<Interior>(row)) {
+        const carrier = source.program.types.carrier(target.type);
         if (carrier === null) {
             throw new Error("Missing closed carrier");
         }
@@ -206,9 +209,6 @@ export function machineCall(
         }
         if (is<Storage>(row)) {
             return storage(frame, source, call, row, carrier);
-        }
-        if (is<Atomic>(row)) {
-            return wordCall(frame, source, call, row, carrier, target.type);
         }
         if (row.action.same(interiorEnclose)) {
             return construct(frame, source, call, target);
