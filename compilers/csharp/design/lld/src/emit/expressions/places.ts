@@ -8,7 +8,7 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location, 
     design();
 }
 
-/** [lld] Apply the selected copy, move or loan exactly at observe, without substituting writeback for a reference. */
+/** [lld] Preserve the actual place for Lend and SelectOnly. A tag test uses the original union. Only a typed loan destination requires a descriptor. Apply CopyValue or MoveValue once. */
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

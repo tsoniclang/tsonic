@@ -57,7 +57,7 @@ export function writeDestructure(
     design();
 }
 
-/** [lld] Compare the supplied index with the one evaluated limit here, after all preceding defaults. */
+/** [lld] Evaluate the limit once after preceding defaults and check the index. Only on success transfer delivery.staged into delivery.binding and apply delivery.acquire. */
 export function writePatternCheck(
     frame: mut<Frame>,
     source: Source,

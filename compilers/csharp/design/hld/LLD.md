@@ -236,8 +236,9 @@ otherwise evaluate a call or another observable operation more than once.
 
 ## Acquisitions, transfers and native prefixes
 
-For one unconditional ordered end whose root has a local declaration in
-this sequence, enter CLR protection just after the declaration completes.
+For one unconditional ordered end enter CLR protection after the
+statement named by `OrderedEnd.activeFrom` in this scope. This point is
+the completion of the acquisition. No site or name identifies it.
 A failing initializer has acquired nothing. For guarded or multiple
 bindings reserve storage for the actual roots outside the protected
 block. Assign inside it and keep the supplied guard changes in place.
@@ -325,3 +326,24 @@ list into the module once. Adapter registration also records the element
 types needed for raw layout and the exact load and store directions.
 The plain layout builder consumes these requirements even if a type
 is needed only by a provider.
+
+### Entry values, patterns and observations
+
+`Signature.homes` supplies the copies made before the first statement.
+Read each input once in list order into its distinct owned home. Apply
+the native copy operation for managed owners. Resume with the home.
+Only a shared mutable cell or an actual suspended address requiring
+backing contributes a field to the execution object. An implicit
+executor travels with the invocation and can be captured by the local
+async function.
+
+For each pattern part initialize `Part.binding` at `Part.acquire`.
+On a successful `PatternCheck` with a delivery, transfer the selected
+staged value to the authored binding and apply `delivery.acquire` once.
+An omitted delivery binds nothing. A failed bound leaves the staged
+owner under its current cleanup.
+
+A read of a tag uses the union expression directly, including when its
+place has been lent for this observation. Construct a union view only
+at a destination requiring the descriptor from part 3. A tag read never
+creates a cell, copies a payload or takes a snapshot.

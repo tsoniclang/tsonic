@@ -1,3 +1,5 @@
+import type { Frame } from "./frame/frame.js";
+import type { Signature } from "@program/targets/control/bodies";
 import { design } from "../../design.js";
 import type { Program } from "@program/rows/program";
 import type { CSharpOptions } from "../selection/options.js";
@@ -14,5 +16,10 @@ export function writeBody(
     number: uint32,
     options: CSharpOptions,
 ): Routine | Refusal {
+    design();
+}
+
+/** [lld] At body entry initialize each Signature.homes destination from its incoming parameter or receiver. Copy the value once. A resume never executes this prefix. */
+function initializeInputs(frame: mut<Frame>, signature: Signature): void {
     design();
 }

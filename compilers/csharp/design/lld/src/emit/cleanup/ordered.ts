@@ -19,7 +19,7 @@ function endRoot(work: End): BindingRef | null {
     design();
 }
 
-/** [lld] For one unconditional end of a local return its acquisition statement. Otherwise declare the required homes before protection. */
+/** [lld] Use the published activeFrom of an unconditional local end. All other storage visible to the finalizer belongs outside its protected block. Never infer acquisition from a declaration. */
 export function prepareScope(frame: mut<Frame>, source: Source, region: Ordered, scope: uint32): uint32 | null {
     design();
 }
