@@ -1,7 +1,7 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Location, Use, BoundCheck, MeasuredLength } from "@program/targets/control/events";
+import type { Location, Use, Event, MeasuredLength } from "@program/targets/control/events";
 
 /** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
@@ -19,7 +19,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
 }
 
 /** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. */
-export function checkBound(frame: mut<Frame>, source: Source, check: BoundCheck, index: uint32, length: uint32): void {
+export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
     design();
 }
 
@@ -30,5 +30,10 @@ export function location(frame: mut<Frame>, source: Source, place: Location): ui
 
 /** [lld] Save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
 export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
+    design();
+}
+
+/** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. */
+function addressable(source: Source, use: Use): boolean {
     design();
 }

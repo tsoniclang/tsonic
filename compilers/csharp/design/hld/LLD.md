@@ -236,9 +236,10 @@ otherwise evaluate a call or another observable operation more than once.
 
 ## Acquisitions, transfers and native prefixes
 
-For one unconditional ordered end enter CLR protection after the
-statement named by `OrderedEnd.activeFrom` in this scope. This point is
-the completion of the acquisition. No site or name identifies it.
+For one unconditional ordered end enter CLR protection at the beginning
+of the scope on `OrderedEnd.activeFrom = Enter`, or after the statement
+named by the supplied `Point` in this scope. The latter is the
+completion of the acquisition. No site or name identifies it.
 A failing initializer has acquired nothing. For any scope without
 this certified interval, including a conditional move before a jump,
 keep the declaration in place. Use each exit's `Entry.start` and
@@ -633,3 +634,52 @@ Verify pending delivery in the native asynchronous reader with a
 ready first item, a pending second item and a subsequent exhausted
 request. Check the value after resume, the cleared gate and exactly
 one source end. Keep the cancellation and failing-end cases.
+
+### Observations, failure and departure
+
+At `Sequence.fallthrough` use the outcome for the actual transfer.
+An explicit completion path takes `completed`. An implicit function
+exit takes `left`, including the end of a void body with owned
+parameters. Consume its cleanup entry before leaving. A plain CLR
+method can fall off the end. A ready or suspending task with no
+source result returns its unit after that work. A closing cursor
+uses `yield break`. `resumesWaiting` always preserves its pending
+transfer. An unreachable fallthrough does none of this.
+
+`Use.access` and `Use.mode` answer different questions. A read
+argument with `CopyValue` observes its independent value before
+passing it. If the C# formal takes `in` and the source names a
+place, save the value once so a second argument changing that
+place cannot change the first input. A later `Lend` observes the
+original place. For a saved read of an owned call result, the
+temporary is an independent value even where the body gives it
+an address for a subsequent borrow. A `Read` or a projection of
+a live place can bind by reference. The signature of a ref-returning
+call, rather than a syntactic invocation, supplies its mode.
+
+`Store.previous`, `Store.condition` and `Update` use one prepared
+destination. Stabilize an observable selection before reading its
+old value and before the right operand. An unchanged local or
+direct field chain needs no extra ref. The exact saved coordinate
+is also used by the install. A `Lend` capture in an environment
+holds the original location. Reuse a shared cell, or bind a typed
+getter to a CLR local or the sole supplied reborrow backing with
+its selected field and evaluated index. A captured ref local itself
+cannot be a lambda capture. Never replace a mutable capture with
+a copy. Capturing a moved value does not move it twice.
+
+For a checked bound use the original event's site, comparison and
+failure route. `BoundFailure` writes `Fault.At(site, Messages.Bounds)`.
+Save a failing check's error before a selected cleanup suffix and
+allow that suffix to replace it. Only a language failure is caught
+by the source handler. No failed index reaches the store or its right
+operand. Respect a proven bound and an isolated pattern test. For a
+conversion with the truncate-or-fault rule, translate overflow at the
+conversion itself. Evaluate the operand before entering conversion
+handling. Preserve any earlier language failure and the selected site.
+
+A sum cast delivers into the cast expression's own closed type first.
+The following consumer accepts that exact result. A checked narrowing
+selects its declared destination tags. A delivery widening that
+result selects the source tags. No intersection of arm sets proves
+an additional narrowing. Identity transports the same representation.

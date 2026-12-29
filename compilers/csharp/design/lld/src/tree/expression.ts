@@ -184,6 +184,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | BoundFailure
     | TaskStart
     | AsyncReader
     | MachineUnit
@@ -299,6 +300,8 @@ export class TextCall {
 }
 
 export class CaptureValue implements ImplicitlyCopyable {
+    /** [lld] Address expression for a typed getter on the supplied backing, when needed. */
+    place: uint32 | null;
     readonly source: uint32;
     readonly loan: boolean;
     readonly take: boolean;
@@ -338,3 +341,6 @@ export class TaskStart {
         design();
     }
 }
+
+/** [lld] A bounds failure at the supplied expression site, before the invalid access. */
+export class BoundFailure {}

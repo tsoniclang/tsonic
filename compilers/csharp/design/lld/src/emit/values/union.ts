@@ -29,3 +29,8 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
+
+/** [lld] Print the supplied source or narrowed set of tags directly for one transition between two tagged representations. */
+function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target: TypeId, value: uint32): uint32 {
+    design();
+}

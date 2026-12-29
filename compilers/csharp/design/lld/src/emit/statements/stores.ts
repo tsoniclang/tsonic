@@ -20,3 +20,8 @@ export function replace(
 export function install(frame: mut<Frame>, source: Source, at: Point, location: uint32, value: uint32): uint32 {
     design();
 }
+
+/** [lld] Bind one address before an old-value read and installation when the selected operand would be evaluated twice. */
+export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
+    design();
+}
