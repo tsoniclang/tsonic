@@ -66,7 +66,6 @@ export function directCalls(code: Verified, makers: Fillers): Uint32Vector {
     design();
 }
 
-
 /** [lld]
  * Index the place of a direct switch subject by its expression and the
  * key reads that use it. Zero means keep the acquisition, otherwise the

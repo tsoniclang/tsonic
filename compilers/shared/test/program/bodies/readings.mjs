@@ -52,6 +52,36 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export function switchSubjects(api) {
+    for (const [input, subject, direct] of [
+        ["n: int32", "n", true],
+        ["n: mut<int32>", "n", true],
+        ["p: Pair", "p.n", false],
+    ]) {
+        const source = `
+            class Pair { n: int32; constructor(value: int32) { this.n = value; } }
+            export function run(${input}): int32 {
+                switch (${subject}) { case 1: return 4; case 2: return 3; default: return 2; }
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const block = api.textStatement(body, body.root).kind.value;
+        const choice = api.textStatement(body, block.children[0]).kind.value;
+        assert.equal(choice.subject.save === null, direct, input);
+        const expected = direct ? choice.subject.place.root.value : choice.subject.save;
+        for (const arm of choice.arms.slice(0, 2)) {
+            const compare = api.textExpression(body, arm.keys[0].expression).kind.value;
+            const read = api.textExpression(body, compare.left.expression).kind.value;
+            assert.equal(read.root.value.position, expected.position, input);
+            assert.equal(compare.left.place.root.value.position, expected.position, input);
+            if (direct) {
+                assert.deepEqual(compare.left.place.path, choice.subject.place.path, input);
+            }
+        }
+    }
+}
+
 export function callablePairs(api) {
     const source = `
         function use(f: () => int32): int32 { return f(); }
