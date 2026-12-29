@@ -125,7 +125,8 @@ export class Link {
         design();
     }
 
-    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+    /** [lld] Reference the selected driver function for the task frame or subscription installer. */
+    driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
         design();
     }
 

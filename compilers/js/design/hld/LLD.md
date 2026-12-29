@@ -250,6 +250,12 @@ Check SelectedBody.taskLoss once, using its site, optional field and related sit
 
 The selected body of a source yield* contains an ordinary Traversal and one Offer in its body. The request and its possible failure belong to Traversal. Emit one yield of the delivered item for Offer and use the same close work as for every other paused offer. The producer is an owner in that work. Native iterator closing must not repeat an explicit end. Use explicit producer advancement when the selected protocol needs a separate request or close path.
 
+### Package subscriptions
+
+For each selected external with the task.suspend role, use one ordinary function in emit/adapters/library.writeLibrary for both calls and function values. The checked signature has two or three callback inputs followed in JavaScript by the caller executor. Pass register, detach, the question or null, the function selected by selection.facts.driver.install and that executor to runtime/async/suspension.suspend, in this order. Reference the installer through the same instance link used for the task frame. A missing installer or a different arity violates the selected contract.
+
+Return the promise directly. Registration runs during entry and can fail synchronously. Only the package owns the question, subscription and cancellation. Keep ordinary retention at the invocation. The runtime function takes two extra inputs on the short overload and one extra input on the long one, so it cannot be the external binding.
+
 ### Initial producer work and task ownership
 
 Return the native form and routine together from `writeBody`. For an ordinary generator with no eager work, keep the authored native generator. When the initial closed path has input work, use an ordinary outer function that creates the parameter homes once. Pass a lazy generator and the supplied close work to the guard. Both see the same homes. A method's opening generator keeps its receiver. A native generator cannot run this setup before its first request. Published task arguments require observation on entry even where the producer needs no close work. In that case the outer function returns the unopened native iterator directly.
