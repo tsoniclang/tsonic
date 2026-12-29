@@ -5,7 +5,7 @@ export const boundary = {
 export class Tx {
     id: int32;
     constructor(n: int32) { this.id = n; }
-    @drop end(this: mut<Tx>): void { reset(this); record(this.id); }
+    @finish end(this: owned<Tx>): void { reset(this); record(this.id); }
 }
 attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { tx: native({ escapes: "no", writes: ["contents", "none"] }) });
 export declare function reset(tx: mut<Tx>): void;
