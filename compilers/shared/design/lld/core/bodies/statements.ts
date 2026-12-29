@@ -150,8 +150,11 @@ export class Store<U> {
 
 /** [lld] Keep computation, replacement and installation distinct on a compound assignment. */
 export class UpdatePoints implements ImplicitlyCopyable {
+    /** [lld] Compute using the earlier observation and the evaluated right side. */
     readonly compute: Point;
+    /** [lld] Start displacement after successful computation. */
     readonly replace: Point;
+    /** [lld] Commit the new value to the prepared destination. */
     readonly install: Point;
 
     constructor(compute: Point, replace: Point, install: Point) {
@@ -165,6 +168,13 @@ export class Update<U> {
     readonly place: origins<U, place>;
     /** [lld] Observation of the old value. */
     readonly old: Point;
+    /** [lld]
+     * Binding for the value read at old, before right starts. Require a
+     * saved value whenever right can change the destination or suspend.
+     * Preserve it in every applicable live set. Null only if compute can
+     * consume the original observation directly without rereading the place.
+     */
+    readonly saved: BindingRef | null;
     /** [lld] Operand evaluated after the old read. */
     readonly right: origins<U, right>;
     /** [lld] Selected width, operation and arithmetic policy. */
@@ -176,7 +186,14 @@ export class Update<U> {
     /** [lld] Write of the computed value. */
     readonly install: Point;
 
-    constructor(place: owned<U>, old: Point, right: owned<U>, operation: NumericOperation, points: UpdatePoints) {
+    constructor(
+        place: owned<U>,
+        old: Point,
+        right: owned<U>,
+        operation: NumericOperation,
+        points: UpdatePoints,
+        saved: BindingRef | null,
+    ) {
         design();
     }
 }
