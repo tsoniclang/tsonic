@@ -739,3 +739,38 @@ export function jobs(program: Program, later: boolean): string {
     }
     return finishText(result);
 }
+
+export function suppliedActions(program: Program): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        throw new Error("Expected one valid entry");
+    }
+    const suppliers = new Suppliers(program, selected);
+    const body = selected.bodies.instance(program.entry(0).instance);
+    const code = selected.bodies.code(program, body);
+    let result = createText();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const call = code.body.row(id).operation;
+        if (!is<Call>(call) || !is<Id<ExternalKey>>(call.target) || call.inputs.count !== 2) {
+            continue;
+        }
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            const found = suppliers.input(program, selected, body, id, i);
+            if (found === null) {
+                appendText(result, "?");
+                continue;
+            }
+            for (let j: uint32 = 0; j < rowCount(found); j += 1) {
+                const item = rowAt(found, j);
+                if (!selected.index.body(item.invocation)) {
+                    throw new Error("Unselected supplier");
+                }
+                appendText(result, item.callExecutor ? "C" : "-");
+                appendText(result, item.endExecutor ? "E" : "-");
+            }
+        }
+    }
+    return finishText(result);
+}

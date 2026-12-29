@@ -51,6 +51,28 @@ export function freshJobTests(compile, client, whole) {
         }
     });
 
+    test("each retained input has its own invocation and capture-end proof across moves", () => {
+        const native = `export declare function submit(a: owned<once<() => void>>, b: owned<once<() => void>>): void;
+            export declare function wait(): void;`;
+        const action = { accepts: "native", calls: ["later"], keeps: true };
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: [action, action] } },
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+        ];
+        const source = `import { submit, wait } from "./native.ts";
+            class Ticket { constructor() {} @drop close(this: mut<Ticket>): void { wait(); } }
+            function see(ticket: Ticket): void {}
+            export function run(): void {
+                const first: once<() => void> = move((): void => {});
+                submit(move(first), (): void => { wait(); });
+                const ticket = new Ticket();
+                submit(move((): void => { see(ticket); }), (): void => {});
+            }`;
+        const program = compile(source, { native, named, executor: true });
+        assert.equal(client().needsExecutorValue(program), true);
+        assert.equal(client().suppliedActions(program), "--C-CE--");
+    });
+
     function check(body, expected, { declarations = "", launch = true, wait = true, later = false } = {}) {
         const tail = later ? ", n: int32" : "";
         const native = `export declare function submit(job:owned<once<()=>void> & Send>${tail}):void;

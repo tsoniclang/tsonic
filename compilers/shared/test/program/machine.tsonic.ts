@@ -148,7 +148,7 @@ export function fixtureCarrier(type: TypeId): Carrier | null {
 
 export function fixtureDriver(): Driver {
     return new Driver(
-        new DriverBodies(new Id<InstanceKey>(0), null, null),
+        new DriverBodies(new Id<InstanceKey>(0), null, null, null),
         foreignType,
         new Id<ExternalKey>(0),
         new Id<ExternalKey>(1),

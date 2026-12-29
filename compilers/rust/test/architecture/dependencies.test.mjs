@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import test from "node:test";
 import { commandSources, nativeSources, placed } from "../../build/command-package.mjs";
@@ -101,7 +101,7 @@ test("emitted Rust application dependencies", context => {
 const libs = process.env.TSONIC_LIBS ?? resolve("../../libs");
 
 test("native compiler dependencies", async context => {
-    const folder = join(mkdtempSync(join(tmpdir(), "rust-dependencies-")), "command");
+    const folder = join(temporaryDirectory("rust-dependencies-"), "command");
     await nativeCommand(folder, runtime, libs);
     const { selfBuildSources } = await import("@tsonic/host/build");
     const shared = await selfBuildSources("utf8");
@@ -133,7 +133,7 @@ test("native compiler dependencies", async context => {
 });
 
 test("platform provider dependencies with all features", context => {
-    const folder = join(mkdtempSync(join(tmpdir(), "rust-provider-")), "platform-rust");
+    const folder = join(temporaryDirectory("rust-provider-"), "platform-rust");
     for (const file of ["Cargo.toml", "src", "Cargo.lock"]) {
         cpSync(join(libs, "platform/rust", file), join(folder, file), { recursive: true });
     }

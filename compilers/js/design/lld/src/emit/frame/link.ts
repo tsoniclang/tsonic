@@ -89,6 +89,10 @@ export class Link {
         design();
     }
 
+    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+        design();
+    }
+
     instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
         design();
     }

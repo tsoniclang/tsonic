@@ -4,10 +4,10 @@
 
 Follow shared part 21 section 12 and the [author tool](../../../tools/bridge/design/HLD.md).
 C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
-`service:`. Rust and JavaScript do not depend on it. Generated readers may import
-only `common:text/utf8` and `common:host-failure` from common. Use the
-library codec and the platform diagnostic contract. Keep the reader
-independent of any library operation implemented through the service.
+`service:`. Rust and JavaScript do not depend on it. The generated
+reader package pins each consuming platform at the tool version for
+`platform:diagnostics`. Its private wire module encodes text and strictly
+decodes UTF-8. Neither readers nor their support modules import common.
 
 One checked Rust project supplies the public operations. Its producer
 uses the existing common implementations for child processes, file

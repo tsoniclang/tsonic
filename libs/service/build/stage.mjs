@@ -44,6 +44,7 @@ function outputs(source) {
     if (
         pkg.name !== settings.name ||
         pkg.version !== settings.version ||
+        !isDeepStrictEqual(pkg.dependencies, settings.dependencies) ||
         config.name !== "service:" ||
         !isDeepStrictEqual(config.targets, consumers)
     ) {

@@ -13,7 +13,7 @@
           "name": "no-condition", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "inputs": [{}] } }] }],
-          "refused": [{"code": "LINK10", "at": "size(\"a\")", "start": 66, "end": 75, "spelling": "size", "reason": "the native declaration does not state its caller obligations"}]
+          "refused": [{"code": "UNSAFE01", "at": "size(\"a\")", "start": 66, "end": 75, "reason": "This has to hold: Check the native preconditions", "related": [{"module": ["sys", "files"], "at": "size", "start": 24, "end": 28}]}]
         },
         {
           "name": "no-place-of-a-loan", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],

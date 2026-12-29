@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,7 +14,7 @@ export const runtime =
 // This manifest belongs to the test client. The backend emits only source.
 export function application(project) {
     assert.equal(project.manifest.start, true);
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-client-"));
+    const folder = temporaryDirectory("tsonic-rust-client-");
     const root = join(folder, "out", "rust");
     const paths = new Set();
     for (const file of project.files) {
@@ -139,7 +139,7 @@ export function buildCalls(folder, release, checkOnly) {
 }
 
 export function runClient(project, client, release = false) {
-    const dir = mkdtempSync(join(tmpdir(), "rust-public-"));
+    const dir = temporaryDirectory("rust-public-");
     function write(name, text) {
         const file = join(dir, name);
         mkdirSync(dirname(file), { recursive: true });

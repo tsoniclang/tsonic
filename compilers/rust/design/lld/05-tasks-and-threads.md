@@ -349,6 +349,23 @@ task running. A stop action holds no result or frame. It may end
 only its live registration, once. Use common's serialization with
 an active poll. Never reuse a ticket on another owner.
 
+Both an explicit `task.background` call and a Background statement take
+the same path. Before the handoff, retire an earlier retained root and
+revoke its wake. Keep its pinned child or completed outcome. Admit the
+detached root once with independent false. Move the selected frame's
+ordinary stop value back to the caller. A statement ends that value
+unused. Only a retained child needs to erase the stop into its own
+close path. Keep the wake right separate in both cases. A failed
+admission closes the child and a failing close takes precedence.
+
+In the writer bind frame and install by their selected instances. Obtain
+the action types from their inputs and results, and stop and wake from
+the checked field positions. Generate only the selected adapters at crate
+scope. Use each callable's invocation and end conventions separately.
+A native completion maps only a delivered value. Propagate a failure or
+close without running that conversion. Use the same eager start and
+owner path for async calls through a function value or interface.
+
 At a reached Call returning an owned task use selection.index.retainsTask(body, operation).
 An immediate await, forwarding call or Background needs no extra admission at Call. If the call
 retains a pending task without a root, admit it once with independent false. On a later await,

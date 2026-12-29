@@ -20,6 +20,8 @@ export const frameSource = `
         return { wake: move(wake), stop: (): void => {} };
     }`;
 
+export const reportSource = "export function notify(error: owned<Error>, task: boolean): void {}";
+
 // Native case clients run one case at a time. The owner thread polls after
 // admission and retires a ticket before calling end. Only wake crosses threads.
 // Poll returns 1 for complete, 0 for a local wait and -1 for a foreign wait.
@@ -54,10 +56,13 @@ export const caseFrame = `
         return { wake: move(wake), stop: move((): void => { stopFrame(ticket); }) };
     }`;
 
-export function addFrame(api, project, source = frameSource) {
-    api.addModule(project, "driver", "frame.ts", Buffer.from(source));
+export function addFrame(api, project, source = frameSource, reporter = reportSource) {
+    api.addModule(project, "driver", "frame.ts", Buffer.from(reporter === null ? source : source + "\n" + reporter));
     api.addModule(project, "driver", "public.ts", Buffer.from('export { accept as admit } from "./frame.js";'));
     api.addDriver(project, "frame", "driver", "public.ts", "admit");
+    if (reporter !== null) {
+        api.addDriver(project, "report", "driver", "frame.ts", "notify");
+    }
 }
 
 export function withCaseDriver(api, source) {

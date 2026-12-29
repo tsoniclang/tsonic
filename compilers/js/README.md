@@ -26,8 +26,10 @@ Run `npm run test:self` separately for the [self-build comparison](docs/rebuild.
 
 ## Run a project
 
-From a project directory with a `tsonic.json` that selects `js`, run the built
-command. Replace the path below with the path to this checkout.
+Install `@tsonic/javascript` in the project. The command resolves its driver
+and platform dependencies from that installation, even when you run a
+compiler from another directory. In a project whose `tsonic.json` selects
+`js`, replace the path below with the path to this checkout.
 
 ```sh
 compiler=/path/to/tsonic/compilers/js/dist/start.mjs
