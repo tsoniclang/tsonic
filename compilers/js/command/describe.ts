@@ -4,7 +4,7 @@ import { Question } from "@command/project/question";
 import { Reader } from "./reader";
 
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
-    if (question.uses.count === 0) {
+    if (question.uses.len() === 0) {
         return;
     }
     for (const use of question.uses) {
@@ -109,12 +109,12 @@ function inputsOf(reader: mut<Reader>): OmittedInput[] {
     while (reader.next()) {
         const word = reader.word();
         if (word === "kind") {
-            kinds.add(reader.text(0));
+            kinds.push(reader.text(0));
         } else if (word === "value") {
-            values.add(constantAt(reader, 0));
+            values.push(constantAt(reader, 0));
         } else {
             if (open) {
-                types.add(new OmittedType(text, move(values), move(kinds)));
+                types.push(new OmittedType(text, move(values), move(kinds)));
             }
             values = [];
             kinds = [];
@@ -123,7 +123,7 @@ function inputsOf(reader: mut<Reader>): OmittedInput[] {
                 text = reader.maybe(0);
             } else {
                 if (started) {
-                    inputs.add(new OmittedInput(move(types)));
+                    inputs.push(new OmittedInput(move(types)));
                 }
                 types = [];
                 started = true;
