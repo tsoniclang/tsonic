@@ -1,3 +1,4 @@
+import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient, inlineDeclarations } from "../build.mjs";
@@ -578,4 +579,99 @@ export async function direct(rows: owned<int32[]>, i: uint32): Task<int32> {
     assert.equal(api.returnedPath(program, body(program, "through"), true), true);
     assert.equal(api.returnedPath(program, body(program, "element"), false), true);
     assert.equal(api.returnedPath(program, body(program, "direct"), true), false);
+});
+
+const waitTypes = `
+    type Delivery = (error: owned<Error | null>) => void;
+    type Accept = (resume: owned<Delivery>) => void;
+    type Action = () => void;
+    type Live = () => boolean;`;
+const installWait = `export function attach(register:owned<Accept>, detach:owned<Action>,
+    question:owned<Live | null>, deliver:owned<Delivery>):origins<Action, never> {
+    return ():void => {};
+}`;
+
+function withInstallation(options = {}) {
+    const project = api.createProject(false);
+    api.limitSource(project, 20, 1000000, 100000, 100);
+    api.limitAnalysis(project, 128, 100000000, 1000);
+    api.limitEvaluation(project, 10000, 128, 100000);
+    const third = options.live ? ", live: owned<Live>" : "";
+    const annotation = options.live ? ',live:native({keeps:true,calls:["later","repeated"],accepts:"native"})' : "";
+    const argument = options.live ? ", ():boolean => true" : "";
+    const call = options.indirect ? "const park = pause; return park" : "return pause";
+    const normal = options.normal
+        ? `
+        import { bind } from "dependency:tasks";
+        export function ordinary(register:owned<Accept>, detach:owned<Action>, deliver:owned<Delivery>):void {
+            const stop = bind(move(register), move(detach), null, move(deliver));
+            stop();
+        }
+    `
+        : "";
+    api.addModule(
+        project,
+        "app",
+        "wait.ts",
+        Buffer.from(`
+        import { attr, native } from "lang:attributes";
+        ${waitTypes}
+        attr(native({runtime:"task.suspend", thread:"program", executor:"caller", requires:"nothing",
+            reenters:true, fails:true, failslater:true, failsclose:true}),
+            { register:native({keeps:false,calls:["during"],accepts:"native"}),
+              detach:native({keeps:true,calls:["later"],accepts:"native"})${annotation} });
+        declare function pause(register:owned<Accept>, detach:owned<Action>${third}):Task<void>;
+        ${normal}
+        export function unused():void {}
+        export function wait(register:owned<Accept>, detach:owned<Action>):Task<void> {
+            ${call}(move(register), move(detach)${argument});
+        }
+    `),
+    );
+    api.addRoot(project, "app", "wait.ts");
+    addExecutor(api, project);
+    if (!options.missing) {
+        api.addModule(project, "owner", "task.ts", Buffer.from(waitTypes + (options.install ?? installWait)));
+        api.addModule(project, "owner", "index.ts", Buffer.from('export {attach as bind} from "./task.js";'));
+        api.addDriver(project, "install", "owner", "index.ts", "bind");
+        if (options.normal) {
+            api.mapModule(project, "app", "dependency:tasks", "owner", "index.ts");
+        }
+    }
+    return api.checkSource(project);
+}
+
+test("only a selected suspension reaches its registered package body, also through a function value", () => {
+    const normal = withInstallation({ normal: true });
+    assert.ok(normal.program, JSON.stringify(normal.diagnostics));
+    assert.equal(api.installation(normal.program, 0), "unused");
+    for (const live of [false, true]) {
+        for (const indirect of [false, true]) {
+            for (const missing of [false, true]) {
+                const result = withInstallation({ live, indirect, missing });
+                assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+                assert.equal(api.installation(result.program, 0), "unused");
+                assert.equal(api.installation(result.program, 1), missing ? "Missing driver install" : "attach");
+            }
+        }
+    }
+});
+
+test("a registered installer must implement the closed owned handoff even if the program does not call it", () => {
+    for (const install of [
+        installWait.replace("owned<Accept>", "Accept"),
+        installWait.replace("Live | null", "Live"),
+        installWait.replace("never", "detach"),
+        installWait.replace("owned<Accept>", "owned<once<Accept>>"),
+        installWait.replace("owned<Delivery>", "owned<Action>"),
+        installWait.replace("attach(", "attach<T>("),
+        installWait.replace("):origins<Action, never>", "):void").replace("return ():void => {};", ""),
+    ]) {
+        const result = withInstallation({ install });
+        assert.deepEqual(
+            [...result.diagnostics].map(row => row.code),
+            ["EXTERNAL02"],
+            install,
+        );
+    }
 });

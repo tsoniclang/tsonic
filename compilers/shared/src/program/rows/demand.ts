@@ -89,7 +89,16 @@ export class DemandIndex {
     private deliveries: Uint32Vector;
     private releases: Uint32Vector;
 
-    constructor(program: Program, bodies: BodyList, entries: List<Entry>, demand: List<Demand>) {
+    readonly install: InstanceId | null;
+
+    constructor(
+        program: Program,
+        bodies: BodyList,
+        entries: List<Entry>,
+        demand: List<Demand>,
+        install: InstanceId | null,
+    ) {
+        this.install = install;
         this.jobs = new PairIndex();
         this.code = zeros(bodies.count);
         this.exposed = zeros(bodies.instances);
