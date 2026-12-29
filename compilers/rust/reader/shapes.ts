@@ -562,7 +562,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         }
         const method = j.field(row, "name");
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
-        const signature = new Forms(doc, homes, fn, name, inner);
+        const signature = new Forms(doc, homes, fn, "this", inner);
         overload(member, signature, row, "");
         if (!member.reason.isEmpty() || !member.link.receiver || member.link.unsafe) {
             item.reason = "no interface form for " + method + " " + member.reason;
