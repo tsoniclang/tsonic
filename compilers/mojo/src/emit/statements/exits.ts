@@ -317,7 +317,12 @@ export function passThrough(reading: Reading, frame: Frame, departure: Departure
     if (choice !== null && (is<PassOn>(choice) || is<NativeHandler>(choice))) {
         return true;
     }
-    let key = is<EnterCleanup>(choice) ? choice.entry : departure.entry;
+    const first = is<EnterCleanup>(choice) ? choice.entry : departure.entry;
+    return directEntries(reading, frame, first);
+}
+
+export function directEntries(reading: Reading, frame: Frame, first: EntryKey): boolean {
+    let key = first;
     while (true) {
         const entry = rowAt(reading.cleanup.entries, key.position);
         const terminal = frame.terminal;
