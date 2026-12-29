@@ -1,0 +1,612 @@
+import { move } from "../../../platform/core.js";
+import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import { createList, type List } from "../../../platform/list.js";
+import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
+import type { Fault } from "../../../types/domains/operators.js";
+import type {
+    BindingRef,
+    BodyStamp,
+    ExpressionRef,
+    Phase,
+    Point,
+    ScopeRef,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
+import type { SharedField } from "../../../core/bodies/expressions.js";
+import type { BodyId, ModuleConstantId } from "../../../core/storage/key.js";
+import type { SourceSite } from "../../rows/program.js";
+
+export class FieldPath implements ImplicitlyCopyable {
+    readonly index: uint32;
+    readonly type: TypeId;
+
+    constructor(index: uint32, type: TypeId) {
+        this.index = index;
+        this.type = type;
+    }
+}
+
+export class SavedIndex implements ImplicitlyCopyable {
+    readonly index: BindingRef | ConstantId;
+    readonly type: TypeId;
+    readonly bound: uint32 | null;
+
+    constructor(index: BindingRef | ConstantId, type: TypeId, bound: uint32 | null) {
+        this.index = index;
+        this.type = type;
+        this.bound = bound;
+    }
+}
+
+export class ArmPath implements ImplicitlyCopyable {
+    readonly type: TypeId;
+
+    constructor(type: TypeId) {
+        this.type = type;
+    }
+}
+
+export class Deref implements ImplicitlyCopyable {
+    readonly type: TypeId;
+
+    constructor(type: TypeId) {
+        this.type = type;
+    }
+}
+
+export type Component = FieldPath | SharedField | SavedIndex | ArmPath | Deref;
+
+export class Location {
+    readonly root: BindingRef | ModuleConstantId;
+    readonly path: List<Component>;
+
+    constructor(root: BindingRef | ModuleConstantId, path: owned<List<Component>>) {
+        this.root = root;
+        this.path = move(path);
+    }
+}
+
+export class Support {
+    readonly part: List<Component>;
+    readonly backing: Location;
+    readonly rights: PassingMode;
+    readonly last: boolean;
+    readonly reborrow: boolean;
+
+    constructor(
+        part: owned<List<Component>>,
+        backing: owned<Location>,
+        rights: PassingMode,
+        last: boolean,
+        reborrow: boolean,
+    ) {
+        this.part = move(part);
+        this.backing = move(backing);
+        this.rights = rights;
+        this.last = last;
+        this.reborrow = reborrow;
+    }
+}
+
+export class CopyValue implements ImplicitlyCopyable {}
+
+export class MoveValue implements ImplicitlyCopyable {}
+
+export class Lend implements ImplicitlyCopyable {}
+
+export class SelectOnly implements ImplicitlyCopyable {}
+
+export type Access = CopyValue | MoveValue | Lend | SelectOnly;
+
+export class ItemDelivery implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly sourceUnchanged: boolean;
+    readonly access: Lend | CopyValue | MoveValue;
+
+    constructor(point: Point, sourceUnchanged: boolean, access: Lend | CopyValue | MoveValue) {
+        this.point = point;
+        this.sourceUnchanged = sourceUnchanged;
+        this.access = access;
+    }
+}
+
+export class Immediate implements ImplicitlyCopyable {}
+
+export class Deferred implements ImplicitlyCopyable {
+    readonly child: ExpressionRef;
+
+    constructor(child: ExpressionRef) {
+        this.child = child;
+    }
+}
+
+export class Simultaneous {
+    readonly children: List<ExpressionRef>;
+
+    constructor(children: owned<List<ExpressionRef>>) {
+        this.children = move(children);
+    }
+}
+
+export type Activation = Immediate | Deferred | Simultaneous;
+
+export class Operand implements ImplicitlyCopyable {
+    readonly expression: ExpressionRef;
+    readonly access: Access;
+    readonly mode: PassingMode;
+    readonly last: boolean;
+    constructor(expression: ExpressionRef, access: Access, mode: PassingMode, last: boolean) {
+        this.expression = expression;
+        this.access = access;
+        this.mode = mode;
+        this.last = last;
+    }
+}
+
+export class UsePoints implements ImplicitlyCopyable {
+    readonly observe: Point;
+    readonly save: BindingRef | null;
+    readonly handoff: Point;
+    readonly decision: Point | null;
+    constructor(observe: Point, save: BindingRef | null, handoff: Point, decision: Point | null) {
+        this.observe = observe;
+        this.save = save;
+        this.handoff = handoff;
+        this.decision = decision;
+    }
+}
+
+export class Backing {
+    place: Location | null;
+    selectors: List<BindingRef>;
+    support: List<Support>;
+    wholeBacking: Location | null;
+    constructor(
+        place: owned<Location | null>,
+        selectors: owned<List<BindingRef>>,
+        support: owned<List<Support>>,
+        wholeBacking: owned<Location | null>,
+    ) {
+        this.place = move(place);
+        this.selectors = move(selectors);
+        this.support = move(support);
+        this.wholeBacking = move(wholeBacking);
+    }
+}
+
+export class Use {
+    readonly expression: ExpressionRef;
+    readonly access: Access;
+    readonly mode: PassingMode;
+    readonly place: Location | null;
+    readonly observe: Point;
+    readonly save: BindingRef | null;
+    readonly selectors: List<BindingRef>;
+    readonly support: List<Support>;
+    readonly wholeBacking: Location | null;
+    readonly activation: Activation | null;
+    readonly last: boolean;
+    readonly handoff: Point;
+    readonly decision: Point | null;
+
+    constructor(operand: Operand, points: UsePoints, backing: owned<Backing>, activation: owned<Activation | null>) {
+        const emptySelectors = createList<BindingRef>();
+        const emptySupport = createList<Support>();
+        this.expression = operand.expression;
+        this.access = operand.access;
+        this.mode = operand.mode;
+        this.place = move(backing.place);
+        backing.place = null;
+        this.observe = points.observe;
+        this.save = points.save;
+        this.selectors = move(backing.selectors);
+        backing.selectors = move(emptySelectors);
+        this.support = move(backing.support);
+        backing.support = move(emptySupport);
+        this.wholeBacking = move(backing.wholeBacking);
+        backing.wholeBacking = null;
+        this.activation = move(activation);
+        this.last = operand.last;
+        this.handoff = points.handoff;
+        this.decision = points.decision;
+    }
+}
+
+export class Normal implements ImplicitlyCopyable {}
+
+export class ReturnResult implements ImplicitlyCopyable {}
+
+export class Raise implements ImplicitlyCopyable {}
+
+export class BreakTo implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+
+    constructor(loop: StatementRef) {
+        this.loop = loop;
+    }
+}
+
+export class ContinueAt implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+
+    constructor(loop: StatementRef) {
+        this.loop = loop;
+    }
+}
+
+export class Closing implements ImplicitlyCopyable {}
+
+export type Reason = Normal | ReturnResult | Raise | BreakTo | ContinueAt | Closing;
+
+export class Pending implements ImplicitlyCopyable {
+    readonly reason: Reason;
+    readonly payload: BindingRef | null;
+    readonly mode: PassingMode;
+
+    constructor(reason: Reason, payload: BindingRef | null, mode: PassingMode) {
+        this.reason = reason;
+        this.payload = payload;
+        this.mode = mode;
+    }
+}
+
+export class CatchAt implements ImplicitlyCopyable {
+    readonly handler: StatementRef;
+    readonly error: BindingRef | null;
+
+    constructor(handler: StatementRef, error: BindingRef | null) {
+        this.handler = handler;
+        this.error = error;
+    }
+}
+
+export class FinalizeAt implements ImplicitlyCopyable {
+    readonly body: StatementRef;
+
+    constructor(body: StatementRef) {
+        this.body = body;
+    }
+}
+
+export class Finish implements ImplicitlyCopyable {}
+
+export type Arrival = Point | CatchAt | FinalizeAt | Finish;
+
+export class Waiting {
+    readonly protect: Point;
+    readonly pending: Pending;
+    readonly resume: List<Arrival>;
+    readonly closing: List<Point>;
+
+    constructor(protect: Point, pending: Pending, resume: owned<List<Arrival>>, closing: owned<List<Point>>) {
+        this.protect = protect;
+        this.pending = pending;
+        this.resume = move(resume);
+        this.closing = move(closing);
+    }
+}
+
+export class Context {
+    readonly waiting: List<Waiting>;
+    readonly closing: List<Point>;
+
+    constructor(waiting: owned<List<Waiting>>, closing: owned<List<Point>>) {
+        this.waiting = move(waiting);
+        this.closing = move(closing);
+    }
+}
+
+export class Guard implements ImplicitlyCopyable {
+    readonly scope: ScopeRef;
+    readonly position: uint32;
+
+    constructor(scope: ScopeRef, position: uint32) {
+        this.scope = scope;
+        this.position = position;
+    }
+}
+
+export class Change implements ImplicitlyCopyable {
+    readonly guard: Guard;
+    readonly value: boolean;
+    readonly unless: Guard | null;
+
+    constructor(guard: Guard, value: boolean, unless: Guard | null) {
+        this.guard = guard;
+        this.value = value;
+        this.unless = unless;
+    }
+}
+
+export class EntryKey implements ImplicitlyCopyable {
+    readonly owner: BodyStamp;
+    readonly position: uint32;
+
+    constructor(owner: BodyStamp, position: uint32) {
+        this.owner = owner;
+        this.position = position;
+    }
+}
+
+export class Transfer implements ImplicitlyCopyable {
+    readonly entry: EntryKey;
+    readonly pending: Pending;
+    readonly arrival: Arrival;
+    constructor(entry: EntryKey, pending: Pending, arrival: Arrival) {
+        this.entry = entry;
+        this.pending = pending;
+        this.arrival = arrival;
+    }
+}
+
+export class Departure {
+    readonly entry: EntryKey;
+    readonly context: Context;
+    readonly pending: Pending;
+    readonly crossed: List<ScopeRef>;
+    readonly changes: List<Change>;
+    readonly arrival: Arrival;
+    readonly continuation: List<Arrival>;
+
+    constructor(
+        transfer: Transfer,
+        context: owned<Context>,
+        crossed: owned<List<ScopeRef>>,
+        changes: owned<List<Change>>,
+        continuation: owned<List<Arrival>>,
+    ) {
+        this.entry = transfer.entry;
+        this.context = move(context);
+        this.pending = transfer.pending;
+        this.crossed = move(crossed);
+        this.changes = move(changes);
+        this.arrival = transfer.arrival;
+        this.continuation = move(continuation);
+    }
+}
+
+export class Impossible implements ImplicitlyCopyable {}
+
+export class Path {
+    readonly transfer: Departure;
+    readonly fault: SourceSite | null;
+
+    constructor(transfer: owned<Departure>, fault: SourceSite | null) {
+        this.transfer = move(transfer);
+        this.fault = fault;
+    }
+}
+
+export class ContinueHere implements ImplicitlyCopyable {
+    readonly next: Point;
+
+    constructor(next: Point) {
+        this.next = next;
+    }
+}
+
+export type Outcome = ContinueHere | Path | Impossible;
+
+export class Completion {
+    completed: Outcome | null;
+    failed: Outcome | null;
+    left: Outcome | null;
+    constructor(completed: owned<Outcome | null>, failed: owned<Outcome | null>, left: owned<Outcome | null>) {
+        this.completed = move(completed);
+        this.failed = move(failed);
+        this.left = move(left);
+    }
+}
+
+export class Alternatives {
+    yes: Outcome | null;
+    no: Outcome | null;
+    exhausted: Outcome | null;
+    closed: Outcome | null;
+    constructor(
+        yes: owned<Outcome | null>,
+        no: owned<Outcome | null>,
+        exhausted: owned<Outcome | null>,
+        closed: owned<Outcome | null>,
+    ) {
+        this.yes = move(yes);
+        this.no = move(no);
+        this.exhausted = move(exhausted);
+        this.closed = move(closed);
+    }
+}
+
+export class Outcomes {
+    readonly context: Context;
+    readonly completed: Outcome | null;
+    readonly failed: Outcome | null;
+    readonly left: Outcome | null;
+    readonly yes: Outcome | null;
+    readonly no: Outcome | null;
+    readonly exhausted: Outcome | null;
+    readonly closed: Outcome | null;
+    readonly replacement: EntryKey | null;
+
+    constructor(
+        completion: owned<Completion>,
+        alternatives: owned<Alternatives>,
+        context: owned<Context>,
+        replacement: EntryKey | null,
+    ) {
+        this.context = move(context);
+        this.completed = move(completion.completed);
+        completion.completed = null;
+        this.failed = move(completion.failed);
+        completion.failed = null;
+        this.left = move(completion.left);
+        completion.left = null;
+        this.yes = move(alternatives.yes);
+        alternatives.yes = null;
+        this.no = move(alternatives.no);
+        alternatives.no = null;
+        this.exhausted = move(alternatives.exhausted);
+        alternatives.exhausted = null;
+        this.closed = move(alternatives.closed);
+        alternatives.closed = null;
+        this.replacement = replacement;
+    }
+}
+
+export class Proven implements ImplicitlyCopyable {}
+
+export class AlwaysCheck implements ImplicitlyCopyable {}
+
+export class TestOnly implements ImplicitlyCopyable {}
+
+export type BoundPolicy = Proven | AlwaysCheck | TestOnly;
+
+export class BoundCheck {
+    readonly index: Location | ConstantId;
+    readonly length: Location | ConstantId;
+    readonly inclusive: boolean;
+    readonly policy: BoundPolicy;
+
+    constructor(
+        index: owned<Location | ConstantId>,
+        length: owned<Location | ConstantId>,
+        inclusive: boolean,
+        policy: BoundPolicy,
+    ) {
+        this.index = move(index);
+        this.length = move(length);
+        this.inclusive = inclusive;
+        this.policy = policy;
+    }
+}
+
+export class EventSite implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly phase: Phase;
+    readonly site: SourceSite;
+    readonly reachable: boolean;
+    constructor(point: Point, phase: Phase, site: SourceSite, reachable: boolean) {
+        this.point = point;
+        this.phase = phase;
+        this.site = site;
+        this.reachable = reachable;
+    }
+}
+
+export class Event {
+    readonly point: Point;
+    readonly phase: Phase;
+    readonly site: SourceSite;
+    readonly reachable: boolean;
+    readonly check: Fault | BoundCheck | null;
+    readonly changes: List<Change>;
+    readonly outcomes: Outcomes | List<Outcomes>;
+
+    constructor(
+        source: EventSite,
+        check: owned<Fault | BoundCheck | null>,
+        changes: owned<List<Change>>,
+        outcomes: owned<Outcomes | List<Outcomes>>,
+    ) {
+        this.point = source.point;
+        this.phase = source.phase;
+        this.site = source.site;
+        this.reachable = source.reachable;
+        this.check = move(check);
+        this.changes = move(changes);
+        this.outcomes = move(outcomes);
+    }
+}
+
+export class ValueDelivery implements ImplicitlyCopyable {}
+export class ErrorDelivery implements ImplicitlyCopyable {}
+export class RequestDelivery implements ImplicitlyCopyable {}
+export class ExhaustedDelivery implements ImplicitlyCopyable {}
+
+export type Delivery = ValueDelivery | ErrorDelivery | RequestDelivery | ExhaustedDelivery;
+
+export class PendingValues implements ImplicitlyCopyable {
+    readonly outstanding: BindingRef | null;
+    readonly offer: BindingRef | null;
+    constructor(outstanding: BindingRef | null, offer: BindingRef | null) {
+        this.outstanding = outstanding;
+        this.offer = offer;
+    }
+}
+
+export class Resumption {
+    readonly context: uint32;
+    readonly outstanding: BindingRef | null;
+    readonly offer: BindingRef | null;
+    readonly live: List<BindingRef>;
+    readonly support: List<Support>;
+    readonly deliveries: List<Delivery>;
+
+    constructor(
+        values: PendingValues,
+        context: uint32,
+        live: owned<List<BindingRef>>,
+        support: owned<List<Support>>,
+        deliveries: owned<List<Delivery>>,
+    ) {
+        this.context = context;
+        this.outstanding = values.outstanding;
+        this.offer = values.offer;
+        this.live = move(live);
+        this.support = move(support);
+        this.deliveries = move(deliveries);
+    }
+}
+
+export class ImmediateProducer implements ImplicitlyCopyable {
+    readonly call: ExpressionRef;
+    readonly body: BodyId;
+    readonly requiresInlineResume: boolean;
+
+    constructor(call: ExpressionRef, body: BodyId, requiresInlineResume: boolean) {
+        this.call = call;
+        this.body = body;
+        this.requiresInlineResume = requiresInlineResume;
+    }
+}
+
+export class PausePoints implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly ready: Point;
+    readonly pending: Point;
+    readonly resume: Point;
+    constructor(point: Point, ready: Point, pending: Point, resume: Point) {
+        this.point = point;
+        this.ready = ready;
+        this.pending = pending;
+        this.resume = resume;
+    }
+}
+
+export class Suspension {
+    readonly point: Point;
+    readonly immediate: ImmediateProducer | null;
+    readonly turnRequired: boolean;
+    readonly cancellable: boolean;
+    readonly ready: Point;
+    readonly pending: Point;
+    readonly resume: Point;
+    readonly cases: List<Resumption>;
+
+    constructor(
+        points: PausePoints,
+        immediate: ImmediateProducer | null,
+        turnRequired: boolean,
+        cancellable: boolean,
+        cases: owned<List<Resumption>>,
+    ) {
+        this.point = points.point;
+        this.immediate = immediate;
+        this.turnRequired = turnRequired;
+        this.cancellable = cancellable;
+        this.ready = points.ready;
+        this.pending = points.pending;
+        this.resume = points.resume;
+        this.cases = move(cases);
+    }
+}
