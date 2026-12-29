@@ -79,7 +79,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | FILE01 | the package is not made for this target |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
-| FILE05 | a driver export required by the installed backend cannot be resolved (section 6) |
+| FILE05 | a private import required by the installed backend cannot be resolved (section 6) |
 | FILE06 | a selected foreign definition cannot be linked from its package (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
@@ -142,9 +142,9 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
-| `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
+| `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/plan` | the folders, the functions for other callers, private driver inputs and the source root of each installation | resolving imports |
+| `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
@@ -271,6 +271,17 @@ Do not collect an implicit list of symbols by service. Bind the application
 entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations as in part 24.
+
+**Source types for native readers.** In `configure` call `plan.sourceType(wrapper, key, specifier, exported)`.
+The target chooses a distinct key for each request. Resolve the ordinary package import from the installed
+wrapper and collect its source and dependencies exactly as for a driver. A missing wrapper or module gives
+FILE05 before description. Neither register a driver nor add any entry or application mapping.
+
+In `describe`, `question.sourceType(key)` gives `instance`, `module` and `exported` for the requested binding.
+Pass those fields to `answer.referSource(local, instance, module, exported)` in the native module's description.
+The frontend resolves the export, including re-exports. Duplicate or unknown request keys are target defects.
+For example, a reader describing `Get(int*)` can use the wrapper's Pointer even if the application has no
+such import or its dependency resolves to a different installation. Searching for a class or role is ambiguous.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A following `relate(start)` gives the related offset in the same source for that refusal. Report it with the existing related place of the finding. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
