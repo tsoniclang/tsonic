@@ -596,10 +596,12 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
                 const name = symbols.method(id);
                 const caller = symbols.executor.methods.contains(id);
                 const member = symbols.members.contains(id);
-                if (member || caller) {
+                const stored = symbols.storedReceivers.contains(id);
+                if (member || caller || stored) {
                     const prefix = caller ? "" : "static ";
                     const target = member ? "seed." : "M0.";
-                    const args = withCaller(caller, member ? "" : "in seed");
+                    const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
+                    const args = withCaller(caller, member ? "" : input);
                     layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}${name}(${args})`;
                 } else {
                     layout.clone = "M0." + name;

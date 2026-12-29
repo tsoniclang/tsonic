@@ -95,6 +95,9 @@ export class Homes {
         this.functions = new Map<uint32, uint32>();
         this.releases = createList<BindingRef>();
         this.issue = null;
+        if (rowCount(body.signature.captures) !== 0) {
+            routine.taken.insert("context");
+        }
         if (is<SequenceBody | AsyncSequence>(body.form)) {
             routine.taken.insert("Produce");
             routine.taken.insert("Interrupted");
@@ -136,6 +139,17 @@ export class Homes {
                 const slot = this.local(rowAt(signature.captures, i));
                 routine.variables[slot].name = lexical[i + 1];
                 routine.taken.insert(lexical[i + 1]);
+            }
+        } else if (is<Ordinary>(body.form)) {
+            for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
+                const slot = this.local(rowAt(signature.captures, i));
+                const field = `context.Data<E${routine.method}>().f${i}`;
+                if (routine.variables[slot].mode.isEmpty()) {
+                    routine.variables[slot].name = field;
+                } else {
+                    routine.variables[slot].backing = field;
+                }
+                routine.variables[slot].localStorage = false;
             }
         }
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {

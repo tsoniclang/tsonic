@@ -1,3 +1,8 @@
+import { BindingRef } from "@core/bodies/structure";
+import { carrierWord } from "@types/rows/carrier";
+import { Host } from "@program/targets/control/bodies";
+import { storedInput } from "../../layout/loan.js";
+import { stableHome } from "../expressions/expression.js";
 import { Cleanup } from "@core/storage/layout";
 import { MeasuredLength } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
@@ -22,6 +27,14 @@ import type { List } from "@platform/list";
 
 export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     if (is<EndValue>(end)) {
+        const root = end.value.root;
+        if (is<BindingRef>(root) && frame.homes.functions.containsKey(root.position)) {
+            return;
+        }
+        const carrier = source.program.types.carrier(end.type);
+        if (carrier !== null && carrierWord.same(carrier.kind)) {
+            return;
+        }
         const value = location(frame, source, end.value);
         const hook = end.hook;
         const layout = source.program.cleanup(end.type);
@@ -42,13 +55,29 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
                 : source.layout.shapes.selected.facts.needsExecutor(method);
             let call = new Invoke(method, executor);
             call.native = is<Id<ExternalKey>>(hook);
-            call.arguments.push(new Child(value));
-            call.modes.push("ref ");
+            let receiver = value;
+            if (!is<Id<ExternalKey>>(hook)) {
+                const body = source.layout.shapes.selected.body(method, new Host());
+                const formal = body.signature.receiver;
+                if (formal !== null && storedInput(body, formal, armType(source.layout.shapes, end.type))) {
+                    let cell = "";
+                    if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
+                        const home = frame.homes.local(root);
+                        stableHome(frame, home);
+                        cell = frame.routine.variables[home].backing;
+                    }
+                    receiver = cell.isEmpty()
+                        ? frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]))
+                        : frame.add(new Syntax([cell], []));
+                    frame.requests.runtime.addresses = true;
+                }
+            }
+            call.arguments.push(new Child(receiver));
+            call.modes.push(receiver === value ? "ref " : "");
             const code = frame.add(move(call));
             frame.emit(new Evaluate(code));
             return;
         }
-        const type = armType(source.layout.shapes, end.type);
         const call = frame.add(new Syntax(["", ".End()"], [value]));
         frame.emit(new Evaluate(call));
         return;

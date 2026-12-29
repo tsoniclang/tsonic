@@ -18,6 +18,7 @@ export class Symbols {
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
+    readonly storedReceivers: Set<uint32>;
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
     rows: Map<uint32, uint32>;
@@ -58,6 +59,7 @@ export class Symbols {
         this.fields = move(fields);
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
+        let storedReceivers = new Set<uint32>();
         let names = new Map<uint32, string>();
         let taken = new Set<string>();
         taken.insert("M0");
@@ -65,6 +67,10 @@ export class Symbols {
             taken.insert("AdmitRoot");
         }
         for (const row of tree.methods) {
+            const formal = row.receiver;
+            if (formal !== null && row.variables[formal].type.address) {
+                storedReceivers.insert(row.method);
+            }
             if (row.lexical) {
                 names.set(row.method, row.authored);
                 continue;
@@ -93,6 +99,7 @@ export class Symbols {
         }
         this.methods = move(names);
         this.members = move(members);
+        this.storedReceivers = move(storedReceivers);
         let ends = new Set<uint32>();
         for (const row of tree.environments) {
             ends.insert(row.method);

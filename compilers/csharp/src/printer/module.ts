@@ -101,7 +101,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         lines.push("    }");
         return;
     }
-    for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
+    for (let i: uint32 = 0; !is<Direct>(form) && i < row.captures.len(); i += 1) {
         const id = row.captures[i];
         const slot = row.variables[id];
         const suffix = slot.mode === "" ? "" : ".Value";

@@ -126,6 +126,11 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.type.address = true;
         const operand: borrow<Expression> = frame.routine.expressions[initial];
         let home = "";
+        const place: borrow<Location | null> = use.place;
+        if (place !== null && is<BindingRef>(place.root)) {
+            const root = frame.homes.local(place.root);
+            stableHome(frame, root);
+        }
         if (is<Reference>(operand) && !operand.constant) {
             const slot: uint32 = operand.slot;
             stableHome(frame, slot);

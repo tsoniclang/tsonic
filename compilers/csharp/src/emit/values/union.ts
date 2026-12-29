@@ -284,3 +284,8 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     choice.byRef = true;
     return frame.add(move(choice));
 }
+
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    const operand = writeUse(frame, source, use);
+    return unionRead(frame, source, use, operand);
+}

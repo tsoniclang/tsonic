@@ -15,7 +15,7 @@ import { LocalFunction, Label, Goto } from "../../tree/statement.js";
 import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Ordered } from "@program/targets/control/cleanup";
-import { unionRead, deliverValue } from "../values/union.js";
+import { unionRead, deliverValue, writeUnionLoan } from "../values/union.js";
 import { type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Cursor, Elements, Scalars, Producer, type Protocol, type StatementKind } from "@core/bodies/statements";
 import { eventAt, nativeEdges } from "../frame/events.js";
@@ -403,7 +403,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const value = native.address
         ? writeStoredLoan(frame, source, node.value)
         : native.keyword === "global::Tsonic.Runtime.UnionLoan"
-          ? unionRead(frame, source, node.value, writeUse(frame, source, node.value))
+          ? writeUnionLoan(frame, source, node.value)
           : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
     if (eventAt(source.body, node.value.observe).reachable) {
         replaceValue(frame, source, node, target, value);
@@ -707,8 +707,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
         let evaluated: uint32;
         if (frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan") {
-            const observed = writeUse(frame, source, value);
-            evaluated = unionRead(frame, source, value, observed);
+            evaluated = writeUnionLoan(frame, source, value);
         } else {
             evaluated = writeInto(frame, source, value, target);
         }

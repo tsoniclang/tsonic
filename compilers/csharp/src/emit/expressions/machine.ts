@@ -103,6 +103,7 @@ export function emitMachine(
             (source.layout.shapes.selected.facts.hasDuty(element) || storage(source.layout.shapes, element))
         ) {
             code.release = element.position;
+            frame.routine.endPolicies.push(element.position);
         }
     }
     for (const value of values) {
