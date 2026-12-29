@@ -72,7 +72,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Emit if and optional else with separate native blocks, preserving the condition and both named exits. */
+/** [lld] When an arm is unreachable, evaluate and discard the original test once and emit only the reachable child. Otherwise emit if and optional else with separate native blocks, preserving the condition and both named exits. */
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     design();
 }

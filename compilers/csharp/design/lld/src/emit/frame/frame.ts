@@ -26,7 +26,8 @@ export class Frame {
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
-    lexicalGuards: Set<uint32>;
+    /** [lld] Binding position of an item already transferred by native yield during the closed path. */
+    claimed: uint32 | null;
     samples: Map<string, uint32>;
     /** [lld] A void call already emitted by its failure region. The enclosing Evaluate consumes the same expression once. */
     performed: uint32 | null;

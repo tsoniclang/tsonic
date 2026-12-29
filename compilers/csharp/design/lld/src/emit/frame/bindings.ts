@@ -19,7 +19,7 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     design();
 }
 
-/** [lld] Native local, parameter, retained owner or cell at each binding. */
+/** [lld] Native local, parameter, retained owner or cell at each binding. Treat an escaping struct receiver like any other retained input. Give its static helper an explicit Loan<T> parameter so projections retain the original owner without capturing a struct this or a byref. */
 export class Homes {
     /** [lld] Native variable index per selected binding position. No proof positions enter this table. */
     variables: uint32[];
@@ -83,5 +83,10 @@ export function storedInput(input: Binding, type: Type): boolean {
 
 /** [lld] Assign one native representation for a selected binding at both its declaration and its delivery boundary. */
 export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
+    design();
+}
+
+/** [lld] Apply storedInput to the formal slot, including a borrowed receiver. Preserve its authored name. A constructor creates its receiver locally. */
+function installInput(layout: mut<Layout>, routine: mut<Routine>, input: Binding, slot: uint32): void {
     design();
 }

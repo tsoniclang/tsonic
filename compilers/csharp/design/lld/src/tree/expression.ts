@@ -118,6 +118,8 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    /** [lld] Copy Invocation.requiresExecutor at the call. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
+    readonly requiresExecutor: boolean;
     /** [lld] A direct call of the named local declaration has no receiver, dispatch or stored callable. */
     lexical: boolean;
     retainsTask: boolean;
@@ -129,7 +131,7 @@ export class Invoke {
     arguments: Operand[];
     modes: string[];
     address: boolean;
-    constructor(method: uint32) {
+    constructor(method: uint32, requiresExecutor: boolean) {
         design();
     }
 }

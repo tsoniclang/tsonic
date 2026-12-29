@@ -190,3 +190,8 @@ export function stableHome(frame: mut<Frame>, slot: uint32): void {
 export function finishNever(frame: mut<Frame>, value: uint32): void {
     design();
 }
+
+/** [lld] Consult the selected method's receiver binding before evaluating the actual. Pass a managed location only for storedInput. Dispatch and external receivers follow their own contracts. */
+function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, use: Use): uint32 {
+    design();
+}

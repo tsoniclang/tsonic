@@ -20,7 +20,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Read the selected nonempty payload once and keep evaluation of the fallback and all its prefix effects conditional. */
+/** [lld] Read the selected nonempty payload once and keep the fallback conditional. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. */
 export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
     design();
 }

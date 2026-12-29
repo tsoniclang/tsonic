@@ -12,7 +12,7 @@ export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
     design();
 }
 
-/** [lld] Resolve the projected entry, sample its guards, apply the selected entry changes once and choose NoWork, OrderedStart or StepRef. Preserve local installations. */
+/** [lld] Enter at Cleanup.first(key), stop at Arrive and follow Entry.success directly. At each retained entry, sample its guards, apply the selected entry changes once and choose NoWork, OrderedStart or StepRef. Preserve local installations. */
 export function enterCleanup(
     frame: mut<Frame>,
     source: Source,
@@ -32,7 +32,7 @@ export function declareGuards(frame: mut<Frame>, region: Region): void {
     design();
 }
 
-/** [lld] Place remaining guard declarations at fresh entry without rescanning statements. */
+/** [lld] Place only guards whose Region.enter is null at fresh routine entry. A named enter belongs to its sequence, including each new loop iteration. */
 export function freshGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
