@@ -3,6 +3,7 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
+import type { FinalRoute, ReturnSlot, Frame } from "../frame/frame.js";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Block } from "../../tree/block.js";
 import type {
@@ -28,7 +29,6 @@ import type {
     Offer,
 } from "@core/bodies/statements";
 import type { ExpressionId } from "../frame/expression.js";
-import type { ReturnSlot, Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -109,7 +109,7 @@ function returnSlot(reading: Reading, frame: mut<Frame>, id: StatementRef, body:
     design();
 }
 
-/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. For a multi-statement suite ending in a scalar return, place a single-pass loop inside try. A selected return assigns its local and exits the loop. Use openLoop and finishLoop so an enclosing labelled jump still goes to its original destination. On success forward the saved result to the enclosing slot if present. A throwing or overriding finalizer bypasses forwarding. A sole return needs no loop. Use native protection for ordinary execution. For suspended execution let each suite accept its own generated labels. Never run a handler prefix or consume a second delivery on the way to a finalizer. Keep one lexical native suite. Install a native selector only for differing groups at the resuming fallthrough. Restore the enclosing selector after this protected scope. */
+/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. For a multi-statement suite ending in a scalar return, place a single-pass loop inside try. A selected return assigns its local and exits the loop. Use openLoop and finishLoop so an enclosing labelled jump still goes to its original destination. On success forward the saved result to the enclosing slot if present. A throwing or overriding finalizer bypasses forwarding. A sole return needs no loop. Use native protection for ordinary execution. For suspended execution let each suite accept its own generated labels. Never run a handler prefix or consume a second delivery on the way to a finalizer. Keep one lexical native suite. Install a native selector only for differing groups at the resuming fallthrough. Restore the enclosing selector after this protected scope. A waiting result whose storage has an explicit end remains available to the selected displacement. Use protectedStep for it even in an ordinary function. */
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }
@@ -144,7 +144,7 @@ function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. For a terminal finalizer with no fallthrough, seal the native step after the child guard with the unreachable intrinsic. A resume that bypasses the child is not an implicit successful return. Reserve the pending payloads of the selected waiting rows before rendering their source or destination. A local waiting transfer crosses a native suite even when it crosses no pause. */
+/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. For a terminal finalizer with no fallthrough, seal the native step after the child guard with the unreachable intrinsic. A resume that bypasses the child is not an implicit successful return. Reserve the pending payloads of the selected waiting rows before rendering their source or destination. A local waiting transfer crosses a native suite even when it crosses no pause. A synchronous waiting owner uses one boundary. Its home exists outside the protected suite. Route every arrival through preserve and keep the incoming value there until its selected end or restore. */
 function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }
@@ -152,8 +152,8 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
 function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: Handler | null): Block {
     design();
 }
-/** [lld] Write the finalizer under each selected entry context. Native labels identify the suspended arm. Restore unchanged waiting transfers only on successful completion. */
-function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, selector: ExpressionId): Block {
+/** [lld] Write the finalizer under each selected entry context. Native labels identify the suspended arm. Restore unchanged waiting transfers only on successful completion. For a synchronous owner emit the suite once under its native route. Restore by selector only on successful fallthrough. A replacing exit bypasses that dispatch. */
+function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route: FinalRoute): Block {
     design();
 }
 

@@ -26,7 +26,7 @@ export class Installation implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Read Outcomes.replacement at the replace event. Materialize a nontrivial incoming owner before the old end. Bind the supplied indirect destination for the duration of the replacement. Enter its local plan with the prepared operands, or write directly at installation when absent. Return true if the entry owns installation. A null InstallValue.source is the computed operand itself. Evaluate that operand into a single temporary before entering the old end. Both outcomes use the same saved replacement. Read node.replace. With no replacement, install an ordinary unsaved direct store of a whole owned local in its Keep with fill. The first store cannot ask an empty home for at(). A projected, captured cell, updated or conditional target still denotes the evaluated place. Never redirect a saved place or a planned installation. */
+/** [lld] Read Outcomes.replacement at the replace event. Materialize a nontrivial incoming owner before the old end. Bind the supplied indirect destination for the duration of the replacement. Enter its local plan with the prepared operands, or write directly at installation when absent. Return true if the entry owns installation. A null InstallValue.source is the computed operand itself. Evaluate that operand into a single temporary before entering the old end. Both outcomes use the same saved replacement. Read node.replace. With no replacement, install an ordinary unsaved direct store of a whole owned local in its Keep with fill. The first store cannot ask an empty home for at(). A projected, captured cell, updated or conditional target still denotes the evaluated place. Never redirect a saved place or a planned installation. Inside a native finalizer use the groups at the replace event. Select with inGroup, then run only that representative's plan on the prepared values. A branch without a plan completes its installation locally. The final branch covers all remaining selected entries. */
 export function replace(
     reading: Reading,
     frame: mut<Frame>,
@@ -44,5 +44,16 @@ export function install(
     work: InstallValue,
     installation: Installation | null,
 ): void {
+    design();
+}
+
+/** [lld] Install for the active row. The caller controls the selector and completes a direct installation. */
+function replaceAt(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Store<Use> | Update<Use>,
+    place: ExpressionId,
+    value: ExpressionId,
+): boolean {
     design();
 }

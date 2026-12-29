@@ -3,6 +3,7 @@
  * Excludes: Selecting a continuation from the presence of an exception.
  */
 
+import type { NativeGroup } from "@program/targets/control/cleanup";
 import type { StatementRef, Point } from "@core/bodies/structure";
 import type { Event, FinalizeAt, Pending } from "@program/targets/control/events";
 import type { FinalRoute, Frame } from "../frame/frame.js";
@@ -36,12 +37,29 @@ export function nativeSelector(
     design();
 }
 
-/** [lld] Use only completed.entry on a resuming exit. For explicit steps use the current checked index. In a native suite, select groups by the supplied Waiting.entry values and emit the representative's remaining work once per group. Do not replace the pending transfer. */
+/** [lld] Use only completed.entry on a resuming exit. For explicit steps use the current checked index. In a native suite, select groups by the supplied Waiting.entry values and emit the representative's remaining work once per group. Do not replace the pending transfer. Use the same membership predicate as a grouped replacement. */
 export function finishWaiting(reading: Reading, frame: mut<Frame>, id: StatementRef, event: Event): void {
     design();
 }
 
 /** [lld] Record each incoming selector before a native transfer through nested finalizers. Use the supplied FinalizeAt.context to read that exact entry's Waiting.resume. Follow only a named enclosing FinalizeAt. A new transfer during cleanup writes its own selectors. */
 function selectNative(reading: Reading, frame: mut<Frame>, arrival: FinalizeAt): void {
+    design();
+}
+
+/** [lld] Read the innermost waiting reason at Sequence.enter. A return with explicitEnd needs an accessible home until its transfer survives the finalizer. */
+export function holdsResult(reading: Reading, frame: Frame, target: StatementRef): boolean {
+    design();
+}
+/** [lld] Reserve each pending payload at the boundary before either suite is written. Include a single row when an ordinary result can be displaced. */
+export function reserveWaiting(frame: mut<Frame>, event: Event): void {
+    design();
+}
+/** [lld] Select a shared native group by the original rows' innermost Waiting.entry. Use one-based native tags, with zero reserved for no arrival. */
+export function inGroup(frame: mut<Frame>, event: Event, group: NativeGroup, selector: ExpressionId): ExpressionId {
+    design();
+}
+/** [lld] Resume one checked pending transfer after the common synchronous suite. Use the same selector as preserve. Omit empty local continuations. */
+export function restoreSelected(reading: Reading, frame: mut<Frame>, enter: Event, selector: ExpressionId): void {
     design();
 }
