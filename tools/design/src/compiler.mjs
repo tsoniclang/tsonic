@@ -29,15 +29,97 @@ function read(result, file) {
     return result.value;
 }
 
+function inventory(view, file, fileName, text) {
+    const paths = [],
+        members = new Map(),
+        blocks = new Map();
+    const info = node => read(api.nodeInfo(view, node), fileName);
+    const edges = node => read(api.children(view, node), fileName);
+    const root = read(api.rootNode(view, file), fileName);
+    if (root === null || info(root).kind !== "Module") {
+        throw Error(fileName + ":1 <file> rule 1 missing compiler module");
+    }
+
+    function path(node) {
+        for (const child of edges(node)) {
+            if (child.role === "path") {
+                const row = info(child.node);
+                const { start, end, line } = row.site;
+                if (row.kind !== "ModulePath" || row.value === null) {
+                    throw Error(fileName + ":" + (line + 1) + " <file> rule 1 expected the decoded module path");
+                }
+                paths.push({ request: row.value, spelling: text.slice(start, end), line: line + 1 });
+            }
+        }
+    }
+    function span(row) {
+        const { start, end } = row.site;
+        return { start, end };
+    }
+    // Follow the children of a statement as well. A block may belong to
+    // a handler, a nested branch or a function inside an expression.
+    function visit(node, row) {
+        if (row.kind === "Block") {
+            const steps = [];
+            blocks.set(row.site.start, steps);
+            for (const child of edges(node)) {
+                if (child.role === "statements") {
+                    const step = info(child.node);
+                    steps.push(span(step));
+                    visit(child.node, step);
+                }
+            }
+        } else {
+            for (const child of edges(node)) {
+                visit(child.node, info(child.node));
+            }
+        }
+    }
+    function declarations(parent, role) {
+        const result = [];
+        for (const child of edges(parent)) {
+            if (child.role !== role) {
+                continue;
+            }
+            const node = child.node;
+            const row = info(node);
+            result.push(span(row));
+            if (row.kind === "ModuleList") {
+                path(node);
+            } else if (row.kind === "Contract") {
+                members.set(row.site.start, declarations(node, "members"));
+            } else if (row.kind === "Routine" || row.kind === "Constructor") {
+                for (const part of edges(node)) {
+                    if (part.role === "body") {
+                        visit(part.node, info(part.node));
+                    }
+                }
+            }
+        }
+        return result;
+    }
+    const items = declarations(root, "items");
+    return { items, members, blocks, paths };
+}
+
 export function syntax(unit) {
     if (observed.has(unit)) {
         return observed.get(unit);
     }
     const { fileName, text } = unit;
     const view = api.parseFile(fileName, Buffer.from(text));
+    const outcome = api.outcome(view);
+    if (outcome.kind !== "Parsed") {
+        const failure = api.findings(view)[0];
+        const line = (failure?.site.line ?? 0) + 1;
+        const reason = failure ? failure.code + " " + failure.message : outcome.kind;
+        throw Error(fileName + ":" + line + " <file> rule 1 " + reason);
+    }
     const file = read(api.files(view).at(0), fileName);
-    const comments = [],
-        paths = [];
+    if (!read(api.fileInfo(view, file), fileName).complete) {
+        throw Error(fileName + ":1 <file> rule 1 incomplete compiler parse");
+    }
+    const comments = [];
     if (text.includes("//") || text.includes("/*")) {
         const tokens = read(api.tokens(view, file), fileName);
         if (tokens[tokens.length - 1]?.site.start !== text.length) {
@@ -50,26 +132,7 @@ export function syntax(unit) {
             }
         }
     }
-    const root = read(api.rootNode(view, file), fileName);
-    if (root !== null) {
-        for (const item of read(api.children(view, root), fileName)) {
-            if (read(api.nodeInfo(view, item.node), fileName).kind !== "ModuleList") {
-                continue;
-            }
-            for (const child of read(api.children(view, item.node), fileName)) {
-                if (child.role !== "path") {
-                    continue;
-                }
-                const row = read(api.nodeInfo(view, child.node), fileName);
-                if (row.kind !== "ModulePath" || row.value === null) {
-                    throw Error(fileName + ":1 <file> expected the decoded module path");
-                }
-                const { start, end, line } = row.site;
-                paths.push({ request: row.value, spelling: text.slice(start, end), line: line + 1 });
-            }
-        }
-    }
-    const result = { comments, paths };
+    const result = { comments, ...inventory(view, file, fileName, text) };
     observed.set(unit, result);
     return result;
 }

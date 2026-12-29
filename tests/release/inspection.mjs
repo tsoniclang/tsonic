@@ -23,11 +23,23 @@ function fileOf(c, view) {
     return c.files(view).find(file => read(c.fileInfo(view, file)).instance === "app");
 }
 
+function allNodes(c, view, file) {
+    const pending = [read(c.rootNode(view, file))];
+    for (const node of pending) {
+        for (const child of read(c.children(view, node))) {
+            pending.push(child.node);
+        }
+    }
+    return pending;
+}
+
 const answers = [];
 for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@tsonic/mojo"]) {
     test(name + " exposes the same inspection and isolates each check", async () => {
         const c = await import(name);
         assert.equal(c.inspectionType, undefined);
+        assert.equal(c.inspectionMemberType, undefined);
+        assert.equal(c.inspectionChecked, undefined);
         assert.equal(c.inspectionContexts, undefined);
         const parsed = c.parseFile("example.ts", Buffer.from('import { item } from "./\\u0061";'));
         const syntaxFile = read(c.files(parsed).at(0));
@@ -46,12 +58,7 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         assert.equal(c.outcome(view).kind, "Checked");
         assert.equal(c.findings(view).length, 0);
         const file = fileOf(c, view);
-        const nodes = [read(c.rootNode(view, file))];
-        for (const node of nodes) {
-            for (const child of read(c.children(view, node))) {
-                nodes.push(child.node);
-            }
-        }
+        const nodes = allNodes(c, view, file);
         const call = nodes.find(node => read(c.nodeInfo(view, node)).kind === "Call");
         const context = read(c.contexts(view, call))[0];
         const type = read(c.expressionType(view, call, context));
@@ -69,6 +76,29 @@ for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@ts
         description.actuals.length = 0;
         assert.equal(read(c.contextInfo(view, closed)).actuals[0], type);
         assert.equal(read(c.expressionType(view, inside, closed)), type);
+        const applied = inspect(
+            c,
+            `
+            class Box<T extends Copy>{
+                value:T;
+                constructor(x:T){this.value=x;}
+                get():T{return this.value;}
+            }
+            export function get(x: Box<int32>):int32{return x.get();}
+        `,
+        );
+        assert.equal(c.outcome(applied).kind, "Checked");
+        const pending = allNodes(c, applied, fileOf(c, applied));
+        const get = pending.find(node => read(c.nodeInfo(applied, node)).kind === "Call");
+        const target = read(c.callInfo(applied, get, read(c.contexts(applied, get))[0]));
+        const members = read(c.members(applied, target.receiver));
+        const method = members.find(m => m.name === "get");
+        assert.equal(read(c.printType(applied, method.type)), "() => int32");
+        assert.equal(
+            read(c.signatureInfo(applied, method.signatures[0])).result,
+            members.find(m => m.name === "value").type,
+        );
+        assert.equal(c.members(view, target.receiver).kind, "InvalidQuery");
         const rejected = inspect(c, "export function f(n: int32): string { return n; }");
         assert.equal(c.outcome(rejected).kind, "Rejected");
         assert.equal(c.fileInfo(rejected, file).kind, "InvalidQuery");

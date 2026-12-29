@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { syntax } from "../src/compiler.mjs";
 import { compile } from "../src/compile.mjs";
-import { comments } from "../src/contract.mjs";
+import { children, comments, records } from "../src/contract.mjs";
 import { tree } from "../src/tree.mjs";
 
 function design(text) {
@@ -59,4 +59,35 @@ test("diagnostic positions following supplementary text still name the failed de
         ),
         JSON.stringify(errors),
     );
+});
+
+test("the grammar orders attributes, members and steps inside separate blocks", () => {
+    const text = [
+        "/* 😀 */ attr(tag());",
+        "export class C {",
+        "  field: int32;",
+        "  run(): void { if (ok) { a(); b(); } else { c(); } }",
+        "}",
+    ].join("\r\n");
+    const unit = design(text).parsed.get("entry.ts");
+    const entries = [...records(unit).values()];
+    assert.deepEqual(
+        entries.map(entry => entry.label),
+        ["C", "C.field", "C.run"],
+    );
+    assert.equal(entries[0].attrs[0].getText(), "attr(tag());");
+    const [branch] = children(entries[2].node.body);
+    assert.deepEqual(
+        children(branch.thenStatement).map(node => node.getText()),
+        ["a();", "b();"],
+    );
+    assert.deepEqual(
+        children(branch.elseStatement).map(node => node.getText()),
+        ["c();"],
+    );
+});
+
+test("a TypeScript-only step fails with its compiler diagnostic on the original line", () => {
+    const unit = design("/* 😀 */\r\nexport function broken():void {\r\n design?.();\r\n}").parsed.get("entry.ts");
+    assert.throws(() => records(unit), /entry\.ts:3 <file> rule 1 SYN03/);
 });
