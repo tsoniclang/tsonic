@@ -27,7 +27,7 @@ function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 function field(symbols: Symbols, lines: mut<string[]>, row: Routine, i: uint32): void {
     const slot = row.variables[i];
     const name = symbols.spelling(typeName(slot.type));
-    lines.push(`        internal ${name} ${symbols.slots[i]};`);
+    lines.push(`        internal ${name} ${slot.name};`);
 }
 
 export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine, outcome: Type): void {
@@ -45,7 +45,7 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
         lines.push("        flow.context = context;");
     }
     for (const id of row.inputs) {
-        lines.push(`        flow.${symbols.slots[id]} = ${symbols.slots[id]};`);
+        lines.push(`        flow.${row.variables[id].name} = ${row.variables[id].name};`);
     }
     if (sequence) {
         lines.push("        return flow.Start();");

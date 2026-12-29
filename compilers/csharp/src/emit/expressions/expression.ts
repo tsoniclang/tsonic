@@ -164,7 +164,11 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     if (!source.body.expression(use.expression).reachable) {
         return frame.add(new DefaultValue());
     }
+    const previous = frame.resultHome;
+    const saved = use.save;
+    frame.resultHome = saved !== null && use.mode.owned() ? frame.homes.local(saved) : null;
     const value = writeExpression(frame, source, use.expression, writable);
+    frame.resultHome = previous;
     const outer = frame.type;
     frame.type = frame.routine.expressionTypes[value];
     const place: borrow<Location | null> = use.place;
@@ -631,9 +635,10 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
             ? selection.facts.bodies.instance(target)
             : selection.facts.bodies.closure(target);
         const body = selection.body(number, new Host());
-        const input = body.binding(rowAt(body.signature.parameters, index));
+        const id = rowAt(body.signature.parameters, index);
+        const input = body.binding(id);
         const formal = listHome(source.layout, input, armType(source.layout.shapes, type));
-        if (storedInput(body, input, formal)) {
+        if (storedInput(body, id, formal)) {
             return writeStoredLoan(frame, source, use);
         }
         if (formal.view) {
@@ -680,7 +685,7 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
         const signature = kind.target.signature;
         temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
     }
-    if (whole === null && !named && temporary) {
+    if (is<CopyValue>(use.access) || (whole === null && !named && temporary)) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;
@@ -698,6 +703,7 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
         selected = location(frame, source, rowAt(use.support, 0).backing);
     } else if (use.place === null && !named) {
+        frame.type = native;
         selected = frame.keep(value);
     }
     const place: borrow<Location | null> = use.place;
@@ -716,6 +722,10 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     }
     frame.type = native;
     frame.type.address = true;
+    if (frame.routine.expressionTypes[selected].address) {
+        frame.type = outer;
+        return selected;
+    }
     const item: borrow<Expression> = frame.routine.expressions[selected];
     if (is<Reference>(item) && !item.constant) {
         const slot: uint32 = item.slot;
@@ -762,7 +772,7 @@ function callReceiver(frame: mut<Frame>, source: Source, node: Call<Use, Invocat
         const receiver = body.signature.receiver;
         if (receiver !== null) {
             const input = body.binding(receiver);
-            if (storedInput(body, input, armType(source.layout.shapes, input.type))) {
+            if (storedInput(body, receiver, armType(source.layout.shapes, input.type))) {
                 return writeStoredLoan(frame, source, use);
             }
         }

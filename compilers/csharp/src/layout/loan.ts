@@ -1,3 +1,5 @@
+import { rowAt, rowCount } from "@platform/list";
+import type { BindingRef } from "@core/bodies/structure";
 import {
     type Binding,
     type SelectedBody,
@@ -72,7 +74,20 @@ export function lend(use: Use, binding: Binding): boolean {
     );
 }
 
-export function storedInput(body: SelectedBody, input: Binding, type: Type): boolean {
+export function copiedInput(body: SelectedBody, input: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(body.signature.homes); i += 1) {
+        if (rowAt(body.signature.homes, i).input.position === input) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boolean {
+    if (copiedInput(body, id.position)) {
+        return false;
+    }
+    const input = body.binding(id);
     const activation = is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
     const storage: borrow<Storage> = input.storage;
     return (

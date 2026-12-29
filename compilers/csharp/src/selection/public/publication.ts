@@ -2,7 +2,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import { Host, Task } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
-import { scalarInput, storedInput } from "../../layout/loan.js";
+import { scalarInput, storedInput, copiedInput } from "../../layout/loan.js";
 import type { TypeContents } from "@program/types/type-contents";
 import { needsHandle } from "./ownership.js";
 import { textOfType } from "@program/types/type-text";
@@ -149,8 +149,8 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     row.waits = waits;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        const formal = body.binding(rowAt(body.signature.parameters, i));
-        const label = formal.name;
+        const formal = rowAt(body.signature.parameters, i);
+        const label = body.binding(formal).name;
         row.parameters.push(label === null ? `Encoded_Arg${i}` : memberName(label));
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         const slice = program.types.kind(input.type).same(kindSlice);
@@ -187,6 +187,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
         }
         if (
             input.content.read() &&
+            !copiedInput(body, formal.position) &&
             field.callback === null &&
             !scalarInput(field.type, program.types.binding(sig.origins), sig.receiver, i)
         ) {

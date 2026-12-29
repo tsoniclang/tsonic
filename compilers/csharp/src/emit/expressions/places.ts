@@ -1,3 +1,4 @@
+import { stableHome } from "./expression.js";
 import { retainLocal } from "../statements/iteration.js";
 import { failAt, completeAt, completedAt } from "../cleanup/entries.js";
 import { armType } from "../../layout/shape.js";
@@ -110,10 +111,23 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
-    if (address && destination.storage.suspended && !frame.routine.variables[index].mode.isEmpty()) {
+    if (
+        address &&
+        (destination.storage.suspended || destination.storage.captured) &&
+        !frame.routine.variables[index].mode.isEmpty()
+    ) {
         frame.type = target;
         frame.type.address = true;
-        const descriptor = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
+        const operand: borrow<Expression> = frame.routine.expressions[initial];
+        let home = "";
+        if (is<Reference>(operand) && !operand.constant) {
+            const slot: uint32 = operand.slot;
+            stableHome(frame, slot);
+            home = frame.routine.variables[slot].backing;
+        }
+        const descriptor = !home.isEmpty()
+            ? frame.add(new Syntax([home], []))
+            : frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(() => ref ", ")"], [initial]));
         retainLocal(frame, index, descriptor);
     } else {
         frame.emit(move(declaration));
@@ -212,6 +226,13 @@ export function finishValue(frame: mut<Frame>, source: Source, at: Point, value:
             frame.emit(new Evaluate(value));
         }
         frame.performed = value;
+    } else if (frame.resultHome !== null && reference.isEmpty()) {
+        const local = frame.resultHome;
+        frame.emit(new Declare(local, value, false));
+        const previous = frame.type;
+        frame.type = frame.routine.variables[local].type;
+        held = frame.add(new Reference(local));
+        frame.type = previous;
     } else {
         held = frame.hold(value, reference);
     }

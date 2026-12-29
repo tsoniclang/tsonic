@@ -45,8 +45,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         }
         const slot = row.variables[id];
         const type = symbols.spelling(typeName(slot.type));
-        args.push(`${attributes(row.attributes, i)}${slot.mode}${type} ${symbols.slots[id]}`);
-        names.push(slot.mode + symbols.slots[id]);
+        args.push(`${attributes(row.attributes, i)}${slot.mode}${type} ${slot.name}`);
+        names.push(slot.mode + slot.name);
     }
     const modifier = !member
         ? "static "

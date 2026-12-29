@@ -80,7 +80,8 @@ export function leaving(
             const groups = source.cleanup.nativeGroups(event);
             const count = rowCount(groups);
             frame.routine.leave();
-            const held = payload !== null && count > 1 ? frame.hold(payload, mode) : payload;
+            let held = payload !== null && count > 1 ? frame.hold(payload, mode) : payload;
+            let installed = false;
             let redirected: uint32 = 0;
             for (let j: uint32 = 0; j < count; j += 1) {
                 const group = rowAt(groups, j);
@@ -101,6 +102,19 @@ export function leaving(
                 if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
                     const target = saved === null ? null : frame.homes.local(saved);
                     jumps = redirect(frame, destination, held, target, work);
+                    if (!jumps && target !== null && held !== null && frame.pendingResults.contains(target)) {
+                        frame.routine.leave();
+                        const previous = frame.type;
+                        frame.type = frame.routine.variables[target].type;
+                        const place = frame.add(new Reference(target));
+                        frame.type = previous;
+                        if (!installed) {
+                            frame.emit(new Assign(place, held, "="));
+                            installed = true;
+                        }
+                        held = place;
+                        frame.routine.enter(arm);
+                    }
                 }
                 if (jumps) {
                     redirected += 1;
@@ -125,7 +139,7 @@ export function leaving(
             if (frame.routine.blocks[prefix].nodes.len() === 0) {
                 return new WrittenExit(held, false);
             }
-            const result = held === null || count > 1 ? held : frame.hold(held, mode);
+            const result = held === null || count > 1 || installed ? held : frame.hold(held, mode);
             frame.routine.appendPrefix(prefix);
             return new WrittenExit(result, false);
         }
@@ -195,7 +209,7 @@ function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
         if (!join.results.insert(home)) {
             continue;
         }
-        let live = false;
+        let live = frame.pendingResults.contains(home);
         for (const outer of frame.joins) {
             if (outer.results.contains(home)) {
                 live = true;
@@ -389,6 +403,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
 }
 
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
+    reservePending(frame, source, last);
     frame.finalizers.push(last.position);
     const block = child(frame, source, last);
     frame.finalizers.pop();
@@ -444,5 +459,43 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         }
         frame.routine.leave();
         emitGroup(frame, event, group, rowCount(groups), block);
+    }
+}
+
+function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
+    const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(last).kind;
+    if (!is<Sequence>(sequence)) {
+        throw new Error("A projected finalizer requires a sequence");
+    }
+    const entry = eventAt(source.body, sequence.enter);
+    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const wait = waiting(entry, i);
+        const payload = wait.pending.payload;
+        if (payload === null || !is<ReturnResult>(wait.pending.reason) || !wait.pending.mode.owned()) {
+            continue;
+        }
+        const local = frame.homes.local(payload);
+        const type = frame.routine.variables[local].type;
+        if (!type.storage() && !source.layout.shapes.selected.facts.hasDuty(source.body.binding(payload).type)) {
+            continue;
+        }
+        if (!frame.pendingResults.insert(local)) {
+            continue;
+        }
+        let declared = false;
+        for (const join of frame.joins) {
+            if (join.results.contains(local)) {
+                declared = true;
+            }
+        }
+        if (!declared) {
+            const outer = frame.type;
+            frame.type = type;
+            const initial = frame.add(new DefaultValue());
+            frame.emit(new Declare(local, initial, false));
+            frame.type = outer;
+        }
     }
 }

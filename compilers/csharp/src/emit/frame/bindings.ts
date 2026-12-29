@@ -1,4 +1,4 @@
-import { storedInput } from "../../layout/loan.js";
+import { storedInput, copiedInput } from "../../layout/loan.js";
 import { spanType } from "../values/array.js";
 import type { Selection } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
@@ -168,7 +168,7 @@ export class Homes {
             if (is<ConstructorBody>(form)) {
                 routine.variables[receiverSlot].localStorage = false;
             } else {
-                installInput(layout, routine, body, body.binding(receiver), receiverSlot);
+                installInput(layout, routine, body, receiver, receiverSlot);
                 if (is<SequenceBody | AsyncSequence>(form) || (is<Task>(form) && body.canSuspend)) {
                     routine.inputs.push(receiverSlot);
                 }
@@ -183,9 +183,8 @@ export class Homes {
         }
         for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
             const ref = rowAt(signature.parameters, i);
-            const input = body.binding(ref);
             const slot = this.local(ref);
-            installInput(layout, routine, body, input, slot);
+            installInput(layout, routine, body, ref, slot);
             routine.inputs.push(slot);
         }
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
@@ -343,11 +342,11 @@ function installInput(
     layout: mut<Layout>,
     routine: mut<Routine>,
     body: SelectedBody,
-    input: Binding,
+    id: BindingRef,
     slot: uint32,
 ): void {
     const current = routine.variables[slot];
-    if (storedInput(body, input, current.type)) {
+    if (storedInput(body, id, current.type)) {
         let storage = current.type;
         storage.address = true;
         let formal = new Variable(storage, "", current.scope);
@@ -355,6 +354,11 @@ function installInput(
         formal.captured = current.captured;
         routine.variables[slot] = formal;
         layout.requests.runtime.addresses = true;
+    } else if (copiedInput(body, id.position) && !current.mode.isEmpty()) {
+        let copied = new Variable(current.type, "", current.scope);
+        copied.name = current.name;
+        copied.captured = current.captured;
+        routine.variables[slot] = copied;
     }
-    routine.variables[slot].localStorage = false;
+    routine.variables[slot].localStorage = body.binding(id).mode.owned();
 }

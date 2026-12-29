@@ -30,6 +30,15 @@ export function control(
     indent: string,
     tree: Tree | null,
 ): void {
+    for (const id of row.inputs) {
+        const input = row.variables[id];
+        if (!input.backing.isEmpty()) {
+            const type = symbols.spelling(typeName(input.type));
+            lines.push(
+                `${indent}var ${input.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${input.name}));`,
+            );
+        }
+    }
     let stack: Piece[] = [];
     pushNodes(stack, row, indent, 0);
     render(symbols, lines, row, stack, tree);
@@ -230,7 +239,7 @@ function localHeader(symbols: Symbols, row: Routine): string {
     for (const index of row.inputs) {
         const slot = row.variables[index];
         const name = symbols.spelling(typeName(slot.type));
-        args.push(`${slot.mode}${name} ${symbols.slots[index]}`);
+        args.push(`${slot.mode}${name} ${slot.name}`);
     }
     const result = symbols.spelling(typeName(row.result));
     return `${result} ${row.authored}(${args.join(", ")})`;

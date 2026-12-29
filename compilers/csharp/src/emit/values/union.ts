@@ -185,14 +185,7 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
             result = frame.add(move(descriptor));
         } else {
             const prefix = whole ? "From(" : `Of(${tag}U, `;
-            const location =
-                is<Reference>(item) &&
-                frame.routine.variables[item.slot].mode.isEmpty() &&
-                !item.constant &&
-                !native.scalar &&
-                !native.indirect;
-            const load = location ? "Of(() => ref " : "Snapshot(";
-            const text = "global::Tsonic.Runtime.UnionLoan." + prefix + "global::Tsonic.Runtime.Loan." + load;
+            const text = "global::Tsonic.Runtime.UnionLoan." + prefix + "global::Tsonic.Runtime.Loan.Snapshot(";
             result = frame.add(new Syntax([text, "))"], [value]));
         }
     }
