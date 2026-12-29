@@ -220,7 +220,14 @@ string. Do not interpret exception text. Transfer the same error
 through completion, source inspection and rethrow. Part 3 owns the
 operation site and replacement by later failing cleanup.
 
-Use the ordinary selected declaration to read native detail. A terminal
+Use the ordinary selected declaration to read native detail. A generated
+host fault implements `Tsonic.Native.IHostFailure` in the inspected SDK
+contract. Expose Kind, Number, Code and Place from the original payload.
+Read a present kind before inspecting the CLR cause. Zero denotes Other.
+A missing kind leaves cause classification to the platform. Keep the
+claim bit private to the original fault.
+
+A terminal
 installation failure has the declared no-return effect and cannot be
 caught as an ordinary source fault. Neither call determines driver
 demand. Claim uses exclusive access to the original offer state.

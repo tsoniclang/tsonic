@@ -146,7 +146,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     selectMembers(selected, tree, selection.main);
     let used = new Runtime();
-    used.bounded = options.nativeSources;
+    used.bounded = options.nativeSources || selected.driver.host !== null;
     used.include(tree, types);
     if (selection.main !== null && selected.failures.body(selection.main)) {
         used.faults = true;

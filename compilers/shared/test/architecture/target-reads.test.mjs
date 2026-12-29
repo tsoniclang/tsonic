@@ -210,6 +210,23 @@ test("layout reads closed type arguments, integer spelling and a known external 
     assert.throws(() => check(reader.replace("applied(t)", "actuals(t)")), /Types.actuals/);
 });
 
+test("a writer can distinguish stored, pending and absent arguments without changing the evidence", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        function stored(program: Program, type: TypeId) {
+            const storage = program.types.hiddenArgument(type, 0);
+            return storage !== null && storage.present() && !storage.pending();
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("storage.present()", "storage.same(storage)")), /HiddenStorage.same/);
+    assert.throws(
+        () => check(reader.replace("!storage.pending()", "(storage.pending = null)")),
+        /write to HiddenStorage.pending/,
+    );
+});
+
 test("candidate providers may index bodies without writing rows or building slot tables", () => {
     const reader = `
         import { BodyList, SlotSpace } from "@program/rows/body-list";

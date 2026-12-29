@@ -67,6 +67,6 @@ function runProgram(files, args, slash) {
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }
 
-for (const name of ["holes", "nulls", "primes", "foreign", "weak", "mixed"]) {
+for (const name of ["holes", "nulls", "primes", "foreign", "weak", "mixed", "deep"]) {
     test(name, () => runApplication(name, (files, args) => runProgram(files, args, name === "mixed")));
 }
