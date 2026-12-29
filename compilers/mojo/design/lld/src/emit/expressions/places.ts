@@ -57,3 +57,8 @@ export function savedOperand(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. */
+export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
+    design();
+}

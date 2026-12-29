@@ -22,7 +22,7 @@ export function request(
     design();
 }
 
-/** [lld] Lend, copy or consume at deliver.point. Initialize the selected index in this same visit only when present. An element names a place to move from. A cursor has already produced an owner through take(), as has a delivered producer result. Transfer the result directly and never take from its temporary again. */
+/** [lld] Lend, copy or consume at deliver.point. Initialize the selected index in this same visit only when present. An element names a place to move from. A cursor has already produced an owner through take(), as has a delivered producer result. Transfer the result directly and never take from its temporary again. A borrowed cursor result is an optional loan. Expose its pointer when delivering the item to its selected binding. For a saved cursor, keep the request inside the fresh part of the iteration and resume after delivery. */
 export function deliver(
     reading: Reading,
     frame: mut<Frame>,

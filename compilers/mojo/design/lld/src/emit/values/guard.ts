@@ -11,7 +11,7 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] For the matching FinalizeAt, retain the indicated payload in its typed home, set the exact entry selector, and exit the one-shot protection. Return false for native finalizers. */
+/** [lld] For the matching FinalizeAt, retain the indicated payload in its typed home, set the exact entry selector, and exit the one-shot protection. Return false for native finalizers. An explicit transfer already installed its payload. A native failure enters through the handler and fills the same selected storage there. Never resave the occupant into itself. */
 export function preserve(
     reading: Reading,
     frame: mut<Frame>,

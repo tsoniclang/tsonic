@@ -144,7 +144,7 @@ function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. For a terminal finalizer with no fallthrough, seal the native step after the child guard with the unreachable intrinsic. A resume that bypasses the child is not an implicit successful return. */
+/** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. For a terminal finalizer with no fallthrough, seal the native step after the child guard with the unreachable intrinsic. A resume that bypasses the child is not an implicit successful return. Reserve the pending payloads of the selected waiting rows before rendering their source or destination. A local waiting transfer crosses a native suite even when it crosses no pause. */
 function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }

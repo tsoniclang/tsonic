@@ -24,7 +24,7 @@ export function depart(
     design();
 }
 
-/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. Use the same native forwarding operation after a nested protected suite. Give a matching FinalizeAt to preserve before performing the eventual return, raise or loop jump. */
+/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. Use the same native forwarding operation after a nested protected suite. Give a matching FinalizeAt to preserve before performing the eventual return, raise or loop jump. Take the held result or failure at its final destination. An intermediate finalizer retains its payload. */
 export function arrive(
     reading: Reading,
     frame: mut<Frame>,
@@ -50,7 +50,7 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     design();
 }
 
-/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. */
+/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. */
 export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, value: ExpressionId | null): boolean {
     design();
 }
