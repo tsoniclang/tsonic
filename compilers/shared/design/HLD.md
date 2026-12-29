@@ -127,6 +127,17 @@ Before the first stage, the sources are collected:
 
 Automatic imports belong to each package instance. Collect them like explicit imports. The compiler supplies the language modules itself.
 
+A slash factory belongs to one package instance. Admit its optional
+`useSlash` setting in the round that first supplies a module of that
+instance. The caller can supply the setting and the module in either
+order within that round. Other installations may already be in use.
+Check each new row once and give it to discovery before following imports.
+Request the factory when that instance is first reached. Without a setting
+the instance keeps its original default. A second setting in the same
+round or a setting for an absent instance gives `IN03`. A change after
+that instance's first round or after native descriptions begin gives
+`IN10`. Check settings paths against the complete catalog at the end.
+
 The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](../../../docs/language/LANGUAGE.md#project-and-names)) A text of `code` adds no module: it becomes a function in the module where the `code` stands.
 
 Within a body, read the tree, resolve the names and types, put the operations in order and check them. The driver requests declarations, proofs and concrete bodies as their inputs become known. It can request checked dependencies for evaluation before it has the rest of the program. For example, `comptime(id<int32>(3))` can require an application that no runtime entry calls. Establish the open promise and check what changes on substitution. Solve recursive effects together. A request cannot read an unfinished answer.
