@@ -25,6 +25,15 @@ cleanup. An adapter for a body with less demand can ignore an unneeded
 hidden input. Thread affinity and starting a task are separate facts.
 Selection has closed all suppliers and ends. Never recompute their demand.
 
+### Release
+
+Pass the executor by value to a demanded hook, generated policy or
+work traversal. Keep it on the traversal stack only. A demanded Step
+reads it there. A missing executor is an error. Other traversals use the
+plain stack and the same Step signature. Generic owners take the release
+policy by value for the operation. Its readonly struct carries the selected
+executor or is empty. Moving a value never moves a caller executor with it.
+
 ### Library entry
 
 When a published body needs the executor, expose the selected driver

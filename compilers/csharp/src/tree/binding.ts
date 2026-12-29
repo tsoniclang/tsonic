@@ -20,6 +20,7 @@ export class Transport implements ImplicitlyCopyable {
     extent: uint32 | null;
     callback: uint32 | null;
     exportOnly: boolean;
+    needsFrame: boolean;
     retained: boolean;
 
     constructor(type: Type, scalar: Type, armIndex: uint32, native: string) {
@@ -39,6 +40,7 @@ export class Transport implements ImplicitlyCopyable {
         this.extent = null;
         this.callback = null;
         this.exportOnly = false;
+        this.needsFrame = false;
         this.retained = false;
     }
 }
@@ -71,7 +73,23 @@ export class DelegateCall {
     }
 }
 
+// Part 5 §13. The closed install body determines the optional question
+// and the type of the stop action that it transfers back to the awaiter.
+export class Subscription implements ImplicitlyCopyable {
+    readonly install: uint32;
+    readonly stop: uint32;
+    readonly question: Type;
+    readonly present: uint32;
+    constructor(install: uint32, stop: uint32, question: Type, present: uint32) {
+        this.install = install;
+        this.stop = stop;
+        this.question = question;
+        this.present = present;
+    }
+}
+
 export class Adapter {
+    subscription: Subscription | null;
     operation: string;
     executor: string;
     impossible: boolean;
@@ -108,6 +126,7 @@ export class Adapter {
         this.outputs = [];
         this.impossible = false;
         this.operation = "";
+        this.subscription = null;
         this.executor = "";
         this.products = [];
         this.delegates = [];

@@ -117,7 +117,7 @@ export function second(items: int32): int32 {
 
 ## Check a library for other Tsonic programs
 
-Leave `main` out of the settings. A [source library](writing-libraries.md) installs its source files. Another program compiles the modules it imports. Check a library on its own with `check`. That checks every module available to the target.
+Leave `main` out of the settings. A [source library](writing-libraries.md) installs its source files. Another program compiles the modules it imports. Check a library on its own with `check`. It checks all public modules available on that target and the modules they depend on.
 
 ```json {file="tsonic.json" project="amounts"}
 { "name": "amounts", "targets": ["js", "mojo", "csharp", "rust"] }

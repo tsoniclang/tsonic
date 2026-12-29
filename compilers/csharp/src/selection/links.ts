@@ -91,6 +91,7 @@ export function selectLinks(program: Program, selected: Selection, names: Output
 
 export function buildAdapters(
     program: Program,
+    selected: Selection,
     layout: mut<Layout>,
     names: OutputNames,
     bindings: Link[],
@@ -109,7 +110,7 @@ export function buildAdapters(
             continue;
         }
         if (supplier === null) {
-            const runtime = runtimeAdapter(program, layout, external, key.position);
+            const runtime = runtimeAdapter(program, selected, layout, external, key.position);
             if (runtime === null) {
                 const role = external.rules.effects.runtime;
                 return new Refusal(
@@ -152,10 +153,12 @@ export function buildAdapters(
                     binding.site,
                 );
             }
-            if (part.keyword === "global::Tsonic.Runtime.Foreign" && !external.rules.effects.closeMayFail) {
+            if (part.keyword === "global::Tsonic.Runtime.Foreign") {
                 return new Refusal(
                     "CSHARP_LINK",
-                    `${external.name} needs failsclose for disposal of an unclaimed owner.`,
+                    external.rules.effects.closeMayFail
+                        ? `${external.name} needs a transferable late release and a package delivery for disposal failure.`
+                        : `${external.name} needs failsclose for disposal of an unclaimed owner.`,
                     binding.site,
                 );
             }

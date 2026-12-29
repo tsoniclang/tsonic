@@ -22,15 +22,31 @@ operation:
 | Identity | The id, for one declaration of one installed copy. For a file, the exact text for which the statements were written |
 | Signature | Type/static parameters and bounds, receiver, each parameter in order, ownership/access mode, result type and origin expressions |
 | Effects | Normal result, possible errors, writes, transfer point, retention and escape, reentry/callback sites, thread affinity, completion and suspension where applicable |
-| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits |
+| Trusted conditions | Evidence of safety over the entire domain, a stated obligation, or an unchecked obligation at an ordinary raw call |
 | Allowed values | For an input that takes only certain texts, numbers or truth values: the list. The argument is a constant of it (EXTERNAL03) |
 | Device | A kernel input, permission to call a function on a device, required features, access to memory, synchronization and group-uniform results. See [Functions on a device](GPU.md). |
 | Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
 
 **What is not stated.** A fact without a statement has the most careful value:
 the operation can fail, an owned input is kept, a `mut` input is replaced. Where
-no value is careful enough, the declaration is refused (EXTERNAL02): this is so
-for the condition, the thread and the place of a loan.
+no value is careful enough, reject the contract. An authored external
+declaration must state its calling thread and caller obligations and
+identify the source of every returned loan (`EXTERNAL02`).
+
+**Ordinary raw calls.** A target reader may describe an ordinary operation
+without evidence about its caller obligations. Preserve that absence
+when comparing a binding. It cannot justify `requires: "nothing"`.
+Only when forming the contract of a direct raw call, treat the missing
+evidence as a residual obligation. A plain call gives `UNSAFE01`.
+With `unsafe(() => operation())` the author vouches for the native
+preconditions of that call. The same rule applies when the reader
+requires a check but gives no wording. Keep those two kinds of
+evidence distinct.
+
+No acknowledgement supplies a missing thread, storage guarantee,
+loan origin, implementation or overload. Keep all checks for operations
+with a special contract. An implicit operation with no acknowledgement
+site cannot use this permission.
 
 **What is left out.** A target names each part of a library that has no form
 here, with the reason. Its use is LINK10. This includes a call that could mean an
@@ -95,10 +111,10 @@ acknowledgement itself does not test the stated precondition.
   construction, validation on every relevant path, or an actual external
   invariant. A false acknowledgement is an unsound implementation of that
   wrapper; the compiler cannot verify arbitrary native claims.
-- An operation without evidence that it is safe is an unsafe operation. Its
-  condition names the operation, the library and version, and what the author
-  vouches for, including what the library keeps. It covers later calls that the
-  author writes on the returned objects, but no missing fact. A step without a
+- When documenting an unchecked native call, name the operation, the
+  library and version, and what the author vouches for, including what
+  the library keeps. Account for subsequent uses of returned objects.
+  Each further unsafe call requires its own acknowledgement. A step without a
   place in the source to acknowledge it, such as an automatic release, a
   conversion or a step of a loop, cannot have a condition.
 - An API requiring a precondition of its **caller** must expose it in its
