@@ -80,11 +80,15 @@ test("modifiers, attributes, bounds, constants, members and overload order", () 
         ["export function f<T extends A>():void{}", "export function f<T extends B>():void{}"],
         ["attr(a());" + run, "attr(b());" + body],
         [run, "attr(a());" + body],
-        [pick("int32") + ";" + pick("string") + ";", pick("string") + ";" + pick("int32") + ";"],
+        [pick("int32") + "{}" + pick("string") + "{}", pick("string") + "{}" + pick("int32") + "{}"],
         [run, body + body],
     ]) {
         assert.ok(check(a, b).includes(3), a);
     }
+    assert.throws(
+        () => check(pick("int32") + ";" + pick("string") + ";", pick("string") + ";" + pick("int32") + ";"),
+        /run\.ts:1 <file> rule 1 SYN04/,
+    );
     assert.deepEqual(check(run, body + "function helper(){}"), []);
     assert.deepEqual(check("export const k=0xffff;", "export const k=65_535;"), []);
 });
@@ -100,16 +104,10 @@ test("kept steps and comments keep their nesting, multiplicity and order", () =>
     ]) {
         assert.deepEqual(inside(kept, wrong), [4]);
     }
-    for (const text of [
-        "design(x);",
-        "return design();",
-        "this.design();",
-        "design<number>();",
-        "design?.();",
-        "/* a */ /* a */",
-    ]) {
+    for (const text of ["design(x);", "return design();", "this.design();", "design<number>();", "/* a */ /* a */"]) {
         assert.deepEqual(inside(text, "/* a */"), [4]);
     }
+    assert.throws(() => inside("design?.();", "/* a */"), /run\.ts:1 <file> rule 1 SYN03/);
     assert.deepEqual(inside("design();", "log();"), []);
 });
 test("marked comments are forbidden anywhere in code, unlike data", () => {

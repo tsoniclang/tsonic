@@ -3,6 +3,7 @@
  * Excludes: Discovery and language decisions
  */
 import { design } from "../design.js";
+import type { Types } from "../types/formation/formation.js";
 import type { Inspection } from "../project/check.js";
 import type { Check } from "./check.js";
 import type { Units } from "../base/text/units.js";
@@ -23,6 +24,8 @@ export class InspectionView {
         design();
     }
 }
+
+export type { Types };
 
 export class FileRow {
     readonly instance: string;

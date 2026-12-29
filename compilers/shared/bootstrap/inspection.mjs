@@ -47,7 +47,7 @@ class Revision {
     outcome() {
         const check = this.raw.check;
         if (check === null) {
-            return { kind: "Parsed" };
+            return { kind: this.raw.accepted ? "Checked" : "Parsed" };
         }
         if (check.issue) {
             return { kind: "InputIssue", issue: detached(check.issue) };
@@ -55,7 +55,7 @@ class Revision {
         if (check.limit) {
             return { kind: "Limit", limit: detached(check.limit) };
         }
-        return { kind: check.program ? "Checked" : "Rejected" };
+        return { kind: "Rejected" };
     }
     handle(kind, index) {
         if (index === null) {
@@ -131,7 +131,9 @@ export function parseFile(path, bytes) {
     return wrap(engine.parseFile(path, bytes));
 }
 export function inspectProject(project) {
-    return wrap(engine.inspectProject(project));
+    const result = engine.inspectProject(project);
+    const program = result.check?.program;
+    return wrap(program ? engine.inspectionChecked(result.source, program.types) : result);
 }
 export function outcome(view) {
     return owners.get(view)?.outcome() ?? invalid();
@@ -319,23 +321,26 @@ export const members = read("type", (v, id) => {
     if (!t) {
         return unavailable("typing");
     }
-    return value(
-        rows(
-            t.members.map(m => {
-                const declaration = m.declaration === null ? null : v.names().byName.get(m.declaration);
-                return {
-                    name: m.name,
-                    kind: declaration ? nodeDetails(v, declaration.node).kind : "Field",
-                    declaration: v.handle("declaration", m.declaration),
-                    access: declaration?.restricted ? "private" : "public",
-                    type: v.handle("type", m.type ?? declaration?.type ?? null),
-                    signatures: rows(
-                        declaration?.signature == null ? [] : [v.signature(declaration.signature, m.declaration)],
-                    ),
-                };
-            }),
-        ),
-    );
+    const result = [];
+    for (const m of t.members) {
+        const declaration = m.declaration === null ? null : v.names().byName.get(m.declaration);
+        let type = m.type;
+        if (declaration?.type != null) {
+            type = engine.inspectionMemberType(v.raw, id, declaration.type);
+            if (type === null) {
+                return unavailable("typing");
+            }
+        }
+        result.push({
+            name: m.name,
+            kind: declaration ? nodeDetails(v, declaration.node).kind : "Field",
+            declaration: v.handle("declaration", m.declaration),
+            access: declaration?.restricted ? "private" : "public",
+            type: v.handle("type", type),
+            signatures: rows(declaration?.signature == null ? [] : [v.signature(type, m.declaration)]),
+        });
+    }
+    return value(rows(result));
 });
 
 function parameter(v, node) {

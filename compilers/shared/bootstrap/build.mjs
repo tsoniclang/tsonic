@@ -32,6 +32,7 @@ async function contract(target) {
     const projections = new Map([
         ["parseFile", 2],
         ["inspectProject", 1],
+        ["inspectionChecked", 2],
         ["inspectionMessage", 1],
         ["inspectionFiles", 1],
         ["inspectionText", 2],
@@ -41,6 +42,7 @@ async function contract(target) {
         ["inspectionDeclarations", 1],
         ["inspectionContexts", 2],
         ["inspectionType", 2],
+        ["inspectionMemberType", 3],
     ]);
     known.set("createInspectionProject", 1);
     const exposed = [...known.keys()];
