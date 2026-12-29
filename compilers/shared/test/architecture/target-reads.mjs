@@ -210,7 +210,7 @@ allow(
 allow(
     "core/bodies/expressions",
     `Literal Read Field Member SharedField ArmValue Element ThroughLoan Projection TypeTest Cast Scalar
-    Negate Compare Prefix Conditional ShortCircuit Coalesce Initializer AppendRange FieldGroup
+    Negate Compare Prefix ArmInstalls Conditional ShortCircuit Coalesce Initializer AppendRange FieldGroup
     ConstructionPart Construct Fill Interpolate FunctionValue Call Start Wait ExpressionKind`,
 );
 allow(

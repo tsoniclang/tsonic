@@ -450,6 +450,8 @@ export class Cursor<U> {
      * Call once per request. Its mutable receiver selects the same whole
      * cursor binding initialized by the traversal source. Reuse it on
      * continue, after suspension and on every later request.
+     * Its handoff is Request. Its decision tests that result for absence
+     * before delivery. Yes means exhausted, no means an item is present.
      */
     readonly advance: origins<U, advance>;
 

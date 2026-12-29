@@ -69,6 +69,8 @@ export class Walk implements ImplicitlyCopyable {
      * Write the complete result of next at its advance child's Request
      * before testing for exhaustion. This is the result of this round,
      * separate from both the retained cursor and the delivered item.
+     * Keep Request as Cursor.advance.take and the null Test of that result
+     * as Cursor.advance.decision. Yes exhausts the cursor. No precedes delivery.
      * After a cursor has ruled out exhaustion, projecting the present arm
      * implements this delivery. Keep the loan or move of that arm at ProofOnly
      * and the single write at Deliver. There is no separate source operand.

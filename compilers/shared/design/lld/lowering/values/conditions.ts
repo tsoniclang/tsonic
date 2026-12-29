@@ -69,15 +69,10 @@ export class Fork implements ImplicitlyCopyable {
 
     /** [lld]
      * Preserve the two result arms of a conditional or the decisive side
-     * and optional second evaluation of a short circuit.
+     * and optional second evaluation of a short circuit. The caller
+     * supplies the result slot, null when no result is needed.
      */
-    static begin(
-        frame: mut<Frame>,
-        row: TypedExpression,
-        source: Choice | ShortCircuit,
-        condition: Tested,
-        mode: PassingMode,
-    ): Fork {
+    static begin(result: SlotId | null, source: Choice | ShortCircuit, condition: Tested, mode: PassingMode): Fork {
         design();
     }
 

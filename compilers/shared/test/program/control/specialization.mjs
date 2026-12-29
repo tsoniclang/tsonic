@@ -114,3 +114,68 @@ export function presentPayload(api) {
     `;
     selection(api, { library: true, source }, "run");
 }
+
+export function statementChoices(api, compile, driver) {
+    const body = compile(
+        `
+        async function post(n: int32): Task<void> {}
+        export function run(a: boolean, b: boolean, n: int32 | null): boolean {
+            a ? post(1) : (b ? post(2) : post(3));
+            null ?? post(4);
+            a && (b || a);
+            n ?? 2;
+            return a && (b || a);
+        }`,
+        driver,
+    )();
+    const rows = kind => body.expressions.filter(expr => api.variantExpression(expr.row.kind) === kind);
+    const starts = rows("Start");
+    assert.equal(starts.length, 4);
+    const empty = starts[0].row.type;
+    for (const start of starts) {
+        assert.ok(start.value.background);
+        const call = body.expression(start.value.task);
+        assert.equal(call.name, "call");
+        assert.notDeepEqual(call.row.type, empty);
+    }
+    assert.equal(rows("Conditional").length, 2);
+    assert.equal(rows("Prefix").length, 1);
+    assert.equal(rows("Coalesce").length, 1);
+    for (const choice of [...rows("Conditional"), ...rows("Prefix"), ...rows("Coalesce")]) {
+        assert.deepEqual(choice.row.type, empty);
+        if (api.variantExpression(choice.row.kind) !== "Prefix") {
+            assert.deepEqual(choice.value.installs, { yes: null, no: null });
+        }
+    }
+    assert.equal(rows("Coalesce")[0].value.acquire, null);
+    const logical = rows("ShortCircuit");
+    assert.equal(logical.length, 4);
+    for (const row of logical) {
+        const left = body.expression(row.value.left);
+        assert.notDeepEqual(left.row.type, empty);
+        if (row.row.site.start < body.source.indexOf("return")) {
+            assert.deepEqual(row.row.type, empty);
+            assert.deepEqual(row.value.installs, { yes: null, no: null });
+        } else {
+            assert.ok(row.value.installs.yes && row.value.installs.no);
+            assert.deepEqual(row.row.type, left.row.type);
+        }
+    }
+}
+
+export function foldedStatement(api) {
+    const source = `
+        function f<T extends int32 | uint8>(x: T): void {
+            const held: T | null = x;
+            held ?? x;
+        }
+        export function run(x: int32): void { f(x); }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "f", null);
+    const root = api.textStatement(body, body.root);
+    const statement = api.textStatement(body, root.kind.value.children[1]);
+    const observed = api.textExpression(body, statement.kind.value.value.expression);
+    assert.equal(api.variantExpression(observed.kind), "Read");
+    assert.equal(api.textBinding(body, observed.kind.value.root.value.position).name, "held");
+}

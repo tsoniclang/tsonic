@@ -9,7 +9,6 @@ import {
     type Point,
     ProofOnly as ProofOnlyPhase,
     Request as RequestPhase,
-    Test as TestPhase,
 } from "../../core/bodies/structure.js";
 import type { Child, Pause } from "../../core/bodies/links.js";
 import { Read } from "../../core/bodies/expressions.js";
@@ -147,7 +146,7 @@ export class Walk implements ImplicitlyCopyable {
             const iterator = rows.expressions.at(bound.iterate);
             cursor = frame.builder.kept(iterator.type, ownedPassing, storage);
             frame.beginExpression();
-            const initial = called(frame, rows, kept, bound.iterate);
+            const initial = called(frame, rows, kept, bound.iterate, false);
             take = frame.builder.point(new Acquire());
             const destination = frame.builder.place(cursor);
             const site = new Origin(iterator.node, roleWritten);
@@ -191,7 +190,7 @@ export class Walk implements ImplicitlyCopyable {
         const scope = frame.scope();
         const next = frame.builder.loan(row.type, bound.lent ? readPassing : ownedPassing, scope);
         frame.beginExpression();
-        const delivered = called(frame, rows, cursor, bound.next);
+        const delivered = called(frame, rows, cursor, bound.next, true);
         const destination = frame.builder.place(next);
         frame.emitAt(site, new Write(destination, delivered, null), this.request);
         frame.endExpression(site);
@@ -203,7 +202,8 @@ export class Walk implements ImplicitlyCopyable {
         frame.emit(this.origin, new Test(empty, result, arms, null, row.type), new ObservePhase());
         const end = this.leave(frame);
         const check = frame.builder.place(empty);
-        frame.emit(this.origin, new Choose(check, end, new Block(0, 0)), new TestPhase());
+        const decision = frame.occurrences.decision();
+        frame.emitAt(this.origin, new Choose(check, end, new Block(0, 0)), decision);
         if (frame.targets.kind(bound.item).same(kindUnion)) {
             return widen(frame, row, row.type, bound.item, next);
         }
@@ -293,7 +293,7 @@ function delivery(frame: mut<Frame>, origin: Origin, slot: SlotId, value: Taken 
 
 // The caller installs the result before ending the receiver loan. The iterable
 // already has an expression. Each advance reads the retained cursor itself.
-function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: ExpressionId): SlotId {
+function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: ExpressionId, advance: boolean): SlotId {
     const row = rows.expressions.at(id);
     const call = row.meaning;
     if (!is<DirectCall>(call)) {
@@ -322,7 +322,8 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
         throw new Error("Missing cursor method result");
     }
     const kind = answer.expression(frame, 1, true);
-    frame.occurrences.endExpression(frame.builder, move(kind), access, null);
+    const decision = advance ? frame.builder.decision() : null;
+    frame.occurrences.endExpression(frame.builder, move(kind), access, decision);
     return result;
 }
 

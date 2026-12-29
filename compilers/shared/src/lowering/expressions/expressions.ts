@@ -61,7 +61,7 @@ import { Tested as TestedOperand, Fork, predicate } from "../values/conditions.j
 import type { Frame } from "../frame/frame.js";
 import { partsOf } from "../calls/joining.js";
 import { converts, test, widen, widenArm } from "../places/unions.js";
-import { constant } from "../values/values.js";
+import { constant, resultOfExpression } from "../values/values.js";
 import {
     Arm,
     CloneInput,
@@ -200,7 +200,8 @@ class Expressions {
             this.push(Visit.value(op.value, op.lent ? readPassing : ownedPassing));
             return;
         }
-        open(frame, row);
+        const type = visit.statement && is<Choice | ShortCircuit>(op) ? frame.targets.primitive(kindVoid) : row.type;
+        frame.occurrences.expression(frame.builder, new Origin(row.node, roleWritten), type);
         if (this.results.immediate(frame, rows, row, visit)) {
             return;
         }
@@ -248,7 +249,8 @@ class Expressions {
         } else if (is<Joining>(op)) {
             this.texts(rows, visit.id);
         } else if (is<Choice>(op)) {
-            this.choose(frame, rows, op, visit.mode ?? ownedPassing, row.type);
+            const access = visit.statement ? readPassing : (visit.mode ?? ownedPassing);
+            this.choose(frame, rows, op, access, row.type);
         } else if (is<ShortCircuit>(op)) {
             this.push(Visit.test(op.left));
         } else if (is<BoundCalculation>(op)) {
@@ -474,9 +476,11 @@ class Expressions {
         const mode = is<Choice>(choice) && visit.mode !== null ? visit.mode : ownedPassing;
         const left = this.results.take();
         if (left !== null && is<Choice>(choice) && absent(frame, rows, choice)) {
-            const widenTo = selection === null || selection.suffix === null ? row.type : null;
+            const widenTo = visit.statement || (selection !== null && selection.suffix !== null) ? null : row.type;
             this.push(new Fallback(visit, choice.no, widenTo));
-            if (visit.invoked) {
+            if (visit.statement) {
+                this.push(statement(frame, rows, choice.no));
+            } else if (visit.invoked) {
                 this.push(Visit.callee(rows, choice.no, rows.changes(choice.no)));
             } else {
                 this.child(frame, rows, selection, choice.no, mode);
@@ -491,12 +495,9 @@ class Expressions {
             return;
         }
         const decision = frame.occurrences.decision();
-        const branch = visit.statement && is<Choice>(choice) && !is<Present>(rows.expressions.at(choice.yes).meaning);
-        const fork =
-            branch && is<Choice>(choice)
-                ? new Fork(new TestedOperand(test, decision), null, choice.yes, choice.no, mode)
-                : Fork.begin(frame, row, choice, new TestedOperand(test, decision), mode);
-        const yes = selection === null ? this.results.present(frame, rows, row, fork) : null;
+        const slot = visit.statement ? null : resultOfExpression(frame, row.type, mode);
+        const fork = Fork.begin(slot, choice, new TestedOperand(test, decision), mode);
+        const yes = selection === null && !visit.statement ? this.results.present(frame, rows, row, fork) : null;
         this.arm(frame, rows, row, new Arm(visit, fork, yes, selection, null));
     }
 
@@ -513,11 +514,17 @@ class Expressions {
         const selection = task.selection;
         const mode = task.fork.mode;
         if (child === null) {
-            this.results.put(constant(frame, row.type, truth(first)));
+            this.results.put(task.visit.statement ? null : constant(frame, row.type, truth(first)));
         } else if (implicit(rows, child, row.type) && (selection === null || selection.suffix === null)) {
             // Coalesce already owns this child. Deliver the payload to the
             // fork without evaluating the left expression or opening a node.
             if (selection === null && !frame.admit(rows.expressions.at(child).node)) {
+                return;
+            }
+            if (task.visit.statement) {
+                // The left operand was observed once. Its payload is unused.
+                this.results.take();
+                this.results.put(null);
                 return;
             }
             const visit = task.visit.invoked
@@ -528,7 +535,7 @@ class Expressions {
             const held = this.results.take();
             const value = project.finish(frame, rows, held, this.segments);
             this.results.put(value);
-        } else if (task.visit.statement && task.fork.slot === null && is<Choice>(row.meaning)) {
+        } else if (task.visit.statement) {
             this.push(statement(frame, rows, child));
         } else if (task.visit.invoked) {
             this.push(Visit.callee(rows, child, rows.changes(child)));
@@ -564,7 +571,7 @@ class Expressions {
             const wide = widenArm(frame, source, target, value);
             value = deliver(frame, source.node, wide, task.visit.mode, new ProofOnly());
         }
-        this.results.put(value);
+        this.results.put(task.visit.statement ? null : value);
         const take = frame.builder.point(new Complete());
         const effects = frame.occurrences.children(1, take);
         const result = frame.occurrences.child(take);
@@ -824,7 +831,7 @@ export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: Expressi
 function statement(frame: Frame, rows: TypedRows, id: ExpressionId): Visit {
     const row = rows.expressions.at(id);
     const kind = frame.targets.kind(row.type);
-    const place = is<Read | Building | Element | Projection | View | Choice>(row.meaning);
+    const place = is<Read | Building | Element | Projection | View | Present>(row.meaning);
     const read = place && !kind.same(kindVoid);
     return new Visit(id, read ? readPassing : null, true, false, false);
 }

@@ -75,6 +75,8 @@ export function callHandoff(
 /** [lld]
  * For a statement decision consuming a stored result, check that the
  * whole temporary is filled at this child's take in this statement.
+ * A cursor's Test reads the presence flag of the whole result stored
+ * at this child's Request. Check that write through the flag's unique producer.
  * Direct tests accept the child at the decision. Never silently look
  * through a missing installation to recover an earlier observation.
  */

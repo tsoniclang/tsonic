@@ -54,6 +54,7 @@ import {
     kindChar,
     kindUInt32,
     kindAbsence,
+    kindVoid,
     kindArray,
     kindBoolean,
     kindCallable,
@@ -356,7 +357,14 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
             if (!closedType(program, subject) || !closedType(program, row.type)) {
                 return false;
             }
-            if (!program.types.kind(subject).same(kindAbsence) && !samePayload(program.types, subject, row.type)) {
+            if (program.types.kind(row.type).same(kindVoid)) {
+                if (row.kind.acquire !== null || row.kind.installs.yes !== null || row.kind.installs.no !== null) {
+                    return false;
+                }
+            } else if (
+                !program.types.kind(subject).same(kindAbsence) &&
+                !samePayload(program.types, subject, row.type)
+            ) {
                 return false;
             }
             const test = left.decision;
