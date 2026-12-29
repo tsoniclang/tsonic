@@ -181,7 +181,7 @@ The table has the rules for scalar values. The following parts extend some of th
 | Flow and LOOP01 | Zero iterations, one-sided return, nested continue, step and break, infinite loop, invalid jump |
 | BODY01–03 | Missing value, wrong return, both conditional arms, void equality, invalid Boolean context, unreachable arm |
 | LOCAL01–03, BODY02 | Read during initialization, uninitialized declaration, immutable write, assignment on one or both branches |
-| NUM01–04, BODY02–03, CALL03 | Signed minima, one past each boundary, fractional defaults, grouped literals, policy placement, checked overflow, conversion, shift width |
+| NUM01, NUM02, NUM04, BODY02–03, CALL03 | Signed minima, one past each boundary, fractional defaults, grouped literals, conversion, shift width |
 | CALL01–03 and SIG03 | Noncallable, extra type or value input, wrong argument, parameter site, renamed direct target |
 | Evaluation order and observations | Single evaluation of each operand, skipped divide by zero, read before a later write, selected parameter and callee |
 | ENTRY01–05 and publication | Missing, private, duplicate, generic, wrong signature, recursive pair, multiple roots, bad unused function, all four outcomes |
