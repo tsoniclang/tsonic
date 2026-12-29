@@ -12,7 +12,7 @@ import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { ExpressionId } from "../frame/expression.js";
 
-/** [lld] For the matching FinalizeAt, retain the indicated payload in its typed home, set the exact entry selector, and exit the one-shot protection. Return false for native finalizers. An explicit transfer already installed its payload. A native failure enters through the handler and fills the same selected storage there. Never resave the occupant into itself. At a matching native route, set the checked FinalizeAt.context and leave the actual transfer to Mojo. */
+/** [lld] For the matching FinalizeAt, retain the indicated payload in its typed home, set the exact entry selector, and exit the one-shot protection. Return false for native finalizers. An explicit transfer already installed its payload. A native failure enters through the handler and fills the same selected storage there. Never resave the occupant into itself. At a matching native route, set the checked FinalizeAt.context and leave the actual transfer to Mojo. Use the selected Sequence.enter context for the waiting home. An explicit failure or a caught native failure can have an incoming binding distinct from Waiting.pending.payload. Transfer the incoming value once across that boundary, including a guarded source. Leave an already installed matching payload in place. */
 export function preserve(
     reading: Reading,
     frame: mut<Frame>,
