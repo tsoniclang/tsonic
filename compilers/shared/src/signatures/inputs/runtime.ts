@@ -89,7 +89,7 @@ function liveQuestion(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindBoolean);
 }
 
-export function action(types: Types, type: TypeId): boolean {
+function action(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindVoid);
 }
 
@@ -110,7 +110,7 @@ function detail(types: Types, type: TypeId, text: boolean): boolean {
     return true;
 }
 
-export function registration(types: Types, type: TypeId): boolean {
+function registration(types: Types, type: TypeId): boolean {
     if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) {
         return false;
     }

@@ -16,7 +16,7 @@ import { whole } from "../state/state.js";
 // A value that somebody has to finish is put where nobody can.
 
 // A closure has no point where it finishes what it owns.
-export function refused(records: Records, body: Body, slot: SlotId): boolean {
+function refused(records: Records, body: Body, slot: SlotId): boolean {
     const row = body.rows.slots.at(slot);
     return row.content.owned() && records.evidence.obliged(row.type) !== null;
 }
