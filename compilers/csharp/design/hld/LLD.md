@@ -489,6 +489,21 @@ different work use the checked index at this event. In either form
 the original pending transfer retains its own wait and close chains.
 A representative never selects the continuation of an explicit join.
 
+At a return, save its evaluated payload before executing the selected
+`Acquire` and `Leave` events in order. The former can arm the guard
+that releases this payload if a finalizer overrides the return.
+On `resumesWaiting`, emit only local work from the completed entry.
+For distinct native groups keep the checked indices in each group.
+Match each member by its own `Waiting.entry` at this finalizer. The
+explicit form already has that selector. For the native form construct
+the finalizer block first, so a selector is declared only if a group
+has residual statements after CLR scope protection. At each actual
+departure record the corresponding `FinalizeAt.context` (including
+later destinations in the supplied continuation). Leave the reason,
+payload and native finally execution with the CLR. Select at the
+event and run the matching group’s work once. Never choose by ordinal
+of a jump, payload type or inferred reason.
+
 `installField` and `installGroup` take `Construct.receiver` itself.
 Its binding distinguishes a fixed array backed by a block from a
 list backed by the same CLR type. The former writes its initialized

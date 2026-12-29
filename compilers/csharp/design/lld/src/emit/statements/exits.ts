@@ -18,7 +18,7 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): v
     design();
 }
 
-/** [lld] Write the selected Leave as a native prefix. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. */
+/** [lld] Apply the reachable Acquire of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
@@ -81,5 +81,20 @@ function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, faul
 
 /** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
 export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
+    design();
+}
+
+/** [lld] Write the lexical native finalizer once. If emission needed a selector, initialize it outside the protected body and let each incoming FinalizeAt set it. Keep the ordinary CLR pending transfer. */
+export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
+    design();
+}
+
+/** [lld] For native finally only, record FinalizeAt.context at each targeted entry along this checked transfer. Never borrow an index from another event or replace the pending reason. */
+export function selectNative(frame: mut<Frame>, departure: Departure): void {
+    design();
+}
+
+/** [lld] For distinct groups emit each nonempty residual once. Match this event’s supplied indices through their Waiting.entry to its finalizer selector. Keep the explicit join’s selector where present. For a single group the CLR may resume directly after that work. */
+export function writeResumed(frame: mut<Frame>, source: Source, last: StatementRef, event: Event): void {
     design();
 }
