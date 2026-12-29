@@ -151,6 +151,18 @@ export class StoreCondition implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Old operand used by the expression computing a compound store. */
+export class StoreOperand implements ImplicitlyCopyable {
+    /** [lld] Copy or borrow the selected place here, before the remaining operands. */
+    readonly old: Point;
+    /** [lld] Exact first read, including a read loan of a copied value. */
+    readonly saved: BindingRef;
+
+    constructor(old: Point, saved: BindingRef) {
+        design();
+    }
+}
+
 /** [lld] Select a location before evaluating its replacement. */
 export class Store<U> {
     /** [lld] Location including saved selectors. */
@@ -164,8 +176,21 @@ export class Store<U> {
 
     /** [lld] Absent for an unconditional store. A retained value skips the entire right side. */
     readonly condition: StoreCondition | null;
+    /** [lld]
+     * Present for an operator call, text extension or open arithmetic
+     * stored through the selected place. Plain and conditional stores
+     * have no previous operand. A condition never supplies this read.
+     */
+    readonly previous: StoreOperand | null;
 
-    constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point, condition: StoreCondition | null) {
+    constructor(
+        place: owned<U>,
+        value: owned<U>,
+        replace: Point,
+        install: Point,
+        condition: StoreCondition | null,
+        previous: StoreOperand | null,
+    ) {
         design();
     }
 }

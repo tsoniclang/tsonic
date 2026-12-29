@@ -1,4 +1,4 @@
-import { Acquire as AcquirePhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
+import { type Point, Acquire as AcquirePhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
 
 import { Id } from "../../base/identity/id.js";
 import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../../core/storage/origin.js";
@@ -18,17 +18,29 @@ export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pass
 
 // `view` is what the checker knows of the type here. A loan for change can give the place another arm.
 export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode, view: TypeId): SlotId {
+    const at = frame.builder.point(mode.owned() ? new ObservePhase() : new AcquirePhase());
+    return viewedAt(frame, node, place, mode, view, at);
+}
+
+export function viewedAt(
+    frame: mut<Frame>,
+    node: NodeId,
+    place: PlaceId,
+    mode: PassingMode,
+    view: TypeId,
+    at: Point,
+): SlotId {
     const type: TypeId = frame.builder.rows.places.at(place).type;
     if (!mode.owned()) {
         const scope = frame.scope();
         const result = frame.builder.loan(type, mode, scope);
         const receiver = frame.targets.receiver(node);
         const site = receiver === null ? new Origin(node, roleArgument) : new Origin(receiver, roleReceiver);
-        frame.emit(site, new Borrow(result, place, mode, mode.mutable() ? type : view), new AcquirePhase());
+        frame.emitAt(site, new Borrow(result, place, mode, mode.mutable() ? type : view), at);
         return result;
     }
     const result = frame.temporary(type);
-    frame.emit(new Origin(node, roleImplicitCopy), new Copy(result, place), new ObservePhase());
+    frame.emitAt(new Origin(node, roleImplicitCopy), new Copy(result, place), at);
     return result;
 }
 

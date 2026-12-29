@@ -33,6 +33,7 @@ import {
     type StatementKind,
     Store,
     StoreCondition,
+    StoreOperand,
     ThrowValue,
     Traversal,
     Update,
@@ -190,12 +191,14 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
                 condition = new StoreCondition(ids.point(test.old), test.presence, ids.point(test.decision), test.when);
             }
         }
+        const previous = value.previous;
         return new Store<Child>(
             place,
             ids.child(value.value),
             ids.point(value.replace),
             ids.point(value.install),
             condition,
+            previous === null ? null : new StoreOperand(ids.point(previous.old), ids.binding(previous.saved)),
         );
     }
     if (is<Update<Child>>(value)) {

@@ -284,6 +284,40 @@ function second(x: int32, y: int32): int32 { if (y === 0) throw new Error("y"); 
     }
 });
 
+test("a compound operator reads the previous value of its selected place before the right operand", () => {
+    const body = compile(`
+        class C {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            static [operators.add](a: int32, b: C): int32 { return a + b.n; }
+        }
+        export function run(): int32 { let c = 1; const d = new C(2); c += d; return c + d; }
+    `)();
+    const store = body.named("store")[0].value;
+    assert.equal(store.condition, null);
+    const { old, saved } = store.previous;
+    assert.equal(api.phaseName(body.event(old).phase), "Observe");
+    assert.ok(store.place.handoff.phase < old.phase && old.phase < store.replace.phase);
+    const call = body.expression(store.value);
+    const first = body.expression(call.value.inputs[0]);
+    assert.equal(first.name, "read");
+    assert.deepEqual(first.value.root.value, saved);
+    assert.equal(api.bindingAt(body.sample, saved).mode.access.label, "Read");
+    assert.notDeepEqual(saved, store.place.place.root.value);
+});
+
+test("a text extension keeps its old read distinct from an ordinary store", () => {
+    const body = compile(`export function run(s: string): string {
+        let text = ""; text = s; text += s; return text;
+    }`)();
+    const [plain, extension] = body.named("store").map(row => row.value);
+    assert.equal(plain.previous, null);
+    const { old, saved } = extension.previous;
+    assert.equal(api.phaseName(body.event(old).phase), "Observe");
+    const first = body.expression(body.expression(extension.value).value.parts[0]);
+    assert.deepEqual(first.value.root.value, saved);
+});
+
 test("a changed source stays observed before the handoff to a later call", () => {
     const body = compile(`
 function change(n: mut<int32>): int32 { n += 1; return n; }
