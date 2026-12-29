@@ -73,7 +73,7 @@ and order arguments are absent from the operand run.
 | ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
 | SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
 | ScalarUnit | CharCode, Code8, Code16, FromCode. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
-| ErrorAction | Error, NativeError. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. |
+| ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
 | ReplaceValue | Swap whole values and their carried origins without intermediate cleanup or failure. No overlapping read of the replacement after transfer. |
 
 The [instruction steps](checked-program.md#steps-of-built-in-calls) own
