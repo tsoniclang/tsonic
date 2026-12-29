@@ -197,7 +197,7 @@ A clone hook or made structural body is an ordinary selected call under [part 4 
 
 ## 11. Constants
 
-Use the resolved value and type, including the selected arm of a constant union. Emit a typed literal at a value read when it requires no backing. Use comptime for pointer-free static values with a supported Mojo representation. A lent constant requires a stable owner. Preserve one address for the duration of all dependent loans, including repeated reads and cross-module uses. Use a typed backing object for a String, list or aggregate that needs runtime construction. Preserve that owner across a frame suspension or carried result. Demand for a constant never adds an executor input.
+Use the resolved value and type, including the selected arm of a constant union. Emit a typed literal at a value read when it requires no backing. Use comptime for pointer-free static values with a supported Mojo representation. A lent constant requires a stable owner. Preserve one address for the duration of all dependent loans, including repeated reads and cross-module uses. Use a typed backing object for a String, list or aggregate that needs runtime construction. A constant argument lent only within a call can share one typed place in the enclosing activation. Use the checked result binding to exclude carried loans. Keep the place in the frame across suspension. A constant that backs an escaping loan needs storage beyond that activation. Demand for a constant never adds an executor input.
 
 The shared compiler supplies a slash literal as constant data for an ordinary selected call. Preserve every field and source order.
 
