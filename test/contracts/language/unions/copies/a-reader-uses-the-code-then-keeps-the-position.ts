@@ -5,7 +5,7 @@ class Reader {
     take(this: mut<Reader>): boolean {
         const next = this.at.next();
         if (next === null) return false;
-        this.code = next.code ?? 1114112;
+        this.code = next.code() ?? 1114112;
         this.at = next;
         return true;
     }
