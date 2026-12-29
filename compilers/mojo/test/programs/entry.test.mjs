@@ -21,7 +21,7 @@ export function main(): void {
 `;
 }
 
-function run(text) {
+function compile(text) {
     const input = api.createProject(true);
     api.limitSource(input, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(input, limits.depth, limits.work, limits.instances);
@@ -33,6 +33,10 @@ function run(text) {
     assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
     const { project, diagnostic } = api.emitMojo(checked.program, api.createOptions());
     assert.equal(diagnostic, null, diagnostic?.message);
+    return project;
+}
+
+function execute(project) {
     const folder = scratch("entry");
     for (const file of project.files) {
         const path = join(folder, file.path);
@@ -41,6 +45,44 @@ function run(text) {
     }
     return runMojo(join(folder, "start.mojo"), ["-I", resolve("dist/mojo")]);
 }
+
+function run(text) {
+    return execute(compile(text));
+}
+
+test("escaping text shares one immutable program key without an executor", () => {
+    const source = word => `import { Error } from "lang:basics";
+import { borrow } from "lang:ownership";
+
+const fallback = "${word} is longer than a short string";
+function choose(s: string, take: boolean): borrow<string, s> {
+    return take ? s : fallback;
+}
+
+export function main(): void {
+    const local = "local";
+    const selected: borrow<string> = choose(local, false);
+    if (selected !== "${word} is longer than a short string" || choose(local, true) !== "local") {
+        throw new Error("wrong loan");
+    }
+}
+`;
+    const key = project => {
+        const keys = project.files.filter(file => file.path === "tsonic_constants.mojo");
+        assert.equal(keys.length, 1);
+        return keys[0].text;
+    };
+    const first = compile(source("first"));
+    assert.equal(key(first), key(compile(source("first"))));
+    assert.notEqual(key(first), key(compile(source("other"))));
+    const output = first.files.map(file => file.text).join("\n");
+    assert.match(output, /constantplace\[String,/);
+    assert.doesNotMatch(output, /\.keep\(|tsonic_runtime\.loop/);
+    const result = execute(first);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
+    assert.equal(result.errors, "");
+});
 
 test("synchronous entry calls the program and reports an escaping error at its origin", () => {
     const ok = run(twice(42));

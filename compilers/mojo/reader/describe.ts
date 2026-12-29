@@ -1,6 +1,7 @@
 // The description of the names that a program imports from Mojo packages, and what is left out with its reason.
 // Not here: the calls of the shared command (`command/describe`), what one overload is in Tsonic (`overloads`).
 // Design: LLD 06 sections 4 to 6 and 14.
+import { Bindings } from "./bindings";
 import { ConditionEvidence, evidence } from "./conditions";
 import { dirname } from "node:path";
 import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf } from "./document";
@@ -96,6 +97,7 @@ export class DescribedModule {
     passed: Map<string, string>;
     handles: Map<string, DescribedHandle>;
     functions: DescribedFunction[];
+    bindings: Bindings;
     addresses: boolean;
     omissions: DescribedOmission[];
 
@@ -109,6 +111,7 @@ export class DescribedModule {
         this.passed = new Map<string, string>();
         this.handles = new Map<string, DescribedHandle>();
         this.functions = [];
+        this.bindings = new Bindings();
         this.addresses = false;
         this.omissions = [];
     }
@@ -344,6 +347,7 @@ export class Descriptions {
                 if (!sourceDeclaration(library.modules[0], name, this.modules[module], reader)) {
                     describe(library, module, name, this.modules, reader);
                 }
+                this.modules[module].bindings.describe(library.modules[0], name, reader.links, reader.handles);
             }
             return instance;
         } catch (error) {
@@ -389,6 +393,7 @@ function describe(
     } else {
         describeFunctions(specifier, home, name, modules, reader);
     }
+    modules[home.path].bindings.describe(home, name, reader.links, reader.handles);
     if (forward && modules[home.path].first.has(name)) {
         const first = modules[home.path].first[name];
         modules[specifier].passed.set(freeName(name), first);
@@ -466,7 +471,7 @@ function describeHandle(
     if (module.handles.has(row.name)) {
         return;
     }
-    const link = new HandleLink(home, row.name);
+    const link = new HandleLink(home, row.name, null);
     const path = `${home}.${row.name}`;
     let item = new DescribedHandle(link);
     let known = new Set<string>();
@@ -674,7 +679,7 @@ function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedMod
     if (!matched) {
         return false;
     }
-    let link = new HandleLink(home.path, row.name);
+    let link = new HandleLink(home.path, row.name, null);
     link.phantom = generic;
     let item = new DescribedHandle(link);
     for (const method of row.functions) {
@@ -897,7 +902,7 @@ function sourceStructure(home: DocModule, row: DocStruct, module: mut<DescribedM
     if (shape === null) {
         return false;
     }
-    const link = new HandleLink(home.path, row.name);
+    const link = new HandleLink(home.path, row.name, null);
     let item = new DescribedHandle(link);
     item.source = shape;
     const path = `${home.path}.${row.name}`;

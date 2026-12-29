@@ -11,12 +11,19 @@ import { OutputOrder } from "../src/selection/exports";
 import { linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkValue } from "../src/index";
 import { MojoOptions } from "../src/project/options";
 import { Reader } from "../reader/describe";
-import { NativeLink } from "../reader/links";
+import { HandleLink, NativeLink } from "../reader/links";
 
 const code = "MOJO_LINK";
 
-function supply(options: mut<MojoOptions>, row: NativeLink): void {
-    linkFunction(options, row.id, row.module, row.owner, row.name);
+function handle(options: mut<MojoOptions>, row: HandleLink, id: string): void {
+    linkClass(options, id, row.module, row.name);
+    if (row.phantom) {
+        options.links.unstored(id);
+    }
+}
+
+function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
+    linkFunction(options, id, row.module, row.owner, row.name);
     for (const conversion of row.conversions) {
         linkValue(options, conversion);
     }
@@ -47,17 +54,23 @@ function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint
 
 export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader): void {
     for (const row of reader.handles) {
-        linkClass(options, row.id, row.module, row.name);
-        if (row.phantom) {
-            options.links.unstored(row.id);
+        handle(options, row, row.id);
+        if (row.binding !== null) {
+            handle(options, row, row.binding);
         }
     }
     let needed = new Map<string, uint32>();
     for (let i: uint32 = 0; i < reader.links.count; i += 1) {
         const row: borrow<NativeLink> = reader.links[i];
-        supply(options, row);
+        supply(options, row, row.id);
+        if (row.binding !== null) {
+            supply(options, row, row.binding);
+        }
         if (row.required.count > 0) {
             needed.set(row.id, i);
+            if (row.binding !== null) {
+                needed.set(row.binding, i);
+            }
         }
     }
     if (needed.count === 0) {

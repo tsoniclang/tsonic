@@ -222,7 +222,7 @@ function constantSpot(frame: mut<Frame>, source: Source, root: ModuleConstantId)
     const home = frame.link.layout.bits.home(source.program, row.value);
     const binding = frame.link.constant(root);
     if (home.same(homeKept)) {
-        return new Spot(kept(frame, binding, row.value), row.type, ownedPassing);
+        return new Spot(kept(frame, binding, row.value, row.type), row.type, ownedPassing);
     }
     let value = home.same(homeStatic) ? inMemory(frame.link, binding) : reference(frame.link.tree, binding);
     if (frame.link.text(binding)) {

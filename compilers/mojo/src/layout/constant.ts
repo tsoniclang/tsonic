@@ -9,7 +9,7 @@ import {
     TextConstant,
 } from "@core/storage/constant";
 import type { ModuleConstantKey } from "@core/storage/key";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { Cleanup } from "@core/storage/layout";
 import type { BodyList } from "@program/rows/body-list";
 import type { Selection } from "@program/targets/selection/selection";
@@ -25,6 +25,9 @@ import { plainType } from "./shape.js";
 import { dispatched, tagged } from "./union.js";
 
 // Where a constant is.
+export const identityModule = "tsonic_constants";
+export const identityName = "programkey";
+
 class ConstantHome implements ImplicitlyCopyable {
     readonly label: string;
 
@@ -50,9 +53,7 @@ export class Bits {
     private others: Uint32Vector;
     // A tagged union with a non-scalar arm has its own loan. Keep it out of static storage even inside another value.
     private tags: Uint32Vector;
-    // By constant: its number among those that the loop keeps, or zero. Equal constants have one.
-    private numbers: Uint32Vector;
-    private last: uint32;
+    private texts: Uint32Vector;
     private leaves: Uint32Vector;
 
     constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
@@ -73,34 +74,14 @@ export class Bits {
         }
         places.spread(this.others);
         places.spread(this.tags);
-        this.numbers = zeros(program.values());
-        this.last = 0;
+        this.texts = zeros(program.values());
         this.leaves = zeros(0);
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const id = new Id<Constant>(position);
-            const home = this.home(program, id);
-            // The loan of a union is a value of its own.
-            if (!home.same(homeKept) || unionConstant(program, id)) {
-                continue;
+            if (is<TextConstant>(program.value(id)) || this.home(program, id).same(homeKept)) {
+                this.escaping(program, selection.bodies, selection.loans);
+                break;
             }
-            this.last += 1;
-            this.numbers.replace(position, this.last);
-        }
-        let texts = false;
-        for (let position: uint32 = 0; position < program.constants(); position += 1) {
-            const value = program.constant(new Id<ModuleConstantKey>(position)).value;
-            if (is<TextConstant>(program.value(value))) {
-                texts = true;
-            }
-            const home = this.home(program, value);
-            if (!home.same(homeKept) || this.numbers.at(value.position) !== 0) {
-                continue;
-            }
-            this.last += 1;
-            this.numbers.replace(value.position, this.last);
-        }
-        if (texts || this.last !== 0) {
-            this.escaping(program, selection.bodies, selection.loans);
         }
     }
 
@@ -128,14 +109,13 @@ export class Bits {
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const id = new Id<ModuleConstantKey>(position);
             const value = program.constant(id).value;
-            if (!is<TextConstant>(program.value(value)) || this.numbers.at(value.position) !== 0) {
+            if (!is<TextConstant>(program.value(value))) {
                 continue;
             }
             if (this.leaves.at(loans.nodes.constant(id)) === 0) {
                 continue;
             }
-            this.last += 1;
-            this.numbers.replace(value.position, this.last);
+            this.texts.replace(value.position, 1);
         }
     }
 
@@ -150,7 +130,7 @@ export class Bits {
 
     home(program: Program, id: ConstantId): ConstantHome {
         const row = program.value(id);
-        if (is<TextConstant>(row) && this.numbers.at(id.position) !== 0) {
+        if (is<TextConstant>(row) && this.texts.at(id.position) !== 0) {
             return homeKept;
         }
         if (is<AggregateConstant>(row)) {
@@ -161,26 +141,8 @@ export class Bits {
         }
         return homeInline;
     }
-
-    // By constant: not zero if the loop keeps it. A function that reads it needs the loop.
-    kept(): borrow<Uint32Vector, this> {
-        return this.numbers;
-    }
-    // The position in the loop of a constant that it keeps, and the first position behind all of them.
-    position(id: ConstantId): uint32 {
-        return this.numbers.at(id.position) - 1;
-    }
-    behind(): uint32 {
-        return this.last;
-    }
 }
 
-function unionConstant(program: Program, id: ConstantId): boolean {
-    const row = program.value(id);
-    return is<AggregateConstant>(row) && program.types.kind(row.type).same(kindUnion);
-}
-
-// The graph accounts for the contents of an array, a union or a struct.
 function simple(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
     // Dispatch values carry an origin even when the current arm is absent.

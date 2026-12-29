@@ -28,10 +28,12 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
 import { packedInput } from "./packed.js";
 import { fieldAt, fieldName } from "../../layout/class.js";
-import { homeKept, homeStatic } from "../../layout/constant.js";
+import { decimal } from "../../platform/format.js";
+import { homeKept, homeStatic, identityModule, identityName } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
 import {
     runtimeBfloatBits,
+    runtimeConstantplace,
     runtimeHalfBits,
     runtimeChanged,
     runtimeInfinity32,
@@ -47,7 +49,7 @@ import { intrinsicInt128, intrinsicUInt128 } from "../../tree/intrinsic.js";
 import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
-import { type Parameter, Outcome, type Type } from "../../tree/type.js";
+import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
 import { newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
 import { plainFunction } from "../types/dispatch.js";
@@ -60,7 +62,6 @@ import {
     list,
     load,
     method0,
-    method2,
     named,
     reference,
     text,
@@ -190,20 +191,21 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
     throw new Error("A body of an instance has a constant of a template");
 }
 
-// `loop.keep(3, names)[]`, where the function `names` makes the constant. The backend gives each such constant a number.
-export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId): ExpressionId {
-    const loop = frame.loop;
-    if (loop === null) {
-        throw new Error("A function without the loop reads a constant that the loop keeps");
-    }
-    const number = integer(frame.link.tree, frame.link.layout.bits.position(id));
-    const make = reference(frame.link.tree, maker);
-    const pointer = method2(frame.link.tree, loop, "keep", number, make);
-    // Loop.keep gives a mutable pointer. A stored read loan must reborrow its referent.
-    return load(frame.link.tree, pointer, true);
+// The same constant has one address across modules, even when their makers differ.
+export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type: TypeId): ExpressionId {
+    const binding = frame.link.runtime(runtimeConstantplace);
+    const prefix = frame.link.library(identityModule, identityName);
+    let types = new IdList<Type>();
+    types.append(valueType(frame.link, type));
+    types.append(frame.link.plain(new TextName(decimal(id.position), prefix)));
+    types.append(frame.link.plain(maker));
+    const args = frame.link.tree.types.run(types);
+    const callee = frame.link.tree.expressions.add(new Specialize(binding, args));
+    const pointer = invoke0(frame.link.tree, callee);
+    return load(frame.link.tree, pointer, false);
 }
 
-// The function that makes a constant which the loop keeps. It has the name of the constant.
+// The initializer owns its result until publication.
 export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, value: ExpressionId): void {
     const result = valueType(link, type);
     const last = link.tree.addStatement(new Return(value));
@@ -253,7 +255,7 @@ export function constantLoan(
             const made = constantValue(frame.link, program, id);
             writeMaker(frame.link, maker, type, made);
         }
-        return kept(frame, maker, id);
+        return kept(frame, maker, id, type);
     }
     if (home.same(homeStatic)) {
         return shared(frame.link, program, id, type);

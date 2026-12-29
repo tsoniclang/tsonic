@@ -94,6 +94,9 @@ function module(row: DescribedModule, question: Question, answer: mut<Answer>): 
         const type = question.sourceType("pointer");
         answer.referSource("Pointer", type.instance, type.module, type.exported);
     }
+    for (const binding of row.bindings.entries) {
+        answer.binding(binding.id, binding.owner, binding.name, binding.form, binding.arity);
+    }
     for (const entry of row.handles) {
         const handle: borrow<DescribedHandle> = entry.value;
         const id = handle.link.id;

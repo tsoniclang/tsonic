@@ -88,7 +88,7 @@ const tableName = "CallbackMethods";
 export const makeCallbacks = "callbackmethods";
 
 export function callbackSlot(link: mut<Link>): ExpressionId {
-    const position = link.layout.bits.behind() + link.names.functions.afterStates();
+    const position = link.names.functions.afterStates();
     return integer(link.tree, position);
 }
 

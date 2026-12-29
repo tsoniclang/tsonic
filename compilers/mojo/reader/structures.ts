@@ -82,6 +82,11 @@ function output(row: DocStruct, handle: SourceHandle, method: DocFunction): stri
     const start = method.result.start.after("ref[self] ");
     const byReference = start !== null && method.result.startsWith("ref[self] ");
     const result = byReference ? method.result.slice(start ?? method.result.start) : method.result;
+    // The tool cannot tell whether an owner of an unconstrained T is independent
+    // of a loan into the receiver. Only an authored binding gives that contract.
+    if (!byReference && method.resultPath.isEmpty && result !== "Self") {
+        return null;
+    }
     const type = named(row, handle, result, method.resultPath);
     if (type === null || (byReference && method.fixed)) {
         return null;

@@ -270,22 +270,18 @@ struct Ended[number: Int](Defaultable, Movable):
             self.trace.value()[].append(Self.number)
 
 
-def ended[number: Int]() -> Ended[number]:
-    return Ended[number]()
-
-
 def ends(mut checks: Checks) raises Failure:
-    """The states of the libraries end first, the last one first, and then the constants."""
+    """Library states end in reverse creation order."""
     var trace = List[Int]()
     var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
     var loop = Loop()
     state[Ended[1]](loop, 0)[].trace = at
-    loop.keep(5, ended[2])[].trace = at
+    state[Ended[2]](loop, 5)[].trace = at
     state[Ended[3]](loop, 2)[].trace = at
-    loop.keep(1, ended[4])[].trace = at
+    state[Ended[4]](loop, 1)[].trace = at
     state[Ended[5]](loop, 7)[].trace = at
     loop^.end()
-    checks.that(trace == [5, 3, 1, 4, 2], "states end before constants, the last one first")
+    checks.that(trace == [5, 4, 3, 2, 1], "states end in reverse creation order")
     _ = trace^
 
 

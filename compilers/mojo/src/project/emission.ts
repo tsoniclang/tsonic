@@ -25,7 +25,7 @@ import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
 import type { MojoOptions } from "./options.js";
 import { publicTypes, typesModule } from "../selection/structs.js";
-import { MojoFile } from "./files.js";
+import { identityFile, MojoFile, needsIdentity } from "./files.js";
 import { ExportName, MojoExport, MojoManifest, MojoType } from "./manifest.js";
 import { startModule } from "./start.js";
 
@@ -195,19 +195,26 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const visible = publicTypes(program, layout.contents, entries);
     let descriptors = new Descriptors(options.test, program.types.count());
     let files = createList<MojoFile>();
+    let identity = false;
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {
         const tree = emitModule(program, layout, names, file, descriptors);
+        identity = identity || needsIdentity(tree);
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
     if (names.structs.common() || layout.steps.any()) {
         const types = emitTypes(program, layout, names, descriptors, visible);
         if (types.items.count() !== 0) {
+            identity = identity || needsIdentity(types);
             appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
         }
     }
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
         appendRow(files, application(program, layout, names, rowAt(exports, 0)));
+    }
+    if (identity) {
+        const declaration = identityFile(files);
+        appendRow(files, declaration);
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) {
