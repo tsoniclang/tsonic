@@ -129,9 +129,11 @@ export class StorageUses {
  *
  * Mark loans stored in fields or closure environments, even when the
  * holder is local. Follow the selected loan flow back to supplying
- * inputs through transfers, reborrows, constructors, receivers and
- * direct or indirect calls. Include retention allowed by an external
- * contract. Preserve the source of each loan across calls and results.
+ * loans through transfers, reborrows, constructors, receivers and
+ * direct or indirect calls. Keep the mark at each intermediate node,
+ * including a saved result behind a stored projection. Include retention
+ * allowed by an external contract. Preserve the source of each loan
+ * across calls and results.
  * Never connect unrelated inputs via a common outside node. Passing a
  * loan, reading or changing its contents or copying the referent into
  * a field does not by itself store the loan. Decide this independently
@@ -146,9 +148,11 @@ export class StorageUses {
  *
  * Seed lasting projections from returned, captured, suspended and escaping
  * views and uses requiring a stable element address. Follow the selected
- * loan edges back to all possible list and fixed array origins once, including
- * through fields and calls. Retain backing on uncertainty. A read confined to
- * the call alone does not require it. No target representation enters this pass.
+ * loan edges back once through fields and calls. Mark all lists, fixed
+ * arrays and slices on those paths. A slice must preserve the backing it
+ * supplies even when only a subview survives. Retain backing on uncertainty.
+ * A read confined to the call alone does not require it. No target
+ * representation enters this pass.
  */
 export function storage(program: Program, selected: Facts): StorageUses {
     design();
