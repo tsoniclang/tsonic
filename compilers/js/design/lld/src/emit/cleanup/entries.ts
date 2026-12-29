@@ -3,7 +3,7 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { SelectedBody, Signal } from "@program/targets/control/bodies";
+import type { SelectedBody, Signal, Disposition } from "@program/targets/control/bodies";
 import type { Cleanup, Entry, StepRef } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
 import type { Event, Arrival, Outcome, Departure, EntryKey, Outcomes } from "@program/targets/control/events";
@@ -79,7 +79,13 @@ export function writeGeneral(
 }
 
 /** [lld] Apply the local action of one representative, with the supplied assignment or invocation for replacement. Use the plain operation in a context without replacement work. */
-function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: Signal, installation: Block | null): void {
+function perform(
+    frame: mut<Frame>,
+    source: Source,
+    row: Outcomes,
+    kind: Signal,
+    installation: Block | null,
+): Disposition {
     design();
 }
 
