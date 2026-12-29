@@ -365,6 +365,26 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     }
     out.text(")");
 }
+function invokeJob(out: mut<Writer>, infallible: boolean): void {
+    out.text(infallible ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
+    out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
+}
+
+// The native closure and the rejecting caller compete for one transfer.
+// Neither invocation nor release may run under the handoff lock.
+function handoff(out: mut<Writer>, tree: Tree, row: Foreign, infallible: boolean): void {
+    out.text("{ let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(");
+    expression(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text("))); let worker = std::sync::Arc::clone(&slot); ");
+    out.text("match tsonic_runtime::native(move || ");
+    nativePath(out, tree, row);
+    out.text("(move || { let mut job = worker.lock().unwrap().take().unwrap(); ");
+    invokeJob(out, infallible);
+    out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
+    out.text("let job = slot.lock().unwrap().take().unwrap(); ");
+    out.text("tsonic_runtime::TryRelease::try_release(job)?; Err(error) } } }");
+}
+
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
     const contract = !out.access && is<Invoke>(row) && row.contract;
@@ -375,6 +395,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.access = true;
     }
     if (is<Foreign>(row)) {
+        const worker = row.worker;
+        if (worker !== null) {
+            return handoff(out, tree, row, worker.plain);
+        }
         if (row.target.access !== "call") {
             return nativeMember(out, tree, row);
         }
@@ -693,6 +717,14 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (name === "boxed-plain" || name === "boxed-once") {
+        out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
+        expression(out, tree, row.value);
+        out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
+        out.text("Box::new(move || { let mut job = owner.get().take().unwrap(); ");
+        invokeJob(out, name === "boxed-plain");
+        return out.text("}) }");
+    }
     addressStart(out, name);
     if (name === "empty-array") {
         out.text("tsonic_runtime::Empty::from");

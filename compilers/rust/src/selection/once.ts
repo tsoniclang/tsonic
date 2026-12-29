@@ -1,3 +1,4 @@
+import { valueExecutor } from "../machine/driver.js";
 import { Suppliers, type Supplier } from "@program/targets/suppliers";
 import { pointer } from "../layout/loan.js";
 import { Id } from "@base/identity/id";
@@ -68,18 +69,58 @@ export function callbacks(
                 inputs.insert(key.position, j, 2);
                 continue;
             }
-            if (conversion !== once) {
+            if (conversion !== once && conversion !== "worker" && conversion !== "boxed-once") {
                 continue;
             }
             const calls = row.rules.input(j).calls;
             if (
                 !input.content.owned() ||
                 !program.types.kind(input.type).same(kindCallable) ||
-                !calls.foreign ||
+                calls.foreign !== (conversion !== "boxed-once") ||
                 calls.overlapping ||
                 program.types.parameterCount(input.type) !== 0
             ) {
-                return new Refusal("RUST_LINK", "Expected one owned foreign call", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "Expected one owned call with matching thread evidence",
+                    siteOf(program, row.origin),
+                );
+            }
+            if (conversion !== once) {
+                const form = layout.arrow(program, input.type);
+                const executor = row.rules.input(j).executor;
+                if (
+                    !form.consumes ||
+                    !program.types.kind(program.types.resultType(input.type)).same(kindVoid) ||
+                    form.executor !== null ||
+                    valueExecutor(layout.selection, input.type)
+                ) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Expected a consuming action independent of the caller",
+                        siteOf(program, row.origin),
+                    );
+                }
+                if (conversion === "boxed-once") {
+                    continue;
+                }
+                if (
+                    !form.sent ||
+                    executor === null ||
+                    !executor.fresh ||
+                    link.count !== 2 ||
+                    link.unsafe() ||
+                    link.error !== "failure" ||
+                    link.waits ||
+                    row.rules.effects.needsExecutor
+                ) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Expected a single consuming Send job with its own execution and failure result",
+                        siteOf(program, row.origin),
+                    );
+                }
+                continue;
             }
             inputs.insert(key.position, j, 1);
         }

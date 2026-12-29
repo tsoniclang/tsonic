@@ -14,11 +14,12 @@ impl Handle {
     }
 }
 
-pub fn start(job: impl FnOnce() + Send + 'static) -> Result<Handle, Failure> {
-    thread::Builder::new().spawn(move || {
-        tsonic_runtime::native(job);
-        crate::r#loop::endthread()
-    }).map(Handle).map_err(|error| Failure::from_io(error, "start"))
+pub fn start(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<Handle, Failure> {
+    thread::Builder::new().spawn(move || tsonic_runtime::native(|| {
+        let outcome = job();
+        crate::r#loop::endthread()?;
+        outcome
+    })).map(Handle).map_err(|error| Failure::from_io(error, "start"))
 }
 
 // The worker pool moves here from runtime/async/pool.rs at the library cut.

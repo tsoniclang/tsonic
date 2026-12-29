@@ -438,3 +438,86 @@ mod tests {
         assert_eq!(polls.get(), 1);
     }
 }
+// A cloned Waker shares only the Send action. No reference to the
+// owner-local future or executor crosses the thread boundary.
+struct Signal<A> {
+    action: std::sync::Mutex<Option<A>>,
+    post: fn(&A),
+}
+
+impl<A: Send + 'static> std::task::Wake for Signal<A> {
+    fn wake(self: std::sync::Arc<Self>) { self.wake_by_ref(); }
+
+    fn wake_by_ref(self: &std::sync::Arc<Self>) {
+        let state = self.action.lock().unwrap();
+        if let Some(action) = state.as_ref() { (self.post)(action); }
+    }
+}
+
+pub struct WakeRight<A: Send + 'static>(std::sync::Arc<Signal<A>>);
+
+impl<A: Send + 'static> WakeRight<A> {
+    pub fn new(action: A, post: fn(&A)) -> Self {
+        Self(std::sync::Arc::new(Signal { action: std::sync::Mutex::new(Some(action)), post }))
+    }
+
+    pub fn waker(&self) -> Waker { Waker::from(self.0.clone()) }
+
+    // Synchronize with a post already in progress, then return the
+    // action for its checked end on the owner, outside the lock.
+    pub fn revoke(self) -> A {
+        self.0.action.lock().unwrap().take().expect("one wake right per frame")
+    }
+}
+
+#[cfg(test)]
+mod notifications {
+    use super::*;
+    use std::cell::Cell;
+    use std::thread;
+
+    #[test]
+    fn send_without_sync_and_a_late_waker_after_retirement() {
+        let owner = WakeRight::new(Cell::new(0), |calls| calls.set(calls.get() + 1));
+        let stale = owner.waker();
+        thread::scope(|threads| {
+            for _ in 0..4 {
+                let signal = owner.waker();
+                threads.spawn(move || {
+                    signal.wake_by_ref();
+                    signal.wake();
+                });
+            }
+        });
+        let calls = owner.revoke();
+        stale.wake();
+        assert_eq!(calls.get(), 8);
+    }
+
+    #[test]
+    fn a_post_can_race_retirement_but_cannot_cross_it() {
+        use std::sync::{Arc, Barrier, atomic::{AtomicUsize, Ordering::SeqCst}};
+        let gate = Arc::new(Barrier::new(5));
+        let count = Arc::new(AtomicUsize::new(0));
+        let owner = WakeRight::new(count.clone(), |n| { n.fetch_add(1, SeqCst); });
+        thread::scope(|threads| {
+            for _ in 0..4 {
+                let gate = gate.clone();
+                let signal = owner.waker();
+                threads.spawn(move || {
+                    gate.wait();
+                    signal.wake_by_ref();
+                    gate.wait();
+                    signal.wake();
+                });
+            }
+            gate.wait();
+            let retired = owner.revoke();
+            let seen = retired.load(SeqCst);
+            gate.wait();
+            assert_eq!(count.load(SeqCst), seen);
+            assert_eq!(Arc::strong_count(&count), 2);
+        });
+        assert_eq!(Arc::strong_count(&count), 1);
+    }
+}

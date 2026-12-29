@@ -191,6 +191,32 @@ mod tests {
     use std::cell::Cell;
 
     #[test]
+    fn dedicated_thread_retires_slots_after_success_and_failure() {
+        use std::sync::{Arc, atomic::{AtomicUsize, Ordering::SeqCst}};
+        for (job_fails, end_fails, expected) in [
+            (false, false, None),
+            (true, false, Some("job")),
+            (false, true, Some("retire")),
+            (true, true, Some("retire")),
+        ] {
+            let count = Arc::new(AtomicUsize::new(0));
+            let retired = count.clone();
+            let thread = crate::threads::start(move || {
+                THREAD.with(|slots| {
+                    slots.0.borrow_mut().retirement.push(Box::new(move || {
+                        retired.fetch_add(1, SeqCst);
+                        if end_fails { Err(failed("retire")) } else { Ok(()) }
+                    }));
+                });
+                if job_fails { Err(failed("job")) } else { Ok(()) }
+            }).unwrap();
+            let outcome = thread.join();
+            assert_eq!(outcome.err().map(|e| e.message().as_str().to_owned()).as_deref(), expected);
+            assert_eq!(count.load(SeqCst), 1);
+        }
+    }
+
+    #[test]
     fn future_sees_the_driver_slot_and_its_single_retirement() {
         let mut driver = Executor::new();
         let retained = driver.clone();

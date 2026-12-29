@@ -7,7 +7,9 @@ import type { Program } from "@program/rows/program";
 import type { Providers } from "./links.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindSlice, kindStaticValue } from "@types/domains/domains";
-import type { TypeId } from "@types/rows/type-rows";
+import { zeros } from "@base/identity/uint32-vector";
+import { IdList } from "@base/identity/list";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { bindingType, copiedHandle, type TypeContents } from "@program/types/type-contents";
 import { concat, decimal } from "../platform/format.js";
@@ -148,6 +150,38 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     return false;
 }
 
+// A trait can constrain a witness that never arrives as a value.
+// Follow the owned parts of the call, stopping at copied identities.
+function transfers(program: Program, layout: Layout, row: External, type: TypeId): boolean {
+    const inputs = row.signature.inputs;
+    let work = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        const input = program.input(program.at(inputs, i));
+        if (input.content.owned()) {
+            work.append(input.type);
+        }
+    }
+    const contents: borrow<TypeContents> = layout.selection.contents;
+    let seen = zeros(program.types.count());
+    for (let i: uint32 = 0; i < work.count(); i += 1) {
+        const next = work.at(i);
+        if (seen.at(next.position) !== 0 || copiedHandle(program, next)) {
+            continue;
+        }
+        if (next.same(type)) {
+            return true;
+        }
+        seen.replace(next.position, 1);
+        for (let j = contents.first(next); j !== 0; j = contents.next(j)) {
+            const edge = contents.edge(j);
+            if (edge.owned) {
+                work.append(edge.type);
+            }
+        }
+    }
+    return false;
+}
+
 function releaseProblem(position: uint32): string {
     return concat(
         "Native type argument ",
@@ -167,9 +201,6 @@ function problem(
 ): string | null {
     if (type === null) {
         return concat("Missing native parameter ", decimal(bound.position));
-    }
-    if (bound.actual && layout.selection.endWork(type)) {
-        return releaseProblem(bound.position);
     }
     if (satisfies(program, layout, type, bound.trait, bounds)) {
         return null;
@@ -252,7 +283,11 @@ export function checkArguments(
             if (!is<uint32>(id) || id !== key.position) {
                 continue;
             }
-            const issue = problem(program, layout, argument(program, row, bound), bound, bounds);
+            const part = argument(program, row, bound);
+            const issue =
+                bound.actual && part !== null && layout.selection.endWork(part) && transfers(program, layout, row, part)
+                    ? releaseProblem(bound.position)
+                    : problem(program, layout, part, bound, bounds);
             if (issue !== null) {
                 return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(providers.origins, i)));
             }
