@@ -208,6 +208,12 @@ Follow every supplied `Outcomes.replacement` once at its phase, including ends o
 Every row of a finalizer's `Sequence.enter` continues locally without transfer work, so a native `finally` that preserves the pending transfer runs `Region.initial` once on entry and follows the body's events in their active context.
 When an event inside that finalizer has several native groups, select the group by the innermost active `Waiting.entry` in each original row's context, which is present and unique to one group at that event.
 
+### Checking emitted outcomes
+
+Start one `body.emission()` record in the writer frame. Its obligations come from the selected rows independently of writer visits. At the operation handling a signal call `handle(event, row, signal, how)` for that one signal. Record explicit work with `writtenSignal`, a transfer or fallthrough supplied by the target with `nativeSignal`, and a checked impossible outcome with `impossibleSignal`. Use the checked index or the actual native group for that event. A read, preflight pass or group comparison discharges nothing. In particular a direct failure decision never covers replacement.
+
+Call `check()` before accepting every emitted body, including suspended bodies and device code. An unhandled non-null outcome is a compiler error. Keep the negative test that reads all signals and skips just the replacement of a clearing call, and compare actual ordered cleanup independently.
+
 ## Types and instructions
 
 The type row `Carrier(kind, element)` has one of three kinds. A Block owns
