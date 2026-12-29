@@ -444,7 +444,10 @@ export class Verified {
     flag(id: Id<Flag>): Flag {
         return this.facts.flags.at(id);
     }
-    observed(id: Id<FlagChange>): boolean {
+    observed(id: Id<FlagChange> | Id<Flag>): boolean {
+        if (is<Id<Flag>>(id)) {
+            return this.facts.unobserved.lookup(id.position, 1) === null;
+        }
         return this.facts.unobserved.lookup(id.position, 0) === null;
     }
     change(id: Id<FlagChange>): FlagChange {

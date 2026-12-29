@@ -122,9 +122,9 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
     const install = new EntryRoute(local, scope, new StepRef(replacement, 0), new Arrive(), null);
     appendRow(entries, new Entry(install, createList<Guard>(), createList<Change>(), null, null));
     let flags = createList<InitialFlag>();
-    appendRow(flags, new InitialFlag(bit, true));
+    appendRow(flags, new InitialFlag(bit, true, false));
     if (physicalOnly) {
-        appendRow(flags, new InitialFlag(skip, false));
+        appendRow(flags, new InitialFlag(skip, false, true));
     }
     let regions = createList<Region | null>();
     appendRow<Region | null>(regions, new Region(scope, null, move(flags), plan));
@@ -202,6 +202,8 @@ export function noWorkSnapshot(): boolean {
         is<NoWork>(set.start) &&
         region !== null &&
         rowCount(region.initial) === 2 &&
+        !rowAt(region.initial, 0).initialRead &&
+        rowAt(region.initial, 1).initialRead &&
         rowCount(set.changes) === 1 &&
         rowAt(set.changes, 0).guard.position === 0 &&
         rowCount(set.sample) === 1 &&

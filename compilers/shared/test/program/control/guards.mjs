@@ -41,6 +41,7 @@ export function terminalClear(api, compile) {
         const plan = api.cleanupOf(body.sample, keep);
         const [initial] = plan.regions.flatMap(region => region?.initial ?? []);
         assert.equal(initial.value, false);
+        assert.equal(initial.initialRead, false);
         const writes = changes(plan).filter(change => same(change.guard, initial.guard));
         assert.equal(writes.filter(change => change.value).length, 1);
         assert.equal(writes.filter(change => !change.value).length, 1);
@@ -201,5 +202,42 @@ function lostReturn(api, compile) {
         assert.equal(cleared.length, 1);
         assert.ok(cleared[0].fails);
         assert.deepEqual(uses[0].work.value.value.root, uses[1].work.value.value.root);
+    }
+}
+
+export function initialGuards(api, compile) {
+    const traversal = compile(`
+        function* values(): Sequence<int32> {
+            let a: int32[] = [1, 2];
+            try { yield a[0]; yield a[1]; } finally { a.clear(); }
+        }
+        export function run(): string {
+            for (const n of values()) { if (n === 1) { break; } }
+            return "ok";
+        }
+    `)();
+    const parameter = compile(
+        file +
+            `
+            export function run(item: owned<File>, close: boolean): void {
+                if (close) { discard(move(item)); }
+            }
+        `,
+    )();
+    for (const keep of [false, true]) {
+        const cursor = api.cleanupOf(traversal.sample, keep);
+        const flags = cursor.regions.flatMap(region => region?.initial ?? []);
+        const changed = flags.filter(flag =>
+            changes(cursor).some(change => same(change.guard, flag.guard) && change.value),
+        );
+        assert.ok(changed.length > 0);
+        for (const flag of changed) {
+            assert.equal(flag.value, false);
+            assert.equal(flag.initialRead, false);
+        }
+        const plan = api.cleanupOf(parameter.sample, keep);
+        const supplied = plan.regions.flatMap(region => region?.initial ?? []).filter(flag => flag.value);
+        assert.equal(supplied.length, 1);
+        assert.equal(supplied[0].initialRead, true);
     }
 }
