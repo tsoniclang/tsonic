@@ -65,7 +65,7 @@ export function onFailure(
     design();
 }
 
-/** [lld] Retain the success value across the handler for this call only. */
+/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. */
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,

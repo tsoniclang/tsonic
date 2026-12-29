@@ -61,7 +61,7 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
     design();
 }
 
-/** [lld] Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. */
+/** [lld] Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. When previous is present select the destination once, store the copy or loan in previous.saved according to its mode and complete previous.old before evaluating the replacement. Use the same native place for final installation. */
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     design();
 }
@@ -101,7 +101,7 @@ function writeTraversal(
     design();
 }
 
-/** [lld] Protect the body with its actual handler, including entry on a failed end. Emit one source finalizer for all waiting transfers and preserve a locally caught error. */
+/** [lld] Protect the body with its actual handler, including entry on a failed end. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. */
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }
