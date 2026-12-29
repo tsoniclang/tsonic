@@ -12,7 +12,7 @@ import type { Expression } from "../../tree/expression.js";
 import type { Invocation, DispatchSlot } from "@program/targets/control/bodies";
 import type { DeliveryId } from "@core/storage/key";
 
-/** [lld] Project the declared receiver once, preserving its actual owner and access. */
+/** [lld] Project the declared receiver once, preserving its actual owner and access. Use the same Callables.receivers decision as dispatchFields. Closed read layouts use readView with the actual span or stable receiver place. Preserve the storage check for a pointer. Only erased receivers carry an object and numeric code. */
 export function view(frame: mut<Frame>, delivery: DeliveryId, value: ExpressionId): ExpressionId {
     design();
 }

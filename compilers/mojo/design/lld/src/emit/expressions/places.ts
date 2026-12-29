@@ -17,7 +17,7 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     design();
 }
 
-/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. */
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep backing and reborrow permission even when the native expression is short. A CopyValue from a read parameter of sum type copies the payload through copiedArm. Copying a pointer-bearing read carrier would retain the wrong representation. */
 export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
@@ -34,5 +34,10 @@ export function location(reading: Reading, frame: mut<Frame>, place: Location): 
 
 /** [lld] Use native field selection or indexed storage according to representation. */
 export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Direct native read carrier at a selected binding. Use the declaration mode of that binding, since observing an owned place in read mode does not change its native representation. */
+export function readCarrier(reading: Reading, use: Use): boolean {
     design();
 }

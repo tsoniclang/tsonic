@@ -46,7 +46,7 @@ function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     design();
 }
 
-/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
+/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. Repack a narrower initializer to the declared sum before saving its owner or view. */
 function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -111,7 +111,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     design();
 }
 
-/** [lld] A stopped operand, including a stopped typed prefix, transfers at its own operation and produces no return. A void operand evaluates before a payload-free return. Observe and hand off the optional value. Retain the pending result until its delivered arrival or its residual end. */
+/** [lld] A stopped operand, including a stopped typed prefix, transfers at its own operation and produces no return. A void operand evaluates before a payload-free return. Observe and hand off the optional value. Retain the pending result until its delivered arrival or its residual end. An ordinary value entering a wider sum result uses the selected result carrier before the payload is saved. Never wrap a step value in the activation type. */
 function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }

@@ -3,12 +3,12 @@
  * Excludes: Inferring an end from native reachability.
  */
 
+import type { OrderedEnd, End } from "@program/targets/control/cleanup";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { End } from "@program/targets/control/cleanup";
 import type { Change, Guard, Location } from "@program/targets/control/events";
 import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
@@ -38,5 +38,15 @@ export function guard(frame: Frame, flag: Guard): ExpressionId {
 
 /** [lld] Read the designated location or constant without replaying selection. */
 export function checkedValue(reading: Reading, frame: mut<Frame>, value: Location | ConstantId): ExpressionId {
+    design();
+}
+
+/** [lld] Write the selected ordered action. A callable or interface release can have a wider native error type than this selected occurrence. If OrderedEnd.fails is false while its native dispatch release raises, isolate only that invocation and trap a violation of the proof. No catch may cover the following end. Normal and failure exits of a fallible step keep their selected routing. */
+export function orderedEnd(
+    reading: Reading,
+    frame: mut<Frame>,
+    end: OrderedEnd,
+    installation: Installation | null,
+): void {
     design();
 }

@@ -3,6 +3,7 @@
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
+import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type {
@@ -48,17 +49,23 @@ export function writeExpression(
     design();
 }
 
-/** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. Give each untyped numeric literal its selected width with typedAs before native inference, overload selection or optional injection. Leave already constructed native values intact. */
-function writeLiteral(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Literal): ExpressionId | null {
+/** [lld] Use the selected constant id and expression type for exact bits, text or a module accessor. Give each untyped numeric literal its selected width with typedAs before native inference, overload selection or optional injection. Leave already constructed native values intact. An operand taken as a place must use constantLoan before any copy. This keeps an aggregate in its selected static or kept home and gives a text literal a String home. Plain register constants remain immediate. */
+function writeLiteral(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    node: Literal,
+    use: Use | null,
+): ExpressionId | null {
     design();
 }
 
-/** [lld] Name the selected binding or module constant. The incoming use supplies the access and time of the read. */
-function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read): ExpressionId | null {
+/** [lld] Name the selected binding or module constant. The incoming use supplies the access and time of the read. A module constant uses the same storage decision as its declaration. Call kept with the declared maker for a retained value and inMemory with the named static aggregate. Materialize a module text used as a loan in the routine prefix. */
+function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use: Use | null): ExpressionId | null {
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. ThroughLoan keeps the exposed place of its base. Native inputs name their referent directly and a stored loan is already opened by local or field selection. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. ThroughLoan keeps the exposed place of its base. Native inputs name their referent directly and a stored loan is already opened by local or field selection. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. Only a MoveValue extracts an arm destructively. A field-discriminated sum exposes its actual payload for a read, with one pointer load only when the native read carrier stores that arm indirectly. An owned arm in a box uses at for a read. */
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,
@@ -104,7 +111,7 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. */
+/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Adapt both arm values to the selected result type with unionInput before storing the join. The carrier is that of the result, including on a statically selected edge. */
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -134,7 +141,7 @@ function writeCoalesce(
     design();
 }
 
-/** [lld] Stop at a never-valued initializer, spread source or group field after its effects and failed edge, without installing a value or sealing the receiver. Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. */
+/** [lld] Stop at a never-valued initializer, spread source or group field after its effects and failed edge, without installing a value or sealing the receiver. Record demand for the fieldwise constructor on this visit. Emit parts in order and seal the receiver only at complete. For a nonempty fixed array whose receiver never has a partially live prefix, build the typed native literal from its selected initializer values in source order. Materialize each result before the next part. Install the complete array once in the receiver, with no default-constructor requirement on the element. Preserve each install event. A receiver that can have a partially live prefix must remain addressable during initialization. */
 function writeConstruct(
     reading: Reading,
     frame: mut<Frame>,
@@ -201,5 +208,10 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
 
 /** [lld] A numeric operator or conversion gets its checked runtime signature only at a reachable Fault occurrence. An infallible occurrence has no site argument. */
 function numericSite(reading: Reading, frame: mut<Frame>, id: ExpressionRef): ExpressionId | null {
+    design();
+}
+
+/** [lld] Read a complete fixed array in source order when no partial receiver can be observed. Only direct initializers qualify. The result of the native literal is installed in the same receiver as other aggregate constructions. */
+function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
     design();
 }
