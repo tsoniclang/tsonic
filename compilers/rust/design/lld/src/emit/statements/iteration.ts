@@ -35,13 +35,8 @@ export function request(
     design();
 }
 
-/** [lld] Lend, copy or consume at deliver.point. Initialize the selected index in this same visit only when present. */
-export function deliver(
-    frame: mut<Frame>,
-    page: Source,
-    loop: Traversal<Use, Suspension, ItemDelivery>,
-    item: ExpressionId,
-): void {
+/** [lld] Enter the selected delivery outcome without creating a read of the item. The request initializes the item and any selected index. */
+export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     design();
 }
 

@@ -13,7 +13,7 @@ import { PairIndex } from "@base/identity/pair-index";
 
 import { Binding } from "../../tree/binding.js";
 import type { Type } from "../../tree/type.js";
-import type { Guard } from "@program/targets/control/events";
+import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId } from "@core/storage/key";
 import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
 import type { mut, owned, uint32 } from "@platform/core";
@@ -32,13 +32,13 @@ export type ExpressionId = Id<Expression>;
 
 /** [lld] One Rust continuation with the finalizer that consumes its optional payload. */
 export class FinalizerRoute implements ImplicitlyCopyable {
-    readonly label: uint32;
+    readonly entry: FinalizeAt;
     readonly resume: Resume;
     /** [lld] The precise normal resumption point, if there is one. */
     readonly after: Point | null;
     /** [lld] The error continues directly out of this routine. */
     readonly raises: boolean;
-    constructor(label: uint32, resume: Resume, after: Point | null, raises: boolean) {
+    constructor(entry: FinalizeAt, resume: Resume, after: Point | null, raises: boolean) {
         design();
     }
 }
@@ -52,7 +52,7 @@ export class Frame {
     /** [lld] Preselected representation in binding order. This writer state is used even when no native activation is emitted. */
     readonly storage: List<Home>;
     /** [lld] Selected waiting and closing context for this native arm. */
-    context: uint32;
+    context: FinalizeAt | null;
     /** [lld] The current native path has assembled the selected constructor receiver. */
     assembled: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */
@@ -110,10 +110,6 @@ export class Frame {
     }
     /** [lld] Allocate or read the native home. Keep authored spelling and case, quoting reserved words. */
     local(this: mut<Frame>, id: BindingRef): ExpressionId {
-        design();
-    }
-    /** [lld] Name the destination within this activation by point identity and context. */
-    destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
         design();
     }
     /** [lld] Save the enclosing block while emitting a conditional child. */
