@@ -55,7 +55,8 @@ export class Turns implements Clone {
 
     wait(id: uint64): Task<void> | null {
         let guard = this.queue.value.lock();
-        if (guard.value.active !== null && guard.value.active === id) {
+        const active = guard.value.active;
+        if (active !== null && active === id) {
             return null;
         }
         let i: uint32 = 0;
@@ -70,7 +71,8 @@ export class Turns implements Clone {
 
     private remove(id: uint64): Ticket | null {
         let guard = this.queue.value.lock();
-        if (guard.value.active !== null && guard.value.active === id) {
+        const active = guard.value.active;
+        if (active !== null && active === id) {
             if (guard.value.items.len() === 0) {
                 guard.value.active = null;
             } else {

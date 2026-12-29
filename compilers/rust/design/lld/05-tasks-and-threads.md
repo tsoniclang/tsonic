@@ -302,6 +302,20 @@ Report this anew on every poll. Register launched main and background
 without an independent claim. Register work escaping to an independent
 caller with a claim. Retire before ending and offer unread failure once.
 
+In `runtime/async/task.rs` keep one owner-local future, result and
+waiting parent waker. Use Rust's `Wake` for notification. The notifier
+contains only the checked Send action, serialized for concurrent wakes.
+Take it out on retirement. No reference to the owner, frame, executor
+or payload may reach a foreign thread. The package queues polls and
+owns cancellation. Poll and end return failures to the package for its
+single offer. Do not enter a second loop on call, wait, close or detach.
+
+A future that must keep the hidden caller executor across a wait
+holds a native reference to the same slot table, as in
+[platform part 10](../../../../libs/platform/rust/design/LLD.md#10-executor-roles-and-system-calls).
+Keep the reference on the owner. Do not extend an input lifetime or
+clone a source argument. Only the driver closes the executor.
+
 In an installed application, begin a stored task at Call as in §3.
 In printer/frame.ts pin the future once and poll immediately through
 ready waits. The caller still holds every loan needed by the prefix.

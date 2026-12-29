@@ -333,7 +333,7 @@ export class Library {
     }
 
     add(this: mut<Library>, item: owned<Item>): void {
-        if (item.reason.isEmpty()) {
+        if (item.reason.isEmpty() || item.binding !== null) {
             this.items.push(move(item));
         } else {
             this.omissions.push(new Omission(item));
