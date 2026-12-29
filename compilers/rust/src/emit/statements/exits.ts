@@ -22,6 +22,7 @@ import {
     Path,
 } from "@program/targets/control/events";
 import { type End, type GeneralRef, OrderedStart, Ordered, EndValue } from "@program/targets/control/cleanup";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 import { UnitChain } from "../../tree/statement.js";
@@ -61,7 +62,7 @@ import {
 } from "../../tree/statement.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { assembleReceiver } from "../expressions/construction.js";
-import { enterCleanup, entryBlock } from "../cleanup/entries.js";
+import { enterCleanup, entryBlock, RangeCall } from "../cleanup/entries.js";
 
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -406,29 +407,38 @@ export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: 
         }
         const answers = outcomesAt(page.body, event, frame.context);
         const exit: borrow<Outcome | null> = answers.left;
-        written(frame, page, event, signalLeft, exit);
-        if (is<Path>(exit)) {
-            if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
-                const payload = exit.transfer.pending.payload;
-                if (value !== null && payload !== null) {
-                    const name = frame.name(payload);
-                    frame.statement(new Hold(name, value));
-                    proceed(frame, page, install);
-                    enterCleanup(frame, page, exit.transfer, null);
-                    finishInterval(frame, page, exit.transfer, null);
+        if (!is<Path>(exit)) {
+            written(frame, page, event, signalLeft, exit);
+            continue;
+        }
+        if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
+            const payload = exit.transfer.pending.payload;
+            if (value !== null && payload !== null) {
+                const name = frame.name(payload);
+                frame.statement(new Hold(name, value));
+                proceed(frame, page, install);
+                if (splitSignal(frame, page, event, signalLeft, null)) {
                     return;
                 }
-                proceed(frame, page, install);
-            }
-            if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
-                let result = new Return(value, false, false);
-                result.direct = true;
-                frame.statement(result);
+                written(frame, page, event, signalLeft, exit);
+                enterCleanup(frame, page, exit.transfer, null);
+                finishInterval(frame, page, exit.transfer, null);
                 return;
             }
-            depart(frame, page, exit.transfer, value, null);
+            proceed(frame, page, install);
+        }
+        if (splitSignal(frame, page, event, signalLeft, value)) {
             return;
         }
+        written(frame, page, event, signalLeft, exit);
+        if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
+            let result = new Return(value, false, false);
+            result.direct = true;
+            frame.statement(result);
+            return;
+        }
+        depart(frame, page, exit.transfer, value, null);
+        return;
     }
     if (value !== null) {
         frame.statement(new EvaluateValue(value));
@@ -440,7 +450,7 @@ export function splitSignal(
     page: Source,
     event: Event,
     signal: Signal,
-    input: CleanupInput | Suspension,
+    input: CleanupInput | Suspension | ExpressionId,
 ): boolean {
     const active = frame.context;
     if (active === null || !frame.insideFinalizer) {
@@ -451,6 +461,12 @@ export function splitSignal(
         return false;
     }
     frame.usesPending = true;
+    let returned: ExpressionId | null = null;
+    if (is<Id<Expression>>(input)) {
+        const name = frame.fresh();
+        frame.statement(new Hold(name, input));
+        returned = frame.tree.read(name);
+    }
     let arms = new IdList<MatchArm>();
     const limit = rowCount(frame.routes);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
@@ -476,11 +492,16 @@ export function splitSignal(
         frame.begin();
         if (signal.replacing()) {
             const replacement = selected.replacement;
-            if (replacement === null || is<Suspension>(input)) {
+            if (replacement === null || is<Suspension | Id<Expression>>(input)) {
                 throw new Error("Missing waiting replacement");
             }
-            entryBlock(frame, page, replacement, input);
-            frame.emission.handle(event, group, signal, writtenSignal);
+            if (is<RangeCall>(input) && is<Arrive>(page.cleanup.first(replacement))) {
+                frame.statement(new EvaluateValue(input.value));
+                frame.emission.handle(event, group, signal, nativeSignal);
+            } else {
+                entryBlock(frame, page, replacement, input);
+                frame.emission.handle(event, group, signal, writtenSignal);
+            }
         } else {
             const outcome: borrow<Outcome | null> = signal.outcome(selected);
             if (outcome === null) {
@@ -503,6 +524,8 @@ export function splitSignal(
                     if (!found) {
                         throw new Error("Missing waiting resumption");
                     }
+                } else if (is<Id<Expression>>(input)) {
+                    depart(frame, page, outcome.transfer, returned, null);
                 } else {
                     depart(frame, page, outcome.transfer, null, input);
                 }

@@ -195,7 +195,7 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
         if (!statement.reachable) {
             continue;
         }
-        if (is<Sequence>(statement.kind)) {
+        if (is<Sequence>(statement.kind) && frame.binds(statement.kind.scope)) {
             const nested = block(frame, page, child);
             frame.statement(new Group(nested, true));
         } else {
@@ -487,6 +487,7 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
         }
         const body = block(frame, page, arm.body);
         const alternatives = frame.tree.expressions.run(keys);
+        frame.emission.labels(page.body, page.cleanup, id, i);
         arms.append(frame.tree.arms.add(new MatchArm(alternatives, body)));
     }
     const other = block(frame, page, node.miss);
@@ -904,6 +905,15 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         if (rowCount(page.cleanup.nativeGroups(event)) === 1) {
             residual(frame, page, event);
         }
+        return;
+    }
+    const active = frame.context;
+    if (
+        frame.insideFinalizer &&
+        active !== null &&
+        samePoint(finalizerExit(page, active.body).point, at) &&
+        splitSignal(frame, page, event, signalCompleted, null)
+    ) {
         return;
     }
     const answers = outcomesAt(page.body, event, frame.context);

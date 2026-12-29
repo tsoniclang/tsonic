@@ -44,12 +44,17 @@ export class MachineElement implements ImplicitlyCopyable {
     }
 }
 
+import type { Block } from "./block.js";
+
 export class Growth implements ImplicitlyCopyable {
     readonly routine: RoutineName;
     readonly fails: boolean;
     readonly executor: boolean;
 
-    constructor(routine: RoutineName, fails: boolean, executor: boolean) {
+    readonly failure: Block | null;
+
+    constructor(routine: RoutineName, fails: boolean, executor: boolean, failure: Block | null) {
+        this.failure = failure;
         this.routine = routine;
         this.fails = fails;
         this.executor = executor;

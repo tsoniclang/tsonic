@@ -123,7 +123,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         return;
     }
     if (is<Instruction>(row)) {
-        return new MachinePrinter(expression).instruction(out, tree, row, propagate);
+        return new MachinePrinter(expression, block).instruction(out, tree, row, propagate);
     }
     if (is<NativeResult>(row)) {
         expression(out, tree, row.value);
@@ -141,7 +141,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<Global>(row)) {
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {
-        new MachinePrinter(expression).atomic(out, tree, row);
+        new MachinePrinter(expression, block).atomic(out, tree, row);
     } else if (is<Adapt>(row)) {
         adapt(out, tree, row);
     } else if (is<ByteStep>(row)) {

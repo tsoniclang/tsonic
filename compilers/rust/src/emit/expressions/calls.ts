@@ -17,7 +17,7 @@ import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
 import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey, type ClosureId } from "@core/storage/key";
-import { MachineTarget } from "@core/operations/machine";
+import { MachineTarget, ListAction, listPush, listInsert } from "@core/operations/machine";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import { Lend, Immediate, MoveValue, CopyValue, Simultaneous, type Activation } from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
@@ -104,6 +104,14 @@ export function handoff(
                     page.program.types.parameterAccess(signature, i - offset),
                     page.layout,
                 );
+            } else if (is<MachineTarget>(call.target.target)) {
+                const operation = call.target.target.operation;
+                if (
+                    is<ListAction>(operation) &&
+                    ((i === 1 && listPush.same(operation.action)) || (i === 2 && listInsert.same(operation.action)))
+                ) {
+                    wanted = page.program.types.argument(call.target.target.type, 0);
+                }
             }
         } else {
             const slot = signature.receiver && receiver === null ? i + 1 : i;

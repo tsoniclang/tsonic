@@ -1,4 +1,4 @@
-import { handled, nativeFlow, written } from "../frame/events.js";
+import { handled, nativeFlow, nativeReplacement, written } from "../frame/events.js";
 import { nativeSignal, writtenSignal, signalFailed, signalReplacement } from "@program/targets/control/bodies";
 import { absence, nullable } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
@@ -8,7 +8,7 @@ import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
 import { continues, proceed } from "../statements/exits.js";
 import { relationEqual } from "@types/domains/operators";
-import { Absurd, Excluded, Method } from "../../tree/expression.js";
+import { Absurd, Excluded, Method, Instruction } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
@@ -77,7 +77,7 @@ import { concat } from "../../platform/format.js";
 import { Forms } from "../types/typing.js";
 import { plain, invocationEffect } from "../adapters/plain.js";
 import { entryBlock, RangeCall } from "../cleanup/entries.js";
-import { Arrive } from "@program/targets/control/cleanup";
+import { Growth } from "../../tree/instruction.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
 import { depart, directFinish, splitSignal } from "../statements/exits.js";
@@ -669,7 +669,28 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         }
         const outcomes = outcomesAt(page.body, event, frame.context);
         const replacement = outcomes.replacement;
-        if (replacement !== null && !is<Arrive>(page.cleanup.first(replacement))) {
+        const outcome: borrow<Outcome | null> = outcomes.failed;
+        if (replacement !== null && !nativeReplacement(frame, page, event)) {
+            if (is<Path>(outcome)) {
+                const op = frame.tree.expressions.at(delivered);
+                if (!is<Instruction>(op)) {
+                    throw new Error("Missing Rust range instruction");
+                }
+                const original = op.growth;
+                if (original === null || !original.fails) {
+                    throw new Error("Missing Rust growth failure");
+                }
+                frame.begin();
+                if (!splitSignal(frame, page, event, signalFailed, null)) {
+                    depart(frame, page, outcome.transfer, null, null);
+                    written(frame, page, event, signalFailed, outcome);
+                }
+                const failed = frame.end();
+                const growth = new Growth(original.routine, original.fails, original.executor, failed);
+                delivered = frame.expression(new Instruction(op.operation, op.inputs, op.element, op.place, growth));
+            } else {
+                written(frame, page, event, signalFailed, outcome);
+            }
             const range = new RangeCall(event.point, delivered);
             if (!splitSignal(frame, page, event, signalReplacement, range)) {
                 entryBlock(frame, page, replacement, range);
@@ -677,10 +698,6 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
             }
             return null;
         }
-        if (replacement !== null) {
-            handled(frame, page, event, signalReplacement, nativeSignal);
-        }
-        const outcome: borrow<Outcome | null> = outcomes.failed;
         if (!is<Path>(outcome)) {
             written(frame, page, event, signalFailed, outcome);
             continue;

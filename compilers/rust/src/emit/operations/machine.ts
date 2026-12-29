@@ -61,7 +61,12 @@ export function machineCall(
     let growth: Growth | null = null;
     if (clone !== null) {
         const body = selection.bodies.instance(clone);
-        growth = new Growth(layout.routines.at(clone), selection.failures.body(body), selection.needsExecutor(body));
+        growth = new Growth(
+            layout.routines.at(clone),
+            selection.failures.body(body),
+            selection.needsExecutor(body),
+            null,
+        );
     }
     const carrier = program.types.carrier(target.type);
     const type =

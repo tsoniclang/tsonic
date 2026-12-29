@@ -65,6 +65,7 @@ import {
     type Signal,
     type Disposition,
     signalCompleted,
+    signalReplacement,
     signalYes,
     signalNo,
     signalLeft,
@@ -152,4 +153,27 @@ export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>
             written(frame, page, event, signalLeft, answers.left);
         }
     }
+}
+
+export function nativeReplacement(frame: mut<Frame>, page: Source, event: Event): boolean {
+    if (is<Outcomes>(event.outcomes)) {
+        const first = event.outcomes.replacement;
+        if (first === null || !is<Arrive>(page.cleanup.first(first))) {
+            return false;
+        }
+        frame.emission.handle(event, 0, signalReplacement, nativeSignal);
+        return true;
+    }
+    const groups = page.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const key = event.at(group.representative).replacement;
+        if (key === null || !is<Arrive>(page.cleanup.first(key))) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        frame.emission.handle(event, rowAt(groups, i), signalReplacement, nativeSignal);
+    }
+    return true;
 }

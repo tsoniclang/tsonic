@@ -91,7 +91,11 @@ export function resume(
     delivery: Delivery,
 ): void {
     const at = is<ErrorDelivery | ExhaustedDelivery>(delivery) ? wait.point : wait.resume;
-    const answers = deliveryAt(page.body, eventAt(page.body, at), wait, active);
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        return;
+    }
+    const answers = deliveryAt(page.body, event, wait, active);
     const outcome: borrow<Outcome | null> = is<ErrorDelivery>(delivery)
         ? answers.failed
         : is<ExhaustedDelivery>(delivery)
@@ -102,7 +106,7 @@ export function resume(
         : is<ExhaustedDelivery>(delivery)
           ? signalExhausted
           : signalCompleted;
-    written(frame, page, eventAt(page.body, at), selected, outcome);
+    written(frame, page, event, selected, outcome);
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }

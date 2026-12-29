@@ -14,7 +14,7 @@ import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { FinalizeAt, Guard } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
-import type { BindingRef, ExpressionRef, Point } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef, Point, ScopeRef } from "@core/bodies/structure";
 import type { borrow, mut, owned, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
@@ -50,6 +50,7 @@ export class Frame {
     usesPending: boolean;
     insideFinalizer: boolean;
     assembled: boolean;
+    private boundScopes: Uint32Vector;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
     private direct: PairIndex;
@@ -73,6 +74,13 @@ export class Frame {
     directTarget(home: BindingRef): ClosureId | null {
         const target = this.direct.lookup(home.position, 0);
         return target === null ? null : new Id<ClosureKey>(target);
+    }
+    binds(scope: ScopeRef): boolean {
+        return (
+            scope.owner.serial === this.owner &&
+            scope.position < this.boundScopes.count() &&
+            this.boundScopes.at(scope.position) !== 0
+        );
     }
     name(id: BindingRef): Id<Binding> {
         if (id.owner.serial !== this.owner || id.position >= rowCount(this.storage)) {
@@ -122,6 +130,7 @@ export class Frame {
         this.usesPending = false;
         this.insideFinalizer = false;
         this.assembled = false;
+        this.boundScopes = new Uint32Vector(0xffff_ffff);
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
         this.direct = new PairIndex();
@@ -135,6 +144,11 @@ export class Frame {
         this.continues = new Uint32Vector(0xffff_ffff);
         this.environment = null;
         this.blocks.append(0);
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const scope = rowAt(body.bindings, i).scope.position;
+            this.boundScopes.extend(scope + 1);
+            this.boundScopes.replace(scope, 1);
+        }
     }
     openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
         this.loops.append(label);
