@@ -603,6 +603,7 @@
         "compilers/shared/scripts/bootstrap.mjs",
         "compilers/shared/scripts/build.mjs",
         "compilers/shared/scripts/check-dist.mjs",
+        "compilers/shared/scripts/client-imports.mjs",
         "compilers/shared/scripts/frontend-project.mjs",
         "compilers/shared/scripts/letters.mjs",
         "compilers/shared/scripts/unicode.mjs",
