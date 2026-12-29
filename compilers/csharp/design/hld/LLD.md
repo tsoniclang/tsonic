@@ -673,7 +673,7 @@ failure route. `BoundFailure` writes `Fault.At(site, Messages.Bounds)`.
 Save a failing check's error before a selected cleanup suffix and
 allow that suffix to replace it. Only a language failure is caught
 by the source handler. No failed index reaches the store or its right
-operand. Respect a proven bound and an isolated pattern test. For a
+operand. Skip a proven bound. A `TestOnly` bound runs in test builds. An `AlwaysCheck` bound runs in every build. For a
 conversion with the truncate-or-fault rule, translate overflow at the
 conversion itself. Evaluate the operand before entering conversion
 handling. Preserve any earlier language failure and the selected site.
@@ -683,3 +683,37 @@ The following consumer accepts that exact result. A checked narrowing
 selects its declared destination tags. A delivery widening that
 result selects the source tags. No intersection of arm sets proves
 an additional narrowing. Identity transports the same representation.
+
+### Writable selections
+
+`writeUse` passes the access of this operand into `writeExpression`
+and `writeProjection`. When selecting an element of an inline array
+for mutation, pass the containing place through every enclosing
+projection and use the writable span. A read of that same element
+uses the readonly span. A copy or computed argument still has its
+own mode. A list action receives the selected `Call` so it can read
+input zero's mode. For a changing receiver such as `grid[0]` or
+`this.items`, bind one `ref` if the receiver needs a name. Do this
+at the receiver observation before evaluating subsequent operands.
+A named receiver needs no new local. A stored view carries its own
+backing. When a getter returns a value, reserve a value home under
+the normal save rule.
+
+The `??` with two mutable alternatives selects a place. Keep a
+reference to the left operand before testing its tag. Keep the
+right operand conditional. A right operand without prefix work
+allows the native conditional ref. When it needs a prefix, begin
+with a reference to the actual payload and retarget that reference
+on the absent path only when that payload address is valid for
+both alternatives. For separate payload storage, save the decision,
+run the absent prefix under that decision, and bind the selected
+place without dereferencing absent storage. Never form a reference
+through a missing payload. For ordinary value alternatives, retain
+the existing value delivery.
+
+A stored field follows its selected native representation. Use
+`fieldStorage` in both the declaration and its client. A managed
+`Loan<T>` field carries its original location. At initialization
+capture the actual backing, at a `ThroughLoan` follow `Value`,
+and when forwarding preserve the descriptor. A scalar copy and
+a stored view have no separate managed field to follow.

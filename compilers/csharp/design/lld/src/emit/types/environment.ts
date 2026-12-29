@@ -17,6 +17,6 @@ export function environment(
 }
 
 /** [lld] Select a reference to the supplied original place for a closure, preserving the backing already chosen at the capture. */
-function capturePlace(frame: mut<Frame>, source: Source, use: Use, home: uint32): uint32 | null {
+export function capturePlace(frame: mut<Frame>, source: Source, use: Use, home: uint32): uint32 | null {
     design();
 }

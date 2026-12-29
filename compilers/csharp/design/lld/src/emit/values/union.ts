@@ -34,3 +34,8 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
 function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target: TypeId, value: uint32): uint32 {
     design();
 }
+
+/** [lld] Select the live left payload or the lazily evaluated fallback as one CLR location. Keep the fallback prefix conditional. */
+function coalescePlace(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+    design();
+}

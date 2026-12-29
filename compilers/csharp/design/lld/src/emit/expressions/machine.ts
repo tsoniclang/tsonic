@@ -2,13 +2,14 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Invocation } from "@program/targets/control/bodies";
-import type { Event } from "@program/targets/control/events";
+import type { Call } from "@core/bodies/expressions";
+import type { Use, Event } from "@program/targets/control/events";
 
 /** [lld] Emit the selected native instruction, safe managed storage operation or runtime call at this exact site. Use the MachineTarget on this invocation and its selected orders, acknowledgment and transfer. */
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,
-    invocation: Invocation,
+    call: Call<Use, Invocation>,
     values: uint32[],
     event: Event,
 ): uint32 {

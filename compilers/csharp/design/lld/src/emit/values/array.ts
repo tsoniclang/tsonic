@@ -20,7 +20,13 @@ export function extentOf(frame: mut<Frame>, collection: uint32): uint32 {
 }
 
 /** [lld] Index a native home or consume a slot from the runtime block. */
-export function elementOf(frame: mut<Frame>, collection: uint32, index: uint32, take: boolean): uint32 {
+export function elementOf(
+    frame: mut<Frame>,
+    collection: uint32,
+    index: uint32,
+    take: boolean,
+    writable: boolean,
+): uint32 {
     design();
 }
 

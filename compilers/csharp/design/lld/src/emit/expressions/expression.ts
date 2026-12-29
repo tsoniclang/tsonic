@@ -28,7 +28,7 @@ import type { Use, Suspension } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
 
 /** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. */
-export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): uint32 {
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     design();
 }
 
@@ -48,7 +48,13 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 }
 
 /** [lld] Evaluate base and selector once. Project the actual field, shared member, active arm, saved element or dereferenced loan. */
-export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): uint32 {
+export function writeProjection(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Projection<Use>,
+    writable: boolean,
+): uint32 {
     design();
 }
 
@@ -83,7 +89,13 @@ export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef
 }
 
 /** [lld] Keep each arm local. Choose a C# conditional or an assigned local when a branch has statements. */
-export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): uint32 {
+export function writeConditional(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+    writable: boolean,
+): uint32 {
     design();
 }
 
@@ -156,5 +168,10 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
 
 /** [lld] Evaluate the argument at its source position and use the selected parameter representation. */
 export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
+    design();
+}
+
+/** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. */
+function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean): uint32 {
     design();
 }

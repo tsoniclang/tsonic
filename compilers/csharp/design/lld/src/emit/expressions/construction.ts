@@ -37,3 +37,8 @@ export function installGroup(
 ): void {
     design();
 }
+
+/** [lld] Write the selected field or element into its declared native representation before installation. Preserve the actual location of a borrowed field. */
+export function initialValue(frame: mut<Frame>, source: Source, item: Initializer<Use>, receiver: BindingRef): uint32 {
+    design();
+}

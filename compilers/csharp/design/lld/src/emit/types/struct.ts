@@ -1,3 +1,5 @@
+import type { Field } from "@core/storage/layout";
+import type { Type } from "../../tree/type.js";
 import type { Runtime } from "../../tree/catalog.js";
 import { design } from "../../../design.js";
 import type { Program } from "@program/rows/program";
@@ -5,5 +7,10 @@ import type { Layout } from "../../layout/layout.js";
 import { Struct } from "../../tree/item.js";
 
 export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>): Struct[] {
+    design();
+}
+
+/** [lld] Determine the physical field once for declaration, construction and projection, including managed locations and read descriptors. */
+export function fieldStorage(layout: Layout, field: Field): Type {
     design();
 }
