@@ -336,7 +336,11 @@ imposes no public field requirement. Extra native fields are allowed.
 
 **Program types.** Use a target source, for example `boundary.mojo.ts`, when a native file cannot name a type in the declaration. A function result, a list of functions as an input, or a result whose record belongs to the program gives MOJO_LINK at its first demanding use. In the target source return the function, traverse the list or construct the record in Tsonic. Declare as native only the operations that use types the native file can name. A generic operation may pass its type argument through without naming a concrete program type.
 
-**Native callbacks.** Read the exact method identities, receiver, input modes, result and trait bounds at this binding. Keep the invocation and consuming end separate. [Part 4 §6](04-functions.md#6-function-values) governs typed recursive entries and [part 5 §14](05-tasks-and-threads.md#14-bounded-library-calls) governs Fresh and Receiver. Match each bound to the written parameter before adding a receiver. Do not add retention, callback or write facts to a bounded input. Reject incomplete supplier evidence at the use. A native function can register another function of the same type during a call or release. Keep no mutable service loan across reentry. Preserve every capture until its own end.
+**Native callbacks.** Link an inferred callback by the documented path
+of its trait and its single synchronous invoke method. Preserve the
+same input position and declaring module on a binding with no direct
+source form. The callback type and lifetime come from the checked input.
+Read the exact method identities, receiver, input modes, result and trait bounds at this binding. Keep the invocation and consuming end separate. [Part 4 §6](04-functions.md#6-function-values) governs typed recursive entries and [part 5 §14](05-tasks-and-threads.md#14-bounded-library-calls) governs Fresh and Receiver. Match each bound to the written parameter before adding a receiver. Do not add retention, callback or write facts to a bounded input. Reject incomplete supplier evidence at the use. A native function can register another function of the same type during a call or release. Keep no mutable service loan across reentry. Preserve every capture until its own end.
 
 **Files for a target.** `name.mojo.ts` is the form of the module `name` for this target, and it can import every Mojo package, also `std`. The shared command chooses it, and nothing of the choice reaches the reader or the backend.
 
