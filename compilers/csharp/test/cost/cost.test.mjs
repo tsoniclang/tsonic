@@ -13,15 +13,18 @@ const read = path => readFileSync(path, "utf8");
 // Each zero-argument probe occupies one source line. Bind by the ordinary source map.
 // A change in mapping must fail here rather than silently measuring a different routine.
 function driver(code, rows) {
-    const methods = [...code.matchAll(/internal static [^\n()]+ (F\d+)\(\)\s*\{([\s\S]*?)#line default/g)];
+    const methods = [
+        ...code.matchAll(/internal static [^\n()]+ (F\d+)\((?:[\w.:]+ (__executor))?\)\s*\{([\s\S]*?)#line default/g),
+    ];
+    let needsExecutor = false;
     const calls = rows.map(row => {
-        const matches = methods.filter(match => match[2].includes("#line " + row.line + " "));
+        const matches = methods.filter(match => match[3].includes("#line " + row.line + " "));
         assert.equal(matches.length, 1, row.name + " must have one emitted probe");
-        let generated = `M0.${matches[0][1]}()`;
+        const caller = matches[0][2] ?? "";
+        needsExecutor ||= caller !== "";
+        let generated = `M0.${matches[0][1]}(${caller})`;
         if (row.waits) {
-            generated = row.sequence
-                ? `Complete(Observe(${generated}.Wait(caller)))`
-                : generated + ".Wait(caller).GetResult()";
+            generated = row.sequence ? `Complete(${generated})` : generated + ".Wait(caller).GetResult()";
         }
         const check = call => (row.sequence ? `Checked(${call}, ${row.turns}, ${row.sum}L)` : call);
         const pair = `        Pair("${row.name}", () => ${check(generated)}, () => ${check(row.hand)});`;
@@ -33,16 +36,20 @@ function driver(code, rows) {
             `\n        Pair("countedBreak", () => ${generated}, () => Hand.CountedBreak(${groups.operations.labelledBreak}));`
         );
     });
-    // The caller is live for the entire group, including genuine suspension.
-    const body = rows.some(row => row.waits)
-        ? `        global::Tsonic.Runtime.Loop.Run(() => {
-            var caller = new Execution<Unit, PlainItems<Unit>>();
-            var root = caller.Attach(System.Threading.Tasks.Task.FromResult(default(Unit)));
+    const probes = calls.join("\n");
+    const run = needsExecutor
+        ? `        using var owner = new global::Tsonic.Platform.Executor();
+        owner.enter(current => {
+            var __executor = global::Tsonic.Runtime.Foreign.Create(current);
             try {
-${calls.join("\n")}
-            } finally { root.End(); }
+${probes}
+            } finally { __executor.Detach(); }
         });`
-        : calls.join("\n");
+        : probes;
+    const body = rows.some(row => row.waits && !row.sequence)
+        ? `        var caller = new Execution<Unit, PlainItems<Unit>>();
+${run}`
+        : run;
     return `using Tsonic.Generated;
 ${rows.some(row => row.waits) ? "using Tsonic.Runtime;\n" : ""}using M0 = global::Tsonic.Generated.M0;
 namespace Cost;
