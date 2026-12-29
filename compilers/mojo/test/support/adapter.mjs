@@ -8,7 +8,7 @@ export const turn = site => site.instance === "app" && site.source === "turn" &&
 
 export function linkTurn(options, id) {
     api.linkFunction(options, id, "support", "", "later");
-    api.linkNeeds(options, false, true, "");
+    api.linkNeeds(options, false);
 }
 
 const frameFunctions = new Set(["registerFrame", "wakeFrame", "stopFrame"]);
@@ -30,7 +30,7 @@ export function linkDriver(program, options) {
                 api.linkCallback(options, 0, "support", "CasePoll");
                 api.linkCallback(options, 1, "support", "CaseEnd");
             }
-            api.linkNeeds(options, site.fails, false, "");
+            api.linkNeeds(options, site.fails);
             linked.add(site.id);
         }
     }

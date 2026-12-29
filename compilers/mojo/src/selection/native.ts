@@ -150,7 +150,7 @@ function callableInput(external: External, position: uint32, takes: boolean): bo
     return !rule.retained && !rule.calls.later;
 }
 
-// Hidden loop and state arguments belong to the native signature alone.
+// Only source inputs can be loan providers.
 function resultProviders(program: Program, external: External): List<uint32> {
     const signature = external.signature;
     let result = createList<uint32>();
@@ -365,7 +365,7 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
         return around("NativeSequence", inside);
     }
     if (kind.same(kindTask)) {
-        return around("Pending", inside);
+        return around("Task", inside);
     }
     if (kind.same(kindSlice)) {
         return around("Span", inside);

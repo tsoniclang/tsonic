@@ -229,10 +229,19 @@ class Sets {
         const syntax = bindings.syntax();
         const count = boundCount(syntax, binder);
         for (let index: uint32 = 0; index < count; index += 1) {
-            const role = bindings.coreType(boundAt(syntax, binder, index));
-            if (role !== null && role.isPlain()) {
+            const claim = boundAt(syntax, binder, index);
+            const role = bindings.coreType(headOf(syntax, claim));
+            if (role === null) {
+                continue;
+            }
+            const arity = writtenCount(syntax, claim);
+            if (role.isPlain() || (role.operatorRequirement() !== null && arity === 0)) {
                 types.layouts.declareLoanless(parameter.declaration, parameter.position);
-                return true;
+            } else if (role.operatorRequirement() !== null && arity === 2) {
+                const result = bindings.sourceType(syntax.child(claim, 2));
+                if (is<TypeBinder>(result) && result.declaration.owner.same(parameter.declaration)) {
+                    types.layouts.declareLoanless(parameter.declaration, result.position);
+                }
             }
         }
         if (count !== 1) {

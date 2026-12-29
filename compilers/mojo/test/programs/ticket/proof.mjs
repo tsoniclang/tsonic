@@ -51,11 +51,11 @@ function ticket(api, failing) {
     api.linkClass(options, "Ticket", "steps", "Ticket");
     for (const name of ["more", "check", "tick", "record"]) {
         api.linkFunction(options, name, "steps", "", name);
-        api.linkNeeds(options, name === "check", name === "tick", name === "more" ? "Counter" : "");
+        api.linkNeeds(options, name === "check");
     }
     if (failing) {
         api.linkFunction(options, "endTicket", "steps", "", "endTicket");
-        api.linkNeeds(options, false, false, "");
+        api.linkNeeds(options, false);
     }
     const { project, diagnostic } = api.emitMojo(program, options);
     assert.equal(diagnostic, null, diagnostic?.message);

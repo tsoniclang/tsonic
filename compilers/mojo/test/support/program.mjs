@@ -73,9 +73,9 @@ export function compileFolder(source, { library = false, functions = [] } = {}) 
         if (linked.has(id)) {
             continue;
         }
-        const { link, looped } = functions.find(row => row.module === source && row.name === name);
+        const { link } = functions.find(row => row.module === source && row.name === name);
         api.linkFunction(options, id, ...link);
-        api.linkNeeds(options, false, looped, "");
+        api.linkNeeds(options, false);
     }
     const { project, diagnostic } = api.emitMojo(program, options);
     if (diagnostic !== null) {

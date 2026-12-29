@@ -78,11 +78,11 @@ test("case tickets coalesce marks, defer a reentrant stop and reject a stale wak
 struct Probe(CasePoll):
     var number: Int32
 
-    def invoke(self) raises Failure -> Int32:
+    def invoke(self, executor: Executor) raises Failure -> Int32:
         print("poll", self.number)
         if self.number == 1:
             wakeFrame(self.number)
-            stopFrame(self.number)
+            stopFrame(self.number, executor)
             print("return")
         return 0
 
@@ -92,40 +92,42 @@ struct Probe(CasePoll):
 
 @fieldwise_init
 struct Final(CaseEnd):
-    def invoke(self) raises Failure:
+    def invoke(self, executor: Executor) raises Failure:
         print("close")
 
     def end(deinit self) raises Failure:
         print("drop end")
 
 
-def check() raises Failure:
+def check(executor: Executor) raises Failure:
     var first = registerFrame(Probe(1), Final(), False)
-    _ = stepCase(False)
+    _ = stepCase(False, executor)
     var second = registerFrame(Probe(2), Final(), False)
     wakeFrame(first)
     wakeFrame(second)
     wakeFrame(second)
-    _ = stepCase(False)
-    if stepCase(False):
+    _ = stepCase(False, executor)
+    if stepCase(False, executor):
         print("extra poll")
-    stopFrame(second)
-    stopFrame(second)
+    stopFrame(second, executor)
+    stopFrame(second, executor)
     wakeFrame(second)
-    if stepCase(False) or lastTicket():
+    if stepCase(False, executor) or lastTicket():
         print("still registered")
 
 
 def main():
     prepareFrames()
     try:
-        check()
+        var executor = Executor()
+        check(executor)
+        executor.close()
     except failure:
         print("unexpected failure")
     finishFrames()
 `;
     assert.equal(
-        runOutput([], "case-driver", main),
+        runOutput([], "case-driver", main, ["../../libs/platform/mojo/src"]),
         "poll 1\nreturn\nclose\ndrop end\ndrop poll\npoll 2\nclose\ndrop end\ndrop poll\n",
     );
 });

@@ -175,7 +175,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         appendRow(files, startModule(entry.module, entry.name, waits));
     }
     const startup = new Startup(options.profile, application ? startPath : null);
-    const bindings = bindingRows(program, request.externals, links.functions.rows);
+    const bindings = bindingRows(program, request.externals, links.functions);
     let project = new JavaScriptProject(move(files), runtimeNames(runtime), startup, move(exports), move(bindings));
     if (!application) {
         project.declarations = declarations(program, layout, links.modules, request.selection, project.exports);

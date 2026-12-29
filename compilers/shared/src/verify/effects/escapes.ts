@@ -20,9 +20,8 @@ import type { Body } from "../../core/bodies/body.js";
 import {
     bodyOfTarget,
     Call,
-    CopyTarget,
+    type OpenTarget,
     EvaluationTarget,
-    RequirementTarget,
     SlotTarget,
     type Target,
     ValueTarget,
@@ -37,7 +36,10 @@ import { type Effects, Escaped } from "./effects.js";
 
 // Whether the closed types say which function runs.
 function given(target: Target): boolean {
-    return is<CopyTarget | RequirementTarget>(target) || (is<ValueTarget>(target) && is<Id<Constant>>(target.callee));
+    return (
+        (is<OpenTarget>(target) && !is<EvaluationTarget>(target)) ||
+        (is<ValueTarget>(target) && is<Id<Constant>>(target.callee))
+    );
 }
 
 // Whether `code` makes the function. Only the instance knows it, and says whether a cleanup method lets its errors out.

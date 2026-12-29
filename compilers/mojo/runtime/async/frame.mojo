@@ -4,7 +4,7 @@ from std.memory import ArcPointer
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 
-from .block import Address, addressof, placeat
+from .block import Address, Block, addressof, placeat
 from .fault import Failure
 from .place import Around, Space
 from .task import Held
@@ -78,6 +78,8 @@ struct Head(Movable):
     var inner: Optional[Address]
     var waiter: Optional[Address]
     var wake: Optional[Wake]
+    var registration: Optional[Block]
+    var rejecting: Bool
     var failure: Optional[Failure]
 
     def __init__(out self):
@@ -90,6 +92,8 @@ struct Head(Movable):
         self.inner = None
         self.waiter = None
         self.wake = None
+        self.registration = None
+        self.rejecting = False
         self.failure = None
 
 
@@ -260,7 +264,9 @@ def closeframe[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure:
             if head.failure:
                 raise head.failure.take()
     finally:
-        freeframe[F](at)
+        # A refused retained start keeps just its outer allocation for the failure.
+        if not head.rejecting:
+            freeframe[F](at)
 
 
 comptime StepFrame[E: AnyType] = def(Address, E) thin -> None
@@ -286,12 +292,20 @@ def pollframe[E: AnyType](root: Address, loop: E, step: StepFrame[E]) -> Bool:
 def endframe[E: AnyType](home: FrameRef, loop: E, close: CloseFrame[E]) raises Failure:
     """Detach all waiters before cleanup. Reverse the links for the return from each first RunEnd."""
     var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
+    try:
+        _revoke(at, loop, True)
+    finally:
+        _closechain(at, loop, close)
+
+
+def _closechain[E: AnyType](at: Address, loop: E, close: CloseFrame[E]) raises Failure:
     var next = Optional(at)
     var parent: Optional[Address] = None
     while next:
         var current = next.take()
         ref head = headat(current)
-        head.wake = None
+        if head.registration or head.wake:
+            abort("a defect of the compiler: a closing frame is still registered")
         head.closing = True
         head.waiter = parent
         parent = current
@@ -319,6 +333,8 @@ def waits(mut head: Head, state: UInt32) -> Bool:
     """Whether the frame has to wait for its inner one. Then it goes on at this point."""
     # The wait transition installs the inner frame before testing readiness.
     ref inner = headat(head.inner.value())
+    if inner.registration or inner.wake:
+        abort("a defect of the compiler: a child was attached before takeover")
     if inner.answered:
         return False
     inner.waiter = addressof(head)
@@ -408,6 +424,21 @@ struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: 
     @always_inline
     def leave(deinit self) -> Address:
         return self.at
+
+    def unclaimed(self) -> Bool:
+        ref head = headat(self.at)
+        return not head.answered and not head.registration
+
+    def takeover[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) -> Address:
+        try:
+            _revoke(self.at, loop, True)
+        except failure:
+            _reject(self.at, loop, close, failure^)
+        return self.at
+
+    def refused[E: AnyType](deinit self, loop: E, close: CloseFrame[E], var failure: Failure) -> Self:
+        _reject(self.at, loop, close, failure^)
+        return Self(self.at)
 
     def release[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) raises Failure:
         endframe(self.at, loop, close)
@@ -544,3 +575,138 @@ def subscribed[E: AnyType, S: Movable](
     var at = makeframe(frame^, number)
     delivery[].active = at
     return Task[NoneType](at)
+
+
+struct Root(Movable):
+    """The two checked callbacks share this cell. Only the owner ever reads it."""
+
+    var active: Optional[Address]
+    var retained: Bool
+
+    def __init__(out self, retained: Bool):
+        self.active = None
+        self.retained = retained
+
+
+@fieldwise_init
+struct _Registration[E: AnyType](Movable):
+    """First field of the rights. All admissions use the same selected executor type."""
+
+    var root: ArcPointer[Root]
+    var retire: def(Address, Self.E, Bool) raises Failure thin -> None
+
+
+@fieldwise_init
+struct _Rights[E: AnyType, W: Movable, S: Movable](Movable):
+    var registration: _Registration[Self.E]
+    var wake: Keep[Self.W]
+    var stop: Keep[Self.S]
+    var notify: def(Self.W) raises Failure thin -> None
+    var dropwake: def(var Self.W) raises Failure thin -> None
+    var dropstop: def(var Self.S, Self.E, Bool) raises Failure thin -> None
+
+
+def _notify[E: AnyType, W: Movable, S: Movable](at: Address) raises Failure:
+    ref rights = placeat[_Rights[E, W, S]](at)
+    rights.notify(rights.wake.at())
+
+
+def _retire[E: AnyType, W: Movable, S: Movable](at: Address, loop: E, cancel: Bool) raises Failure:
+    ref rights = placeat[_Rights[E, W, S]](at)
+    try:
+        rights.dropwake(rights.wake.take())
+    finally:
+        if rights.stop.there():
+            rights.dropstop(rights.stop.take(), loop, cancel)
+
+
+def _revoke[E: AnyType](at: Address, loop: E, cancel: Bool) raises Failure:
+    ref head = headat(at)
+    if not head.registration:
+        return
+    head.wake = None
+    var storage = head.registration.take()
+    try:
+        ref registration = placeat[_Registration[E]](storage.at)
+        registration.root[].active = None
+        registration.retire(storage.at, loop, cancel)
+    finally:
+        _ = storage^
+
+
+def rootrights[E: AnyType, W: Movable, S: Movable](
+    root: ArcPointer[Root], var wake: W, notify: def(W) raises Failure thin -> None,
+    dropwake: def(var W) raises Failure thin -> None, dropstop: def(var S, E, Bool) raises Failure thin -> None,
+) -> _Rights[E, W, S]:
+    var slot = _Registration[E](root.copy(), _retire[E, W, S])
+    var signal = Keep[W]()
+    signal.fill(wake^)
+    return _Rights[E, W, S](slot^, signal^, Keep[S](), notify, dropwake, dropstop)
+
+
+def _publish[E: AnyType, W: Movable, S: Movable](at: Address, var rights: _Rights[E, W, S]):
+    ref head = headat(at)
+    rights.registration.root[].active = at
+    var storage = Block(rights^)
+    head.wake = Wake(storage.at, _notify[E, W, S])
+    head.registration = storage^
+
+
+def retainroot[E: AnyType, W: Movable, S: Movable, T: Movable](
+    var task: Task[T], var rights: _Rights[E, W, S], var stop: S,
+) -> Task[T]:
+    rights.stop.fill(stop^)
+    _publish(task.at, rights^)
+    return task^
+
+
+def backgroundroot[E: AnyType, W: Movable, S: Movable](
+    at: Address, var rights: _Rights[E, W, S], var stop: S,
+) -> S:
+    _publish(at, rights^)
+    return stop^
+
+
+def _reject[E: AnyType](at: Address, loop: E, close: CloseFrame[E], var failure: Failure):
+    ref head = headat(at)
+    head.rejecting = True
+    try:
+        _closechain(at, loop, close)
+    except replacement:
+        failure = replacement^
+    head.rejecting = False
+    head.ended = True
+    head.answered = True
+    head.failure = failure^
+
+
+def pollroot[E: AnyType](root: ArcPointer[Root], loop: E, step: StepFrame[E]) raises Failure -> Optional[Bool]:
+    if not root[].active:
+        return True
+    var at = root[].active.value()
+    if not pollframe(at, loop, step):
+        # Subscriptions deliver on the owner. No foreign worker is pending here.
+        return False
+    ref head = headat(at)
+    if not root[].retained and head.failure:
+        head.answered = False
+        raise head.failure.take()
+    return True
+
+
+def endroot[E: AnyType](root: ArcPointer[Root], loop: E, close: CloseFrame[E]) raises Failure:
+    if not root[].active:
+        return
+    var at = root[].active.take()
+    if root[].retained:
+        _revoke(at, loop, False)
+        return
+    try:
+        _revoke(at, loop, False)
+        # A stop can precede even the first poll of a failed background task.
+        ref head = headat(at)
+        if head.answered and head.failure:
+            head.answered = False
+            raise head.failure.take()
+    finally:
+        _closechain(at, loop, close)

@@ -188,3 +188,21 @@ export function size(): int32 {
 ```
 
 The bound checks the type. This call runs on the current thread. The compiler derives the [thread permissions](../concurrency/threads.md) and checks actual stored fields. An interface cannot assert those permissions for its implementers.
+
+## Require an arithmetic operation
+
+Use `Add` when two inputs and their sum have the same type. Combine bounds with `&` when the function uses several operations.
+
+```ts {file="calculate.ts" call='result()' gives='6'}
+import { Add, Subtract, Multiply, Divide, Remainder } from "lang:capabilities";
+
+function calculate<T extends Add & Subtract & Multiply & Divide & Remainder>(x: T, y: T): T {
+    return ((x + y) * y - x) / y % x;
+}
+
+export function result(): int32 {
+    return calculate<int32>(8, 2);
+}
+```
+
+When the inputs or result differ, give the right input and the result in that order. For example, `L extends Multiply<R, Out>` lets the body multiply an `L` by an `R` to get an `Out`. Either class can declare the [public static operator](../../language/GENERICS.md#operator-declaration). The bound gives no permission to copy either input.

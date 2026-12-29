@@ -1,5 +1,6 @@
 # The owner of a joined test invokes callbacks. Other threads can only mark a ticket.
 from std.ffi import _Global
+from native.loop import Executor
 from std.os import abort
 from tsonic_runtime.block import Address, Block, placeat
 from tsonic_runtime.fault import Failure
@@ -8,7 +9,7 @@ from tsonic_runtime.inbox import Condition, Lock
 
 
 trait CasePoll(Movable):
-    def invoke(self) raises Failure -> Int32:
+    def invoke(self, executor: Executor) raises Failure -> Int32:
         ...
 
     def end(deinit self) raises Failure:
@@ -16,7 +17,7 @@ trait CasePoll(Movable):
 
 
 trait CaseEnd(Movable):
-    def invoke(self) raises Failure:
+    def invoke(self, executor: Executor) raises Failure:
         ...
 
     def end(deinit self) raises Failure:
@@ -34,15 +35,15 @@ struct _Handlers[P: CasePoll, E: CaseEnd](Movable):
         self.finish.fill(finish^)
 
 
-def _poll[P: CasePoll, E: CaseEnd](at: Address) raises Failure -> Int32:
-    return placeat[_Handlers[P, E]](at).poll.at().invoke()
+def _poll[P: CasePoll, E: CaseEnd](at: Address, executor: Executor) raises Failure -> Int32:
+    return placeat[_Handlers[P, E]](at).poll.at().invoke(executor)
 
 
-def _finish[P: CasePoll, E: CaseEnd](at: Address) raises Failure:
+def _finish[P: CasePoll, E: CaseEnd](at: Address, executor: Executor) raises Failure:
     ref handlers = placeat[_Handlers[P, E]](at)
     var finish = handlers.finish.take()
     try:
-        finish.invoke()
+        finish.invoke(executor)
     finally:
         try:
             finish^.end()
@@ -54,14 +55,14 @@ def _finish[P: CasePoll, E: CaseEnd](at: Address) raises Failure:
 struct _Turn(ImplicitlyCopyable):
     var ticket: Int32
     var at: Address
-    var invoke: def(Address) raises Failure thin -> Int32
+    var invoke: def(Address, Executor) raises Failure thin -> Int32
 
 
 @fieldwise_init
 struct _Entry(Movable):
     var turn: _Turn
     var callbacks: Block
-    var finish: def(Address) raises Failure thin -> None
+    var finish: def(Address, Executor) raises Failure thin -> None
     var independent: Bool
     var mark: Int
     var foreign: Bool
@@ -183,7 +184,7 @@ def wakeFrame(ticket: Int32):
         abort(String(error))
 
 
-def _retire(ticket: Int32, result: Optional[Int32]) raises Failure:
+def _retire(ticket: Int32, result: Optional[Int32], executor: Executor) raises Failure:
     var closed: Optional[_Entry] = None
     try:
         ref table = _Owner.get_or_create_ptr()[].value()
@@ -202,15 +203,15 @@ def _retire(ticket: Int32, result: Optional[Int32]) raises Failure:
         abort(String(error))
     if closed:
         var entry = closed.take()
-        entry.finish(entry.callbacks.at)
+        entry.finish(entry.callbacks.at, executor)
         _ = entry^
 
 
-def stopFrame(ticket: Int32) raises Failure:
-    _retire(ticket, None)
+def stopFrame(ticket: Int32, executor: Executor) raises Failure:
+    _retire(ticket, None, executor)
 
 
-def stepCase(waiting: Bool) raises Failure -> Bool:
+def stepCase(waiting: Bool, executor: Executor) raises Failure -> Bool:
     var turn: Optional[_Turn] = None
     try:
         ref table = _Owner.get_or_create_ptr()[].value()
@@ -224,9 +225,9 @@ def stepCase(waiting: Bool) raises Failure -> Bool:
     var job = turn.take()
     var result = Int32(1)
     try:
-        result = job.invoke(job.at)
+        result = job.invoke(job.at, executor)
     finally:
-        _retire(job.ticket, result)
+        _retire(job.ticket, result, executor)
     return True
 
 

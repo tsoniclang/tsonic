@@ -30,7 +30,7 @@ function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
     for (const callback of row.callbacks) {
         linkCallback(options, callback.input, callback.module, callback.trait);
     }
-    linkNeeds(options, row.raises, row.looped, row.state);
+    linkNeeds(options, row.raises);
     if (!row.boundary.isEmpty()) {
         options.links.boundary(row.boundary);
     }

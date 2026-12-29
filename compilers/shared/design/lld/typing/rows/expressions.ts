@@ -3,6 +3,7 @@
  * Excludes: Syntax productions
  */
 
+import type { OperatorBound } from "../../types/formation/bounds.js";
 import { design } from "../../design.js";
 import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
@@ -356,6 +357,16 @@ export class UnaryCalculation implements ImplicitlyCopyable {
     }
 }
 
+export class BoundCalculation implements ImplicitlyCopyable {
+    readonly bound: OperatorBound;
+    readonly left: ExpressionId;
+    readonly right: ExpressionId;
+
+    constructor(bound: OperatorBound, left: ExpressionId, right: ExpressionId) {
+        design();
+    }
+}
+
 export class Calculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly left: ExpressionId;
@@ -487,6 +498,7 @@ export type Meaning =
     | Conversion
     | UnaryCalculation
     | Calculation
+    | BoundCalculation
     | OpenCalculation
     | Comparison
     | Joining

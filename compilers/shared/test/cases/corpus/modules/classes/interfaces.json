@@ -49,7 +49,7 @@
               "members": [
                 { "id": "B.x", "text": "private x: T[];", "facts": {} },
                 { "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
-                { "id": "B.clone", "text": "[operators.clone](this: Bag<T>): Bag<T>;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } } }
+                { "id": "B.clone", "text": "[operators.clone](this: Bag<T>): Bag<T>;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }
               ]
             }]
           }],
@@ -65,7 +65,7 @@
               "members": [{ "id": "B.x", "text": "private x: T[];", "facts": {} }, { "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }]
             }]
           }],
-          "refused": [{ "code": "CAP02", "module": ["sys", "lib"], "at": "Clone", "start": 53, "end": 58, "reason": "An external class that promises Clone must declare [operators.clone]." }]
+          "invalid": { "code": "IN10", "instance": "sys", "module": "lib", "field": "CAP02", "item": "Bag" }
         },
           {
           "name": "sendable-container-with-a-sendable-argument",
