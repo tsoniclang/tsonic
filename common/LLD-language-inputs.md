@@ -190,3 +190,9 @@ Run the four generated forms with both Arc and Rc as independent
 handles. Repeat the maker handle when a nested task or sequence needs
 its own. The generated clients use the same seeds, guarded and unguarded
 bodies, expected refusals and final count as the shared comparisons.
+
+Pass the log to the maker on each invocation. The maker can then return
+a value tied to that input. Only the library programs repeat an owner
+that may live independently of its source. Keep the constant text client
+here too. Apply split and join from common:text to the selected text and
+check the same route count and fallback as in part 12 §1.
