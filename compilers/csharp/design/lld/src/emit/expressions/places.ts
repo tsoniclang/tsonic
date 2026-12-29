@@ -14,7 +14,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     design();
 }
 
-/** [lld] Put a required observation or stable coordinate into the named binding. An owned save with a different union layout receives the converted value before later arguments run. No managed byref survives a pause. */
+/** [lld] Put a required observation or stable coordinate into the named binding. An owned save with a different union layout receives the converted value before later arguments run. When a call creates an owner whose whole place is lent, keep that owner in the named home if it has a physical or semantic end, even without a second observation save. No managed byref survives a pause. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

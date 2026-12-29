@@ -37,7 +37,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Emit a statement for the evaluated effect and discharge any selected discarded result. */
+/** [lld] Emit the effect and discharge the discarded result. When a never-valued call returns void to the CLR, close the unreachable continuation with finishNever. */
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     design();
 }
@@ -77,7 +77,7 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Bind the subject once. Use a switch for compatible cases, ordered conditions for dynamic keys and guards. Keep miss. */
+/** [lld] Bind the subject once. Use a switch for compatible cases and ordered conditions for dynamic keys and guards. Keep miss. Explicit unreachable arms cannot fall through to the statement after the switch. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -102,7 +102,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. */
+/** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff, stop at finishNever instead of emitting an empty return. */
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }
@@ -152,17 +152,6 @@ function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint3
     design();
 }
 
-/** [lld] Write the selected Leave as a native prefix. Keep the payload first only when this prefix emits work. */
-function leaving(
-    frame: mut<Frame>,
-    source: Source,
-    id: StatementRef,
-    payload: uint32 | null,
-    mode: string,
-): uint32 | null {
-    design();
-}
-
 /** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
 function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
     design();
@@ -196,5 +185,10 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
 
 /** [lld] Append remaining elements starting at first, moving each exactly once into the existing receiver. The same ordered loop handles a fixed rest and a skipped suffix. */
 function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
+    design();
+}
+
+/** [lld] Write a reachable arm normally. For an explicit arm excluded by shared reachability emit an unreachable throw, so C# cannot introduce a new path past this switch. */
+function switchBody(frame: mut<Frame>, source: Source, id: StatementRef): uint32 {
     design();
 }

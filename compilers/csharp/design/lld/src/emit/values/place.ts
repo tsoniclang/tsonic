@@ -2,6 +2,7 @@ import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeId } from "@types/rows/type-rows";
+import type { SharedField } from "@core/bodies/expressions";
 import type { Component } from "@program/targets/control/events";
 
 /** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. The caller owns path order and backing. */
@@ -16,5 +17,10 @@ export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): 
 
 /** [lld] Read scalar bits or the actual arm of a sum descriptor. An absent arm has no payload address. Preserve receiver evaluation. */
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
+    design();
+}
+
+/** [lld] One projection for expressions and saved paths. Use SharedField.members to select each physical field by its declared position on the appropriate union arm. Preserve a reference for writes. Evaluate the receiver once. */
+export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32, part: SharedField): uint32 {
     design();
 }

@@ -37,7 +37,7 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Read only the named phase's reachable ordinary completion. At native sequence entry with only ContinueHere or no completion, no transfer runs for any incoming context. Keep the CLR pending transfer and initialize the lexical guards without selecting a representative row. */
+/** [lld] Read only the named phase's reachable ordinary completion. When every completed row has no transfer or Cleanup.first goes straight to Arrive, no native prefix is emitted. This includes a native finalizer entry. Keep lexical initialization and the CLR pending transfer. Only select a context for actual work. */
 export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
     design();
 }
