@@ -29,8 +29,6 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
-    /** [lld] Storage declared just outside a native try for references from its finally. */
-    outer: Set<uint32>;
 
     /** [lld] Append to the current block with the selected range. */
     emit(this: mut<Frame>, item: owned<Statement>): void {

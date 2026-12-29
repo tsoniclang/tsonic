@@ -7,8 +7,6 @@ export class Indexed {
     fixed: boolean;
     span: boolean;
     viewItem: string;
-    absence: string;
-    present: string;
     clone: string;
     policy: string;
 

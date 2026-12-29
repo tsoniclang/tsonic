@@ -239,10 +239,14 @@ otherwise evaluate a call or another observable operation more than once.
 For one unconditional ordered end enter CLR protection after the
 statement named by `OrderedEnd.activeFrom` in this scope. This point is
 the completion of the acquisition. No site or name identifies it.
-A failing initializer has acquired nothing. For guarded or multiple
-bindings reserve storage for the actual roots outside the protected
-block. Assign inside it and keep the supplied guard changes in place.
-Do not move an initializer. An existing input is already in scope.
+A failing initializer has acquired nothing. For any scope without
+this certified interval, including a conditional move before a jump,
+keep the declaration in place. Use each exit's `Entry.start` and
+execute exactly its suffix with its snapshot. A null `activeFrom`
+does not certify that the entire scope needs a finally. Protect a
+fallible explicit suffix with the residual `Entry.onFailure` when
+it has work. Propagate the last fault and run only `Entry.success`
+on the normal edge.
 An explicit departure uses its own native prefix block. If nonempty,
 evaluate the result first into a value or ref local, append that prefix
 and return or throw the held result. If empty, use the expression directly.
@@ -463,9 +467,10 @@ discard assignment when the expression cannot be a statement. An
 expression returning void in a return position runs before a bare
 return and its cleanup. Continue to handle a protected call only once.
 A call with read-only arguments can omit the optional `in` modifier.
-An actual `ref` remains explicit. A struct member returning an address
-in its receiver exposes that lifetime on its signature via
-`UnscopedRef` only when the selected origin is the receiver.
+An actual `ref` remains explicit. A struct method returning an address
+in its receiver is a static method with an explicit `ref` or `in`
+receiver. The normal CLR escape rules apply at definition and call.
+Keep a read receiver's `in` on an address whose lifetime matters.
 
 `Interpolate` is a single `TextCall` with method `Concat`. Each child
 supplies an ordered typed part via `Of`, `Character` or `Brain`.
@@ -486,8 +491,8 @@ argument destinations after the receiver. A concrete collection read
 provides the requesting slice with live backing.
 
 `Routine.returnsReceiver` records a receiver origin while reading
-the signature. Only a byref instance return needs the lifetime
-attribute. `Declare.materialized` marks a saved read with no place
+the signature. A byref result from this origin requires the explicit
+receiver convention during member reservation. `Declare.materialized` marks a saved read with no place
 so the local owns its storage. The incoming mode remains intact.
 
 The selected Pop returns an optional. `OptionalElement` carries
@@ -550,3 +555,20 @@ handle. Dispose after either is a no-op. Do not retain the old
 `Next(Flow, out Turn<T>)` entry. The synchronous `Next()` still serves
 the published reader. No interface conversion of these structs is
 required.
+
+### Machine and release expressions
+
+A Pop input can be selected by a closed call signature or by a
+callable type. Read input zero in the corresponding signature to
+obtain the element type. Both spellings use `OptionalElement`.
+There is no separate Pop conversion in the indexed method printer.
+
+A synthetic release policy is keyed by type. Its arm tests have no
+potential trap, source site or method index. Retain their hidden
+statement lines. Only source expressions register method check sites.
+Use the selected whole-type policy for a compound end so the hook
+and the owned parts execute once in their selected order, including
+when the hook fails. Register that demand while constructing the
+body. A solitary hook remains a direct call. Physical-only storage
+uses its selected release operation. A managed block and its element
+policy share this same rule.
