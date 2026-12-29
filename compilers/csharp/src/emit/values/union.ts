@@ -1,7 +1,6 @@
 import { Type } from "../../tree/type.js";
 import { armOf } from "./place.js";
 import { kindNever } from "@types/domains/domains";
-import { optionalPayload } from "@program/types/type-contents";
 import { armType } from "../../layout/shape.js";
 import { absence } from "../../layout/union.js";
 import { writeUse, writeInto, stableHome } from "../expressions/expression.js";
@@ -93,7 +92,7 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
         return writeInto(frame, source, fallback, result);
     }
     if (!tagged(source.program, original)) {
-        return deliverValue(frame, source, original, result, first);
+        return first;
     }
     const held = left.save === null ? frame.keep(first) : first;
     const condition = frame.add(new Syntax(["", ".Tag == 0U"], [held]));
@@ -104,15 +103,12 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
     const right = writeInto(frame, source, fallback, result);
     frame.routine.leave();
     frame.routine.enter(present);
-    const payload = optionalPayload(source.program, original);
-    let live: uint32;
-    if (payload !== null) {
-        const inner = armOf(frame, source, held, payload);
-        frame.type = target;
-        live = deliverValue(frame, source, payload, result, inner);
-    } else {
-        live = deliverValue(frame, source, original, result, held);
-    }
+    const live =
+        original.position === result.position
+            ? held
+            : tagged(source.program, result)
+              ? deliverArms(frame, source, original, result, held)
+              : armOf(frame, source, held, result);
     frame.routine.leave();
     frame.type = target;
     if (frame.routine.blocks[empty].nodes.len() === 0 && frame.routine.blocks[present].nodes.len() === 0) {
@@ -136,7 +132,9 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     if (native.keyword === "global::Tsonic.Runtime.UnionLoan") {
         return value;
     }
-    const id = source.body.expression(use.expression).type;
+    const saved = use.save;
+    const id =
+        saved !== null && native.union ? source.body.binding(saved).type : source.body.expression(use.expression).type;
     const outer = frame.type;
     frame.type = new Type("global::Tsonic.Runtime.UnionLoan");
     frame.requests.runtime.addresses = true;

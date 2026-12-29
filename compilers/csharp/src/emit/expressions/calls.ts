@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
 import { Syntax } from "../../tree/expression.js";
@@ -22,7 +23,7 @@ import { emitMachine } from "./machine.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Read, type Call, type ExpressionKind } from "@core/bodies/expressions";
-import { type Invocation, Forward, Submissions } from "@program/targets/control/bodies";
+import { type Invocation, Forward, Submissions, Callable, Host } from "@program/targets/control/bodies";
 import type { Location, Use, Suspension } from "@program/targets/control/events";
 
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
@@ -67,22 +68,7 @@ export function invoke(
         code.slot = target.position;
         code.direct = false;
     } else {
-        const callee: borrow<Use | null> = call.callee;
-        if (callee === null) {
-            throw new Error("A callable invocation requires a callee");
-        }
-        const expression = source.body.expression(callee.expression);
-        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
-        const root = is<Read>(node) ? node.root : null;
-        const local = is<BindingRef>(root) ? frame.homes.functions.get(root.position) : null;
-        if (local !== null) {
-            code.method = local;
-            code.lexical = true;
-        } else {
-            code.callee = new Child(values[0]);
-            code.direct = false;
-            code.method = expression.type.position;
-        }
+        bindCallable(frame, source, call, code, values[0]);
         first = 1;
     }
     code.retainsTask = invocation.retainsTask;
@@ -188,4 +174,41 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
     frame.routine.leave();
     frame.emit(new Try(body, null, handler, null));
     return result;
+}
+
+function bindCallable(
+    frame: Frame,
+    source: Source,
+    call: Call<Use, Invocation>,
+    code: mut<Invoke>,
+    argument: uint32,
+): void {
+    const callee: borrow<Use | null> = call.callee;
+    if (callee === null) {
+        throw new Error("A callable invocation requires a callee");
+    }
+    const expression = source.body.expression(callee.expression);
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    const root = is<Read>(node) ? node.root : null;
+    if (is<BindingRef>(root) && source.body.binding(root).storage.directCallOnly) {
+        const local = frame.homes.functions.get(root.position);
+        if (local !== null) {
+            code.method = local;
+            code.lexical = true;
+            return;
+        }
+        const target: borrow<Target> = call.target.target;
+        const known = is<Callable>(target) ? target.known : null;
+        if (is<Id<ClosureKey>>(known)) {
+            const selected: borrow<Selection> = source.layout.shapes.selected;
+            code.method = selected.facts.bodies.closure(known);
+            if (rowCount(selected.body(code.method, new Host()).signature.captures) !== 0) {
+                code.callee = new Child(argument);
+            }
+            return;
+        }
+    }
+    code.callee = new Child(argument);
+    code.direct = false;
+    code.method = expression.type.position;
 }

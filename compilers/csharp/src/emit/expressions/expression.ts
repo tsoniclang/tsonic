@@ -596,7 +596,7 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     const value = writeUse(frame, source, use);
     const saved = use.save;
     const from =
-        saved !== null && use.mode.owned() && frame.routine.expressionTypes[value].union
+        saved !== null && frame.routine.expressionTypes[value].union
             ? source.body.binding(saved).type
             : source.body.expression(use.expression).type;
     return deliverValue(frame, source, from, target, value);

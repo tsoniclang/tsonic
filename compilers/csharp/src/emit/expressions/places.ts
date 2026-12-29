@@ -14,6 +14,7 @@ import { extentOf } from "../values/array.js";
 import { BindingRef, type Point } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { Lend, CopyValue, MoveValue, SelectOnly, Proven, TestOnly } from "@program/targets/control/events";
+import { Variable } from "../../tree/routine.js";
 import { Declare, Evaluate, If, Raise } from "../../tree/statement.js";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { projection } from "../values/place.js";
@@ -88,13 +89,23 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     if (is<Reference>(actual) && !actual.constant && frame.homes.functions.containsKey(actual.slot)) {
         return value;
     }
+    const destination = source.body.binding(saved);
+    const input = frame.routine.expressionTypes[value];
+    if (input.address && !destination.mode.owned()) {
+        const existing = frame.routine.variables[index];
+        let descriptor = new Variable(input, "", existing.scope);
+        descriptor.name = existing.name;
+        descriptor.captured = existing.captured;
+        descriptor.localStorage = false;
+        frame.routine.variables[index] = descriptor;
+    }
     const target = frame.routine.variables[index].type;
     let initial = value;
     if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
         initial = unionRead(frame, source, use, value);
-    } else if (target.union && use.mode.owned()) {
+    } else if (target.union && destination.mode.owned()) {
         const original = source.body.expression(use.expression).type;
-        initial = deliverValue(frame, source, original, source.body.binding(saved).type, value);
+        initial = deliverValue(frame, source, original, destination.type, value);
     }
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);

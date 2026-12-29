@@ -88,7 +88,7 @@ function publish(
         return internal(slot === null ? "function value alternatives" : "interface delivery", request.site);
     }
     if (slot === null) {
-        alternatives(program, choices, row, id);
+        alternatives(layout, choices, row, id);
     }
     const imported = slot === null && layout.requests.imported.contains(id);
     row.managed = choices.selected.facts.outside.gives(new Id<TypeRow>(id)) && (tree.hosts.containsKey(id) || imported);
@@ -97,7 +97,7 @@ function publish(
     return null;
 }
 
-function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch>, targetType: uint32): void {
+function alternatives(layout: Layout, choices: Alternatives, row: mut<Dispatch>, targetType: uint32): void {
     if (choices.suppliers.containsKey(targetType)) {
         for (const id of choices.suppliers[targetType]) {
             row.adapters.push(id);
@@ -105,6 +105,9 @@ function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch
     }
     if (choices.functions.containsKey(targetType)) {
         for (const target of choices.functions[targetType]) {
+            if (layout.locals.containsKey(target)) {
+                continue;
+            }
             if (rowCount(choices.selected.body(target, new Host()).signature.captures) !== 0) {
                 row.environments.insert(target);
             }
