@@ -58,6 +58,32 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export async function presentConversions(api) {
+    for (const n of [6, 7]) {
+        const file = new URL("../../cases/corpus/interfaces/choices/choice-parameter-" + n + ".ts", import.meta.url);
+        const source = await readFile(file, "utf8");
+        const selected = selection(api, { library: true, source }, "f");
+        const body = api.textBody(selected, "f", null);
+        function operand(use, expected) {
+            const row = api.textExpression(body, use.expression);
+            assert.equal(api.variantExpression(row.kind), expected);
+            return row.kind.value;
+        }
+        const block = api.textStatement(body, body.root).kind.value;
+        const returned = api.textStatement(body, block.children[0]).kind.value;
+        const call = operand(returned.value, "Call");
+        const choice = operand(call.inputs[0], "Conditional");
+        const test = operand(choice.test, "TypeTest");
+        const yes = operand(choice.yes, "Cast");
+        const no = operand(choice.no, "Cast");
+        assert.ok(yes.delivery !== null && no.delivery !== null);
+        const projection = operand(yes.value, "Projection");
+        const saved = operand(projection.base, "Read");
+        assert.equal(saved.root.value.position, test.value.save.position);
+        operand(test.value, n === 6 ? "Call" : "Conditional");
+    }
+}
+
 export function switchSubjects(api) {
     for (const [input, subject, direct] of [
         ["n: int32", "n", true],
@@ -156,6 +182,48 @@ export function inputReplacement(api) {
         const replaces = body.signature.parameters.map(id => api.textBinding(body, id.position).storage.replacesInput);
         assert.deepEqual(replaces, name === "run" ? [true, false, false] : [true], name);
     }
+}
+
+export function captureWrites(api) {
+    for (const mutate of [false, true]) {
+        const source = `
+            export function run(): int32 {
+                let n: int32 = 1;
+                let f = move((): int32 => { ${mutate ? "n += 1;" : ""} return n; });
+                n = 10;
+                return f() * 100 + f() * 10 + n;
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        assert.deepEqual(api.captureMutability(selected), [mutate]);
+    }
+}
+
+export function narrowedAddress(api) {
+    const source = `
+        class Box {
+            n: int32 | null;
+            constructor(n: int32) { this.n = n; }
+        }
+        function next(n: mut<int32>): int32 { n += 1; return n; }
+        function forward(value: mut<int32 | null>): void { if (value !== null) { next(value); } }
+        export function run(): int32 {
+            let x: int32 | null = 7;
+            let y: int32 | null = 8;
+            let box = new Box(9);
+            forward(y);
+            if (box.n !== null) { next(box.n); }
+            if (x !== null) { next((x)); return x; }
+            return 0;
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    for (const [name, expected] of Object.entries({ x: true, y: true, box: false })) {
+        assert.equal(body.bindings.find(item => item.name === name).storage.addressRequired, expected, name);
+    }
+    const target = api.textBody(selected, "forward", null);
+    assert.equal(api.textBinding(target, target.signature.parameters[0].position).storage.replacesInput, true);
 }
 
 export function mutableAddresses(api) {

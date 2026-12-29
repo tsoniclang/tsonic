@@ -29,6 +29,11 @@ import type { Observations } from "./observations.js";
  * Resolve all arrivals and saved continuations through the named signal
  * owner. Sequence fallthrough presents the final outcome, including entry
  * to a finalizer. No public continuation can refer to ProofOnly.
+ * An invocation whose failure escapes a finalizer may share one outcome
+ * across waits only when its success remains local and both paths agree
+ * on all work and destinations. Keep the failure site and the call's
+ * argument cleanup. An inner catch and operands of explicit overrides
+ * keep their waiting contexts.
  * Share a local completion or traversal exhaustion only for equal work, changes,
  * crossed scopes and destinations. The surrounding waits are unchanged.
  * Keep distinct resumptions at the boundary of a completing finalizer.
@@ -69,9 +74,10 @@ export class Departures {
      * A missing fault there contradicts the checked operation. Never infer one from syntax.
      *
      * Publish a single Outcomes directly, including the empty context in a
-     * body without waits or protected transfers. Only distinct contexts need
-     * a list. Name the yes and no answers on the deciding child, the failed
-     * answer on the invoking call and the replacement entry on the store's
+     * body without waits or protected transfers. Preserve distinct entries
+     * even when their contexts coincide. Name the yes and no answers on
+     * the deciding child, the failed answer on the invoking call and the
+     * replacement entry on the store's
      * replace point in that context. Preserve a catch reached only by a failed
      * end. ContinueHere is internal to a construct. Impossible requires proof.
      * Null is reserved for a signal inapplicable to the phase.

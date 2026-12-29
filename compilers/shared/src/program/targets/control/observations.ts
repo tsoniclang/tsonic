@@ -744,8 +744,8 @@ export class Observations {
                 storage.requiresBacking(node),
             );
             const role = row.role;
-            const mutable =
-                row.content.mutable() || (state.written && (!is<SlotUse>(role) || !role.same(constantSlot)));
+            const written = state.written || (row.content.owned() && storage.replaces(node));
+            const mutable = row.content.mutable() || (written && (!is<SlotUse>(role) || !role.same(constantSlot)));
             appendRow(
                 result,
                 new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(required)),

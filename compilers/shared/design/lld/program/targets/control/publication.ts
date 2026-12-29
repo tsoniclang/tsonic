@@ -41,6 +41,8 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * transition at its source site. No writer reconstructs a proof-only exit.
  * Reject an unresolved operand access at the source site of its expression.
  * An update uses the selected old snapshot if needed, before its right use.
+ * Publish Store.previous with its observation and the exact first input
+ * binding in the selected owner. Never repeat the destination read.
  * Map the count and skipped homes with the other pattern bindings. Preserve
  * each switch arm’s closed constants in label order alongside its predicates.
  * Bind the existing statement and expression alternatives in place order.
