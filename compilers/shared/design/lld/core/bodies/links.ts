@@ -23,8 +23,9 @@ export class Child implements ImplicitlyCopyable {
     readonly expression: ExpressionRef;
     readonly mode: PassingMode;
     readonly take: Point;
+    readonly decision: Point | null;
 
-    constructor(expression: ExpressionRef, mode: PassingMode, take: Point) {
+    constructor(expression: ExpressionRef, mode: PassingMode, take: Point, decision: Point | null) {
         design();
     }
 }

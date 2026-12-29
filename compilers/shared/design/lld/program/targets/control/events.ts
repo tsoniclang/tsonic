@@ -17,21 +17,44 @@ import type {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
 import type { ModuleConstantId } from "../../../core/storage/key.js";
 import type { SourceSite } from "../../rows/program.js";
 
 export class FieldPath implements ImplicitlyCopyable {
     readonly index: uint32;
+    readonly type: TypeId;
 
-    constructor(index: uint32) {
+    constructor(index: uint32, type: TypeId) {
         design();
     }
 }
 
 export class SavedIndex implements ImplicitlyCopyable {
-    readonly binding: BindingRef;
+    readonly index: BindingRef | ConstantId;
+    readonly type: TypeId;
+    readonly bound: uint32 | null;
 
-    constructor(binding: BindingRef) {
+    constructor(index: BindingRef | ConstantId, type: TypeId, bound: uint32 | null) {
+        design();
+    }
+}
+
+export class Member implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly field: uint32 | null;
+
+    constructor(type: TypeId, field: uint32 | null) {
+        design();
+    }
+}
+
+export class SharedField {
+    readonly name: string;
+    readonly type: TypeId;
+    readonly members: List<Member>;
+
+    constructor(name: string, type: TypeId, members: owned<List<Member>>) {
         design();
     }
 }
@@ -44,9 +67,15 @@ export class ArmPath implements ImplicitlyCopyable {
     }
 }
 
-export class Deref implements ImplicitlyCopyable {}
+export class Deref implements ImplicitlyCopyable {
+    readonly type: TypeId;
 
-export type Component = FieldPath | SavedIndex | ArmPath | Deref;
+    constructor(type: TypeId) {
+        design();
+    }
+}
+
+export type Component = FieldPath | SharedField | SavedIndex | ArmPath | Deref;
 
 export class Location {
     readonly root: BindingRef | ModuleConstantId;
@@ -102,6 +131,7 @@ export class Use {
     readonly activate: Point | null;
     readonly interval: Interval;
     readonly handoff: Point;
+    readonly decision: Point | null;
 
     constructor(
         expression: ExpressionRef,
@@ -115,6 +145,7 @@ export class Use {
         activate: Point | null,
         interval: owned<Interval>,
         handoff: Point,
+        decision: Point | null,
     ) {
         design();
     }
@@ -177,12 +208,22 @@ export class Finish implements ImplicitlyCopyable {}
 
 export type Arrival = Point | CatchAt | FinalizeAt | Finish;
 
-export class Context {
-    readonly waiting: Point | null;
-    readonly closing: boolean;
-    readonly held: List<Pending>;
+export class Waiting {
+    readonly protect: Point;
+    readonly pending: Pending;
+    readonly resume: List<Arrival>;
+    readonly closing: List<Point>;
 
-    constructor(waiting: Point | null, closing: boolean, held: owned<List<Pending>>) {
+    constructor(protect: Point, pending: Pending, resume: owned<List<Arrival>>, closing: owned<List<Point>>) {
+        design();
+    }
+}
+
+export class Context {
+    readonly waiting: List<Waiting>;
+    readonly closing: List<Point>;
+
+    constructor(waiting: owned<List<Waiting>>, closing: owned<List<Point>>) {
         design();
     }
 }
@@ -199,8 +240,9 @@ export class Guard implements ImplicitlyCopyable {
 export class Change implements ImplicitlyCopyable {
     readonly guard: Guard;
     readonly value: boolean;
+    readonly unless: Guard | null;
 
-    constructor(guard: Guard, value: boolean) {
+    constructor(guard: Guard, value: boolean, unless: Guard | null) {
         design();
     }
 }
@@ -260,12 +302,36 @@ export class ContinueHere implements ImplicitlyCopyable {
 
 export type Outcome = ContinueHere | Path | Impossible;
 
+export class Completed implements ImplicitlyCopyable {}
+
+export class Failed implements ImplicitlyCopyable {}
+
+export class Left implements ImplicitlyCopyable {}
+
+export class Yes implements ImplicitlyCopyable {}
+
+export class No implements ImplicitlyCopyable {}
+
+export class Exhausted implements ImplicitlyCopyable {}
+
+export class Closed implements ImplicitlyCopyable {}
+
+export type Signal = Completed | Failed | Left | Yes | No | Exhausted | Closed;
+
+export class Exit {
+    readonly signal: Signal;
+    readonly outcome: Outcome;
+
+    constructor(signal: Signal, outcome: owned<Outcome>) {
+        design();
+    }
+}
+
 export class Outcomes {
     readonly context: Context;
-    readonly success: Outcome;
-    readonly failure: Outcome;
+    readonly exits: List<Exit>;
 
-    constructor(context: owned<Context>, success: owned<Outcome>, failure: owned<Outcome>) {
+    constructor(context: owned<Context>, exits: owned<List<Exit>>) {
         design();
     }
 }
@@ -290,27 +356,50 @@ export class Event {
     }
 }
 
-export class Suspension {
-    readonly turnRequired: boolean;
-    readonly cancellable: boolean;
+export class ValueDelivery implements ImplicitlyCopyable {}
+export class ErrorDelivery implements ImplicitlyCopyable {}
+export class RequestDelivery implements ImplicitlyCopyable {}
+export class ExhaustedDelivery implements ImplicitlyCopyable {}
+
+export type Delivery = ValueDelivery | ErrorDelivery | RequestDelivery | ExhaustedDelivery;
+
+export class Resumption {
+    readonly context: uint32;
+    readonly outstanding: BindingRef | null;
+    readonly offer: BindingRef | null;
     readonly live: List<BindingRef>;
     readonly support: List<Support>;
-    readonly offer: BindingRef | null;
-    readonly ready: Outcome;
-    readonly pending: Outcome;
-    readonly resume: Point;
-    readonly close: Outcome;
+    readonly deliveries: List<Delivery>;
 
     constructor(
-        turnRequired: boolean,
-        cancellable: boolean,
+        context: uint32,
+        outstanding: BindingRef | null,
+        offer: BindingRef | null,
         live: owned<List<BindingRef>>,
         support: owned<List<Support>>,
-        offer: BindingRef | null,
-        ready: owned<Outcome>,
-        pending: owned<Outcome>,
+        deliveries: owned<List<Delivery>>,
+    ) {
+        design();
+    }
+}
+
+export class Suspension {
+    readonly point: Point;
+    readonly turnRequired: boolean;
+    readonly cancellable: boolean;
+    readonly ready: Point;
+    readonly pending: Point;
+    readonly resume: Point;
+    readonly cases: List<Resumption>;
+
+    constructor(
+        point: Point,
+        turnRequired: boolean,
+        cancellable: boolean,
+        ready: Point,
+        pending: Point,
         resume: Point,
-        close: owned<Outcome>,
+        cases: owned<List<Resumption>>,
     ) {
         design();
     }

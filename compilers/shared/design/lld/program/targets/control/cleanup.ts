@@ -7,6 +7,7 @@ import { design } from "../../../design.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { BindingRef, BodyStamp, Point, ScopeRef } from "../../../core/bodies/structure.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
@@ -68,19 +69,28 @@ export class EndValue {
 
 export class InstallValue {
     readonly destination: Location;
-    readonly source: BindingRef;
+    readonly source: BindingRef | ConstantId;
     readonly at: Point;
 
-    constructor(destination: owned<Location>, source: BindingRef, at: Point) {
+    constructor(destination: owned<Location>, source: BindingRef | ConstantId, at: Point) {
+        design();
+    }
+}
+
+export class EndRange implements ImplicitlyCopyable {
+    readonly source: BindingRef;
+    readonly bounds: Point;
+    readonly element: TypeId;
+
+    constructor(source: BindingRef, bounds: Point, element: TypeId) {
         design();
     }
 }
 
 export class EndOffer implements ImplicitlyCopyable {
-    readonly producer: BindingRef;
     readonly value: BindingRef;
 
-    constructor(producer: BindingRef, value: BindingRef) {
+    constructor(value: BindingRef) {
         design();
     }
 }
@@ -93,7 +103,7 @@ export class ReleaseStorage implements ImplicitlyCopyable {
     }
 }
 
-export type Work = EndValue | InstallValue | EndOffer | ReleaseStorage;
+export type Work = EndValue | EndRange | InstallValue | EndOffer | ReleaseStorage;
 
 // Failure replaces the pending transfer and enters its own residual path.
 // A skip bypasses work and all changes belonging to that work.

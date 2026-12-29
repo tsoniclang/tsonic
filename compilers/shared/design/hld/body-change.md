@@ -53,7 +53,7 @@ Keep compact executable rows only. For scale, the same sample had 16,182 typed s
 
 ## 4. Shared first
 
-Start from the same revision of `claude/typed-bodies`. The [five reads](bodies.md#2-interface) and the row types below are the handoff. Paths are relative to `compilers/shared/src` with the same paths under `design/lld`. Each part describes its own decisions and signatures in the LLD first. Review them before implementation. Cite that section in every implementation commit. Keep the design, source and owner tests together for review. A change to the interface goes through its owner once.
+Start from the same revision of `claude/typed-bodies`. The [five reads](bodies.md#2-interface) and the row types below are the handoff. Paths are relative to `compilers/shared/src` with the same paths under `design/lld`. Each part describes its own decisions and signatures in the LLD first. Review each part and then review all three together for missing owners, incompatible handoffs and unused answers. Start implementation together only after the joint review. Cite that section in every implementation commit. Keep the design, source and owner tests together for review. A change to the interface goes through its owner once.
 
 ### Boundaries and integration order
 
