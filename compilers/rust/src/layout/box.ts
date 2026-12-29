@@ -74,7 +74,7 @@ export function needsClone(program: Program, selection: Selection, places: Graph
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
             const row: borrow<ClassLayout | null> = program.classLayout(type);
             const external = row !== null && row.form.external !== null;
-            if (!external && !boxes.has(type) && program.copies(type)) {
+            if (!external && !boxes.has(type) && program.implicit(type)) {
                 continue;
             }
         }

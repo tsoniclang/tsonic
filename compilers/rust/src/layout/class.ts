@@ -31,7 +31,7 @@ export class StructNames {
 
 export function nativeOwner(program: Program, id: TypeId): boolean {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    return row !== null && row.form.external !== null && !program.copies(id);
+    return row !== null && row.form.external !== null && !program.implicit(id);
 }
 
 export function identity(program: Program, id: TypeId): boolean {

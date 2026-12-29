@@ -225,7 +225,7 @@ export function copyUnion(
     let partial = false;
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const member = program.types.member(type, i);
-        if (!absence(program, member) && !program.copies(member)) {
+        if (!absence(program, member) && !program.implicit(member)) {
             partial = true;
             continue;
         }

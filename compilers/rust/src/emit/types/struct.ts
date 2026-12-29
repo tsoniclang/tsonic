@@ -155,7 +155,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     }
     const run = tree.types.run(types);
     const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
-    const copies = new CopyForm(program.copies(type), forms.bitwise(type));
+    const copies = new CopyForm(program.implicit(type), forms.bitwise(type));
     const form = new StructForm(
         copies,
         identity(program, type),

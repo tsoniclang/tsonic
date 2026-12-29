@@ -215,8 +215,8 @@ test("a finalizer intercepts loop exits before the step", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /match ts0_route\d+ \{[\s\S]*break 'step/);
-    assert.match(code, /match ts0_route\d+ \{[\s\S]*break 'outer/);
+    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'step/);
+    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'outer/);
 });
 
 test("fixed literals and zero fill preserve the extent without a Vec", () => {

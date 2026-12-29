@@ -9,6 +9,8 @@ import { Call } from "@core/operations/call";
 import {
     cloneOf,
     ErrorAction,
+    Interior,
+    interiorInspect,
     ListAction,
     MachineTarget,
     Resize,
@@ -25,6 +27,7 @@ import { placeText } from "../emit/frame/link.js";
 import type { Ending } from "../emit/releases/ending.js";
 import { Forms } from "../emit/types/typing.js";
 import { lift } from "../emit/values/union.js";
+import { pointer } from "../layout/loan.js";
 import { pointerClass } from "../layout/class.js";
 import { Address, type Expression, NativeField } from "../tree/expression.js";
 import type { Run } from "../tree/run.js";
@@ -121,6 +124,12 @@ export function machineCall(
         return new Evaluate(result);
     }
     const op = target.operation;
+    if (is<Interior>(op) && interiorInspect.same(op.action)) {
+        const output = ending.code.body.slot(slot);
+        if (!pointer(program, output.type, output.content, ending.frame.layout)) {
+            return new Assign(ending.frame.name(slot), tree.dereference(result));
+        }
+    }
     if (is<ListAction>(op) && listPop.same(op.action)) {
         const element = program.types.argument(target.type, 0);
         const output = ending.code.body.slot(slot).type;

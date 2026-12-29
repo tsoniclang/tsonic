@@ -114,7 +114,7 @@ export class Layout {
         if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
             return false;
         }
-        if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {
+        if (program.implicit(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) {
             return false;
         }
         const cleanup = program.cleanup(type);
@@ -129,7 +129,7 @@ export class Layout {
             const field = program.field(program.at(fields, i));
             if (
                 !field.content.owned() ||
-                !program.copies(field.type) ||
+                !program.implicit(field.type) ||
                 !this.bitwise(field.type) ||
                 this.releasing.has(field.type)
             ) {

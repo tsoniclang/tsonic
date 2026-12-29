@@ -175,7 +175,7 @@ function copied(
     if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean)) {
         return variable;
     }
-    if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(type))) {
+    if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.implicit(type))) {
         return copyUnion(tree, frame, program, type, variable);
     }
     if (frame.layout.bitwise(type)) {

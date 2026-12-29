@@ -1,5 +1,5 @@
 import { rolePointer } from "@source/facts";
-import { type ClassLayout, laidOut } from "@core/storage/layout";
+import type { ClassLayout } from "@core/storage/layout";
 import { is, move, type borrow, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { External } from "@program/rows/boundary";
@@ -115,15 +115,13 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     }
     if (rolePointer.same(role)) {
         if (trait === "core::marker::Copy" || trait === "core::clone::Clone") {
-            return program.copies(type);
+            return program.implicit(type);
         }
         return trait === "core::cmp::PartialEq" || trait === "core::marker::Sized" || trait === "'static";
     }
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
-        const allowed = program.copies(type);
         return (
-            allowed !== null &&
-            allowed &&
+            program.implicit(type) &&
             (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait))
         );
     }
@@ -142,11 +140,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         return layout.bitwise(type);
     }
     if (trait === "core::clone::Clone") {
-        if (laidOut(kind)) {
-            const allowed = program.copies(type);
-            return allowed !== null && allowed;
-        }
-        return program.copies(type);
+        return program.implicit(type);
     }
     if (trait === "'static") {
         return layout.independent(type);
@@ -224,7 +218,7 @@ export function checkArguments(
         }
         // An explicit native declaration supplies the semantics of the
         // copy. The representation must also implement the operation.
-        if (program.copies(type) && !satisfies(program, layout, type, "core::clone::Clone", bounds)) {
+        if (program.implicit(type) && !satisfies(program, layout, type, "core::clone::Clone", bounds)) {
             return new Refusal(
                 "RUST_LINK",
                 concat(row.name, " requires Rust Clone for its copy contract"),

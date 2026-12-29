@@ -379,9 +379,9 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
 
 function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
-    out.text("let (ts0_route");
+    out.text("let (_ts0_route");
     out.text(label);
-    out.text(", ts0_pending");
+    out.text(", _ts0_pending");
     out.text(label);
     out.text("): (u32, Option<tsonic_runtime::Failure>) = 'finish");
     out.text(label);
@@ -394,7 +394,7 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
 
 function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
     const label = decimal(row.label);
-    out.text("match ts0_route");
+    out.text("match _ts0_route");
     out.text(label);
     out.text(" {");
     out.depth += 1;
@@ -407,7 +407,7 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
         out.text(decimal(arm.number));
         out.text(" => { ");
         if (arm.error) {
-            out.text("let ts0_error = ts0_pending");
+            out.text("let ts0_error = _ts0_pending");
             out.text(label);
             out.text('.expect("waiting error"); ');
         }

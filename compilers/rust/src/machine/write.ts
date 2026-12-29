@@ -13,6 +13,7 @@ import {
     ScalarUnit,
     scalarCode8,
     ErrorAction,
+    errorMessage,
     errorNativeError,
     interiorAccess,
     interiorEnclose,
@@ -377,6 +378,10 @@ export function machineExpression(out: mut<Writer>, tree: Tree, row: Instruction
         return scalar(out, tree, row, op, propagate);
     }
     if (is<ErrorAction>(op)) {
+        if (errorMessage.same(op.action)) {
+            out.text("tsonic_runtime::Failure::message");
+            return argumentsTo(out, tree, row, false);
+        }
         if (errorNativeError.same(op.action)) {
             ioConstructor(out);
         } else {
