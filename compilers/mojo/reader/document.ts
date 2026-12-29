@@ -54,6 +54,7 @@ export class DocParameter {
 
 // One overload of a function or a method.
 export class DocFunction {
+    readonly position: uint32;
     readonly name: string;
     readonly signature: string;
     readonly inputs: DocInput[];
@@ -68,7 +69,8 @@ export class DocFunction {
     // The documentation.
     readonly text: string;
 
-    constructor(name: string, row: ObjectValue, callbacks: Set<string>) {
+    constructor(name: string, row: ObjectValue, callbacks: Set<string>, position: uint32) {
+        this.position = position;
         this.name = name;
         this.signature = row.text("signature");
         let inputs: DocInput[] = [];
@@ -232,7 +234,8 @@ function functionsOf(row: ObjectValue, callbacks: Set<string>): DocFunction[] {
         }
         for (const overload of value.list("overloads")) {
             if (is<ObjectValue>(overload)) {
-                result.push(new DocFunction(value.text("name"), overload, callbacks));
+                const position = result.len();
+                result.push(new DocFunction(value.text("name"), overload, callbacks, position));
             }
         }
     }

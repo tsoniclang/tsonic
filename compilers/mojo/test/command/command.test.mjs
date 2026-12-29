@@ -370,6 +370,7 @@ test("native callbacks read, reenter, fail and release after a timer", () => {
 test("a native failure crosses a user catch with its place", () => {
     const at = placed("forward", "test/command/callbacks", [], "src/main.ts", () =>
         [
+            'import { endsWith } from "common:text";',
             'import { opaque, signal } from "./problems";',
             'import { log } from "./edge";',
             "export function main(): void {",
@@ -422,7 +423,7 @@ test("a native listener can register the same type during a call and during rele
 
 test("native callback bounds require an invoke method", () => {
     const at = placed("unrelated", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("def invoke(self, n:", "def unrelated(self, n:"),
+        text.replace("def invoke(self, n:", "def unrelated(self, n:").replace("f.invoke(n)", "f.unrelated(n)"),
     );
     const { code, errors } = run(at, "build");
     assert.notEqual(code, 0);
@@ -499,8 +500,8 @@ test("a native generic can return the caller's records inside an asynchronous li
         `import { attr, native } from "lang:attributes";
 import { back as nativeBack } from "./box.mojo";
 attr(native({ binds: nativeBack, types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing" }),
-    { items: native({ keeps: true }) });
-export declare function returned<T>(items: owned<T[]>): T[];
+    { items: native({ keeps: false, escapes: "result", calls: [] }) });
+export declare function returned<T>(items: owned<T[]>): origins<T[], items>;
 export async function back<T>(items: owned<T[]>): Task<T[]> { return returned<T>(move(items)); }
 `,
     );
@@ -553,7 +554,9 @@ for (const [what, path, change, message] of [
     [
         "planned release",
         "model.ts",
-        text => text.replace("readonly n", "@drop end(this: mut<Camera>): void {}\n    readonly n"),
+        text =>
+            'import { drop } from "lang:classes";\n' +
+            text.replace("readonly n", "@drop end(this: mut<Camera>): void {}\n    readonly n"),
         /MOJO_LINK .*Camera.*planned release/,
     ],
     [
@@ -579,6 +582,9 @@ for (const [what, declaration, call, column, advice] of [
 ]) {
     test("a native " + what + " signature with no Mojo form points to the target file", () => {
         const at = placed(what, "test/command/callbacks", []);
+        if (what !== "list") {
+            writeFileSync(join(at, "src/edge.mojo"), "def request():\n    pass\n");
+        }
         const inputs =
             what === "list"
                 ? ', { items: native({ keeps: false, calls: ["during"], accepts: "native", escapes: "no" }) }'
@@ -586,7 +592,7 @@ for (const [what, declaration, call, column, advice] of [
         writeFileSync(
             join(at, "src/edge.ts"),
             `import { attr, native } from "lang:attributes";
-import { request as nativeRequest } from "./edge.mojo";
+import { ${what === "list" ? "log" : "request"} as nativeRequest } from "./edge.mojo";
 attr(native({ binds: nativeRequest, fails: false, requires: "nothing", thread: "program" })${inputs});
 export declare function request${declaration};
 `,
@@ -614,7 +620,7 @@ for (const [what, definition, type, value] of [
 ]) {
     test("a native generic class reports a " + what + " needing the release plan", () => {
         const main = [
-            'import { Box } from "./box";',
+            'import { Box } from "./box"; import { drop } from "lang:classes";',
             definition,
             "export function main(): void {",
             "    let holder = new Box<" + type + ">();",
@@ -631,7 +637,7 @@ for (const [what, definition, type, value] of [
 test("the compiler platform checks row positions before growing the list and ends each owner once", () => {
     const at = placed("rows", "test/command/callbacks", []);
     cpSync("test/command/rows.ts", join(at, "src/main.ts"));
-    cpSync("platform/list.ts", join(at, "src/rows.ts"));
+    cpSync("host/list.ts", join(at, "src/rows.ts"));
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 0, errors);
     assert.equal(out, "2\n3\n4\n5\n1\n6\n");
@@ -652,7 +658,7 @@ export declare function inspect<T>(items: T[]): uint32;`,
     put(
         "main.ts",
         [
-            'import { inspect } from "./edge";',
+            'import { inspect } from "./edge"; import { drop } from "lang:classes";',
             definition,
             "export function main(): void {",
             '    if (inspect<string>(["one"]) !== 1) throw new Error("wrong count");',
@@ -754,9 +760,9 @@ for (const [reason, names, wanted] of [
     });
 }
 
-for (const [title, present, diagnostic] of [
-    ["missing native file", false, /MOJO_LINK .*no native file .*twice\.mojo for twice/],
-    ["native file outside a package", true, /MOJO_LINK .*needs a file __init__\.mojo/],
+for (const [title, present] of [
+    ["missing native file", false],
+    ["stand-alone native file without a package initializer", true],
 ]) {
     test(title, () => {
         const at = placed(
@@ -772,10 +778,16 @@ export declare function twice(n: int32): int32;
         );
         if (present) {
             writeFileSync(join(at, "src/twice.mojo"), "def twice(n: Int32) -> Int32:\n    return n * 2\n");
+            const app = builtBy(at);
+            assert.equal(app.code, 0, app.errors);
+            return;
         }
         const { code, errors } = run(at, "check");
         assert.equal(code, 1, errors);
-        assert.match(errors, diagnostic);
+        assert.match(
+            errors,
+            /src\/twice\.ts:2:38 LINK07 "\.\/twice\.mojo" .*There is no native source file at src\/twice\.mojo\./,
+        );
     });
 }
 
@@ -827,20 +839,23 @@ test("a library manifest preserves a quote and control codes in a file name", ()
     assert.ok(manifest.files.includes("tsonic_program/project/" + stem + ".mojo"));
 });
 
-test("a native class outside a Mojo package names the missing package file", () => {
-    const at = placed(
-        "no-type-package",
-        "test/command/hello",
-        [],
-        "src/main.ts",
-        () => 'import { Meter } from "./clock";\nexport function main(): void { const m = new Meter(1); }\n',
+test("a stand-alone native class runs without a package initializer", () => {
+    const at = placed("no-type-package", "test/command/hello", [], "src/main.ts", () =>
+        [
+            'import { attr, native } from "lang:attributes";',
+            'import { Meter as NativeMeter } from "./clock.mojo";',
+            'attr(native({ binds: NativeMeter, category: "owner", release: "platform" }), {',
+            '    constructor: native({ fails: false, requires: "nothing", thread: "program" }),',
+            "});",
+            "export declare class Meter { constructor(start: uint32); }",
+            "export function main(): void { const m = new Meter(1); }",
+        ].join("\n"),
     );
-    for (const name of ["clock.ts", "clock.mojo"]) {
-        cpSync(join("test/command/natives/src", name), join(at, "src", name));
-    }
-    const { code, errors } = run(at, "check");
-    assert.equal(code, 1, errors);
-    assert.match(errors, /MOJO_LINK .*clock\.mojo.*needs a file __init__\.mojo/);
+    const clock = readFileSync("test/command/natives/src/clock.mojo", "utf8");
+    writeFileSync(join(at, "src/clock.mojo"), clock.slice(clock.indexOf("struct Meter("), clock.indexOf("def reset(")));
+    const app = builtBy(at);
+    assert.equal(app.code, 0, app.errors);
+    assert.equal(app.out, "end of 1\n");
 });
 
 test("only the acknowledged index loses its check, including in an instance", () => {
@@ -885,6 +900,7 @@ test("an acknowledged invalid store fails before its right side under --test", (
     const at = placed("test-store", "test/command/hello", [], "src/main.ts", () =>
         [
             'import { unsafe } from "lang:unsafe";',
+            'import { contains } from "common:text";',
             'function right():int32 { throw new Error("right side ran"); }',
             "export function main():void {",
             "    let xs:int32[]=[7];",

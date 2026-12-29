@@ -28,7 +28,8 @@ export class TakenNames {
     }
 
     // The wanted name, or the first one with a number that is free there.
-    free(this: mut<TakenNames>, place: uint32, wanted: string): string {
+    free(this: mut<TakenNames>, place: uint32, preferred: string): string {
+        const wanted = preferred === "" ? "generated" : preferred;
         if (this.take(place, wanted)) {
             return wanted;
         }

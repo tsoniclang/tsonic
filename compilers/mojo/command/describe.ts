@@ -79,6 +79,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
             instances.set(key, found);
         }
     }
+    rows.finish(reader);
     for (const entry of rows.modules) {
         module(entry.value, question, answer);
     }
@@ -132,14 +133,14 @@ function module(row: DescribedModule, question: Question, answer: mut<Answer>): 
             }
         }
         for (const item of handle.methods) {
-            declare(item, true, row.local, answer);
+            declare(item, true, answer);
         }
         for (const left of handle.omissions) {
             leave(left, id, answer);
         }
     }
     for (const item of row.functions) {
-        declare(item, false, row.local, answer);
+        declare(item, false, answer);
     }
     for (const given of row.passed) {
         answer.pass(given.key, given.value);
@@ -202,7 +203,7 @@ function condition(row: DescribedFunction, answer: mut<Answer>): void {
     }
 }
 
-function declare(row: DescribedFunction, method: boolean, local: boolean, answer: mut<Answer>): void {
+function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {
     if (method) {
         answer.member(row.id, row.native, row.text);
     } else {
@@ -215,9 +216,7 @@ function declare(row: DescribedFunction, method: boolean, local: boolean, answer
     if (row.fromReceiver) {
         answer.fact(row.id, "receiver", 0, "escapes", "result");
     }
-    if (!local) {
-        answer.thread(row.id, row.anyThread ? "any" : "program", 0);
-    }
+    answer.thread(row.id, row.anyThread ? "any" : "program", 0);
     if (row.resultKind) {
         answer.fact(row.id, "type", 0, "takes", "plain");
     }

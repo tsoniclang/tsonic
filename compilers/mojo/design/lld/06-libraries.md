@@ -72,8 +72,7 @@ runtime search path just as for a native provider. Keep the input
 path and its content identity. Preserve the module's original
 directory structure for its own imports. An installed package
 and an explicit file both produce the same `DocModule`, overloads,
-omissions, argument and failure facts and native links. Do not give
-a local file the privileges of a standard module. Never inspect
+omissions, argument and failure facts and native links. For direct use of a local file, require the program thread and explicit acknowledgement of the native preconditions. Never inspect
 unrelated source files to find a declaration in a named file.
 
 Name the description by the source installation and the canonical
@@ -284,10 +283,10 @@ the thread and safety contract. The import by itself grants neither.
 
 Use the selected source or explicit binding of a declaration. Resolve a module and a symbol by identity.
 
-- **The native files of a package are a package of Mojo**, as Mojo itself wants it: the folder has an `__init__.mojo`, and so has each folder in it with native files. Read module paths relative to the documented package root. Omit that whole root when descending into it, even for a folder named `sample.a`. The output has a link to the folder in the project or in `node_modules`, `tsonic_native/<package>`, and imports `tsonic_native.app.views.render`. So the files are compiled in place, they import each other as in every package, `from .syserror import fail`, and the editor and `mojo doc` understand them without the output.
+- **Explicit files.** Import a stand-alone `.mojo` file through its source root under `tsonic_sources` as in §2.1. A file need not have a package initializer. Keep existing initializers and neighboring imports in place. Installed Mojo packages follow §2.
 - When passing an address to foreign code, keep the pointer typed for as long as possible. Converting it to an integer loses its origin. If the call needs an integer address, including inside an argument array, keep its owner alive through the call with an explicit use after it. A foreign call that retains an address needs a corresponding owner for the entire retention period.
 - Resolve the exact reader import, including the package initializer for a package. A file and a package cannot supply the same selected module.
-- Run `mojo doc` once per demanded native package with the runtime search path. Check selected signatures only. Apply §7 diagnostics also to missing files and missing `__init__.mojo`. Match repeated type parameters consistently across all inputs.
+- Run `mojo doc` once per demanded explicit file with the runtime search path. Shared reports a missing file at its import with LINK07. Check selected signatures only. Match repeated type parameters consistently across all inputs.
 - **Bounds of a function.** Link the implementation once per declaration. Match its native signature at each closed use. Where a native type parameter first occurs, record the input and the path through its type arguments. For example, `List[T]` binds `T` at element zero of that type, regardless of the order of the parameters in the two declarations. For a parameter that Mojo requires on the call, keep the same path and its position among the explicit parameters. Use the closed type there even when the first occurrence is in the result. A callback parameter follows the callback rule below. Before emission check the documented bounds against the chosen representation with the same trait table as for classes. A loan uses the type of its place. A value with a planned release can pass through a `Movable` parameter, but a destructor cannot perform its plan. Reject a missing trait with MOJO_LINK at the use, naming the argument and trait. Read the terminal of each binding path from shared TypeContents. Refuse an invalid path at the demanding use.
 - **One implementation.** For an authored binding, shared selects the shape by kind and formal count, including a required executor in the last slot. Never pick the first of several matching shapes. A typed description retains its own overloads. Skip asynchronous Mojo implementations. Accept `ref` for a read input and `deinit` for a consumed one. For a single match, `raises` is allowed only if the declaration can fail.
 - The provider states the behavior on the declaration in `render.ts`.
@@ -342,7 +341,7 @@ imposes no public field requirement. Extra native fields are allowed.
 
 **Program types.** Use a target source, for example `boundary.mojo.ts`, when a native file cannot name a type in the declaration. A function result, a list of functions as an input, or a result whose record belongs to the program gives MOJO_LINK at its first demanding use. In the target source return the function, traverse the list or construct the record in Tsonic. Declare as native only the operations that use types the native file can name. A generic operation may pass its type argument through without naming a concrete program type.
 
-**Native callbacks.** Link an inferred callback by the documented path
+**Native callbacks.** A checked receiver executor uses the consuming Entry contract. A fresh executor or receiver-bound worker uses Transfer. Verify the documented bound of these operations separately from ordinary callback traits. Link an inferred callback by the documented path
 of its trait and its single synchronous invoke method. Preserve the
 same input position and declaring module on a binding with no direct
 source form. The callback type and lifetime come from the checked input.

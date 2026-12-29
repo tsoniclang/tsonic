@@ -5,6 +5,7 @@ import { type borrow, type ImplicitlyCopyable, is, move, type uint32 } from "@pl
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
+import { boundReceiver } from "@source/external";
 import {
     kindArray,
     kindCallable,
@@ -104,7 +105,7 @@ export class ExternalSite {
             const owned = input.content.owned();
             const convention = owned ? "var" : input.content.mutable() ? "mut" : "imm";
             if (program.types.kind(input.type).same(kindCallable)) {
-                const kind = device === null ? "Callback" : "DeviceCallback";
+                const kind = device === null ? callbackKind(external, position) : "DeviceCallback";
                 const available =
                     device !== null ||
                     (nativeCallback(program, input.type) && callableInput(external, position, owned));
@@ -136,6 +137,16 @@ export class ExternalSite {
         this.rawSpan = span && (external.rules.effects.condition !== null || role === "read");
         this.result = new ExternalInput(reference ? "ref" : "", result, callback, false, false);
     }
+}
+
+function callbackKind(external: External, position: uint32): string {
+    const input = external.rules.input(position);
+    const executor = input.executor;
+    if (executor !== null) {
+        return executor.fresh ? "Transfer" : "Entry";
+    }
+    const grant = input.bound;
+    return grant !== null && grant.same(boundReceiver) ? "Transfer" : "Callback";
 }
 
 function callableInput(external: External, position: uint32, takes: boolean): boolean {

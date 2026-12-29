@@ -101,7 +101,10 @@ export class Mojo implements Target {
             return output.refuse(selection.code, selection.message);
         }
         const order = new OutputOrder(program, selection);
-        supplied(program, order, options, this.reader);
+        supplied(program, order, options, this.reader, output);
+        if (output.refusals.len() > 0) {
+            return;
+        }
         const archives = link(program, order, plan, options, output);
         if (output.refusals.len() > 0) {
             return;
