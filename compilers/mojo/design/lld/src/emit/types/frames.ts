@@ -11,6 +11,7 @@ export const stepFrames = "stepframes";
 export const closeFrames = "closeframes";
 export const closeInline = "closeinline";
 
+/** [lld] Immediate tasks hold just Base[T]. They have a close number but no resumable step. On abandonment take the provisional result if occupied and the selected type needs release. Free its storage in finally even on failed release. */
 export function writeFrames(link: mut<Link>): void {
     design();
 }

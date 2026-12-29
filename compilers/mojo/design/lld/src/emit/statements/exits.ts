@@ -76,7 +76,7 @@ export function callResult(
     design();
 }
 
-/** [lld] Emit the supplied bound or fault policy at its event. */
-export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): ExpressionId | null {
+/** [lld] Emit the supplied bound or fault policy at its event. For a MeasuredLength, use the evaluated base once at length.at. Save its count into length.binding and supply that same length to the host or device. A Proven bound needs no measurement. */
+export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
     design();
 }

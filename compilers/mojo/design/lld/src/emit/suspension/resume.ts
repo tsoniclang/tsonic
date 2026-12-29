@@ -66,3 +66,8 @@ export function atEntry(frame: mut<Frame>): ExpressionId {
 export function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
     design();
 }
+
+/** [lld] Package a task with no possible suspension. Use the closed result type and body dispatch number. A void result carries the native empty value. A thrown Failure is the task answer after all selected local cleanup. */
+export function eagerAnswer(frame: mut<Frame>, result: ExpressionId | null, failed: boolean): ExpressionId {
+    design();
+}

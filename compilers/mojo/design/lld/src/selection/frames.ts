@@ -17,7 +17,7 @@ import type { Uint32Vector } from "@base/identity/uint32-vector";
 
 export const framesModule = "tsonic_frames";
 
-/** [lld] Use a native activation for SequenceBody, AsyncSequence or a Task with canSuspend. A task without a possible pause completes eagerly in the task ABI. */
+/** [lld] Use a native activation for SequenceBody, AsyncSequence or a Task with canSuspend. A task without a possible pause completes eagerly in the task ABI. Assign it a close dispatch number for its result, without declaring a suspended frame, step or origins. */
 export function needsFrame(body: SelectedBody): boolean {
     design();
 }

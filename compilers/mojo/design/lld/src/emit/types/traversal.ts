@@ -13,7 +13,7 @@ import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import type { Parameter, Type } from "../../tree/type.js";
+import type { Parameter } from "../../tree/type.js";
 import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 
@@ -35,7 +35,8 @@ export class Consumer {
     readonly visit: ExpressionId;
     readonly stopped: ExpressionId;
 
-    constructor(link: mut<Link>, parameters: mut<IdList<Parameter>>, item: Id<Type>, loan: boolean) {
+    /** [lld] The Walking protocol binds the visitor to Self.Executor and Self.T. Use those associated types for the generic bound and the loop, including an empty executor. */
+    constructor(link: mut<Link>, parameters: mut<IdList<Parameter>>) {
         design();
     }
 

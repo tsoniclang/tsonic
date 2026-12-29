@@ -263,3 +263,10 @@ export const runtimeDuplicate = new RuntimeName(listFile, "duplicate", false);
 
 export const runtimeCheckedscalar = new RuntimeName(faultFile, "checkedscalar", true);
 export const runtimeEnddetached = new RuntimeName(listFile, "enddetached", false);
+
+/** [lld] ready_task[T](value, number) stores an owned result in Base[T], marks it ended and answered and transfers the block into Task[T]. No step or user input is retained. */
+export const runtimeReadyTask = new RuntimeName(frameFile, "ready_task", false);
+/** [lld] failed_task[T](failure, number) publishes the same answer with an empty value and the escaping failure. */
+export const runtimeFailedTask = new RuntimeName(frameFile, "failed_task", false);
+/** [lld] Destroy an already consumed or abandoned eager answer with its exact Base[T] type. */
+export const runtimeFreeframe = new RuntimeName(frameFile, "freeframe", false);

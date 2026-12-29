@@ -50,7 +50,7 @@ export function handoff(
     design();
 }
 
-/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use only its own failed outcome. Attach retention on success. */
+/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use only its own failed outcome. Attach retention on success. Pass a selected Callable through its native call method. Never apply an object as a native function. */
 export function invoke(
     reading: Reading,
     frame: mut<Frame>,
