@@ -175,6 +175,7 @@ export const runtimeSkippedof = new RuntimeName(listFile, "skippedof", false);
 export const runtimeSkippedfrom = new RuntimeName(listFile, "skippedfrom", false);
 export const runtimeTailof = new RuntimeName(listFile, "tailof", false);
 export const runtimeSpentlist = new RuntimeName(listFile, "spentlist", false);
+export const runtimeNumericTable = new RuntimeName(listFile, "numerictable", false);
 export const runtimeChanged = new RuntimeName(listFile, "changed", false);
 
 export const runtimeViewlist = new RuntimeName(sliceFile, "viewlist", false);
