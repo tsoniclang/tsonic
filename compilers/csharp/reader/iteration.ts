@@ -23,7 +23,7 @@ export function iteration(source: Assembly, type: uint32, names: Spellings): str
             continue;
         }
         const sig = new Signature(doc, method);
-        if (sig.inputs.count !== 0 || sig.generic !== 0) {
+        if (sig.inputs.len() !== 0 || sig.generic !== 0) {
             continue;
         }
         if (!noCondition(source, owner, method * 32, sig.result, sig.inputs)) {
@@ -39,7 +39,7 @@ export function iteration(source: Assembly, type: uint32, names: Spellings): str
             disposable = true;
         }
     }
-    if (!advance || current.isEmpty || !disposable) {
+    if (!advance || current.isEmpty() || !disposable) {
         throw new Error("Missing iteration or disposal contract");
     }
     return "Sequence<" + current + ">";

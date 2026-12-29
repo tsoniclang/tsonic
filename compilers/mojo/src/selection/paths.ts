@@ -12,26 +12,34 @@ import type { OperationId } from "@core/operations/operation";
 import { Borrow, Write } from "@core/operations/transfer";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { ArmStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
-import type { Run } from "@core/storage/run";
+import type { Run, VerifiedPool } from "@core/storage/run";
 import { InputSlot, isTemporary, type Slot, type SlotId } from "@core/storage/slot";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { kindUInt32 } from "@types/domains/domains";
 
 class Selected implements ImplicitlyCopyable {
     readonly grant: OperationId;
     readonly forward: SlotId | null;
-    readonly rights: Run<Support>;
+    readonly callee: InstanceId | null;
+    readonly rights: Run<Support, VerifiedPool>;
 
-    constructor(grant: OperationId, forward: SlotId | null, rights: Run<Support>) {
+    constructor(
+        grant: OperationId,
+        forward: SlotId | null,
+        callee: InstanceId | null,
+        rights: Run<Support, VerifiedPool>,
+    ) {
         this.grant = grant;
         this.forward = forward;
+        this.callee = callee;
         this.rights = rights;
     }
 }
 
-export function returnedPosition(code: Verified, id: OperationId): Selected | null {
+export function returnedPosition(selection: Selection, body: uint32, code: Verified, id: OperationId): Selected | null {
     const op = code.body.row(id).operation;
     if (!is<Leave>(op) || !is<ReturnExit>(op.exit) || op.exit.value === null) {
         return null;
@@ -62,13 +70,11 @@ export function returnedPosition(code: Verified, id: OperationId): Selected | nu
         }
     }
     const from = code.body.row(grant).operation;
-    if (
-        is<Call>(from) &&
-        is<Id<InstanceKey>>(from.target) &&
-        from.result !== null &&
-        isTemporary(code.body.slot(from.result))
-    ) {
-        return new Selected(grant, from.result, rights);
+    if (is<Call>(from) && from.result !== null && isTemporary(code.body.slot(from.result))) {
+        const callee = selection.index.target(body, grant, from);
+        if (is<Id<InstanceKey>>(callee)) {
+            return new Selected(grant, from.result, callee, rights);
+        }
     }
     if (!is<Borrow>(from) || rights.count !== 1) {
         return null;
@@ -77,7 +83,7 @@ export function returnedPosition(code: Verified, id: OperationId): Selected | nu
     if (place.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) {
         return null;
     }
-    return new Selected(grant, null, rights);
+    return new Selected(grant, null, null, rights);
 }
 
 export function initialized(code: Verified, fillers: Fillers, slot: SlotId, call: OperationId): boolean {
@@ -96,7 +102,7 @@ export function initialized(code: Verified, fillers: Fillers, slot: SlotId, call
     return source !== null && source.same(call);
 }
 
-export function supports(code: Verified, rights: Run<Support>, slot: SlotId): boolean {
+export function supports(code: Verified, rights: Run<Support, VerifiedPool>, slot: SlotId): boolean {
     for (let i: uint32 = 0; i < rights.count; i += 1) {
         const root = wholeSlot(code.body, code.support(code.at(rights, i)).backing);
         if (root !== null && root.same(slot)) {
@@ -145,7 +151,13 @@ function sameRoute(program: Program, left: Route, right: Route): boolean {
     return true;
 }
 
-function forwarded(code: Verified, fillers: Fillers, call: Call, rights: Run<Support>, route: Route): Route | null {
+function forwarded(
+    code: Verified,
+    fillers: Fillers,
+    call: Call,
+    rights: Run<Support, VerifiedPool>,
+    route: Route,
+): Route | null {
     if (route.input >= call.inputs.count) {
         return null;
     }
@@ -209,8 +221,8 @@ export class Returns {
     paths(body: uint32): Paths {
         return rowAt(this.sets, this.seen.at(body) - 2);
     }
-    route(paths: Paths, tag: uint32): Route {
-        return rowAt(this.routes, paths.first + tag);
+    route(paths: Paths, offset: uint32): Route {
+        return rowAt(this.routes, paths.first + offset);
     }
     tag(body: uint32, exit: OperationId, alternative: uint32): uint32 {
         const tag = this.tags.lookup(body, exit.position);
@@ -221,17 +233,17 @@ export class Returns {
     }
 
     private include(this: mut<Returns>, program: Program, routes: mut<List<Route>>, route: Route): void {
-        let tag: uint32 = 0;
-        while (tag < rowCount(routes) && !sameRoute(program, rowAt(routes, tag), route)) {
-            tag += 1;
+        let offset: uint32 = 0;
+        while (offset < rowCount(routes) && !sameRoute(program, rowAt(routes, offset), route)) {
+            offset += 1;
         }
-        if (tag === rowCount(routes)) {
+        if (offset === rowCount(routes)) {
             appendRow(routes, route);
         }
-        this.mapped.append(tag);
+        this.mapped.append(offset);
     }
 
-    collect(this: mut<Returns>, program: Program, target: InstanceId): Paths | null {
+    collect(this: mut<Returns>, program: Program, selection: Selection, target: InstanceId): Paths | null {
         const prior = this.seen.at(target.position);
         if (prior !== 0) {
             return prior === 1 ? null : this.paths(target.position);
@@ -253,7 +265,7 @@ export class Returns {
             if (!is<Leave>(op) || !is<ReturnExit>(op.exit) || op.exit.value === null) {
                 continue;
             }
-            const selected = returnedPosition(code, id);
+            const selected = returnedPosition(selection, selection.bodies.instance(target), code, id);
             if (selected === null) {
                 return null;
             }
@@ -290,7 +302,8 @@ export class Returns {
                 this.include(program, routes, new Route(input.position, target, from.place));
                 continue;
             }
-            if (!is<Call>(from) || !is<Id<InstanceKey>>(from.target)) {
+            const callee = selected.callee;
+            if (!is<Call>(from) || callee === null) {
                 return null;
             }
             if (fillers === null) {
@@ -299,7 +312,7 @@ export class Returns {
             if (!initialized(code, fillers, op.exit.value, selected.grant)) {
                 return null;
             }
-            const nested = this.collect(program, from.target);
+            const nested = this.collect(program, selection, callee);
             if (nested === null) {
                 return null;
             }
@@ -307,8 +320,8 @@ export class Returns {
                 depth = nested.depth;
             }
             this.tags.insert(target.position, id.position, this.mapped.count());
-            for (let tag: uint32 = 0; tag < nested.count; tag += 1) {
-                const route = forwarded(code, fillers, from, selected.rights, this.route(nested, tag));
+            for (let offset: uint32 = 0; offset < nested.count; offset += 1) {
+                const route = forwarded(code, fillers, from, selected.rights, this.route(nested, offset));
                 if (route === null) {
                     return null;
                 }

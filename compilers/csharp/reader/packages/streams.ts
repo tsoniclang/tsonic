@@ -22,19 +22,19 @@ export class Streams {
             const offset = b.long(at);
             const size = b.long(at + 4);
             const name = b.text(at + 8, end - at > 40 ? at + 40 : end);
-            if (offset > image.length || size > image.length - offset || this.starts.has(name)) {
+            if (offset > image.length || size > image.length - offset || this.starts.containsKey(name)) {
                 throw new Error("Invalid stream " + name);
             }
             this.starts.set(name, image.start + offset);
             this.ends.set(name, image.start + offset + size);
-            at += 9 + name.byteCount;
+            at += 9 + name.byteCount();
             while (at % 4 !== 0) {
                 at += 1;
             }
         }
     }
     start(name: string): uint32 {
-        if (!this.starts.has(name)) {
+        if (!this.starts.containsKey(name)) {
             throw new Error("Missing stream " + name);
         }
         return this.starts.get(name) ?? 0;

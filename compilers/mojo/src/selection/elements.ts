@@ -6,7 +6,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { Fillers } from "@core/bodies/fillers";
-import { Len, ListAction, MachineTarget } from "@core/operations/machine";
+import { listLen, ListAction, MachineTarget, Resize } from "@core/operations/machine";
 import { Call, ValueTarget } from "@core/operations/call";
 import { Borrow, Pin, Write } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
@@ -21,6 +21,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { attrCname } from "@program/rows/attributes";
 import { jointActivation } from "@program/targets/control/storage";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { kindArray, kindBoolean, kindList, kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
@@ -187,7 +188,7 @@ function directPair(program: Program, rows: Body, fillers: Fillers, call: Call, 
 
 // An ordinary checked subscript first reads the list length. That temporary is
 // consumed by Len before the bound and never lends any element.
-function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
+function lengthRead(selection: Selection, body: uint32, code: Verified, id: OperationId, op: Borrow): boolean {
     if (!op.access.read() || !isTemporary(code.body.slot(op.result))) {
         return false;
     }
@@ -196,11 +197,15 @@ function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
         return false;
     }
     const call = code.body.row(next).operation;
-    if (!is<Call>(call) || !is<MachineTarget>(call.target)) {
+    if (!is<Call>(call)) {
         return false;
     }
-    const action = call.target.operation;
-    if (!is<ListAction>(action) || !is<Len>(action.action)) {
+    const target = selection.index.target(body, next, call);
+    if (!is<MachineTarget>(target)) {
+        return false;
+    }
+    const action = target.operation;
+    if (!is<ListAction>(action) || is<Resize>(action.action) || !action.action.same(listLen)) {
         return false;
     }
     const input = code.body.taken(code.body.at(call.inputs, 0));
@@ -209,7 +214,7 @@ function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
 
 // §14.1. Swapping with the last position can affect a third element. Count even a
 // read loan, and pins of elements. A pin of the list itself protects its identity.
-function claims(code: Verified): Uint32Vector {
+function claims(selection: Selection, body: uint32, code: Verified): Uint32Vector {
     const rows: borrow<Body> = code.body;
     let counts = zeros(rows.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -225,7 +230,7 @@ function claims(code: Verified): Uint32Vector {
         }
         const whole =
             place.steps.count === 0 || (place.steps.count === 1 && is<TargetStep>(rows.step(rows.at(place.steps, 0))));
-        if (whole && (is<Pin>(op) || (is<Borrow>(op) && lengthRead(code, id, op)))) {
+        if (whole && (is<Pin>(op) || (is<Borrow>(op) && lengthRead(selection, body, code, id, op)))) {
             continue;
         }
         const count = counts.at(root.position);
@@ -300,7 +305,6 @@ export class ElementCalls {
         this.regular = separate(program);
         this.forwarded = new PairIndex();
         this.unpacked = zeros(program.types.count());
-        let dependencies = new Graph(program.instances());
         // Identify complete producer chains first, independent of body order.
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
             const body = order.bodies.at(i);
@@ -309,21 +313,19 @@ export class ElementCalls {
                 continue;
             }
             const code: borrow<Verified> = order.selection.bodies.code(program, body);
-            this.positions.collect(program, body, code);
+            this.positions.collect(program, order.selection, body, code);
             for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
                 if (this.positions.holder(body, op) === null) {
                     continue;
                 }
                 const call = code.body.row(op).operation;
-                if (is<Call>(call) && is<Id<InstanceKey>>(call.target)) {
-                    this.positionForm(program, call.target, names);
+                const target = is<Call>(call) ? order.selection.index.target(body, op, call) : null;
+                if (is<Id<InstanceKey>>(target)) {
+                    this.positionForm(program, order.selection, target, names);
                 }
             }
         }
-        for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
-            this.visit(program, order, order.bodies.at(i), names, hosts, dependencies);
-        }
-        dependencies.spread(this.regular);
+        this.visit(program, order, names, hosts);
     }
 
     unpacks(type: TypeId): boolean {
@@ -334,114 +336,118 @@ export class ElementCalls {
         this: mut<ElementCalls>,
         program: Program,
         order: OutputOrder,
-        body: uint32,
         names: mut<TakenNames>,
         hosts: HostInstances,
-        dependencies: mut<Graph>,
     ): void {
-        const code: borrow<Verified> = order.selection.bodies.code(program, body);
-        const rows: borrow<Body> = code.body;
-        const form = order.selection.bodies.form(program, body);
-        const ordinary = form.waits || form.yields || hosts.at(body, 0) !== null;
+        let dependencies = new Graph(program.instances());
+        for (let step: uint32 = 0; step < order.bodies.count(); step += 1) {
+            const body = order.bodies.at(step);
+            const code: borrow<Verified> = order.selection.bodies.code(program, body);
+            const rows: borrow<Body> = code.body;
+            const form = order.selection.bodies.form(program, body);
+            const ordinary = form.waits || form.yields || hosts.at(body, 0) !== null;
 
-        let fillers: Fillers | null = null;
-        let counts: Uint32Vector | null = null;
-        for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
-            const call = rows.row(op).operation;
-            if (is<Unpack>(call)) {
-                this.unpacked.replace(rows.slot(call.value).type.position, 1);
-            }
-            if (!is<Call>(call)) {
-                continue;
-            }
-            const target = call.target;
-            if (is<ValueTarget>(target) && target.known === null && !ordinary && call.inputs.count === 2) {
+            let fillers: Fillers | null = null;
+            let counts: Uint32Vector | null = null;
+            for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
+                const call = rows.row(op).operation;
+                if (is<Unpack>(call)) {
+                    this.unpacked.replace(rows.slot(call.value).type.position, 1);
+                }
+                if (!is<Call>(call)) {
+                    continue;
+                }
+                const target = order.selection.index.target(body, op, call);
+                if (is<ValueTarget>(target) && target.known === null && !ordinary && call.inputs.count === 2) {
+                    if (fillers === null) {
+                        fillers = new Fillers(rows);
+                    }
+                    const change = pair(program, rows, fillers, call);
+                    if (change === null) {
+                        continue;
+                    }
+                    if (counts === null) {
+                        counts = claims(order.selection, body, code);
+                    }
+                    if (!temporaryPair(program, rows, target, change, counts)) {
+                        continue;
+                    }
+                    this.indirect.insert(body, op.position, 1);
+                    this.loans.insert(body, change.first.slot.position, 1);
+                    this.loans.insert(body, change.second.slot.position, 1);
+                    continue;
+                }
+                if (!is<Id<InstanceKey>>(target)) {
+                    continue;
+                }
+                const item: borrow<Instance> = program.instance(target);
+                if (
+                    order.selection.index.entry(target) ||
+                    program.attributes.find(item.origin, attrCname) !== null ||
+                    hosts.at(target.position, 0) !== null
+                ) {
+                    this.regular.replace(target.position, 1);
+                }
+                if (this.forwarded.lookup(body, op.position) !== null) {
+                    dependencies.connect(body, target.position);
+                    continue;
+                }
+                if (this.positions.holder(body, op) !== null) {
+                    const index = this.positionForm(program, order.selection, target, names);
+                    this.calls.insert(body, op.position, index);
+                    // The call installs the saved position directly, outside the nested expression stack.
+                    if (call.result !== null) {
+                        this.loans.insert(body, call.result.position, index);
+                    }
+                    continue;
+                }
+                if (
+                    ordinary ||
+                    call.inputs.count < 2 ||
+                    item.form.receiver !== null ||
+                    item.form.waits ||
+                    item.form.yields ||
+                    !item.signature.content.owned() ||
+                    !changesTwo(program, item) ||
+                    hosts.at(target.position, 0) !== null ||
+                    program.attributes.find(item.origin, attrCname) !== null
+                ) {
+                    this.regular.replace(target.position, 1);
+                    continue;
+                }
                 if (fillers === null) {
                     fillers = new Fillers(rows);
                 }
-                const change = pair(program, rows, fillers, call);
-                if (change === null) {
+                const both = directPair(program, rows, fillers, call, item);
+                if (
+                    both !== null &&
+                    rows.slot(both.first.owner).content.owned() &&
+                    !jointActivation(code, fillers, op, both.first.position, both.second.position)
+                ) {
+                    this.regular.replace(target.position, 1);
                     continue;
                 }
-                if (counts === null) {
-                    counts = claims(code);
+                if (both === null || order.selection.index.entry(target)) {
+                    this.regular.replace(target.position, 1);
                 }
-                if (!temporaryPair(program, rows, target, change, counts)) {
+                if (both === null) {
                     continue;
                 }
-                this.indirect.insert(body, op.position, 1);
-                this.loans.insert(body, change.first.slot.position, 1);
-                this.loans.insert(body, change.second.slot.position, 1);
-                continue;
-            }
-            if (!is<Id<InstanceKey>>(target)) {
-                continue;
-            }
-            const item: borrow<Instance> = program.instance(target);
-            if (
-                order.selection.index.entry(target) ||
-                program.attributes.find(item.origin, attrCname) !== null ||
-                hosts.at(target.position, 0) !== null
-            ) {
-                this.regular.replace(target.position, 1);
-            }
-            if (this.forwarded.lookup(body, op.position) !== null) {
-                dependencies.connect(body, target.position);
-                continue;
-            }
-            if (this.positions.holder(body, op) !== null) {
-                const index = this.positionForm(program, target, names);
+                const type = rows.slot(both.first.owner).type;
+                const index = this.intern(program, target, type, both, names);
                 this.calls.insert(body, op.position, index);
-                // The call installs the saved position directly, outside the nested expression stack.
-                if (call.result !== null) {
-                    this.loans.insert(body, call.result.position, index);
-                }
-                continue;
+                this.loans.insert(body, both.first.slot.position, index);
+                this.loans.insert(body, both.second.slot.position, index);
             }
-            if (
-                ordinary ||
-                call.inputs.count < 2 ||
-                item.form.receiver !== null ||
-                item.form.waits ||
-                item.form.yields ||
-                !item.signature.content.owned() ||
-                !changesTwo(program, item) ||
-                hosts.at(target.position, 0) !== null ||
-                program.attributes.find(item.origin, attrCname) !== null
-            ) {
-                this.regular.replace(target.position, 1);
-                continue;
-            }
-            if (fillers === null) {
-                fillers = new Fillers(rows);
-            }
-            const both = directPair(program, rows, fillers, call, item);
-            if (
-                both !== null &&
-                rows.slot(both.first.owner).content.owned() &&
-                !jointActivation(code, fillers, op, both.first.position, both.second.position)
-            ) {
-                this.regular.replace(target.position, 1);
-                continue;
-            }
-            if (both === null || order.selection.index.entry(target)) {
-                this.regular.replace(target.position, 1);
-            }
-            if (both === null) {
-                continue;
-            }
-            const type = rows.slot(both.first.owner).type;
-            const index = this.intern(program, target, type, both, names);
-            this.calls.insert(body, op.position, index);
-            this.loans.insert(body, both.first.slot.position, index);
-            this.loans.insert(body, both.second.slot.position, index);
         }
+        dependencies.spread(this.regular);
     }
 
     // The ordinary form keeps the ordinary call, even if the same body also forwards a position.
     private positionForm(
         this: mut<ElementCalls>,
         program: Program,
+        selection: Selection,
         target: InstanceId,
         names: mut<TakenNames>,
     ): uint32 {
@@ -456,16 +462,16 @@ export class ElementCalls {
         this.variants.insert(target.position, 0, index);
         const code: borrow<Verified> = item.code;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const path = returnedPosition(code, id);
+            const path = returnedPosition(selection, selection.bodies.instance(target), code, id);
             if (path === null || path.forward === null) {
                 continue;
             }
             if (this.forwarded.lookup(target.position, path.grant.position) === null) {
                 this.forwarded.insert(target.position, path.grant.position, 1);
             }
-            const call = code.body.row(path.grant).operation;
-            if (is<Call>(call) && is<Id<InstanceKey>>(call.target)) {
-                this.positionForm(program, call.target, names);
+            const callee = path.callee;
+            if (callee !== null) {
+                this.positionForm(program, selection, callee, names);
             }
         }
         return index;

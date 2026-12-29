@@ -556,6 +556,7 @@
         "cli/command/test/executor.mjs",
         "cli/command/test/faults.mjs",
         "cli/command/test/packages.mjs",
+        "cli/command/test/profile.mjs",
         "cli/command/test/shutdown.mjs",
         "cli/command/test/suspension.mjs",
         "cli/command/test/tree.mjs",

@@ -24,12 +24,10 @@ import {
     runtimeAsyncSequence,
     runtimeBox,
     runtimeKeep,
-    runtimeLoop,
     RuntimeName,
     runtimeReturned,
     runtimeSpace,
     runtimeTask,
-    runtimeThread,
     runtimeUnionLoan,
     runtimeWhich,
     runtimeWideLoan,
@@ -59,7 +57,6 @@ import {
     originRead,
     SignatureInput,
     Type,
-    type TypeName,
 } from "../../tree/type.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -69,29 +66,9 @@ const formValue: uint32 = 0;
 const formRead: uint32 = 1;
 const formChange: uint32 = 2;
 
-export function typeOf1(link: mut<Link>, name: TypeName, first: Id<Type>): Id<Type> {
-    let inputs = new IdList<Type>();
-    inputs.append(first);
-    const run = link.tree.types.run(inputs);
-    return link.tree.types.add(new Type(name, run));
-}
-
-export function typeOf2(link: mut<Link>, name: TypeName, first: Id<Type>, second: Id<Type>): Id<Type> {
-    let inputs = new IdList<Type>();
-    inputs.append(first);
-    inputs.append(second);
-    const run = link.tree.types.run(inputs);
-    return link.tree.types.add(new Type(name, run));
-}
-
 function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
     const binding = link.runtime(name);
-    return typeOf1(link, binding, first);
-}
-
-function runtime2(link: mut<Link>, name: RuntimeName, first: Id<Type>, second: Id<Type>): Id<Type> {
-    const binding = link.runtime(name);
-    return typeOf2(link, binding, first, second);
+    return link.typeOf1(binding, first);
 }
 
 // The type of a variable that is empty on some ways: one that knows whether something is in it, or one for which the plan knows it.
@@ -128,7 +105,7 @@ export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean
 
 export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): Id<Type> {
     const from = origin(link, change);
-    return typeOf2(link, intrinsicPointer, target, from);
+    return link.typeOf2(intrinsicPointer, target, from);
 }
 
 // Whether the struct has a parameter for loans for reading, or for change.
@@ -192,7 +169,8 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
 function made(link: mut<Link>, type: TypeId): Id<Type> {
     const carrier = link.program.types.carrier(type);
     if (carrier !== null) {
-        return carrierType(link, carrier);
+        const element = valueType(link, carrier.element);
+        return carrierType(link, carrier, element);
     }
     const name = typeName(link.program, type);
     if (name !== null) {
@@ -201,23 +179,18 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
     const arm = onlyArm(link.program, type);
     if (arm !== null) {
         const inside = armType(link, arm);
-        return typeOf1(link, intrinsicOptional, inside);
+        return link.typeOf1(intrinsicOptional, inside);
     }
     if (ownStruct(link.program, type)) {
         return structType(link, type);
     }
     if (foreignClassName(link.program, type) !== null) {
         const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
-        if (layout !== null && (layout.form.runtime ?? "") === "thread.handle") {
-            const inner = link.program.types.argument(type, 0);
-            const output = workerResult(link, inner);
-            return runtime1(link, runtimeThread, output);
-        }
         if (rawPointer(layout)) {
             const element = link.program.types.argument(type, 0);
             const target = valueType(link, element);
             const from = link.plain(intrinsicUntracked);
-            return typeOf2(link, intrinsicPointer, target, from);
+            return link.typeOf2(intrinsicPointer, target, from);
         }
         const struct = link.names.functions.type(type.position);
         const binding = link.library(struct.module, struct.name);
@@ -249,7 +222,7 @@ function container(link: mut<Link>, type: TypeId, kind: Kind): Id<Type> {
     const first = link.program.types.argument(type, 0);
     const inside = valueType(link, first);
     if (kind.same(kindList)) {
-        return typeOf1(link, intrinsicList, inside);
+        return link.typeOf1(intrinsicList, inside);
     }
     return resource(link, kind, inside);
 }
@@ -264,15 +237,11 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     // Mojo refuses a struct with an array of itself, also if the array has no element.
     const itself = size === 0 && link.layout.releasing.group(type) !== null;
     const inside = itself ? link.plain(intrinsicNoneType) : valueType(link, element);
-    return typeOf2(link, intrinsicArray, inside, count);
+    return link.typeOf2(intrinsicArray, inside, count);
 }
 
 function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindTask)) {
-        if (link.names.functions.mixed) {
-            const name = link.common("SubscriptionTask");
-            return link.plain(name);
-        }
         return runtime1(link, runtimeTask, inside);
     }
     if (kind.same(kindAsyncSequence)) {
@@ -305,18 +274,18 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     if (form.same(loanView)) {
         const item = link.program.types.argument(type, 0);
         const element = valueType(link, item);
-        return typeOf2(link, intrinsicSpan, element, from);
+        return link.typeOf2(intrinsicSpan, element, from);
     }
     const arm = onlyArm(link.program, type);
     if (form.same(loanMaybe) && arm !== null) {
         const inside = loanType(link, arm, false);
-        return typeOf1(link, intrinsicOptional, inside);
+        return link.typeOf1(intrinsicOptional, inside);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {
         const name = link.names.structs.at(type).readName;
         if (name !== null && link.gpu.device === null) {
             const binding = link.common(name);
-            return typeOf1(link, binding, from);
+            return link.typeOf1(binding, from);
         }
     }
     if (form.same(loanUnion)) {
@@ -326,7 +295,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
         return runtime1(link, runtimeWideLoan, from);
     }
     const target = valueType(link, type);
-    return typeOf2(link, intrinsicPointer, target, from);
+    return link.typeOf2(intrinsicPointer, target, from);
 }
 
 // The type of what is in a slot, a field, a capture or a result.
@@ -365,10 +334,10 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
 
 export function loopInput(link: mut<Link>): SignatureInput {
     const executor = link.layout.selected.driver.executor;
-    if (executor !== null) {
-        return new SignatureInput(conventionRead, valueType(link, executor));
+    if (executor === null) {
+        throw new Error("A selected executor loan needs its closed type");
     }
-    return new SignatureInput(conventionChange, link.runtimeType(runtimeLoop));
+    return new SignatureInput(conventionRead, valueType(link, executor));
 }
 
 // Null for a function that gives nothing.

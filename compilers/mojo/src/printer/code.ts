@@ -2,7 +2,7 @@ import type { Parameter } from "../tree/type.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
 import {

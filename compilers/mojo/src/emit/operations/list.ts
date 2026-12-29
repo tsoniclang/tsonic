@@ -1,16 +1,16 @@
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
 import {
-    Append,
-    AppendOwned,
-    Clear,
-    Insert,
-    Len,
+    listAppend,
+    listAppendOwned,
+    listClear,
+    listInsert,
+    listLen,
     type ListAction,
-    Pop,
-    Push,
-    Remove,
-    Reserve,
+    listPop,
+    listPush,
+    listRemove,
+    listReserve,
     Resize,
 } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
@@ -152,7 +152,7 @@ export function beginSuffix(frame: mut<Frame>, source: Source, operation: Call):
 
 // The shared row already selected the closed clone and its executor effect.
 // A throwing call has not produced an argument for appendone yet.
-function nextElement(frame: mut<Frame>, action: ListAction, fill: ExpressionId): ExpressionId {
+function nextElement(frame: mut<Frame>, action: Resize, fill: ExpressionId): ExpressionId {
     const clone = action.clone;
     if (clone === null) {
         return runtimeCall(frame.link, runtimeDuplicate, fill);
@@ -178,21 +178,14 @@ function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): Expre
 
 // All inputs have been evaluated. Reads of the fill borrow the same stable
 // place in every iteration. The length changes only after a successful call.
-function changeLength(frame: mut<Frame>, source: Source, call: Call, action: ListAction): ExpressionId {
+function changeLength(frame: mut<Frame>, source: Source, call: Call, action: Resize): ExpressionId {
     const type = inputType(source, call, 0);
     const element = source.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
-    if (plain && action.clone === null && is<Resize>(action.action)) {
+    if (plain && action.clone === null) {
         return called(frame, source, call, runtimeResizelist);
     }
     const list = input(frame, source, call, 0);
-    if (is<Clear>(action.action)) {
-        if (plain) {
-            return method0(frame.link.tree, list, "clear");
-        }
-        const old = runtimeCall(frame.link, runtimeDrainlist, list);
-        return endDetached(frame, type, old);
-    }
     const size = input(frame, source, call, 1);
     const width = frame.link.plain(intrinsicUInt32);
     const desired = frame.keep(size, width);
@@ -217,29 +210,39 @@ export function machineList(
     row: ListAction,
 ): ExpressionId {
     const action = row.action;
-    if (is<Len>(action)) {
+    if (is<Resize>(action)) {
+        return changeLength(frame, source, call, action);
+    }
+    if (action.same(listLen)) {
         const value = input(frame, source, call, 0);
         return counted(frame.link, value);
     }
-    if (is<Pop>(action)) {
+    if (action.same(listPop)) {
         return pop(frame, source, call);
     }
-    if (is<Remove>(action)) {
+    if (action.same(listRemove)) {
         return plainCall(frame, source, id, call, runtimeRemoveat);
     }
-    if (is<Append>(action) || is<AppendOwned>(action)) {
-        return append(frame, source, call, is<AppendOwned>(action));
+    if (action.same(listAppend) || action.same(listAppendOwned)) {
+        return append(frame, source, call, action.same(listAppendOwned));
     }
-    if (is<Clear>(action) || is<Resize>(action)) {
-        return changeLength(frame, source, call, row);
+    if (action.same(listClear)) {
+        const type = inputType(source, call, 0);
+        const element = source.program.types.argument(type, 0);
+        const list = input(frame, source, call, 0);
+        if (!frame.link.layout.releasing.has(element)) {
+            return method0(frame.link.tree, list, "clear");
+        }
+        const old = runtimeCall(frame.link, runtimeDrainlist, list);
+        return endDetached(frame, type, old);
     }
-    if (is<Reserve>(action)) {
+    if (action.same(listReserve)) {
         return plainCall(frame, source, id, call, runtimeReserveadditional);
     }
-    if (is<Push>(action)) {
+    if (action.same(listPush)) {
         return plainCall(frame, source, id, call, runtimeAppendone);
     }
-    if (is<Insert>(action)) {
+    if (action.same(listInsert)) {
         const place = input(frame, source, call, 0);
         const at = size(frame, source, call, 1);
         const item = input(frame, source, call, 2);

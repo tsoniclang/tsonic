@@ -27,24 +27,24 @@ export class References {
     }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
-        for (const folder of question.libraries) {
-            this.providers.roots.add(realpathSync(folder));
+        for (const library of question.libraries) {
+            this.providers.roots.push(realpathSync(library.folder));
         }
-        if (question.uses.count === 0 && !question.library) {
+        if (question.uses.len() === 0 && !question.library) {
             return;
         }
         let path = "";
         try {
             path = projectPath(question.folder, question.library || classLibrary);
             const sdk = this.providers.select(path);
-            if (question.uses.count === 0) {
+            if (question.uses.len() === 0) {
                 return;
             }
             let inputs = new Inputs(sdk, path);
             this.providers.imports(inputs);
             this.read(inputs, question, answer);
         } catch (error) {
-            answer.refuse(projectCode(error.message), (path.isEmpty ? "" : path + " ") + projectIssue(error.message));
+            answer.refuse(projectCode(error.message), (path.isEmpty() ? "" : path + " ") + projectIssue(error.message));
         }
     }
 
@@ -53,8 +53,8 @@ export class References {
         for (const file of inputs.files) {
             const stamp = stamps[file.path];
             const row = `{"origin":${quoted(file.origin)},"role":${quoted(file.role)},"identity":${quoted(stamp.identity)},"digest":${quoted(stamp.digest)}}`;
-            let at = this.images.count;
-            this.images.add(row);
+            let at = this.images.len();
+            this.images.push(row);
             while (at > 0 && this.images[at - 1].compare(row) > 0) {
                 this.images[at] = this.images[at - 1];
                 at -= 1;
@@ -75,13 +75,13 @@ export class References {
         let spaces: string[] = [];
         for (const use of question.uses) {
             const space = moduleKey(use);
-            if (!names.has(space)) {
+            if (!names.containsKey(space)) {
                 names.set(space, []);
-                spaces.add(space);
+                spaces.push(space);
             }
             for (const name of use.names) {
                 if (!seen(names[space], name)) {
-                    names[space].add(name);
+                    names[space].push(name);
                 }
             }
         }
@@ -89,19 +89,19 @@ export class References {
         let missing = new Map<string, string>();
         for (const space of spaces) {
             let lib = this.reader.read(space, names[space], question.members);
-            if (!lib.error.isEmpty) {
+            if (!lib.error.isEmpty()) {
                 missing.set(space, lib.error);
                 continue;
             }
             instances.set(space, assemblyInstance);
-            this.modules.add(move(lib));
+            this.modules.push(move(lib));
         }
         this.reader.dependencies(this.modules, question.members);
-        publish(this.modules, answer);
-        for (let i: uint32 = 0; i < question.uses.count; i += 1) {
+        publish(this.modules, question.sourceType("Pointer"), answer);
+        for (let i: uint32 = 0; i < question.uses.len(); i += 1) {
             const use: borrow<Use> = question.uses[i];
             const space = moduleKey(use);
-            if (instances.has(space)) {
+            if (instances.containsKey(space)) {
                 answer.found(i, instances[space], space);
             } else {
                 answer.missing(i, (use.folder === question.folder ? "" : use.instance + ": ") + missing[space]);

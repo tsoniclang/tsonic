@@ -302,7 +302,7 @@ Mojo generates the body of a native `finally` for both outcomes. No planned run 
 
 Use the typed indirection of [part 2A](02a-alternatives.md) to break an inline cycle. A box stores one known type with the actual origins of its fields.
 
-The release of recursive data uses a list of continuations instead of a native call stack that grows with depth. Memory limits still apply. The order, number of releases and errors are those of nested calls.
+Release through fields, lists, unions, interface values and captures uses typed continuations at any depth within available memory. A release started inside a user or library hook is a nested call, limited by the native stack. This includes `Rc`, `Arc` and `Map`. Both paths preserve order, exactly-once release and failure precedence.
 
 **Which types.** Take recursive groups from shared TypeContents, including plain ends. Use iterative steps for cyclic groups with retained work.
 

@@ -62,7 +62,7 @@ export function metadata(type: Type): string {
         "Double",
         "String",
     ];
-    for (let i: uint32 = 0; i < names.count; i += 1) {
+    for (let i: uint32 = 0; i < names.len(); i += 1) {
         if (names[i] === type.keyword) {
             return "System." + clr[i];
         }
@@ -86,9 +86,9 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
         if (item.storage() || item.view || item.keyword === "void") {
             return null;
         }
-        types.add(item.keyword);
+        types.push(item.keyword);
     }
-    return types.count === 0 ? name : `${name}<${types.join(", ")}>`;
+    return types.len() === 0 ? name : `${name}<${types.join(", ")}>`;
 }
 
 function array(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
@@ -382,7 +382,7 @@ export function mutableFields(program: Program, layout: mut<Layout>, id: TypeId)
         if (!identifier(field.name) || !field.content.owned() || field.frozen || part === null || part.storage()) {
             return null;
         }
-        fields.add(field.restricted ? "" : field.name);
+        fields.push(field.restricted ? "" : field.name);
     }
     let slot = new Transport(type, type, 0, owner);
     slot.mode = "ref ";

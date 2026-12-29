@@ -378,6 +378,17 @@ Use no package or member name to recognize the operation. Exercise
 an unrelated source file and different export names, generic owner
 inputs, a handoff and a returned failure.
 
+### Stored arguments of a copyable handle
+
+Close a generic source handle over the physical types of all stored
+arguments. A copy aliases the same CLR object and ends no payload.
+Transfer an owned argument in its selected representation, including
+its cleanup duty. A method returning it by value transfers that duty
+back. For a loan of a field through the receiver, retain the handle
+and project the actual field by ref. A read grant remains read-only
+in the language. Do not copy the field or cast a readonly reference.
+Check two distinct arguments, a recursive payload and an interior cell.
+
 ### Evidence on source operations
 
 In an explicit SDK source, a method signature establishes types, modes

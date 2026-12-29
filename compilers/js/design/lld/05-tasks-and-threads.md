@@ -66,6 +66,17 @@ Include fields, elements, captures, conditional results and owned arguments. In 
 
 Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before priming or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. Attach one nonconsuming rejection handler per owned argument on each entry. No registry is needed when the same promise crosses the boundary again. Internal functions need no extra entry work.
 
+Follow [Pending frames](../../../shared/design/hld/writers.md#pending-frames)
+at independently driven roots. Use the selected frame function and its
+caller executor. At admission attach one observer to the root promise.
+Store its outcome before calling wake. Pending children use native await
+on the same owner. The root poll consumes a ready outcome once and returns
+the checked waiting state otherwise. On end revoke the outstanding wait
+or release the unread outcome. Observe a late rejection or owned result
+even after retirement. The main completion handed to Background by launch
+uses this same registration. Pass the hidden executor last, after the
+receiver, explicit arguments and any result address.
+
 At `Background` attach one thread-owned continuation. End a delivered owner once. Send rejection or result-end failure to the selected uncaught path on that executor, even after main. Bypass the caller’s catch.
 
 ## 5. The loop of a thread

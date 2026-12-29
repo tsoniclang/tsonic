@@ -41,10 +41,10 @@ function instanceName(program: Program, layout: mut<Layout>, id: TypeId, owner: 
         return null;
     }
     const count = program.types.argumentCount(id);
-    if (count === 0 && parts.count === 1) {
+    if (count === 0 && parts.len() === 1) {
         return "global::" + name;
     }
-    if (count !== 1 || parts.count !== 2 || parts[1] !== "1") {
+    if (count !== 1 || parts.len() !== 2 || parts[1] !== "1") {
         return null;
     }
     const part = layout.select(program, program.types.argument(id, 0));
@@ -123,7 +123,7 @@ function inputs(
     adapter: mut<Adapter>,
 ): string | null {
     const sig = row.signature;
-    if (sig.inputs.count !== link.forms.count) {
+    if (sig.inputs.count !== link.forms.len()) {
         return null;
     }
     let types: string[] = [];
@@ -151,9 +151,9 @@ function inputs(
             if (token === null) {
                 return null;
             }
-            types.add(token);
+            types.push(token);
         }
-        adapter.inputs.add(slot);
+        adapter.inputs.push(slot);
     }
     return types.join(",");
 }
@@ -172,8 +172,8 @@ export function providerAdapter(
         link.access !== "method" ||
         link.exclusive ||
         link.omitted !== 0 ||
-        link.fixed.count !== 0 ||
-        link.outputs.count !== 0
+        link.fixed.len() !== 0 ||
+        link.outputs.len() !== 0
     ) {
         return null;
     }

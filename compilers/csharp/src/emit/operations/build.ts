@@ -90,8 +90,8 @@ export function initialize(plan: Plan, id: OperationId, available: uint32, routi
         if (part === null) {
             return 0;
         }
-        value.indices.add(store.field);
-        value.items.add(move(part));
+        value.indices.push(store.field);
+        value.items.push(move(part));
     }
     routine.add(new Assign(op.result.position, move(value)));
     return group.count();

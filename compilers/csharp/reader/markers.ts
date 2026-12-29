@@ -10,7 +10,7 @@ function argument(type: Type): string {
     const kind = scalar(type.name);
     if (
         type.reference ||
-        kind.isEmpty ||
+        kind.isEmpty() ||
         kind === "void" ||
         type.name.endsWith("Ptr") ||
         type.name === "System.Char" ||
@@ -25,7 +25,7 @@ function usage(source: Assembly, row: uint32): Usage {
     let at = row;
     let index: uint32 = 0;
     let seen = new Set<uint32>();
-    while (seen.add(at)) {
+    while (seen.insert(at)) {
         if (index === 0) {
             index = source.attrs.index(at * 32 + 3, "System.AttributeUsageAttribute");
         }
@@ -90,16 +90,16 @@ export class Marker {
             if (name === ".ctor") {
                 for (const input of sig.inputs) {
                     const kind = argument(input);
-                    if (kind.isEmpty) {
+                    if (kind.isEmpty()) {
                         throw new Error("Unsupported attribute argument");
                     }
-                    this.parameters.add(kind);
+                    this.parameters.push(kind);
                 }
-            } else if (sig.inputs.count === 1 && (doc.get(6, method, 2) & 2048) !== 0) {
+            } else if (sig.inputs.len() === 1 && (doc.get(6, method, 2) & 2048) !== 0) {
                 const kind = argument(sig.inputs[0]);
-                if (!kind.isEmpty) {
-                    this.named.add(name.replaceAll("set_", ""));
-                    this.types.add(kind);
+                if (!kind.isEmpty()) {
+                    this.named.push(name.replaceAll("set_", ""));
+                    this.types.push(kind);
                 }
             }
         }
@@ -109,9 +109,9 @@ export class Marker {
                 continue;
             }
             const kind = argument(fieldType(doc, field));
-            if (!kind.isEmpty) {
-                this.named.add(doc.text(4, field, 1));
-                this.types.add(kind);
+            if (!kind.isEmpty()) {
+                this.named.push(doc.text(4, field, 1));
+                this.types.push(kind);
             }
         }
         this.constructorRow = selected;
@@ -124,9 +124,9 @@ export class Marker {
         item.link.sites = this.sites;
         item.name = name;
         let args: string[] = [];
-        for (let i: uint32 = 0; i < this.parameters.count; i += 1) {
-            const label = this.parameters.count === 1 ? "value" : `arg${i}`;
-            args.add(label + ": " + this.parameters[i]);
+        for (let i: uint32 = 0; i < this.parameters.len(); i += 1) {
+            const label = this.parameters.len() === 1 ? "value" : `arg${i}`;
+            args.push(label + ": " + this.parameters[i]);
         }
         item.link.signature = "(" + this.parameters.join(",") + ")";
         item.text = "export declare function " + name + "(" + args.join(", ") + "): void;";
@@ -149,11 +149,11 @@ export class Marker {
         if ((this.sites & 2048) !== 0) {
             item.whole("markerSite", "parameter");
         }
-        if (item.facts.count === 0) {
+        if (item.facts.len() === 0) {
             throw new Error("No applicable destination for " + name);
         }
         item.whole("markerRepeatable", this.repeatable ? "yes" : "no");
-        for (let i: uint32 = 0; i < this.named.count; i += 1) {
+        for (let i: uint32 = 0; i < this.named.len(); i += 1) {
             item.whole("markerNamed", this.named[i] + ":" + this.types[i]);
         }
         return move(item);
@@ -173,7 +173,7 @@ export function constructors(source: Assembly, path: string): Marker[] {
         const sig = new Signature(doc, method);
         let supported = true;
         for (const input of sig.inputs) {
-            if (argument(input).isEmpty) {
+            if (argument(input).isEmpty()) {
                 supported = false;
             }
         }
@@ -181,12 +181,12 @@ export function constructors(source: Assembly, path: string): Marker[] {
             continue;
         }
         let marker = new Marker(source, path, row, method);
-        if (!keys.add(marker.parameters.join(","))) {
+        if (!keys.insert(marker.parameters.join(","))) {
             throw new Error("Ambiguous constructor for " + path);
         }
-        result.add(move(marker));
+        result.push(move(marker));
     }
-    if (result.count === 0) {
+    if (result.len() === 0) {
         throw new Error("No supported public constructor for " + path);
     }
     return move(result);

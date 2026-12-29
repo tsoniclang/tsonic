@@ -61,7 +61,7 @@ function invocation(
     inputs: IdList<Expression>,
 ): ExpressionId {
     let types = new IdList<Type>();
-    types.append(link.plain(new TextName(symbol)));
+    types.append(link.plain(new TextName(symbol, null)));
     types.append(result === null ? link.plain(intrinsicNoneType) : result);
     const run = link.tree.types.run(types);
     // Exception 21. Part 14 checked the fixed signature, explicit obligation and nonretention.

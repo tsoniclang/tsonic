@@ -76,7 +76,7 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         link.access === "field" &&
         !link.instance &&
         link.field !== 0 &&
-        inputs.count === 0 &&
+        inputs.len() === 0 &&
         (source.doc.get(4, link.field, 0) & 80) === 80 &&
         result.name === link.owner &&
         base(source.doc, source.members.names.get(link.owner) ?? 0) === "System.Enum"

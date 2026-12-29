@@ -26,8 +26,10 @@ export class TruthName implements ImplicitlyCopyable {
 // A text as an input of a function that is computed when the program is built.
 export class TextName implements ImplicitlyCopyable {
     readonly value: string;
+    readonly prefix: Id<Binding> | null;
 
-    constructor(value: string) {
+    constructor(value: string, prefix: Id<Binding> | null) {
+        this.prefix = prefix;
         this.value = value;
     }
 }

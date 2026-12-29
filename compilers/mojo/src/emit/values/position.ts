@@ -17,7 +17,6 @@ import {
 import { CountName, type Type } from "../../tree/type.js";
 import { binary, type ExpressionId, integer, invoke1, list } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { typeOf2 } from "../types/typing.js";
 
 export function positionType(link: mut<Link>, paths: Paths): Id<Type> {
     if (paths.wide()) {
@@ -28,7 +27,7 @@ export function positionType(link: mut<Link>, paths: Paths): Id<Type> {
         return word;
     }
     const width = link.plain(new CountName(paths.depth + 1));
-    return typeOf2(link, intrinsicArray, word, width);
+    return link.typeOf2(intrinsicArray, word, width);
 }
 
 function component(link: mut<Link>, saved: ExpressionId, position: uint32): ExpressionId {

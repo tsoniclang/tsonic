@@ -1,6 +1,7 @@
+import { rolePointer } from "@source/facts";
 import type { PackedField } from "@core/storage/packed";
 import type { ClassLayout, Field } from "@core/storage/layout";
-import type { Run } from "@core/storage/run";
+import type { Run, ProgramPool } from "@core/storage/run";
 import { type borrow, Error, type uint32 } from "@platform/core";
 import { startsAt } from "@platform/strings";
 import { concat } from "../platform/format.js";
@@ -10,11 +11,11 @@ import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "./union.js";
 
 export function rawPointer(layout: ClassLayout | null): boolean {
-    return layout !== null && (layout.form.runtime ?? "") === "pointer.Pointer";
+    return layout !== null && rolePointer.same(layout.form.runtime);
 }
 
 // The fields of a class or a record, in the order of the struct.
-export function fieldRun(program: Program, type: TypeId): Run<Field> {
+export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
     const fields = program.fieldsOf(type);
     if (fields === null) {
         throw new Error("A type without fields");

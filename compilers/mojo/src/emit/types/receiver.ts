@@ -1,3 +1,4 @@
+import { runtimeNoobject } from "../../runtime/catalog.js";
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -15,7 +16,11 @@ import {
     type ExpressionId,
     integer,
     invoke,
+    invoke0,
     invoke1,
+    invoke2,
+    invoke3,
+    typeValue,
     load,
     member,
     method0,
@@ -24,7 +29,7 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { contentType, pointerTo, typeOf1, valueType } from "./typing.js";
+import { contentType, pointerTo, valueType } from "./typing.js";
 
 function field(count: uint32, ordinal: uint32): string {
     return count === 1 ? "subject" : concat("subject_", decimal(ordinal));
@@ -53,7 +58,7 @@ export function receiverFields(
         const slice = link.program.types.kind(concrete).same(kindSlice);
         const item = slice ? contentType(link, concrete, readPassing) : valueType(link, concrete);
         const view = slice ? item : pointerTo(link, item, false);
-        const form = count === 1 ? view : typeOf1(link, intrinsicOptional, view);
+        const form = count === 1 ? view : link.typeOf1(intrinsicOptional, view);
         fields.append(link.tree.fields.add(new StructField(field(count, row.number), form)));
     }
     link.inside = false;
@@ -101,4 +106,36 @@ export function readSubject(link: mut<Link>, count: uint32, number: uint32, conc
     }
     const value = load(link.tree, view, true);
     return link.layout.loans.cell(concrete) ? holding(link, value, heldRead) : value;
+}
+
+// Function_a1b2c3d4(1, object): the value of a function type or of an interface. If a slice can be behind it, a count follows.
+export function valueOf(
+    link: mut<Link>,
+    type: TypeId,
+    number: uint32,
+    object: ExpressionId,
+    count: ExpressionId | null,
+): ExpressionId {
+    const form = valueType(link, type);
+    const callee = typeValue(link.tree, form);
+    const code = integer(link.tree, number);
+    if (!link.layout.views.counts(type)) {
+        return invoke2(link.tree, callee, code, object);
+    }
+    const zero = integer(link.tree, 0);
+    return invoke3(link.tree, callee, code, object, count ?? zero);
+}
+
+// A function that has captured nothing.
+export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): ExpressionId {
+    if (!link.layout.functionObject(type)) {
+        const form = valueType(link, type);
+        const callee = typeValue(link.tree, form);
+        const code = integer(link.tree, number);
+        return invoke1(link.tree, callee, code);
+    }
+    const binding = link.runtime(runtimeNoobject);
+    const callee = reference(link.tree, binding);
+    const nothing = invoke0(link.tree, callee);
+    return valueOf(link, type, number, nothing, null);
 }

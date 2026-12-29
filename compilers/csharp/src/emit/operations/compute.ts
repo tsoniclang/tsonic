@@ -1,3 +1,4 @@
+import { rolePointer } from "@source/facts";
 import type { ClassLayout } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -7,7 +8,6 @@ import type { Body } from "@core/bodies/body";
 import { Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
 import {
-    comparePosition,
     compareText,
     compareIdentity,
     PlainSubject,
@@ -83,10 +83,9 @@ export function compute(
         const subject = row.subject;
         if ((op === "same" || op === "different") && is<Id<Place>>(row.left)) {
             const type: borrow<ClassLayout | null> = shapes.program.classLayout(rows.place(row.left).type);
-            comparisonValue.pointerIdentity = type !== null && (type.form.runtime ?? "") === "pointer.Pointer";
+            comparisonValue.pointerIdentity = type !== null && rolePointer.same(type.form.runtime);
         }
         comparisonValue.floating = !is<PlainSubject>(subject) && floating(subject);
-        comparisonValue.position = is<PlainSubject>(subject) && subject.same(comparePosition);
         comparisonValue.text = is<PlainSubject>(subject) && subject.same(compareText);
         return new Assign(row.result.position, move(comparisonValue));
     }

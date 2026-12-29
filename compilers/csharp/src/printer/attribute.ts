@@ -13,7 +13,7 @@ const hint =
 // Give the JIT access to the discriminator or the terminating arm.
 // See the size trial in measurements.md for the assignment bound.
 export function automatic(row: Routine, scalarChoice: boolean): string {
-    if (row.attributes.count !== 0 || row.outcome !== null || row.result.storage() || row.result.address) {
+    if (row.attributes.len() !== 0 || row.outcome !== null || row.result.storage() || row.result.address) {
         return "";
     }
     if (!scalarChoice && !row.result.union) {
@@ -22,7 +22,7 @@ export function automatic(row: Routine, scalarChoice: boolean): string {
     if (scalarChoice) {
         for (const id of row.inputs) {
             const slot = row.slots[id];
-            if (!slot.type.scalar || !slot.mode.isEmpty) {
+            if (!slot.type.scalar || !slot.mode.isEmpty()) {
                 return "";
             }
         }
@@ -73,7 +73,7 @@ function notation(row: Attribute): string {
     for (const argument of row.arguments) {
         const value = argument.value;
         const input = is<string>(value) ? quoted(value) : scalar(value);
-        inputs.add(argument.name.isEmpty ? input : "@" + argument.name + " = " + input);
+        inputs.push(argument.name.isEmpty() ? input : "@" + argument.name + " = " + input);
     }
     const name = row.name === "deprecated" ? "System.ObsoleteAttribute" : row.name;
     return `[global::${name}(${inputs.join(", ")})]`;
@@ -151,7 +151,7 @@ function scalar(value: Literal): string {
         if (fraction !== 0 || (!single && value.bits.word3 !== 0)) {
             return name + ".NaN";
         }
-        return name + (sign.isEmpty ? ".PositiveInfinity" : ".NegativeInfinity");
+        return name + (sign === "" ? ".PositiveInfinity" : ".NegativeInfinity");
     }
     if (exponent !== 0) {
         fraction += unit;

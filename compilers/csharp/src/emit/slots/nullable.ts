@@ -33,7 +33,7 @@ function whole(value: Expression): boolean {
     return (
         is<Reference>(value) &&
         !value.constant &&
-        value.fields.count === 0 &&
+        value.fields.len() === 0 &&
         !value.address &&
         !value.retain &&
         !value.take &&
@@ -47,10 +47,10 @@ function payload(value: Reference): boolean {
         return false;
     }
     const fields: borrow<Member[]> = value.fields;
-    if (fields.count === 2) {
+    if (fields.len() === 2) {
         return fields[0].name === "Data" && fields[1].name === "a";
     }
-    return fields.count === 1 && fields[0].name === "payload" && fields[0].armType !== null && fields[0].armType.scalar;
+    return fields.len() === 1 && fields[0].name === "payload" && fields[0].armType !== null && fields[0].armType.scalar;
 }
 
 // A borrowed scalar read loses its location only if every use is a
@@ -71,44 +71,45 @@ class Choices {
         let names = new Map<uint32, string>();
         let next: uint32 = 0;
         for (const row of tree.methods) {
-            starts.add(next);
+            starts.push(next);
             const privateBody =
-                !separate.has(row.method) &&
-                row.captures.count === 0 &&
+                !separate.contains(row.method) &&
+                row.captures.len() === 0 &&
                 row.outcome === null &&
                 row.symbol === null &&
-                row.attributes.count === 0;
+                row.attributes.len() === 0;
             let args: uint32[] = [];
             let external = new Set<uint32>();
             for (const id of row.inputs) {
-                args.add(next + id);
+                args.push(next + id);
                 if (!privateBody) {
-                    external.add(id);
+                    external.insert(id);
                 }
             }
             inputs.set(row.method, move(args));
-            for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+            for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
                 const local = row.slots[i];
                 if (
-                    local.optional.isEmpty ||
+                    local.optional.isEmpty() ||
                     local.captured ||
-                    external.has(i) ||
-                    row.lent.has(i) ||
-                    row.kept.has(i) ||
-                    (row.nativeSlots.has(i) && (row.outcome === null || local.mode !== "" || row.atBinding.has(i)))
+                    external.contains(i) ||
+                    row.lent.contains(i) ||
+                    row.kept.contains(i) ||
+                    (row.nativeSlots.contains(i) &&
+                        (row.outcome === null || local.mode !== "" || row.atBinding.contains(i)))
                 ) {
                     continue;
                 }
                 names.set(next + i, local.optional);
             }
-            next += row.slots.count;
+            next += row.slots.len();
             if (privateBody && row.result.union && !row.result.storage() && !row.result.address) {
                 for (const item of row.nodes) {
                     if (!is<Return>(item) || item.slot === null) {
                         continue;
                     }
                     const name = row.slots[item.slot].optional;
-                    if (!name.isEmpty) {
+                    if (!name.isEmpty()) {
                         names.set(next, name);
                     }
                 }
@@ -138,7 +139,7 @@ class Choices {
 
     private input(method: uint32, i: uint32): uint32 {
         const args: borrow<uint32[] | null> = this.inputs.get(method);
-        if (args === null || i >= args.count) {
+        if (args === null || i >= args.len()) {
             throw new Error("Missing direct parameter");
         }
         return args[i];
@@ -159,16 +160,16 @@ class Choices {
             return;
         }
         if (target !== null && whole(target)) {
-            allow.add(target.slot);
+            allow.insert(target.slot);
             this.join(base + target.slot, result);
         } else if (target !== null) {
             this.rejected.replace(result, 1);
         }
-        for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
+        for (let i: uint32 = 0; i < value.arguments.len(); i += 1) {
             const parameter = this.input(value.method, i);
             const arg: borrow<Operand> = value.arguments[i];
-            if (is<Reference>(arg) && whole(arg) && value.modes[i].isEmpty) {
-                allow.add(arg.slot);
+            if (is<Reference>(arg) && whole(arg) && value.modes[i].isEmpty()) {
+                allow.insert(arg.slot);
                 this.join(base + arg.slot, parameter);
             } else {
                 this.rejected.replace(parameter, 1);
@@ -192,14 +193,14 @@ class Choices {
             return;
         }
         if (is<DefaultValue>(value) || (is<Aggregate>(value) && value.armIndex !== null)) {
-            allow.add(target.slot);
+            allow.insert(target.slot);
         } else if (is<Reference>(value) && !value.constant) {
             if (whole(value)) {
-                allow.add(value.slot);
-                allow.add(target.slot);
+                allow.insert(value.slot);
+                allow.insert(target.slot);
                 this.join(base + target.slot, base + value.slot);
             } else if (payload(value)) {
-                allow.add(value.slot);
+                allow.insert(value.slot);
             }
         } else if (is<ArmTest>(value)) {
             condition(value, allow);
@@ -214,15 +215,15 @@ class Choices {
             } else if (is<If>(item) && is<ArmTest>(item.test)) {
                 condition(item.test, allow);
             } else if (is<Return>(item) && item.slot !== null) {
-                allow.add(item.slot);
-                this.join(base + item.slot, base + row.slots.count);
+                allow.insert(item.slot);
+                this.join(base + item.slot, base + row.slots.len());
             } else if (is<Wait>(item) && item.result !== null) {
                 this.rejected.replace(base + item.result, 1);
             }
             let touched = new Map<uint32, uint32>();
             uses(touched, 0, item);
             for (const slot of touched) {
-                if (!allow.has(slot.key)) {
+                if (!allow.contains(slot.key)) {
                     this.rejected.replace(base + slot.key, 1);
                 }
             }
@@ -230,34 +231,34 @@ class Choices {
     }
 
     apply(row: mut<Routine>, base: uint32): void {
-        for (let i: uint32 = 0; i <= row.slots.count; i += 1) {
+        for (let i: uint32 = 0; i <= row.slots.len(); i += 1) {
             const name = this.names.get(base + i);
             if (name === null || this.rejected.at(base + i) !== 0) {
-                if (i < row.slots.count) {
+                if (i < row.slots.len()) {
                     row.slots[i].optional = "";
                 }
                 continue;
             }
-            if (i === row.slots.count) {
+            if (i === row.slots.len()) {
                 row.result = new Type(name);
             } else {
                 row.slots[i].type = new Type(name);
             }
         }
-        for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+        for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
             let item: mut<Statement> = row.nodes[i];
             if (!is<Assign>(item)) {
                 continue;
             }
-            if (is<Reference>(item.value) && !item.value.constant && !row.slots[item.value.slot].optional.isEmpty) {
+            if (is<Reference>(item.value) && !item.value.constant && !row.slots[item.value.slot].optional.isEmpty()) {
                 item.value.lend = false;
             }
             if (!is<Invoke>(item.value)) {
                 continue;
             }
-            for (let j: uint32 = 0; j < item.value.arguments.count; j += 1) {
+            for (let j: uint32 = 0; j < item.value.arguments.len(); j += 1) {
                 let arg: mut<Operand> = item.value.arguments[j];
-                if (is<Reference>(arg) && !arg.constant && !row.slots[arg.slot].optional.isEmpty) {
+                if (is<Reference>(arg) && !arg.constant && !row.slots[arg.slot].optional.isEmpty()) {
                     arg.lend = false;
                 }
             }
@@ -267,19 +268,19 @@ class Choices {
 
 function condition(test: ArmTest, allow: mut<Set<uint32>>): void {
     const source: borrow<Operand> = test.source;
-    if (test.tags.count === 1 && is<Reference>(source) && whole(source)) {
-        allow.add(source.slot);
+    if (test.tags.len() === 1 && is<Reference>(source) && whole(source)) {
+        allow.insert(source.slot);
     }
 }
 
 export function selectNullable(tree: mut<Tree>, separate: Set<uint32>): void {
     let choices = new Choices(tree, separate);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const base = choices.starts[i];
         choices.observe(tree.methods[i], base);
     }
     choices.edges.spread(choices.rejected);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         choices.apply(tree.methods[i], choices.starts[i]);
     }
 }

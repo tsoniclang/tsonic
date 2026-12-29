@@ -1,3 +1,4 @@
+import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
 import { scalarInput } from "../layout/loan.js";
 import { neverFails } from "@core/bodies/verified";
@@ -166,13 +167,13 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         const body: borrow<Body> = instance.code.body;
         const name = body.slot(body.at(body.inputs, i)).name;
         const label = name === null ? null : name.text;
-        row.parameters.add(label === null ? `Encoded_Arg${i}` : memberName(label));
+        row.parameters.push(label === null ? `Encoded_Arg${i}` : memberName(label));
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice
             ? forms.slice(shapes, input.type, input.content.mutable(), !waits)
             : (hostInput(program, input.type, input.content) ?? forms.boundary(shapes, input.type));
-        if (field !== null && !field.type.item.isEmpty) {
+        if (field !== null && !field.type.item.isEmpty()) {
             return forms.error(program, input.type, remedy(program, input.type));
         }
         if (field === null || field.native === "void" || field.exportOnly) {
@@ -183,7 +184,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
             );
         }
         if (slice) {
-            row.inputs.add(field);
+            row.inputs.push(field);
             continue;
         }
         if (input.content.mutable()) {
@@ -206,7 +207,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
         ) {
             field.mode = "in ";
         }
-        row.inputs.add(field);
+        row.inputs.push(field);
     }
     row.types = replace(forms.types, []);
     row.shapes = replace(forms.rows, []);
@@ -241,7 +242,7 @@ function selected(
         if (is<Refusal>(row)) {
             return row;
         }
-        rows.add(move(row));
+        rows.push(move(row));
     }
     return move(rows);
 }
@@ -302,7 +303,7 @@ class Forms {
         let slot = new Transport(type, type, 0, description.name);
         this.names.expose(slot, description.name);
         slot.handleId = id.position;
-        this.types.add(move(description));
+        this.types.push(move(description));
         return slot;
     }
 
@@ -343,8 +344,8 @@ class Forms {
             }
         }
         let shape = new Projection(slot);
-        shape.fields.add(child);
-        this.rows.add(move(shape));
+        shape.fields.push(child);
+        this.rows.push(move(shape));
         return slot;
     }
 
@@ -360,7 +361,7 @@ class Forms {
                 return row.slot;
             }
         }
-        if (!this.active.add(id.position)) {
+        if (!this.active.insert(id.position)) {
             this.issue = this.error(
                 program,
                 id,
@@ -398,19 +399,19 @@ class Forms {
                 }
             }
             let shape = new Projection(slot);
-            shape.fields.add(child);
-            this.rows.add(move(shape));
+            shape.fields.push(child);
+            this.rows.push(move(shape));
         } else if (type.union) {
             slot.native = "object?";
             if (!this.variant(shapes, id, slot)) {
                 return null;
             }
-            slot = this.rows[this.rows.count - 1].slot;
+            slot = this.rows[this.rows.len() - 1].slot;
         } else {
             if (!this.record(shapes, id, slot)) {
                 return null;
             }
-            slot = this.rows[this.rows.count - 1].slot;
+            slot = this.rows[this.rows.len() - 1].slot;
         }
         this.active.remove(id.position);
         return slot;
@@ -431,8 +432,8 @@ class Forms {
         slot.spelling = asynchronous ? "PublishedAsyncValues" : "PublishedValues";
         slot.exportOnly = true;
         let shape = new Projection(slot);
-        shape.fields.add(child);
-        this.rows.add(move(shape));
+        shape.fields.push(child);
+        this.rows.push(move(shape));
         return slot;
     }
 
@@ -463,10 +464,10 @@ class Forms {
             if (field.exportOnly) {
                 shape.slot.exportOnly = true;
             }
-            shape.tags.add(armTag(program, arm));
-            shape.fields.add(field);
+            shape.tags.push(armTag(program, arm));
+            shape.fields.push(field);
         }
-        this.rows.add(move(shape));
+        this.rows.push(move(shape));
         return true;
     }
 
@@ -529,13 +530,13 @@ class Forms {
                 name = "Encoded_Field" + encoded(field.name);
             }
             this.path = path;
-            description.parts.add(name + ": " + part.native);
-            shape.names.add(name);
-            shape.fields.add(part);
+            description.parts.push(name + ": " + part.native);
+            shape.names.push(name);
+            shape.fields.push(part);
         }
-        this.types.add(move(description));
+        this.types.push(move(description));
         shape.slot = slotCopy;
-        this.rows.add(move(shape));
+        this.rows.push(move(shape));
         return true;
     }
 }

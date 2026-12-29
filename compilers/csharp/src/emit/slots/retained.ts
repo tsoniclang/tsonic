@@ -46,7 +46,7 @@ class Nodes {
         let aliases = new Set<uint32>();
         let next: uint32 = 0;
         for (const row of tree.methods) {
-            starts.add(next);
+            starts.push(next);
             let args: uint32[] = [];
             for (const slot of row.inputs) {
                 const form = row.slots[slot].type.listForm;
@@ -54,12 +54,12 @@ class Nodes {
                     reads.set(next + slot, form);
                 }
                 if (row.slots[slot].mode !== "") {
-                    aliases.add(next + slot);
+                    aliases.insert(next + slot);
                 }
-                args.add(next + slot);
+                args.push(next + slot);
             }
             inputs.set(`F${row.method}`, move(args));
-            next += row.slots.count;
+            next += row.slots.len();
             if (row.result.view) {
                 results.set(`F${row.method}`, next);
                 next += 1;
@@ -67,11 +67,11 @@ class Nodes {
         }
         for (const table of tree.dispatches) {
             let args: uint32[] = [];
-            for (let i: uint32 = 0; i < table.inputs.count; i += 1) {
+            for (let i: uint32 = 0; i < table.inputs.len(); i += 1) {
                 if (table.inputs[i].mode !== "") {
-                    aliases.add(next);
+                    aliases.insert(next);
                 }
-                args.add(next);
+                args.push(next);
                 next += 1;
             }
             const name = key(table.id, table.slot);
@@ -103,13 +103,13 @@ class Nodes {
             if (actuals === null) {
                 throw new Error("Missing implementation nodes");
             }
-            const result = this.results.get(`F${target}`);
-            const output = this.results.get(key(table.id, table.slot));
+            const result = this.resultNode(`F${target}`);
+            const output = this.resultNode(key(table.id, table.slot));
             if (result !== null && output !== null) {
                 this.ranges.connect(result, output);
             }
             const offset: uint32 = table.slot === null ? 0 : 1;
-            for (let i: uint32 = 0; i < formals.count; i += 1) {
+            for (let i: uint32 = 0; i < formals.len(); i += 1) {
                 if (table.inputs[i].type.view) {
                     this.ranges.connect(formals[i], actuals[i + offset]);
                     this.ranges.connect(actuals[i + offset], formals[i]);
@@ -127,18 +127,18 @@ class Nodes {
         if (value.lend || (value.arm !== null && !value.scalarArm)) {
             this.held.replace(base + value.slot, 1);
         }
-        if (parameter !== null && this.aliases.has(parameter)) {
+        if (parameter !== null && this.aliases.contains(parameter)) {
             this.edges.connect(parameter, base + value.slot);
         }
     }
 
     call(this: mut<Nodes>, base: uint32, invoke: Invoke, target: Reference | null): void {
         const name = invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot);
-        const result = this.results.get(name);
+        const result = this.resultNode(name);
         if (!invoke.native && result !== null && target !== null) {
             this.ranges.connect(result, base + target.slot);
         }
-        for (let i: uint32 = 0; i < invoke.arguments.count; i += 1) {
+        for (let i: uint32 = 0; i < invoke.arguments.len(); i += 1) {
             let parameter: uint32 | null = null;
             if (!invoke.native) {
                 const args = this.inputs.get(name);
@@ -147,11 +147,15 @@ class Nodes {
                 }
             }
             const value: borrow<Operand> = invoke.arguments[i];
-            if (parameter !== null && is<Reference>(value) && !value.constant && value.fields.count === 0) {
+            if (parameter !== null && is<Reference>(value) && !value.constant && value.fields.len() === 0) {
                 this.ranges.connect(base + value.slot, parameter);
             }
             this.argument(base, value, parameter);
         }
+    }
+
+    private resultNode(name: string): uint32 | null {
+        return this.results.get(name);
     }
 
     record(this: mut<Nodes>, row: Routine, at: uint32): void {
@@ -166,7 +170,7 @@ class Nodes {
                 this.held.replace(base + slot, 1);
             }
         }
-        const output = this.results.get(`F${row.method}`);
+        const output = this.resultNode(`F${row.method}`);
         for (const item of row.nodes) {
             if (is<Return>(item) && output !== null && item.slot !== null) {
                 this.ranges.connect(base + item.slot, output);
@@ -198,17 +202,17 @@ class Nodes {
                 target !== null &&
                 row.slots[target.slot].type.view
             ) {
-                if (!row.slots[value.slot].type.inlineStorage.isEmpty) {
+                if (!row.slots[value.slot].type.inlineStorage.isEmpty()) {
                     this.spans.replace(base + target.slot, 1);
                 }
                 this.ranges.connect(base + value.slot, base + target.slot);
             } else if (is<Reference>(value) && !value.constant) {
                 this.argument(base, value, null);
-                if (target !== null && value.fields.count === 0 && row.slots[target.slot].type.view) {
+                if (target !== null && value.fields.len() === 0 && row.slots[target.slot].type.view) {
                     this.ranges.connect(base + value.slot, base + target.slot);
                 }
                 if (target !== null && target.address) {
-                    if (!target.constant && this.products.has(row.slots[target.slot].type.keyword)) {
+                    if (!target.constant && this.products.containsKey(row.slots[target.slot].type.keyword)) {
                         this.edges.connect(base + target.slot, base + value.slot);
                     } else {
                         this.held.replace(base + value.slot, 1);
@@ -224,18 +228,18 @@ class Nodes {
     }
 
     exportInputs(this: mut<Nodes>, rows: mut<Publication[]>): void {
-        for (let i: uint32 = 0; i < rows.count; i += 1) {
+        for (let i: uint32 = 0; i < rows.len(); i += 1) {
             let row: mut<Publication> = rows[i];
             const args = this.inputs.get(`F${row.id}`);
             if (args === null) {
                 throw new Error("Missing public method");
             }
-            for (let j: uint32 = 0; j < row.inputs.count; j += 1) {
+            for (let j: uint32 = 0; j < row.inputs.len(); j += 1) {
                 const node = args[j];
                 if (row.inputs[j].mode === "span") {
                     this.spans.replace(node, 1);
                 }
-                if (this.aliases.has(node) && this.held.at(node) !== 0) {
+                if (this.aliases.contains(node) && this.held.at(node) !== 0) {
                     row.inputs[j].kept = true;
                 }
             }
@@ -244,7 +248,7 @@ class Nodes {
     }
 
     result(name: string, type: Type): Type {
-        const node = this.results.get(name);
+        const node = this.resultNode(name);
         return node !== null && this.spans.at(node) !== 0 ? stackView(type) : type;
     }
 
@@ -253,9 +257,9 @@ class Nodes {
         if (row.result.view) {
             row.result = this.result(`F${row.method}`, row.result);
         }
-        for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+        for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
             if (row.slots[i].type.view && this.spans.at(base + i) !== 0) {
-                if (row.nativeSlots.has(i) || row.slots[i].captured || this.held.at(base + i) !== 0) {
+                if (row.nativeSlots.contains(i) || row.slots[i].captured || this.held.at(base + i) !== 0) {
                     return new Refusal(
                         "CSHARP_EXPORT",
                         "A caller's span would enter managed storage. Supply a managed backing for this slice.",
@@ -268,9 +272,9 @@ class Nodes {
             if (this.held.at(base + i) === 0) {
                 continue;
             }
-            row.kept.add(i);
+            row.kept.insert(i);
         }
-        for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+        for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
             let item: mut<Statement> = row.nodes[i];
             if (!is<Assign>(item)) {
                 continue;
@@ -283,7 +287,7 @@ class Nodes {
                 } else if (
                     slot !== null &&
                     target !== null &&
-                    !row.slots[slot].type.inlineStorage.isEmpty &&
+                    !row.slots[slot].type.inlineStorage.isEmpty() &&
                     row.slots[target.slot].type.view
                 ) {
                     item.value.view = row.slots[target.slot].type.writableView ? "Part" : "ReadPart";
@@ -298,20 +302,20 @@ class Nodes {
             if (args === null) {
                 continue;
             }
-            for (let n: uint32 = 0; n < args.count; n += 1) {
+            for (let n: uint32 = 0; n < args.len(); n += 1) {
                 const read = this.readLists.get(args[n]);
                 if (read !== null) {
                     const arg: borrow<Operand> = invoke.arguments[n];
                     const form =
-                        is<Reference>(arg) && !arg.constant && arg.fields.count === 0
+                        is<Reference>(arg) && !arg.constant && arg.fields.len() === 0
                             ? row.slots[arg.slot].type.listForm
                             : "";
-                    invoke.modes[n] = form.isEmpty
+                    invoke.modes[n] = form.isEmpty()
                         ? "readList"
                         : read === "slice" && form === "array"
                           ? "arraySlice"
                           : "";
-                } else if (this.held.at(args[n]) !== 0 && this.aliases.has(args[n])) {
+                } else if (this.held.at(args[n]) !== 0 && this.aliases.contains(args[n])) {
                     invoke.modes[n] = "loan";
                 }
             }
@@ -341,30 +345,30 @@ export function retained(
     for (const table of tree.dispatches) {
         nodes.join(table);
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         nodes.record(tree.methods[i], i);
     }
     nodes.edges.spread(nodes.held);
     localRecords(tree, types, nodes.products, nodes.held);
     nodes.exportInputs(exports);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const issue = nodes.install(tree.methods[i], i);
         if (issue !== null) {
             return issue;
         }
     }
-    for (let i: uint32 = 0; i < tree.dispatches.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.dispatches.len(); i += 1) {
         let table: mut<Dispatch> = tree.dispatches[i];
         const inputs = nodes.inputs.get(key(table.id, table.slot));
         if (inputs === null) {
             throw new Error("Missing dispatch arguments");
         }
-        for (let j: uint32 = 0; j < inputs.count; j += 1) {
+        for (let j: uint32 = 0; j < inputs.len(); j += 1) {
             if (nodes.held.at(inputs[j]) !== 0) {
-                table.kept.add(j);
+                table.kept.insert(j);
             }
         }
-        for (let j: uint32 = 0; j < inputs.count; j += 1) {
+        for (let j: uint32 = 0; j < inputs.len(); j += 1) {
             if (table.inputs[j].type.view && nodes.spans.at(inputs[j]) !== 0) {
                 const view = stackView(table.inputs[j].type);
                 table.inputs[j].type = view;
@@ -379,7 +383,7 @@ export function retained(
         for (const target of table.targets) {
             const args = nodes.inputs.get(`F${target}`);
             if (args !== null && nodes.held.at(args[0]) !== 0) {
-                table.receiversKept.add(target);
+                table.receiversKept.insert(target);
             }
         }
     }

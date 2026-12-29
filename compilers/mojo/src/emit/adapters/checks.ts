@@ -6,22 +6,12 @@ import type { ElementStep } from "@core/storage/place";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, rowCount } from "@platform/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { opDivide } from "@syntax/tokens/operators";
 import { kindBoolean, kindChar } from "@types/domains/domains";
-import { signedInteger } from "@types/domains/numbers";
-import { modeChecked } from "@types/domains/operators";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
-import {
-    operatorAnd,
-    operatorEqual,
-    operatorLess,
-    operatorLessEqual,
-    operatorNegate,
-    operatorNot,
-} from "../../tree/operator.js";
+import { operatorEqual, operatorLess, operatorLessEqual, operatorNot } from "../../tree/operator.js";
 import { Assign, Evaluate, If, type Statement } from "../../tree/statement.js";
 import {
     binary,
@@ -31,7 +21,6 @@ import {
     invoke1,
     invoke3,
     load,
-    member,
     method0,
     method1,
     reference,
@@ -42,7 +31,7 @@ import {
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { storeType, typeOf1, valueType } from "../types/typing.js";
+import { storeType, valueType } from "../types/typing.js";
 import { arithmetic } from "../values/number.js";
 
 // A source node has one number throughout the program, including across modules and queue submissions.
@@ -101,7 +90,7 @@ export function deviceBound(
 function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): ExpressionId {
     const form = valueType(frame.link, type);
     const binding = frame.link.library("std.memory", "MaybeUninit");
-    const box = typeOf1(frame.link, binding, form);
+    const box = frame.link.typeOf1(binding, form);
     const constructor = typeValue(frame.link.tree, box);
     const space = storeType(frame.link, form, false);
     const home = typeValue(frame.link.tree, space);
@@ -150,26 +139,6 @@ export function deviceElement(
     return load(frame.link.tree, pointer, change);
 }
 
-function overflow(
-    link: mut<Link>,
-    op: Arithmetic,
-    left: ExpressionId,
-    right: ExpressionId,
-    type: TypeId,
-): ExpressionId | null {
-    if (!op.policy.same(modeChecked) || !op.operator.same(opDivide) || !signedInteger(op.domain)) {
-        return null;
-    }
-    const form = valueType(link, type);
-    const name = typeValue(link.tree, form);
-    const minimum = member(link.tree, name, "min");
-    const first = binary(link.tree, operatorEqual, left, minimum);
-    const one = integer(link.tree, 1);
-    const minus = unary(link.tree, operatorNegate, one);
-    const second = binary(link.tree, operatorEqual, right, minus);
-    return binary(link.tree, operatorAnd, first, second);
-}
-
 // Materialize both operands before checking either one. The valid branch cannot raise.
 export function division(
     frame: mut<Frame>,
@@ -189,13 +158,7 @@ export function division(
     const record = noted(frame.link, origin, 2, "");
     const failure = block(frame.link, new Evaluate(record, true));
     const value = arithmetic(frame.link, op, left, right, null);
-    let valid = block(frame.link, new Assign(result, value));
-    const invalid = overflow(frame.link, op, left, right, type);
-    if (invalid !== null) {
-        const error = noted(frame.link, origin, 5, "");
-        const large = block(frame.link, new Evaluate(error, true));
-        valid = block(frame.link, new If(invalid, large, valid));
-    }
+    const valid = block(frame.link, new Assign(result, value));
     frame.statement(new If(empty, failure, valid));
     return result;
 }

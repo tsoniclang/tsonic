@@ -8,12 +8,13 @@ export function settings(systems) {
         consumers: ["csharp", "mojo"],
         consumerPackage: "@example/client",
         provider: "sample:",
+        dependencies: ["node_modules/@tsonic/platform-rust"],
         sources: { interval: "src/interval.ts", intervals: "consumer/intervals.ts" },
         internal: ["interval", "ranges"],
         resources: [
             {
                 retire: "credits.retire",
-                closed: { kind: "Other", code: "CLOSED", message: "Closed credit" },
+                closed: { kind: 0, code: "CLOSED", message: "Closed credit" },
             },
         ],
     };

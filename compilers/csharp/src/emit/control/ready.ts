@@ -38,7 +38,7 @@ function paired(
         return null;
     }
     const target: borrow<Reference | null> = assign.target;
-    if (target === null || target.constant || target.fields.count !== 0 || target.slot !== wait.task) {
+    if (target === null || target.constant || target.fields.len() !== 0 || target.slot !== wait.task) {
         return null;
     }
     const call: borrow<Invoke> = assign.value;
@@ -62,12 +62,12 @@ function collect(tasks: ReadyTasks, row: mut<Routine>, callers: mut<Graph>): boo
     if (outcome === null || row.result.item !== "" || row.iterator) {
         return false;
     }
-    let complete = row.captures.count === 0 && !outcome.storage() && !outcome.address && row.cells.count === 0;
+    let complete = row.captures.len() === 0 && !outcome.storage() && !outcome.address && row.cells.len() === 0;
     let calls = new Map<uint32, uint32>();
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Assign>(item) && is<Invoke>(item.value) && item.value.operation !== null) {
-            if (calls.has(item.value.operation)) {
+            if (calls.containsKey(item.value.operation)) {
                 row.readyPairs.clear();
                 return false;
             }
@@ -91,7 +91,7 @@ function collect(tasks: ReadyTasks, row: mut<Routine>, callers: mut<Graph>): boo
 
 // The call writes the result directly. Its task never occupies storage.
 function omitJobs(row: mut<Routine>, ordinary: Uint32Vector): void {
-    if (row.readyPairs.count === 0) {
+    if (row.readyPairs.len() === 0) {
         return;
     }
     let excluded: uint32[] = [];
@@ -102,23 +102,23 @@ function omitJobs(row: mut<Routine>, ordinary: Uint32Vector): void {
             throw new Error("Missing ready pair");
         }
         if (ordinary.at(call.value.method) !== 0) {
-            excluded.add(pair.key);
+            excluded.push(pair.key);
         } else {
-            row.omitted.add(wait.task);
+            row.omitted.insert(wait.task);
         }
     }
     for (const id of excluded) {
         row.readyPairs.remove(id);
     }
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         let item: mut<Statement> = row.nodes[i];
         if (!is<Storage>(item)) {
             continue;
         }
         let homes: uint32[] = [];
         for (const slot of item.slots) {
-            if (!row.omitted.has(slot)) {
-                homes.add(slot);
+            if (!row.omitted.contains(slot)) {
+                homes.push(slot);
             }
         }
         item.slots = move(homes);
@@ -132,13 +132,13 @@ export function selectReady(shapes: Shapes, tree: mut<Tree>): void {
     const tasks = ready(shapes.program, bodies);
     let callers = new Graph(bodies.count);
     let ordinary = zeros(bodies.count);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (!collect(tasks, tree.methods[i], callers)) {
             ordinary.replace(tree.methods[i].method, 1);
         }
     }
     callers.spread(ordinary);
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         let row: mut<Routine> = tree.methods[i];
         row.inlineBody = ordinary.at(row.method) === 0;
         omitJobs(row, ordinary);

@@ -42,7 +42,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         box.ts                boxes for cycles in inline storage
         class.ts              the struct of a class or a record: fields, traits
         constant.ts           where a constant is
-        executor.ts           closed executor types for selected signatures
         environment.ts        owned capture storage and its native field layout
         layout.ts             the answers of all files
         loan.ts               the native form of a checked loan
@@ -72,7 +71,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         names.ts              the name of each function and constant in its module
         kernels.ts            device uses and host specializations
         native.ts             native files and how the output names them
-        options.ts            what the caller selects
         structs.ts            which classes, records and unions the output has, and in which file
         taken.ts              the names that are taken in several places
       emit/                   from operations to the tree
@@ -81,14 +79,11 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
           archive.ts              checked archive calls
-          mixed.ts              typed parked frames and results by producer
           driver.ts             selected application and executor inputs
           entry.ts              receiver callback invocation
-          fault.ts                typed errors and native conversion
-          local.ts                raw address instructions
+          local.ts              host detail projection and address instructions
+          worker.ts             closed transfer callbacks
           runtime.ts              checked runtime roles
-          subscription.ts         subscription tickets and delivery
-          background.ts           background task handoff
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
           combine.ts            native device function arguments
@@ -114,7 +109,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           kernel.ts             selected host and device bindings
           expression.ts         short names for making rows of the tree
           frame.ts              the state of one body: names, open expressions, statements
-          link.ts               names from other modules, and the imports they need
+          link.ts               module names, imports and construction of output types
           source.ts             the body that is translated, with the answers about its slots
           placement.ts          shared frame and traversal answers for the selected calls
         operations/           operations of the checked body
@@ -129,7 +124,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           parts.ts              taking a record, an array or a list apart
           transfer.ts           moves, copies, loans, stores
         releases/             the release plan and its edges
-          pending.ts              per-type stacks for recursive release
+          pending.ts              one group of typed stacks and their release order
           ending.ts             how one value ends: a call of its release
           flags.ts              owners that are there only on some ways
           handler.ts            native try regions for projected cases
@@ -146,7 +141,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           literal.ts            field syntax for a proved construction run
           mention.ts            where a body uses each slot
           moved.ts              moves out of a place
-          operand.ts            an operand at its use, or a name before
+          operand.ts            an operand and how its destination receives it
           plan.ts               native storage at supplied uses and actions
           point.ts              the points where a body waits
           space.ts              slots whose owner Mojo cannot follow, and how they are declared
@@ -169,7 +164,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types/                native types, function values and frames
           fields.ts               typed fields of an owned alternative
           carrier.ts            Block, UnsafeCell and Word layout
-          receiver.ts             typed interface receiver slots
+          receiver.ts             typed receivers and construction of callable and interface values
           activation.ts         the frame of a body that waits, its step, and the function that makes it
           traversal.ts          run entry, relay and one erased consumer bridge
           arrow.ts              the code of an arrow
@@ -178,12 +173,12 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           device.ts             device representations and encoding
           fixed.ts              concrete environments of device functions
           environment.ts        the struct of what an arrow has captured
-          frames.ts             the module that steps and closes a frame by its number
           sequence.ts           the struct of `Sequence<T>` with its branches
           struct.ts             the struct of a class or a record with its functions
           typing.ts             the type of Mojo for a value, a loan, an input and a function value
           variant.ts            the struct of a union with a tag
       project/                from modules to files
+        options.ts            caller selections and links
         emission.ts           the order of the steps, and the result
         files.ts              path and text of a generated file
         manifest.ts           the data of `manifest.json`
@@ -191,6 +186,13 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     runtime/                the complete package copied into each output
       fault.mojo            the error of the language
       async/                tasks, suspension and threads
+        epoll.mojo            Linux event source
+        events.mojo           shutdown and uncaught failure delivery
+        inbox.mojo            delivery between threads
+        kqueue.mojo           macOS event source
+        loop.mojo             native executor storage
+        poller.mojo           event readiness
+        pool.mojo             worker transfers and joins
         callback.mojo         the common end of a native callback
         producer.mojo         a synchronous sequence from a native file
         frame.mojo            the frame of a body that waits, tasks and async sequences
@@ -225,6 +227,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       native.ts               a native file against its declarations
       overloads.ts            what one overload is in Tsonic
       requirements.ts         the library version bounds checked against the project environment
+      structures.ts           direct source handle signatures and receiver loans
+      bindings.ts             native identities and formal counts of authored bindings
       signatures.ts           the text of a type as a tree
       standard.ts             functions of Mojo's own library that need nothing, each with its source
       tool.ts                 what the reader needs from the computer: run `mojo doc`, read a file
@@ -232,6 +236,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       tool.mojo               the same functions in the finished command
       installation.mojo       the location and version of a command built by Mojo
     build/                  building with the published compiler
+      unicode.mjs             unicode tables
       target.d.ts             the declarations of what `src/index.ts` exports, for a caller in JavaScript
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
@@ -259,6 +264,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       target.ts               the class that implements `Target`
     test/
       architecture/
+        gates.tsonic.ts       checked writer constraints
         dependencies.test.mjs  dependency closure and native runtime inventory
         packages.mjs          shared package discovery for both inventories
         native.test.mjs       admission of native files under part 8A
@@ -269,6 +275,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         structure.test.mjs
       output/
         control.test.mjs      output and behavior of ordinary control
+        positions.test.mjs    positions across calls, suspension and restoration
         device-methods.test.mjs  device methods and captures
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
@@ -280,6 +287,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         shape.mjs
         shape.py
       selection/
+        machine.ts            program input for machine tests
         selection.test.mjs    selected entries, paths and links
         machine.test.mjs      closed machine operations
       runtime/                Mojo tests of runtime operations (fixtures)
@@ -287,6 +295,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       self/
         self.test.mjs         self compilation
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
+        entry.test.mjs          synchronous entry and uncaught failure
         programs.test.mjs       whole programs
         ticket/                (fixtures)
           proof.mjs            release counts of the ticket program
@@ -299,6 +308,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
       command/                package inputs and native bindings (fixtures)
         command.test.mjs        packages that the command builds
+        providers.mjs           driver, host and library provider tests in the same command run
         language-inputs.test.mjs  common language declarations and links
         contract.test.mjs       shared checks with the invented and actual targets
         entry.mjs               native functions, methods and constructors with and without `raises`
@@ -332,6 +342,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         command.mjs           the command, and packages that it builds
         environment.mjs       installed npm packages and a Pixi environment
         emission.mjs          the outputs of every accepted case, or that it has no entry
+        output.mjs            run generated Mojo files in isolation
         entries.mjs           which libraries have no entry, if the shared case does not say it
         join.mjs              many cases as one program
         natives.mjs           the functions of the native files in `programs`
@@ -341,6 +352,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         signatures.mjs        small libraries with each kind of type in each place of a signature
 
 ## 2. Imports
+
+Only layout/class, layout/release, selection/links, selection/frames and emit/adapters/{runtime,local} import `@source/facts`. Each consumes the published runtime roles or release facts at its decision point. Project options belong to the caller interface. Selection receives only the choices and links.
+
 The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order. The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or re-export from another folder, uses one of these entries. Names in the second column are relative to their folder. The generated `src/platform/format.ts` has no file in the checkout. The native runtime forms one package from its source folders as described in section 7.
 
 | Module folder | Public files |
@@ -352,19 +366,19 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `build` | `target.d.ts`, `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
 | `src/emit` | `module.ts`, `routine.ts` |
-| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `subscription.ts`, `view.ts` |
+| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `runtime.ts`, `slice.ts`, `view.ts` |
 | `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `round.ts`, `scope.ts`, `suspend.ts` |
 | `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `placement.ts`, `source.ts` |
 | `src/emit/operations` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `element.ts`, `parts.ts`, `transfer.ts` |
-| `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `release.ts`, `step.ts`, `stepped.ts` |
+| `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `pending.ts`, `release.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
-| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `guard.ts`, `number.ts`, `packed.ts`, `place.ts`, `position.ts`, `text.ts`, `union.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `executor.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `place.ts`, `position.ts`, `text.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
-| `src/project` | `emission.ts`, `manifest.ts` |
-| `src/runtime` | `catalog.ts` |
-| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `constructors.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `paths.ts`, `select.ts`, `names.ts`, `native.ts`, `options.ts`, `qualification.ts`, `structs.ts`, `taken.ts` |
+| `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
+| `src/runtime` | `catalog.ts`, `files.ts` |
+| `src/selection` | `arguments.ts`, `attributes.ts`, `callables.ts`, `constructors.ts`, `elements.ts`, `exports.ts`, `frames.ts`, `kernels.ts`, `links.ts`, `methods.ts`, `modules.ts`, `names.ts`, `native.ts`, `paths.ts`, `position.ts`, `qualification.ts`, `select.ts`, `structs.ts`, `taken.ts` |
 | `src/tree` | `binding.ts`, `block.ts`, `expression.ts`, `intrinsic.ts`, `item.ts`, `literal.ts`, `operator.ts`, `precedence.ts`, `routine.ts`, `rows.ts`, `run.ts`, `statement.ts`, `tree.ts`, `type.ts` |
 
 | Folder | Reads of the shared compiler |

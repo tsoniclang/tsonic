@@ -6,12 +6,12 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeLoop, runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
+import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Invoke, receiver, Reference } from "../../tree/expression.js";
+import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, Handler, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
+import { Evaluate, Handler, Protect, Return, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
 import {
     type ExpressionId,
@@ -29,7 +29,7 @@ import {
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
-import { changesLoans, readsLoans, typeOf1, valueType, workerResult } from "../types/typing.js";
+import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 
 function field(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.expressions.add(receiver);
@@ -56,14 +56,6 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
         null,
         new Routine(empty, new Outcome(null, null), block, false, null),
     );
-}
-
-// Delivery transfers the underlying result out of its last-owner wrapper.
-export function delivery(link: mut<Link>, result: TypeId, value: ExpressionId): ExpressionId {
-    if (!link.layout.releasing.requiresPlan(result)) {
-        return value;
-    }
-    return method0(link.tree, value, "open");
 }
 
 // The function is closed over the result type, never over the submitting loop.
@@ -145,21 +137,12 @@ function perform(
 
 function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
     let body = new IdList<Statement>();
-    let loop: ExpressionId | null = null;
     if (link.layout.valueLooped(operation)) {
-        if (!link.layout.executor.previous()) {
-            throw new Error("A fresh worker is missing its checked launch");
-        }
-        const name = link.tree.bindings.add(new Binding("worker_loop"));
-        const type = link.runtimeType(runtimeLoop);
-        const maker = typeValue(link.tree, type);
-        const fresh = invoke0(link.tree, maker);
-        add(link, body, new Variable(name, type, fresh));
-        loop = reference(link.tree, name);
+        throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
-    const report = typeOf1(link, name, result);
-    const invoke = perform(link, operation, loop, report, id);
+    const report = link.typeOf1(name, result);
+    const invoke = perform(link, operation, null, report, id);
     add(link, body, invoke);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);
@@ -198,15 +181,6 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     link.item(new StructItem(name, form, data, functions, null));
     link.inside = inside;
     return name;
-}
-
-export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>): ExpressionId {
-    const signature = link.program.external(id).signature;
-    const operation = link.program.input(link.program.at(signature.inputs, 0)).type;
-    const name = transfer(link, id, operation);
-    const constructor = reference(link.tree, name);
-    const job = take(link.tree, inputs.at(0));
-    return invoke1(link.tree, constructor, job);
 }
 
 // The caller has already taken this argument. Do not move its captures again.

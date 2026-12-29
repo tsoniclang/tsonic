@@ -21,18 +21,8 @@ export function callerExecutor(required: boolean, caller: ExpressionId | null): 
     return caller;
 }
 
-// Both suspension overloads carry the same checked effect. Uncaught
-// also handles an escaping failure without an ordinary caller.
-export function externalExecutor(link: Link, id: ExternalId): boolean | null {
-    const driver = link.layout.selected.driver;
-    const uncaught = driver.uncaught;
-    const host = driver.host;
-    const claim = driver.claim;
-    const seed = uncaught !== null && uncaught.same(id);
-    const report = (host !== null && host.same(id)) || (claim !== null && claim.same(id));
-    const required = seed || link.program.external(id).rules.effects.needsExecutor;
-    if (!report && !required && link.layout.executor.previous()) {
-        return null;
-    }
-    return required;
+// Uncaught also handles an escaping failure without an ordinary caller.
+export function externalExecutor(link: Link, id: ExternalId): boolean {
+    const uncaught = link.layout.selected.driver.uncaught;
+    return (uncaught !== null && uncaught.same(id)) || link.program.external(id).rules.effects.needsExecutor;
 }

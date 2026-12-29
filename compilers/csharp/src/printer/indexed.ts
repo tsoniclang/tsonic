@@ -1,20 +1,5 @@
 // Part 11 §3. Representation is selected by storage, independently of each action.
-import {
-    type ListAction,
-    Len,
-    Push,
-    Insert,
-    Append,
-    AppendOwned,
-    Pop,
-    Remove,
-    Swap,
-    Clear,
-    Reserve,
-    type SliceAction,
-    Part,
-} from "@core/operations/machine";
-import type { InstanceId } from "@core/storage/key";
+import type { IndexedMethod } from "../tree/operator.js";
 
 export class Indexed {
     clrList: boolean;
@@ -24,7 +9,7 @@ export class Indexed {
     viewItem: string;
     absence: string;
     present: string;
-    clones: Map<uint32, string>;
+    clone: string;
 
     constructor() {
         this.clrList = false;
@@ -34,7 +19,7 @@ export class Indexed {
         this.viewItem = "";
         this.absence = "";
         this.present = "";
-        this.clones = new Map<uint32, string>();
+        this.clone = "";
     }
 
     count(value: string): string {
@@ -46,30 +31,19 @@ export class Indexed {
         }
         return value + ".Count()";
     }
-
-    duplicate(id: InstanceId | null): string {
-        if (id === null) {
-            return "null";
-        }
-        const name = this.clones.get(id.position);
-        if (name === null || name.isEmpty) {
-            throw new Error("Missing closed resize clone");
-        }
-        return name;
-    }
 }
 
 const runtime = "global::Tsonic.Runtime.";
 
 function pop(layout: Indexed, target: string): string {
-    if (layout.absence.isEmpty) {
+    if (layout.absence.isEmpty()) {
         throw new Error("Missing selected Pop absence");
     }
     const length = layout.count(target);
     const take = layout.clrList
         ? runtime + "ListOps.Pop(" + target + ")"
         : target + ".RemoveKnown(" + length + " - 1U)";
-    const present = layout.present.isEmpty ? take : layout.present + "(" + take + ")";
+    const present = layout.present.isEmpty() ? take : layout.present + "(" + take + ")";
     return "(" + length + " == 0U ? " + layout.absence + " : " + present + ")";
 }
 
@@ -83,13 +57,12 @@ function append(layout: Indexed, args: string[], owned: boolean): string {
     return args[0] + "." + method + "(" + tail;
 }
 
-export function listAction(row: ListAction, layout: Indexed, args: string[], site: string): string {
+export function listAction(row: IndexedMethod, layout: Indexed, args: string[], site: string): string {
     const target = args[0];
-    const action = row.action;
-    if (is<Len>(action)) {
+    if (row.name === "Count") {
         return layout.count(target);
     }
-    if (is<Swap>(action)) {
+    if (row.name === "Exchange") {
         const tail = args[1] + ", " + args[2] + ", " + site + ")";
         if (layout.clrList) {
             return runtime + "ListOps.Exchange(" + target + ", " + tail;
@@ -102,38 +75,45 @@ export function listAction(row: ListAction, layout: Indexed, args: string[], sit
     if (layout.array || layout.fixed || layout.span) {
         throw new Error("Expected growable storage");
     }
-    if (is<Clear>(action)) {
+    if (row.name === "Clear") {
         return target + ".Clear()";
     }
-    if (is<Push>(action)) {
+    if (row.name === "Add") {
         return target + ".Add(" + args[1] + ")";
     }
-    if (is<Insert>(action)) {
+    if (row.name === "Insert") {
         const index = layout.clrList ? "(int)" + args[1] : args[1];
         return target + ".Insert(" + index + ", " + args[2] + ")";
     }
-    if (is<Append>(action) || is<AppendOwned>(action)) {
-        return append(layout, args, is<AppendOwned>(action));
+    if (row.name === "Append" || row.name === "AppendOwned") {
+        return append(layout, args, row.name === "AppendOwned");
     }
-    if (is<Pop>(action)) {
+    if (row.name === "Pop") {
         return pop(layout, target);
     }
-    if (is<Remove>(action)) {
+    if (row.name === "Remove") {
         const tail = args[1] + ", " + site + ")";
         if (layout.clrList) {
             return runtime + "ListOps.Remove(" + target + ", " + tail;
         }
         return target + ".Remove(" + tail;
     }
-    if (is<Reserve>(action)) {
+    if (row.name === "Reserve") {
         const count = runtime + "Capacity.Length((ulong)" + layout.count(target) + " + " + args[1] + ")";
         if (layout.clrList) {
             return target + ".EnsureCapacity(" + count + ")";
         }
         return target + ".Reserve((uint)" + count + ")";
     }
+    if (row.name !== "ResizeFrom") {
+        throw new Error("Missing list action");
+    }
     if (!layout.clrList) {
-        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + layout.duplicate(row.clone) + ")";
+        if (row.clone !== null && layout.clone.isEmpty()) {
+            throw new Error("Missing closed resize clone");
+        }
+        const clone = row.clone === null ? "null" : layout.clone;
+        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + clone + ")";
     }
     if (row.clone !== null) {
         throw new Error("Selected clone requires a policy list");
@@ -141,24 +121,24 @@ export function listAction(row: ListAction, layout: Indexed, args: string[], sit
     return runtime + "ListOps.Resize(" + target + ", " + args[1] + ", " + args[2] + ")";
 }
 
-export function sliceAction(row: SliceAction, layout: Indexed, args: string[], site: string): string {
+export function sliceAction(row: IndexedMethod, layout: Indexed, args: string[], site: string): string {
     let source = args[0];
     if (layout.clrList) {
         throw new Error("Unstable list projection");
     }
     if (layout.array) {
-        if (layout.viewItem.isEmpty) {
+        if (layout.viewItem.isEmpty()) {
             source = "global::System.MemoryExtensions.AsSpan(" + source + ")";
         } else {
             source = "new Slice<" + layout.viewItem + ">(" + source + ", (uint)" + source + ".Length)";
         }
     }
     if (layout.fixed) {
-        source += is<Part>(row.action) ? ".ReadPart()" : ".Part()";
+        source += row.name === "ReadPart" ? ".ReadPart()" : ".Part()";
     }
-    if (args.count === 1) {
+    if (args.len() === 1) {
         return source + ".Part()";
     }
-    const end = args.count === 3 ? args[2] + ", " : "";
+    const end = args.len() === 3 ? args[2] + ", " : "";
     return source + ".Part(" + args[1] + ", " + end + site + ")";
 }

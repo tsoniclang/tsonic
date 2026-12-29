@@ -1,4 +1,4 @@
-import type { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
+import type { MachineMethod, IndexedMethod } from "./operator.js";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { NumericMethod } from "./operator.js";
@@ -79,16 +79,12 @@ export class Binary {
     pointerIdentity: boolean;
     floating: boolean;
     text: boolean;
-    position: boolean;
-    exact: boolean;
 
     constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
         this.left = move(left);
         this.operator = operator;
         this.right = move(right);
         this.cast = cast;
-        this.exact = false;
-        this.position = false;
         this.pointerIdentity = false;
         this.floating = false;
         this.text = false;
@@ -154,11 +150,24 @@ export class Allocate implements ImplicitlyCopyable {
 }
 
 export class MachineUnit {
-    readonly target: MachineTarget;
-    readonly value: Operand;
-    constructor(target: MachineTarget, value: owned<Operand>) {
-        this.target = target;
-        this.value = move(value);
+    readonly method: MachineMethod;
+    readonly owner: string;
+    readonly element: string;
+    readonly instrument: boolean;
+    booleanWord: boolean;
+    pointerWord: boolean;
+    release: uint32 | null;
+    arguments: Operand[];
+
+    constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
+        this.method = method;
+        this.owner = owner;
+        this.element = element;
+        this.instrument = instrument;
+        this.booleanWord = false;
+        this.pointerWord = false;
+        this.release = null;
+        this.arguments = [];
     }
 }
 
@@ -198,15 +207,13 @@ export class Cast {
     readonly type: Type;
     readonly symbol: string;
     value: Operand;
-    readonly exact: boolean;
     readonly truncating: boolean;
     via: string;
 
-    constructor(type: Type, symbol: string, value: owned<Operand>, exact: boolean, truncating: boolean) {
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
         this.type = type;
         this.symbol = symbol;
         this.value = move(value);
-        this.exact = exact;
         this.truncating = truncating;
         this.via = "";
     }
@@ -250,7 +257,8 @@ export class Widening {
 }
 
 export class CollectionCall {
-    indexed: ListAction | SliceAction | null;
+    indexed: IndexedMethod | null;
+    cloneInput: string;
     view: string;
     readonly slot: uint32 | null;
     readonly owner: string;
@@ -258,6 +266,7 @@ export class CollectionCall {
     arguments: Operand[];
     constructor(slot: uint32 | null, owner: string, method: string) {
         this.indexed = null;
+        this.cloneInput = "";
         this.view = "";
         this.slot = slot;
         this.owner = owner;
@@ -293,16 +302,14 @@ export class TextLiteral implements ImplicitlyCopyable {
 
 export class TextCall {
     integerAt: uint32 | null;
-    byRef: boolean;
     owner: string;
-    brain: boolean[];
+    formats: string[];
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
         this.integerAt = null;
-        this.byRef = false;
         this.owner = "global::Tsonic.Runtime.Text";
-        this.brain = [];
+        this.formats = [];
         this.method = method;
         this.arguments = [];
     }

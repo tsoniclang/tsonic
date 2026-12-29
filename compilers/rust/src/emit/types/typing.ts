@@ -135,7 +135,9 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return new Type(path, null, null, null);
     }
     if (tagged(program, id)) {
-        const choice = new Type(unionPath(id), null, null, null);
+        const path = unionPath(id);
+        tree.usage.name(path);
+        const choice = new Type(path, null, null, null);
         if (!nullable(program, id)) {
             return choice;
         }
@@ -184,6 +186,9 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
 export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
+        if (only === null) {
+            tree.usage.name(loanPath(id));
+        }
         const payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
         if (payload === null || !nullable(forms.program, id)) {
             return payload;

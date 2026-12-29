@@ -1,3 +1,4 @@
+import type { SourceType } from "@command/project/question";
 import { assemblyInstance } from "../src/layout/platform";
 import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Library } from "../reader/describe";
@@ -48,7 +49,7 @@ function facts(row: Item, answer: mut<Answer>): void {
 function item(row: Item, answer: mut<Answer>): void {
     if (row.type) {
         answer.type(row.id, row.name, row.link.owner, row.text);
-    } else if (row.owner.isEmpty) {
+    } else if (row.owner.isEmpty()) {
         answer.item(row.id, row.name, row.link.name, row.text);
     } else {
         answer.member(row.id, row.link.name, row.text);
@@ -62,7 +63,7 @@ function references(lib: Library, declared: mut<Set<string>>, answer: mut<Answer
     let writing = false;
     for (const row of lib.references) {
         if (row.type) {
-            writing = declared.add(row.id);
+            writing = declared.insert(row.id);
             if (writing) {
                 answer.module(assemblyInstance, "reference/" + row.id, row.link.owner, lib.content);
             }
@@ -73,7 +74,7 @@ function references(lib: Library, declared: mut<Set<string>>, answer: mut<Answer
     }
 }
 
-function pointerRole(lib: Library, answer: mut<Answer>): void {
+function pointerType(lib: Library, pointer: SourceType, answer: mut<Answer>): void {
     for (const row of lib.items) {
         let needed = row.link.result === "Pointer";
         for (const part of row.link.conversions) {
@@ -82,18 +83,18 @@ function pointerRole(lib: Library, answer: mut<Answer>): void {
             }
         }
         if (needed) {
-            answer.referRole("Pointer", "pointer.Pointer");
+            answer.referSource("Pointer", pointer.instance, pointer.module, pointer.exported);
             return;
         }
     }
 }
 
-export function publish(modules: Library[], answer: mut<Answer>): void {
+export function publish(modules: Library[], pointer: SourceType, answer: mut<Answer>): void {
     let declared = new Set<string>();
     for (const lib of modules) {
         for (const row of lib.items) {
             if (row.type) {
-                declared.add(row.id);
+                declared.insert(row.id);
             }
         }
     }
@@ -103,7 +104,10 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
     let published = new Set<string>();
     for (const lib of modules) {
         answer.module(assemblyInstance, lib.module, lib.module, lib.content);
-        pointerRole(lib, answer);
+        for (const binding of lib.bindings) {
+            answer.binding(binding.id, binding.owner, binding.name, binding.form, binding.arity);
+        }
+        pointerType(lib, pointer, answer);
         for (const row of lib.references) {
             if (row.type) {
                 answer.refer(row.name, row.id);
@@ -112,38 +116,38 @@ export function publish(modules: Library[], answer: mut<Answer>): void {
         let writing = true;
         for (const row of lib.items) {
             if (row.type) {
-                writing = published.add(row.id);
+                writing = published.insert(row.id);
                 if (!writing) {
                     answer.pass(row.name, row.id);
                 }
             }
-            if (writing || (row.owner.isEmpty && !row.type)) {
+            if (writing || (row.owner.isEmpty() && !row.type)) {
                 item(row, answer);
             }
         }
         for (const absent of lib.omissions) {
             const owner = absent.owner;
-            if (!owner.isEmpty && !declared.has(owner)) {
+            if (!owner.isEmpty() && !declared.contains(owner)) {
                 continue;
             }
-            if (!published.add(absent.id)) {
+            if (!published.insert(absent.id)) {
                 continue;
             }
             const forms: borrow<string[] | null> = absent.forms;
             if (forms === null) {
-                answer.omit(absent.id, owner.isEmpty ? null : owner, absent.name, absent.reason);
+                answer.omit(absent.id, owner.isEmpty() ? null : owner, absent.name, absent.reason);
             } else {
                 let inputs: OmittedInput[] = [];
                 for (const form of forms) {
-                    if (form.isEmpty) {
-                        inputs.add(new OmittedInput([new OmittedType(null, [], [])]));
+                    if (form.isEmpty()) {
+                        inputs.push(new OmittedInput([new OmittedType(null, [], [])]));
                     } else if (form === "#object") {
-                        inputs.add(new OmittedInput([new OmittedType(null, [], ["object"])]));
+                        inputs.push(new OmittedInput([new OmittedType(null, [], ["object"])]));
                     } else {
-                        inputs.add(new OmittedInput([new OmittedType(form, [], [])]));
+                        inputs.push(new OmittedInput([new OmittedType(form, [], [])]));
                     }
                 }
-                answer.omitCall(absent.id, owner.isEmpty ? null : owner, absent.name, inputs, absent.reason);
+                answer.omitCall(absent.id, owner.isEmpty() ? null : owner, absent.name, inputs, absent.reason);
             }
         }
     }

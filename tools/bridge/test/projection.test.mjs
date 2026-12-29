@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { project } from "../scripts/projection.mjs";
 
-test("service failure and wire declarations use ETS names and preserve string values", () => {
+test("service readers import failure operations and preserve archive names", () => {
     const files = new Map();
     const archiveKey = 'a"b\\c';
     project(
         files,
         [],
-        { names: [] },
+        { lastKind: 22 },
         {
             support: "wire",
             supportThread: "any",
@@ -17,8 +17,7 @@ test("service failure and wire declarations use ETS names and preserve string va
         },
     );
     const failure = files.get("src/wire/failure.ts");
-    assert.ok(failure.includes('attr(native({ fails: true, reenters: false, thread: "any", runtime: "failure.host"'));
-    assert.ok(failure.includes('kind: native({ escapes: "no" })'));
+    assert.equal(failure, 'export { raise, damaged as stop } from "platform:diagnostics";\n');
     const tickets = files.get("src/wire/tickets.ts");
     assert.ok(tickets.includes("foreign: { archive: " + JSON.stringify(archiveKey) + ', symbol: "take" }'));
     assert.ok(tickets.includes('target: native({ escapes: "no", byteCount: 3, writes: ["contents", "none"] })'));

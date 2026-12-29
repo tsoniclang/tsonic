@@ -9,7 +9,7 @@ struct _Owners[H: Movable, T: Movable](Movable, Deinitable where conforms_to(H, 
     var body: Self.T
 
 
-struct Allocation[H: Movable, T: Movable](ImplicitlyCopyable, Movable):
+struct Allocation[H: Movable, T: Movable](ImplicitlyCopyable, Movable, Identifiable):
     comptime Storage = _Owners[Self.H, Self.T]
     var _at: Pointer[Self.Storage, MutUntrackedOrigin]
 
@@ -33,6 +33,9 @@ struct Allocation[H: Movable, T: Movable](ImplicitlyCopyable, Movable):
 
     def ptrEq(self, other: Self) -> Bool:
         return self._at == other._at
+
+    def __is__(self, other: Self) -> Bool:
+        return self.ptrEq(other)
 
     def take(self) -> Self.T:
         # The library performs this transition once, after all strong loans.

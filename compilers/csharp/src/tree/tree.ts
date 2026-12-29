@@ -16,6 +16,7 @@ export class Receiver {
 }
 
 export class Dispatch {
+    executor: string;
     slot: uint32 | null;
     receivers: Receiver[];
     kept: Set<uint32>;
@@ -30,6 +31,7 @@ export class Dispatch {
     managed: boolean;
 
     constructor(id: uint32, result: Type) {
+        this.executor = "";
         this.slot = null;
         this.receivers = [];
         this.kept = new Set<uint32>();

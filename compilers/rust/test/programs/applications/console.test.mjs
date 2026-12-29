@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { collect, stagePlatform } from "./packages.mjs";
 import * as api from "@tsonic/rust";
 import { application, build, execute } from "../../support/build.mjs";
 import { runApplication } from "../../../../../tests/programs/applications/run.mjs";
@@ -11,17 +12,29 @@ attr(native({ binds: writeLine, thread: "program", requires: "nothing", fails: f
 `;
 const native = readFileSync(new URL("./print.rs", import.meta.url), "utf8");
 
-function check(files) {
+function check(files, options, slash) {
     const project = api.createProject(true);
     api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 100);
     api.limitAnalysis(project, 512, 500_000_000, 100_000);
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
+    if (slash) {
+        api.useSlash(
+            project,
+            "app",
+            "common:pattern",
+            "literal",
+            "cfg/tsonic.json",
+            api.settingsSpan(11, 25),
+            api.settingsSpan(35, 42),
+        );
+    }
     api.nativeEnding(project, ".rs");
     for (const [name, source] of Object.entries(files)) {
         const text = name === "console.ts" ? contract + source : source;
         api.addModule(project, "app", name, Buffer.from(text));
     }
     api.addRoot(project, "app", "main.ts");
+    const platform = collect(project, options);
     api.mapModule(project, "app", "./print.rs", "native", "print.rs");
     api.describeModule(project, "native", "print.rs", "print.rs", native);
     api.declareBinding(project, "console#print", null, "print", "function", 1);
@@ -30,12 +43,12 @@ function check(files) {
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
     assert.ok(checked.program);
-    return checked.program;
+    return { program: checked.program, platform };
 }
 
-function runProgram(files, args) {
-    const program = check(files);
+function runProgram(files, args, slash) {
     const options = api.createOptions();
+    const { program, platform } = check(files, options, slash);
     api.linkFunction(options, "console#print", "native::print");
     api.linkValue(options, "str");
     api.linkValue(options, "direct");
@@ -47,10 +60,13 @@ function runProgram(files, args) {
     );
     sources.push({ path: "native.rs", text: native });
     const folder = application({ ...project, files: sources });
+    if (platform) {
+        stagePlatform(folder);
+    }
     const child = execute(folder, build(folder, false), args);
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }
 
-for (const name of ["holes", "nulls", "primes", "foreign"]) {
-    test(name, () => runApplication(name, runProgram));
+for (const name of ["holes", "nulls", "primes", "foreign", "weak", "mixed"]) {
+    test(name, () => runApplication(name, (files, args) => runProgram(files, args, name === "mixed")));
 }

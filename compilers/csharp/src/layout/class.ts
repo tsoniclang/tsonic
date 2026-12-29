@@ -1,11 +1,11 @@
 import { assemblyInstance } from "./platform.js";
 import { kindStaticValue, kindUInt32 } from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
-import type { Run } from "@core/storage/run";
+import type { Run, ProgramPool } from "@core/storage/run";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
-export function fieldRun(program: Program, type: TypeId): Run<Field> {
+export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
     const fields = program.fieldsOf(type);
     if (fields === null) {
         throw new Error("A type without fields");
@@ -44,6 +44,26 @@ export function nativeHandle(program: Program, type: TypeId): boolean {
     }
     const category = row.form.category;
     return category !== null && category.called("handle") && program.copies(type);
+}
+
+// Source handles store their closed arguments without owning them on each copy.
+// Runtime primitives such as pointers keep their own layout.
+export function storedSlot(program: Program, type: TypeId, index: uint32): boolean {
+    const storage = program.types.hiddenArgument(type, index);
+    return storage !== null && storage.present() && !storage.pending();
+}
+
+export function storedHandle(program: Program, type: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    if (row === null || row.form.runtime !== null || !nativeHandle(program, type) || clrHandle(program, type)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        if (storedSlot(program, type, i)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Native value declarations with a type argument and a static width

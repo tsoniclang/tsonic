@@ -47,12 +47,12 @@ export function delegate(
     let args: string[] = [];
     let conversions: string[] = [];
     let returns = predicate ? "boolean" : comparison ? "int32" : "void";
-    for (let i: uint32 = 0; i < type.args.count; i += 1) {
+    for (let i: uint32 = 0; i < type.args.len(); i += 1) {
         const arg: borrow<Type> = type.args[i];
         if (callback(arg) || arg.reference) {
             throw new Error("Nested or by-reference delegate");
         }
-        const last = result && i + 1 === type.args.count;
+        const last = result && i + 1 === type.args.len();
         const form = annotated(arg, !last, flags, false, names);
         if (form.conversion === "span") {
             throw new Error("Delegate exposes borrowed storage");
@@ -60,20 +60,20 @@ export function delegate(
         if (last) {
             returns = form.text;
         } else {
-            args.add(`arg${i}: ${form.text}`);
+            args.push(`arg${i}: ${form.text}`);
             if (comparison) {
-                args.add("arg1: " + form.text);
+                args.push("arg1: " + form.text);
             }
         }
-        conversions.add(form.conversion);
+        conversions.push(form.conversion);
     }
     if (!authored) {
         for (const mode of ["during", "later", "foreign", "repeated", "overlapping"]) {
-            item.facts.add(new Fact("input", slot, "calls", mode, ""));
+            item.facts.push(new Fact("input", slot, "calls", mode, ""));
         }
-        item.facts.add(new Fact("input", slot, "keeps", "yes", ""));
+        item.facts.push(new Fact("input", slot, "keeps", "yes", ""));
     }
-    item.facts.add(new Fact("input", slot, "accepts", "native", ""));
-    item.link.conversions.add("delegate(" + conversions.join(",") + ")");
+    item.facts.push(new Fact("input", slot, "accepts", "native", ""));
+    item.link.conversions.push("delegate(" + conversions.join(",") + ")");
     return "owned<(" + args.join(", ") + ") => " + returns + ">";
 }

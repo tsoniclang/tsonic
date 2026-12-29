@@ -9,9 +9,16 @@ with a narrowed outgoing view. A name cannot substitute for that query.
 ## 1. Input and ownership
 
 `lang:storage` supplies Block and replace, `lang:cell` supplies UnsafeCell and `lang:atomic` supplies Word. Read the closed Carrier on the type row and the operation on MachineTarget.
-Validate shape against the shared predicates before writing a tree. Reject an
-unsupported width, address space or alignment before emission. Types, orders,
-view and clone id come from the row. They occupy no actual argument.
+Shared validates shape, operand types and memory orders before publication.
+Mojo rejects unsupported widths, address spaces or alignment before emission. Types, orders,
+view and clone id come from the action that owns them. They occupy no actual argument.
+Read operand runs with the body, verification runs with the verified body
+and signature runs with the program. Match data-free actions and runtime
+roles by their checked constants. A role key is for diagnostics only.
+
+Use the supplied wrapping, exact or IEEE policy. Only an integer divisor,
+shift count or float-to-integer conversion can require a numeric check.
+Checked wrappers supply their own branches, including on the device.
 Use the already evaluated inputs in order, once. Apply the existing slot
 conversion, backing and failure route of the call. A projected result refers to
 that actual slot. Keep the parent alive across any saved loan. Rebuild an
@@ -125,8 +132,7 @@ wrapper once for an application requiring it. Otherwise enter synchronous main
 directly. Library entries retain the caller's executor and never start a loop.
 Both suspension overloads consume registration and install the stop
 function on the frame. Read effects.needsExecutor on the called external
-to pass the current executor. A driver id cannot distinguish the overloads. Route an unhandled failure to uncaught. Use host and
-claim for native failure conversion. Reject a missing required id. Pass the
+to pass the current executor. A driver id cannot distinguish the overloads. Pass detached task failures to uncaught on the owner executor. Report an escaping process failure at entry. Use host for native conversion and claim before an offer. Reject a missing required id. Pass the
 current executor exactly for a selected body or closed external needing it,
 including a zero-argument call. Preserve it through callbacks and returns.
 The checked Receiver input binds its callback to the receiver executor. Workers have their own executor. The package owns scheduling and
@@ -144,7 +150,12 @@ reentry or caller executor facts from a condition.
 ## 4. Closed selection and instruction dispatch
 
 Use one selection for entry, ordinary calls, callback signatures and
-cleanup. Read needsExecutor on a body number, needsExecutorValue on the
+cleanup. Resolve each call through the demand index with its body and
+operation number. Use that answer for projection, placement and emission.
+Read the operands from the original body in order. A fresh job changes
+the called instance without changing the operands or the verified rows.
+
+Read needsExecutor on a body number, needsExecutorValue on the
 closed callable type, needsExecutorRequirement on the requirement id and
 needsExecutorRelease on the owner type. Use the same release answer to
 choose stepped cleanup and its signature. The selected driver executor
@@ -171,6 +182,8 @@ shared checker owns order admission.
 Read the closed MemoryOrder fields independently. Init takes neither. Load permits Relaxed, Acquire or SeqCst. Store permits Relaxed, Release or SeqCst. Read-modify-write admits all five. Only CompareExchange has a failure order, chosen from the load set. Strengthen the native operation if necessary, preserving both guarantees. No order appears as a runtime argument. Use an aligned boolean byte or signed or unsigned 8, 16, 32 or 64 bit word. Only integers admit FetchAdd. Do not mix plain and atomic reads, including for a single-threaded client.
 
 Mojo 1.3 has no public scalar swap. For Exchange take a relaxed load, then use strong CompareExchange with the requested success order and relaxed failure. Retry with the observed bits on mismatch. Only the successful update takes effect. Check mismatch, all fifteen order pairs, wrapping at the smallest width, publication to another thread and refusal of a pointer word before writing a module.
+
+Inspect and a block read return addresses in the runtime. Project the referent through the ordinary read-loan rule for results represented as values. Preserve the address for a pointer loan.
 
 Inspect allows concurrent readers and excludes writers. Access excludes every competing loan. Both results are tied to the cell until last use. Exclusive uses the change receiver. A Block read or edit retains the live, aligned slot. Check zero stride, a live hole on each side of a slide, empty ranges, one-past bounds, overlapping moves in both directions and failing End. Check generated code for a single commit and a single detach, including on the exceptional route. A raw operation is limited to the carrier and range named by the checked instruction. The author proves slot state and exclusion throughout each loan. [Part 8A](08a-dependencies.md) governs native admission.
 

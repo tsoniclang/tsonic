@@ -1,8 +1,6 @@
 // Lowering §37. Keep the byte displacement separate from the expression that reads a value.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { OperationId } from "@core/operations/operation";
-import type { PlaceId } from "@core/storage/place";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -130,21 +128,7 @@ export function updatePart(link: mut<Link>, path: PackedValue, type: Id<Type>, v
     return invoke2(link.tree, put, path.offset, value);
 }
 
-export function packedLoan(
-    link: mut<Link>,
-    path: PackedValue,
-    type: TypeId,
-    body: uint32,
-    id: OperationId,
-    place: PlaceId,
-): ExpressionId {
-    for (let i: uint32 = 0; i < link.program.addressCount(body); i += 1) {
-        const proof = link.program.address(body, i);
-        if (!proof.operation.same(id) || !proof.place.same(place)) {
-            continue;
-        }
-        const logical = valueType(link, type);
-        return applied2(link, runtimePackedat, logical, path.root, path.offset);
-    }
-    throw new Error("A packed loan needs a checked address demand");
+export function packedLoan(link: mut<Link>, path: PackedValue, type: TypeId): ExpressionId {
+    const logical = valueType(link, type);
+    return applied2(link, runtimePackedat, logical, path.root, path.offset);
 }
