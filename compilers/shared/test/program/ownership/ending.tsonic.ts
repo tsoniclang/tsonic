@@ -294,22 +294,13 @@ function splitEnd(f: mut<Facts>): ActionId {
     const close = f.actions.add(new Action(rootScope(), d.work, null, duringClose, d.changes));
     const end = use(f, close, useEnd, new Id<Place>(0));
     f.actionUses.append(end);
-    let starts = new Arena<Start>();
-    for (let i: uint32 = 0; i < f.starts.count(); i += 1) {
-        const id = new Id<Start>(i);
-        const row: Start = f.starts.at(id);
-        const from = row.site;
-        if (is<FailedEnd>(from) && from.action.same(ordinary)) {
-            const action = row.closing === null ? ordinary : close;
-            starts.add(new Start(new FailedEnd(action), row.waiting, row.closing));
-            f.answers.exchange(id, row.closing === null ? fail : duringClose);
-            const rest = f.exits.add(new ScopeExit(rootScope(), id, null, null));
-            f.spans.exchange(id, f.pool.single(rest));
-        } else {
-            starts.add(row);
-        }
-    }
-    f.starts = move(starts);
+    const closing = f.waiting.at(new Id<Waiting>(2)).closing;
+    const enter = f.pool.at(f.boundaries.at(rootScope()), 0);
+    let starts = new IdList<Start>();
+    starts.append(enter);
+    starts.append(boundary(f, new Start(new FailedEnd(ordinary), null, null), fail, null));
+    starts.append(boundary(f, new Start(new FailedEnd(close), null, closing), duringClose, null));
+    f.boundaries.exchange(rootScope(), f.pool.run(starts));
     return close;
 }
 

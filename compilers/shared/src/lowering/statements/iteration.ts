@@ -118,7 +118,14 @@ export class Walk implements ImplicitlyCopyable {
             return null;
         }
         const kept = frame.builder.kept(row.type, mode, scope);
-        install(frame, origin, kept, value);
+        let take: Point | null = null;
+        if (is<CursorCalls>(bound)) {
+            install(frame, origin, kept, value);
+        } else if (value !== null) {
+            take = frame.builder.point(new Acquire());
+            const destination = frame.builder.place(kept);
+            frame.emitAt(origin, new Write(destination, value, null), take);
+        }
         if (stepped) {
             frame.endExpression(origin);
         }
@@ -131,7 +138,6 @@ export class Walk implements ImplicitlyCopyable {
         }
         // All exits must end the cursor before the storage of a temporary source.
         let cursor: SlotId | null = null;
-        let take: Point;
         if (is<CursorCalls>(bound)) {
             frame.beginExpression();
             const storage = frame.scope();
@@ -144,8 +150,9 @@ export class Walk implements ImplicitlyCopyable {
             const site = new Origin(iterator.node, roleWritten);
             frame.emitAt(site, new Write(destination, initial, null), take);
             frame.endExpression(site);
-        } else {
-            take = frame.builder.point(new Acquire());
+        }
+        if (take === null) {
+            throw new Error("Missing traversal acquisition");
         }
         const acquired = frame.occurrences.child(take);
         const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, cursor, acquired);

@@ -571,10 +571,7 @@ function contextOf(f: Facts, w: WaitingId | null): Context {
 
 function startAt(f: mut<Facts>, start: Start, route: RouteId | null): Id<Start> {
     const id = f.starts.add(start);
-    const site = start.site;
-    if (is<FailedEnd>(site)) {
-        f.answers.append(f.actions.at(site.action).failure);
-    } else if (route === null) {
+    if (route === null) {
         f.answers.append(new Impossible(f.proofs.add(new ResolvedEffect())));
     } else {
         f.answers.append(new Possible(route));
@@ -723,27 +720,23 @@ function resumptions(f: mut<Facts>, d: Id<Action>): Run<Waiting, VerifiedPool> {
     return f.pool.run(ids);
 }
 
-function boundaries(f: mut<Facts>, x: Id<Action>, d: Id<Action>): void {
+function boundaries(f: mut<Facts>): void {
     const out = new Context(null, null);
     const enter = path(f, new Normal(), null, new First(new Id<Block>(0)), out);
     const again = path(f, new Normal(), null, new LoopBody(new Id<LoopMark>(0)), out);
     const yes = path(f, new Normal(), null, new Completed(op(5)), out);
-    const closing = f.waiting.at(new Id<Waiting>(2)).closing;
-    let root = new IdList<Start>();
-    root.append(startAt(f, new Start(new EnterBody(), null, null), enter));
-    root.append(startAt(f, new Start(new FailedEnd(d), null, null), null));
-    root.append(startAt(f, new Start(new FailedEnd(d), null, closing), null));
+    // Neither end can fail. Only the fallible fixture adds failure starts.
+    const root = startAt(f, new Start(new EnterBody(), null, null), enter);
     const step = startAt(f, new Start(new Empty(new Id<Block>(9)), null, null), again);
     const choice = startAt(f, new Start(new Empty(new Id<Block>(5)), null, null), yes);
-    const close = startAt(f, new Start(new FailedEnd(x), null, closing), null);
     while (f.spans.count() < f.starts.count()) {
         f.spans.append(new Run<ScopeExit, VerifiedPool>(0, 0));
     }
-    f.boundaries.append(f.pool.run(root));
+    f.boundaries.append(f.pool.single(root));
     f.boundaries.append(f.pool.single(step));
     f.boundaries.append(f.pool.single(choice));
     f.boundaries.append(new Run<Start, VerifiedPool>(0, 0));
-    f.boundaries.append(f.pool.single(close));
+    f.boundaries.append(new Run<Start, VerifiedPool>(0, 0));
     f.boundaries.append(new Run<Start, VerifiedPool>(0, 0));
 }
 
@@ -772,11 +765,11 @@ function operationFacts(
 export function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     let f = new Facts(writtenFailurePossible);
     f.blocks = blockOccurrences(body);
-    const x = cleanupAction(f, 4, t.task, "");
+    cleanupAction(f, 4, t.task, "");
     const d = cleanupAction(f, 0, t.ticket, change);
     const waiting = resumptions(f, d);
     const live = saved(f, change);
-    boundaries(f, x, d);
+    boundaries(f);
     for (let i: uint32 = 0; i < 14; i += 1) {
         operationFacts(f, i, waiting, live);
     }

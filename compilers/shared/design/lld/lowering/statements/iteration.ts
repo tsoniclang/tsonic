@@ -22,7 +22,9 @@ import type { Frame } from "../frame/frame.js";
  * producer protocol. Private loop counters need no public index unless a
  * value, location, required check or suspended continuation uses that
  * index. Bind the actual element position, distinct from the item.
- * For scalar progress retain the position separately from the scalar.
+ * For scalar progress reserve a separate uint32 binding in the checked
+ * structure. Selection publishes it only when a frame needs that progress.
+ * Keep the verified binding inventory and implicit input positions intact.
  */
 export class Walk implements ImplicitlyCopyable {
     /** [lld]

@@ -54,9 +54,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     /** [lld]
-     * After a successful direct receiver field installation record whether that field
-     * could be absent before it and whether the receiver now passes the whole-loan
-     * check. Include trivial fields. A failing old end also passes this installation.
+     * At each direct receiver field installation record the incoming field state
+     * before filling it. A join may admit both a whole and a split receiver.
+     * Record whether the filled receiver now passes the whole-loan check. Include trivial fields. A failing old end also passes this installation.
      * Provisional loop walks issue no observations.
      */
     give(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
