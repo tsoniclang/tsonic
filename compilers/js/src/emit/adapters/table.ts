@@ -27,10 +27,12 @@ function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId
         const callee = reference(link.tree, binding);
         fields.append(link.tree.fields.add(new FieldValue(memberName(position), callee)));
     }
-    const types = new Closed(program, layout);
+    const types = new Closed(program, layout, null);
     // A class that no value of the interface comes back to has its release as the step. It ignores the list.
     const release =
-        returns(types, row.seen, row.concrete) && layout.releasing.has(row.concrete)
+        (returns(types, row.seen, row.concrete) ||
+            (layout.releasing.group(row.seen) !== null && layout.selection.needsExecutorRelease(row.concrete))) &&
+        layout.releasing.has(row.concrete)
             ? stepOf(link, row.concrete)
             : releaser(link, program, layout, row.concrete);
     fields.append(
