@@ -52,8 +52,6 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.push("        return true;");
     } else if (row.operation === "Suspend") {
         suspend(lines, row);
-    } else if (row.operation === "Report") {
-        lines.push("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");
     } else if (row.operation === "IsLinux") {
         lines.push("        return global::System.OperatingSystem.IsLinux();");
     } else {
