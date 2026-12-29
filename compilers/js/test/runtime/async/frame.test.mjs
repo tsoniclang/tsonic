@@ -61,6 +61,79 @@ test("retirement hands an unread failure to the frame after releasing both right
     assert.deepEqual(trace, ["wake", "wake end", "stop end"]);
 });
 
+test("a rejected result after retirement is observed without waking the frame", async () => {
+    const trace = [];
+    const task = Promise.withResolvers();
+    const { end } = root(task.promise, trace);
+    end();
+    task.reject(Error("late"));
+    await new Promise(setImmediate);
+    assert.deepEqual(trace, ["wake end", "stop end"]);
+});
+
+test("a failed end of a late value reaches the package as a new delivery on the same owner", async () => {
+    const owner = {};
+    const task = Promise.withResolvers();
+    const failure = Error("end");
+    const tickets = [];
+    const events = [];
+    function admit(poll, end, independent, actual) {
+        assert.equal(actual, owner);
+        assert.equal(independent, false);
+        const ticket = tickets.push({ poll, end });
+        return {
+            wake: Object.assign(() => events.push("wake " + ticket), {
+                release: () => events.push("end wake " + ticket),
+            }),
+            stop: Object.assign(() => assert.fail("unexpected stop"), {
+                release: () => events.push("end stop " + ticket),
+            }),
+        };
+    }
+    background(
+        task.promise,
+        (value, actual) => {
+            assert.equal(actual, owner);
+            events.push(value);
+            throw failure;
+        },
+        admit,
+        owner,
+    );
+    tickets[0].end();
+    task.resolve(17);
+    await new Promise(setImmediate);
+    assert.equal(tickets.length, 2);
+    assert.throws(tickets[1].poll, error => error === failure);
+    tickets[1].end();
+    assert.deepEqual(events, ["end wake 1", "end stop 1", 17, "wake 2", "end wake 2", "end stop 2"]);
+});
+
+test("a closed owner can refuse the late delivery without a second end or an unhandled rejection", async () => {
+    const task = Promise.withResolvers();
+    let end;
+    const seen = [];
+    background(
+        task.promise,
+        value => {
+            seen.push(value);
+            throw Error("end");
+        },
+        (poll, close) => {
+            if (end) {
+                throw Error("Executor ended");
+            }
+            end = close;
+            return { stop() {}, wake() {} };
+        },
+        {},
+    );
+    end();
+    task.resolve(23);
+    await new Promise(setImmediate);
+    assert.deepEqual(seen, [23]);
+});
+
 test("rejected admission closes a pending task and observes late ownership", async () => {
     const trace = [];
     const task = Promise.resolve(4);
