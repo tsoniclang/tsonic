@@ -19,6 +19,13 @@ test("an empty branch survives exactly on the chosen edge, after any evaluation"
         }
     }
 });
+test("bare declarations depend on live uses, captures and later writes before numbering", () => {
+    assert.equal(client.declared(0), true, "no unused statement, binding or slot");
+    assert.equal(client.declared(1), true, "the initializer still runs");
+    assert.equal(client.declared(2), true, "a typed read needs its binding");
+    assert.equal(client.declared(3), true, "a capture needs its binding");
+    assert.equal(client.declared(4), true, "a proof write needs the destination slot");
+});
 test("compaction closes gaps in ordinals and splits a converted use before its consumer", () => {
     assert.equal(client.compact(false), true);
     assert.equal(client.compact(true), true);

@@ -32,11 +32,18 @@ import type { Verified } from "../../core/bodies/verified.js";
  * At a conditional store match the observed value to the decision. Require
  * the right child and installation on the writing arm alone, using the
  * same destination. The retaining arm performs no replacement.
- * A call belongs to its invocation. A machine operation installing a
+ * PointUses checks each handoff and its input transfers. Require the
+ * closed invocation at its invoke point. A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed
  * projection may invoke the machine length operation on one receiver
  * before its bounds check. Its result must supply the length of that
- * exact check. No other call can occupy this point.
+ * exact check. Indexing requires a strict bound, even when the length is
+ * known. An insertion allows equality. Before handing off its three inputs,
+ * listInsert must read through the saved receiver, invoke listLen on that
+ * loan and check its saved index inclusively against the exact result.
+ * Require one list type and one owning insertion across those phases. Only
+ * the private invoke can perform this length call. The insertion itself
+ * must occur once at the declared invoke after handoff.
  */
 export function validPoints(code: Verified): boolean {
     design();
