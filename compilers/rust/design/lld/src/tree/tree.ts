@@ -39,6 +39,8 @@ export class Tree {
     activeArm: Id<Expression> | null;
     joint: PairIndex;
     publicNames: Rows<PublicName>;
+    /** [lld] Anonymous static identities and initialization modes for this module. */
+    constants: PairIndex;
     getters: Rows<string>;
     storage: Rows<StoredField>;
     fields: Rows<string>;

@@ -3,6 +3,7 @@
  * Excludes: Guessing outstanding work or synthesizing a generator slot.
  */
 
+import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -16,5 +17,10 @@ export function closeUnopened(frame: mut<Frame>, page: Source, initial: Suspensi
 
 /** [lld] Invalidate before detaching, close the held child and follow closed at this event in the saved context. Apply EndOffer only when held. */
 export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
+    design();
+}
+
+/** [lld] A child close can be forwarded only when all remaining work consists of its own consumption and an optional unguarded final end, and both outcomes finish directly. */
+function forwardClose(frame: mut<Frame>, page: Source, transfer: Departure, active: Resumption): boolean {
     design();
 }

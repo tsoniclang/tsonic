@@ -234,6 +234,25 @@ export class Offer implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Destructure a cursor result only on delivery. The exhausted arm leaves this traversal. */
+export class NextItem implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly advance: Id<Expression>;
+    readonly exhausted: Block;
+    constructor(target: Id<Binding>, advance: Id<Expression>, exhausted: Block) {
+        design();
+    }
+}
+
+/** [lld] Forward the last close result only when either outcome returns directly to the closer. Null is the received child result. */
+export class CloseResult implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+    readonly executor: boolean;
+    constructor(value: Id<Expression> | null, executor: boolean) {
+        design();
+    }
+}
+
 export class RequestExits implements ImplicitlyCopyable {
     readonly exhausted: Block;
     readonly failed: Block | null;
@@ -384,6 +403,8 @@ export type Statement =
     | Grow
     | ReserveList
     | Offer
+    | NextItem
+    | CloseResult
     | Request
     | CatchError
     | Group

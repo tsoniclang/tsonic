@@ -53,6 +53,8 @@ export class RoutineName implements ImplicitlyCopyable {
 export class Routine implements ImplicitlyCopyable {
     scoped: boolean;
     holdsExecutor: boolean;
+    /** [lld] Attach the impl lifetime for a receiver with borrowed fields. */
+    ownerBorrowed: boolean;
     readonly item: RoutineName;
     readonly inputs: Run<Parameter>;
     readonly result: Type;

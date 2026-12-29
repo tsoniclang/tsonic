@@ -23,8 +23,10 @@ export class Home {
     readonly field: uint32 | null;
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
+    /** [lld] A replaceable input with explicit release lives in a caller-owned Option during consumption. */
+    readonly vacant: boolean;
     /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean) {
+    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean, vacant: boolean) {
         design();
     }
 }
