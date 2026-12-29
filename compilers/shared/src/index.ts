@@ -7,7 +7,7 @@ import { InputIssue } from "./diagnostics/input.js";
 import { is, move, type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
-import { Program } from "./program/rows/program.js";
+import { Assembly, type Program } from "./program/rows/program.js";
 import { checkProject, Inspection, inspectSource, type Outcome, readFileSyntax } from "./project/check.js";
 import { itemMember, itemType, itemWhole, NativeBinding } from "./source/items.js";
 import {
@@ -421,7 +421,7 @@ export function checkSource(project: mut<SourceProject>): Check {
 }
 
 function checked(outcome: owned<Outcome>): Check {
-    if (is<Program>(outcome)) {
+    if (is<Assembly>(outcome)) {
         return Check.accepted(move(outcome));
     }
     if (is<InputIssue>(outcome)) {
