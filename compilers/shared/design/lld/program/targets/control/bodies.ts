@@ -390,11 +390,7 @@ export class SelectedRows {
     readonly cleanup: CleanupPlan;
 
     /** [lld] Take the completed rows without retaining proof tables, builders or selection state. */
-    constructor(
-        statements: owned<List<Statement>>,
-        expressions: owned<List<Expression>>,
-        cleanup: owned<CleanupPlan>,
-    ) {
+    constructor(statements: owned<List<Statement>>, expressions: owned<List<Expression>>, cleanup: owned<CleanupPlan>) {
         design();
     }
 }
