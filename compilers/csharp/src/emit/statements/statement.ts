@@ -32,7 +32,7 @@ import { request, exhaust, close, deliver } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { enterCleanup } from "../cleanup/entries.js";
-import { prepareScope, suffix } from "../cleanup/ordered.js";
+import { protectedStart, suffix } from "../cleanup/ordered.js";
 import { depart } from "./exits.js";
 import { distinct } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
@@ -146,20 +146,13 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         }
     }
     applyChanges(frame, source, eventAt(source.body, node.enter).changes);
-    const ordered = region !== null && is<Ordered>(region.form) && rowCount(region.form.ends) !== 0;
-    const block = frame.routine.child();
-    let acquisition: uint32 | null = null;
-    if (ordered && region !== null && is<Ordered>(region.form)) {
-        acquisition = prepareScope(frame, source, region.form, node.scope.position);
-        if (acquisition === null) {
-            frame.protectedScopes.insert(node.scope.position);
-            frame.routine.enter(block);
-        }
-    }
+    const acquisition = region !== null && is<Ordered>(region.form) ? protectedStart(region.form) : null;
+    let block: uint32 | null = null;
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const item = rowAt(node.children, i);
         writeStatement(frame, source, item);
         if (acquisition !== null && acquisition === item.position) {
+            block = frame.routine.child();
             frame.protectedScopes.insert(node.scope.position);
             frame.routine.enter(block);
         }
@@ -174,7 +167,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
             }
         }
     }
-    if (ordered && region !== null && is<Ordered>(region.form)) {
+    if (block !== null && region !== null && is<Ordered>(region.form)) {
         frame.routine.leave();
         frame.protectedScopes.remove(node.scope.position);
         const finalizer = frame.routine.child();

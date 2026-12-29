@@ -49,7 +49,6 @@ function arm(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routi
     const site = new Line("", 1, 1, true);
     routine.expressions.push(move(active));
     routine.expressionTypes.push(routine.result);
-    routine.expressionSites.push(site);
     routine.add(new If(at, yes, null), site);
 }
 

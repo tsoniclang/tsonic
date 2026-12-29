@@ -1,7 +1,7 @@
-import { BindingRef, StatementRef } from "@core/bodies/structure";
-import { EndValue, EndRange, EndOffer, type End } from "@program/targets/control/cleanup";
-import { Declare } from "../../tree/statement.js";
-import { Syntax } from "../../tree/expression.js";
+import type { Departure } from "@program/targets/control/events";
+import { StatementRef } from "@core/bodies/structure";
+import { Raise } from "../../tree/statement.js";
+import { enterCleanup } from "./entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { OrderedStart } from "@program/targets/control/cleanup";
 import { mark } from "../frame/frame.js";
@@ -16,7 +16,26 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     if (!is<OrderedStart>(start)) {
         throw new Error("Missing ordered cleanup index");
     }
+    const failure: borrow<Departure | null> = entry.onFailure;
+    if (failure === null) {
+        suffix(frame, source, region, start.index);
+        return;
+    }
+    const handler = frame.routine.child();
+    frame.routine.enter(handler);
+    enterCleanup(frame, source, failure, null);
+    if (frame.routine.blocks[handler].nodes.len() === 0) {
+        frame.routine.leave();
+        suffix(frame, source, region, start.index);
+        return;
+    }
+    frame.emit(new Raise(null));
+    frame.routine.leave();
+    const body = frame.routine.child();
+    frame.routine.enter(body);
     suffix(frame, source, region, start.index);
+    frame.routine.leave();
+    frame.emit(new Try(body, null, handler, null));
 }
 
 export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32): void {
@@ -55,41 +74,14 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
     frame.line = origin;
 }
 
-function endRoot(work: End): BindingRef | null {
-    if (is<EndValue>(work)) {
-        const root = work.value.root;
-        return is<BindingRef>(root) ? root : null;
+export function protectedStart(region: Ordered): uint32 | null {
+    if (rowCount(region.ends) !== 1) {
+        return null;
     }
-    if (is<EndRange>(work)) {
-        return work.source;
+    const end = rowAt(region.ends, 0);
+    const active = end.activeFrom;
+    if (active === null || end.condition !== null || !is<StatementRef>(active.node)) {
+        return null;
     }
-    return is<EndOffer>(work) ? work.value : work.binding;
-}
-
-export function prepareScope(frame: mut<Frame>, source: Source, region: Ordered, scope: uint32): uint32 | null {
-    for (let i: uint32 = 0; i < rowCount(region.ends); i += 1) {
-        const end = rowAt(region.ends, i);
-        const root = endRoot(end.work);
-        if (root === null) {
-            continue;
-        }
-        const binding = source.body.binding(root);
-        if (binding.scope.position !== scope) {
-            continue;
-        }
-        const active = end.activeFrom;
-        if (rowCount(region.ends) === 1 && active !== null && is<StatementRef>(active.node)) {
-            return active.node.position;
-        }
-        if (binding.declaration === null) {
-            continue;
-        }
-        const local = frame.homes.local(root);
-        if (!frame.outer.contains(local)) {
-            const initial = frame.add(new Syntax(["default"], []));
-            frame.emit(new Declare(local, initial, false));
-            frame.outer.insert(local);
-        }
-    }
-    return null;
+    return active.node.position;
 }

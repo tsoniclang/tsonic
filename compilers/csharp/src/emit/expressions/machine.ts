@@ -40,9 +40,11 @@ export function emitMachine(
         }
         const action = indexedMethod(op);
         const signature = invocation.signature;
-        if (action.name === "Pop" && is<CallSignature>(signature)) {
-            const input = source.program.input(source.program.at(signature.inputs, 0));
-            const element = source.program.types.argument(input.type, 0);
+        if (action.name === "Pop") {
+            const input = is<CallSignature>(signature)
+                ? source.program.input(source.program.at(signature.inputs, 0)).type
+                : source.program.types.parameterType(signature, 0);
+            const element = source.program.types.argument(input, 0);
             let item = new OptionalElement(home, null, frame.type, armTag(source.program, element));
             if (tagged(source.program, element)) {
                 for (let i: uint32 = 0; i < source.program.types.memberCount(element); i += 1) {

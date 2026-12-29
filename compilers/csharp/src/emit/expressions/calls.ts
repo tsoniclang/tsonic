@@ -89,7 +89,9 @@ export function invoke(
         const value = values[first];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        code.modes.push(receiver.mode.read() && !type.interior ? "" : mode(receiver.mode, type.interior));
+        code.modes.push(
+            receiver.mode.read() && (receiver.place === null || type.scalar) ? "" : mode(receiver.mode, type.interior),
+        );
         first += 1;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {

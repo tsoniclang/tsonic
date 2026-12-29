@@ -1,3 +1,4 @@
+import { Cleanup } from "@core/storage/layout";
 import { MeasuredLength } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
 import { rowAt, rowCount } from "@platform/list";
@@ -23,6 +24,15 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     if (is<EndValue>(end)) {
         const value = location(frame, source, end.value);
         const hook = end.hook;
+        const layout = source.program.cleanup(end.type);
+        if (is<Cleanup>(layout) && layout.parts.count !== 0) {
+            const type = end.type.position;
+            frame.routine.endPolicies.push(type);
+            const extra = source.layout.shapes.selected.facts.needsExecutorRelease(end.type) ? "__executor, " : "";
+            const code = frame.add(new Syntax([`M0.R${type}.End(${extra}ref `, ")"], [value]));
+            frame.emit(new Evaluate(code));
+            return;
+        }
         if (hook !== null) {
             const method = is<Id<ExternalKey>>(hook)
                 ? hook.position
