@@ -12,11 +12,13 @@ attr(native({ binds: line, thread: "any", requires: "nothing", fails: false, ree
 });
 `;
 
-export async function installed(name, files, options) {
-    const { buildLine, run } = await import("./command.mjs");
+export async function emitInstalled(name, files, exports) {
+    const { run } = await import("./command.mjs");
     const at = scratch(name);
     environment(at, [], { common: true });
-    const config = { main: "src/main.ts", targets: ["mojo"] };
+    const config = exports
+        ? { targets: { mojo: { exports: { "src/main.ts": exports } } } }
+        : { main: "src/main.ts", targets: ["mojo"] };
     if (name === "mixed") {
         config.slash = { module: "common:pattern", export: "literal" };
     }
@@ -29,7 +31,13 @@ export async function installed(name, files, options) {
     }
     const emitted = run(at, "build");
     assert.equal(emitted.code, 0, emitted.errors);
-    const built = limited(...buildLine(at, emitted.out, options), { cwd: at });
+    return { at, out: emitted.out, folder: join(at, "out/mojo") };
+}
+
+export async function installed(name, files, options) {
+    const { buildLine } = await import("./command.mjs");
+    const { at, out } = await emitInstalled(name, files);
+    const built = limited(...buildLine(at, out, options), { cwd: at });
     assert.equal(built.code, 0, built.errors);
     return join(at, "app");
 }
