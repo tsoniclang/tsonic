@@ -436,9 +436,9 @@ export declare function count(values: Slice<uint8>): int32;`,
     configure("enable");
     invoke(cwd, "build", 0);
     configure("disable");
-    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*ReadOnlySpan.*unresolved/);
+    assert.match(invoke(cwd, "build", 1), /CSHARP_METADATA[^]*bytes\.cs\(1,53\): error CS0246:[^\n]*ReadOnlySpan/);
     configure("enable", '<Using Remove="System"/>');
-    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*ReadOnlySpan.*unresolved/);
+    assert.match(invoke(cwd, "build", 1), /CSHARP_METADATA[^]*bytes\.cs\(1,53\): error CS0246:[^\n]*ReadOnlySpan/);
     writeFileSync(
         path,
         `public static class bytes {
@@ -859,7 +859,7 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /(v\d+) = path\.root;[^;]*return Text\.Equal\([^,]+, \1\);/);
+    assert.match(code, /ref readonly Text (v\d+) = ref path\.root;[^;]*return Text\.Equal\([^,]+, \1\);/);
     assert.doesNotMatch(code, /path\.root\.Copy\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

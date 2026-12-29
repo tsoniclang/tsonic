@@ -171,7 +171,8 @@ test("the common registry offers failures once on the owner and retires subscrip
     check(cwd, "join", "task/original/saved/after/");
     check(cwd, "stop", "", "original");
     check(cwd, "live", "question/detach/", "original");
-    check(cwd, "unreferenced", "question/detach/");
+    // The common driver checks liveness again after notifying ending listeners.
+    check(cwd, "unreferenced", "question/question/detach/");
     check(cwd, "kept", "short/done/");
     check(cwd, "staged", "registration/saved/");
     check(cwd, "twice", "registered/detach/resume/");

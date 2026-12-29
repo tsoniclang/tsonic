@@ -1,7 +1,7 @@
 import type { ClassLayout } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId, PassingMode } from "@types/rows/type-rows";
-import { clrHandle, opaqueValue } from "../layout/class.js";
+import { clrHandle, opaqueValue, platformOwner } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import { metadata, transport, outcome } from "./arguments.js";
@@ -80,7 +80,7 @@ export function clrName(program: Program, layout: Layout, type: TypeId): Name | 
         return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
     }
     const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) {
+    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type) && !platformOwner(program, type))) {
         return null;
     }
     const key = row.form.external;

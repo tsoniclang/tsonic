@@ -124,33 +124,40 @@ export function pair(x: Pair): borrow<Pair, x> { return x; }`,
     );
 });
 
-test("maps and sets copy through the read-only CLR interfaces in enumeration order", () => {
+test("maps and sets cross the public boundary as their own class handles", () => {
     const cwd = library(
-        ["entries", "keys", "order"],
+        ["entries", "keys", "pass", "order", "contains"],
         `import { Map, Set } from "common:collections";
-
-export function entries(input: owned<Map<string,string>>): Map<string,string> { return move(input); }
-export function keys(input: owned<Set<int32>>): Set<int32> { return move(input); }
+export function entries(): Map<string,int32> {
+    let data = new Map<string,int32>();
+    data.set("b", 2);
+    data.set("a", 1);
+    return move(data);
+}
+export function keys(): Set<int32> {
+    let data = new Set<int32>();
+    data.insert(9);
+    data.insert(3);
+    return move(data);
+}
+export function pass(input: owned<Map<string,int32>>): Map<string,int32> { return move(input); }
 export function order(input: Map<string,int32>): int32 {
     let n: int32 = 0;
-    for (const entry of input) n = n * 10 + entry.value;
+    for (const entry of input) { n = n * 10 + entry.value; }
     return n;
-}`,
+}
+export function contains(input: Set<int32>, key: int32): boolean { return input.contains(key); }`,
     );
     run(
         cwd,
-        `using System.Collections.Generic;
-class Probe {
+        `class Probe {
     static void Main() {
-        IReadOnlyDictionary<string,string> source = new Dictionary<string,string>{{"a","one"},{"b","two"}};
-        Dictionary<string,string> result = Api.entries(source);
-        result["a"] = "new";
-        if (source["a"] != "one" || result["b"] != "two") throw new Exception("aliases");
-        IReadOnlySet<int> keys = new SortedSet<int> { 9, 3 };
-        HashSet<int> copy = Api.keys(keys);
-        if (!copy.Remove(3) || !keys.Contains(3) || copy.Count != 1) throw new Exception("set");
-        var sorted = new SortedDictionary<string,int> { ["b"] = 2, ["a"] = 1 };
-        if (Api.order(sorted) != 12) throw new Exception("input order");
+        using var data = Api.entries();
+        if (!ReferenceEquals(data, Api.pass(data)) || Api.order(data) != 21) { throw new Exception("map"); }
+        using var keys = Api.keys();
+        if (!Api.contains(keys, 3) || Api.contains(keys, 5)) { throw new Exception("set"); }
+        keys.Dispose();
+        try { Api.contains(keys, 9); throw new Exception("disposed"); } catch (ObjectDisposedException) {}
     }
 }`,
     );
@@ -233,8 +240,10 @@ export function write(value:mut<Ticket>):void { value.n=13; }`,
 
 test("async reference results transfer their cleanup obligation to the caller", () => {
     const cwd = library(
-        ["open", "read"],
-        `import { reference, drop } from "lang:classes";
+        ["open", "read", "drain"],
+        `import { run } from "common:executor/loop";
+export function drain(): void { run(); }
+import { reference, drop } from "lang:classes";
 import { mark } from "./Counter";
 class Payload {
     n:int32;
@@ -262,14 +271,19 @@ export declare function mark():void;`,
     );
     run(
         cwd,
-        `class Probe {
-    static async System.Threading.Tasks.Task Main() {
-        var x = await Api.open(17);
+        manifest => `class Probe {
+    static void Main() {
+        using var owner = new ${manifest.exports.find(row => row.name === "open").executor}();
+        owner.enter(caller => {
+        var pending = Api.open(caller, 17);
+        Api.drain(caller);
+        var x = pending.GetAwaiter().GetResult();
         if (Api.read(x) != 17) throw new Exception("lost owner");
         if (probe.Counter.Calls != 0) throw new Exception("early cleanup");
         x.Dispose();
         x.Dispose();
         if (probe.Counter.Calls != 1) throw new Exception("cleanup count");
+        });
     }
 }`,
     );
@@ -295,18 +309,22 @@ export async function* words(): AsyncSequence<string> { yield "alpha"; yield "be
     );
     run(
         cwd,
-        `class Probe {
-    static async System.Threading.Tasks.Task Main() {
-        var values = Api.numbers();
+        manifest => `class Probe {
+    static void Main() {
+        using var owner = new global::Tsonic.Platform.Executor();
+        owner.enter(caller => Check(caller).GetAwaiter().GetResult());
+    }
+    static async System.Threading.Tasks.Task Check(global::Tsonic.Platform.Executor caller) {
+        var values = Api.numbers(${manifest.exports.find(row => row.name === "numbers").executor ? "caller" : ""});
         using (var e = values.GetEnumerator()) {
             if (!e.MoveNext() || e.Current != 2) throw new Exception("first");
         }
         try { values.GetEnumerator(); throw new Exception("second reader"); }
         catch (InvalidOperationException) {}
         var text = "";
-        await foreach (var s in Api.words()) text += s;
+        await foreach (var s in Api.words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""})) text += s;
         if (text != "alphabeta") throw new Exception("all");
-        await using var early = Api.words().GetAsyncEnumerator();
+        await using var early = Api.words(${manifest.exports.find(row => row.name === "words").executor ? "caller" : ""}).GetAsyncEnumerator();
         if (!await early.MoveNextAsync() || early.Current != "alpha") throw new Exception("early");
     }
 }`,
@@ -695,8 +713,7 @@ test("changing just an empty exit's destination breaks the client trace", () => 
         if (!step) {
             continue;
         }
-        assert.ok(text.includes(step[1] + "_done:"));
-        const modified = text.replace(step[0], "goto " + step[1] + "_done;");
+        const modified = text.replace(step[0], "break;");
         writeFileSync(full, modified);
         changed = true;
         break;
@@ -726,6 +743,8 @@ attr(native({category:"owner",release:"platform"}));
 export declare class Holder<T> { private data: T[]; }`,
     );
     run(cwd, `class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
+    // Later SDK inspection must see a plain consumer without a dependency on generated exports.
+    writeFileSync(join(cwd, "Probe.cs"), "class Probe { static void Main() {} }");
     const select = name =>
         writeFileSync(
             join(cwd, "tsonic.json"),

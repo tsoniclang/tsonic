@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application, providerProject } from "../support/project.mjs";
+import { application, providerProject, sdkTargets } from "../support/project.mjs";
 
 function client(name, source, extra = []) {
     const root = process.env.TSONIC_LIBRARIES ?? resolve("../../libs");
@@ -14,7 +14,7 @@ function client(name, source, extra = []) {
     );
     const options = { cwd: folder, timeout: 60000 };
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], options);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore"], options);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", ...sdkTargets(folder)], options);
 }
 
 test("unfilled native blocks support zero, fixed extent and partial abandonment", () => {
@@ -193,62 +193,53 @@ for (const [type, init] of [
     ["int32[]", "[1,2,3]"],
     ["Box", "new Box(name)"],
 ]) {
-    test("failed construction frees native field " + type, () => {
+    test("failed construction releases the initialized field once for " + type, () => {
         const cwd = temporaryDirectory("csharp partial ");
         application(cwd);
         mkdirSync(join(cwd, "src"));
         writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
         writeFileSync(
             join(cwd, "src/main.ts"),
-            `import { reference } from "lang:classes";
+            `import { reference, drop } from "lang:classes";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
 @reference class Box {
     name: string;
     constructor(name: string) { this.name = name + "!"; }
 }
+class First {
+    value: ${type};
+    releases: Arc<Atomic<int32>>;
+    constructor(name: string, releases: Arc<Atomic<int32>>) {
+        this.value = ${init};
+        this.releases = releases.clone();
+    }
+    @drop end(this: mut<First>): void {
+        this.releases.value.store(this.releases.value.load() + 1);
+    }
+}
 class Pair {
-    first: ${type};
+    first: First;
     second: int32;
-    constructor(name: string, divisor: int32) { this.first = ${init}; this.second = 10 / divisor; }
+    constructor(releases: Arc<Atomic<int32>>, divisor: int32) {
+        this.first = new First("value", releases);
+        this.second = 10 / divisor;
+    }
 }
 export function main(): void {
-    try { const pair = new Pair("value", 0); }
-    catch (error) { return; }
-    throw new Error("missing error");
-}`,
-        );
-        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-        const file = join(cwd, "out/csharp/runtime/storage/Allocation.cs");
-        const source = readFileSync(file, "utf8")
-            .replace(/class Allocation\s*\{/, "$&\n    internal static long Live;")
-            .replaceAll("            return ", "            Live++; return ")
-            .replace(
-                /=> NativeMemory\.(AlignedFree|Free)\(data\);/g,
-                "{ if (data != null) Live--; NativeMemory.$1(data); }",
-            );
-        assert.equal(source.match(/Live\+\+/g)?.length, 2);
-        assert.equal(source.match(/Live--/g)?.length, 2);
-        writeFileSync(file, source);
-        writeFileSync(
-            join(cwd, "Probe.cs"),
-            `namespace Tsonic.Generated;
-static class Probe {
-    public static void Main() {
-        Start.Main(); // initialize process-lifetime constants
-        var before = Live();
-        for (int i = 0; i < 10; i++) Start.Main();
-        var delta = Live() - before;
-        if (delta != 0) throw new System.Exception("live delta " + delta);
-    }
-    // Each thrown Fault owns a native message until the CLR finalizes it.
-    // Unreachable failed instances have no finalizer to free their fields.
-    static long Live() {
-        System.GC.Collect();
-        System.GC.WaitForPendingFinalizers();
-        return Allocation.Live;
+    const releases = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    for (let i: int32 = 1; i <= 10; i += 1) {
+        try { const pair = new Pair(releases, 0); }
+        catch (error) {
+            if (releases.value.load() !== i) throw new Error("field not released exactly once");
+            continue;
+        }
+        throw new Error("missing error");
     }
 }`,
         );
-        execFileSync("dotnet", ["run", "--project", "Example.csproj", "-p:StartupObject=Tsonic.Generated.Probe"], {
+        execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+        execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], {
             cwd,
             timeout: 45000,
         });

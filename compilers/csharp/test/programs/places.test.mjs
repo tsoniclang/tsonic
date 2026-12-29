@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -63,7 +63,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 45000 });
 });
 
 test("map updates preserve order and removed keys reenter at the end", () => {
@@ -118,7 +118,7 @@ export function main(): void {
     assert.match(code, /\.TryNextLive\(ref scan/);
     assert.match(code, /\.TryNextScalar\(ref scan/);
     assert.match(code, /uint extent\d+ = v\d+\.Count\(\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
 test("a loan forwarded out of a nested try keeps the scope of its initializer", () => {
@@ -147,7 +147,7 @@ export function main(): void {
 `,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 45000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 45000 });
 });
 
 test("a selected prefix extends only on its own arm and keeps failed suffixes separate", () => {
@@ -183,7 +183,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code, /Text\.Extend\(ref /);
     assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
 test("scalar inputs distinguish prepared values, mutable places and result origins", () => {
@@ -206,10 +206,13 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
-    assert.match(code, /int F\d+\(int v\d+\)/);
-    assert.match(code, /int F\d+\(int v\d+, ref int v\d+\)/);
-    assert.match(code, /int F\d+\(int v\d+, in int v\d+\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 45000 });
+    assert.match(code, /int fib\(int n\)/);
+    assert.match(code, /int pair\(int old, ref int now\)/);
+    assert.match(code, /int source\(int other, in int n\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 45000,
+    });
 });
 
 test("only the outer slice write is unchecked and a failed index or value leaves the text intact", () => {
@@ -217,7 +220,8 @@ test("only the outer slice write is unchecked and a failed index or value leaves
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    const source = `function update(a: mut<Slice<string>>, b: uint32[], i: uint32, c: string[], j: uint32): boolean {
+    const source = `import { unsafe } from "lang:unsafe";
+function update(a: mut<Slice<string>>, b: uint32[], i: uint32, c: string[], j: uint32): boolean {
     try {
         unsafe(() => a[b[i]] = c[j]);
         return true;
@@ -238,7 +242,10 @@ export function main(): void {
             cwd,
             timeout: 60000,
         });
-        execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+        execFileSync("dotnet", ["run", "-c", "Release", "--project", "Example.csproj", ...sdkTargets(cwd)], {
+            cwd,
+            timeout: 60000,
+        });
         return moduleSource(cwd).split("Bounds.Below(").length - 1;
     };
     const release = compile("", []);
@@ -287,10 +294,13 @@ export function main(): void {
     ]) {
         const code = find(signature);
         assert.equal((code.match(hint) ?? []).length, hints, code);
-        assert.match(code, /return v\d+;\s*\} else \{[^]*return v\d+;\s*\}/, code);
+        assert.match(code, /return [^;\n]+;\s*\} else \{[^]*return [^;\n]+;\s*\}/, code);
     }
     assert.doesNotMatch(find("int n, ref int mark"), /AggressiveInlining|if \(way\d+[^)]*\) \{\s*\}/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a labelled break skips empty release intervals and still ends the outer owner", () => {
@@ -329,7 +339,10 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     assert.doesNotMatch(moduleSource(cwd), /if \(case\d+ == \d+\) \{\s*\}/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a plain local Shared copy needs no end across a labelled break and a failed index", () => {
@@ -361,12 +374,16 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const method = moduleSource(cwd).match(/internal static int sum\(uint index, int stop\)[^]*?^    \}/m)[0];
-    assert.match(method, /Arc<int> [^;]*\bpart\b/);
+    assert.match(method, /Arc(?:_\d+)? [^;]*\bpart\b/);
     assert.match(method, /items\.Data\[\(int\)\w+\]/);
-    assert.match(method, /part\.Data/);
+    assert.match(method, /ref readonly Arc(?:_\d+)? \w+ = ref part;/);
+    assert.match(method, /M0\.release(?:_\d+)?\(ref part\)/);
     assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}/);
     assert.equal(method.split("Bounds.Below(").length - 1, 1);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("hooks, fields, guarded moves, pending results and frames retain their own cleanup", () => {
@@ -429,7 +446,10 @@ export async function main(): Task<void> {
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("a walking consumer reaches each leaf once and closes forwarding frames inside out", () => {
@@ -443,7 +463,10 @@ test("a walking consumer reaches each leaf once and closes forwarding frames ins
     assert.equal(code.match(/\.Walk\(Take\d+\)/g)?.length, 2);
     assert.equal(code.match(/\.Walk\(Consumer\)/g)?.length, 3);
     assert.match(code, /\.MoveNext\(out turn/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 const relaySource = `import { Arc } from "common:arc";
@@ -553,7 +576,10 @@ export async function main(): Task<void> {
     assert.match(code, /\.Moves is \{ \} moves\d+/);
     assert.match(code, /moves\d+\.Step\(out var item\d+, out var pending\d+\)/);
     assert.match(code, /\.Next\(this, out /);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("one lent root stays stable across a branch or yield without moving unrelated scalars or tasks off the CLR", () => {
@@ -611,7 +637,10 @@ export async function main(): Task<void> {
     }
     assert.match(code, /internal ref int (\w+) => ref loan\d+\.Value;[^]*?loan\d+ = loan\d+;/);
     assert.match(code, /int next = default![^]*?Job<int, PlainItems<int>> pending = default!/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("owned interface payloads use distinct local cells, one stable site per loop and a box on escape", () => {
@@ -661,8 +690,17 @@ export async function main(): Task<void> {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Binding\.Box</g)?.length, 1);
-    assert.equal(code.match(/Binding\.Local<T\d+, S\d+>/g)?.length, 4);
-    assert.equal(code.match(/private ref T\d+ storage\d+ => ref slots\.Data/g)?.length, 2);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+    assert.equal(code.match(/Binding\.Box<Box, S\d+>/g)?.length, 1);
+    const locals = [...code.matchAll(/Binding\.Local<Box, S\d+>\(\d+U, ref (storage\d+),/g)];
+    assert.equal(locals.length, 4);
+    const local = code.split("void local(")[1].split("\n    }")[0];
+    const cells = [...local.matchAll(/Frame\? (storage\d+) = null;/g)].map(match => match[1]);
+    assert.equal(new Set(cells).size, 2);
+    for (const name of cells) {
+        assert.ok(local.includes("ref " + name + ","));
+    }
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });

@@ -138,7 +138,7 @@ export class Parameters {
                 throw new Error("Expected a local scope owner");
             }
             references(item.link, token, scope.names);
-            text = "(s: " + scope.names.name(token.name) + ") => void";
+            text = "(s: " + scope.names.local(token.name) + ") => void";
             item.facts.push(new Fact("input", slot, "region", "fresh", ""));
             item.link.conversions.push("Fresh");
             this.labels.push("");
@@ -196,7 +196,7 @@ export class Parameters {
         }
         const handle = this.objectInput && !type.reference && type.name === "System.Object";
         const text = handle
-            ? scope.names.name(type.name)
+            ? scope.names.local(type.name)
             : part !== null && this.lists
               ? "owned<" + part + "[]>"
               : write
@@ -321,7 +321,7 @@ function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
         args.push(arg.name);
     }
     const suffix = args.len() === 0 ? "" : "<" + args.join(", ") + ">";
-    return new Form(scope.names.name(type.name) + suffix, "owner", false);
+    return new Form(scope.names.local(type.name) + suffix, "owner", false);
 }
 
 export function methodItem(
@@ -442,14 +442,14 @@ function receiverOf(item: mut<Item>, scope: Scope, empty: boolean): string {
             types.push(`T${i}`);
         }
         const suffix = count === 0 ? "" : "<" + types.join(", ") + ">";
-        receiver = "this: mut<" + scope.names.name(owner) + suffix + ">" + (empty ? "" : ", ");
+        receiver = "this: mut<" + scope.names.local(owner) + suffix + ">" + (empty ? "" : ", ");
         item.link.exclusive = true;
         item.facts.push(new Fact("receiver", 0, "writes", "replace", "replace"));
     }
     return receiver;
 }
 
-function genericParameters(source: Assembly, method: uint32, count: uint32): string {
+export function genericParameters(source: Assembly, method: uint32, count: uint32): string {
     const doc: borrow<Document> = source.doc;
     if (count === 0) {
         return "";

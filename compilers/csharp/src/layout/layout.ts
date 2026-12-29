@@ -1,5 +1,5 @@
 import { rolePointer } from "@source/facts";
-import { type Shapes, separate } from "./size.js";
+import { type Shapes, separate, fits } from "./size.js";
 import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
@@ -188,7 +188,7 @@ export class Layout {
             if (plainType(program.types.kind(arg)) === null) {
                 return null;
             }
-            if (!wide(this.shapes, type)) {
+            if (fits(this.shapes, arg, width)) {
                 this.widths.insert(width);
             }
         }

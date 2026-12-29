@@ -1,5 +1,11 @@
 import {
     roleMemoryArray,
+    roleSimdPacked,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
     roleMemoryList,
     roleTaskSuspend,
     roleTaskBackground,
@@ -14,11 +20,12 @@ import {
     rolePointerCast,
 } from "@source/facts";
 import type { RuntimeRole } from "@source/facts";
+import { inlineCount } from "../../layout/class.js";
 import { failureTags } from "./reports.js";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import { kindCallable, kindError } from "@types/domains/domains";
+import { kindArray, kindCallable, kindError, kindUInt32, kindSlice, kindVoid } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { loan, resultType } from "../../layout/loan.js";
 import { armTag } from "../../layout/union.js";
@@ -65,7 +72,92 @@ function subscription(program: Program, selected: Selection, layout: mut<Layout>
     return true;
 }
 
+function vectorWidth(program: Program, row: External, operation: string): uint32 | null {
+    const sig = row.signature;
+    const pack = operation === "VectorPack";
+    const store = operation === "VectorStore";
+    const gather = operation === "VectorGather";
+    const lanes = operation === "VectorLanes";
+    const count: uint32 = pack || lanes ? 1 : store ? 3 : 2;
+    if (sig.inputs.count !== count) {
+        return null;
+    }
+    const first = program.input(program.at(sig.inputs, 0)).type;
+    const array = pack ? first : sig.result;
+    const packed = pack ? sig.result : first;
+    let width: uint32 | null = null;
+    if (pack || lanes || store) {
+        const head = program.classLayout(packed);
+        if (head === null || !roleSimdPacked.same(head.form.runtime)) {
+            return null;
+        }
+        width = inlineCount(program, packed);
+        if (width === null) {
+            return null;
+        }
+    }
+    if (!store) {
+        if (!program.types.kind(array).same(kindArray)) {
+            return null;
+        }
+        const size = program.types.size(program.types.extent(array));
+        if (size === null || (width !== null && size !== width)) {
+            return null;
+        }
+        width = size;
+    } else if (!program.types.kind(sig.result).same(kindVoid)) {
+        return null;
+    }
+    const part = program.types.argument(store ? packed : array, 0);
+    if (!program.types.kind(part).numeric() || ((pack || lanes) && !program.types.argument(packed, 0).same(part))) {
+        return null;
+    }
+    if (!pack && !lanes) {
+        const range = program.input(program.at(sig.inputs, store ? 1 : 0));
+        if (
+            !program.types.kind(range.type).same(kindSlice) ||
+            !program.types.argument(range.type, 0).same(part) ||
+            range.content.mutable() !== store
+        ) {
+            return null;
+        }
+        const at = program.input(program.at(sig.inputs, count - 1)).type;
+        if (gather) {
+            if (!program.types.kind(at).same(kindArray)) {
+                return null;
+            }
+            const positions = program.types.size(program.types.extent(at));
+            if (
+                positions === null ||
+                width === null ||
+                positions !== width ||
+                !program.types.kind(program.types.argument(at, 0)).same(kindUInt32)
+            ) {
+                return null;
+            }
+        } else if (!program.types.kind(at).same(kindUInt32)) {
+            return null;
+        }
+    }
+    return width;
+}
+
 function runtimeMethod(role: RuntimeRole): string | null {
+    if (roleSimdPack.same(role)) {
+        return "VectorPack";
+    }
+    if (roleSimdLanes.same(role)) {
+        return "VectorLanes";
+    }
+    if (roleSimdLoad.same(role)) {
+        return "VectorLoad";
+    }
+    if (roleSimdStore.same(role)) {
+        return "VectorStore";
+    }
+    if (roleSimdGather.same(role)) {
+        return "VectorGather";
+    }
     if (roleMemoryArray.same(role)) {
         return "ArrayCreate";
     }
@@ -143,6 +235,13 @@ export function runtimeAdapter(
     let adapter = new Adapter(id, key.key, result, effects.mayFail, effects.executionMayFail);
     adapter.operation = method;
     adapter.access = "runtime";
+    if (method.startsWith("Vector")) {
+        const width = vectorWidth(program, row, method);
+        if (width === null) {
+            return null;
+        }
+        adapter.values.push(width);
+    }
     const pointer =
         rolePointerAddress.same(key) ||
         rolePointerCopyPrefix.same(key) ||

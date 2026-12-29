@@ -7,8 +7,12 @@ export class SourceBinding {
     readonly form: string;
     readonly arity: uint32;
     readonly link: Link;
+    alternatives: Link[];
+    fields: Map<string, string>;
     constructor(owner: string | null, name: string, form: string, arity: uint32, link: owned<Link>) {
         this.id = link.bindingId();
+        this.alternatives = [];
+        this.fields = new Map<string, string>();
         this.owner = owner;
         this.name = name;
         this.form = form;
@@ -49,6 +53,7 @@ export class Link {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    requiresUnsafe: boolean;
     unmanaged: string;
     defaults: uint32;
     bindingId(): string {
@@ -72,6 +77,7 @@ export class Link {
         this.instance = false;
         this.exclusive = false;
         this.raw = false;
+        this.requiresUnsafe = false;
         this.unmanaged = "never";
         this.defaults = 0;
     }

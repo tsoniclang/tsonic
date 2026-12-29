@@ -52,6 +52,7 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     item.id = source.id + "::" + path;
     item.type = true;
     item.name = names.name(path);
+    const local = names.local(path);
     const parts = path.split("\u0060");
     const arity: uint32 = parts.len() === 1 ? 0 : (parseUint32(parts[1]) ?? 0);
     if (arity > 256) {
@@ -62,11 +63,11 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
         params.push(`T${i}`);
     }
     const suffix = arity === 0 ? "" : "<" + params.join(", ") + ">";
-    item.text = "export declare class " + item.name + suffix + " implements Copy";
+    item.text = "export declare class " + local + suffix + " implements Copy";
     const row = source.members.names.get(path) ?? 0;
     contents(item, source, row, arity);
     if (source.project && providerOwner(source.doc, row)) {
-        item.text = "export declare class " + item.name + suffix;
+        item.text = "export declare class " + local + suffix;
         item.whole("category", "owner");
         item.whole("release", "platform");
         for (let i: uint32 = 0; i < arity; i += 1) {

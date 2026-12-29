@@ -15,6 +15,7 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
 
 export class TypeNames {
     unmanaged: Map<string, string>;
+
     constructor() {
         design();
     }
@@ -38,6 +39,10 @@ export class TypeNames {
     name(space: string, path: string): string {
         design();
     }
+
+    local(space: string, path: string): string {
+        design();
+    }
 }
 
 export class Spellings {
@@ -45,6 +50,9 @@ export class Spellings {
         design();
     }
     unmanaged(path: string): string {
+        design();
+    }
+    local(path: string): string {
         design();
     }
     name(path: string): string {

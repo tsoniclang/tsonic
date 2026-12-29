@@ -7,7 +7,7 @@ import { kindSequence, kindArray, kindError, kindAbsence, kindTask, kindList, ki
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
-import { identifier } from "../layout/platform.js";
+import { identifier, qualified } from "../layout/platform.js";
 import { armType, managedType, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag } from "../layout/union.js";
@@ -64,7 +64,15 @@ export function errorInput(program: Program, layout: mut<Layout>, id: TypeId, ac
     return error;
 }
 
+export function displayScalar(name: string): string {
+    return scalarToken(name, true);
+}
+
 export function metadata(type: Type): string {
+    return scalarToken(type.keyword, false);
+}
+
+function scalarToken(name: string, display: boolean): string {
     const names: string[] = [
         "void",
         "bool",
@@ -102,9 +110,15 @@ export function metadata(type: Type): string {
         "String",
     ];
     for (let i: uint32 = 0; i < names.len(); i += 1) {
-        if (names[i] === type.keyword) {
+        if (display && name === "System." + clr[i]) {
+            return clr[i] === "String" ? "string" : names[i].replaceAll("global::", "");
+        }
+        if (!display && names[i] === name) {
             return "System." + clr[i];
         }
+    }
+    if (display) {
+        return name;
     }
     throw new Error("Unclassified native type");
 }
@@ -113,6 +127,12 @@ function ownerName(program: Program, layout: Layout, id: TypeId): string | null 
     const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null || !identifier(row.name)) {
         return null;
+    }
+    const key = row.form.external;
+    const declared = key === null ? null : layout.shapes.declarations.get(key);
+    if (declared !== null && program.types.argumentCount(id) === 0) {
+        const spelling = qualified(declared);
+        return spelling === null ? null : "global::" + spelling;
     }
     const owner = layout.shapes.owners.get(program.site(row.origin).module.position);
     if (owner === null) {

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { providerProject } from "../support/project.mjs";
+import { providerProject, sdkTargets } from "../support/project.mjs";
 
 const { shutdown } = await import(
     new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"))
@@ -18,7 +18,7 @@ function trace({ source, trace, code, error }) {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], options);
     execFileSync(
         "dotnet",
-        ["build", "Example.csproj", "-c", "Release", "--no-restore", "--disable-build-servers"],
+        ["build", "Example.csproj", "-c", "Release", "--no-restore", "--disable-build-servers", ...sdkTargets(cwd)],
         options,
     );
     const run = spawnSync("dotnet", ["bin/Release/net11.0/Example.dll"], { ...options, timeout: 15000 });
