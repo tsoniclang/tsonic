@@ -32,7 +32,7 @@ import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { kindNever } from "../../types/domains/domains.js";
-import { mutablePassing, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { BoundCalculation, DirectCall, type ExpressionId, Projection, Tested } from "../../typing/rows/expressions.js";
 import { type Combine, Declaration, Extend, Settling, Store, Update } from "../../typing/rows/statements.js";
@@ -66,16 +66,14 @@ function closeStore(
     frame: mut<Frame>,
     origin: Origin,
     selected: Child,
-    place: PlaceId,
-    value: Taken | null,
-    view: TypeId | null,
+    write: Write | null,
     previous: StoreOperand | null,
 ): void {
     const replace = frame.builder.point(new Activate());
     const input = frame.occurrences.child(replace);
     const install = frame.builder.point(new InstallPhase());
-    if (value !== null) {
-        frame.emitAt(origin, new Write(place, value, view), install);
+    if (write !== null) {
+        frame.emitAt(origin, write, install);
     }
     frame.endExpression(origin);
     frame.occurrences.endStatement(
@@ -112,7 +110,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
     if (!frame.stopped()) {
-        closeStore(frame, origin, selected, place, value, action.view, null);
+        closeStore(frame, origin, selected, value === null ? null : new Write(place, value, action.view), null);
     }
 }
 
@@ -210,7 +208,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
         const right = frame.occurrences.child(compute);
         frame.occurrences.endExpression(frame.builder, new OpenScalar(operation, left, right), ownedPassing, null);
         const operand = new StoreOperand(old, frame.builder.binding(previous));
-        closeStore(frame, origin, selected, held, value === null ? null : result, null, operand);
+        closeStore(frame, origin, selected, value === null ? null : new Write(held, result, null), operand);
         return;
     }
     const right = frame.occurrences.child(compute);
@@ -248,7 +246,7 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
         if (value === null) {
             if (!frame.stopped()) {
                 frame.occurrences.stopExpression(frame.builder, ownedPassing);
-                closeStore(frame, origin, selected, held, null, null, operand);
+                closeStore(frame, origin, selected, null, operand);
             }
             return;
         }
@@ -260,7 +258,7 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     frame.emitAt(origin, new Join(result, all), complete);
     const values = frame.occurrences.children(parts.count() + 1, complete);
     frame.occurrences.endExpression(frame.builder, new Interpolate<Child>(move(values)), ownedPassing, null);
-    closeStore(frame, origin, selected, held, result, null, operand);
+    closeStore(frame, origin, selected, new Write(held, result, null), operand);
 }
 
 // The old value is held from its reading until the result is installed.
@@ -289,7 +287,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
     if (!frame.stopped()) {
-        closeStore(frame, origin, selected, held, value, null, operand);
+        closeStore(frame, origin, selected, value === null ? null : new Write(held, value, null), operand);
     }
 }
 
