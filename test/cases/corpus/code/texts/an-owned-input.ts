@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class Slot<T extends Clone> {
     item: T;
     constructor(item: owned<T>) { this.item = move(item); }

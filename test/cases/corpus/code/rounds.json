@@ -4,22 +4,60 @@
       "rule": "a text can need further texts, until no place is left",
       "cases": [
         {
-          "name": "two-places-with-equal-texts", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 6, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-text-that-calls-the-function-around", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
-        }
+            "name": "two-places-with-equal-texts",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 6,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-text-that-calls-the-function-around",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 3,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "a method that only the claim of a thread asks for has its texts",
       "cases": [
         {
-          "name": "a-text-that-is-tied-to-its-thread", "library": true,
-          "refused": [{ "code": "SEND01", "at": "Box<int32>", "start": 396, "end": 406, "related": [{ "at": "const g = make();", "start": 94, "end": 111 }] }]
-        }
+            "name": "a-text-that-is-tied-to-its-thread",
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "Box<int32>",
+                "start": 459,
+                "end": 469,
+                "related": [
+                  {
+                    "at": "const g = make();",
+                    "start": 157,
+                    "end": 174
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

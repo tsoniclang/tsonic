@@ -3,69 +3,69 @@
     "rule": "Plain checks the representation independently of copying, including in type constructors",
     "cases": [
       { "name": "records-classes-arrays-and-constructors", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-      { "name": "no-origin-through-plain-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-      { "name": "discard-a-plain-input-and-a-plain-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-      {
+          { "name": "no-origin-through-plain-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+          { "name": "discard-a-plain-input-and-a-plain-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
+          {
         "name": "not-plain-truth",
         "refused": [{ "code": "BOUND01", "at": "boolean", "start": 72, "end": 79, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "not-plain-union",
         "refused": [{ "code": "BOUND01", "at": "int32|null", "start": 72, "end": 82, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "not-plain-text",
         "refused": [{ "code": "BOUND01", "at": "string", "start": 72, "end": 78, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "not-plain-list",
         "refused": [{ "code": "BOUND01", "at": "int32[]", "start": 72, "end": 79, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "not-plain-zero-length",
         "refused": [{ "code": "BOUND01", "at": "boolean[0]", "start": 72, "end": 82, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "not-plain-field",
         "refused": [{ "code": "BOUND01", "at": "{x:boolean}", "start": 72, "end": 83, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "not-plain-nested",
         "refused": [{ "code": "BOUND01", "at": "{x:{y:string}[2]}", "start": 72, "end": 89, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "claim-required",
         "refused": [{ "code": "BOUND01", "at": "Point", "start": 117, "end": 122, "related": [{ "at": "T extends Plain", "start": 59, "end": 74 }] }]
       },
-      {
+          {
         "name": "claim-on-field",
         "refused": [{ "code": "CAP03", "at": "boolean", "start": 27, "end": 34, "related": [{ "at": "Plain", "start": 19, "end": 24 }] }]
       },
-      {
+          {
         "name": "plain-not-assumed",
         "refused": [{ "code": "CAP03", "at": "T", "start": 30, "end": 31, "related": [{ "at": "Plain", "start": 22, "end": 27 }] }]
       },
-      {
+          {
         "name": "no-identity",
         "refused": [{ "code": "CAP02", "at": "Plain", "start": 30, "end": 35, "related": [{ "at": "@reference", "start": 0, "end": 10 }] }]
       },
-      {
+          {
         "name": "no-hook",
         "refused": [{ "code": "CAP02", "at": "Plain", "start": 19, "end": 24, "related": [{ "at": "@drop", "start": 27, "end": 32 }] }]
       },
-      {
+          {
         "name": "no-implicit-copy",
         "refused": [{ "code": "BODY04", "at": "value", "start": 53, "end": 58, "related": [{ "at": "value:T", "start": 35, "end": 42 }] }]
       },
-      {
+          {
         "name": "no-explicit-copy",
-        "refused": [{ "code": "CAP04", "at": "value", "start": 50, "end": 55, "related": [{ "at": "", "start": 50, "end": 50 }] }]
+        "refused": [{ "code": "CAP04", "at": "value", "start": 54, "end": 59, "related": [{ "at": "clone", "start": 60, "end": 65 }] }]
       },
-      {
+          {
         "name": "plain-is-independent-of-copy",
         "refused": [{ "code": "BOUND01", "at": "U", "start": 81, "end": 82, "related": [{ "at": "T extends Plain", "start": 14, "end": 29 }] }]
       },
-      {
+          {
         "name": "array-stays-unique",
         "refused": [{ "code": "BOUND01", "at": "int32[2]", "start": 80, "end": 88, "related": [{ "at": "T extends Plain & Clone", "start": 14, "end": 37 }] }]
       }

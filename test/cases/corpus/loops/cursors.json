@@ -69,36 +69,36 @@
           "name": "a-change-inside",
           "library": true,
           "refused": [
-            {"code": "LOAN02", "at": "bag.items", "start": 644, "end": 653, "related": [{"at": "bag", "start": 644, "end": 647}]}
+            {"code": "LOAN02", "at": "bag.items", "start": 644, "end": 653, "related": [{"at": "bag", "start": 639, "end": 642}]}
           ]
         },
-        {
+          {
           "name": "a-change-behind-the-interface",
           "library": true,
           "refused": [
             {"code": "LOAN02", "at": "items.items", "start": 760, "end": 771, "related": [{"at": "seen", "start": 754, "end": 758}]}
           ]
         },
-        {
+          {
           "name": "an-item-that-leaves",
           "library": true,
           "refused": [
             {"code": "LOAN01", "at": "let last: borrow<int32>;", "start": 600, "end": 624}
           ]
         },
-        {
+          {
           "name": "an-item-with-the-origin-of-the-source",
           "library": true,
           "accepted": []
         },
-        {
+          {
           "name": "a-wait-inside",
           "library": true,
           "refused": [
             {"code": "LOCAL01", "at": "next", "start": 693, "end": 697, "related": [{"at": "next: owned<Task<void>>", "start": 617, "end": 640}]}
           ]
         },
-        {
+          {
           "name": "a-new-task-for-each-cursor-item",
           "library": true,
           "accepted": ["run"],
@@ -107,7 +107,7 @@
             {"call": "run", "gives": 9, "evaluation": "CONST03"}
           ]
         },
-        {
+          {
           "name": "for-of-source-lent-until-loop-left-observable",
           "library": true,
           "accepted": ["run"],

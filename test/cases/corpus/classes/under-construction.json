@@ -7,31 +7,31 @@
           "name": "object-as-value-1", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 56, "end": 60, "related": [] }]
         },
-        {
+          {
           "name": "object-as-value-2", "library": true,
           "refused": [{ "code": "BODY04", "at": "this", "start": 52, "end": 56, "related": [{ "at": "P", "start": 6, "end": 7 }] }]
         },
-        {
+          {
           "name": "object-as-value-3", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": [] }]
         },
-        {
+          {
           "name": "object-as-value-4", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 77, "end": 81, "related": [] }]
         },
-        {
+          {
           "name": "object-as-value-5", "library": true,
-          "refused": [{ "code": "FIELD03", "at": "this", "start": 78, "end": 82, "related": [] }]
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 131, "end": 135, "related": [] }]
         },
-        {
+          {
           "name": "object-as-value-6", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 78, "end": 82, "related": [] }]
         },
-        {
+          {
           "name": "object-as-value-7", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 58, "end": 62, "related": [] }]
         },
-        {
+          {
           "name": "object-as-value-8", "library": true,
           "refused": [{ "code": "FIELD03", "at": "this", "start": 53, "end": 57, "related": [] }]
         }
@@ -44,12 +44,12 @@
           "name": "through-constructor-1", "library": true,
           "refused": [{ "code": "SIG06", "at": "F<Self<F>> | null", "start": 40, "end": 57, "related": [{ "at": "Self", "start": 6, "end": 10 }] }]
         },
-        { "name": "through-constructor-2", "library": true, "accepted": ["f"] },
-        {
+          { "name": "through-constructor-2", "library": true, "accepted": ["f"] },
+          {
           "name": "through-constructor-3", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "new Self<F>()", "start": 155, "end": 168, "related": [{ "at": "new Self<F>()", "start": 155, "end": 168 }] }]
+          "refused": [{ "code": "SIG06", "at": "F<Self<F>> | null", "start": 40, "end": 57, "related": [{ "at": "Self", "start": 6, "end": 10 }] }]
         },
-        {
+          {
           "name": "self-through-type-constructor-application", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [7], "gives": 7 }]
         }

@@ -4,19 +4,39 @@
       "rule": "A type argument whose parameter needs a value is checked, also if only a dropped question or a search has met what needs it.",
       "cases": [
         { "name": "test-of-another-type", "library": true, "refused": [{ "code": "SIG02", "at": "D<void>", "start": 148, "end": 155 }] },
-        { "name": "test-of-another-type-right", "library": true, "accepted": ["a", "run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
+          { "name": "test-of-another-type-right", "library": true, "accepted": ["a", "run"], "calls": [{ "call": "run", "gives": 1 }] },
+          {
           "name": "test-in-a-generic-function", "library": true, "refused": [{ "code": "SIG02", "at": "D<void>", "start": 280, "end": 287 }]
         },
-        { "name": "test-in-a-generic-function-right", "library": true, "accepted": ["a"] },
-        { "name": "search-for-requests", "library": true, "refused": [{ "code": "SIG02", "at": "D<void>", "start": 267, "end": 274 }] },
-        { "name": "search-for-requests-right", "library": true, "accepted": ["a", "run"] },
-        { "name": "search-for-code", "library": true, "refused": [{ "code": "SIG02", "at": "D<void>", "start": 240, "end": 247 }] },
-        { "name": "search-for-code-right", "library": true, "accepted": ["a", "run"] },
-        { "name": "element-of-an-array", "library": true, "refused": [{ "code": "SIG01", "at": "D<void>", "start": 141, "end": 148 }] },
-        { "name": "element-of-an-array-right", "library": true, "accepted": ["a", "run"] },
-        { "name": "field-of-a-record", "library": true, "refused": [{ "code": "SIG01", "at": "D<void>", "start": 159, "end": 166 }] },
-        { "name": "field-of-a-record-right", "library": true, "accepted": ["a", "run"] }
+          { "name": "test-in-a-generic-function-right", "library": true, "accepted": ["a"] },
+          { "name": "search-for-requests", "library": true, "refused": [{ "code": "SIG02", "at": "D<void>", "start": 267, "end": 274 }] },
+          { "name": "search-for-requests-right", "library": true, "accepted": ["a", "run"] },
+          {
+            "name": "search-for-code",
+            "library": true,
+            "refused": [
+              {
+                "code": "SIG02",
+                "at": "D<void>",
+                "start": 303,
+                "end": 310
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "search-for-code-right",
+            "library": true,
+            "accepted": [
+              "a",
+              "run"
+            ],
+            "graph": true
+          },
+          { "name": "element-of-an-array", "library": true, "refused": [{ "code": "SIG01", "at": "D<void>", "start": 141, "end": 148 }] },
+          { "name": "element-of-an-array-right", "library": true, "accepted": ["a", "run"] },
+          { "name": "field-of-a-record", "library": true, "refused": [{ "code": "SIG01", "at": "D<void>", "start": 159, "end": 166 }] },
+          { "name": "field-of-a-record-right", "library": true, "accepted": ["a", "run"] }
       ]
     },
     {

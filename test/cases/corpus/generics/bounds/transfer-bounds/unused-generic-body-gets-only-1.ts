@@ -1,1 +1,1 @@
-function clone<T extends Clone>(value:T):T{return value.clone();}function identity<T extends Copy>(value:T):T{return value;}export function main(): void {}
+function duplicate<T extends Clone>(value:T):T{return value.clone();}function identity<T extends Copy>(value:T):T{return value;}export function main(): void {}

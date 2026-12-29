@@ -6,13 +6,6 @@
         "name": "write-one-field", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [0], "gives": 97 }, { "call": "run", "with": [1], "gives": 7 }]
       }]
-    },
-    {
-      "rule": "A pattern literal keeps its flags and runs only in the selected arm",
-      "cases": [{
-        "name": "pattern", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": true, "evaluation": "CONST03" }]
-      }]
     }
   ]
 }

@@ -3,26 +3,97 @@
     {
       "rule": "a text becomes a function that is checked and called like a written one",
       "cases": [
-        { "name": "an-expression", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }] },
         {
-          "name": "a-block-with-an-error", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "high", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "an-owned-input", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "7 6", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-borrowed-result", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 54, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-value-to-finish-goes-through", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-value-that-is-not-called", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
-        },
-        { "name": "an-own-function-with-this-name", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
+            "name": "an-expression",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 5,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-block-with-an-error",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": "high",
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "an-owned-input",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": "7 6",
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-borrowed-result",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 54,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-value-to-finish-goes-through",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 4,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-value-that-is-not-called",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 3,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          { "name": "an-own-function-with-this-name", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
     },
     {
@@ -32,22 +103,66 @@
           "name": "a-constant-as-a-size-and-a-constant-in-the-text", "graph": true, "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "qab0", "evaluation": "CODE03" }]
         },
-        {
-          "name": "a-request-in-the-argument", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "c", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-made-function-in-a-condition", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "big", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "the-type-parameters-of-the-class-and-the-method", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "g", "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-method-of-a-bound", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "cat", "evaluation": "CODE03" }]
-        }
+          {
+            "name": "a-request-in-the-argument",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": "c",
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-made-function-in-a-condition",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": "big",
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "the-type-parameters-of-the-class-and-the-method",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": "g",
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-method-of-a-bound",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": "cat",
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

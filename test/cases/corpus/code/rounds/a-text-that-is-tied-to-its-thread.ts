@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 interface Go { go(): void; }
 function make(): Go { while (true) {} }
 function held(): int32 { const g = make(); return 1; }

@@ -8,30 +8,30 @@
           "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }],
           "roots": [["app", "p.t.ts"]], "accepted": []
         },
-        {
+          {
           "name": "explicit-and-computed", "library": true,
           "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "module": ["app", "p.t.ts"], "at": "a", "start": 33, "end": 34, "related": [{ "module": ["app", "p.ts"], "at": "a", "start": 13, "end": 14 }] }]
         },
-        {
+          {
           "name": "different-nonzero-positions", "library": true,
           "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "module": ["app", "p.t.ts"], "at": "a", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "a", "start": 13, "end": 14 }] }]
         },
-        {
+          {
           "name": "same-values-by-different-steps", "library": true,
           "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }],
           "roots": [["app", "p.t.ts"]], "accepted": true, "calls": [{ "call": "run", "gives": 103 }]
         },
-        {
+          {
           "name": "selected-import-from-description", "library": true,
           "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "form": true }],
           "roots": [["app", "p.t.ts"]], "accepted": true, "maps": [["app", "files", ["sys", "files"]]],
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Handle", "name": "Handle", "text": "export declare class Handle implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }] }]
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Handle", "name": "Handle", "text": "export declare class Handle implements Copy", "members": [], "facts": { "category": "handle" } }] }]
         },
-        {
+          {
           "name": "array-extent-from-a-pattern", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "app", "module": "sizes", "logical": "sizes.ts", "path": "src/sizes.ts" }],
           "roots": [["app", "entry"]], "refused": [{ "code": "KIND03", "at": "size", "start": 78, "end": 82 }]

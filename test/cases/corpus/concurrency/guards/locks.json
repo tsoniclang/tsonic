@@ -22,21 +22,86 @@
       "rule": "the names of the library in a program",
       "cases": [
         { "name": "names-library-program-8", "accepted": true },
-        {
-          "name": "names-library-program-9",
-          "refused": [{ "code": "SEND01", "at": "h", "start": 159, "end": 160, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        { "name": "library-names-as-methods", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
+          {
+            "name": "names-library-program-9",
+            "accepted": true
+          },
+          {
+            "name": "names-library-program-9-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "h",
+                "start": 196,
+                "end": 197,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "library-names-as-methods", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
       ]
     },
     {
       "rule": "where a lock may be taken",
       "cases": [
         { "name": "where-lock-may-taken-6", "accepted": true },
-        { "name": "where-lock-may-taken-8", "accepted": true },
-        {
-          "name": "where-lock-may-taken-9",
-          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 105, "end": 116, "related": [{ "at": "t: owned<T>", "start": 81, "end": 92 }] }]
+          { "name": "where-lock-may-taken-8", "accepted": true },
+          {
+            "name": "where-lock-may-taken-9",
+            "accepted": true
+          },
+          {
+            "name": "where-lock-may-taken-9-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "where-lock-may-taken-9-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 304, "end": 322, "related": [{ "at": "await pau()", "start": 105, "end": 116 }] }]
         }
       ]
     }

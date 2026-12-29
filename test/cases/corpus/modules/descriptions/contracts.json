@@ -73,27 +73,27 @@
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: strin): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND02", "item": "files.size" }
         },
-        {
+          {
           "name": "text-that-is-no-declaration",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "SYN03", "item": "files.size" }
         },
-        {
+          {
           "name": "another-name", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "length", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "declaration", "item": "files.size" }
         },
-        {
+          {
           "name": "two-declarations-in-one-text",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32; export declare function b(): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "declaration" }
         },
-        {
+          {
           "name": "the-same-id-twice", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
@@ -105,14 +105,14 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "id", "item": "files.size" }
         },
-        {
+          {
           "name": "without-a-native-name",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "module" }
         },
-        {
+          {
           "name": "statement-about-an-unknown-id",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -120,21 +120,21 @@
           "statements": [["stateFact", "files.other", "whole", 0, "fails", "no"]],
           "invalid": { "code": "IN10", "instance": null, "module": null, "field": "id", "item": "files.other" }
         },
-        {
+          {
           "name": "unknown-fact", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "statements": [["stateFact", "files.size", "whole", 0, "sleeps", "no"]],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "sleeps", "item": "files.size" }
         },
-        {
+          {
           "name": "unknown-value", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "statements": [["stateFact", "files.size", "whole", 0, "ends", "maybe"]],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "ends", "item": "files.size" }
         },
-        {
+          {
           "name": "fact-about-another-subject",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -142,14 +142,14 @@
           "statements": [["stateFact", "files.size", "whole", 0, "keeps", "no"]],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "keeps", "item": "files.size" }
         },
-        {
+          {
           "name": "the-same-fact-twice", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "statements": [["stateFact", "files.size", "whole", 0, "fails", "no"]],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "fails", "item": "files.size" }
         },
-        {
+          {
           "name": "input-that-does-not-exist",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -157,14 +157,14 @@
           "statements": [["stateFact", "files.size", "input", 1, "escapes", "no"]],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.size" }
         },
-        {
+          {
           "name": "reference-to-an-unknown-id",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }], "refers": [["None", "files.none"]] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "reference", "item": "files.none" }
         },
-        {
+          {
           "name": "omitted-input-with-type-and-kind",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -174,7 +174,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "input", "item": "files.x" }
         },
-        {
+          {
           "name": "omitted-input-with-one-kind-twice",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -184,7 +184,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "input", "item": "files.x" }
         },
-        {
+          {
           "name": "omitted-input-behind-the-last",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -194,7 +194,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "input", "item": "files.x" }
         },
-        {
+          {
           "name": "omitted-type-with-an-error",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -204,7 +204,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND02", "item": "files.x" }
         },
-        {
+          {
           "name": "second-omitted-type-with-an-error",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -214,18 +214,18 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND02", "item": "files.x" }
         },
-        {
+          {
           "name": "reference-with-the-name-of-an-item",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "files.Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }, { "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }],
+            "items": [{ "id": "files.Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [], "facts": { "category": "handle" } }, { "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }],
             "omitted": [{ "id": "files.x", "name": "x", "count": 1, "reason": "no form", "inputs": [] }], "refers": [["Size", "files.Stats"], ["Size", "files.Stats"]]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND01", "item": "files.Stats" }
         },
-        {
+          {
           "name": "omission-without-a-reason",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,

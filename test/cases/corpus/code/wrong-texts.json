@@ -4,113 +4,452 @@
       "rule": "a text of code is one plain arrow",
       "cases": [
         {
-          "name": "no-text", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": "", "start": 0, "end": 0 }, "related": [], "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it." }]
-        },
-        {
-          "name": "no-arrow", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": "1 + 2", "start": 0, "end": 5 }, "related": [], "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it." }]
-        },
-        {
-          "name": "a-statement", "library": true,
-          "refused": [{ "code": "SYN06", "at": "code", "start": 40, "end": 44, "text": { "at": "let", "start": 0, "end": 3 }, "related": [] }]
-        },
-        {
-          "name": "a-semicolon", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": ";", "start": 6, "end": 7 }, "related": [], "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it." }]
-        },
-        {
-          "name": "a-second-arrow", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": ",", "start": 6, "end": 7 }, "related": [], "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it." }]
-        },
-        {
-          "name": "a-function", "library": true,
-          "refused": [{ "code": "SYN06", "at": "code", "start": 40, "end": 44, "text": { "at": "function", "start": 0, "end": 8 }, "related": [], "reason": "A function inside a function is an arrow function, as in const name = (n: int32) => n * 2;" }]
-        },
-        {
-          "name": "in-parentheses", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": "(x => x)", "start": 0, "end": 8 }, "related": [], "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it." }]
-        },
-        {
-          "name": "an-async-arrow", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": "async", "start": 0, "end": 5 }, "related": [], "reason": "The arrow of a text of `code` has no `async`, no `await` and no `yield`." }]
-        },
-        {
-          "name": "an-arrow-inside", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 40, "end": 44, "text": { "at": "(y: int32) => y", "start": 17, "end": 32 }, "related": [], "reason": "There is no other arrow in the text of `code`. Write a function in the module and call it." }]
-        },
-        {
-          "name": "an-open-block", "library": true,
-          "refused": [{ "code": "SYN03", "at": "code", "start": 40, "end": 44, "text": { "at": "", "start": 16, "end": 16 }, "related": [] }]
-        },
-        {
-          "name": "an-open-string", "library": true,
-          "refused": [{ "code": "SYN09", "at": "code", "start": 40, "end": 44, "text": { "at": "'a; return x; }", "start": 17, "end": 32 }, "related": [] }]
-        }
+            "name": "no-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "",
+                  "start": 0,
+                  "end": 0
+                },
+                "related": [],
+                "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "no-arrow",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "1 + 2",
+                  "start": 0,
+                  "end": 5
+                },
+                "related": [],
+                "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-statement",
+            "library": true,
+            "refused": [
+              {
+                "code": "SYN06",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "let",
+                  "start": 0,
+                  "end": 3
+                },
+                "related": []
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-semicolon",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": ";",
+                  "start": 6,
+                  "end": 7
+                },
+                "related": [],
+                "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-second-arrow",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": ",",
+                  "start": 6,
+                  "end": 7
+                },
+                "related": [],
+                "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-function",
+            "library": true,
+            "refused": [
+              {
+                "code": "SYN06",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "function",
+                  "start": 0,
+                  "end": 8
+                },
+                "related": [],
+                "reason": "A function inside a function is an arrow function, as in const name = (n: int32) => n * 2;"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "in-parentheses",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "(x => x)",
+                  "start": 0,
+                  "end": 8
+                },
+                "related": [],
+                "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "an-async-arrow",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "async",
+                  "start": 0,
+                  "end": 5
+                },
+                "related": [],
+                "reason": "The arrow of a text of `code` has no `async`, no `await` and no `yield`."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "an-arrow-inside",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "(y: int32) => y",
+                  "start": 17,
+                  "end": 32
+                },
+                "related": [],
+                "reason": "There is no other arrow in the text of `code`. Write a function in the module and call it."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "an-open-block",
+            "library": true,
+            "refused": [
+              {
+                "code": "SYN03",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "",
+                  "start": 16,
+                  "end": 16
+                },
+                "related": []
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "an-open-string",
+            "library": true,
+            "refused": [
+              {
+                "code": "SYN09",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "'a; return x; }",
+                  "start": 17,
+                  "end": 32
+                },
+                "related": []
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "a text of code asks the compiler for nothing",
       "cases": [
         {
-          "name": "comptime-in-a-text", "library": true,
-          "refused": [{ "code": "CODE04", "at": "code", "start": 40, "end": 44, "text": { "at": "comptime", "start": 5, "end": 13 }, "related": [], "reason": "A text of `code` cannot name this." }]
-        },
-        {
+            "name": "comptime-in-a-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE04",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "comptime",
+                  "start": 5,
+                  "end": 13
+                },
+                "related": [],
+                "reason": "A text of `code` cannot name this."
+              }
+            ],
+            "graph": true
+          },
+          {
           "name": "ast-in-a-text", "graph": true, "library": true,
           "refused": [{ "code": "CODE04", "at": "code", "start": 103, "end": 107, "text": { "at": "ast", "start": 17, "end": 20 }, "related": [], "reason": "A text of `code` cannot name this." }]
         },
-        {
-          "name": "code-in-a-text", "library": true,
-          "refused": [{ "code": "CODE04", "at": "code", "start": 40, "end": 44, "text": { "at": "code", "start": 5, "end": 9 }, "related": [], "reason": "A text of `code` cannot name this." }]
-        }
+          {
+            "name": "code-in-a-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE04",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "code",
+                  "start": 5,
+                  "end": 9
+                },
+                "related": [],
+                "reason": "A text of `code` cannot name this."
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "a text of code has one new name for each type",
       "cases": [
         {
-          "name": "names-without-types", "library": true,
-          "refused": [{ "code": "CODE05", "at": "code", "start": 40, "end": 44, "text": { "at": "<A>", "start": 0, "end": 3 }, "related": [], "reason": "Write one name in < and > for each type that `code` gets." }]
-        }
+            "name": "names-without-types",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE05",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "<A>",
+                  "start": 0,
+                  "end": 3
+                },
+                "related": [],
+                "reason": "Write one name in < and > for each type that `code` gets."
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "the arrow of a text fits the function type",
       "cases": [
         {
-          "name": "another-count", "library": true,
-          "refused": [{ "code": "CODE07", "at": "code", "start": 40, "end": 44, "text": { "at": "y", "start": 4, "end": 5 }, "related": [], "reason": "The arrow has another number of inputs than the function type of `code`." }]
-        },
-        {
-          "name": "another-type-of-an-input", "library": true,
-          "refused": [{ "code": "CODE07", "at": "code", "start": 40, "end": 44, "text": { "at": "string", "start": 4, "end": 10 }, "related": [], "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out." }]
-        },
-        {
-          "name": "another-way-of-passing", "library": true,
-          "refused": [{ "code": "CODE07", "at": "code", "start": 40, "end": 44, "text": { "at": "mut<int32[]>", "start": 4, "end": 16 }, "related": [], "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out." }]
-        },
-        {
-          "name": "another-result", "library": true,
-          "refused": [{ "code": "CODE07", "at": "code", "start": 40, "end": 44, "text": { "at": "string", "start": 5, "end": 11 }, "related": [], "reason": "This result is another one than in the function type of `code`. Leave the type out." }]
-        },
-        {
-          "name": "another-value", "library": true,
-          "refused": [{ "code": "BODY02", "at": "code", "start": 40, "end": 44, "text": { "at": "\"a\"", "start": 5, "end": 8 }, "related": [{ "at": "code", "start": 40, "end": 44, "text": { "at": "x => \"a\"", "start": 0, "end": 8 } }] }]
-        }
+            "name": "another-count",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE07",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "y",
+                  "start": 4,
+                  "end": 5
+                },
+                "related": [],
+                "reason": "The arrow has another number of inputs than the function type of `code`."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "another-type-of-an-input",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE07",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "string",
+                  "start": 4,
+                  "end": 10
+                },
+                "related": [],
+                "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "another-way-of-passing",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE07",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "mut<int32[]>",
+                  "start": 4,
+                  "end": 16
+                },
+                "related": [],
+                "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "another-result",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE07",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "string",
+                  "start": 5,
+                  "end": 11
+                },
+                "related": [],
+                "reason": "This result is another one than in the function type of `code`. Leave the type out."
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "another-value",
+            "library": true,
+            "refused": [
+              {
+                "code": "BODY02",
+                "at": "code",
+                "start": 103,
+                "end": 107,
+                "text": {
+                  "at": "\"a\"",
+                  "start": 5,
+                  "end": 8
+                },
+                "related": [
+                  {
+                    "at": "code",
+                    "start": 103,
+                    "end": 107,
+                    "text": {
+                      "at": "x => \"a\"",
+                      "start": 0,
+                      "end": 8
+                    }
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "An unfinished comment in a computed arrow is one lexical error, located at code and in its text.",
       "cases": [
         {
-          "name": "comment-after-opening-angle", "library": true,
-          "refused": [{ "code": "SYN01", "at": "code", "start": 38, "end": 42, "text": { "at": "/*", "start": 1, "end": 3 } }]
-        },
-        {
-          "name": "comment-after-arrow", "library": true,
-          "refused": [{ "code": "SYN01", "at": "code", "start": 38, "end": 42, "text": { "at": "/*", "start": 8, "end": 10 } }]
-        }
+            "name": "comment-after-opening-angle",
+            "library": true,
+            "refused": [
+              {
+                "code": "SYN01",
+                "at": "code",
+                "start": 101,
+                "end": 105,
+                "text": {
+                  "at": "/*",
+                  "start": 1,
+                  "end": 3
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "comment-after-arrow",
+            "library": true,
+            "refused": [
+              {
+                "code": "SYN01",
+                "at": "code",
+                "start": 101,
+                "end": 105,
+                "text": {
+                  "at": "/*",
+                  "start": 8,
+                  "end": 10
+                }
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

@@ -1,1 +1,1 @@
-function clone<T>(value:T):T{return value.clone();}export function main(): void {}
+function duplicate<T>(value:T):T{return value.clone();}export function main(): void {}

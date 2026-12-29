@@ -4,17 +4,33 @@
       "rule": "an implicit copy bound excuses T from finishing but does not excuse an unbounded F<T>",
       "cases": [
         {
-          "name": "value-open-type-may-need-1",
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 34, "end": 35, "related": [{ "at": "x: owned<T>", "start": 14, "end": 25 }] }]
+            "name": "value-open-type-may-need-1",
+            "accepted": true
+          },
+          {
+            "name": "value-open-type-may-need-1-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "value-open-type-may-need-1-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 189, "end": 207, "related": [{ "at": "}", "start": 34, "end": 35 }] }]
         },
-        { "name": "value-open-type-may-need-2", "accepted": true },
-        {
-          "name": "value-open-type-may-need-3",
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 71, "end": 72, "related": [{ "at": "x: owned<F<T>>", "start": 48, "end": 62 }] }]
+          { "name": "value-open-type-may-need-2", "accepted": true },
+          {
+            "name": "value-open-type-may-need-3",
+            "accepted": true
+          },
+          {
+            "name": "value-open-type-may-need-3-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "value-open-type-may-need-3-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Holder, int32>(move(v))", "start": 369, "end": 394, "related": [{ "at": "}", "start": 71, "end": 72 }] }]
         },
-        { "name": "value-open-type-may-need-4", "accepted": true },
-        { "name": "value-open-type-may-need-5", "accepted": true },
-        {
+          { "name": "value-open-type-may-need-4", "accepted": true },
+          { "name": "value-open-type-may-need-5", "accepted": true },
+          {
           "name": "an-implicit-copy-bound-permits-replacement", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 5 }, { "call": "run", "with": [5], "gives": 7 }]
         }
@@ -52,16 +68,41 @@
           "name": "finished-through-an-open-result", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         },
-        { "name": "unfinished-result-1", "library": true, "accepted": [] },
-        { "name": "unfinished-result-2", "library": true, "accepted": [] },
-        {
-          "name": "unfinished-result-4", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 144, "end": 145, "related": [{ "at": "n: owned<Task<T>>", "start": 117, "end": 134 }, { "at": "f<Tx>(move(own))", "start": 194, "end": 210 }] }]
-        },
-        { "name": "unfinished-result-5", "library": true, "accepted": [] },
-        {
-          "name": "unfinished-result-6", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 113, "end": 114, "related": [{ "at": "n: owned<W<T>>", "start": 89, "end": 103 }] }]
+          { "name": "unfinished-result-1", "library": true, "accepted": [] },
+          { "name": "unfinished-result-2", "library": true, "accepted": [] },
+          {
+            "name": "unfinished-result-4",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "f<Tx>(move(own))",
+                "start": 194,
+                "end": 210,
+                "related": [
+                  {
+                    "at": "}",
+                    "start": 144,
+                    "end": 145
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "unfinished-result-5", "library": true, "accepted": [] },
+          {
+            "name": "unfinished-result-6",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "unfinished-result-6-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "unfinished-result-6-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 239, "end": 257, "related": [{ "at": "}", "start": 113, "end": 114 }] }]
         }
       ]
     }

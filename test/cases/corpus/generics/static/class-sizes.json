@@ -72,25 +72,66 @@
           "name": "class-size-outside", "library": true,
           "refused": [{ "code": "CONST03", "at": "Ring.size", "start": 122, "end": 131, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 58, "end": 62 }] }]
         },
-        {
+          {
           "name": "class-size-static", "library": true,
           "refused": [{ "code": "CONST03", "at": "Ring.size", "start": 112, "end": 121, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 58, "end": 62 }] }]
         },
-        { "name": "class-size-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        {
-          "name": "class-size-generated", "library": true,
-          "refused": [{ "code": "CONST03", "at": "code", "start": 105, "end": 109, "text": { "at": "Ring.size", "start": 6, "end": 15 }, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 58, "end": 62 }], "applications": [{ "name": "Ring<4>.width", "at": "new Ring<4>().width()", "start": 208, "end": 229 }] }]
-        },
-        {
-          "name": "class-size-generated-ok", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
-        },
-        { "name": "class-size-path-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
-        {
+          { "name": "class-size-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+          {
+            "name": "class-size-generated",
+            "library": true,
+            "refused": [
+              {
+                "code": "CONST03",
+                "at": "code",
+                "start": 168,
+                "end": 172,
+                "text": {
+                  "at": "Ring.size",
+                  "start": 6,
+                  "end": 15
+                },
+                "reason": "This constant needs the static arguments of its class.",
+                "related": [
+                  {
+                    "at": "size",
+                    "start": 121,
+                    "end": 125
+                  }
+                ],
+                "applications": [
+                  {
+                    "name": "Ring<4>.width",
+                    "at": "new Ring<4>().width()",
+                    "start": 271,
+                    "end": 292
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "class-size-generated-ok",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 8,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          { "name": "class-size-path-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
+          {
           "name": "class-size-generic-free", "library": true,
           "refused": [{ "code": "CONST03", "at": "Ring.size", "start": 187, "end": 196, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 57, "end": 61 }] }]
         },
-        { "name": "class-size-independent-module", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }
+          { "name": "class-size-independent-module", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }
       ]
     }
   ]

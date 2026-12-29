@@ -7,24 +7,24 @@
           "name": "it-must-be-finished", "library": true,
           "refused": [{ "code": "FINISH02", "at": "yield new Ticket();", "start": 131, "end": 150, "related": [{ "at": "Ticket", "start": 6, "end": 12 }] }]
         },
-        {
+          {
           "name": "it-may-have-to-be-finished", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 201, "end": 219, "related": [{ "at": "return move(item);", "start": 201, "end": 219 }] }]
+          "refused": [{ "code": "FINISH02", "at": "first(move(items))", "start": 394, "end": 412, "related": [{ "at": "return move(item);", "start": 201, "end": 219 }] }]
         },
-        {
+          {
           "name": "only-the-return-with-an-item-can-lose-it", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 247, "end": 265, "related": [{ "at": "return move(item);", "start": 247, "end": 265 }] }]
+          "refused": [{ "code": "FINISH02", "at": "first(skip, move(items))", "start": 397, "end": 421, "related": [{ "at": "return move(item);", "start": 247, "end": 265 }] }]
         },
-        {
+          {
           "name": "a-plain-sequence-can-hold-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "evaluation": "CONST03" }]
         },
-        { "name": "it-need-not-be-sendable", "library": true, "accepted": ["rows"] },
-        { "name": "a-plain-sequence-can-hold-this-too", "library": true, "accepted": ["rows"] },
-        {
+          { "name": "it-need-not-be-sendable", "library": true, "accepted": ["rows"] },
+          { "name": "a-plain-sequence-can-hold-this-too", "library": true, "accepted": ["rows"] },
+          {
           "name": "it-contains-a-loan", "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "new View(a)", "start": 193, "end": 204, "related": [{ "at": "const a = new A();", "start": 168, "end": 186 }] }]
         },
-        { "name": "null-is-an-item", "library": true, "accepted": ["rows"] }
+          { "name": "null-is-an-item", "library": true, "accepted": ["rows"] }
       ]
     },
     {
@@ -56,10 +56,20 @@
           "name": "a-task-of-an-interface-value", "turn": true, "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         },
-        { "name": "a-task-of-an-open-type", "library": true, "accepted": [] },
-        {
-          "name": "a-sequence-of-an-open-type", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 114, "end": 115, "related": [{ "at": "item", "start": 92, "end": 96 }] }]
+          { "name": "a-task-of-an-open-type", "library": true, "accepted": [] },
+          {
+            "name": "a-sequence-of-an-open-type",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "a-sequence-of-an-open-type-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "a-sequence-of-an-open-type-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "run<Ticket>(move(v))", "start": 267, "end": 287, "related": [{ "at": "}", "start": 114, "end": 115 }] }]
         }
       ]
     },

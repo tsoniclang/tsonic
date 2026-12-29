@@ -21,7 +21,7 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "not-sent", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
           "libraries": [{
@@ -39,19 +39,19 @@
           }],
           "refused": [{ "code": "SEND01", "at": "d", "start": 130, "end": 131, "related": [{ "at": "T extends Send", "start": 43, "end": 57 }] }]
         },
-        {
+          {
           "name": "copied", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "lib", "native": "Lib", "content": "1",
             "items": [{
-              "id": "Bag", "name": "Bag", "text": "export declare class Bag<T extends Copyable> implements Copyable", "facts": { "category": "owner", "release": "platform", "sendable": "if", "types": [{ "takes": "any" }] },
+              "id": "Bag", "name": "Bag", "text": "export declare class Bag<T extends Clone> implements Clone", "facts": { "category": "owner", "release": "platform", "sendable": "if", "types": [{ "takes": "any" }] },
               "members": [{ "id": "B.x", "text": "private x: T[];", "facts": {} }, { "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }]
             }]
           }],
           "accepted": true
         },
-        {
+          {
           "name": "sendable-container-with-a-sendable-argument",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
@@ -95,7 +95,7 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "bound", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
           "libraries": [{
@@ -115,7 +115,7 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "with-a-condition", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
           "libraries": [{
@@ -135,7 +135,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "lib", "field": "EXTERNAL02", "item": "I.next" }
         },
-        {
+          {
           "name": "with-a-function", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
           "libraries": [{
@@ -143,14 +143,14 @@
             "items": [
               { "id": "Each", "name": "Each", "text": "export interface Each", "facts": {}, "members": [{ "id": "Each.0", "text": "each(call: () => void): void;", "facts": {} }] },
               {
-                "id": "Ec", "name": "Ec", "text": "export declare class Ec implements ImplicitlyCopyable, Each", "facts": { "category": "handle" },
+                "id": "Ec", "name": "Ec", "text": "export declare class Ec implements Copy, Each", "facts": { "category": "handle" },
                 "members": [{ "id": "E.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "E.each", "text": "each(call: () => void): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during"], "accepts": "native" }] } }]
               }
             ]
           }],
           "accepted": true
         },
-        {
+          {
           "name": "with-a-function-that-must-not-fail",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
@@ -159,14 +159,14 @@
             "items": [
               { "id": "Each", "name": "Each", "text": "export interface Each", "facts": {}, "members": [{ "id": "Each.0", "text": "each(call: () => void): void;", "facts": {} }] },
               {
-                "id": "Ec", "name": "Ec", "text": "export declare class Ec implements ImplicitlyCopyable, Each", "facts": { "category": "handle" },
+                "id": "Ec", "name": "Ec", "text": "export declare class Ec implements Copy, Each", "facts": { "category": "handle" },
                 "members": [{ "id": "E.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "E.each", "text": "each(call: () => void): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during"] }] } }]
               }
             ]
           }],
           "refused": [{ "code": "LINK10", "at": "all(new Ec())", "start": 131, "end": 144, "spelling": "E.each", "reason": "a function that must not fail is not supported yet" }]
         },
-        {
+          {
           "name": "dispatch-to-the-empty-iterator",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,

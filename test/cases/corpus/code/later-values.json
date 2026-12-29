@@ -4,42 +4,145 @@
       "rule": "a text knows the value of a constant that is evaluated",
       "cases": [
         {
-          "name": "shift-31", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -2147483648, "evaluation": "CODE03" }]
-        },
-        { "name": "index-31", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0, "evaluation": "CODE03" }] },
-        {
-          "name": "shift-31-read-elsewhere", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": -2147483648, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "index-31-read-elsewhere", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 0, "evaluation": "CODE03" }]
-        }
+            "name": "shift-31",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": -2147483648,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "index-31",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 0,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "shift-31-read-elsewhere",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": -2147483648,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "index-31-read-elsewhere",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 0,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "what a text calls knows it too",
       "cases": [
         {
-          "name": "shift-31-called", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": -2147483648, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "index-31-called", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0, "evaluation": "CODE03" }]
-        }
+            "name": "shift-31-called",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": -2147483648,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "index-31-called",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 0,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "a width or a position that this value makes wrong is a finding",
       "cases": [
         {
-          "name": "shift-32-called", "library": true,
-          "refused": [{ "code": "NUM04", "at": "comptime(size())", "start": 85, "end": 101, "related": [{ "at": "x", "start": 80, "end": 81 }] }]
-        },
-        {
-          "name": "index-32-called", "library": true,
-          "refused": [{ "code": "INDEX01", "at": "comptime(size())", "start": 85, "end": 101, "related": [{ "at": "x", "start": 83, "end": 84 }] }]
-        }
+            "name": "shift-32-called",
+            "library": true,
+            "refused": [
+              {
+                "code": "NUM04",
+                "at": "comptime(size())",
+                "start": 148,
+                "end": 164,
+                "related": [
+                  {
+                    "at": "x",
+                    "start": 143,
+                    "end": 144
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "index-32-called",
+            "library": true,
+            "refused": [
+              {
+                "code": "INDEX01",
+                "at": "comptime(size())",
+                "start": 148,
+                "end": 164,
+                "related": [
+                  {
+                    "at": "x",
+                    "start": 146,
+                    "end": 147
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

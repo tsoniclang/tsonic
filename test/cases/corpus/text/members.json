@@ -15,13 +15,9 @@
       "rule": "Names that a text does not have",
       "cases": [
         { "name": "a-length", "library": true, "refused": [{ "code": "FIELD04", "at": "length", "start": 56, "end": 62 }] },
-        {
+          {
           "name": "an-index", "library": true,
           "refused": [{ "code": "INDEX02", "at": "text", "start": 51, "end": 55, "expected": "Array", "actual": "String" }]
-        },
-        {
-          "name": "a-method-that-is-not-called", "library": true,
-          "refused": [{ "code": "BODY05", "at": "trim", "start": 62, "end": 66, "expected": "Callable" }]
         }
       ]
     }

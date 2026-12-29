@@ -8,93 +8,93 @@
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "the-loan-ends-before-the-result",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LOAN02", "at": "v", "start": 257, "end": 258, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }, { "code": "LOAN02", "at": "v.text", "start": 275, "end": 281, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }]
+          "refused": [{ "code": "LOAN02", "at": "v", "start": 257, "end": 258, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }, { "code": "LOAN02", "at": "v.text.clone()", "start": 275, "end": 289, "related": [{ "at": "let v: View | null = null;", "start": 168, "end": 194 }] }]
         },
-        {
+          {
           "name": "a-loan-that-no-input-gives",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<View>()", "start": 167, "end": 179 }]
         },
-        {
+          {
           "name": "a-loan-in-a-list-that-no-input-gives",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<View[]>()", "start": 166, "end": 180 }]
         },
-        {
+          {
           "name": "a-loan-is-kept",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "new View(s)", "start": 177, "end": 188, "related": [{ "at": "const s = \"a\";", "start": 157, "end": 171 }] }]
         },
-        {
+          {
           "name": "a-loan-is-not-kept",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "one-part-has-an-origin",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "an-input-for-reading-gives-a-loan-for-reading",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "an-input-for-reading-gives-no-loan-for-change",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "look<Edit>(x)", "start": 160, "end": 173 }]
         },
-        {
+          {
           "name": "an-input-for-change-gives-a-loan-for-change",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "a-loan-in-an-owned-input",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "an-owned-input-without-a-loan",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "part<int32>(1)", "start": 74, "end": 88 }]
         },
-        {
+          {
           "name": "a-field-from-a-loan-in-an-owned-input",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "seen<int32[]>([1])", "start": 82, "end": 100 }]
         },
-        {
+          {
           "name": "a-loan-for-reading-becomes-none-for-change",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "turn<See, Edit>(new See(x))", "start": 233, "end": 260 }]
         },
-        {
+          {
           "name": "a-loan-for-change-becomes-one-for-reading",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "the-other-part-has-none",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "pair<int32, View>(1)", "start": 178, "end": 198 }]
         },
-        {
+          {
           "name": "written-out-a-loan-for-reading-becomes-none-for-change",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "export declare function turn(x: owned<Se…", "start": 331, "end": 381 }]
         },
-        {
+          {
           "name": "the-returned-view-reads-its-original",
           "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": ["run"],
@@ -201,56 +201,56 @@
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "size", "name": "size", "text": "export declare function size<T>(): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "library-a-handle", "modules": [{ "instance": "app", "module": "entry.ts" }], "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               { "id": "same", "name": "same", "text": "export declare function same<T>(x: owned<T>): T;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "escapes": "result" }] } },
-              { "id": "Handle", "name": "Handle", "text": "export declare class Handle implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }
+              { "id": "Handle", "name": "Handle", "text": "export declare class Handle implements Copy", "members": [], "facts": { "category": "handle" } }
             ]
           }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "library-a-class-of-the-program", "modules": [{ "instance": "app", "module": "entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "size", "name": "size", "text": "export declare function size<T>(): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "size<Point>()", "start": 132, "end": 145 }]
         },
-        {
+          {
           "name": "library-a-list", "modules": [{ "instance": "app", "module": "entry.ts" }], "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "size", "name": "size", "text": "export declare function size<T>(): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "size<int32[]>()", "start": 68, "end": 83 }]
         },
-        {
+          {
           "name": "library-a-class-in-a-union", "modules": [{ "instance": "app", "module": "entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "size", "name": "size", "text": "export declare function size<T>(): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "size<Point | null>()", "start": 132, "end": 152 }]
         },
-        {
+          {
           "name": "library-a-function-without-a-statement", "modules": [{ "instance": "app", "module": "entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "take", "name": "take", "text": "export declare function take<T>(x: owned<T>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "take<() => void>(() => { })", "start": 60, "end": 87 }]
         },
-        {
+          {
           "name": "library-a-function-that-is-never-called", "modules": [{ "instance": "app", "module": "entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "take", "name": "take", "text": "export declare function take<T>(x: owned<T>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": [] }] } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "library-through-a-generic-function", "modules": [{ "instance": "app", "module": "entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "size", "name": "size", "text": "export declare function size<T>(): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "size<T>()", "start": 129, "end": 138, "related": [{ "at": "wrap<Point>()", "start": 180, "end": 193 }] }]
         },
-        {
+          {
           "name": "plain-values-of-two-types", "modules": [{ "instance": "app", "module": "entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "name": "same", "id": "boundary#same", "text": "export declare function same<T>(x: owned<T>): T;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],

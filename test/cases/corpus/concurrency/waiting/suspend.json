@@ -83,25 +83,41 @@
       "rule": "owners that live across a suspension",
       "cases": [
         { "name": "owners-live-across-suspension-1", "accepted": true },
-        { "name": "owners-live-across-suspension-2", "accepted": true },
-        { "name": "owners-live-across-suspension-3", "accepted": true },
-        { "name": "owners-live-across-suspension-4", "accepted": true },
-        { "name": "owners-live-across-suspension-5", "accepted": true },
-        { "name": "owners-live-across-suspension-6", "accepted": true },
-        {
-          "name": "owners-live-across-suspension-7",
-          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 96, "end": 107, "related": [{ "at": "x: owned<T>", "start": 68, "end": 79 }] }, { "code": "FINISH02", "at": "return 1;", "start": 109, "end": 118, "related": [{ "at": "x: owned<T>", "start": 68, "end": 79 }] }]
+          { "name": "owners-live-across-suspension-2", "accepted": true },
+          { "name": "owners-live-across-suspension-3", "accepted": true },
+          { "name": "owners-live-across-suspension-4", "accepted": true },
+          { "name": "owners-live-across-suspension-5", "accepted": true },
+          { "name": "owners-live-across-suspension-6", "accepted": true },
+          {
+            "name": "owners-live-across-suspension-7",
+            "accepted": true
+          },
+          {
+            "name": "owners-live-across-suspension-7-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "owners-live-across-suspension-7-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 288, "end": 306, "related": [{ "at": "await pau()", "start": 96, "end": 107 }] }, { "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 288, "end": 306, "related": [{ "at": "return 1;", "start": 109, "end": 118 }] }]
         },
-        {
-          "name": "owners-live-across-suspension-8",
-          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 105, "end": 116, "related": [{ "at": "x: owned<T>", "start": 81, "end": 92 }] }]
+          {
+            "name": "owners-live-across-suspension-8",
+            "accepted": true
+          },
+          {
+            "name": "owners-live-across-suspension-8-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "owners-live-across-suspension-8-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 304, "end": 322, "related": [{ "at": "await pau()", "start": 105, "end": 116 }] }]
         },
-        { "name": "owners-live-across-suspension-9", "accepted": true },
-        { "name": "owners-live-across-suspension-10", "accepted": true },
-        { "name": "owners-live-across-suspension-11", "accepted": true },
-        { "name": "owners-live-across-suspension-12", "accepted": true },
-        { "name": "owners-live-across-suspension-14", "accepted": true },
-        {
+          { "name": "owners-live-across-suspension-9", "accepted": true },
+          { "name": "owners-live-across-suspension-10", "accepted": true },
+          { "name": "owners-live-across-suspension-11", "accepted": true },
+          { "name": "owners-live-across-suspension-12", "accepted": true },
+          { "name": "owners-live-across-suspension-14", "accepted": true },
+          {
           "name": "owned-text-after-the-wait", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "long enough for the text to own memory!", "evaluation": "CONST03" }], "turn": true
         }

@@ -120,16 +120,16 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true,
-          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 98, "end": 99, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 161, "end": 169 }, { "at": "f<-2147483648>()", "start": 136, "end": 152 }] }]
+          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 98, "end": 99, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 133, "end": 141 }, { "at": "f<-2147483648>()", "start": 136, "end": 152 }] }]
         },
-        {
+          {
           "name": "a-construction-with-another-number",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -137,15 +137,15 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true, "accepted": ["main"]
         },
-        {
+          {
           "name": "a-construction-in-parentheses",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -153,16 +153,16 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true,
-          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 100, "end": 101, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 161, "end": 169 }, { "at": "f<-2147483648>()", "start": 140, "end": 156 }] }]
+          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 100, "end": 101, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 133, "end": 141 }, { "at": "f<-2147483648>()", "start": 140, "end": 156 }] }]
         },
-        {
+          {
           "name": "a-construction-in-parentheses-with-another-number",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -170,31 +170,31 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true, "accepted": ["main"]
         },
-        {
+          {
           "name": "a-method", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true,
-          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 104, "end": 105, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 74, "end": 82 }, { "at": "f<-2147483648>()", "start": 142, "end": 158 }] }]
+          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 104, "end": 105, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 60, "end": 68 }, { "at": "f<-2147483648>()", "start": 142, "end": 158 }] }]
         },
-        {
+          {
           "name": "a-method-with-another-number",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -202,15 +202,15 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true, "accepted": ["main"]
         },
-        {
+          {
           "name": "a-method-in-parentheses",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -218,16 +218,16 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true,
-          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 106, "end": 107, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 74, "end": 82 }, { "at": "f<-2147483648>()", "start": 146, "end": 162 }] }]
+          "refused": [{ "code": "UNSAFE03", "at": "N", "start": 106, "end": 107, "related": [{ "module": ["sys", "native"], "at": "x: int32", "start": 60, "end": 68 }, { "at": "f<-2147483648>()", "start": 146, "end": 162 }] }]
         },
-        {
+          {
           "name": "a-method-in-parentheses-with-another-number",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -235,15 +235,15 @@
             "instance": "sys", "module": "native", "native": "Native", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] },
+                "id": "A", "name": "A", "text": "export declare class A implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] },
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.fun", "text": "fun(x: int32): int32;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }], "receiver": { "escapes": "no" } } }]
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "facts": { "category": "handle", "contains": [["nothing"]] }, "members": [{ "id": "B.new", "text": "constructor(x: int32);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "requires": "minimum" }] } }] }
             ]
           }],
           "library": true, "accepted": ["main"]
         },
-        {
+          {
           "name": "constructor-sees-the-instance-argument", "library": true, "boundary": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [0], "gives": 0, "evaluation": "CONST03" }, { "call": "run", "with": [1], "gives": 7, "evaluation": "CONST03" }]
         }

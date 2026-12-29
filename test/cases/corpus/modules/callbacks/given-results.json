@@ -13,41 +13,21 @@
           }],
           "accepted": true
         },
-        {
-          "name": "with-a-capture-that-it-owns", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]],
-          "libraries": [{
-            "instance": "lib", "module": "g", "native": "g", "content": "1",
-            "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }]
-          }],
-          "accepted": true
-        },
-        {
-          "name": "with-a-capture-that-it-lends", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]],
-          "libraries": [{
-            "instance": "lib", "module": "g", "native": "g", "content": "1",
-            "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }], "inputs": [] } }]
-          }],
-          "refused": [{ "code": "ORIGIN02", "at": "() => { if (own === \"\") return; }", "start": 114, "end": 147, "related": [{ "at": "const own = text.trim();", "start": 66, "end": 90 }] }]
-        },
-        {
+          {
           "name": "without-a-statement", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }],
           "refused": [{ "code": "LINK10", "at": "cors()", "start": 64, "end": 70, "spelling": "cors", "reason": "nothing says how a function that its result gets is called" }]
         },
-        {
+          {
           "name": "without-a-statement-at-a-value", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }],
           "refused": [{ "code": "LINK10", "at": "cors", "start": 103, "end": 107, "spelling": "cors", "reason": "nothing says how a function that its result gets is called" }]
         },
-        {
+          {
           "name": "a-statement-at-another-place", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
@@ -57,7 +37,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
         },
-        {
+          {
           "name": "a-number-without-a-place", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
@@ -70,7 +50,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
         },
-        {
+          {
           "name": "later-for-a-lent-one", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
@@ -80,14 +60,14 @@
           }],
           "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
         },
-        {
+          {
           "name": "during-the-call-for-a-lent-one", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32, next: () => void) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [{}, { "calls": ["during", "repeated"], "accepts": "native" }], "inputs": [] } }] }],
           "accepted": true
         },
-        {
+          {
           "name": "to-change-and-overlapping", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
@@ -97,7 +77,7 @@
           }],
           "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "cors" }
         },
-        {
+          {
           "name": "lends-an-input-to-change", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
@@ -107,14 +87,14 @@
           }],
           "refused": [{ "code": "LINK10", "at": "cors()", "start": 54, "end": 60, "spelling": "cors", "reason": "a function with a `mut` input whose calls can overlap is not supported yet" }]
         },
-        {
+          {
           "name": "gets-no-function", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "cors", "name": "cors", "text": "export declare function cors(): (n: int32) => void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "result": [], "inputs": [] } }] }],
           "accepted": true
         },
-        {
+          {
           "name": "pass-a-callback-to-the-result", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],

@@ -4,151 +4,1518 @@
       "rule": "methods that a type argument relies on",
       "cases": [
         {
-          "name": "methods-type-argument-relies-1",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 128, "end": 129, "related": [{ "at": "k()", "start": 89, "end": 92 }] }]
-        },
-        {
-          "name": "methods-type-argument-relies-2",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 148, "end": 149, "related": [{ "at": "i.m()", "start": 107, "end": 112 }] }]
-        },
-        {
-          "name": "methods-type-argument-relies-3",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 121, "end": 122, "related": [{ "at": "k: owned<() => void>", "start": 57, "end": 77 }] }]
-        },
-        {
+            "name": "methods-type-argument-relies-1",
+            "accepted": true
+          },
+          {
+            "name": "methods-type-argument-relies-1-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 165,
+                "end": 166,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 118,
+                    "end": 124
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-type-argument-relies-2",
+            "accepted": true
+          },
+          {
+            "name": "methods-type-argument-relies-2-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 185,
+                "end": 186,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 129,
+                    "end": 135
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-type-argument-relies-3",
+            "accepted": true
+          },
+          {
+            "name": "methods-type-argument-relies-3-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 227,
+                "end": 228,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 98,
+                    "end": 104
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
           "name": "methods-type-argument-relies-4",
           "refused": [{ "code": "SEND01", "at": "A<U>", "start": 149, "end": 153, "related": [{ "at": "T extends Send", "start": 14, "end": 28 }] }]
         },
-        {
-          "name": "methods-type-argument-relies-5",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 127, "end": 128, "related": [{ "at": "k()", "start": 88, "end": 91 }] }, { "code": "SEND01", "at": "a", "start": 139, "end": 140, "related": [{ "at": "k()", "start": 88, "end": 91 }] }]
-        },
-        {
-          "name": "methods-type-argument-relies-6",
-          "refused": [{ "code": "SEND01", "at": "A", "start": 167, "end": 168, "related": [{ "at": "k()", "start": 82, "end": 85 }] }]
-        },
-        { "name": "methods-type-argument-relies-7", "accepted": true },
-        { "name": "methods-type-argument-relies-8", "accepted": true },
-        { "name": "methods-type-argument-relies-9", "accepted": true },
-        { "name": "methods-type-argument-relies-10", "accepted": true },
-        { "name": "read-through-the-shareable-bound", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] }
+          {
+            "name": "methods-type-argument-relies-5",
+            "accepted": true
+          },
+          {
+            "name": "methods-type-argument-relies-5-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 164,
+                "end": 165,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 117,
+                    "end": 123
+                  }
+                ]
+              },
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 176,
+                "end": 177,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 117,
+                    "end": 123
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-type-argument-relies-6",
+            "accepted": true
+          },
+          {
+            "name": "methods-type-argument-relies-6-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 204,
+                "end": 205,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 111,
+                    "end": 117
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "methods-type-argument-relies-7", "accepted": true },
+          { "name": "methods-type-argument-relies-8", "accepted": true },
+          { "name": "methods-type-argument-relies-9", "accepted": true },
+          { "name": "methods-type-argument-relies-10", "accepted": true },
+          { "name": "read-through-the-shareable-bound", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] }
       ]
     },
     {
       "rule": "methods that call through a bound",
       "cases": [
         {
-          "name": "methods-call-through-bound-1",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 322, "end": 323, "related": [{ "at": "k()", "start": 113, "end": 116 }] }]
-        },
-        { "name": "methods-call-through-bound-2", "accepted": true },
-        {
-          "name": "methods-call-through-bound-3",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 206, "end": 207, "related": [{ "at": "u.run(k)", "start": 117, "end": 125 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-4",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 213, "end": 214, "related": [{ "at": "u.run(k)", "start": 124, "end": 132 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-5",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 266, "end": 267, "related": [{ "at": "this.t.run(k)", "start": 147, "end": 160 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-6",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 344, "end": 345, "related": [{ "at": "this.t.run(k)", "start": 225, "end": 238 }] }, { "code": "SEND01", "at": "a", "start": 380, "end": 381, "related": [{ "at": "k()", "start": 113, "end": 116 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-7",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 194, "end": 195, "related": [{ "at": "k()", "start": 91, "end": 94 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-8",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 144, "end": 145, "related": [{ "at": "k()", "start": 54, "end": 57 }] }, { "code": "SEND01", "at": "b", "start": 153, "end": 154, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-9",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 227, "end": 228, "related": [{ "at": "k()", "start": 54, "end": 57 }] }, { "code": "SEND01", "at": "b", "start": 230, "end": 231, "related": [{ "at": "k()", "start": 117, "end": 120 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-10",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 149, "end": 150, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-11",
-          "refused": [{ "code": "SEND01", "at": "H", "start": 164, "end": 165, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-12",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 145, "end": 146, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-13",
-          "refused": [{ "code": "SEND01", "at": "H", "start": 124, "end": 125, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-14",
-          "refused": [{ "code": "SEND01", "at": "H", "start": 123, "end": 124, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        {
-          "name": "methods-call-through-bound-15",
-          "refused": [{ "code": "SEND01", "at": "H<Y>", "start": 130, "end": 134, "related": [{ "at": "k()", "start": 57, "end": 60 }] }]
-        },
-        { "name": "send-an-owner-that-calls-its-bound", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 17 }] }
+            "name": "methods-call-through-bound-1",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-1-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 359,
+                "end": 360,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 142,
+                    "end": 148
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "methods-call-through-bound-2", "accepted": true },
+          {
+            "name": "methods-call-through-bound-3",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-3-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 243,
+                "end": 244,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 146,
+                    "end": 152
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-4",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-4-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 250,
+                "end": 251,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 153,
+                    "end": 159
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-5",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-5-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 303,
+                "end": 304,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 176,
+                    "end": 182
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-6",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-6-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 389,
+                "end": 390,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 262,
+                    "end": 268
+                  }
+                ]
+              },
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 425,
+                "end": 426,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 142,
+                    "end": 148
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-7",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-7-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 231,
+                "end": 232,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 120,
+                    "end": 126
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-8",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-8-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 181,
+                "end": 182,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              },
+              {
+                "code": "SEND01",
+                "at": "b",
+                "start": 190,
+                "end": 191,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-9",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-9-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 272,
+                "end": 273,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              },
+              {
+                "code": "SEND01",
+                "at": "b",
+                "start": 275,
+                "end": 276,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 154,
+                    "end": 160
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-10",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-10-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 186,
+                "end": 187,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-11",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-11-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "H",
+                "start": 201,
+                "end": 202,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-12",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-12-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "a",
+                "start": 182,
+                "end": 183,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-13",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-13-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "H",
+                "start": 161,
+                "end": 162,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-14",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-14-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "H",
+                "start": 160,
+                "end": 161,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "methods-call-through-bound-15",
+            "accepted": true
+          },
+          {
+            "name": "methods-call-through-bound-15-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "H<Y>",
+                "start": 167,
+                "end": 171,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 86,
+                    "end": 92
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "send-an-owner-that-calls-its-bound", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 17 }] }
       ]
     },
     {
       "rule": "type arguments of generic owners",
       "cases": [
         {
-          "name": "type-arguments-generic-owners-1",
-          "refused": [{ "code": "SEND01", "at": "h", "start": 147, "end": 148, "related": [{ "at": "k()", "start": 57, "end": 60 }] }]
-        },
-        {
+            "name": "type-arguments-generic-owners-1",
+            "accepted": true
+          },
+          {
+            "name": "type-arguments-generic-owners-1-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "h",
+                "start": 184,
+                "end": 185,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 86,
+                    "end": 92
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
           "name": "type-arguments-generic-owners-2",
           "refused": [{ "code": "SEND01", "at": "h", "start": 84, "end": 85, "related": [{ "at": "T extends Send", "start": 14, "end": 28 }] }]
         },
-        {
+          {
           "name": "type-arguments-generic-owners-3",
           "refused": [{ "code": "SEND01", "at": "h", "start": 78, "end": 79, "related": [{ "at": "T extends Send", "start": 14, "end": 28 }] }]
         },
-        { "name": "type-arguments-generic-owners-4", "accepted": true },
-        {
+          { "name": "type-arguments-generic-owners-4", "accepted": true },
+          {
           "name": "type-arguments-generic-owners-5",
           "refused": [{ "code": "SEND01", "at": "h", "start": 91, "end": 92, "related": [{ "at": "T extends Sync", "start": 14, "end": 28 }] }]
         },
-        {
+          {
           "name": "type-arguments-generic-owners-6",
           "refused": [{ "code": "SEND01", "at": "() => void", "start": 82, "end": 92, "related": [{ "at": "T extends Send", "start": 8, "end": 22 }] }]
         },
-        {
+          {
           "name": "type-arguments-generic-owners-7",
           "refused": [{ "code": "SEND01", "at": "X", "start": 85, "end": 86, "related": [{ "at": "T extends Send", "start": 8, "end": 22 }] }]
         },
-        {
+          {
           "name": "type-arguments-generic-owners-8",
           "refused": [{ "code": "SEND01", "at": "() => void", "start": 77, "end": 87, "related": [{ "at": "T extends Send", "start": 8, "end": 22 }] }]
         },
-        {
-          "name": "type-arguments-generic-owners-9",
-          "refused": [{ "code": "SEND01", "at": "H", "start": 140, "end": 141, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        { "name": "send-the-argument-of-an-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 23 }] }
+          {
+            "name": "type-arguments-generic-owners-9",
+            "accepted": true
+          },
+          {
+            "name": "type-arguments-generic-owners-9-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "H",
+                "start": 177,
+                "end": 178,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "send-the-argument-of-an-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 23 }] }
       ]
     },
     {
       "rule": "the caller has put a function into an input before the body stores another one",
       "cases": [
         {
-          "name": "call-of-the-function-of-the-caller", "library": true,
-          "refused": [{ "code": "SEND01", "at": "x", "start": 150, "end": 151, "related": [{ "at": "g: owned<() => void>", "start": 58, "end": 78 }] }]
-        },
-        {
-          "name": "release-of-the-function-of-the-caller", "library": true,
-          "refused": [{ "code": "SEND01", "at": "x", "start": 145, "end": 146, "related": [{ "at": "g: owned<() => void>", "start": 58, "end": 78 }] }]
-        },
-        { "name": "variable-that-gets-one-function", "library": true, "accepted": true },
-        { "name": "only-the-local-function-runs", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
+            "name": "call-of-the-function-of-the-caller",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "call-of-the-function-of-the-caller-program-thread",
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "x",
+                "start": 279,
+                "end": 280,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 113,
+                    "end": 119
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "release-of-the-function-of-the-caller",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "release-of-the-function-of-the-caller-program-thread",
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "x",
+                "start": 255,
+                "end": 256,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 98,
+                    "end": 104
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "variable-that-gets-one-function", "library": true, "accepted": true },
+          { "name": "only-the-local-function-runs", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
       ]
     },
     {
@@ -159,25 +1526,84 @@
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "refused": [{ "code": "SEND01", "at": "x", "start": 357, "end": 358, "related": [{ "at": "tied()", "start": 241, "end": 247 }] }]
         },
-        {
+          {
           "name": "a-caller-that-has-nothing-to-do-with-it",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "refused": [{ "code": "SEND01", "at": "x", "start": 357, "end": 358, "related": [{ "at": "tied()", "start": 241, "end": 247 }] }]
         },
-        {
+          {
           "name": "nearest-of-two-required-methods",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "refused": [{ "code": "SEND01", "at": "x", "start": 379, "end": 380, "related": [{ "at": "tied()", "start": 329, "end": 335 }] }]
         },
-        {
+          {
           "name": "earliest-of-two-required-methods",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "refused": [{ "code": "SEND01", "at": "x", "start": 376, "end": 377, "related": [{ "at": "tied()", "start": 241, "end": 247 }] }]
         },
-        {
-          "name": "release-of-an-input-that-is-declared-before-a-call", "library": true,
-          "refused": [{ "code": "SEND01", "at": "x", "start": 151, "end": 152, "related": [{ "at": "g: owned<() => void>", "start": 58, "end": 78 }] }]
-        }
+          {
+            "name": "release-of-an-input-that-is-declared-before-a-call",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "release-of-an-input-that-is-declared-before-a-call-program-thread",
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "x",
+                "start": 257,
+                "end": 258,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 98,
+                    "end": 104
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          }
       ]
     }
   ]

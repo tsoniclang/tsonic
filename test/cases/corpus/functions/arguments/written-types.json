@@ -45,27 +45,52 @@
           "name": "fixed-size", "library": true,
           "refused": [{ "code": "FIELD04", "at": "resize", "start": 57, "end": 63, "actual": "Array", "actualSource": "string[1]", "spelling": "resize", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
-        {
+          {
           "name": "fixed-add", "library": true,
           "refused": [{ "code": "FIELD04", "at": "push", "start": 43, "end": 47, "actual": "Array", "actualSource": "int32[1]", "spelling": "push", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
-        {
+          {
           "name": "other-name", "library": true,
           "refused": [{ "code": "FIELD04", "at": "length", "start": 49, "end": 55, "actual": "String", "actualSource": "string", "spelling": "length", "reason": null }]
         },
-        {
+          {
           "name": "class", "library": true,
           "refused": [{ "code": "FIELD04", "at": "size", "start": 55, "end": 59, "related": [{ "start": 6, "end": 7, "at": "A" }], "actual": "Nominal", "actualSource": "A", "spelling": "size", "reason": null }]
         },
-        {
+          {
           "name": "may-be-null", "library": true,
           "refused": [{ "code": "FIELD04", "at": "len", "start": 58, "end": 61, "actual": "Union", "actualSource": "string[] | null", "spelling": "len", "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead." }]
         },
-        {
-          "name": "behind-a-name", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "make", "start": 41, "end": 45, "related": [{ "start": 6, "end": 7, "at": "A" }], "spelling": "make", "reason": null }, { "code": "FIELD04", "at": "from", "start": 55, "end": 59, "spelling": "from", "reason": null }]
-        },
-        {
+          {
+            "name": "behind-a-name",
+            "library": true,
+            "refused": [
+              {
+                "code": "FIELD04",
+                "at": "make",
+                "start": 41,
+                "end": 45,
+                "related": [
+                  {
+                    "start": 6,
+                    "end": 7,
+                    "at": "A"
+                  }
+                ],
+                "spelling": "make",
+                "reason": null
+              },
+              {
+                "code": "BODY05",
+                "at": "int32",
+                "start": 49,
+                "end": 54,
+                "related": [],
+                "expected": "Callable"
+              }
+            ]
+          },
+          {
           "name": "part", "library": true,
           "refused": [{ "code": "FIELD04", "at": "size", "start": 51, "end": 55, "related": [{ "start": 6, "end": 7, "at": "A" }], "actual": "Nominal", "actualSource": "A", "spelling": "size", "reason": null }]
         }

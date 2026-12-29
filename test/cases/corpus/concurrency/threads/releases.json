@@ -10,20 +10,142 @@
           "library": true,
           "refused": [{ "code": "SEND01", "at": "new A()", "start": 216, "end": 223, "related": [{ "at": "tied()", "start": 120, "end": 126 }] }]
         },
-        {
+          {
           "name": "cleared-list-free", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{ "instance": "sys", "module": "native", "native": "Native", "content": "1", "items": [{ "id": "free", "name": "free", "text": "export declare function free(): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
           "library": true, "accepted": true
         },
-        {
-          "name": "cleared-functions", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "maps": [["app", "native", ["sys", "native"]]],
-          "libraries": [{ "instance": "sys", "module": "native", "native": "Native", "content": "1", "items": [{ "id": "free", "name": "free", "text": "export declare function free(): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true,
-          "refused": [{ "code": "SEND01", "at": "new A()", "start": 179, "end": 186, "related": [{ "at": "l.clear()", "start": 129, "end": 138 }] }]
-        },
-        {
+          {
+            "name": "cleared-functions",
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "native",
+                [
+                  "sys",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "sys",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "free",
+                    "name": "free",
+                    "text": "export declare function free(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "any",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ],
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "cleared-functions-program-thread",
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "native",
+                [
+                  "sys",
+                  "native"
+                ]
+              ],
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "sys",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "free",
+                    "name": "free",
+                    "text": "export declare function free(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "any",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              },
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ],
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "new A()",
+                "start": 283,
+                "end": 290,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 98,
+                    "end": 104
+                  }
+                ]
+              }
+            ]
+          },
+          {
           "name": "cleared-numbers", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{ "instance": "sys", "module": "native", "native": "Native", "content": "1", "items": [{ "id": "free", "name": "free", "text": "export declare function free(): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
@@ -47,7 +169,7 @@
           "library": true,
           "refused": [{ "code": "SEND01", "at": "new A()", "start": 171, "end": 178, "related": [{ "at": "tied()", "start": 120, "end": 126 }] }]
         },
-        {
+          {
           "name": "arrow-free", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{
@@ -59,7 +181,7 @@
           }],
           "library": true, "accepted": true
         },
-        {
+          {
           "name": "arrow-in-a-variable", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{
@@ -71,7 +193,7 @@
           }],
           "library": true, "accepted": true
         },
-        {
+          {
           "name": "function", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
           "libraries": [{
@@ -84,7 +206,7 @@
           "library": true,
           "refused": [{ "code": "SEND01", "at": "new A()", "start": 158, "end": 165, "related": [{ "at": "apply(tied)", "start": 106, "end": 117 }] }]
         },
-        {
+          {
           "name": "library-in-a-variable",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -98,7 +220,7 @@
           "library": true,
           "refused": [{ "code": "SEND01", "at": "new A()", "start": 184, "end": 191, "related": [{ "at": "tied()", "start": 133, "end": 139 }] }]
         },
-        {
+          {
           "name": "library-in-a-variable-free",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "native", ["sys", "native"]]],
@@ -111,14 +233,152 @@
           }],
           "library": true, "accepted": true
         },
-        {
-          "name": "not-known", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "maps": [["app", "native", ["sys", "native"]]],
-          "libraries": [{ "instance": "sys", "module": "native", "native": "Native", "content": "1", "items": [{ "id": "apply", "name": "apply", "text": "export declare function apply(run: () => void): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during"], "accepts": "native" }] } }] }],
-          "library": true,
-          "refused": [{ "code": "SEND01", "at": "new A()", "start": 162, "end": 169, "related": [{ "at": "apply(f)", "start": 113, "end": 121 }] }]
-        },
-        {
+          {
+            "name": "not-known",
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "native",
+                [
+                  "sys",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "sys",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "apply",
+                    "name": "apply",
+                    "text": "export declare function apply(run: () => void): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "any",
+                      "requires": "nothing",
+                      "inputs": [
+                        {
+                          "escapes": "no",
+                          "calls": [
+                            "during"
+                          ],
+                          "accepts": "native"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "not-known-program-thread",
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "native",
+                [
+                  "sys",
+                  "native"
+                ]
+              ],
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "sys",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "apply",
+                    "name": "apply",
+                    "text": "export declare function apply(run: () => void): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "any",
+                      "requires": "nothing",
+                      "inputs": [
+                        {
+                          "escapes": "no",
+                          "calls": [
+                            "during"
+                          ],
+                          "accepts": "native"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ],
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "new A()",
+                "start": 199,
+                "end": 206,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 142,
+                    "end": 148
+                  }
+                ]
+              }
+            ]
+          },
+          {
           "name": "a-borrowed-callback-and-its-release", "library": true, "boundary": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [2], "gives": 21, "evaluation": "CONST03" }, { "call": "run", "with": [7], "gives": 71, "evaluation": "CONST03" }]
         }

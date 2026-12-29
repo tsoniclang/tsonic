@@ -4,34 +4,100 @@
       "rule": "The text and its references come from one computation. The made function sees its home and closed types.",
       "cases": [
         {
-          "name": "constant-pieces-and-a-private-helper", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-text-local-can-hide-a-home-function", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 12, "evaluation": "CODE03" }]
-        }
+            "name": "constant-pieces-and-a-private-helper",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 5,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-text-local-can-hide-a-home-function",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 12,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "The same text may be reached many times or never reached. Each call runs only the selected function.",
       "cases": [
         {
-          "name": "reenter-through-a-source-helper", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 10, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "two-sites-call-the-same-module-function", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 9, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "unselected-made-body-does-not-run", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 7, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "calls-to-one-key-within-budget", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 14, "evaluation": "CODE03" }]
-        }
+            "name": "reenter-through-a-source-helper",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 10,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "two-sites-call-the-same-module-function",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 9,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "unselected-made-body-does-not-run",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 7,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "calls-to-one-key-within-budget",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 14,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

@@ -90,7 +90,18 @@
     },
     {
       "rule": "the source boundary rejects top-level execution",
-      "cases": [{ "name": "source-boundary-rejects-top-level", "refused": [{ "code": "SYN06", "at": "main", "start": 0, "end": 4 }] }]
+      "cases": [{
+            "name": "source-boundary-rejects-top-level",
+            "refused": [
+              {
+                "code": "ATTR02",
+                "at": "main()",
+                "start": 0,
+                "end": 6,
+                "related": []
+              }
+            ]
+          }]
     },
     {
       "rule": "the source boundary rejects mutable module cell",

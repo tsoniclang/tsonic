@@ -4,54 +4,248 @@
       "rule": "A text never captures an enclosing local. Its own non-ASCII characters count in UTF-16 units.",
       "cases": [
         {
-          "name": "enclosing-local-is-not-captured", "library": true,
-          "refused": [{ "code": "BIND04", "at": "code", "start": 57, "end": 61, "related": [], "text": { "at": "offset", "start": 5, "end": 11 } }]
-        },
-        {
-          "name": "after-an-astral-character-and-newline", "library": true,
-          "refused": [{ "code": "BIND04", "at": "code", "start": 58, "end": 62, "related": [], "text": { "at": "outside", "start": 30, "end": 37 } }]
-        },
-        {
-          "name": "await-in-a-block", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 36, "end": 40, "related": [], "text": { "at": "await task()", "start": 11, "end": 23 } }]
-        },
-        {
-          "name": "yield-in-a-block", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 36, "end": 40, "related": [], "text": { "at": "yield x;", "start": 4, "end": 12 } }]
-        },
-        {
-          "name": "first-unsupported-form", "library": true,
-          "refused": [{ "code": "CODE02", "at": "code", "start": 36, "end": 40, "related": [], "text": { "at": "()=>1", "start": 25, "end": 30 } }]
-        },
-        {
-          "name": "the-private-member-of-the-home", "library": true,
-          "refused": [{ "code": "FIELD02", "at": "code", "start": 101, "end": 105, "related": [{ "at": "hidden", "start": 21, "end": 27 }], "text": { "at": "hidden", "start": 5, "end": 11 } }]
-        }
+            "name": "enclosing-local-is-not-captured",
+            "library": true,
+            "refused": [
+              {
+                "code": "BIND04",
+                "at": "code",
+                "start": 120,
+                "end": 124,
+                "related": [],
+                "text": {
+                  "at": "offset",
+                  "start": 5,
+                  "end": 11
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "after-an-astral-character-and-newline",
+            "library": true,
+            "refused": [
+              {
+                "code": "BIND04",
+                "at": "code",
+                "start": 121,
+                "end": 125,
+                "related": [],
+                "text": {
+                  "at": "outside",
+                  "start": 30,
+                  "end": 37
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "await-in-a-block",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 99,
+                "end": 103,
+                "related": [],
+                "text": {
+                  "at": "await task()",
+                  "start": 11,
+                  "end": 23
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "yield-in-a-block",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 99,
+                "end": 103,
+                "related": [],
+                "text": {
+                  "at": "yield x;",
+                  "start": 4,
+                  "end": 12
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "first-unsupported-form",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE02",
+                "at": "code",
+                "start": 99,
+                "end": 103,
+                "related": [],
+                "text": {
+                  "at": "()=>1",
+                  "start": 25,
+                  "end": 30
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "the-private-member-of-the-home",
+            "library": true,
+            "refused": [
+              {
+                "code": "FIELD02",
+                "at": "code",
+                "start": 164,
+                "end": 168,
+                "related": [
+                  {
+                    "at": "hidden",
+                    "start": 84,
+                    "end": 90
+                  }
+                ],
+                "text": {
+                  "at": "hidden",
+                  "start": 5,
+                  "end": 11
+                }
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "Owned arguments require the same finish and use rules in a made function as in an ordinary one.",
       "cases": [
         {
-          "name": "a-real-transaction-is-closed", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-transaction-is-forgotten", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "code", "start": 115, "end": 119, "related": [{ "at": "code", "start": 115, "end": 119, "text": { "at": "tx", "start": 0, "end": 2 } }], "text": { "at": "return 3;", "start": 5, "end": 14 } }]
-        },
-        {
-          "name": "a-transaction-is-used-after-close", "library": true,
-          "refused": [{ "code": "LOCAL01", "at": "code", "start": 115, "end": 119, "related": [{ "at": "code", "start": 115, "end": 119, "text": { "at": "tx", "start": 0, "end": 2 } }], "text": { "at": "tx", "start": 29, "end": 31 } }]
-        }
+            "name": "a-real-transaction-is-closed",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 4,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-transaction-is-forgotten",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "code",
+                "start": 178,
+                "end": 182,
+                "related": [
+                  {
+                    "at": "code",
+                    "start": 178,
+                    "end": 182,
+                    "text": {
+                      "at": "tx",
+                      "start": 0,
+                      "end": 2
+                    }
+                  }
+                ],
+                "text": {
+                  "at": "return 3;",
+                  "start": 5,
+                  "end": 14
+                }
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-transaction-is-used-after-close",
+            "library": true,
+            "refused": [
+              {
+                "code": "LOCAL01",
+                "at": "code",
+                "start": 178,
+                "end": 182,
+                "related": [
+                  {
+                    "at": "code",
+                    "start": 178,
+                    "end": 182,
+                    "text": {
+                      "at": "tx",
+                      "start": 0,
+                      "end": 2
+                    }
+                  }
+                ],
+                "text": {
+                  "at": "tx",
+                  "start": 29,
+                  "end": 31
+                }
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "One bad text through two wrappers and two closed inputs has one report, with the first chain from the inside out.",
       "cases": [{
-        "name": "two-wrappers-behind-astral-text", "library": true,
-        "refused": [{ "code": "BIND04", "at": "code", "start": 35, "end": 39, "related": [], "text": { "at": "absent", "start": 28, "end": 34 }, "applications": [{ "name": "make<int32>", "at": "make<T>(x)", "start": 151, "end": 161 }, { "name": "one<int32>", "at": "one<T>(x)", "start": 198, "end": 207 }, { "name": "two<int32>", "at": "two<int32>(2)", "start": 245, "end": 258 }] }]
-      }]
+            "name": "two-wrappers-behind-astral-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "BIND04",
+                "at": "code",
+                "start": 98,
+                "end": 102,
+                "related": [],
+                "text": {
+                  "at": "absent",
+                  "start": 28,
+                  "end": 34
+                },
+                "applications": [
+                  {
+                    "name": "make<int32>",
+                    "at": "make<T>(x)",
+                    "start": 214,
+                    "end": 224
+                  },
+                  {
+                    "name": "one<int32>",
+                    "at": "one<T>(x)",
+                    "start": 261,
+                    "end": 270
+                  },
+                  {
+                    "name": "two<int32>",
+                    "at": "two<int32>(2)",
+                    "start": 308,
+                    "end": 321
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }]
     }
   ]
 }

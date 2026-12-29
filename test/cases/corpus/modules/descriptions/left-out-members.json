@@ -9,7 +9,7 @@
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -21,34 +21,34 @@
           }],
           "refused": [{ "code": "LINK10", "at": "link", "start": 69, "end": 73, "spelling": "Stats.link", "reason": "no form" }]
         },
-        {
+          {
           "name": "only-constructor", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }],
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }],
             "omitted": [{ "id": "S.new0", "owner": "Stats", "name": "constructor", "count": 0, "reason": "no form", "inputs": [] }]
           }],
           "refused": [{ "code": "LINK10", "at": "Stats", "start": 63, "end": 68, "spelling": "Stats.constructor", "reason": "no form" }]
         },
-        {
+          {
           "name": "no-constructor-at-all",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }]
           }],
           "refused": [{ "code": "CALL05", "at": "Stats", "start": 63, "end": 68, "related": [{ "module": ["sys", "files"], "at": "Stats", "start": 21, "end": 26 }], "expected": "Constructor", "spelling": "Stats" }]
         },
-        {
+          {
           "name": "overload-that-could-be-meant",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -60,14 +60,14 @@
           }],
           "refused": [{ "code": "LINK10", "at": "s.time(\"a\")", "start": 67, "end": 78, "spelling": "Stats.time", "reason": "no form" }]
         },
-        {
+          {
           "name": "overload-that-is-ruled-out",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -79,14 +79,14 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "constructor-that-could-be-meant",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -98,14 +98,14 @@
           }],
           "refused": [{ "code": "LINK10", "at": "new Stats(\"a\")", "start": 67, "end": 81, "spelling": "Stats.constructor", "reason": "no form" }]
         },
-        {
+          {
           "name": "an-omitted-overload-excludes-text",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "boundary#Stats.constructor", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "boundary#Stats.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -130,11 +130,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -142,16 +142,16 @@
           }],
           "refused": [{ "code": "LINK10", "at": "a + b", "start": 76, "end": 81 }]
         },
-        {
+          {
           "name": "left-out-of-the-first-class",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
-              { "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } },
+              { "id": "A", "name": "A", "text": "export declare class A implements Copy", "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -159,7 +159,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "a + b", "start": 76, "end": 81 }]
         },
-        {
+          {
           "name": "the-class-of-the-omission-first",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -167,11 +167,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -179,7 +179,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "b + a", "start": 76, "end": 81 }]
         },
-        {
+          {
           "name": "a-class-that-has-only-the-omission",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -187,44 +187,44 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }
             ],
             "omitted": [{ "id": "B.left", "owner": "B", "name": "operators.add", "count": 2, "inputs": [{ "at": 0, "kinds": ["object"] }, { "at": 1, "kinds": ["object"] }], "reason": "no form" }]
           }],
           "refused": [{ "code": "LINK10", "at": "a + b", "start": 76, "end": 81 }]
         },
-        {
+          {
           "name": "no-class-has-the-operator",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
-              { "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }
+              { "id": "A", "name": "A", "text": "export declare class A implements Copy", "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } },
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }
             ],
             "omitted": [{ "id": "B.left", "owner": "B", "name": "operators.add", "count": 2, "inputs": [{ "at": 0, "kinds": ["object"] }, { "at": 1, "kinds": ["object"] }], "reason": "no form" }]
           }],
           "refused": [{ "code": "LINK10", "at": "a + b", "start": 76, "end": 81 }]
         },
-        {
+          {
           "name": "no-class-has-it-and-the-omission-does-not-fit",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
-              { "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable", "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } },
-              { "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable", "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }
+              { "id": "A", "name": "A", "text": "export declare class A implements Copy", "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } },
+              { "id": "B", "name": "B", "text": "export declare class B implements Copy", "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }
             ],
             "omitted": [{ "id": "B.left", "owner": "B", "name": "operators.add", "count": 2, "inputs": [{ "at": 0, "kinds": ["object"] }, { "at": 1, "kinds": ["number"] }], "reason": "no form" }]
           }],
           "refused": [{ "code": "BODY03", "at": "a", "start": 76, "end": 77 }]
         },
-        {
+          {
           "name": "an-omission-that-does-not-fit",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -232,11 +232,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -244,7 +244,7 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "an-omission-with-another-count",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -252,11 +252,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -264,7 +264,7 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "both-operands-of-one-class",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -272,11 +272,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add1", "text": "static [operators.add](a: A, b: A): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -284,7 +284,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "a + a", "start": 70, "end": 75 }]
         },
-        {
+          {
           "name": "both-classes-have-an-omission",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -292,11 +292,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -304,7 +304,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "a + b", "start": 76, "end": 81 }]
         },
-        {
+          {
           "name": "a-method-with-the-same-name",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -312,11 +312,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -324,7 +324,7 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "another-operator-was-left-out",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -332,11 +332,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -344,18 +344,18 @@
           }],
           "accepted": true
         },
-        {
+          {
           "name": "a-written-number", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add1", "text": "static [operators.add](a: A, b: A): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -363,7 +363,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "a + 1", "start": 70, "end": 75 }]
         },
-        {
+          {
           "name": "a-written-number-before-the-value",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -371,11 +371,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add1", "text": "static [operators.add](a: A, b: A): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -383,7 +383,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "1 + a", "start": 70, "end": 75 }]
         },
-        {
+          {
           "name": "an-assignment-with-an-operator",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -391,11 +391,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.join", "text": "static [operators.add](a: A, b: B): A;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -403,7 +403,7 @@
           }],
           "refused": [{ "code": "LINK10", "at": "a += b", "start": 84, "end": 90 }]
         },
-        {
+          {
           "name": "an-operator-with-one-operand",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -411,11 +411,11 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -423,18 +423,18 @@
           }],
           "refused": [{ "code": "BODY03", "at": "a", "start": 71, "end": 72 }]
         },
-        {
+          {
           "name": "a-comparison", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "A.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "A.add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "B.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }], "facts": { "category": "handle" }
               }
             ],
@@ -442,7 +442,7 @@
           }],
           "refused": [{ "code": "BODY03", "at": "a", "start": 78, "end": 79 }]
         },
-        {
+          {
           "name": "the-right-operand-is-an-object",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
@@ -450,12 +450,12 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "A", "name": "A", "text": "export declare class A implements ImplicitlyCopyable",
+                "id": "A", "name": "A", "text": "export declare class A implements Copy",
                 "members": [{ "id": "boundary#Left.constructor", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "boundary#add", "text": "static [operators.add](a: A, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }],
                 "facts": { "category": "handle" }
               },
               {
-                "id": "B", "name": "B", "text": "export declare class B implements ImplicitlyCopyable",
+                "id": "B", "name": "B", "text": "export declare class B implements Copy",
                 "members": [{ "id": "boundary#Right.constructor", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "B.add", "text": "static [operators.add](a: B, b: B): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }],
                 "facts": { "category": "handle" }
               }
@@ -477,7 +477,7 @@
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
               {
-                "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+                "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
                 "members": [
                   { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                   { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -491,44 +491,44 @@
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "owner", "item": "S.link" }
         },
-        {
+          {
           "name": "member-with-a-body", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64 { return 1.0; }", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64 { return 1.0; }", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "SYN03", "item": "S.size" }
         },
-        {
+          {
           "name": "two-members-in-one-text",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64; more(): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64; more(): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "declaration", "item": null }
         },
-        {
+          {
           "name": "two-methods-with-the-same-types",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }, { "id": "S.size2", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" }
             }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND01", "item": "S.size2" }
         },
-        {
+          {
           "name": "loan-of-a-handle", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.name", "text": "name(): borrow<string, this>;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }], "facts": { "category": "handle" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.name", "text": "name(): borrow<string, this>;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }], "facts": { "category": "handle" } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.name" }
         }

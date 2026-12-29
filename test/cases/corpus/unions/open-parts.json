@@ -4,20 +4,58 @@
       "rule": "an open type can become an arm of a union",
       "cases": [
         { "name": "open-arm-1", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 3 }] },
-        {
+          {
           "name": "open-arm-2", "library": true,
           "refused": [{ "code": "BODY04", "at": "v", "start": 129, "end": 130, "related": [{ "at": "v: T | B", "start": 108, "end": 116 }] }]
         },
-        { "name": "open-arm-3", "library": true, "accepted": ["f"] },
-        { "name": "open-arm-4", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 2 }] },
-        {
-          "name": "open-arm-5", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return new V(x);", "start": 189, "end": 205, "related": [{ "at": "v: owned<T>", "start": 145, "end": 156 }] }]
+          { "name": "open-arm-3", "library": true, "accepted": ["f"] },
+          { "name": "open-arm-4", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 2 }] },
+          {
+            "name": "open-arm-5",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "open-arm-5-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "open-arm-5-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "mk<Ticket>(move(v), n)", "start": 465, "end": 487, "related": [{ "at": "return new V(x);", "start": 189, "end": 205 }] }]
         },
-        {
-          "name": "open-arm-6", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return new V(x);", "start": 130, "end": 146, "related": [{ "at": "v: owned<T>", "start": 86, "end": 97 }] }]
-        }
+          {
+            "name": "open-arm-6",
+            "library": true,
+            "refused": [
+              {
+                "code": "LOAN02",
+                "at": "r",
+                "start": 255,
+                "end": 256,
+                "related": [
+                  {
+                    "at": "let r: V | boolean = true;",
+                    "start": 177,
+                    "end": 203
+                  }
+                ]
+              },
+              {
+                "code": "LOAN02",
+                "at": "r.n",
+                "start": 271,
+                "end": 274,
+                "related": [
+                  {
+                    "at": "let r: V | boolean = true;",
+                    "start": 177,
+                    "end": 203
+                  }
+                ]
+              }
+            ]
+          }
       ]
     },
     {

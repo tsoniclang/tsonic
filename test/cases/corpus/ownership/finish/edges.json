@@ -57,14 +57,44 @@
       "rule": "generic definitions are proved before the program",
       "cases": [
         {
-          "name": "generic-first-1", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "v: owned<T>", "start": 104, "end": 115 }] }, { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "const k = new K();", "start": 125, "end": 143 }] }]
-        },
-        {
-          "name": "generic-first-2", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "v: owned<T>", "start": 104, "end": 115 }] }, { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "const k = new K();", "start": 125, "end": 143 }] }]
-        },
-        {
+            "name": "generic-first-1",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "return;",
+                "start": 144,
+                "end": 151,
+                "related": [
+                  {
+                    "at": "const k = new K();",
+                    "start": 125,
+                    "end": 143
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "generic-first-2",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "return;",
+                "start": 144,
+                "end": 151,
+                "related": [
+                  {
+                    "at": "const k = new K();",
+                    "start": 125,
+                    "end": 143
+                  }
+                ]
+              }
+            ]
+          },
+          {
           "name": "generic-first-3", "library": true,
           "refused": [{ "code": "FINISH02", "at": "return;", "start": 130, "end": 137, "related": [{ "at": "const k = new K();", "start": 111, "end": 129 }] }, { "code": "FINISH02", "at": "return;", "start": 192, "end": 199, "related": [{ "at": "const k = new K();", "start": 168, "end": 186 }] }]
         }

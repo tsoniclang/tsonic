@@ -8,76 +8,76 @@
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "function-as-a-value", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "constant", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "constant-in-a-type", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "class", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "type-and-interface", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": []
         },
-        {
+          {
           "name": "in-another-file", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "app", "module": "b", "logical": "b.ts", "path": "src/b.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true, "calls": [{ "call": "f", "gives": 1 }]
         },
-        {
+          {
           "name": "nothing-used", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "unknown-name", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "BIND04", "at": "later", "start": 36, "end": 41 }]
+          "refused": [{ "code": "BIND04", "at": "later", "start": 74, "end": 79 }]
         },
-        {
+          {
           "name": "unknown-type", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
           "refused": [{ "code": "BIND02", "at": "Later", "start": 21, "end": 26 }]
         },
-        {
+          {
           "name": "not-exported", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "BIND04", "at": "hidden", "start": 36, "end": 42 }]
+          "refused": [{ "code": "BIND04", "at": "hidden", "start": 74, "end": 80 }]
         },
-        {
+          {
           "name": "type-as-a-value", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "BIND04", "at": "Id", "start": 36, "end": 38 }]
+          "refused": [{ "code": "BIND04", "at": "Id", "start": 74, "end": 76 }]
         },
-        {
+          {
           "name": "value-as-a-type", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
           "refused": [{ "code": "BIND02", "at": "now", "start": 21, "end": 24 }]
         },
-        {
+          {
           "name": "not-in-the-list", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": [] },
-          "refused": [{ "code": "BIND04", "at": "now", "start": 36, "end": 39 }]
+          "refused": [{ "code": "BIND04", "at": "now", "start": 74, "end": 77 }]
         }
       ]
     },
@@ -89,38 +89,38 @@
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "declared-type", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "local-name", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "import", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g"] }, "accepted": true,
           "calls": [{ "call": "f", "gives": "a" }]
         },
-        {
+          {
           "name": "import-of-the-same", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "import-of-the-type-only", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
           "refused": [{ "code": "LINK06", "at": "Clock", "start": 72, "end": 77, "related": [{ "at": "Clock", "start": 14, "end": 19 }] }]
         },
-        {
+          {
           "name": "wrong-import", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "LINK03", "at": "now", "start": 9, "end": 12 }]
+          "refused": [{ "code": "LINK03", "at": "now", "start": 47, "end": 50 }]
         }
       ]
     }

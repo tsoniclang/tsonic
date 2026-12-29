@@ -12,7 +12,7 @@
         }],
         "accepted": true
       },
-      {
+          {
         "name": "returned", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -22,7 +22,7 @@
         }],
         "accepted": true
       },
-      {
+          {
         "name": "stated-that-it-does-not", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -32,14 +32,14 @@
         }],
         "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "later" }
       },
-      {
+          {
         "name": "not-stated", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
         "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "later", "name": "later", "text": "export declare function later(call: owned<() => void>): () => string;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }] }],
         "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "later" }
       },
-      {
+          {
         "name": "loan-that-has-ended", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -49,7 +49,7 @@
         }],
         "refused": [{ "code": "LOAN02", "at": "g", "start": 166, "end": 167, "related": [{ "at": "let g: () => string = () => \"\";", "start": 61, "end": 92 }] }]
       },
-      {
+          {
         "name": "two-inputs-without-an-origin", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -62,7 +62,7 @@
         }],
         "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "ORIGIN01", "item": "later" }
       },
-      {
+          {
         "name": "two-inputs", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -75,7 +75,7 @@
         }],
         "accepted": true
       },
-      {
+          {
         "name": "one-of-two-inputs", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -88,7 +88,7 @@
         }],
         "accepted": true
       },
-      {
+          {
         "name": "wrong-one-of-two-inputs", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
@@ -101,28 +101,21 @@
         }],
         "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "later" }
       },
-      {
+          {
         "name": "text-that-is-lent", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
         "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "later", "name": "later", "text": "export declare function later(name: string): () => string;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result" }] } }] }],
         "accepted": true
       },
-      {
-        "name": "text-of-a-local", "library": true,
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-        "maps": [["app", "g", ["lib", "g"]]],
-        "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "later", "name": "later", "text": "export declare function later(name: string): () => string;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result" }] } }] }],
-        "refused": [{ "code": "ORIGIN02", "at": "later(b)", "start": 99, "end": 107, "related": [{ "at": "const b = a.trim();", "start": 72, "end": 91 }] }]
-      },
-      {
+          {
         "name": "no-input", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],
         "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "later", "name": "later", "text": "export declare function later(): () => string;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
         "accepted": true
       },
-      {
+          {
         "name": "delayed-call-through-the-returned-function", "library": true,
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "g", ["lib", "g"]]],

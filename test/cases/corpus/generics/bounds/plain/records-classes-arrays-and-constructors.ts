@@ -6,10 +6,10 @@ class Point implements Plain, Copy {
 function pair<F extends typefn<[Plain]>>(v: F<Point>): int32 { return 1; }
 function value<T extends Plain>(v: T): int32 { return 2; }
 function numeric<T extends int32 | uint32>(v: T): int32 { return value(v); }
-function clone<T extends Plain & Clone>(v: T): T { return v.clone(); }
+function duplicate<T extends Plain & Clone>(v: T): T { return v.clone(); }
 export function run(): int32 {
     const p = new Point(3);
-    const both: Pair<Point> = { left: p, right: clone(p) };
+    const both: Pair<Point> = { left: p, right: duplicate(p) };
     const items: int32[2] = [4, 5];
     return pair<Pair>(both) + value(both) + value(items) + numeric(p.x);
 }

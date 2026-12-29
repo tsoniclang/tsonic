@@ -6,85 +6,95 @@
         "name": "local-ctrl", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 240, "end": 241, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }]
       },
-      {
+          {
         "name": "local-ctrl-fail", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 278, "end": 279, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }]
       },
-      {
+          {
         "name": "local-test", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 256, "end": 257, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }]
       },
-      {
+          {
         "name": "local-test-fail", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 294, "end": 295, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }]
       },
-      {
+          {
         "name": "arg-ctrl", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 237, "end": 238, "related": [{ "at": "x:owned<Tx|null>", "start": 205, "end": 221 }] }]
       },
-      {
+          {
         "name": "arg-ctrl-fail", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 275, "end": 276, "related": [{ "at": "x:owned<Tx|null>", "start": 228, "end": 244 }] }]
       },
-      {
+          {
         "name": "arg-test", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 253, "end": 254, "related": [{ "at": "x:owned<Tx|null>", "start": 205, "end": 221 }] }]
       },
-      {
+          {
         "name": "arg-test-fail", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 291, "end": 292, "related": [{ "at": "x:owned<Tx|null>", "start": 228, "end": 244 }] }]
       },
-      {
+          {
         "name": "after-ctrl", "library": true,
         "refused": [{ "code": "FINISH02", "at": "x=null", "start": 240, "end": 246, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }]
       },
-      {
+          {
         "name": "after-ctrl-fail", "library": true,
         "refused": [{ "code": "FINISH02", "at": "x=null", "start": 278, "end": 284, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }]
       },
-      {
+          {
         "name": "after-test", "library": true,
         "refused": [{ "code": "FINISH02", "at": "x=null", "start": 256, "end": 262, "related": [{ "at": "let x:Tx|null=null;", "start": 212, "end": 231 }] }]
       },
-      {
+          {
         "name": "after-test-fail", "library": true,
         "refused": [{ "code": "FINISH02", "at": "x=null", "start": 294, "end": 300, "related": [{ "at": "let x:Tx|null=null;", "start": 235, "end": 254 }] }]
       },
-      {
+          {
         "name": "field", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 361, "end": 362, "related": [{ "at": "let h = new H();", "start": 307, "end": 323 }] }]
       },
-      {
+          {
         "name": "receiver-with-a-field", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 356, "end": 357, "related": [{ "at": "let h = new H();", "start": 304, "end": 320 }] }]
       },
-      {
+          {
         "name": "other-member-of-a-union", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 331, "end": 332, "related": [{ "at": "let x: Tx | A = new A();", "start": 273, "end": 297 }] }]
       },
-      {
+          {
         "name": "replaced-value", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 362, "end": 363, "related": [{ "at": "let x: Tx | null = null;", "start": 245, "end": 269 }] }]
       },
-      {
+          {
         "name": "in-a-handler", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 350, "end": 351, "related": [{ "at": "let x: Tx | null = null;", "start": 248, "end": 272 }] }]
       },
-      {
+          {
         "name": "in-a-loop", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 339, "end": 340, "related": [{ "at": "let x: Tx | null = null;", "start": 248, "end": 272 }] }]
       },
-      {
+          {
         "name": "loan-of-a-loan", "library": true,
         "refused": [{ "code": "FINISH02", "at": "}", "start": 333, "end": 334, "related": [{ "at": "let x: Tx | null = null;", "start": 248, "end": 272 }] }]
       },
-      {
+          {
         "name": "evaluated-by-the-compiler", "library": true,
         "refused": [{ "code": "FINISH02", "at": "return 1;", "start": 302, "end": 311, "related": [{ "at": "let x: Tx | null = null;", "start": 244, "end": 268 }] }]
       },
-      {
-        "name": "open-type", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "}", "start": 360, "end": 361, "related": [{ "at": "let x: T | null = null;", "start": 290, "end": 313 }] }]
+          {
+            "name": "open-type",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "open-type-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+        "name": "open-type-must-finish", "library": true,
+        "refused": [{ "code": "FINISH02", "at": "run<Ticket>(move(v))", "start": 483, "end": 503, "related": [{ "at": "}", "start": 360, "end": 361 }] }]
       }
     ]
   }]

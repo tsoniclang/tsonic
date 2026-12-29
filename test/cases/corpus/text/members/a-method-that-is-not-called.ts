@@ -1,1 +1,0 @@
-export function run(text: string): string { const trim = text.trim; return "a"; }

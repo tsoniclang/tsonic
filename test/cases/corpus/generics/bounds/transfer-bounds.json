@@ -4,23 +4,23 @@
       "rule": "an unused generic body gets only the permissions of its actual parameter",
       "cases": [
         { "name": "unused-generic-body-gets-only-1", "accepted": true },
-        {
+          {
           "name": "unused-generic-body-gets-only-2",
           "refused": [{ "code": "BODY04", "at": "value", "start": 53, "end": 58, "related": [{ "at": "value:T", "start": 35, "end": 42 }] }]
         },
-        {
+          {
           "name": "unused-generic-body-gets-only-3",
-          "refused": [{ "code": "CAP04", "at": "value", "start": 36, "end": 41, "related": [{ "at": "", "start": 36, "end": 36 }] }]
+          "refused": [{ "code": "CAP04", "at": "value", "start": 40, "end": 45, "related": [{ "at": "clone", "start": 46, "end": 51 }] }]
         },
-        {
+          {
           "name": "unused-generic-body-gets-only-4",
-          "refused": [{ "code": "KIND01", "at": "Clone", "start": 38, "end": 43, "related": [] }]
+          "refused": [{ "code": "KIND01", "at": "Clone", "start": 42, "end": 47, "related": [] }]
         },
-        {
+          {
           "name": "unused-generic-body-gets-only-5",
           "refused": [{ "code": "CAP03", "at": "T", "start": 34, "end": 35, "related": [{ "at": "Clone", "start": 26, "end": 31 }] }]
         },
-        { "name": "explicit-copy-in-a-generic-function", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 51 }] }
+          { "name": "explicit-copy-in-a-generic-function", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 51 }] }
       ]
     },
     {

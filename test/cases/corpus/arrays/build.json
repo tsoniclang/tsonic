@@ -67,34 +67,42 @@
       "rule": "only length is decided at specialization; an open element supplies no copy or default",
       "cases": [
         { "name": "only-length-decided-at-specialization-1", "accepted": true },
-        {
+          {
           "name": "only-length-decided-at-specialization-2",
           "refused": [{ "code": "CALL02", "at": "new string[N]()", "start": 50, "end": 65, "expected": 1, "actual": 0, "related": [{ "at": "build<1>()", "start": 87, "end": 97 }] }]
         },
-        { "name": "only-length-decided-at-specialization-3", "accepted": true },
-        {
+          { "name": "only-length-decided-at-specialization-3", "accepted": true },
+          {
           "name": "only-length-decided-at-specialization-4",
           "refused": [{ "code": "CALL02", "at": "[1,2]", "start": 73, "end": 78, "expected": 0, "actual": 2, "related": [{ "at": "build<0>()", "start": 100, "end": 110 }] }]
         },
-        {
+          {
           "name": "only-length-decided-at-specialization-5",
           "refused": [{ "code": "BODY02", "at": "false", "start": 75, "end": 80, "expected": "UInt32", "actual": "Boolean" }]
         },
-        {
+          {
           "name": "only-length-decided-at-specialization-6",
           "refused": [{ "code": "BODY04", "at": "value", "start": 79, "end": 84, "related": [{ "at": "value:T", "start": 45, "end": 52 }] }]
         },
-        {
-          "name": "only-length-decided-at-specialization-7",
-          "refused": [{ "code": "FINISH02", "at": "new T[N]()", "start": 52, "end": 62, "related": [{ "at": "new T[N]()", "start": 52, "end": 62 }] }]
+          {
+            "name": "only-length-decided-at-specialization-7",
+            "accepted": true
+          },
+          {
+            "name": "only-length-decided-at-specialization-7-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "only-length-decided-at-specialization-7-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "endArray<Ticket, 1>(move(v))", "start": 334, "end": 362, "related": [{ "at": "}", "start": 286, "end": 287 }] }]
         },
-        { "name": "only-length-decided-at-specialization-8", "accepted": true },
-        {
+          { "name": "only-length-decided-at-specialization-8", "accepted": true },
+          {
           "name": "only-length-decided-at-specialization-9",
           "refused": [{ "code": "CALL02", "at": "new T[N]()", "start": 59, "end": 69, "related": [{ "at": "build<int32,1>()", "start": 91, "end": 107 }] }]
         },
-        { "name": "only-length-decided-at-specialization-10", "refused": [{ "code": "SIG01", "at": "void", "start": 97, "end": 101 }] },
-        {
+          { "name": "only-length-decided-at-specialization-10", "refused": [{ "code": "SIG01", "at": "void", "start": 97, "end": 101 }] },
+          {
           "name": "generic-specialization-length-only", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [true], "gives": 3 }, { "call": "run", "with": [false], "gives": 4 }]
         }

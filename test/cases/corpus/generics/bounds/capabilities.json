@@ -19,15 +19,15 @@
       "rule": "explicit copy retains its core operation, signature, single read and exact result",
       "cases": [
         { "name": "explicit-copy-retains-core-operation-1", "accepted": true },
-        {
+          {
           "name": "explicit-copy-retains-core-operation-2",
           "refused": [{ "code": "BODY04", "at": "item", "start": 109, "end": 113, "related": [{ "at": "item:Point", "start": 84, "end": 94 }] }]
         },
-        {
+          {
           "name": "explicit-copy-retains-core-operation-3",
-          "refused": [{ "code": "CAP04", "at": "item", "start": 96, "end": 100, "related": [{ "at": "", "start": 96, "end": 96 }] }]
+          "refused": [{ "code": "CAP04", "at": "item", "start": 96, "end": 100, "related": [{ "at": "clone", "start": 101, "end": 106 }] }]
         },
-        { "name": "change-of-an-explicit-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
+          { "name": "change-of-an-explicit-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
       ]
     },
     {
@@ -54,27 +54,27 @@
       "rule": "claims require every actual field, but not phantom arguments, and work across declaration order",
       "cases": [
         { "name": "claims-require-actual-field-but-1", "accepted": true },
-        { "name": "claims-require-actual-field-but-2", "accepted": true },
-        {
+          { "name": "claims-require-actual-field-but-2", "accepted": true },
+          {
           "name": "claims-require-actual-field-but-3",
           "refused": [{ "code": "CAP03", "at": "Part|null", "start": 50, "end": 59, "related": [{ "at": "Copy", "start": 23, "end": 27 }] }]
         },
-        { "name": "claims-require-actual-field-but-4", "accepted": true },
-        { "name": "claims-require-actual-field-but-5", "accepted": true },
-        {
+          { "name": "claims-require-actual-field-but-4", "accepted": true },
+          { "name": "claims-require-actual-field-but-5", "accepted": true },
+          {
           "name": "claims-require-actual-field-but-6",
           "refused": [{ "code": "CAP03", "at": "T|null", "start": 38, "end": 44, "related": [{ "at": "Clone", "start": 27, "end": 32 }] }]
         },
-        {
+          {
           "name": "claims-require-actual-field-but-7",
           "refused": [{ "code": "CAP02", "at": "Clone", "start": 33, "end": 38, "related": [{ "at": "@reference", "start": 0, "end": 10 }] }]
         },
-        {
+          {
           "name": "claims-require-actual-field-but-8",
-          "refused": [{ "code": "CAP04", "at": "x", "start": 57, "end": 58, "related": [{ "at": "clone", "start": 47, "end": 52 }] }]
+          "refused": [{ "code": "CAP04", "at": "x", "start": 45, "end": 46, "related": [{ "at": "clone", "start": 47, "end": 52 }] }]
         },
-        { "name": "claims-require-actual-field-but-9", "refused": [{ "code": "CAP01", "at": "Clone", "start": 23, "end": 28 }] },
-        {
+          { "name": "claims-require-actual-field-but-9", "refused": [{ "code": "CAP01", "at": "Clone", "start": 23, "end": 28 }] },
+          {
           "name": "claims-actual-field-phantom-output", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 6 }, { "call": "run", "with": [0], "gives": 20 }]
         }
@@ -84,18 +84,18 @@
       "rule": "opt-in is canonical, order-independent and never authorizes copying a noncopyable alternative",
       "cases": [
         { "name": "opt-canonical-order-independent-never-1", "accepted": true },
-        { "name": "opt-canonical-order-independent-never-2", "accepted": true },
-        {
+          { "name": "opt-canonical-order-independent-never-2", "accepted": true },
+          {
           "name": "opt-canonical-order-independent-never-3",
           "refused": [{ "code": "BIND01", "at": "Clone", "start": 29, "end": 34, "related": [{ "at": "Clone", "start": 23, "end": 28 }] }]
         },
-        {
+          {
           "name": "opt-canonical-order-independent-never-4",
-          "refused": [{ "code": "CAP04", "at": "x", "start": 134, "end": 135, "related": [{ "at": "clone", "start": 124, "end": 129 }] }]
+          "refused": [{ "code": "CAP04", "at": "x", "start": 122, "end": 123, "related": [{ "at": "clone", "start": 124, "end": 129 }] }]
         },
-        { "name": "opt-canonical-order-independent-never-5", "refused": [{ "code": "SYN03", "at": "{", "start": 23, "end": 24 }] },
-        { "name": "opt-canonical-order-independent-never-6", "refused": [{ "code": "SYN03", "at": "implements", "start": 26, "end": 36 }] },
-        {
+          { "name": "opt-canonical-order-independent-never-5", "refused": [{ "code": "SYN03", "at": "{", "start": 23, "end": 24 }] },
+          { "name": "opt-canonical-order-independent-never-6", "refused": [{ "code": "SYN03", "at": "implements", "start": 26, "end": 36 }] },
+          {
           "name": "opt-in-canonical-order-output", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [-4], "gives": 45 }]
         }

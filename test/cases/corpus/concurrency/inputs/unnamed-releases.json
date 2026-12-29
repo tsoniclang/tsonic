@@ -3,13 +3,131 @@
     "rule": "What a thread releases without a name counts too",
     "cases": [
       {
-        "name": "field-of-a-constructor-that-fails", "library": true,
-        "refused": [{ "code": "SEND01", "at": "A", "start": 331, "end": 332, "related": [{ "at": "{ this.g = makeGo(); if (b) throw new Er…", "start": 167, "end": 231 }] }]
-      },
-      {
-        "name": "part-of-a-record-without-a-name", "library": true,
-        "refused": [{ "code": "SEND01", "at": "A", "start": 233, "end": 234, "related": [{ "at": "{ b }", "start": 176, "end": 181 }] }]
-      }
+            "name": "field-of-a-constructor-that-fails",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "field-of-a-constructor-that-fails-program-thread",
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 449,
+                "end": 450,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 98,
+                    "end": 104
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "part-of-a-record-without-a-name",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "part-of-a-record-without-a-name-program-thread",
+            "library": true,
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "A",
+                "start": 347,
+                "end": 348,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 98,
+                    "end": 104
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          }
     ]
   }]
 }

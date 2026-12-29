@@ -71,7 +71,7 @@
       "rule": "an editor cannot duplicate an exclusive loan",
       "cases": [{
         "name": "editor-cannot-duplicate-exclusive-loan",
-        "refused": [{ "code": "CAP04", "at": "e", "start": 163, "end": 164, "related": [{ "at": "clone", "start": 159, "end": 164 }] }]
+        "refused": [{ "code": "CAP04", "at": "e", "start": 157, "end": 158, "related": [{ "at": "clone", "start": 159, "end": 164 }] }]
       }]
     },
     {

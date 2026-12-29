@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 function size(): uint32 { return 31; }
 const k: uint32 = size();
 export function run(): int32 {

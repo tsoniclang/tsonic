@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class Pair<U extends Clone> {
     value: U;
     constructor(value: owned<U>) { this.value = move(value); }

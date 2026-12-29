@@ -78,36 +78,79 @@
           "name": "a-closed-type", "library": true,
           "refused": [{ "code": "BOUND01", "at": "int32", "start": 79, "end": 84, "related": [{ "at": "Ordered", "start": 64, "end": 71 }] }]
         },
-        {
+          {
           "name": "a-parameter-without-the-bound", "library": true,
           "refused": [{ "code": "BOUND01", "at": "T", "start": 88, "end": 89, "related": [{ "at": "Ordered", "start": 66, "end": 73 }] }]
         },
-        { "name": "a-parameter-with-the-bound", "library": true, "accepted": [] },
-        {
+          { "name": "a-parameter-with-the-bound", "library": true, "accepted": [] },
+          {
           "name": "in-a-body", "library": true,
           "refused": [{ "code": "BOUND01", "at": "T", "start": 103, "end": 104, "related": [{ "at": "Clone", "start": 66, "end": 71 }] }]
         },
-        {
+          {
           "name": "another-number", "library": true,
           "refused": [{ "code": "BOUND01", "at": "uint32", "start": 50, "end": 56, "related": [{ "at": "int32 | float64", "start": 27, "end": 42 }] }]
         },
-        {
+          {
           "name": "another-shape", "library": true,
           "refused": [{ "code": "BOUND01", "at": "{ y: int32 }", "start": 47, "end": 59, "related": [{ "at": "{ x: int32 }", "start": 27, "end": 39 }] }]
         },
-        {
+          {
           "name": "nothing-about-the-result", "library": true,
           "refused": [{ "code": "FIELD04", "at": "rank", "start": 123, "end": 127, "related": [] }]
         },
-        {
+          {
           "name": "a-result-is-no-argument", "library": true,
           "refused": [{ "code": "BOUND01", "at": "F<T>", "start": 100, "end": 104, "related": [{ "at": "Ordered", "start": 66, "end": 73 }] }]
         },
-        { "name": "in-a-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 42, "evaluation": "CODE03" }] },
-        {
-          "name": "another-type-in-a-text", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "code", "start": 424, "end": 428, "text": { "at": "string", "start": 19, "end": 25 }, "related": [{ "at": "Ordered", "start": 246, "end": 253 }], "applications": [{ "name": "f<Sorted>", "at": "f<Sorted>()", "start": 576, "end": 587 }] }]
-        }
+          {
+            "name": "in-a-text",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 42,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "another-type-in-a-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "BOUND01",
+                "at": "code",
+                "start": 487,
+                "end": 491,
+                "text": {
+                  "at": "string",
+                  "start": 19,
+                  "end": 25
+                },
+                "related": [
+                  {
+                    "at": "Ordered",
+                    "start": 309,
+                    "end": 316
+                  }
+                ],
+                "applications": [
+                  {
+                    "name": "f<Sorted>",
+                    "at": "f<Sorted>()",
+                    "start": 639,
+                    "end": 650
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
@@ -145,31 +188,31 @@
           "name": "no-entry-with-a-bound", "library": true,
           "refused": [{ "code": "KIND01", "at": "[_]", "start": 24, "end": 27, "related": [] }, { "code": "KIND01", "at": "[_, _]", "start": 63, "end": 69, "related": [] }, { "code": "KIND01", "at": "[]", "start": 105, "end": 107, "related": [] }]
         },
-        {
+          {
           "name": "comptime-and-typefn", "library": true,
           "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 25, "end": 41, "related": [] }, { "code": "KIND01", "at": "typefn<1>", "start": 79, "end": 88, "related": [] }]
         },
-        {
+          {
           "name": "a-type-parameter", "library": true,
           "refused": [{ "code": "KIND01", "at": "T", "start": 72, "end": 73, "related": [] }, { "code": "KIND01", "at": "T", "start": 123, "end": 124, "related": [] }, { "code": "KIND01", "at": "this", "start": 164, "end": 168, "related": [] }]
         },
-        {
+          {
           "name": "a-class-and-one-number", "library": true,
-          "refused": [{ "code": "KIND01", "at": "C", "start": 37, "end": 38, "related": [] }, { "code": "KIND01", "at": "int32", "start": 76, "end": 81, "related": [] }, { "code": "KIND01", "at": "int32 | string", "start": 119, "end": 133, "related": [] }]
+          "refused": [{ "code": "KIND01", "at": "C", "start": 37, "end": 38, "related": [] }, { "code": "KIND01", "at": "int32", "start": 76, "end": 81, "related": [] }, { "code": "KIND01", "at": "int32 | C", "start": 119, "end": 128, "related": [] }]
         },
-        {
+          {
           "name": "twice-the-same", "library": true,
           "refused": [{ "code": "BIND01", "at": "Clone", "start": 70, "end": 75, "related": [{ "at": "Clone", "start": 62, "end": 67 }] }, { "code": "BIND01", "at": "Ordered", "start": 123, "end": 130, "related": [{ "at": "Ordered", "start": 113, "end": 120 }] }]
         },
-        {
+          {
           "name": "together-with-another-bound", "library": true,
           "refused": [{ "code": "KIND01", "at": "typefn<[Clone]>", "start": 17, "end": 32, "related": [] }]
         },
-        {
+          {
           "name": "a-name-that-does-not-exist", "library": true,
           "refused": [{ "code": "BIND02", "at": "Missing", "start": 25, "end": 32, "related": [] }]
         },
-        {
+          {
           "name": "a-type-of-the-program-named-typefn", "library": true,
           "refused": [{ "code": "KIND01", "at": "[Clone]", "start": 48, "end": 55, "related": [] }]
         }
