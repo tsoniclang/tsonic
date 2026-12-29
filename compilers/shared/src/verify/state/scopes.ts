@@ -2,6 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
+import { StatementRef } from "../../core/bodies/structure.js";
 import { Begin } from "../../core/operations/build.js";
 import { Scope } from "../../core/operations/control.js";
 import { filled } from "../../core/bodies/fillers.js";
@@ -29,6 +30,7 @@ export class Scopes {
     // One more than the last operation that fills each slot, or zero.
     private fillers: Uint32Vector;
     // The result is an object that this body builds.
+    builds: boolean;
     receiver: SlotId | null;
 
     constructor(body: Body, subjects: Subjects, consuming: boolean) {
@@ -40,6 +42,7 @@ export class Scopes {
         this.operations = zeros(scopes);
         this.ranks = zeros(body.rows.slots.count());
         this.fillers = zeros(body.rows.slots.count());
+        this.builds = false;
         this.receiver = null;
         // Start each run at its first slot. Each insertion advances it to the next free position.
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
@@ -98,7 +101,12 @@ export class Scopes {
                 this.operations.replace(operation.mark.position, row);
             }
             if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) {
-                this.receiver = operation.result;
+                this.builds = true;
+                const tree = body.structure();
+                const node = tree.link(new Id<OperationRow>(row - 1)).point.node;
+                if (is<StatementRef>(node) && node.position === tree.root.position) {
+                    this.receiver = operation.result;
+                }
             }
             if (is<Parts>(operation)) {
                 const slots = partSlots(body.rows, operation);
