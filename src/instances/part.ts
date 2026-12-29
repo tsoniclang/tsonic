@@ -1,4 +1,4 @@
-import { cloneOf, MachineTarget } from "../core/operations/machine.js";
+import { Atomic, cloneOf, MachineTarget } from "../core/operations/machine.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -6,7 +6,7 @@ import { PairIndex } from "../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
-import { BuiltInTarget, Call, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
+import { Call, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/storage/key.js";
@@ -101,14 +101,10 @@ export class References {
                 if (target.view !== null) this.type(target.view);
                 const clone = cloneOf(target.operation);
                 if (clone !== null) appendRow(this.calls, new BodyUse(clone, row.origin));
-            } else if (is<BuiltInTarget>(target)) {
-                this.type(target.type);
-                const view = target.view;
-                if (view !== null) this.type(view);
-                const pending = target.pending;
-                if (pending !== null) {
-                    if (is<Id<TypeRow>>(pending.success)) this.type(pending.success);
-                    if (is<Id<TypeRow>>(pending.failure)) this.type(pending.failure);
+                const action = target.operation;
+                if (is<Atomic>(action)) {
+                    if (is<Id<TypeRow>>(action.order)) this.type(action.order);
+                    if (is<Id<TypeRow>>(action.failure)) this.type(action.failure);
                 }
             }
             const open = openTarget(target);

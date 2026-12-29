@@ -264,7 +264,10 @@ export class Selector implements ImplicitlyCopyable {
     readonly request: Request;
     readonly index: NodeId;
 
-    constructor(request: Request, index: NodeId) {
+    readonly trusted: boolean;
+
+    constructor(request: Request, index: NodeId, trusted: boolean) {
+        this.trusted = trusted;
         this.request = request;
         this.index = index;
     }

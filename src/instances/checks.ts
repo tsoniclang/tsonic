@@ -6,7 +6,7 @@ import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { ArrayBuild, ClosureBuild } from "../core/operations/build.js";
-import { BuiltInTarget, Call } from "../core/operations/call.js";
+import { Call } from "../core/operations/call.js";
 import { type Constant } from "../core/storage/constant.js";
 import { type ExternalId, ExternalKey } from "../core/storage/key.js";
 import type { Origin } from "../core/storage/origin.js";
@@ -20,11 +20,11 @@ import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { kindList, kindWord } from "../types/domains/domains.js";
+import { kindList } from "../types/domains/domains.js";
 import type { Types } from "../types/formation/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { allowed } from "../types/relations/keys.js";
-import { builtFetchAdd, builtPop } from "../types/builtins/operations.js";
+import { builtPop } from "../types/builtins/operations.js";
 import { partition } from "../types/relations/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { closed, type InvalidShift, length, Numbers } from "./numbers.js";
@@ -92,29 +92,21 @@ export class Dimensions {
         return false;
     }
 
-    builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
-        const bad = invalidOrder(types, map, target);
-        if (bad !== null) {
-            const sites = this.sites.typeArgument(origin, bad.input);
-            reports.report(Finding.difference(issueCALL03, sites.primary, sites.related, bad.expected, bad.actual));
-            return false;
-        }
-        if (target.operation.same(builtFetchAdd) && types.kind(target.type).same(kindWord)) {
-            return this.integerWord(types, map.type(target.type), origin, reports);
-        }
-        return true;
-    }
-
     // An operation that these types do not allow, or a number that its contract excludes.
     called(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
         const op = row.operation;
         if (!is<Call>(op)) return true;
         const called = op.target;
-        if (is<BuiltInTarget>(called)) return this.builtIn(types, map, called, row.origin, reports);
         if (is<MachineTarget>(called)) {
             const operation = called.operation;
-            if (is<Atomic>(operation) && is<FetchAdd>(operation.action)) {
-                return this.integerWord(types, map.type(called.type), row.origin, reports);
+            if (is<Atomic>(operation)) {
+                const bad = invalidOrder(types, map, operation);
+                if (bad !== null) {
+                    const sites = this.sites.typeArgument(row.origin, bad.input);
+                    reports.report(Finding.difference(issueCALL03, sites.primary, sites.related, bad.expected, bad.actual));
+                    return false;
+                }
+                return !is<FetchAdd>(operation.action) || this.integerWord(types, map.type(called.type), row.origin, reports);
             }
             if (is<ListAction>(operation) && is<Pop>(operation.action) && types.open(called.type)
                 && !allowed(types, builtPop, map.type(called.type))) {

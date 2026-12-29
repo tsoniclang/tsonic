@@ -50,13 +50,24 @@ export class Request implements ImplicitlyCopyable {
     readonly checked: boolean;
     // An argument whose parameter is not known yet.
     readonly waits: boolean;
+    changing: boolean;
 
     constructor(node: NodeId, expected: Expectation, checked: boolean, waits: boolean) {
         this.node = node;
         this.expected = expected;
         this.checked = checked;
         this.waits = waits;
+        this.changing = false;
     }
+
+    static destination(node: NodeId): Request {
+        let place = new Request(node, null, false, false);
+        place.changing = true;
+        return place;
+    }
+
+    // Change reaches the base of a projection. It never reaches its key.
+    receiver(node: NodeId): Request { return this.changing ? Request.destination(node) : this.child(node, null); }
 
     child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, false); }
 

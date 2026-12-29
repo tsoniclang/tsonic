@@ -1,11 +1,11 @@
-import { MachineTarget, ReplaceValue } from "../../../src/core/operations/machine.js";
+import { ListAction, MachineTarget, Push, ReplaceValue } from "../../../src/core/operations/machine.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { Ways } from "../../../src/core/bodies/ways.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../../../src/core/operations/build.js";
-import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { Call, elementUse } from "../../../src/core/operations/call.js";
 import { Arithmetic, below, Bound, OpenCompute, through, Test } from "../../../src/core/operations/compute.js";
 import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
@@ -34,7 +34,6 @@ import { opAdd } from "../../../src/syntax/tokens/operators.js";
 import { Kind, kindUInt32 } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import { OpenOperation } from "../../../src/types/builtins/open-numbers.js";
-import { builtErrorText } from "../../../src/types/builtins/operations.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
 import { createReports } from "./checked.tsonic.js";
@@ -85,7 +84,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
     if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
     if (name === "MachineTarget") return new Call(slot, new MachineTarget(new ReplaceValue(), one, two), none);
-    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtErrorText, one, two, null), none);
+    if (name === "ElementAccess") return new Call(slot, new MachineTarget(new ListAction(new Push(), null), one, null), none);
     let arms = new IdList<TypeRow>();
     arms.append(one);
     if (name === "Test") return new Test(slot, place, rows.pool.run(arms), null, two);
@@ -119,11 +118,9 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
     if (is<Arithmetic>(row)) return row.domain.same(domainInt8) ? 1 : 9;
     if (is<Call>(row)) {
         const target = row.target;
-        if (is<MachineTarget>(target)) {
-            const view = target.view;
-            return view === null ? 0 : sample.closed(target.type) * 10 + sample.closed(view);
-        }
-        if (!is<BuiltInTarget>(target)) return 0;
+        if (!is<MachineTarget>(target)) return 0;
+        const elements = elementUse(target);
+        if (elements !== null) return sample.closed(elements.type);
         const view = target.view;
         return view === null ? 0 : sample.closed(target.type) * 10 + sample.closed(view);
     }

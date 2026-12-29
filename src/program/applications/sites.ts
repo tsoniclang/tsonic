@@ -6,7 +6,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
-import { BuiltInTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
+import { elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { type Bound, through } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
@@ -37,7 +37,7 @@ import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindAbsence, kindString, kindBlock, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
-import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { type Input, noArguments, ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
 import { Contents } from "../types/contents.js";
@@ -395,7 +395,7 @@ export class BodyEvidence implements Evidence {
     }
 
     returns(target: Target, callee: TypeId | null): boolean {
-        if (is<BuiltInTarget | MachineTarget>(target)) {
+        if (is<MachineTarget>(target)) {
             const access = elementUse(target);
             // A miss can return null even if no element can exist.
             if (access === null || !access.use.takes || access.use.misses) return true;
@@ -431,7 +431,6 @@ export class BodyEvidence implements Evidence {
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         if (is<EvaluationTarget>(target)) return 0;
         if (is<MachineTarget>(target)) return projection(target) === null ? 0 : 1;
-        if (is<BuiltInTarget>(target)) return target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
 
@@ -440,10 +439,6 @@ export class BodyEvidence implements Evidence {
             const mode = projection(target);
             if (mode === null) throw new Error("Expected an operation that lends");
             return new OriginPromise(0, 0, null, mode, true);
-        }
-        if (is<BuiltInTarget>(target)) {
-            const lends = target.operation.effect.lends;
-            return new OriginPromise(0, 0, null, lends ? target.operation.inputs.at(0) : readPassing, true);
         }
         return rowAt(this.promises(target, callee), position);
     }
@@ -494,7 +489,6 @@ export class BodyEvidence implements Evidence {
 
     replaces(target: Target, input: uint32): boolean {
         if (is<MachineTarget>(target)) return input === 0 && is<ReplaceValue>(target.operation);
-        if (is<BuiltInTarget>(target)) return false;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
@@ -510,7 +504,6 @@ export class BodyEvidence implements Evidence {
 
     keeps(target: Target, input: uint32): boolean {
         if (is<MachineTarget>(target)) return false;
-        if (is<BuiltInTarget>(target)) return false;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).input(input).retained;
     }

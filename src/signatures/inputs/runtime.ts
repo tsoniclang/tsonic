@@ -1,7 +1,6 @@
 import type { ExternalHead } from "./bounded.js";
 import { CallbackExecutor } from "../../source/facts.js";
 // Check runtime contracts at declaration. Only the checked role and types reach a writer.
-import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
@@ -15,8 +14,7 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { ruleOf } from "./categories.js";
 
 function pointer(key: string): boolean {
-    return key === "pointer.address" || key === "pointer.view" || key === "pointer.edit"
-        || key === "pointer.heapAllocate" || key === "pointer.freeBlock" || key === "pointer.copyPrefix"
+    return key === "pointer.address" || key === "pointer.copyPrefix"
         || key === "pointer.cast" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write";
 }
 
@@ -34,25 +32,10 @@ function nominal(bindings: Bindings, types: Types, type: TypeId, key: string): b
     return rule !== null && (rule.runtime ?? "") === key;
 }
 
-// The target reader verifies the exact closed set of native payload identities.
-function payload(types: Types, type: TypeId): boolean {
-    if (types.open(type)) return false;
-    if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kindNominal);
-    for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
-        if (!types.kind(types.alternative(type, i)).same(kindNominal)) return false;
-    }
-    return true;
-}
-
 function callback(types: Types, type: TypeId, inputs: uint32): boolean {
     if (!types.kind(type).same(kindCallable) || types.parameterCount(type) !== inputs) return false;
-    // A generic worker may return a value derived from its owned input. The thread proof checks both closed types.
     const result = types.resultBinding(type);
-    if (!result.access.value()) return false;
-    for (let i: uint32 = 0; i < result.count(); i += 1) {
-        const source = result.at(i).parameter;
-        if (inputs !== 1 || source === null || source !== 0) return false;
-    }
+    if (!result.access.value() || result.count() !== 0) return false;
     return inputs === 0 || types.parameterAccess(type, 0).owned();
 }
 
@@ -76,13 +59,6 @@ function detail(types: Types, type: TypeId, text: boolean): boolean {
     return true;
 }
 
-function optionalNominal(types: Types, type: TypeId): boolean {
-    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== 2) return false;
-    const left = types.kind(types.alternative(type, 0));
-    const right = types.kind(types.alternative(type, 1));
-    return (left.same(kindAbsence) && right.same(kindNominal)) || (left.same(kindNominal) && right.same(kindAbsence));
-}
-
 export function registration(types: Types, type: TypeId): boolean {
     if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) return false;
     const resume = types.parameterType(type, 0);
@@ -94,17 +70,13 @@ export function registration(types: Types, type: TypeId): boolean {
     return (left.same(kindAbsence) && right.same(kindError)) || (left.same(kindError) && right.same(kindAbsence));
 }
 
-// A runtime call must never be allowed to keep or invoke an input contrary to its declaration.
-// A worker can enter immediately or later. A reference predicate is repeatedly
-// called only after registration. The other runtime callbacks have one call time.
-function calls(item: Item, slot: uint32, time: CallTime, passes: boolean): boolean {
-    const foreign = time.same(calledForeign);
-    const during = foreign || time.same(calledDuring);
-    const later = foreign || time.same(calledLater) || time.same(calledRepeated);
+// Registration is synchronous. Detach runs later and the live question can repeat.
+function calls(item: Item, slot: uint32, time: CallTime): boolean {
+    const during = time.same(calledDuring);
+    const later = time.same(calledLater) || time.same(calledRepeated);
     let repeated = false;
     let entered = false;
     let deferred = false;
-    let worker = false;
     let handled = false;
     let keeps = true;
     for (let i: uint32 = 0; i < item.count(); i += 1) {
@@ -112,16 +84,15 @@ function calls(item: Item, slot: uint32, time: CallTime, passes: boolean): boole
         if (!row.subject.same(subjectInput) || row.position !== slot) continue;
         const fact = row.fact;
         if (is<Keeps>(fact)) keeps = fact.possible;
-        else if (is<Accepts>(fact)) handled = fact.errors && !fact.kernel && fact.passes === passes;
+        else if (is<Accepts>(fact)) handled = fact.errors && !fact.kernel && !fact.passes;
         else if (is<CallTime>(fact)) {
             if (fact.same(calledDuring)) entered = true;
             else if (fact.same(calledLater)) deferred = true;
-            else if (fact.same(calledForeign)) worker = true;
             else if (fact.same(calledRepeated)) repeated = true;
             else return false;
         }
     }
-    return handled && entered === during && deferred === later && worker === foreign && keeps === later
+    return handled && entered === during && deferred === later && keeps === later
         && repeated === time.same(calledRepeated);
 }
 
@@ -198,17 +169,9 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         if (this.arity !== 1 || count === 0) return false;
         if (key === "memory.list") return count === 1 && this.input(types, 0, kindUInt32) && this.range(types, this.result, kindList);
         const first = types.parameterType(this.type, 0);
-        if (key === "pointer.heapAllocate") return count === 1 && this.input(types, 0, kindUInt32)
-            && this.address(bindings, types, this.result);
-        if (key === "pointer.freeBlock" || key === "pointer.copyPrefix") {
-            if (!types.kind(this.result).same(kindVoid) || !this.address(bindings, types, first)) return false;
-            if (key === "pointer.freeBlock") return count === 2 && this.input(types, 1, kindUInt32);
-            return count === 3 && first.same(types.parameterType(this.type, 1)) && this.input(types, 2, kindUInt32);
-        }
         if (key === "pointer.address") return count === 1 && this.range(types, first, kindSlice) && this.address(bindings, types, this.result);
-        if (!this.address(bindings, types, first) || !this.range(types, this.result, kindSlice)) return false;
-        if (key === "pointer.view") return count === 2 && this.input(types, 1, kindUInt32);
-        return key === "pointer.edit" && count === 3 && this.input(types, 1, kindUInt32) && this.input(types, 2, kindUInt32);
+        return key === "pointer.copyPrefix" && count === 3 && types.kind(this.result).same(kindVoid)
+            && this.address(bindings, types, first) && first.same(types.parameterType(this.type, 1)) && this.input(types, 2, kindUInt32);
     }
 
     private launch(bindings: Bindings, types: Types, count: uint32, item: Item): boolean {
@@ -230,49 +193,27 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         return false;
     }
 
-    private executor(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
+    private operation(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
         const result = this.result;
-        if (key === "task.spawn" || key === "thread.spawn") {
-            if (this.arity !== 1 || count !== 1 || !types.bounds.threadBound(this.declaration, 0, sendable)) return false;
-            const job = types.parameterType(this.type, 0);
-            if (!callback(types, job, 0) || !types.callableOnce(job) || !types.threadQualified(job, sendable)
-                || types.threadQualified(job, shareable) || !this.parameter(types, types.resultType(job), 0)
-                || !calls(item, 0, calledForeign, false)) return false;
-            const handle = key === "task.spawn" ? types.kind(result).same(kindTask) : nominal(bindings, types, result, "thread.handle");
-            return handle && this.parameter(types, types.argument(result, 0), 0);
-        }
         if (this.arity !== 0) return false;
         if (key === "failure.claim") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindBoolean);
-        if (key === "failure.detail") return count === 1 && this.input(types, 0, kindError) && optionalNominal(types, result);
-        if (key === "failure.damaged") return count === 1 && this.input(types, 0, kindString) && types.kind(result).same(kindNever);
         if (key === "failure.host") return count === 4 && detail(types, types.parameterType(this.type, 0), false)
             && detail(types, types.parameterType(this.type, 1), true) && this.input(types, 2, kindString)
             && this.input(types, 3, kindString) && types.kind(result).same(kindNever);
         if (key === "target.linux") return count === 0 && types.kind(result).same(kindBoolean);
         if (key === "gpu.launch") return this.launch(bindings, types, count, item);
-        if (key === "loop.idle") return count === 0 && types.kind(result).same(kindInt64);
-        if (key === "diagnostics.stack") return count === 0 && types.kind(result).same(kindString);
         if (count === 0) return false;
         const first = types.parameterType(this.type, 0);
         if (key === "task.uncaught") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
-        if (key === "task.background") return count === 1 && task(types, first) && action(types, result);
-        if (key === "task.microtask") return count === 1 && action(types, first) && types.kind(result).same(kindVoid)
-            && calls(item, 0, calledLater, false);
         if (key === "task.suspend") {
             if ((count !== 2 && count !== 3) || !task(types, result) || !registration(types, first)
-                || !action(types, types.parameterType(this.type, 1)) || !calls(item, 0, calledDuring, false)
-                || !calls(item, 1, calledLater, false)) return false;
+                || !action(types, types.parameterType(this.type, 1)) || !calls(item, 0, calledDuring)
+                || !calls(item, 1, calledLater)) return false;
             if (count === 2) return true;
             const query = types.parameterType(this.type, 2);
-            return liveQuestion(types, query) && calls(item, 2, calledRepeated, false);
+            return liveQuestion(types, query) && calls(item, 2, calledRepeated);
         }
-        // The reader also checks exact payload identity at adoption and projection.
-        if (key === "io.adopt") return count === 1 && payload(types, first) && nominal(bindings, types, result, "io.endpoint");
-        if (key === "io.file") return count === 1 && nominal(bindings, types, first, "io.lease") && payload(types, result);
-        if (key === "io.standard") return count === 1 && this.input(types, 0, kindInt32) && nominal(bindings, types, result, "io.endpoint");
-        if (key === "io.close") return count === 1 && nominal(bindings, types, first, "io.endpoint") && types.kind(result).same(kindVoid);
-        return key === "timer.start" && count === 2 && this.input(types, 0, kindUInt32)
-            && this.input(types, 1, kindBoolean) && task(types, result);
+        return false;
     }
 
     matches(bindings: Bindings, types: Types, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
@@ -284,46 +225,31 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                 && this.arity === 1 && types.bounds.plainBound(this.declaration, 0) && types.bounds.numbers(this.declaration, 0) === null
                 && nominal(bindings, types, owner, "pointer.Pointer") && this.address(bindings, types, this.result)
                 && types.nominalOwner(owner).same(types.nominalOwner(this.result));
-            if (this.arity !== 0) return false;
-            if (key === "thread.join") return count === 0 && receiver !== null && receiver.owned()
-                && nominal(bindings, types, owner, "thread.handle") && types.argumentCount(owner) === 1
-                && types.argument(owner, 0).same(this.result);
-            if (pointer(key)) {
-                if (receiver === null || !receiver.read() || !nominal(bindings, types, owner, "pointer.Pointer")
-                    || types.argumentCount(owner) !== 1) return false;
-                const element = types.argument(owner, 0);
-                if (key === "pointer.offset") return count === 1 && this.input(types, 0, kindInt64) && this.result.same(owner);
-                if (key === "pointer.read") return count === 0 && this.result.same(element);
-                return key === "pointer.write" && count === 1 && types.parameterType(this.type, 0).same(element)
-                    && types.kind(this.result).same(kindVoid);
-            }
-            if (count !== 0 || receiver === null || !receiver.read()) return false;
-            if (key === "io.acquire") return nominal(bindings, types, owner, "io.endpoint") && nominal(bindings, types, this.result, "io.lease");
-            if (!nominal(bindings, types, owner, "io.lease")) return false;
-            return key === "io.descriptor" && types.kind(this.result).same(kindInt32);
+            if (this.arity !== 0 || receiver === null || !receiver.read() || !nominal(bindings, types, owner, "pointer.Pointer")
+                || types.argumentCount(owner) !== 1) return false;
+            const element = types.argument(owner, 0);
+            if (key === "pointer.offset") return count === 1 && this.input(types, 0, kindInt64) && this.result.same(owner);
+            if (key === "pointer.read") return count === 0 && this.result.same(element);
+            return key === "pointer.write" && count === 1 && types.parameterType(this.type, 0).same(element)
+                && types.kind(this.result).same(kindVoid);
         }
         if (receiver !== null) return false;
         if (vectorOperation(key) || unfilled(key) || pointer(key)) {
             return this.memory(bindings, types, key, count);
         }
-        return this.executor(bindings, types, key, count, item);
+        return this.operation(bindings, types, key, count, item);
     }
 }
 
 // Check the modes even when the element happens to be implicitly copyable.
 function access(key: string, types: Types, signature: TypeId): boolean {
     const result = types.resultBinding(signature);
-    if (key === "io.file" || key === "pointer.view" || key === "pointer.edit") {
-        if (result.count() !== 1 || (key === "pointer.edit" ? !result.access.mutable() : !result.access.read())) return false;
-        const source = result.at(0).parameter;
-        if (source === null || source !== 0) return false;
-    } else if (!result.access.value() || result.count() !== 0) return false;
+    if (!result.access.value() || result.count() !== 0) return false;
+    const take = key === "task.suspend" || key === "task.uncaught";
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
-        const take = key === "task.suspend" || key === "task.spawn" || key === "thread.spawn" || key === "task.background"
-            || key === "task.microtask" || key === "task.uncaught" || key === "io.adopt";
         if (key === "pointer.address" && index === 0 && mode.read()) continue;
-        const change = (index === 0 && (key === "failure.claim" || key === "pointer.address" || key === "pointer.edit"))
+        const change = (index === 0 && (key === "failure.claim" || key === "pointer.address"))
             || (index === 1 && key === "simd.store");
         if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) return false;
     }
@@ -369,15 +295,11 @@ function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
 }
 
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
-    const stops = key === "failure.host" || key === "failure.damaged";
-    const independent = stops || key === "thread.spawn" || key === "thread.join"
-        || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
-        || key === "io.descriptor" || key === "io.standard" || key === "io.close"
-        || pointer(key) || unfilled(key) || vectorOperation(key);
-    const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"
+    const stops = key === "failure.host";
+    const independent = stops || key === "failure.claim" || key === "target.linux" || pointer(key) || unfilled(key) || vectorOperation(key);
+    const unsafe = (pointer(key) && key !== "pointer.cast") || unfilled(key) || key === "simd.load"
         || key === "simd.store" || key === "simd.gather";
-    const fails = key !== "failure.claim" && key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.adopt" && key !== "io.descriptor"
-        && key !== "memory.array" && (!pointer(key) || key === "pointer.heapAllocate") && !vectorOperation(key);
+    const fails = stops || key === "memory.list" || key === "gpu.launch" || key === "task.suspend";
     const nested = key === "task.suspend" || key === "task.uncaught";
     if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail
         || unsafe !== (effects.condition !== null) || (effects.ends !== null && effects.ends === stops)) return false;
@@ -385,7 +307,5 @@ export function runtimeEffects(key: string, effects: OperationRule, reenters: bo
     if (key === "simd.pack" || key === "simd.lanes") {
         if (device === null || (device.role ?? "") !== "uniform") return false;
     } else if (device !== null) return false;
-    if ((key === "task.spawn" || key === "task.suspend" || key === "timer.start")
-        && (!effects.executionMayFail || !effects.closeMayFail)) return false;
-    return true;
+    return key !== "task.suspend" || (effects.executionMayFail && effects.closeMayFail);
 }

@@ -1,5 +1,5 @@
 import { validAtomicCall, validCollection } from "./machine.js";
-import { Atomic, Allocate, Capacity, Enclose, Exclusive, Free, Interior, Open, projection, Put, Read, Storage as BlockOperation, Take, Transfer, Code8, Code16, ErrorAction, FromCode, ListAction, machineFails, MachineTarget, NativeError, ReplaceValue, ScalarUnit, SliceAction, validMachineShape } from "../../core/operations/machine.js";
+import { Atomic, Allocate, Capacity, Enclose, Exclusive, Free, Interior, Open, projection, Put, Read, Storage as BlockOperation, Take, Transfer, Code8, Code16, ErrorAction, FromCode, ListAction, machineFails, MachineTarget, Message, NativeError, ReplaceValue, ScalarUnit, SliceAction, validMachineShape } from "../../core/operations/machine.js";
 import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
@@ -252,6 +252,10 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
     const actual = is<Id<Slot>>(input) ? body.slot(input).type : storedType(program.value(input));
     const owned = !is<Id<Slot>>(input) || body.slot(input).content.owned();
     if (is<ErrorAction>(action)) {
+        if (is<Message>(action.action)) {
+            return types.kind(type).same(kindError) && types.kind(output).same(kindString)
+                && is<Id<Slot>>(input) && body.slot(input).content.same(readPassing) && body.slot(input).type.same(type);
+        }
         if (!owned || !output.same(type) || !types.kind(type).same(kindError)) return false;
         if (is<NativeError>(action.action)) return actual !== null && types.kind(actual).same(kindNominal);
         return actual === null || types.kind(actual).same(kindString);

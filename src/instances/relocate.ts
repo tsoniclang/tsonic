@@ -1,8 +1,8 @@
-import { AtomicOrders, MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
-import { ListAction, MachineTarget, wordTarget } from "../core/operations/machine.js";
+import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
+import { Atomic, ListAction, MachineTarget } from "../core/operations/machine.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
-import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
+import { EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
 import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/storage/key.js";
 import type { Operand, Taken } from "../core/storage/place.js";
@@ -184,17 +184,9 @@ export class Relocation {
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
 
     // Resolve pending order terms through the template's ordinary type projection.
-    private projectOrder(types: Types, value: OrderArgument): MemoryOrder {
+    projectOrder(types: Types, value: OrderArgument): MemoryOrder {
         if (is<MemoryOrder>(value)) return value;
         return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
-    }
-
-    projectedOrders(types: Types, target: BuiltInTarget): AtomicOrders | null {
-        const pending = target.pending;
-        if (pending === null) return null;
-        const success = this.projectOrder(types, pending.success);
-        const failure = pending.failure;
-        return new AtomicOrders(success, failure === null ? null : this.projectOrder(types, failure));
     }
 
     target(types: Types, target: Target): Target {
@@ -202,19 +194,14 @@ export class Relocation {
         if (is<MachineTarget>(target)) {
             const op = target.operation;
             const view = target.view;
+            const closed = view === null ? null : this.type(view);
+            if (is<Atomic>(op)) {
+                const order = op.order === null ? null : this.projectOrder(types, op.order);
+                const failure = op.failure === null ? null : this.projectOrder(types, op.failure);
+                return new MachineTarget(new Atomic(op.action, order, failure), this.type(target.type), closed);
+            }
             const action = is<ListAction>(op) && op.clone !== null ? new ListAction(op.action, this.instance(op.clone)) : op;
-            return new MachineTarget(action, this.type(target.type), view === null ? null : this.type(view));
-        }
-        if (is<BuiltInTarget>(target)) {
-            const view = target.view;
-            const orders = this.projectedOrders(types, target);
-            const type = this.type(target.type);
-            if (orders !== null) return wordTarget(target.operation, type, orders);
-            return new BuiltInTarget(target.operation, type, view === null ? null : this.type(view), null);
-        }
-        if (is<ValueTarget>(target)) {
-            const known = target.known;
-            return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known), target.exclusive);
+            return new MachineTarget(action, this.type(target.type), closed);
         }
         if (is<RequirementTarget>(target)) return this.witnesses.at(target);
         if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");

@@ -331,18 +331,16 @@ export function run(pid: int32): int32 {
     check(entry.replace("=> pid", "=> { const task = tick(); return pid; }") + " async function tick(): Task<void> {}", true);
 });
 
-test("the checked runtime role survives a local name and rejects incompatible declarations", () => {
-    const facts = { ...whole, thread: "program", reenters: false, fails: true, runtime: "loop.idle" };
+test("a library query asks for the caller executor through its declaration", () => {
+    const facts = { ...whole, thread: "program", executor: "caller", reenters: false, fails: true };
     const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';
     const native = "export declare function elapsed(): int64;";
-    const named = row => [{ name: "elapsed", id: "independent", facts: row }];
-    assert.equal(api.runtimeRole(compile(entry, { native, named: named(facts) }), 0), "loop.idle");
-    assert.equal(api.runtimeRole(compile(entry, { native, named: named(whole) }), 0), null);
-    for (const patch of [{ thread: "any" }, { reenters: true }, { fails: false }, { runtime: "io.endpoint" },
-        { runtime: "timer.start" }, { runtime: "diagnostics.stack" }]) {
-        compile(entry, { native, named: named({ ...facts, ...patch }), refused: ["EXTERNAL02"] });
-    }
-    compile(entry, { native, named: named({ ...facts, runtime: "unlisted" }), refused: ["IN10"] });
+    const named = [{ name: "elapsed", id: "idle", facts }];
+    const program = compile(entry, { native, named, executor: true });
+    const query = range(api.externalCount(program)).find(i => api.externalLink(program, i) === "idle");
+    assert.equal(api.runtimeRole(program, query), null);
+    assert.equal(api.needsExecutor(program), true);
+    assert.equal(api.startsTask(program), false);
 });
 
 test("unfilled storage requires a Plain element and a caller obligation", () => {
@@ -413,7 +411,7 @@ test("a no-call promise conflicts with positive result calls", () => {
         refused: ["EXTERNAL02"] });
 });
 
-suspensionTests(compile, whole);
+suspensionTests(compile, () => api, whole);
 jobTests(compile, () => api, whole);
 freshJobTests(compile, () => api, whole);
 workerTests(compile, whole);

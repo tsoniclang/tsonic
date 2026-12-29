@@ -176,7 +176,7 @@ export class Naming {
                 const name = item.field.of(node);
                 const type = rows.expressions.at(base).type;
                 const field = accessibleField(context, type, name, reports)
-                    ? new SelectField(name, name).select(context, rows, base, reports) : null;
+                    ? new SelectField(name, name, false).select(context, rows, base, reports) : null;
                 if (field === null) this.steps.sound = false;
                 else {
                     const refined = refine(context, rows, field, reports);

@@ -222,6 +222,7 @@ class Spine {
     }
 
     private select(this: mut<Spine>, context: Context, task: Selector): void {
+        this.calls.stack.push(new Subscript(task.request.node, task.trusted));
         const types = context.headers.types();
         this.calls.stack.push(task.request.child(task.index, types.existingPrimitive(kindUInt32)));
     }
@@ -244,7 +245,8 @@ class Spine {
             const own = data.operator.same(unaryLogicalNot) || data.operator.same(unaryAwait);
             const operand = data.operand.of(node);
             const group = data.operator.same(unaryGroupedExpression);
-            this.calls.stack.push(group ? request.arm(operand, request.expected) : request.child(operand, own ? null : request.expected));
+            this.calls.stack.push(group && request.changing ? request.receiver(operand)
+                : group ? request.arm(operand, request.expected) : request.child(operand, own ? null : request.expected));
         } else if (is<Conditional>(data)) {
             this.conditional(context, request, data, reports);
         } else if (is<Index>(data)) {
@@ -256,8 +258,8 @@ class Spine {
             const receiver = data.receiver.of(node);
             this.calls.stack.base = ungroup(syntax, receiver);
             if (this.calls.staticValue(context, rows, request, data, reports)) return;
-            this.calls.stack.push(new SelectField(node, data.name.of(node)));
-            this.calls.stack.push(request.child(receiver, null));
+            this.calls.stack.push(new SelectField(node, data.name.of(node), request.changing));
+            this.calls.stack.push(request.receiver(receiver));
         } else if (is<Call | Construct>(data)) {
             if (is<Construct>(data)) sizes(context, rows, data.target.of(node), reports);
             else if (data.typeArguments !== null) argumentsOf(context, rows, data.typeArguments.of(node), reports);
@@ -292,7 +294,7 @@ class Spine {
         const name = request.leaf(context, rows, reports);
         if (context.bindings.computedExtent(node) && context.bindings.pointed(node)
             && is<Identifier>(context.bindings.syntax().production(node))) {
-            const field = new SelectField(node, node).select(context, rows, name, reports);
+            const field = new SelectField(node, node, false).select(context, rows, name, reports);
             this.calls.stack.results.append(field ?? faulty(context, rows, node));
             return;
         }
@@ -417,6 +419,7 @@ class Spine {
             else if (is<Apply>(task) && task.open()) this.calls.solve(context, rows, task, reports);
             else if (is<Sources>(task)) this.records.learn(context, rows, this.calls.stack, task.literal, reports);
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
+            else if (is<Selector | SelectField>(task) && this.calls.project(context, rows, task, reports)) continue;
             else if (is<Selector>(task)) this.select(context, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);
@@ -538,7 +541,7 @@ export function selectPath(context: mut<Context>, rows: mut<TypedRows>, node: No
     }
     for (let i = sites.count(); i > 0; i -= 1) {
         const field = sites.at(i - 1);
-        const next = new SelectField(field, context.bindings.syntax().child(field, 1)).select(context, rows, selected, reports);
+        const next = new SelectField(field, context.bindings.syntax().child(field, 1), false).select(context, rows, selected, reports);
         if (next === null) return null;
         selected = next;
     }

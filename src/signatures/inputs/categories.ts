@@ -8,7 +8,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
+import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, HiddenStorage, Identity, NativeError, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
@@ -133,12 +133,6 @@ function withoutConstructor(syntax: Syntax, node: NodeId): boolean {
     return true;
 }
 
-function transferableThread(types: Types, owner: DeclarationId, syntax: Syntax, node: NodeId): boolean {
-    return types.bounds.threadBound(owner, 0, sendable) && types.bounds.promise(owner, sendable) !== null
-        && types.bounds.promise(owner, shareable) === null && !(crosses(syntax, node, shareable) ?? false)
-        && withoutConstructor(syntax, node);
-}
-
 // The statements about the class and its head agree. Its members have rules of their own.
 export function checkClass(bindings: Bindings, owner: DeclarationId, types: Types, type: TypeId, reports: mut<Reports>): boolean {
     const syntax: borrow<Syntax> = bindings.syntax();
@@ -170,17 +164,9 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         const owned = category.same(categoryOwner);
         const handle = category.same(categoryHandle);
         const key = facts.runtime ?? "";
-        if (key === "thread.handle") {
-            if (count !== 1 || !owned || grant !== null || !transferableThread(types, owner, syntax, node)
-                || facts.device || facts.release === null || facts.release.finish || bindings.fieldCount(owner) !== 0) fits = false;
-        } else if (key === "io.endpoint") {
-            if (count !== 0 || !handle || !facts.identity || facts.device) fits = false;
-        } else if (key === "gpu.at") {
+        if (key === "gpu.at") {
             if (count !== 0 || !category.same(categoryValue) || !facts.device || facts.encoded
                 || bindings.fieldCount(owner) !== 6 || !withoutConstructor(syntax, node)) fits = false;
-        } else if (key === "io.lease") {
-            if (count !== 0 || !owned || facts.device || bindings.fieldCount(owner) !== 0
-                || facts.release === null || facts.release.finish) fits = false;
         } else if (key === "pointer.Pointer") {
             for (let i: uint32 = 0; i < item.count(); i += 1) {
                 const fact = item.at(i).fact;

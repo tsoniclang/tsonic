@@ -127,7 +127,8 @@ export class FunctionValue implements ImplicitlyCopyable {
     }
 
     input(context: Context, position: uint32): Destination {
-        return Destination.builtIn(context.headers.types().parameterType(this.type, position));
+        const input = context.headers.types().input(this.type, position);
+        return Destination.builtIn(input.type).passing(input.access);
     }
 
     grant(context: Context, position: uint32): Grant {

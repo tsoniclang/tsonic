@@ -1,10 +1,9 @@
 import { Id } from "../../base/identity/id.js";
-import { cloneOf, MachineTarget, ErrorAction, NativeError } from "../../core/operations/machine.js";
-import { BuiltInTarget, type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
-import { type BuiltIn, builtErrorText } from "../../types/builtins/operations.js";
+import { cloneOf, MachineTarget, ErrorAction, Message, NativeError } from "../../core/operations/machine.js";
+import { type Call, EvaluationTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { ClosureId, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { rootScope } from "../../core/storage/marks.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -23,7 +22,7 @@ import type { Source } from "../state/source.js";
 import { type Cell, CellPlace, ConstantPlace, emptyCell, ErrorValue, FunctionValue, type ObjectId, plainCell, ShownValue, TextValue,
     type Value } from "../state/value.js";
 
-type Target = InstanceId | ClosureId | ExternalId | BuiltIn;
+type Target = InstanceId | ClosureId | ExternalId;
 
 // What a loan refers to, or the value itself.
 function behind(machine: Machine, value: Value | null): Value | null {
@@ -59,7 +58,6 @@ function targetOf(machine: Machine, source: Source, code: Verified, call: Call):
     const target = call.target;
     if (is<Id<InstanceKey>>(target)) return target;
     if (is<Id<ExternalKey>>(target)) return target;
-    if (is<BuiltInTarget>(target)) return target.operation;
     if (is<ValueTarget>(target)) return functionOf(machine, source, code, target).target;
     if (!is<SlotTarget>(target)) throw new Error("A closed body has no open target");
     return source.target(source.delivery(shown(machine, code, call).delivery), target.position);
@@ -81,10 +79,9 @@ function immediate(form: BodyForm): boolean {
     return !form.waits && !form.yields;
 }
 
-function permitted(source: Source, target: InstanceId | ClosureId | BuiltIn): boolean {
+function permitted(source: Source, target: InstanceId | ClosureId): boolean {
     if (is<Id<InstanceKey>>(target)) return immediate(source.instance(target).form);
-    if (is<Id<ClosureKey>>(target)) return immediate(source.closure(target).form);
-    return target.same(builtErrorText);
+    return immediate(source.closure(target).form);
 }
 
 // The slots of a new body, or null if the account does not have enough.
@@ -204,7 +201,7 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
         if (!is<ErrorAction>(action) || is<NativeError>(action.action)) {
             return new Prohibited(machine.keepTrail(source), false, null);
         }
-        const error = created(machine, source, code, operation);
+        const error = is<Message>(action.action) ? told(machine, code, operation) : created(machine, source, code, operation);
         complete(machine, source, operation, error);
         return null;
     }
@@ -218,12 +215,7 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
         return null;
     }
     if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source), false, null);
-    if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
-    else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
-    else {
-        const cell = told(machine, code, operation);
-        complete(machine, source, operation, cell);
-    }
+    enter(machine, source, account, operation, target);
     return null;
 }
 
