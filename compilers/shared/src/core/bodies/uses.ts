@@ -51,7 +51,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Arithmetic, Bound, Convert } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
-import { OperandSources, sameNode } from "./operands.js";
+import { callHandoff, OperandSources, sameNode, testHandoff } from "./operands.js";
 import { Fillers, wholeSlot } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
 import {
@@ -71,9 +71,7 @@ import {
 } from "./expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause, Site, Structure } from "./links.js";
 import {
-    Handoff,
     Install,
-    Invoke,
     ExpressionRef,
     Observe,
     type Occurrence,
@@ -322,30 +320,6 @@ class InputUse {
     }
 }
 
-// The proof consumes inputs at Invoke. Validate their typed transfer
-// first so that mapping to Invoke cannot silently repair a damaged take.
-function handoff(node: ExpressionRef, site: Site, call: InvokeValue<Child, Target>, children: List<Child>): boolean {
-    const take = call.handoff;
-    const invoke = call.invoke;
-    if (
-        !sameNode(take.node, node) ||
-        !sameNode(invoke.node, node) ||
-        take.phase >= invoke.phase ||
-        invoke.phase >= rowCount(site.phases) ||
-        !is<Handoff>(rowAt(site.phases, take.phase)) ||
-        !is<Invoke>(rowAt(site.phases, invoke.phase))
-    ) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(children); i += 1) {
-        const point = rowAt(children, i).take;
-        if (!sameNode(point.node, node) || point.phase !== take.phase) {
-            return false;
-        }
-    }
-    return true;
-}
-
 class PhaseIndex {
     private readonly serial: uint32;
     private readonly statements: Uint32Vector;
@@ -415,11 +389,13 @@ class PhaseIndex {
 
     private attach(
         this: mut<PhaseIndex>,
-        tree: Structure,
+        code: Verified,
+        makers: Fillers,
         owner: Occurrence,
         list: List<Child>,
         invoke: Point | null,
     ): boolean {
+        const tree = code.body.structure();
         for (let i: uint32 = 0; i < rowCount(list); i += 1) {
             const edge = rowAt(list, i);
             const id = edge.expression;
@@ -437,6 +413,9 @@ class PhaseIndex {
                     this.position(test) === null ||
                     !is<Test>(rowAt(rowAt(tree.expressions, id.position).site.phases, test.phase))
                 ) {
+                    return false;
+                }
+                if (is<StatementRef>(owner) && !testHandoff(code, makers, owner, edge, this.at(test).operations)) {
                     return false;
                 }
             }
@@ -584,7 +563,7 @@ class PhaseIndex {
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const statement = rowAt(tree.statements, i);
             const children = statementInputs(statement);
-            if (!this.attach(tree, new StatementRef(tree.owner, i), children, null)) {
+            if (!this.attach(code, makers, new StatementRef(tree.owner, i), children, null)) {
                 return false;
             }
             const kind: borrow<StatementKind<Child, Pause, Point>> = statement.kind;
@@ -606,7 +585,7 @@ class PhaseIndex {
             const node = new ExpressionRef(tree.owner, i);
             const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
             const children = expressionInputs(row);
-            if (is<InvokeValue<Child, Target>>(kind) && !handoff(node, row.site, kind, children)) {
+            if (is<InvokeValue<Child, Target>>(kind) && !callHandoff(node, row.site, kind, children)) {
                 return false;
             }
             let invoke: Point | null = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
@@ -621,7 +600,7 @@ class PhaseIndex {
                 }
                 invoke = suspend;
             }
-            if (!this.attach(tree, node, children, invoke)) {
+            if (!this.attach(code, makers, node, children, invoke)) {
                 return false;
             }
         }

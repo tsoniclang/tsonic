@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
+import { followCleanup } from "../bodies/selected-cleanup.mjs";
+import { build } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 
 let api;
 before(async () => {
-    api = await bodyClient(["test/program/bodies/phase.tsonic.ts", "test/program/bodies/variants.tsonic.ts"]);
+    api = await bodyClient([
+        "test/program/bodies/phase.tsonic.ts",
+        "test/program/bodies/variants.tsonic.ts",
+        "test/program/bodies/coverage.tsonic.ts",
+    ]);
 });
 
 function compile(text, driver = null) {
@@ -503,4 +510,91 @@ test("a whole input owes cleanup even on early failure, a moved input has no pro
             }
         }
     }
+});
+
+test("a saved predicate ends its temporary at handoff before either branch", () => {
+    const select = compile(`
+        class Log {
+            value: int32;
+            constructor() { this.value = 0; }
+        }
+        class Stamp {
+            log: mut<Log>;
+            constructor(log: mut<Log>) { this.log = log; }
+            @drop record(this: mut<Stamp>): void { this.log.value += 1; }
+        }
+        function test(value: Stamp, flag: boolean): boolean { return flag; }
+        export function run(flag: boolean): int32 {
+            let log = new Log();
+            if (test(new Stamp(log), flag)) return log.value;
+            return 10 + log.value;
+        }
+        export function chained(a: boolean, b: boolean): int32 {
+            let log = new Log();
+            if (test(new Stamp(log), a)) return log.value;
+            else if (test(new Stamp(log), b)) return log.value;
+            return 10 + log.value;
+        }
+    `);
+    for (const name of ["run", "chained"]) {
+        const body = select(name);
+        const branches = body.statements.filter(row => api.variantStatement(row.row.kind) === "Branch");
+        assert.equal(branches.length, name === "run" ? 1 : 2);
+        for (const branch of branches) {
+            const test = branch.value.test;
+            const stamp = body.expression(test).value.inputs[0].save;
+            assert.ok(stamp);
+            const accept = body.event(test.handoff);
+            assert.equal(api.phaseName(accept.phase), "Install");
+            assert.equal(test.handoff.node.value.position, branch.position);
+            const finish = accept.outcomes.value.completed.value.transfer;
+            assert.deepEqual(finish.arrival.value, test.decision);
+            const ended = [];
+            followCleanup(api, api.cleanupOf(body.sample, false), finish.entry, null, work => {
+                ended.push(work.value.root.value);
+            });
+            assert.deepEqual(ended, [stamp]);
+            const decision = body.event(test.decision);
+            assert.equal(api.phaseName(decision.phase), "Test");
+            assert.ok(decision.outcomes.value.yes);
+            assert.ok(decision.outcomes.value.no);
+        }
+    }
+});
+
+test("each retained switch key hands its truth value to the statement before deciding", () => {
+    const body = compile(`
+        export function run(x: int32): int32 {
+            switch (x) {
+                case 1: case 2: return 1;
+                case 3: return 3;
+                default: return 4;
+            }
+        }
+    `)();
+    const statement = body.statements.find(row => api.variantStatement(row.row.kind) === "Choose");
+    const keys = statement.value.arms.flatMap(arm => arm.keys);
+    assert.equal(keys.length, 3);
+    const installations = new Set();
+    for (const key of keys) {
+        assert.equal(api.phaseName(body.event(key.handoff).phase), "Install");
+        assert.equal(key.handoff.node.value.position, statement.position);
+        installations.add(key.handoff.phase);
+        assert.equal(api.phaseName(body.event(key.decision).phase), "Test");
+        assert.deepEqual(key.decision.node.value, key.expression);
+    }
+    assert.equal(installations.size, keys.length);
+});
+
+test("selection rejects a predicate that hides the truth-value installation at its later decision", () => {
+    const source = "export function run(b: boolean): int32 { if (b) return 1; return 2; }";
+    const result = api.checkSource(build(api, projectOf({ library: true, source, ambient: { app: ["lang:all"] } })));
+    assert.deepEqual(result.diagnostics, []);
+    const assembly = result.assembly;
+    assert.equal(api.publicationIssue(assembly), null);
+    const rows = api.entryStructure(assembly);
+    const test = rows.statements.find(row => row.kind.value.test?.decision).kind.value.test;
+    assert.notDeepEqual(test.take, test.decision);
+    test.take = structuredClone(test.decision);
+    assert.ok(api.publicationIssue(assembly));
 });
