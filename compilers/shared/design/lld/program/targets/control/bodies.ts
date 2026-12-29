@@ -487,8 +487,12 @@ export class Storage {
      * a stored pointer or an additional field.
      *
      * Also require the original location for a scalar whose loan is
-     * stored in a keyed field, including the whole actual lent through
-     * a temporary or a forwarding input. A copy of the scalar cannot
+     * stored in a keyed field or installed as a mutable loan in a
+     * local, including the whole actual lent through a temporary or
+     * a forwarding input. For a conditional local loan keep the
+     * location of either possible source even if the local is never
+     * read. A read-only local loan alone imposes no such requirement.
+     * A copy of the scalar cannot
      * supply that location. This does not make replacesInput true.
      * Copying a scalar value into an owned field requires no such address.
      * Preserve loan identity, lifetime and backing independently
@@ -558,7 +562,11 @@ export class Storage {
      * not suffice. Preserve all capture, invocation and end obligations.
      */
     readonly directCallOnly: boolean;
-    /** [lld] Required backing and rights, including through conversions and cleanup. */
+    /** [lld]
+     * Required backing and rights, including through conversions and cleanup.
+     * A local initialized with a loan carries the alternatives at that
+     * installation, independently of subsequent uses.
+     */
     readonly support: List<Support>;
 
     /** [lld]
