@@ -762,6 +762,11 @@ export function publishBody(
     if (!view.points.valid) {
         return new SelectionIssue(null, "Unmatched body operands at selection", name.site, null);
     }
+    const unresolved = view.unresolved;
+    if (unresolved !== null) {
+        const origin = rowAt(tree.expressions, unresolved.position).site.origin;
+        return new SelectionIssue(null, "Missing verified operand access", siteOf(view.program, origin), null);
+    }
     const exits = new Departures(view, ready);
     if (!exits.complete()) {
         const conflict = exits.conflict;
