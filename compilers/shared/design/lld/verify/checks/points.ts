@@ -11,6 +11,8 @@ import type { Verified } from "../../core/bodies/verified.js";
  * and bindings, enclosing jump targets and exact proof scopes, including empty
  * blocks. A switch miss may target an existing arm without another execution.
  * Require each key and guard to own its decision point and both outcomes.
+ * Require Loop.exhausted exactly with a repeated test. It names the loop's
+ * own Leave for the false edge, distinct from its onBreak destination.
  * Check every reference before following it. Reject cycles, orphans,
  * open choices, mismatched types, modes, phases and invalid PointUses.
  *

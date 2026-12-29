@@ -52,6 +52,9 @@ class Additions {
  * holes and acquisitions, split access, and replacement before installation. Retain PatternCheck at its
  * precise sequence position, including the limit child, fixed index and point of the bound. Translate
  * both the saved count and the skipped elements binding with the same map as their later reads.
+ * Relocate Loop.exhausted with its surviving test. When folding removes
+ * the test, remove its implicit departure too. An explicit replacement
+ * break keeps its own departure, including after a post-test on continue.
  * A loop with a folded false pre-test has an impossible empty destination in place of its eliminated
  * body. Keep predicate effects before its known answer. Never keep the unused scope or run the step.
  * If the initializer is retained without a destination, replace the declaration by Evaluate of
