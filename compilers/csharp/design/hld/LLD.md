@@ -55,7 +55,9 @@ signatures, diagnostics, native callback selection or printing.
 3. `writeStatement` starts at `root` and reads `body.statement`.
    `writeUse` visits each operand at its observation, delegates once to
    `writeExpression` using `body.expression`, then applies the supplied
-   save, activation and handoff. Nested forms stay in the two dispatch
+   save and activation. The parent applies a shared handoff once at
+   the named point after its children have succeeded. No child applies
+   that handoff independently. Nested forms stay in the two dispatch
    files. Events are fields on those rows. `eventAt` addresses the named
    point and `outcomesAt` selects its waiting and closing context. These
    are the five reads. Never use a verifier position as a key.
@@ -83,6 +85,39 @@ signatures, diagnostics, native callback selection or printing.
    association, preserve sites and print authored spelling on every use.
    A printer receives no selected body. A source map never participates
    in choosing control flow.
+
+## Owning structs and CLR receivers
+
+An owning struct has one live occupant until a selected move or an
+explicit selected copy. A defensive C# copy is never a legal way to
+satisfy a loan. Resolve the receiver when reserving the member from
+`Signature.receiver` and its binding mode. Record that choice in the
+native routine and use it at each `invoke`, including dispatch and
+provider adaptation.
+
+* A generated instance member reached through `in` or `ref readonly`
+  must be `readonly` on a struct, including a property getter. Its
+  nested reads obey the same rule. Pass an addressable expression with
+  explicit `in` and the exact formal type. An implicit conversion or a
+  value-returning property can introduce a temporary.
+* If direct readonly member syntax cannot represent a read, use a static
+  helper with an explicit `in` receiver. Read the actual field, or bind
+  `ref readonly var part = ref file.part` and pass `in part`. Calling
+  a non-readonly instance member through that alias would still copy it.
+  Keep each projected field addressable via `NativeFields.requireField`.
+  A provider must support the selected access without changing the
+  source rights. Report an incompatible external contract at linkage.
+* Use `ref` or the actual writable variable for mutation and disposal.
+  For an owning struct requiring a mutable end, use `try/finally` on
+  that variable. Never pass a boxed struct, pass a borrowed owner by
+  value, copy it into a delegate or mutate a defensive copy. A selected
+  move vacates the original duty before reentry. Only a selected copy
+  invokes a copy policy and creates another owner.
+
+In [reading 3](readings.md#3-one-file-and-three-calls) both `read` and
+`check` consume a readonly loan. `write` receives `ref file` and
+`file.close()` acts on that same variable in the finalizer. Only one
+occupant acquires an end.
 
 ## Shared storage decisions
 

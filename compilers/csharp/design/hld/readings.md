@@ -25,7 +25,7 @@ never added to the enclosing count a second time.
 | 1 · sum | 7 / 7 / 144 | 10 / 10 / 177 | 10 | 1.43× |
 | 2 · run | 3 / 3 / 87 | 11 / 11 / 205 | 11 | 3.67× |
 | 3 · processFile | 6 / 6 / 122 | 11 / 11 / 190 | 11 | 1.83× |
-| 4 · retire | 42 / 42 / 1439 | 68 / 68 / 2213 | 68 | 1.62× |
+| 4 · retire | 42 / 42 / 1439 | 67 / 67 / 2172 | 67 | 1.60× |
 | 5 · accumulate | 9 / 9 / 174 | 11 / 11 / 169 | 11 | 1.22× |
 | 5 · add | 3 / 3 / 73 | 4 / 4 / 80 | 4 | 1.33× |
 | 6 · direction | 7 / 7 / 160 | 9 / 9 / 158 | 9 | 1.29× |
@@ -100,7 +100,7 @@ static int run(int a, int b)
 
 ## 3. One file and three calls
 
-All three failures and fallthrough share the end of file. A using declaration would make the local readonly and prevent write from taking ref.
+All three failures and fallthrough share the end of file. A using declaration would make the local readonly and prevent write from taking ref. The two read helpers use readonly members or static in calls. The mutable write and close reach the original struct.
 
 ```ts
 function processFile(path: string): void {
@@ -127,7 +127,7 @@ static void processFile(string path)
 
 ## 4. Retire the broker
 
-Use the broker source at `libs/common/src/executor/broker.ts` lines 292–333. The guard has no duty if acquisition fails. Both exchanges install their results even when ending the old collection fails. A failed map construction leaves the old notifications installed. Unlock before ending notifications, then pending, even when the earlier end fails. Evaluate the checked receiver before constructing each argument. Only the selected callbacks take exec. The generated End overloads consume their argument, At checks the supplied site and Fresh records the error origin. The named secondary remains available for the original rethrow.
+Use the broker source at `libs/common/src/executor/broker.ts` lines 292–333. The guard has no duty if acquisition fails. Both exchanges install their results even when ending the old collection fails. A failed map construction leaves the old notifications installed. Unlock before ending notifications, then pending, even when the earlier end fails. Evaluate the checked receiver before constructing each argument. Only the selected callbacks take exec. The generated End overloads consume their argument, At checks the supplied site and Fresh records the error origin. A bare rethrow preserves the original fault. No emitted use needs a catch variable.
 
 ```ts
 function retire(broker: Broker, error: owned<Error | null>, ending: boolean): void {
@@ -210,9 +210,8 @@ static void retire(Broker broker, Fault? error, bool ending, Executor exec)
             {
                 broker.retire(keepPair);
             }
-            catch (Fault secondary)
+            catch (Fault)
             {
-                _ = secondary;
                 if (error is null)
                     throw;
             }
@@ -526,7 +525,7 @@ static int choose(int n)
 
 ## 14. Two awaits with a live owner
 
-For this fixture the returned managed file already implements IDisposable and Dispose invokes the exact end. If open fails there is no owner. The call to read takes a synchronous in input and returns its own job. No CLR byref crosses the await. The local survives in the native continuation until disposal on return, failed read or owner close.
+For this fixture the returned managed file is a reference type that implements IDisposable and Dispose invokes the exact end. If open fails there is no owner. The call to read takes a synchronous in input and returns its own job. No CLR byref crosses the await. The local survives in the native continuation until disposal on return, failed read or owner close.
 
 ```ts
 async function f(): Task<int32> {

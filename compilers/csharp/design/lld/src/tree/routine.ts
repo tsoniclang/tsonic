@@ -58,7 +58,10 @@ export class Routine {
     executor: string;
     authored: string;
     sourceModule: uint32;
+    /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
+    /** [lld] A static method takes the actual receiver as a byref argument instead of making a defensive struct copy. */
+    explicitReceiver: boolean;
     constructs: boolean;
     execution: Execution;
     fallible: boolean;
@@ -83,6 +86,11 @@ export class Routine {
     }
 
     enter(this: mut<Routine>, child: uint32): void {
+        design();
+    }
+
+    /** [lld] Append a finished operand prefix at the current evaluation point after preserving the earlier operands. Keep lexical compound statements intact. */
+    appendPrefix(this: mut<Routine>, child: uint32): void {
         design();
     }
 

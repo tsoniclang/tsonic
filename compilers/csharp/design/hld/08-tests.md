@@ -609,6 +609,16 @@ unreachable second implementation, over-limit unit or dependency
 through a re-export. Check the two public contents answers independently
 and test a null list answer beside a fixed and growing list.
 
+For an owning struct with both read and write calls inspect the generated
+member declarations and each projected receiver. Require a readonly
+instance member or a static `in` helper for a readonly loan, `ref` for
+a mutable loan and no interface conversion or implicit temporary.
+Include a nested field. Check that mutation reaches the original owner,
+that its last value reaches its hook and that exactly one hook runs.
+Include a negative example with a non-readonly struct getter through
+`in`. Check the native handler for an unused error binding separately
+from a handler that reads the error and must preserve its spelling.
+
 Use the [fourteen readings](readings.md) as independent fixtures. Compare
 actual results and failure traces including close before first request,
 conditional transfer, failure of each argument, call, old end and later

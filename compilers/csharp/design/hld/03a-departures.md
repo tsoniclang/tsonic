@@ -57,8 +57,9 @@ the managed disposal operation implements the selected end including
 failure and executor behavior, disposal order and lexical extent agree,
 and neither mutable access, movement, reassignment, partial occupancy,
 guard changes nor an early end requires another form. Keep a disposable
-struct concrete and use constrained disposal without conversion to an
-interface object. Do not create a wrapper merely to enable `using`.
+struct concrete. A mutable owning struct with a mutating disposal
+member uses explicit cleanup on its writable home under the
+[receiver rule](LLD.md#owning-structs-and-clr-receivers). Do not create a wrapper merely to enable `using`.
 
 Otherwise use a lexical `try/finally` where CLR unwinding matches the
 supplied destinations. Start protection after successful acquisition.

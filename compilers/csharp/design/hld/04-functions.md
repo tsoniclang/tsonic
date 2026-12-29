@@ -117,6 +117,17 @@ read the old value, evaluate amount, compute, replace and install. Where
 amount can pause, save the original value and stable backing separately.
 A failed amount never repeats the index or writes the new value.
 
+For an eager operand list, collect each child's native statements in
+its own temporary block at the current evaluation position. Before
+appending a nonempty prefix, use `Frame.keep` for earlier pending
+observations in order, unless already saved or just literal data.
+Append the child's statements once to the active block and retain the
+child expression. When no prefix intervenes the operands remain nested.
+Never move statements out of a conditional arm or a loop phase. No
+extra walk over selected expressions precedes this construction.
+One `Call.handoff` can be named by several `Use.handoff` fields. Apply
+the common event exactly once after all those uses have succeeded.
+
 ## 5. Calls and results
 
 Read `Invocation.target`, `domain`, `signature`, `requiresExecutor`,
@@ -128,7 +139,7 @@ The form of the definition selects an ordinary method, task, sequence,
 async sequence or constructor as in the [entry map](LLD.md#entry-points).
 
 For an ordinary value receiver use a method on its CLR type. Bind
-`this` directly. Mark a read receiver readonly. Do not take a struct
+`this` directly. Apply the [owning struct rule](LLD.md#owning-structs-and-clr-receivers) to every read receiver. Do not take a struct
 receiver through a property that would copy it before a write.
 `ConstructorBody.receiver` identifies the place being initialized.
 Bind it to `this` for a direct CLR constructor. Use a synchronous factory
@@ -272,7 +283,9 @@ label at `onBreak` or `onContinue` after cleanup. An outer continue runs
 only that loop's continuation, including its step.
 
 `Protected` retains its body, handler, optional error binding, finalizer
-and after point. `ReturnValue`, `ThrowValue`, `CloseBody` and loop
+and after point. Emit `catch (Fault)` when the native handler needs no
+named error after direct rethrow selection. Preserve the authored name
+when the emitted handler uses it. No artificial discard is needed. `ReturnValue`, `ThrowValue`, `CloseBody` and loop
 transfers enter [part 3a](03a-departures.md) at their supplied events.
 `Offer` preserves the transfer and suspension of part 5. Use CLR `throw;`
 inside a handler for an unchanged rethrow. Preserve original sites across

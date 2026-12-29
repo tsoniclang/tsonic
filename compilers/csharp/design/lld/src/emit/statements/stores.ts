@@ -1,6 +1,7 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import type { Point } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Store, Update } from "@core/bodies/statements";
 
@@ -16,6 +17,12 @@ export function replace(
 }
 
 /** [lld] Return the native block writing the prepared value to the evaluated destination, preserving the installation event and occupancy changes. */
-export function install(frame: mut<Frame>, source: Source, location: uint32, value: uint32): uint32 {
+export function install(
+    frame: mut<Frame>,
+    source: Source,
+    at: Point,
+    location: uint32,
+    value: uint32,
+): uint32 {
     design();
 }
