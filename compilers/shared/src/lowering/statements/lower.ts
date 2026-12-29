@@ -1,9 +1,44 @@
+import {
+    type BodyStamps,
+    type StatementRef,
+    type Point,
+    Acquire,
+    Complete,
+    Enter,
+    Leave as LeavePhase,
+    ProofOnly as ProofOnlyPhase,
+    Resume,
+    Close,
+} from "../../core/bodies/structure.js";
+import { type Child, type Pause } from "../../core/bodies/links.js";
+import {
+    Arm,
+    Branch as If,
+    BreakLoop,
+    Choose as Switch,
+    ContinueLoop,
+    Cursor,
+    Elements,
+    Evaluate,
+    Handler as Catch,
+    Loop as Cycle,
+    Offer,
+    Producer,
+    Protected,
+    type Protocol,
+    ReturnValue,
+    Scalars,
+    Sequence as BlockSequence,
+    Traversal,
+} from "../../core/bodies/statements.js";
+import type { ScopeId } from "../../core/storage/marks.js";
+
 import { Range } from "../../typing/context/requests.js";
 import { type Fragment, freePlaces } from "../frame/required.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
+import { type Constant, ScalarConstant } from "../../core/storage/constant.js";
 import type { Block } from "../../core/storage/block.js";
 import {
     Choose,
@@ -19,8 +54,9 @@ import type { ClosureKey } from "../../core/storage/key.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
 import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { kindVoid } from "../../types/domains/domains.js";
-import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { truth } from "../../types/domains/value.js";
+import { kindBoolean, kindString, kindVoid } from "../../types/domains/domains.js";
+import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
@@ -29,6 +65,9 @@ import { BodyResult, type TypedBody, type TypedRows } from "../../typing/rows/bo
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../../typing/rows/expressions.js";
 import {
     Branch,
+    CursorCalls,
+    type CaseArm,
+    SwitchChoice,
     Break,
     Combine,
     Continue,
@@ -58,7 +97,7 @@ import { Arrows, enclosed } from "../expressions/closures.js";
 import { begin } from "../frame/construction.js";
 import { assign } from "./assignment.js";
 import { predicate } from "../values/conditions.js";
-import { discard, expression, granted } from "../expressions/expressions.js";
+import { condition as testExpression, discard, expression, granted } from "../expressions/expressions.js";
 import { caught, thrown } from "./failure.js";
 import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "../frame/frame.js";
 import { relay, Walk } from "./iteration.js";
@@ -67,6 +106,17 @@ import { split } from "./splits.js";
 import { give, own, start } from "../expressions/suspension.js";
 import { widen } from "../places/unions.js";
 import { install } from "../values/values.js";
+
+function nested(frame: mut<Frame>): ScopeId {
+    const parent = frame.scope();
+    return frame.builder.scope(parent);
+}
+
+function closeSequence(frame: mut<Frame>, scope: ScopeId, enter: Point, fallthrough: Point): void {
+    const children = frame.occurrences.sequence();
+    const block = new BlockSequence(frame.builder.scopeRef(scope), move(children), enter, fallthrough);
+    frame.occurrences.endStatement(frame.builder, move(block));
+}
 
 function sequence(frame: mut<Frame>, rows: TypedRows, group: Sequence): void {
     for (let i: uint32 = 0; i < group.count; i += 1) {
@@ -83,7 +133,7 @@ function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operan
     const row = rows.expressions.at(id);
     const origin = new Origin(row.node, roleCondition);
     frame.beginExpression();
-    const value = expression(frame, rows, id);
+    const value = testExpression(frame, rows, id);
     if (frame.stopped()) {
         return null;
     }
@@ -104,8 +154,10 @@ class Decision {
     readonly node: NodeId;
     readonly test: Operand;
     readonly yes: Block;
+    readonly other: boolean;
 
-    constructor(node: NodeId, test: Operand, yes: Block) {
+    constructor(node: NodeId, test: Operand, yes: Block, other: boolean) {
+        this.other = other;
         this.node = node;
         this.test = test;
         this.yes = yes;
@@ -130,7 +182,7 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
             return;
         }
         const yes = frame.end();
-        appendRow(chain, new Decision(rows.expressions.at(current.test).node, test, yes));
+        appendRow(chain, new Decision(rows.expressions.at(current.test).node, test, yes, current.no !== null));
         frame.arm();
         const no = current.no;
         if (no === null) {
@@ -148,19 +200,112 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
         if (!frame.admit(row.node)) {
             return;
         }
+        frame.occurrences.statement(frame.builder, new Origin(row.node, roleWritten));
         current = next;
     }
     while (rowCount(chain) !== 0) {
         const decision = popRow(chain);
         const no = frame.end();
-        frame.emit(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no));
+        const point = frame.occurrences.decision();
+        frame.emitAt(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no), point);
+        const test = frame.occurrences.child(point);
+        const positive = frame.occurrences.branch();
+        const negative = decision.other ? frame.occurrences.branch() : null;
+        frame.occurrences.endStatement(frame.builder, new If<Child>(test, positive, negative));
     }
+}
+
+// The proof follows the miss spine. Labels that select one clause share
+// its body and the typed arm retains their individual decisions.
+class Label {
+    readonly origin: Origin;
+    readonly operand: Operand;
+    readonly point: Point;
+    readonly body: Block;
+
+    constructor(origin: Origin, operand: Operand, point: Point, body: Block) {
+        this.origin = origin;
+        this.operand = operand;
+        this.point = point;
+        this.body = body;
+    }
+}
+
+function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: SwitchChoice): void {
+    const origin = new Origin(node, roleWritten);
+    const scope = nested(frame);
+    const loop = frame.loop();
+    frame.begin(scope, loop);
+    const source = rows.expressions.at(action.subject);
+    const held = granted(frame, rows, action.subject, readPassing);
+    if (frame.stopped()) {
+        return;
+    }
+    const kept = frame.builder.kept(source.type, readPassing, scope);
+    install(frame, origin, kept, held);
+    const subject = frame.occurrences.child(frame.builder.point(new Acquire()));
+    const cases = rows.switches.at(action.arms);
+    let arms = createList<Arm<Child>>();
+    let labels = createList<Label>();
+    let miss: StatementRef | null = null;
+    let fallback: Block | null = null;
+    for (let i: uint32 = 0; i < rowCount(cases); i += 1) {
+        const arm = rowAt(cases, i);
+        let keys = createList<Child>();
+        let tests = createList<Operand>();
+        for (let k: uint32 = 0; k < rowCount(arm.keys); k += 1) {
+            const key = rowAt(arm.keys, k);
+            frame.retain(key.subject, kept);
+            const test = condition(frame, rows, key.test);
+            frame.release();
+            if (frame.stopped()) {
+                return;
+            }
+            if (test === null) {
+                throw new Error("Missing checked switch key");
+            }
+            const point = frame.occurrences.decision();
+            appendRow(keys, frame.occurrences.child(point));
+            appendRow(tests, test);
+            frame.arm();
+        }
+        frame.arm();
+        statement(frame, rows, arm.body);
+        if (frame.stopped()) {
+            return;
+        }
+        const block = frame.end();
+        const body = frame.occurrences.branch();
+        if (arm.otherwise) {
+            miss = body;
+            fallback = block;
+        }
+        for (let k: uint32 = 0; k < rowCount(keys); k += 1) {
+            const site = rows.expressions.at(rowAt(arm.keys, k).test).node;
+            const key = rowAt(keys, k);
+            appendRow(labels, new Label(new Origin(site, roleCondition), rowAt(tests, k), key.take, block));
+        }
+        appendRow(arms, new Arm<Child>(move(keys), null, body));
+    }
+    while (rowCount(labels) !== 0) {
+        const key = popRow(labels);
+        const later = frame.end();
+        const no = fallback ?? later;
+        frame.emitAt(key.origin, new Choose(key.operand, key.body, no), key.point);
+        fallback = null;
+    }
+    if (fallback !== null) {
+        frame.emit(origin, new Scope(scope, fallback), new ProofOnlyPhase());
+    }
+    const block = frame.end();
+    frame.emit(origin, new Scope(scope, block), new ProofOnlyPhase());
+    frame.occurrences.endStatement(frame.builder, new Switch<Child>(subject, move(arms), miss));
 }
 
 function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loop): void {
     const origin = new Origin(node, roleWritten);
     const outer = frame.loop();
-    const scope = frame.builder.scope();
+    const scope = nested(frame);
     frame.begin(scope, outer);
     if (action.initializer !== null) {
         statement(frame, rows, action.initializer);
@@ -168,7 +313,7 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     if (frame.stopped()) {
         return;
     }
-    const loop = frame.builder.loop();
+    const loop = frame.newLoop();
     frame.begin(scope, loop);
     if (action.test !== null && !action.late) {
         guard(frame, rows, action.test, loop);
@@ -181,6 +326,7 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
         return;
     }
     const body = frame.end();
+    const onContinue = frame.builder.point(new Resume());
     frame.begin(scope, loop);
     if (action.step !== null) {
         statement(frame, rows, action.step);
@@ -192,9 +338,17 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
         return;
     }
     const step = frame.end();
-    frame.emit(origin, new Repeat(loop, body, step));
+    frame.emit(origin, new Repeat(loop, body, step), new ProofOnlyPhase());
     const block = frame.end();
-    frame.emit(origin, new Scope(scope, block));
+    frame.emit(origin, new Scope(scope, block), new ProofOnlyPhase());
+    const initial = action.initializer === null ? null : frame.occurrences.branch();
+    const inner = frame.occurrences.branch();
+    const change = action.step === null ? null : frame.occurrences.branch();
+    const decision = action.test === null ? null : frame.occurrences.decision();
+    const test = decision === null ? null : frame.occurrences.child(decision);
+    const onBreak = frame.builder.point(new LeavePhase());
+    const cycle = new Cycle<Child>(initial, test, action.late, inner, change, onContinue, onBreak);
+    frame.occurrences.endStatement(frame.builder, move(cycle));
 }
 
 function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Iteration): void {
@@ -202,11 +356,41 @@ function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Itera
     if (walk === null) {
         return;
     }
-    walk.item(frame, rows, action);
-    statement(frame, rows, action.body);
-    if (!frame.stopped()) {
-        walk.close(frame);
+    const deliver = walk.item(frame, rows, action);
+    const bound = action.bound;
+    const item = frame.builder.binding(frame.slot(action.item));
+    let protocol: Protocol<Child> = new Producer();
+    if (bound !== null) {
+        if (is<CursorCalls>(bound)) {
+            protocol = new Cursor<Child>(frame.occurrences.child(walk.request));
+        } else if (frame.targets.kind(bound).same(kindString)) {
+            protocol = new Scalars();
+        } else {
+            protocol = new Elements(null);
+        }
     }
+    statement(frame, rows, action.body);
+    if (frame.stopped()) {
+        return;
+    }
+    const body = frame.occurrences.branch();
+    const onContinue = frame.builder.point(new Resume());
+    walk.close(frame);
+    const onBreak = frame.builder.point(new Close());
+    const traversal = new Traversal<Child, Pause, Point>(
+        walk.acquired,
+        move(protocol),
+        walk.request,
+        walk.waiting,
+        item,
+        deliver,
+        body,
+        onContinue,
+        onBreak,
+        walk.exhausted,
+        null,
+    );
+    frame.occurrences.endStatement(frame.builder, move(traversal));
 }
 
 // A part of a protected region is one scope.
@@ -227,28 +411,33 @@ function handled(frame: mut<Frame>, rows: TypedRows, action: Handler, type: Type
     }
     const loop = frame.loop();
     frame.arm();
-    const scope = frame.builder.scope();
+    const scope = nested(frame);
     frame.begin(scope, loop);
+    frame.occurrences.statement(frame.builder, new Origin(row.node, roleWritten));
+    const enter = frame.builder.point(new Enter());
     const error = caught(frame, rows, action, type);
     sequence(frame, rows, group);
     if (frame.stopped()) {
         return null;
     }
     const block = frame.end();
-    frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
+    frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block), new ProofOnlyPhase());
     const outer = frame.end();
+    const fallthrough = frame.builder.point(new LeavePhase());
+    closeSequence(frame, scope, enter, fallthrough);
     return new Caught(error, outer);
 }
 
 function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Protect): void {
     const origin = new Origin(node, roleWritten);
+    const enter = frame.builder.point(new Enter());
     const last = action.finalizer;
     let pending: SlotId | null = null;
     // Whatever leaves the finalizer also leaves the scope of the waiting error.
     if (last !== null) {
         frame.beginExpression();
         const scope = frame.scope();
-        pending = frame.builder.local(action.error, ownedPassing, null, scope, true);
+        pending = frame.builder.local(action.error, ownedPassing, null, scope, true, frame.occurrences.enclosing());
     }
     const body = part(frame, rows, action.body);
     const handler =
@@ -257,17 +446,26 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
         return;
     }
     if (last === null || pending === null) {
-        frame.emit(origin, new Guard(body, handler, null));
-        return;
+        frame.emitAt(origin, new Guard(body, handler, null), enter);
+    } else {
+        frame.openFinalizer();
+        const block = part(frame, rows, last);
+        frame.closeFinalizer();
+        if (frame.stopped()) {
+            return;
+        }
+        frame.emitAt(origin, new Guard(body, handler, new Finalizer(pending, block)), enter);
+        frame.endExpression(origin);
     }
-    frame.openFinalizer();
-    const block = part(frame, rows, last);
-    frame.closeFinalizer();
-    if (frame.stopped()) {
-        return;
+    const protectedBody = frame.occurrences.branch();
+    let rescue: Catch | null = null;
+    if (handler !== null && action.handler !== null) {
+        const error = action.handler.error === null ? null : frame.builder.binding(handler.error);
+        rescue = new Catch(error, frame.occurrences.branch());
     }
-    frame.emit(origin, new Guard(body, handler, new Finalizer(pending, block)));
-    frame.endExpression(origin);
+    const finalizer = last === null ? null : frame.occurrences.branch();
+    const after = frame.builder.point(new Complete());
+    frame.occurrences.endStatement(frame.builder, new Protected(protectedBody, rescue, finalizer, after));
 }
 
 // The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.
@@ -286,12 +484,11 @@ function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Ret
             slot = frame.builder.result(type, mode);
             install(frame, origin, slot, value);
         } else if (!frame.targets.kind(type).same(kindVoid)) {
-            frame.endExpression(origin);
+            resultStatement(frame, origin, action, null);
             return;
         }
     }
-    frame.emit(origin, new Leave(new ReturnExit(slot)));
-    frame.endExpression(origin);
+    resultStatement(frame, origin, action, new ReturnExit(slot));
 }
 
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
@@ -310,14 +507,23 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
             return;
         }
         if (value === null && !frame.targets.kind(source.type).same(kindVoid)) {
-            frame.endExpression(origin);
+            resultStatement(frame, origin, action, null);
             return;
         }
         result = frame.returning();
         install(frame, origin, result, value);
     }
-    frame.emit(origin, new Leave(new ReturnExit(result)));
+    resultStatement(frame, origin, action, new ReturnExit(result));
+}
+
+function resultStatement(frame: mut<Frame>, origin: Origin, action: Return, result: ReturnExit | null): void {
+    const leave = frame.builder.point(new LeavePhase());
+    const value = action.value === null ? null : frame.occurrences.child(leave);
+    if (result !== null) {
+        frame.emitAt(origin, new Leave(result), leave);
+    }
     frame.endExpression(origin);
+    frame.occurrences.endStatement(frame.builder, new ReturnValue<Child>(value));
 }
 
 function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
@@ -326,20 +532,26 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         return;
     }
     const action = row.action;
-    if (is<Sequence>(action) && action.open) {
+    frame.occurrences.statement(frame.builder, new Origin(row.node, roleWritten));
+    if (is<Expecting>(action)) {
+        expect(frame, row.node, action);
+    } else if (is<Sequence>(action) && action.open) {
+        const enter = frame.builder.point(new Enter());
         frame.beginPattern();
         sequence(frame, rows, action);
         if (!frame.stopped()) {
+            const scope = frame.scope();
             frame.endPattern(new Origin(row.node, roleWritten));
+            const fallthrough = frame.builder.point(new LeavePhase());
+            closeSequence(frame, scope, enter, fallthrough);
         }
     } else if (is<Unpacking | UnpackingList>(action)) {
         unpack(frame, rows, row.node, action);
     } else if (is<Splitting>(action)) {
         split(frame, rows, row.node, action);
-    } else if (is<Expecting>(action)) {
-        expect(frame, row.node, action);
     } else if (is<Sequence>(action)) {
-        const scope = frame.builder.scope();
+        const enter = frame.builder.point(new Enter());
+        const scope = nested(frame);
         const loop = frame.loop();
         frame.begin(scope, loop);
         sequence(frame, rows, action);
@@ -347,7 +559,9 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
             return;
         }
         const block = frame.end();
-        frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
+        frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block), new ProofOnlyPhase());
+        const fallthrough = frame.builder.point(new LeavePhase());
+        closeSequence(frame, scope, enter, fallthrough);
     } else if (is<Declaration | Store | Settling | Update | Extend | Combine>(action)) {
         assign(frame, rows, row.node, action);
     } else if (is<Evaluation>(action)) {
@@ -355,6 +569,8 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         discard(frame, rows, action.expression);
         if (!frame.stopped()) {
             frame.endExpression(new Origin(row.node, roleWritten));
+            const value = frame.occurrences.child(frame.builder.point(new Complete()));
+            frame.occurrences.endStatement(frame.builder, new Evaluate<Child>(value));
         }
     } else if (is<Return>(action)) {
         if (rows.abandons(id)) {
@@ -362,6 +578,8 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         } else {
             returned(frame, rows, row.node, action);
         }
+    } else if (is<SwitchChoice>(action)) {
+        choice(frame, rows, row.node, action);
     } else if (is<Branch>(action)) {
         branch(frame, rows, action);
     } else if (is<Loop>(action)) {
@@ -378,14 +596,21 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         if (frame.stopped()) {
             return;
         }
-        give(frame, rows, row.node, action, value);
+        const transfer = frame.builder.point(new Acquire());
+        const child = frame.occurrences.child(transfer);
+        const waiting = give(frame, rows, row.node, action, value);
         frame.endExpression(new Origin(row.node, roleWritten));
+        frame.occurrences.endStatement(frame.builder, new Offer<Child, Pause>(child, false, transfer, waiting));
     } else if (is<Protect>(action)) {
         guarded(frame, rows, row.node, action);
     } else if (is<Break>(action)) {
         jump(frame, row.node, true, action.loops);
+        const loop = frame.loopStatement(frame.loopBehind(action.loops));
+        frame.occurrences.endStatement(frame.builder, new BreakLoop(loop));
     } else if (is<Continue>(action)) {
         jump(frame, row.node, false, action.loops);
+        const loop = frame.loopStatement(frame.loopBehind(action.loops));
+        frame.occurrences.endStatement(frame.builder, new ContinueLoop(loop));
     } else {
         throw new Error("Unknown typed statement");
     }
@@ -393,6 +618,7 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
 
 // Lower only the selected operand and its arrows, with no inputs from the enclosing body.
 export function operand(
+    stamps: mut<BodyStamps>,
     fragment: Fragment,
     arrows: Arrows,
     targets: Targets,
@@ -402,25 +628,34 @@ export function operand(
     const rows: borrow<TypedRows> = fragment.rows;
     const row = rows.expressions.at(fragment.input);
     const output = new BodyResult(row.type, ownedPassing, false);
-    let group = new Group(arrows, true);
+    let group = new Group(arrows, true, constants.count());
     const around = new Surroundings(group.numbers, freePlaces(rows, fragment.range));
-    let frame = new Frame(output, around, targets, constants, reports);
+    let frame = new Frame(stamps.next(), output, around, targets, constants, reports);
     if (!frame.admit(row.node)) {
         return null;
     }
-    returned(frame, rows, row.node, new Return(fragment.input));
+    const origin = new Origin(row.node, roleWritten);
+    frame.occurrences.statement(frame.builder, origin);
+    const enter = frame.builder.point(new Enter());
+    frame.occurrences.statement(frame.builder, origin);
+    const action = new Return(fragment.input);
+    returned(frame, rows, row.node, action);
     if (frame.stopped()) {
         return null;
     }
+    const scope = frame.builder.root;
+    const fallthrough = frame.builder.point(new LeavePhase());
+    closeSequence(frame, scope, enter, fallthrough);
     const root = move(frame).finish();
-    if (!group.inside(rows, fragment.range, targets, constants, reports)) {
+    if (!group.inside(stamps, rows, fragment.range, targets, constants, reports)) {
         return null;
     }
-    group.put(0, move(root));
-    return group.finish();
+    group.put(0, move(root), null);
+    return group.finish(constants, targets);
 }
 
 function lowerBody(
+    stamps: mut<BodyStamps>,
     body: TypedBody,
     around: Surroundings,
     targets: Targets,
@@ -432,10 +667,12 @@ function lowerBody(
     if (!is<Sequence>(group)) {
         throw new Error("Missing function block");
     }
-    let frame = new Frame(body, around, targets, constants, reports);
+    let frame = new Frame(stamps.next(), body, around, targets, constants, reports);
     if (!frame.admit(root.node)) {
         return null;
     }
+    frame.occurrences.statement(frame.builder, new Origin(root.node, roleWritten));
+    const enter = frame.builder.point(new Enter());
     begin(frame, root.node);
     start(frame, body.generator);
     own(frame, body.rows.locals);
@@ -443,10 +680,13 @@ function lowerBody(
     if (frame.stopped()) {
         return null;
     }
+    const fallthrough = frame.builder.point(new LeavePhase());
     const end = new Leave(new ReturnExit(frame.object));
     if (body.fallsThrough) {
-        frame.emit(new Origin(root.node, roleClosing), end);
+        frame.emitAt(new Origin(root.node, roleClosing), end, fallthrough);
     }
+    const scope = frame.builder.root;
+    closeSequence(frame, scope, enter, fallthrough);
     return move(frame).finish();
 }
 
@@ -480,7 +720,12 @@ class Group {
     readonly numbers: Numbers;
     private bodies: List<Body | null>;
 
-    constructor(arrows: Arrows, operand: boolean) {
+    private readonly firstConstant: uint32;
+    private keyed: boolean;
+
+    constructor(arrows: Arrows, operand: boolean, firstConstant: uint32) {
+        this.firstConstant = firstConstant;
+        this.keyed = false;
         let numbers = new Numbers(operand);
         let bodies = createList<Body | null>();
         appendRow<Body | null>(bodies, null);
@@ -494,13 +739,26 @@ class Group {
         this.bodies = move(bodies);
     }
 
-    put(this: mut<Group>, position: uint32, body: owned<Body>): void {
+    // A fragment does not inherit switches from its enclosing function.
+    put(this: mut<Group>, position: uint32, body: owned<Body>, rows: TypedRows | null): void {
+        if (rows !== null && !this.keyed) {
+            for (let i: uint32 = 0; i < rows.switches.count() && !this.keyed; i += 1) {
+                const arms = rows.switches.at(new Id<List<CaseArm>>(i));
+                for (let j: uint32 = 0; j < rowCount(arms); j += 1) {
+                    if (rowCount(rowAt(arms, j).keys) !== 0) {
+                        this.keyed = true;
+                        break;
+                    }
+                }
+            }
+        }
         exchangeRow<Body | null>(this.bodies, position, move(body));
     }
 
     // False if the work is refused.
     inside(
         this: mut<Group>,
+        stamps: mut<BodyStamps>,
         rows: TypedRows,
         range: Range,
         targets: Targets,
@@ -517,6 +775,7 @@ class Group {
             }
             const typed: borrow<TypedBody> = rowAt(rows.arrows, form.body);
             const body = lowerBody(
+                stamps,
                 typed,
                 new Surroundings(this.numbers, enclosed(rows, form)),
                 targets,
@@ -527,16 +786,32 @@ class Group {
                 return false;
             }
             const position = this.numbers.at(form.arrow).position - this.first;
-            this.put(position + 1, move(body));
+            this.put(position + 1, move(body), typed.rows);
             const inner = new Range(typed.rows, 0, typed.rows.expressions.count());
-            if (!this.inside(typed.rows, inner, targets, constants, reports)) {
+            if (!this.inside(stamps, typed.rows, inner, targets, constants, reports)) {
                 return false;
             }
         }
         return true;
     }
 
-    finish(this: mut<Group>): List<Body> {
+    // Specialization can retain effects before an impossible match. Its
+    // false result uses an ordinary constant from this template's own range.
+    private supplyFalse(constants: mut<Arena<Constant>>, targets: Targets): void {
+        for (let i = this.firstConstant; i < constants.count(); i += 1) {
+            const value = constants.at(new Id<Constant>(i));
+            const flag = is<ScalarConstant>(value) ? value.value.booleanValue() : null;
+            if (flag !== null && !flag) {
+                return;
+            }
+        }
+        constants.add(new ScalarConstant(targets.primitive(kindBoolean), truth(false)));
+    }
+
+    finish(this: mut<Group>, constants: mut<Arena<Constant>>, targets: Targets): List<Body> {
+        if (this.keyed) {
+            this.supplyFalse(constants, targets);
+        }
         let result = createList<Body>();
         for (let i: uint32 = 0; i < rowCount(this.bodies); i += 1) {
             const body = exchangeRow<Body | null>(this.bodies, i, null);
@@ -551,18 +826,26 @@ class Group {
 
 // The body of the function, then those of its arrows.
 export function lower(
+    stamps: mut<BodyStamps>,
     body: TypedBody,
     arrows: Arrows,
     targets: Targets,
     constants: mut<Arena<Constant>>,
     reports: mut<Reports>,
 ): List<Body> | null {
-    let group = new Group(arrows, false);
-    const outer = lowerBody(body, new Surroundings(group.numbers, createList<Enclosed>()), targets, constants, reports);
+    let group = new Group(arrows, false, constants.count());
+    const outer = lowerBody(
+        stamps,
+        body,
+        new Surroundings(group.numbers, createList<Enclosed>()),
+        targets,
+        constants,
+        reports,
+    );
     const range = new Range(body.rows, 0, body.rows.expressions.count());
-    if (outer === null || !group.inside(body.rows, range, targets, constants, reports)) {
+    if (outer === null || !group.inside(stamps, body.rows, range, targets, constants, reports)) {
         return null;
     }
-    group.put(0, move(outer));
-    return group.finish();
+    group.put(0, move(outer), body.rows);
+    return group.finish(constants, targets);
 }

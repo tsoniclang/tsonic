@@ -1,3 +1,4 @@
+import { type Point, Convert as ConvertPhase, Observe as ObservePhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Widen } from "../../core/operations/build.js";
@@ -35,11 +36,17 @@ export function widen(
     }
     const scope = frame.scope();
     const result = mode === null || mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
-    frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value));
+    frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value), new ConvertPhase());
     return result;
 }
 
-export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested, place: PlaceId): Taken {
+export function test(
+    frame: mut<Frame>,
+    subject: TypedExpression,
+    check: Tested,
+    place: PlaceId,
+    observation: Point,
+): Taken {
     const logical = frame.targets.primitive(kindBoolean);
     const result = frame.temporary(logical);
     const source = frame.builder.rows.places.at(place).type;
@@ -60,13 +67,17 @@ export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested,
     }
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject.node, roleCondition);
-    frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type));
+    frame.emitAt(
+        origin,
+        new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type),
+        observation,
+    );
     if (!deferred || !check.question.retain) {
         return result;
     }
     const present = frame.temporary(logical);
     const absent = frame.builder.place(result);
-    frame.emit(origin, new Not(present, absent));
+    frame.emit(origin, new Not(present, absent), new ObservePhase());
     return present;
 }
 
@@ -81,10 +92,12 @@ export function tested(frame: mut<Frame>, subject: TypedExpression, check: Teste
     }
     if (is<Id<Slot>>(value)) {
         const source = through(frame, value);
-        return test(frame, subject, check, source);
+        const observation = frame.builder.point(new ObservePhase());
+        return test(frame, subject, check, source, observation);
     }
     const slot = frame.temporary(subject.type);
     install(frame, new Origin(subject.node, roleWritten), slot, value);
     const place = frame.builder.place(slot);
-    return test(frame, subject, check, place);
+    const observation = frame.builder.point(new ObservePhase());
+    return test(frame, subject, check, place, observation);
 }

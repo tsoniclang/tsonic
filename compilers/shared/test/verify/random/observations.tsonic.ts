@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { Observations } from "../../../src/flow/facts.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 export function observations(): Observations {
@@ -254,7 +255,6 @@ export function evidenced(caller: boolean, settled: boolean, completeSet: boolea
     return true;
 }
 
-import { BodyRows } from "../../../src/core/bodies/body.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Copy, Write } from "../../../src/core/operations/transfer.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
@@ -362,28 +362,28 @@ export function delayedEffects(execute: boolean, close: boolean): boolean {
 }
 
 export function uniqueFunction(kind: uint32): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const type = new Id<TypeRow>(0);
     const role: SlotRole = kind === 0 ? localSlot : kind === 1 ? new InputSlot(0) : new CaptureSlot(0);
     const slot = rows.slots.add(new Slot(role, type, ownedPassing, null, rootScope()));
     const place = rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), type));
     const write = new Write(place, new Id<Constant>(0), null);
-    rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), write));
+    proofOperation(rows, new OperationRow(new Origin(new Id<Node>(0), roleWritten), write));
     const fillers = new Fillers(rows);
     const suppliers = new Suppliers(rows, fillers);
     return suppliers.of(slot) !== null;
 }
 
 export function circularFunction(): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const type = new Id<TypeRow>(0);
     const a = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
     const b = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
     const one = rows.places.add(new Place(a, new Run<Step, BodyPool>(0, 0), type));
     const two = rows.places.add(new Place(b, new Run<Step, BodyPool>(0, 0), type));
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    rows.operations.add(new OperationRow(origin, new Copy(a, two)));
-    rows.operations.add(new OperationRow(origin, new Copy(b, one)));
+    proofOperation(rows, new OperationRow(origin, new Copy(a, two)));
+    proofOperation(rows, new OperationRow(origin, new Copy(b, one)));
     const fillers = new Fillers(rows);
     const suppliers = new Suppliers(rows, fillers);
     return suppliers.of(a) === null && suppliers.of(b) === null;
@@ -400,15 +400,15 @@ import { Continuations, waitingReason } from "../../../src/verify/checks/continu
 import { afterOperation, emptyBlock } from "../../../src/verify/state/recording.js";
 
 function looping(): Body {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const empty = new Block(0, 0);
     const loop = new Loop(new Id<LoopMark>(0), empty, empty);
-    const id = rows.operations.add(new OperationRow(origin, loop));
+    const id = proofOperation(rows, new OperationRow(origin, loop));
     let ids = new IdList<OperationRow>();
     ids.append(id);
     const root = rows.block(ids);
-    return new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
+    return proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, root);
 }
 
 export function emptyRoutes(jumping: boolean): boolean {
@@ -431,11 +431,11 @@ import { Departing } from "../../../src/verify/effects/waiting.js";
 import { Edge, wayClosed, wayLeft } from "../../../src/core/bodies/edge.js";
 
 export function closingJump(kind: uint32): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const loop = new Id<LoopMark>(2);
     const exit: Exit = kind === 0 ? new BreakExit(loop) : kind === 1 ? new ContinueExit(loop) : new ReturnExit(null);
-    const id = rows.operations.add(new OperationRow(at(0), new Leave(exit)));
-    const body = new Body(
+    const id = proofOperation(rows, new OperationRow(at(0), new Leave(exit)));
+    const body = proofBody(
         move(rows),
         new Run<Slot, BodyPool>(0, 0),
         new Run<Slot, BodyPool>(0, 0),
@@ -506,7 +506,7 @@ import { FieldStep } from "../../../src/core/storage/place.js";
 import { invalidates } from "../../../src/verify/places/conditions.js";
 
 export function testBasis(change: uint32): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const type = new Id<TypeRow>(0);
     const slot = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
     let fields = new IdList<Step>();
@@ -517,7 +517,7 @@ export function testBasis(change: uint32): boolean {
         fields.append(rows.steps.add(new FieldStep(change, type)));
     }
     const changed = rows.places.add(new Place(slot, rows.pool.run(fields), type));
-    const body = new Body(
+    const body = proofBody(
         move(rows),
         new Run<Slot, BodyPool>(0, 0),
         new Run<Slot, BodyPool>(0, 0),
@@ -668,7 +668,7 @@ import type { Subject } from "../../../src/verify/state/subjects.js";
 import { addField, addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
 
 function guarded(replace: boolean): Body {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const inside = rows.scopes.add(new ScopeMark());
     const last = rows.scopes.add(new ScopeMark());
@@ -676,25 +676,25 @@ function guarded(replace: boolean): Body {
     const error = rows.slots.add(new Slot(localSlot, typeAt(0), ownedPassing, null, rootScope()));
     const place = rows.places.add(new Place(slot, new Run<Step, BodyPool>(0, 0), typeAt(1)));
     let ids = new IdList<OperationRow>();
-    ids.append(rows.operations.add(new OperationRow(at(0), new Write(place, new Id<Constant>(0), null))));
-    ids.append(rows.operations.add(new OperationRow(at(1), new Leave(new ReturnExit(slot)))));
+    ids.append(proofOperation(rows, new OperationRow(at(0), new Write(place, new Id<Constant>(0), null))));
+    ids.append(proofOperation(rows, new OperationRow(at(1), new Leave(new ReturnExit(slot)))));
     const block = rows.block(ids);
     ids.clear();
-    ids.append(rows.operations.add(new OperationRow(at(2), new Scope(inside, block))));
+    ids.append(proofOperation(rows, new OperationRow(at(2), new Scope(inside, block))));
     const body = rows.block(ids);
     ids.clear();
     if (replace) {
-        ids.append(rows.operations.add(new OperationRow(at(3), new Leave(new ThrowExit(new Id<Constant>(1))))));
+        ids.append(proofOperation(rows, new OperationRow(at(3), new Leave(new ThrowExit(new Id<Constant>(1))))));
     }
     const ending = rows.block(ids);
     ids.clear();
-    ids.append(rows.operations.add(new OperationRow(at(4), new Scope(last, ending))));
+    ids.append(proofOperation(rows, new OperationRow(at(4), new Scope(last, ending))));
     const finalizer = new Finalizer(error, rows.block(ids));
     ids.clear();
-    ids.append(rows.operations.add(new OperationRow(at(5), new Protect(body, null, finalizer))));
+    ids.append(proofOperation(rows, new OperationRow(at(5), new Protect(body, null, finalizer))));
     const root = rows.block(ids);
     const result = new Result(typeAt(1), ownedPassing);
-    return new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), result, root);
+    return proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), result, root);
 }
 
 function released(records: Records, building: boolean): uint32 {
@@ -768,22 +768,22 @@ function runOwner(body: Body, building: boolean): uint32 {
 }
 
 export function receiverEnd(reverse: boolean, complete: boolean): uint32 {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const slot = rows.slots.add(new Slot(resultSlot, typeAt(2), ownedPassing, null, rootScope()));
     let ids = new IdList<OperationRow>();
-    ids.append(rows.operations.add(new OperationRow(at(0), new Begin(slot, typeAt(2)))));
+    ids.append(proofOperation(rows, new OperationRow(at(0), new Begin(slot, typeAt(2)))));
     const count: uint32 = complete ? 3 : 2;
     for (let i: uint32 = 0; i < count; i += 1) {
         let steps = new IdList<Step>();
         const index: uint32 = reverse && i < 2 ? 1 - i : i;
         steps.append(rows.steps.add(new FieldStep(index, typeAt(1))));
         const field = rows.places.add(new Place(slot, rows.pool.run(steps), typeAt(1)));
-        ids.append(rows.operations.add(new OperationRow(at(i + 1), new Write(field, new Id<Constant>(0), null))));
+        ids.append(proofOperation(rows, new OperationRow(at(i + 1), new Write(field, new Id<Constant>(0), null))));
     }
-    ids.append(rows.operations.add(new OperationRow(at(4), new Leave(new ThrowExit(new Id<Constant>(1))))));
+    ids.append(proofOperation(rows, new OperationRow(at(4), new Leave(new ThrowExit(new Id<Constant>(1))))));
     const root = rows.block(ids);
     const result = new Result(typeAt(2), ownedPassing);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), result, root);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), result, root);
     return runOwner(body, true);
 }

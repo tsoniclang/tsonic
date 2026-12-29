@@ -1,3 +1,14 @@
+import { BindingRef, StatementRef, ExpressionRef } from "../../../src/core/bodies/structure.js";
+import { Offer, Traversal } from "../../../src/core/bodies/statements.js";
+import { Host } from "../../../src/program/targets/control/bodies.js";
+import {
+    type ItemDelivery,
+    Outcomes,
+    Path,
+    type Suspension,
+    type Use,
+} from "../../../src/program/targets/control/events.js";
+import { Handler, Install, Action as CleanupAction, StepRef } from "../../../src/program/targets/control/cleanup.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
@@ -19,13 +30,13 @@ import { tidy } from "../../../src/instances/tidy.js";
 import { Uses } from "../../../src/instances/uses.js";
 import { kindSequence, kindVoid } from "../../../src/types/domains/domains.js";
 import { languageModule } from "../../../src/names/declarations/language.js";
-import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { BodyList, SlotSpace } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
-import type { Program } from "../../../src/program/rows/program.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
 import {
     ById,
     ByName,
@@ -33,7 +44,7 @@ import {
     select,
     Selection,
     SelectionIssue,
-} from "../../../src/program/targets/selection/selection.js";
+} from "../../../src/program/targets/control/select.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
@@ -137,12 +148,13 @@ export function idleRows(program: Program): List<uint32> {
 
 // The rules of the verifier hold again for every body: nothing is used before it has a value, and every way gives a result.
 // The evidence of these tests knows the closed types and no loans. It throws if a rule is broken or a row is missing.
-export function verifyAgain(program: Program): uint32 {
+export function verifyAgain(assembly: mut<Assembly>): uint32 {
+    const program: borrow<Program> = assembly.program;
     const bodies = new BodyList(program);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const body: borrow<Body> = bodies.code(program, number).body;
         const all = allOf(body);
-        checked(tidy(body, all, new Uses(body, all)), program.rows, program.types);
+        checked(tidy(body, all, new Uses(body, all), assembly.stamps), program.rows, program.types);
     }
     return bodies.count;
 }
@@ -221,29 +233,30 @@ export function languagePlaces(program: Program): List<string> {
     return move(result);
 }
 
-function selected(program: Program, choices: List<Choice>): Selection {
-    let selection = select(program, choices);
+function selected(assembly: mut<Assembly>, choices: List<Choice>): Selection {
+    let selection = select(assembly, choices);
     if (is<SelectionIssue>(selection)) {
         throw new Error("Expected valid entries");
     }
     return move(selection);
 }
 
-export function reachOf(program: Program, entry: uint32): Selection {
+export function reachOf(assembly: mut<Assembly>, entry: uint32): Selection {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    return selected(program, choices);
+    return selected(assembly, choices);
 }
 
-export function selectedOrigin(program: Program, index: uint32): uint32 {
-    const main = program.main;
-    const selection = main === null ? reachOf(program, index) : selected(program, createList<Choice>());
-    const entry = rowAt(selection.entries, 0);
+export function selectedOrigin(assembly: mut<Assembly>, index: uint32): uint32 {
+    const main = assembly.program.main;
+    const selection = main === null ? reachOf(assembly, index) : selected(assembly, createList<Choice>());
+    const program: borrow<Program> = assembly.program;
+    const entry = rowAt(selection.facts.entries, 0);
     const site = program.site(entry.origin);
     if (!entry.root.same(site.module)) {
         throw new Error("The export belongs to the selecting root");
     }
-    if (!rowAt(selection.demand, 0).origin.node.same(entry.origin.node)) {
+    if (!rowAt(selection.facts.demand, 0).origin.node.same(entry.origin.node)) {
         throw new Error("Wrong first use");
     }
     if (main !== null && !program.instance(main).origin.node.same(entry.origin.node)) {
@@ -252,20 +265,20 @@ export function selectedOrigin(program: Program, index: uint32): uint32 {
     return site.start;
 }
 
-export function reachBoth(program: Program, first: uint32, second: uint32): Selection {
+export function reachBoth(assembly: mut<Assembly>, first: uint32, second: uint32): Selection {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(first)));
     appendRow<Choice>(choices, new ById(new Id<Entry>(second)));
-    return selected(program, choices);
+    return selected(assembly, choices);
 }
 
 export function resultDuty(program: Program, selection: Selection, entry: uint32): boolean {
-    return selection.hasDuty(program.instance(rowAt(selection.entries, entry).instance).signature.result);
+    return selection.facts.hasDuty(program.instance(rowAt(selection.facts.entries, entry).instance).signature.result);
 }
 
 export function demandsEnd(selection: Selection, type: uint32): boolean {
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const subject = row.subject;
         if (row.reason === "End" && is<Id<TypeRow>>(subject) && subject.position === type) {
             return true;
@@ -276,8 +289,8 @@ export function demandsEnd(selection: Selection, type: uint32): boolean {
 
 export function reachedExternals(selection: Selection): uint32 {
     let count: uint32 = 0;
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        if (rowAt(selection.demand, i).reason === "External") {
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        if (rowAt(selection.facts.demand, i).reason === "External") {
             count += 1;
         }
     }
@@ -287,25 +300,25 @@ export function reachedExternals(selection: Selection): uint32 {
 export function selectedHook(program: Program, selection: Selection, instance: uint32): boolean {
     const id = new Id<InstanceKey>(instance);
     const type = program.input(program.at(program.instance(id).signature.inputs, 0)).type;
-    return new Releasing(program, selection, zeros(program.types.count())).hookThrows(type);
+    return new Releasing(program, selection.facts, zeros(program.types.count())).hookThrows(type);
 }
 
 // The first argument of the named owner is released at the end of the body.
 export function selectedEnd(program: Program, selection: Selection, instance: uint32, retain: boolean): List<boolean> {
     const id = new Id<InstanceKey>(instance);
     const type = program.input(program.at(program.instance(id).signature.inputs, 0)).type;
-    const code = selection.bodies.code(program, instance);
+    const code = selection.facts.bodies.code(program, instance);
     let own = zeros(program.types.count());
     let kept = createList<Retained>();
     if (retain) {
         own.replace(type.position, 1);
         appendRow<Retained>(kept, type);
     }
-    const releasing = new Releasing(program, selection, own);
-    const conservative = project(program, selection.bodies, instance, kept);
-    const selected = project(program, selection, instance, kept);
+    const releasing = new Releasing(program, selection.facts, own);
+    const conservative = project(program, selection.facts.bodies, instance, kept);
+    const selected = project(program, selection.facts, instance, kept);
     let result = createList<boolean>();
-    appendRow(result, selection.environmentFree(type));
+    appendRow(result, selection.facts.environmentFree(type));
     appendRow(result, releasing.has(type));
     appendRow(result, releasing.throws(type));
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
@@ -359,12 +372,12 @@ export function localRelease(program: Program, instance: uint32): boolean {
     return false;
 }
 export function reaches(selection: Selection, instance: uint32): boolean {
-    return selection.index.body(selection.bodies.instance(new Id<InstanceKey>(instance)));
+    return selection.facts.index.body(selection.facts.bodies.instance(new Id<InstanceKey>(instance)));
 }
 
 export function linked(selection: Selection, instance: uint32): boolean {
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const subject = row.subject;
         if (row.reason === "Link" && is<Id<InstanceKey>>(subject) && subject.position === instance) {
             return true;
@@ -375,8 +388,8 @@ export function linked(selection: Selection, instance: uint32): boolean {
 
 export function reachedBodies(selection: Selection): uint32 {
     let count: uint32 = 0;
-    for (let i: uint32 = 0; i < selection.bodies.count; i += 1) {
-        if (selection.index.body(i)) {
+    for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
+        if (selection.facts.index.body(i)) {
             count += 1;
         }
     }
@@ -384,16 +397,16 @@ export function reachedBodies(selection: Selection): uint32 {
 }
 
 export function selectedFailure(program: Program, selection: Selection, number: uint32, query: string): boolean {
-    const code = selection.bodies.code(program, number);
+    const code = selection.facts.bodies.code(program, number);
     if (query === "original") {
         return code.facts.fails;
     }
     if (query === "entry") {
-        return selection.failures.body(number);
+        return selection.facts.failures.body(number);
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (is<Call>(op) && selection.failures.operation(program, number, id)) {
+        if (is<Call>(op) && selection.facts.failures.operation(program, number, id)) {
             return true;
         }
     }
@@ -523,15 +536,15 @@ export function fieldFlags(program: Program, owner: uint32, position: uint32): s
 }
 
 // Observe the same root selection a native emitter makes, without reconstructing alias syntax.
-export function namedEntry(program: Program, module: string, name: string): string {
-    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+export function namedEntry(assembly: mut<Assembly>, module: string, name: string): string {
+    for (let i: uint32 = 0; i < assembly.program.modules(); i += 1) {
         const root = new Id<ModuleKey>(i);
-        if (program.module(root).name !== module) {
+        if (assembly.program.module(root).name !== module) {
             continue;
         }
         let choices = createList<Choice>();
         appendRow<Choice>(choices, new ByName(root, name));
-        const answer = select(program, choices);
+        const answer = select(assembly, choices);
         return is<SelectionIssue>(answer) ? answer.reason : "Entry";
     }
     throw new Error("Expected module in the program");
@@ -598,8 +611,8 @@ export function nestedArrows(program: Program): List<uint32> {
 // For every reached producer, verify that a proposed loop requests the
 // exact value made at the call, including a transfer through a named local.
 export function entryStarts(program: Program, selection: Selection, entry: uint32): boolean {
-    const callers = new Callers(program, selection);
-    return callers.startsTask().body(selection.bodies.instance(program.entry(entry).instance));
+    const callers = new Callers(program, selection.facts);
+    return callers.startsTask().body(selection.facts.bodies.instance(program.entry(entry).instance));
 }
 
 export function traversals(program: Program, running: boolean): List<boolean> {
@@ -653,12 +666,12 @@ export function traversals(program: Program, running: boolean): List<boolean> {
 }
 
 export function receivedFunction(program: Program, selection: Selection): boolean {
-    const type = program.instance(rowAt(selection.entries, 0).instance).signature.result;
-    if (!selection.outside.crosses(type)) {
+    const type = program.instance(rowAt(selection.facts.entries, 0).instance).signature.result;
+    if (!selection.facts.outside.crosses(type)) {
         throw new Error("Missing outward result");
     }
-    const given = selection.outside.gives(type);
-    const callers = new Callers(program, selection);
+    const given = selection.facts.outside.gives(type);
+    const callers = new Callers(program, selection.facts);
     const reached = callers.startsTask();
     if (given !== reached.value(type) || given !== reached.release(type)) {
         throw new Error("Different received functions");
@@ -700,4 +713,104 @@ export function rounds(program: Program): List<boolean> {
         }
     }
     return move(found);
+}
+
+export function selectedSuspension(assembly: mut<Assembly>, traversal: boolean): boolean {
+    const selected = reachOf(assembly, 0);
+    const entry = assembly.program.entry(0).instance;
+    const body = selected.body(entry.position, new Host());
+    const tree = assembly.program.instance(entry).code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const stmt = body.statement(new StatementRef(body.owner, i));
+        if (traversal && is<Traversal<Use, Suspension, ItemDelivery>>(stmt.kind)) {
+            const at = stmt.kind.request;
+            const pause: borrow<Suspension | null> = stmt.kind.waiting;
+            const event = rowAt(stmt.events, at.phase);
+            if (
+                pause === null ||
+                pause.point.phase !== at.phase ||
+                pause.pending.phase === at.phase ||
+                !pause.cancellable ||
+                !pause.turnRequired ||
+                rowCount(pause.cases) !== 1 ||
+                !is<Outcomes>(event.outcomes)
+            ) {
+                return false;
+            }
+            const frame = rowAt(pause.cases, 0);
+            return (
+                frame.context === 0 &&
+                frame.outstanding !== null &&
+                is<Path>(event.outcomes.closed) &&
+                is<Path>(event.outcomes.exhausted) &&
+                is<Path>(event.outcomes.completed)
+            );
+        }
+        if (!traversal && is<Offer<Use, Suspension>>(stmt.kind)) {
+            const frames: borrow<Suspension> = stmt.kind.waiting;
+            if (rowCount(frames.cases) !== 1) {
+                return false;
+            }
+            const frame = rowAt(frames.cases, 0);
+            const offer = frame.offer;
+            if (offer === null || !body.binding(offer).storage.suspended) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < rowCount(frame.live); j += 1) {
+                if (rowAt(frame.live, j).position === offer.position) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+export function protectedFailure(assembly: mut<Assembly>): boolean {
+    const selected = reachOf(assembly, 0);
+    const id = assembly.program.entry(0).instance;
+    const body = selected.body(id.position, new Host());
+    const plan = body.cleanup(createList<BindingRef>());
+    const tree = assembly.program.instance(id).code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = body.expression(new ExpressionRef(body.owner, i));
+        for (let j: uint32 = 0; j < rowCount(row.events); j += 1) {
+            const event = rowAt(row.events, j);
+            if (is<Outcomes>(event.outcomes) && is<Path>(event.outcomes.failed)) {
+                const key = event.outcomes.failed.transfer.entry;
+                return is<Handler>(rowAt(plan.entries, key.position).failure);
+            }
+        }
+    }
+    return false;
+}
+
+export function separateInstalls(assembly: mut<Assembly>): uint32 {
+    const selected = reachOf(assembly, 0);
+    const id = assembly.program.entry(0).instance;
+    const body = selected.body(id.position, new Host());
+    const plan = body.cleanup(createList<BindingRef>());
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(plan.entries); i += 1) {
+        const entry = rowAt(plan.entries, i);
+        const at = entry.start;
+        if (entry.install === null || !is<StepRef>(at)) {
+            continue;
+        }
+        const local = rowAt(plan.generals, at.plan.position);
+        let matched = false;
+        for (let j: uint32 = 0; j < rowCount(local.steps); j += 1) {
+            const action = rowAt(local.steps, j);
+            if (is<CleanupAction>(action) && is<Install>(action.work)) {
+                if (action.work.entry.position !== i) {
+                    return 0;
+                }
+                matched = true;
+            }
+        }
+        if (matched) {
+            count += 1;
+        }
+    }
+    return count;
 }

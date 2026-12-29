@@ -71,6 +71,7 @@ import { type Context, Requests } from "./cycles.js";
 
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
+    private numbers: PairIndex;
     launches: IdList<KernelLaunch>;
     hosts: IdList<KernelInstance>;
     devices: IdList<KernelInstance>;
@@ -79,6 +80,21 @@ export class SelectedKernels {
         this.launches = new IdList<KernelLaunch>();
         this.hosts = new IdList<KernelInstance>();
         this.devices = new IdList<KernelInstance>();
+        this.numbers = new PairIndex();
+    }
+
+    includeDevice(this: mut<SelectedKernels>, index: uint32): void {
+        if (this.numbers.insert(index, 0, this.devices.count()) === null) {
+            this.devices.append(new Id<KernelInstance>(index));
+        }
+    }
+
+    deviceNumber(index: uint32): uint32 {
+        const number = this.numbers.lookup(index, 0);
+        if (number === null) {
+            throw new Error("Kernel instance was not selected");
+        }
+        return number;
     }
 }
 
@@ -147,14 +163,12 @@ class Index {
     private seen: PairIndex;
     private byBody: PairIndex;
     private hosts: PairIndex;
-    private devices: PairIndex;
 
     constructor() {
         this.keys = new PairIndex();
         this.seen = new PairIndex();
         this.byBody = new PairIndex();
         this.hosts = new PairIndex();
-        this.devices = new PairIndex();
     }
 
     position(this: mut<Index>, id: Subject, role: Role, at: UseSite): uint32 {
@@ -176,9 +190,6 @@ class Index {
     }
     included(index: uint32): boolean {
         return this.hosts.lookup(index, 0) !== null;
-    }
-    device(this: mut<Index>, index: uint32): boolean {
-        return this.devices.insert(index, 0, 0) === null;
     }
 }
 
@@ -764,9 +775,7 @@ export class Discovery {
             selected.launches.append(new Id<KernelLaunch>(i));
             for (let j: uint32 = 0; j < launch.devices.count(); j += 1) {
                 const index = launch.devices.at(j);
-                if (this.index.device(index)) {
-                    selected.devices.append(new Id<KernelInstance>(index));
-                }
+                selected.includeDevice(index);
                 this.deviceBody(context, launch, index, site);
             }
         }

@@ -1,3 +1,4 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import type { Arena } from "../../../src/base/identity/arena.js";
@@ -165,7 +166,7 @@ class Asked implements Question {
 }
 
 // What the instance contains of the template.
-function contained(question: mut<Asked>, template: Body, constants: Arena<Constant>): Code {
+function contained(stamps: mut<BodyStamps>, question: mut<Asked>, template: Body, constants: Arena<Constant>): Code {
     let ways = new Ways();
     for (let i: uint32 = 0; i < template.rows.operations.count(); i += 1) {
         ways.add(false, !is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation), 0);
@@ -178,7 +179,7 @@ function contained(question: mut<Asked>, template: Body, constants: Arena<Consta
     const uses = new Uses(template, kept);
     let selected = new Ways();
     kept.project(ways, selected);
-    return new Code(tidy(template, kept, uses), move(selected));
+    return new Code(tidy(template, kept, uses, stamps), move(selected));
 }
 
 function relocation(builder: Builder, projection: Projection): Relocation {
@@ -205,16 +206,16 @@ export function applied(
     name: string,
     result: uint32,
 ): uint32 {
-    const empty = new BodyRows();
+    const empty = new BodyRows(draft.code.owner);
     const rows = move(draft.code);
     draft.code = move(empty);
     const template = written(move(rows), draft, result);
     const map = relocation(builder, projection);
     const records = new Records(builder.rows);
     let question = new Asked(map, builder.types, records);
-    const left = contained(question, template, builder.rows.constants);
+    const left = contained(builder.stamps, question, template, builder.rows.constants);
     let selected = new Ways();
-    const body = substitute(new SharedFields(builder.types, records), left.body, map, left.ways, selected);
+    const body = substitute(new SharedFields(builder.types, records), left, map, selected, builder.stamps);
     if (selected.count() !== body.operationCount()) {
         throw new Error("Mismatched selected ways");
     }

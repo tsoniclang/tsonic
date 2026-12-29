@@ -23,7 +23,8 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
 /** [lld]
  * Check each statement and expression origin and each closed type, constant,
  * callable and delivery against the owning program after structural coverage.
- * Match a fixed pattern position to the unsigned constant of its bound.
+ * Match a fixed pattern position to the unsigned constant of its bound
+ * and the remaining capacity of an appended range to its reserve operand.
  * An in-range local point cannot justify a reference to a different program row.
  */
 export function validOccurrences(program: Program, body: Body): boolean {

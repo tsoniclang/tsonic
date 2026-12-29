@@ -1,3 +1,4 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { ChangedElement, type Constant } from "../../../src/core/storage/constant.js";
@@ -26,6 +27,7 @@ import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 // Writes a program from plain numbers. A list is gathered first and taken by the next row that needs it.
 // A mode is 0 for a loan to read, 1 for a loan to change and 2 for a value.
 export class Builder {
+    stamps: BodyStamps;
     types: Types;
     rows: ProgramRows;
     typeList: IdList<TypeRow>;
@@ -42,6 +44,7 @@ export class Builder {
     reference: boolean;
 
     constructor() {
+        this.stamps = new BodyStamps();
         this.types = new Types();
         this.rows = new ProgramRows();
         this.typeList = new IdList<TypeRow>();

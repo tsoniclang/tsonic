@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function traversalTests(client, compile) {
+    localTraversals(client, compile);
+    nativeTraversals(client, compile);
+}
+
+function localTraversals(client, compile) {
     test("a synchronous external sequence has a single traversal without a local frame", () => {
         const api = client();
         const native = "export declare function source(): Sequence<int32>;";
@@ -28,31 +33,29 @@ export function traversalTests(client, compile) {
             ["async function run(): Task<void> { for (const n of source()) await tick(); }", false],
         ]) {
             const text = `import { source } from "./native"; async function tick(): Task<void> {} export ${body}`;
-            const program = compile(
-                { "entry.ts": text, "native.ts": native },
-                ["entry.ts"],
-                {},
-                named,
-                1000,
-                false,
-                true,
-            );
+            const assembly = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named, {
+                instances: 1000,
+                application: false,
+                executor: true,
+            });
+            const program = assembly.program;
             assert.deepEqual([...api.traversals(program, false)], [expected], body);
             assert.deepEqual([...api.traversals(program, true)], [running], body);
-            assert.equal(api.entryStarts(program, api.reachOf(program, 0), 0), starts, body);
+            assert.equal(api.entryStarts(program, api.reachOf(assembly, 0), 0), starts, body);
         }
     });
 
     test("a local traversal needs containment only when placing a frame", () => {
         const api = client();
         const check = (body, expected, producer = "yield 1;", running) => {
-            const program = compile({
+            const assembly = compile({
                 "entry.ts": `
 function* items(): Sequence<int32> { ${producer} }
 async function tick(): Task<void> {}
 class Ticket { constructor() {} @drop release(this: mut<Ticket>): void {} }
 export ${body}`,
             });
+            const program = assembly.program;
             assert.deepEqual([...api.traversals(program, false)], expected, body);
             if (running) {
                 assert.deepEqual([...api.traversals(program, true)], running, body);
@@ -103,7 +106,9 @@ export ${body}`,
         check("function* run(): Sequence<int32> { const xs = items(); yield 1; }", [false], fails, [false]);
         check("function run(): Sequence<int32> { return items(); }", [false]);
     });
+}
 
+function nativeTraversals(client, compile) {
     test("a native traversal depends on the callbacks retained in this selection only", () => {
         const api = client();
         const native = `export declare function source(): Sequence<int32>;
@@ -124,12 +129,13 @@ async function work(): Task<void> {}
 function start(): void { const task = work(); }
 export function walk(): void { for (const item of source()) {} }
 export function save(): void { keep(start); }`;
-        const program = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
+        const assembly = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
+        const program = assembly.program;
         const entries = [...api.programEntries(program)].map(row => row.name);
         const walk = entries.indexOf("walk"),
             save = entries.indexOf("save");
-        assert.equal(api.entryStarts(program, api.reachOf(program, walk), walk), false);
-        assert.equal(api.entryStarts(program, api.reachBoth(program, walk, save), walk), true);
+        assert.equal(api.entryStarts(program, api.reachOf(assembly, walk), walk), false);
+        assert.equal(api.entryStarts(program, api.reachBoth(assembly, walk, save), walk), true);
     });
 
     test("a second sequence of the same type still contributes its release", () => {
@@ -147,7 +153,8 @@ export function save(): void { keep(start); }`;
         const named = { "native.ts": [{ name: "source", id: "outside", facts }] };
         const text = `import { source } from "./native";
 export function run(): void { const other = source(); for (const n of source()) {} }`;
-        const program = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
-        assert.equal(api.entryStarts(program, api.reachOf(program, 0), 0), true);
+        const assembly = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
+        const program = assembly.program;
+        assert.equal(api.entryStarts(program, api.reachOf(assembly, 0), 0), true);
     });
 }

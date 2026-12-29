@@ -23,6 +23,9 @@ import type { CleanupPlan } from "./projection.js";
  * verified boundary, preserving an enclosing transfer on a locally caught
  * failure. A later escaping failure replaces the pending error.
  *
+ * Read closed type kinds and arguments directly from the selected program.
+ * Plan construction neither forms a type nor owns type formation.
+ *
  * Bind equal suffixes once within the scope. Require equal live parts,
  * ownership, sites, snapshots, changes, normal and failed successors and
  * surviving context. Keep distinct incoming reasons and payloads as data.
