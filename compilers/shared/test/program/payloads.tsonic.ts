@@ -29,7 +29,7 @@ import { appendText, createText, finishText } from "../../src/platform/unicode.j
 import type { Entry } from "../../src/program/rows/boundary.js";
 import type { Assembly, Program } from "../../src/program/rows/program.js";
 import { Host, Device, Forward, Submissions, type TaskLoss } from "../../src/program/targets/control/bodies.js";
-import { callbacks, retainsTask } from "../../src/program/targets/control/callbacks.js";
+import { invocation } from "../../src/program/targets/control/invocations.js";
 import { Deliveries, taskLoss } from "../../src/program/targets/control/delivery.js";
 import { Observations } from "../../src/program/targets/control/observations.js";
 import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/control/select.js";
@@ -58,11 +58,13 @@ export function callbackTrace(program: Program, owner: BodyStamp): string {
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = rowAt(tree.expressions, i);
         if (is<Call<Child, Target>>(row.kind)) {
-            const point = row.kind.invoke;
-            const inputs = callbacks(view, suppliers, point);
-            appendText(trace, retainsTask(view, point) ? "root(" : "(");
-            for (let j: uint32 = 0; j < rowCount(inputs); j += 1) {
-                const set = rowAt(inputs, j);
+            const call = invocation(view, new ExpressionRef(tree.owner, i), suppliers);
+            if (call === null) {
+                throw new Error("Missing selected invocation");
+            }
+            appendText(trace, call.retainsTask ? "root(" : "(");
+            for (let j: uint32 = 0; j < rowCount(call.suppliers); j += 1) {
+                const set = rowAt(call.suppliers, j);
                 if (set === null) {
                     appendText(trace, "?");
                 } else {
