@@ -1,0 +1,19 @@
+/** [lld] Emit the actual observable work and the guard changes on its own edge. */
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { List } from "@platform/list";
+import type { SourceSite } from "@program/rows/program";
+import type { End } from "@program/targets/control/cleanup";
+import type { Change } from "@program/targets/control/events";
+
+/** [lld] Use the selected hook for EndValue, descending shortened range for EndRange and the held offer for EndOffer. An explicit physical release is inconsistent with the empty retained set. */
+export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
+    design();
+}
+
+/** [lld] Assign the projected local booleans in order. Observe unless on the supplied snapshot, including transfers with no remaining physical work. */
+export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
+    design();
+}

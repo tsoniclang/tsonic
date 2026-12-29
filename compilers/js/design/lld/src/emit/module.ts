@@ -13,6 +13,7 @@ export function checkAttributes(program: Program, attributes: List<uint32>): Ref
     design();
 }
 
+/** [lld] Schedule each reached host definition once, including closures and generated methods. Reject unsupported device work at its selected site. Delegate all bodies to writeBody. */
 export function emitModule(
     program: Program,
     layout: Layout,

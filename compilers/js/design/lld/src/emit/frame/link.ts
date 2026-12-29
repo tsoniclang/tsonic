@@ -3,9 +3,8 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ConstantId } from "@core/storage/constant";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
 import { Refusal } from "@program/targets/refusal";
-import type { Program } from "@program/rows/program";
+import type { Program, SourceSite } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import type { RuntimeFunction } from "../../runtime/catalog.js";
@@ -20,7 +19,8 @@ import { invoke } from "./expression.js";
 
 type ItemId = InstanceId | ModuleConstantId;
 
-export function itemOrigin(program: Program, item: ItemId): Origin {
+/** [lld] Use the selected declaration or constant site for the start of a module item. */
+export function itemSite(program: Program, item: ItemId): SourceSite {
     design();
 }
 
@@ -49,7 +49,8 @@ export class Link {
         design();
     }
 
-    from(this: mut<Link>, program: Program, origin: Origin): void {
+    /** [lld] Mark the exact original source range. Restore the parent mark after each child. */
+    from(this: mut<Link>, program: Program, site: SourceSite): void {
         design();
     }
 

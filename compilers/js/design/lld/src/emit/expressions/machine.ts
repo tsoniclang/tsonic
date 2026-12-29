@@ -1,0 +1,20 @@
+/** [lld] Use the already selected machine instruction and evaluated actuals. */
+import { design } from "../../../design.js";
+import type { MachineTarget } from "@core/operations/machine";
+import type { mut } from "@platform/core";
+import type { List } from "@platform/list";
+import type { Event } from "@program/targets/control/events";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Stored } from "../values/place.js";
+
+/** [lld] Emit the matching intrinsic, typed array operation or runtime call. Honor width, ordering, failure location and replacement. Diagnose unsupported devices or cross-agent storage at the supplied site. */
+export function emitMachine(
+    frame: mut<Frame>,
+    source: Source,
+    target: MachineTarget,
+    inputs: List<Stored>,
+    event: Event,
+): Stored {
+    design();
+}

@@ -1,0 +1,22 @@
+/** [lld] Represent the location and rights already selected for an operand. A native address holds an evaluated base and key. */
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Location, Use } from "@program/targets/control/events";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Address, Stored } from "../values/place.js";
+
+/** [lld] Use placeAddress with the prepared base and keys. Keep the selected location through any conditional test without loading for SelectOnly. */
+export function selectPlace(frame: mut<Frame>, source: Source, place: Location): Address {
+    design();
+}
+
+/** [lld] Apply the access at observe. Copy the required parts, keep backing for Lend, transfer only at handoff for MoveValue and omit the load for SelectOnly. */
+export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}
+
+/** [lld] Bind the observed result and any returned key in the supplied home before the next child. Carry each selected support across a pause. */
+export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    design();
+}

@@ -1,0 +1,145 @@
+/** [lld] Dispatch the selected expression directly. Keep recursion in this file and use native fragments for children requiring preparation. */
+import { design } from "../../../design.js";
+import type {
+    Literal,
+    Read,
+    Projection,
+    TypeTest,
+    Cast,
+    Scalar,
+    Negate,
+    Compare,
+    Prefix,
+    Conditional,
+    ShortCircuit,
+    Coalesce,
+    Construct,
+    Fill,
+    Interpolate,
+    FunctionValue,
+    Call,
+    Start,
+    Wait,
+} from "@core/bodies/expressions";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { Suspension, Use } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Stored } from "../values/place.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+
+/** [lld] Read body.expression(id) once at the visit. Dispatch by its closed kind. Keep the parent site and pending context across each child. */
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
+    design();
+}
+
+/** [lld] Visit the expression once at this child position. Observe with the supplied access and activation, preserving selectors, saves and handoff. SelectOnly never fetches the occupant. */
+export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    design();
+}
+
+/** [lld] Spell the selected constant from its exact bits and active type, preserving negative zero and integer width. */
+export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
+    design();
+}
+
+/** [lld] Read the named home or module constant under its use. For a selected location return its representation without loading it. */
+export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): Stored {
+    design();
+}
+
+/** [lld] Write the base and the selected part. Evaluate an element selector once and perform its supplied bounds check. Use SharedField.members for different layouts. */
+export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
+    design();
+}
+
+/** [lld] Evaluate the tested operand once and branch on the selected arms using the representation of the closed union. */
+export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): Stored {
+    design();
+}
+
+/** [lld] Apply the exact conversion, numeric policy and delivery. Preserve supporting loans when adapting an interface or widening a union. */
+export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): Stored {
+    design();
+}
+
+/** [lld] Observe the left operand before the optional right. Use the closed operator, width, policy and check. */
+export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
+    design();
+}
+
+/** [lld] Negate the single boolean operand without re-evaluating it. */
+export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Negate<Use>): Stored {
+    design();
+}
+
+/** [lld] Evaluate both uses in order. Honor the subject, relation, representation and any address identity. */
+export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): Stored {
+    design();
+}
+
+/** [lld] Write every required effect in order at this operand, followed by its result. Failure skips the remainder. */
+export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): Stored {
+    design();
+}
+
+/** [lld] Write the test once. Keep each value and any statements inside its own arm. Use the conditional operator where both arms fit. */
+export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): Stored {
+    design();
+}
+
+/** [lld] Use the decisive value to spell && or ||. Keep preparation of the right child inside the nondecisive branch. */
+export function writeShortCircuit(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: ShortCircuit<Use>,
+): Stored {
+    design();
+}
+
+/** [lld] Test the observed left value for absence once. Write the fallback only on absence. Use ?? for the native null convention. */
+export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): Stored {
+    design();
+}
+
+/** [lld] Bind the receiver and visit parts in order. Use a literal when all installations can stay in order with their checks and cleanup. Otherwise write explicit installations. */
+export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
+    design();
+}
+
+/** [lld] Use the closed extent and element zero, independently allocating each mutable nested array. Zero extent evaluates no initializer. */
+export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): Stored {
+    design();
+}
+
+/** [lld] Convert the ordered parts at their own sites with width-correct formatting and concatenate text. */
+export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): Stored {
+    design();
+}
+
+/** [lld] Take captures in order at creation. Use the selected body identity, shared cells and environment end. Capture a moved value independently of subsequent assignments. */
+export function writeFunctionValue(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: FunctionValue<Use>,
+): Stored {
+    design();
+}
+
+/** [lld] Evaluate callee, receiver and inputs once in order. Keep a failed argument inside its own region, then handoff and invoke. */
+export function writeCall(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Call<Use, Invocation>): Stored {
+    design();
+}
+
+/** [lld] Start at the selected point. Distinguish retained tasks from background admission, including the selected error reporter. */
+export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): Stored {
+    design();
+}
+
+/** [lld] Evaluate the task once. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
+export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
+    design();
+}

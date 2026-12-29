@@ -1,0 +1,16 @@
+/** [lld] Match the supplied destination and surviving pending transfer with a native transfer. */
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Arrival, Departure, Pending } from "@program/targets/control/events";
+
+/** [lld] Save the pending payload and context, then enter the named projected entry. A failed action replaces the payload only as supplied. */
+export function depart(frame: mut<Frame>, source: Source, transfer: Departure): void {
+    design();
+}
+
+/** [lld] Enter the indicated continuation, catch or finally, or complete a return, throw, labelled jump or producer close. */
+export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pending: Pending): void {
+    design();
+}

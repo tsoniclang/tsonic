@@ -2,9 +2,10 @@ import { design } from "../design.js";
 import { type float64, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { External } from "@program/rows/boundary";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
+import type { LibraryExport } from "./selection/library.js";
 import type { NativeSlots } from "@source/facts";
-import type { SelectionIssue } from "@program/targets/selection/selection";
+import type { SelectionIssue } from "@program/targets/control/select";
 import { JavaScriptChoices, type JavaScriptRequest } from "./selection/request.js";
 import { plain } from "./layout/model/shape.js";
 import { type JavaScriptEmission } from "./project/emission.js";
@@ -31,18 +32,21 @@ export function selectEntry(choices: mut<JavaScriptChoices>, entry: uint32): voi
 }
 
 export class JavaScriptPreparation {
-    readonly request: origins<JavaScriptRequest | null, program>;
+    /** [lld] Lend the original checked program after selection has consumed its stamp. */
+    readonly request: origins<JavaScriptRequest | null, assembly>;
     readonly issue: SelectionIssue | null;
 
-    constructor(program: Program, choices: JavaScriptChoices) {
+    /** [lld] Keep either the complete selection request or its located issue. */
+    constructor(assembly: mut<Assembly>, choices: JavaScriptChoices) {
         design();
     }
 }
 
+/** [lld] Select against this assembly and lend its program for the request. Only selection advances the project's stamp counter. */
 export function prepareJavaScript(
-    program: Program,
+    assembly: mut<Assembly>,
     choices: JavaScriptChoices,
-): origins<JavaScriptPreparation, program> {
+): origins<JavaScriptPreparation, assembly> {
     design();
 }
 
@@ -70,14 +74,13 @@ export function externals(request: JavaScriptRequest): List<ExternalSite> {
     design();
 }
 
-export function linkFunction(
-    options: mut<JavaScriptOptions>,
-    id: string,
-    form: string,
-    specifier: string,
-    access: string,
-    name: string,
-): void {
+/** [lld] Validate native access spelling once when building the existing library export descriptor. */
+export function libraryExport(specifier: string, access: string, name: string): LibraryExport {
+    design();
+}
+
+/** [lld] Bind the selected native identifier and operation form to one validated export. */
+export function linkFunction(options: mut<JavaScriptOptions>, id: string, form: string, target: LibraryExport): void {
     design();
 }
 

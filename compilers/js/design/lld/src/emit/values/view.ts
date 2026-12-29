@@ -1,5 +1,4 @@
 import { design } from "../../../design.js";
-import type { InterfaceBuild } from "@core/operations/build";
 import type { DeliveryId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { type mut } from "@platform/core";
@@ -21,6 +20,7 @@ export function viewName(program: Program, id: DeliveryId): string {
     design();
 }
 
-export function buildView(frame: mut<Frame>, source: Source, operation: InterfaceBuild): ExpressionId {
+/** [lld] Install a selected delivery table alongside its evaluated receiver and any supplied key. */
+export function buildView(frame: mut<Frame>, source: Source, id: DeliveryId, value: Stored): ExpressionId {
     design();
 }

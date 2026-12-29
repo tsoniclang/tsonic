@@ -1,6 +1,5 @@
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
-import type { OperationId } from "@core/operations/operation";
 import type { TypeId } from "@types/rows/type-rows";
 import { type ImplicitlyCopyable, type mut } from "@platform/core";
 import { type Expression } from "../../tree/expression.js";
@@ -42,10 +41,11 @@ export class Whole implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Form the view at the selected machine call from prepared inputs and its own check. */
 export function sliceOf(
     frame: mut<Frame>,
     source: Source,
-    id: OperationId,
+    site: FaultSite,
     type: TypeId,
     inputs: IdList<Expression>,
 ): ExpressionId {

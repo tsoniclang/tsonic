@@ -1,0 +1,30 @@
+/** [lld] Emit the selected iteration protocol with one source binding and no loop-body analysis. */
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Traversal } from "@core/bodies/statements";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { Stored } from "../values/place.js";
+
+/** [lld] The selected traversal with its named request and exact access at delivery. */
+export type Walk = Traversal<Use, Suspension, ItemDelivery>;
+/** [lld] Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
+export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): void {
+    design();
+}
+
+/** [lld] Bind the item and any supplied index at delivery. Preserve backing for an escaping or address-sensitive read loan. Only MoveValue consumes. */
+export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: Stored): void {
+    design();
+}
+
+/** [lld] Use the exhaustion path without installing another item or repeating the last advance. */
+export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
+    design();
+}
+
+/** [lld] Arrange the explicit close child or equivalent native close on its designated exits. Preserve order and failure priority. */
+export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
+    design();
+}

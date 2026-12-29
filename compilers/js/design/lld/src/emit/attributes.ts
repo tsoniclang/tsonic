@@ -13,6 +13,7 @@ export function functionNote(tree: mut<Tree>, program: Program, id: InstanceId, 
     design();
 }
 
+/** [lld] Use the parameter binding of the selected signature and its original declaration site. */
 export function inputNote(tree: mut<Tree>, source: Source, position: uint32, binding: Id<Binding>): void {
     design();
 }

@@ -1,97 +1,66 @@
+/** [lld] Native representations of selected addresses and values. This unit never traverses a projection expression. */
 import { design } from "../../../design.js";
-import type { TypeId } from "@types/rows/type-rows";
-import { type Operand, type PlaceId, type Taken } from "@core/storage/place";
-import type { SlotId } from "@core/storage/slot";
+import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { Field } from "@core/storage/layout";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Location } from "@program/targets/control/events";
 import type { Tree } from "../../tree/tree.js";
-import { type ExpressionId } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
+/** [lld] The evaluated backing and its selected key, or a direct assignable local. */
 export class Address implements ImplicitlyCopyable {
+    /** [lld] Stable base expression in the emitted tree. */
     readonly base: ExpressionId;
+    /** [lld] Evaluated key, absent on a direct local. */
     readonly key: ExpressionId | null;
+    /** [lld] Native member spelling when a fixed field permits property syntax. */
     readonly known: string | null;
-
+    /** [lld] Keep the base and key together until the final use or installation. */
     constructor(base: ExpressionId, key: ExpressionId | null, known: string | null) {
         design();
     }
 }
 
-export function content(tree: mut<Tree>, address: Address): ExpressionId {
-    design();
-}
-
-export function passedKey(tree: mut<Tree>, address: Address): ExpressionId {
-    design();
-}
-
-export function fieldRow(source: Source, type: TypeId, position: uint32): Field {
-    design();
-}
-
-export function fieldKeyed(source: Source, type: TypeId, position: uint32): boolean {
-    design();
-}
-
-export function keyField(source: Source, type: TypeId, position: uint32): string {
-    design();
-}
-
-export function slotValue(frame: mut<Frame>, source: Source, slot: SlotId): ExpressionId {
-    design();
-}
-
-export function slotAddress(frame: mut<Frame>, source: Source, slot: SlotId): Address {
-    design();
-}
-
-export function taken(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
-    design();
-}
-
-export function behind(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
-    design();
-}
-
-export function operand(frame: mut<Frame>, source: Source, value: Operand): ExpressionId {
-    design();
-}
-
+/** [lld] A direct native value or an evaluated location passed as two words. */
 export class Stored implements ImplicitlyCopyable {
+    /** [lld] Read value, transferred owner or location base. */
     readonly value: ExpressionId;
+    /** [lld] Location key when required by the ABI, otherwise absent. */
     readonly key: ExpressionId | null;
-
+    /** [lld] Preserve both words through a call or saved result. */
     constructor(value: ExpressionId, key: ExpressionId | null) {
         design();
     }
 }
 
-export function incoming(frame: mut<Frame>, source: Source, value: Taken, location: boolean): Stored {
+/** [lld] Spell the already selected local, element or field as a load or assignment target. */
+export function content(tree: mut<Tree>, address: Address): ExpressionId {
     design();
 }
 
-export function storesAddress(source: Source, id: PlaceId): boolean {
+/** [lld] Spell the saved key or the supplied static field name at a location boundary. */
+export function passedKey(tree: mut<Tree>, address: Address): ExpressionId {
     design();
 }
 
-export function held(frame: mut<Frame>, source: Source, id: PlaceId, result: SlotId): Stored {
+/** [lld] Resolve the field through layout/model/place.fieldAt. */
+export function fieldRow(source: Source, type: TypeId, position: uint32): Field {
     design();
 }
 
-export function stored(frame: mut<Frame>, source: Source, id: PlaceId): Stored {
+/** [lld] Decide whether this field's calling convention stores an address key. */
+export function fieldKeyed(source: Source, type: TypeId, position: uint32): boolean {
     design();
 }
 
-export function keyedField(source: Source, id: PlaceId): boolean {
+/** [lld] Choose a collision-free key member beside the field. */
+export function keyField(source: Source, type: TypeId, position: uint32): string {
     design();
 }
 
-export function placeValue(frame: mut<Frame>, source: Source, id: PlaceId): ExpressionId {
-    design();
-}
-
-export function placeAddress(frame: mut<Frame>, source: Source, id: PlaceId): Address {
+/** [lld] Spell each supplied path component using the chosen layout and saved keys. Never repeat a bound check. */
+export function placeAddress(frame: mut<Frame>, source: Source, place: Location): Address {
     design();
 }

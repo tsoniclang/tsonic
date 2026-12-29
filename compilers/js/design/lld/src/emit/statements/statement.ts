@@ -1,0 +1,133 @@
+/** [lld] Dispatch the selected statement directly. Keep recursion in this file and use native fragments for children requiring preparation. */
+import { design } from "../../../design.js";
+import type {
+    Sequence,
+    Evaluate,
+    Declare,
+    Destructure,
+    PatternCheck,
+    Store,
+    Update,
+    Split,
+    Branch,
+    Choose,
+    Loop,
+    Traversal,
+    Protected,
+    ReturnValue,
+    ThrowValue,
+    BreakLoop,
+    ContinueLoop,
+    CloseBody,
+    Offer,
+} from "@core/bodies/statements";
+import type { StatementRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+
+/** [lld] Read body.statement(id) once at the visit. Dispatch by its closed kind. Keep the parent site and pending context across each child. */
+export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
+    design();
+}
+
+/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. */
+export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
+    design();
+}
+
+/** [lld] Preserve effects, faults, ownership and discarded-result ends of the supplied use. */
+export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate the optional initializer, then initialize its previously chosen home at complete. Leave a failed acquisition outside the live interval. */
+export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
+    design();
+}
+
+/** [lld] Use ArrayPattern for equivalent dense bindings. Otherwise bind once, preserving selectors, holes, defaults, checks, acquisitions and rest in the selected order. */
+export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
+    design();
+}
+
+/** [lld] Evaluate PatternCheck.limit here, after any earlier default. Compare index at check without acquiring a component. */
+export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
+    design();
+}
+
+/** [lld] Select the destination once. Use Store.condition.old, presence, decision and when on that same place. Only the writing branch evaluates the right side, replaces and installs, including installation after a failed old end. */
+export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
+    design();
+}
+
+/** [lld] Save the address, observe the old value, evaluate the right child and compute at the named points before replacement. */
+export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
+    design();
+}
+
+/** [lld] Observe the source and boundary once, preserving both supplied intervals and access modes without copying either backing. */
+export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
+    design();
+}
+
+/** [lld] Write the tested use and its yes and optional no children with their own decision paths. Preserve the conditional position of any prefix. */
+export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
+    design();
+}
+
+/** [lld] Observe one subject. Write switch for equivalent labels, otherwise ordered conditional tests. Check keys until a match, guard only on a match, and miss only when needed. */
+export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
+    design();
+}
+
+/** [lld] Emit initializer, selected pretest or posttest, body and step. Preserve distinct break and continue destinations, using a labelled step block where required. */
+export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
+    design();
+}
+
+/** [lld] Bind the source once. Choose the supplied protocol, then request, deliver, visit the body, exhaust and close on their actual edges. A continue resumes the named point. */
+export function writeTraversal(
+    frame: mut<Frame>,
+    source: Source,
+    id: StatementRef,
+    node: Traversal<Use, Suspension, ItemDelivery>,
+): void {
+    design();
+}
+
+/** [lld] Use native try, catch and finally when they carry the exact waiting context. Bind the selected error and retain a pending payload when displacement has work. */
+export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
+    design();
+}
+
+/** [lld] Observe the optional returned value before departing. Keep the result and key live while an intervening finalizer may replace them. */
+export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
+    design();
+}
+
+/** [lld] Transfer the selected error once through the supplied cleanup and handlers. Preserve the original site. */
+export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
+    design();
+}
+
+/** [lld] Depart to the selected enclosing loop break label after intervening ends. */
+export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
+    design();
+}
+
+/** [lld] Depart to the indicated test, step or request, including intervening finalizers. */
+export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
+    design();
+}
+
+/** [lld] Follow the checked close transfer with its pending context, preserving a replacement failure. */
+export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
+    design();
+}
+
+/** [lld] Evaluate the offer once. Transfer on delivery, delegate only when selected and end any held offer on its supplied close path. */
+export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
+    design();
+}

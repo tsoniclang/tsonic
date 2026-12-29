@@ -1,8 +1,9 @@
 import { design } from "../../design.js";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { InstanceId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import { type Error, type owned, type uint32 } from "@platform/core";
+import { type Error, type owned } from "@platform/core";
 
 export const codeAttribute = "JS_ATTR";
 export const codeTask = "JS_ASYNC01";
@@ -25,6 +26,7 @@ export function inInstance(program: Program, id: InstanceId, refusal: Refusal): 
     design();
 }
 
-export function inBody(program: Program, body: uint32, refusal: Refusal): Refusal {
+/** [lld] Use the selected body definition for instance and closure diagnostics. */
+export function inBody(program: Program, body: SelectedBody, refusal: Refusal): Refusal {
     design();
 }

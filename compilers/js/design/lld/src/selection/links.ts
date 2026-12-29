@@ -30,6 +30,7 @@ export function constantName(program: Program, id: ModuleConstantId): string {
     design();
 }
 
+/** [lld] Assign ES bindings from selected definitions, public names and original module identities. */
 export class Links {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;

@@ -13,6 +13,7 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
     design();
 }
 
+/** [lld] Bind the validated external and apply the driver and executor requirements from selection.facts. */
 export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): void {
     design();
 }
