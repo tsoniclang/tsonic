@@ -46,6 +46,7 @@ import {
     Evaluate,
     Loop,
     Offer,
+    PatternCheck,
     ReturnValue,
     Split,
     Store,
@@ -150,6 +151,8 @@ export function statementInputs(row: StatementRow): List<Child> {
         for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
             optional(out, rowAt(kind.parts, i).selector);
         }
+    } else if (is<PatternCheck<Child>>(kind)) {
+        appendRow(out, kind.limit);
     } else if (is<Store<Child>>(kind)) {
         appendRow(out, kind.place);
         appendRow(out, kind.value);
