@@ -5,7 +5,7 @@
 
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { BindingRef } from "@core/bodies/structure";
@@ -17,7 +17,18 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     design();
 }
 /** [lld] At the selected completion, assign the assembled receiver once before entering the continuation. */
-export function assembleReceiver(frame: mut<Frame>, page: Source): void {
+export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
+    design();
+}
+
+/** [lld] Keep the two physical alternatives for a constructor member until the whole-home mark is known. */
+export function receiverField(
+    frame: mut<Frame>,
+    page: Source,
+    receiver: BindingRef,
+    index: uint32,
+    write: boolean,
+): ExpressionId {
     design();
 }
 

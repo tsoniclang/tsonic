@@ -57,6 +57,14 @@ For a captured binding, homes receives the environment binding before allocating
 
 Use one native home for the assembled receiver, declared outside the statement that first assigns it. Route subsequent accesses to that home. The assembly point comes from the active outcome. A sibling arm starts with its own incoming homes. Reuse the receiver for return and cleanup. Record the actual field home as the destination of an initial write, including when a second write precedes completion. Use the selected incoming state for a join that can have both representations.
 
+### Constructor paths with a mixed receiver
+
+At a selected completion with Outcomes.conditionalReceiver mark the receiver and its separate field homes as mixed in the native tree. This mark applies to the declaration and every use, including earlier loop entries. Record it in the one body visit. No target walk of predecessors is needed. If no completion supplies this fact keep plain Rust locals. In that case a first write to a separate field uses the field's Event.priorWrite, and assignments of the completed receiver in independent branches are each an initialization.
+
+In the mixed case each declared home starts as a mutable Option with no occupant. Record a Part with both identities, the field spelling, the ordinary split or whole choice and the requested access. For a read or a mutable address match the receiver by shared or mutable reference. Select the member of the existing receiver when present, otherwise the occupied separate field. Use Installed for a direct field store. Evaluate the right side once into a local, assign the member in the present branch and install Some in the separate home in the other branch. Nested projections use the selected address. A release that consumes a separate field takes it from its home. For an indexed or mixed replacement use the same adjacent Install exchange rule in §4 when the old value cannot be moved out.
+
+At each selected completion assemble only when the receiver is absent. Take the field occupants in declaration order into Some of the constructed value. A later assignment, call or end sees the same intact receiver. A successful return takes that whole value. Keep the assembly at the shared event even when the store has two native arms. A completion never rebuilds an existing receiver or ends a moved field. The native tree has no Joined or Separated expression. A late call cannot choose the assembly point or take a whole value apart. Test a constructor with a call on the completed arm and a subsequent common write on both paths. Include a completion repeated inside a loop.
+
 ### Conditional storage of named owners
 
 For a named owned binding with an explicit end and Storage.conditional, use an Option slot from declaration to its final end. An input arrives in its normal ABI and enters occupied storage at routine entry. A declaration starts empty and each completed whole installation fills it. At an ordinary whole read use a shared or mutable reference into the slot. At a whole move or an enabled end take its one owner. A projection keeps its enclosing storage in place. A selection of a whole store names the slot itself. Keep the authored name on both the argument and its local storage. A change to physical storage must never become a second authored write. The same rule covers mutually exclusive moves that reach different contexts of one finalizer. Storage.conditional alone grants the extra slot. Preserve the existing saved operand and pending payload conventions for temporaries.
@@ -198,6 +206,8 @@ The completed outcome of Call.invoke publishes its result. Where that outcome ha
 ### Replacing an indexed owner
 
 A selected element of a vector cannot be moved out by index. When the end has one immediate unconditional Install on success and the same Install on failure if fallible, use std::mem::replace on the selected element with the already evaluated right operand. The exclusive place stays occupied. Pass the displaced value to the named end. Run the shared installation completion once and retain the exact failure suffix of the end. Preserve sample, changes and before actions. This form requires a single installation with no intervening operation. Do not shorten the vector, create a hole or copy the element.
+
+For a user call of the replacement intrinsic the displaced value is also the expression result. In statement position explicitly discard that result with Rust's let _ = form. A used result remains available to its observation. This is independent of a projected replacement that must end the displaced value.
 
 ### Ends of removed contents
 

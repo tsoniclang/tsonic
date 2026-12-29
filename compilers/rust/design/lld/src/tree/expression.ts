@@ -45,6 +45,8 @@ export class PendingPart implements ImplicitlyCopyable {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    take: boolean;
+    write: boolean;
     readonly name: Id<Binding>;
     constructor(name: Id<Binding>) {
         design();
@@ -289,8 +291,6 @@ export type Expression =
     | Instruction
     | ByteStep
     | RuntimeOperation
-    | Separated
-    | Joined
     | Part
     | Callback
     | Converted
@@ -581,29 +581,14 @@ export class Callback implements ImplicitlyCopyable {
     }
 }
 
-export class Joined implements ImplicitlyCopyable {
-    readonly owner: Id<Binding>;
-    readonly value: Id<Expression>;
-    readonly consume: boolean;
-    constructor(owner: Id<Binding>, value: Id<Expression>, consume: boolean) {
-        design();
-    }
-}
-
+/** [lld] Two native homes of a field. Only a conditional completion requires a presence test. */
 export class Part implements ImplicitlyCopyable {
+    readonly whole: boolean;
     readonly owner: Id<Binding>;
     readonly local: Id<Binding>;
     readonly name: string;
     readonly write: boolean;
-    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean) {
-        design();
-    }
-}
-
-export class Separated implements ImplicitlyCopyable {
-    readonly part: Part;
-    readonly fields: Run<Initializer>;
-    constructor(part: Part, fields: Run<Initializer>) {
+    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean, whole: boolean) {
         design();
     }
 }

@@ -36,6 +36,7 @@ export class Hold implements ImplicitlyCopyable {
 }
 
 export class Assign implements ImplicitlyCopyable {
+    assembly: boolean;
     /** [lld] Set only by the typed declaration with this binding. */
     authored: boolean;
     readonly target: Id<Binding>;

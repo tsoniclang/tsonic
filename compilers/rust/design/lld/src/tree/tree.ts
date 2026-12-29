@@ -81,6 +81,22 @@ export class Tree {
         design();
     }
 
+    private mixedHomes: PairIndex;
+
+    /** [lld] Record the native storage choice at conditional completion for the whole and each field. */
+    markMixed(this: mut<Tree>, slot: Id<Binding>): void {
+        design();
+    }
+
+    mixed(slot: Id<Binding>): boolean {
+        design();
+    }
+
+    /** [lld] Preserve the selected access on a whole receiver or a separate field through late declaration printing. */
+    receiverUse(this: mut<Tree>, slot: Id<Binding>, take: boolean, write: boolean): Id<Expression> {
+        design();
+    }
+
     read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
         design();
     }
