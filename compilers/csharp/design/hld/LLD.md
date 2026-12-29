@@ -447,6 +447,14 @@ completed receiver is itself `Use.save`, reuse its declaration. A saved
 temporary read of an rvalue owns its native value. Bind a byref only
 to an address. A saved local has its own representation on later reads.
 
+When `Use.save` is null, leave a single observation at its point of
+use. Thus `total = total + x`, `this.n = n` and `half() + half()`
+need no separate save for their operands. The published events still
+run at their points. A C# location required for an address, an operand
+kept across emitted statements or a result protected by an exception
+handler can still require a native local. The writer does not count
+uses or look for an intervening effect.
+
 A plain read of a module constant names the constant **value** cell of
 the declaration. Its closed layout determines the projection. Use native
 list syntax only where the destination can retain that representation.
@@ -917,9 +925,18 @@ A direct scalar call uses a value, `in` or `ref`. Neither
 `addressRequired` nor mutability asks for an allocated getter.
 Exclude the original inputs copied through `Signature.homes`.
 For a loan which is neither a view nor a self-contained read descriptor,
-the retaining facts are `storedLoan`, `captured`, `suspended`, or
+the retaining facts are `storedLoan`, `interfaceLoan`, `captured`, `suspended`, or
 `escapes` into an owned result. Sequence activations and a task
 with `canSuspend` also keep their inputs across the call boundary.
+`Storage.interfaceLoan` names an input supplying the backing of a
+borrowed interface delivery. A call scoped to this method can require
+the address even when the result contains no loan. For example, in
+`outer<S extends Source<string>>(source: S)` calling `first(source)`,
+the CLR getter for the concrete receiver cannot capture an `in S`
+parameter. Pass its location through the selected formal and forward
+that location to the interface. Copying the record would change the
+receiver. Do not inspect casts or call sites to select the signature.
+
 A field retaining a loan captures the address in the containing value.
 At any such site forward a descriptor, an existing whole cell or a
 typed index directly when possible. Only a captured or suspended
