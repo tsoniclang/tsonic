@@ -72,3 +72,8 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {
     design();
 }
+
+/** [lld] Transfer one selected owner. Take a guarded root from its Keep, move a named value, or take from a projected location. Direct observations and consuming projections share this operation. */
+export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}

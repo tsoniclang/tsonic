@@ -40,7 +40,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. */
+/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. */
 function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
     design();
 }
@@ -80,7 +80,7 @@ function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use: Use | 
     design();
 }
 
-/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. ThroughLoan keeps the exposed place of its base. Native inputs name their referent directly and a stored loan is already opened by local or field selection. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. Only a MoveValue extracts an arm destructively. A field-discriminated sum exposes its actual payload for a read, with one pointer load only when the native read carrier stores that arm indirectly. An owned arm in a box uses at for a read. */
+/** [lld] Visit the base before its chosen field, shared member, arm, through-loan or checked selector. A SelectOnly field with a supplied destination place names the storage slot. For an intermediate base, expose the held loan before addressing the next member. The native pointer projection does not copy or move the pointee. ThroughLoan keeps the exposed place of its base. Native inputs name their referent directly and a stored loan is already opened by local or field selection. Do not repeat an effectful index. A projected absence evaluates its base but has no payload to unbox. A device bound check returns its predicate to this projection. Use deviceRead for a selected value and deviceLoan for an address or destination so an invalid access never forms an out-of-bounds address. Only a MoveValue extracts an arm destructively. A field-discriminated sum exposes its actual payload for a read, with one pointer load only when the native read carrier stores that arm indirectly. An owned arm in a box uses at for a read. For a MoveValue from a selected tagged owner pass that owner by move to the consuming arm method. Use takeOwner for a selected place, with no second transfer of a base that has already moved. */
 function writeProjection(
     reading: Reading,
     frame: mut<Frame>,

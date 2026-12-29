@@ -59,7 +59,7 @@ export function insertField(
     design();
 }
 
-/** [lld] Repack a field read into another field read. Preserve the dynamic tag, match fields by arm identity in destination order and supply None for additional arms. A nested optional pointer with a more precise origin needs an explicit typed Optional at the destination. Read its value only under its presence test. Preserve the backing and read access. Never cast away an origin. */
+/** [lld] Repack a field read into another field read. Preserve the dynamic tag, match fields by arm identity in destination order and supply None for additional arms. The source view has already taken the declared input origins. Forward each matching Optional intact. Never unwrap an inactive field or cast away an origin. */
 export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

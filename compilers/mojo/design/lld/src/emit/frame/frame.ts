@@ -99,7 +99,7 @@ export class Frame {
     begin(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Seal the current native block and restore the enclosing block. */
+    /** [lld] Seal the current native block and restore the enclosing block. Retire the reservations and names created in this block when it closes. If a finalizer appears on several exit paths each emitted copy must have its own local declarations. Routine prefixes, frame fields and outer scopes retain their storage. */
     end(this: mut<Frame>): Block {
         design();
     }
@@ -283,5 +283,14 @@ export class RemovedRange implements ImplicitlyCopyable {
     constructor(at: Point, action: ExpressionId) {
         this.at = at;
         this.action = action;
+    }
+}
+
+/** [lld] Pair an empty local declaration with the source binding whose reservation expires at this block boundary. */
+class LocalDeclaration implements ImplicitlyCopyable {
+    readonly binding: BindingRef;
+    readonly statement: Id<Statement>;
+    constructor(binding: BindingRef, statement: Id<Statement>) {
+        design();
     }
 }
