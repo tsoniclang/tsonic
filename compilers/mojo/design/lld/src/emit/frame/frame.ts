@@ -3,6 +3,7 @@
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
+import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Event, Guard } from "@program/targets/control/events";
 import type { StatementRef, ScopeRef, BindingRef, Point } from "@core/bodies/structure";
@@ -66,8 +67,8 @@ export class Frame {
     seal(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
-    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
+    /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. Open body.emission(cleanup) against the very same projected entries as the writer. Shared supplies the sequential completion credit. */
+    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: Cleanup) {
         design();
     }
     /** [lld] Declare empty local storage before any dispatch guard in the current routine. Flush the prefix once when the enclosing native routine closes. */

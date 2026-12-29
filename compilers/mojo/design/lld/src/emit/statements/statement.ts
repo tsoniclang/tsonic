@@ -34,7 +34,7 @@ import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
-/** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. After writing a reachable form, account for its inline native sequencing and decisions with inlinePhases. A skipped form gets no credit. */
+/** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. Record each test at its own operation with decide. Only shared grants implicit sequencing credit. A skipped form gets no credit. */
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     design();
 }
@@ -68,7 +68,7 @@ function writePatternCheck(reading: Reading, frame: mut<Frame>, id: StatementRef
     design();
 }
 
-/** [lld] A stopped right operand, even inside a typed prefix, ends the taken evaluation without replacement or installation. Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. When previous is present select the destination once, store the copy or loan in previous.saved according to its mode and complete previous.old before evaluating the replacement. Use the same native place for final installation. */
+/** [lld] A stopped right operand, even inside a typed prefix, ends the taken evaluation without replacement or installation. Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. When previous is present select the destination once, store the copy or loan in previous.saved according to its mode and complete previous.old before evaluating the replacement. Use the same native place for final installation. For a conditional replacement, account for StoreCondition.decision on the old-value test. Only the selected arm runs the right side. */
 function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     design();
 }
@@ -83,12 +83,12 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. */
+/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. Apply the test handoff before its decision if they are distinct points. Use Use.decision on the actual test, including a proved choice, then complete the normal join on return from the arms. */
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     design();
 }
 
-/** [lld] Bind the subject once. For a single direct named subject compared only to pure labels without guards, bind its selected save to the name. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Skip an unreachable key or guard evaluation without erasing earlier tests. Keep required prefixes and emit one shared default body when miss names it. Account for the subject and any guard at their own operations. Use labelChain only on the constant path. */
+/** [lld] Bind the subject once. For a single direct named subject compared only to pure labels without guards, bind its selected save to the name. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Skip an unreachable key or guard evaluation without erasing earlier tests. Keep required prefixes and emit one shared default body when miss names it. Account for the subject and any guard at their own operations. Use labelChain only on the constant path. Each reached nonconstant key and guard owns its own decision. Finish nested misses from last to first. Keep label credit with Emission.labels. The published Arm.decision names the optional joint test. Direct key tests remain with their own uses. */
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -161,7 +161,7 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
     design();
 }
 
-/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. Read Loop.exhausted for pre-test, post-test and stepped loops. Only a tested loop has this point. Read its event and current left outcome directly. Follow a Path through its departure, account for Impossible, and use a native break for a local false exit. Never search neighboring phases for that exit. */
+/** [lld] Deliver the false outcome to the selected loop leave. A direct native break suffices when there is no checked transfer. Read Loop.exhausted for pre-test, post-test and stepped loops. Only a tested loop has this point. Read its event and current left outcome directly. Follow a Path through its departure, account for Impossible, and use a native break for a local false exit. Never search neighboring phases for that exit. Record both selected test outcomes at each native loop test and retain a work-free left transfer as an explicit obligation. */
 function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Point | null): void {
     design();
 }

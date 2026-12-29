@@ -3,6 +3,7 @@
  * Excludes: A separate frame or callable reachability analysis. Read executable content only through selected.body.
  */
 
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../design.js";
 import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
@@ -23,7 +24,7 @@ import { Views } from "./view.js";
 import type { BodyList } from "@program/rows/body-list";
 
 export class Layout {
-    /** [lld] One shared selection for all host and device output. */
+    /** [lld] One shared selection for all host and device output. Use the selected output order to prepare all closure layouts once, including device-only environments. */
     readonly selected: borrow<Selection, selection>;
     readonly demand: borrow<DemandIndex, selection>;
     readonly contents: borrow<TypeContents, selection>;
@@ -39,7 +40,7 @@ export class Layout {
 
     readonly native: NativeCalls;
 
-    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>) {
+    constructor(program: Program, selection: Selection, externals: owned<NativeCalls>, order: Uint32Vector) {
         design();
     }
 

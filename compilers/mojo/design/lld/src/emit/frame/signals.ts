@@ -3,8 +3,8 @@
  * Excludes: Credit for reads and any attempt to infer obligations or change a plan.
  */
 
+import type { Point } from "@core/bodies/structure";
 import { design } from "../../../design.js";
-import type { List } from "@platform/list";
 import type { mut } from "@platform/core";
 import type { Frame } from "./frame.js";
 import type { Reading } from "./source.js";
@@ -19,11 +19,8 @@ export function handled(reading: Reading, frame: mut<Frame>, event: Event, signa
 export function disposition(edge: Outcome): Disposition {
     design();
 }
-/** [lld] At the end of an emitted form account for its inline native sequencing and tests. Only a local successor without cleanup or an impossible continuation is implicit. Explicit work, failure, replacement, exits, suspension and close belong at their own operations. */
-export function inlinePhases(reading: Reading, frame: mut<Frame>, events: List<Event>): void {
-    design();
-}
-/** [lld] A target fallthrough or branch to a local point implements a checked continuation only when the projection has no entry work. Never swallow a departure to a handler, a finalizer or the caller. */
-function local(reading: Reading, edge: Outcome): boolean {
+
+/** [lld] Record only the yes and no of this native test, using the current row or native group and each checked disposition. Do not grant credit to unrelated events. The enclosing construct owns the normal join. */
+export function decide(reading: Reading, frame: mut<Frame>, point: Point | null): void {
     design();
 }

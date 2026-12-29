@@ -4,6 +4,7 @@
  */
 
 import type { Point, ExpressionRef } from "@core/bodies/structure";
+import type { Block } from "../../tree/block.js";
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -39,7 +40,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. On a successful read or projection complete its own non-null acquire once, before the enclosing observation or handoff. After writing a reachable form, account for its inline native sequencing and decisions with inlinePhases. A skipped form gets no credit. */
+/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. On a successful read or projection complete its own non-null acquire once, before the enclosing observation or handoff. Record each test at its own operation with decide. Only shared grants implicit sequencing credit. A skipped form gets no credit. */
 export function writeExpression(
     reading: Reading,
     frame: mut<Frame>,
@@ -120,7 +121,7 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Each branch includes its own selected Cast when conversion is needed. Store the already converted value with the join holding and leave a statically selected value in that form. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. */
+/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Each branch includes its own selected Cast when conversion is needed. Store the already converted value with the join holding and leave a statically selected value in that form. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. Use test.decision and installs.yes or installs.no on the corresponding store. Complete a reachable join once after the selected branch. A proved single arm retains its installation. */
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -131,7 +132,7 @@ function writeConditional(
     design();
 }
 
-/** [lld] Return the decisive left answer directly. Evaluate the right use and its ends only on the other edge. If the right entry is unreachable, leave the observed left value directly. */
+/** [lld] Return the decisive left answer directly. Evaluate the right use and its ends only on the other edge. If the right entry is unreachable, leave the observed left value directly. The branch matching decisive uses the saved left and its installation. Only the opposite branch observes the right. Use installs by truth of the left, including a proved single branch. */
 function writeShortCircuit(
     reading: Reading,
     frame: mut<Frame>,
@@ -141,7 +142,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. Consume Coalesce.acquire exactly once on the present arm after the decision, including a statically present left. Use the supplied acquisition before handing off to the result. Leave fallback ownership on its own path. A stored optional is already a stable place. Inspect it through at, then take the owning container on the selected present arm only. Absence leaves that home for its selected cleanup. */
+/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. Reserve the supplied result loan backings outside the alternatives after evaluating the first operand. A single live arm needs no extra scope. Consume Coalesce.acquire exactly once on the present arm after the decision, including a statically present left. Use the supplied acquisition before handing off to the result. Leave fallback ownership on its own path. A stored optional is already a stable place. Inspect it through at, then take the owning container on the selected present arm only. Absence leaves that home for its selected cleanup. The presence edge uses installs.yes after acquisition and storage. The fallback uses installs.no. Keep separate installation points for nested operations. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
@@ -225,5 +226,24 @@ function numericEvent(reading: Reading, id: ExpressionRef): Point | null {
 
 /** [lld] Read a complete fixed array in source order when no partial receiver can be observed. Only direct initializers qualify. The result of the native literal is installed in the same receiver as other aggregate constructions. */
 function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
+    design();
+}
+
+/** [lld] A native join destination and the expression that supplies its checked type. An absent destination accepts only an effect. */
+class Join {
+    readonly target: ExpressionId | null;
+    readonly expression: ExpressionRef;
+    constructor(target: ExpressionId | null, expression: ExpressionRef) {
+        design();
+    }
+}
+
+/** [lld] Reserve one native destination at the type of this join before writing its alternatives. */
+function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: Use): ExpressionId | null {
+    design();
+}
+
+/** [lld] Store the chosen value, complete its supplied handoff and then commit the matching optional installation. A stopped arm performs none of these. */
+function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
     design();
 }

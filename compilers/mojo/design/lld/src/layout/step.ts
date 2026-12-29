@@ -3,9 +3,10 @@
  * Excludes: Recomputing the selected set or traversing a proof body.
  */
 
-import { design } from "../../design.js";
-import type { uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/control/select";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { mut, uint32 } from "@platform/core";
+import { design } from "../../design.js";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -30,5 +31,10 @@ export class Steps {
 }
 
 export function releaseMethod(program: Program, releasing: Releasing, demand: DemandIndex, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Use Selection.environment for every selected closure. If one capture needs stepped release, include the other owned captures that require planned release to preserve field order, including a device closure without a host routine. */
+function beside(program: Program, releasing: Releasing, selection: Selection, marks: mut<Uint32Vector>): boolean {
     design();
 }

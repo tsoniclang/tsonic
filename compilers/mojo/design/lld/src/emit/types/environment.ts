@@ -3,12 +3,12 @@
  * Excludes: Matching function origins or reading a capture through a proof slot.
  */
 
+import type { Input } from "@core/storage/signature";
 import { design } from "../../../design.js";
 import type { Link } from "../frame/link.js";
-import type { mut, uint32, borrow } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Type, Parameter } from "../../tree/type.js";
-import type { SelectedBody, Binding as SelectedBinding } from "@program/targets/control/bodies";
 import type { ClosureId } from "@core/storage/key";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -27,7 +27,7 @@ export function environmentType(link: mut<Link>, id: ClosureId): Id<Type> {
 }
 
 /** [lld] Read signature.captures and their selected bindings in order. Share mutable cells, retain owner fields and emit the indicated consuming release. */
-export function writeEnvironment(link: mut<Link>, body: SelectedBody): void {
+export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
     design();
 }
 
@@ -39,12 +39,12 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
 /** [lld] Spell the native object field used for a captured environment. */
 export const objectName = "object";
 
-/** [lld] Read one capture from the ordered signature. */
-export function captureSlot(link: Link, id: ClosureId, position: uint32): borrow<SelectedBinding, link> {
+/** [lld] Read one capture from the ordered signature. Read Selection.environment(id) in source order. Input.type and Input.content supply the closed field even for a device-only closure. A device supplier layout stays on the device input. */
+export function captureSlot(link: Link, id: ClosureId, position: uint32): Input {
     design();
 }
 
-/** [lld] Use the signature capture count, including zero. */
+/** [lld] Use the signature capture count, including zero. Use the same selected environment to reserve the name, lay out fields, construct them and release them. Do not request a host body to read its shape. */
 export function captureCount(link: Link, id: ClosureId): uint32 {
     design();
 }
