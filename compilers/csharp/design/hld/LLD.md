@@ -459,7 +459,8 @@ an existing union transports only the permitted alternatives. Do not
 read a tag on a single concrete type. Evaluate a type-test subject once,
 including when the only possible answer is a constant. For `Coalesce`
 the absent path evaluates the fallback and its prefixes. The present
-path extracts the payload of the checked type. A concrete present left
+path runs `Coalesce.acquire` when supplied, then extracts the payload of
+the checked type. A concrete present left
 keeps its value and an absent left keeps any effects before the fallback.
 `??` is available only on a native nullable representation.
 
@@ -479,8 +480,14 @@ The request for the text formatter belongs to construction of the
 call. The test executor used by a public export must itself be public.
 
 On a reachable sequence exit use the projected entry once. Where
-`Event.resumesWaiting` holds, native finally completes the waiting
-transfer directly. All other completions retain their selected paths.
+`Event.resumesWaiting` holds, execute the completed entry, including
+residual ends after resumption. Leave the pending transfer to the CLR
+or its explicit join. Other completions retain their selected paths.
+For local work on a multi-row event ask `Cleanup.nativeGroups`. Only
+one group permits using its representative without a selector. For
+different work use the checked index at this event. In either form
+the original pending transfer retains its own wait and close chains.
+A representative never selects the continuation of an explicit join.
 
 `installField` and `installGroup` take `Construct.receiver` itself.
 Its binding distinguishes a fixed array backed by a block from a

@@ -1,7 +1,7 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Cast, TypeTest } from "@core/bodies/expressions";
+import type { Cast, Coalesce, TypeTest } from "@core/bodies/expressions";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Use } from "@program/targets/control/events";
 
@@ -20,8 +20,8 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Read the selected nonempty payload once and keep the fallback conditional. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. */
-export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+/** [lld] Read the selected nonempty payload once and keep the fallback conditional. Run node.acquire once on the present path after observing the left and before delivery. The present alternatives already agree with the result. Keep the same representation or project the non-null arm or subset. Only explicit Cast nodes change the alternatives. With expression-only alternatives emit ?: directly. Only alternatives with statement prefixes need a result home and separate assignments. */
+export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     design();
 }
 
@@ -35,7 +35,7 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     design();
 }
 
-/** [lld] Select the live left payload or the lazily evaluated fallback as one CLR location. Keep the fallback prefix conditional. */
-function coalescePlace(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
+/** [lld] Select the live left payload or the lazily evaluated fallback as one CLR location. Keep the fallback prefix and the present acquisition in opposite branches before selecting the ref. */
+function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     design();
 }

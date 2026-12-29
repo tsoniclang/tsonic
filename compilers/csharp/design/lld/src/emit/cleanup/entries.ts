@@ -37,7 +37,7 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     design();
 }
 
-/** [lld] Read only the named phase's reachable ordinary completion. When every completed row has no transfer or Cleanup.first goes straight to Arrive, no native prefix is emitted. This includes a native finalizer entry. Keep lexical initialization and the CLR pending transfer. Only select a context for actual work. */
+/** [lld] Read the reachable phase’s ordinary local completion through outcomesAt. A resumed wait can carry residual work. Let enterCleanup apply Cleanup.first once even for that case. */
 export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
     design();
 }
