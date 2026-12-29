@@ -92,15 +92,15 @@ def sameobject[T: AnyType](first: T, second: T) -> Bool:
 
 
 @always_inline
-def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, Read]]:
+def lendmaybe[T: Movable, //, O: ImmOrigin](ref[O] place: Optional[T]) -> Optional[Pointer[T, origin_of(place.value())]]:
     """The loan of `T | null`: of what is inside, or `None`."""
     if place is None:
         return None
-    return lend(place.value())
+    return Optional[Pointer[T, origin_of(place.value())]](lend(place.value()))
 
 
 @always_inline
-def copymaybe[T: Copyable](loan: Optional[Pointer[T, Read]]) -> Optional[T]:
+def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> Optional[T]:
     """The value behind a loan of `T | null`."""
     if loan is None:
         return None

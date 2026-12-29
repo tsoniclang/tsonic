@@ -114,7 +114,9 @@ def putarm[T: Movable, count: Int](mut words: Array[UInt64, count], var value: T
 
 
 @always_inline
-def putbits[T: AnyType, count: Int](mut words: Array[UInt64, count], source: Pointer[T, Read]):
+def putbits[T: AnyType, count: Int, //, O: ImmOrigin](
+    mut words: Array[UInt64, count], source: Pointer[T, O],
+):
     """Only the inline representation of a bits-only value can be copied this way."""
     comptime assert not separate[T] and size_of[T]() <= 8 * count
     # Copy exactly one live T without reading the rest of the word.

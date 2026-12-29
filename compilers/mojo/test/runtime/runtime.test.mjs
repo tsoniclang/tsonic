@@ -62,7 +62,31 @@ if (process.platform === "darwin") {
 const threaded = ["claim.mojo", "scope.mojo"];
 
 // Each program tests one file and prints how much it checked. It ends with the code 1 after a wrong result.
-const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), threadCheck()];
+// Mojo 1.3 std/memory/arc_pointer.mojo:89-99 pairs a release
+// decrement with an acquire fence on the last owner. TSan does not
+// model that fence. Match only that destructor for the completion cell
+// in claim and scope. A match hides the whole report, including a race
+// inside payload destruction, so outcome access must stay under the lock.
+function completionCheck() {
+    const check = threadCheck();
+    const file = join(folder, "completion.supp");
+    writeFileSync(file, "race:^std::memory::arc_pointer::ArcPointer::__deinit__(*tsonic_runtime::pool::_Completion\n");
+    const options = check.env?.TSAN_OPTIONS ?? process.env.TSAN_OPTIONS;
+    const flags = [options, "suppressions=" + file].filter(Boolean).join(":");
+    return { ...check, env: { ...check.env, TSAN_OPTIONS: flags } };
+}
+
+const completion = completionCheck();
+test("the completion checker still reports a racing write outside ArcPointer", () => {
+    const source = join(folder, "control.mojo");
+    cpSync("test/programs/loops/control.mojo", source);
+    const program = buildMojo(source, completion.flags);
+    const result = limited(program, ["race"], {}, completion);
+    assert.notEqual(result.code, 0);
+    assert.match(result.errors, /WARNING: ThreadSanitizer: data race/);
+});
+
+const builds = [{ name: "-O3", flags: ["-O3"] }, memoryCheck(), completion];
 for (const file of readdirSync("test/runtime")
     .filter(name => name.endsWith(".mojo"))
     .sort()) {
@@ -97,20 +121,25 @@ for (const file of readdirSync("test/runtime")
     }
 }
 
-for (const helper of ["lend", "lendmut", "objectof"]) {
+for (const helper of ["lend", "lendmut", "objectof", "lendmaybe"]) {
     test(helper + " tracks a field through the last access", () => {
         const source = join(folder, "tracked-" + helper + ".mojo");
         const module = helper === "objectof" ? "object" : "place";
+        const optional = helper === "lendmaybe";
         const begin = [
-            "from tsonic_runtime." + module + " import " + helper,
+            "from tsonic_runtime." + module + " import " + helper + (optional ? ", takeoption" : ""),
             "@fieldwise_init",
             "struct Owner(Movable):",
-            "    var text: String",
+            optional ? "    var text: Optional[String]" : "    var text: String",
             "def main():",
             '    var owner = Owner(String("field"))',
             "    var p = " + helper + "(owner.text)",
         ];
-        const read = helper === "objectof" ? "    print(p == p)" : "    print(p[])";
+        const read = optional
+            ? "    print(takeoption(p^)[])"
+            : helper === "objectof"
+              ? "    print(p == p)"
+              : "    print(p[])";
         const transfer = "    var moved = owner^";
         const finish = "    print(moved.text)";
         writeFileSync(source, [...begin, read, transfer, finish, ""].join("\n"));

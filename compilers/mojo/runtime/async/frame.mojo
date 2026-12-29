@@ -699,9 +699,10 @@ def _retire[E: AnyType, W: Movable, S: Movable](at: Address, loop: E, cancel: Bo
 
 def _revoke[E: AnyType](at: Address, loop: E, cancel: Bool) raises Failure:
     ref head = headat(at)
+    # A direct owner can install a wake without a package registration.
+    head.wake = None
     if not head.registration:
         return
-    head.wake = None
     var storage = head.registration.take()
     try:
         ref registration = placeat[_Registration[E]](storage.at)
