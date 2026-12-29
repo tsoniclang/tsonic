@@ -264,14 +264,14 @@
       ],
       "bindings": [
         {
-          "id": "21402cecd68a399b5bc36a655ae17556",
-          "name": "constructor",
-          "specifier": "@tsonic/platform-js/src/native/allocation.js"
-        },
-        {
           "id": "96752952a7e873d14e85924bfd75ff3c",
           "name": "note",
           "specifier": "../record.js"
+        },
+        {
+          "id": "21402cecd68a399b5bc36a655ae17556",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/allocation.js"
         }
       ]
     },
