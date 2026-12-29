@@ -9,7 +9,7 @@ import { LocalFunction } from "../../tree/statement.js";
 import { Leave } from "@core/bodies/structure";
 import { writeExpression } from "../expressions/expression.js";
 import { observe } from "../expressions/places.js";
-import { enumerate, extentOf, elementOf } from "../values/array.js";
+import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
 import { MoveValue } from "@program/targets/control/events";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
@@ -21,7 +21,8 @@ import type { List } from "@platform/list";
 import { rowAt, rowCount } from "@platform/list";
 import { BoundCheck, Path } from "@program/targets/control/events";
 import { Ordered } from "@program/targets/control/cleanup";
-import { AsyncSequence } from "@program/targets/control/bodies";
+import { unionRead } from "../values/union.js";
+import { Task, AsyncSequence } from "@program/targets/control/bodies";
 import { Elements, Scalars, Producer } from "@core/bodies/statements";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
@@ -83,6 +84,9 @@ import type { Use, ItemDelivery, Suspension } from "@program/targets/control/eve
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const entry = source.body.statement(id);
+    if (!entry.reachable) {
+        return;
+    }
     const previous = frame.line;
     const site = frame.site;
     frame.site = entry.site;
@@ -216,9 +220,24 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         applyChanges(frame, source, eventAt(source.body, initial.observe).changes);
         frame.emit(move(declaration));
     } else {
-        const value =
-            initial === null ? null : writeInto(frame, source, initial, source.body.binding(node.binding).type);
-        frame.emit(new NativeDeclare(home, value, false));
+        const type = frame.routine.variables[home].type;
+        let value: uint32 | null = null;
+        if (initial !== null) {
+            if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+                const observed = writeUse(frame, source, initial);
+                value = unionRead(frame, source, initial, observed);
+            } else {
+                value = writeInto(frame, source, initial, source.body.binding(node.binding).type);
+            }
+        }
+        if (initial === null || initial.save === null || initial.save.position !== node.binding.position) {
+            let declaration = new NativeDeclare(home, value, false);
+            if (initial !== null && frame.routine.variables[home].mode === "in ") {
+                declaration.materialized =
+                    initial.save === null && source.body.expression(initial.expression).place === null;
+            }
+            frame.emit(move(declaration));
+        }
     }
     applyChanges(frame, source, eventAt(source.body, node.complete).changes);
 }
@@ -350,13 +369,21 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
 
 export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, node: Split<Use>): void {
     const input = writeUse(frame, source, node.source);
+    const range = sliceOf(frame, input);
+    const view = frame.keep(range);
     const at = writeUse(frame, source, node.at);
     const middle = frame.keep(at);
     const left = frame.homes.local(node.left);
     const right = frame.homes.local(node.right);
-    applyChanges(frame, source, eventAt(source.body, node.begin).changes);
-    const before = frame.add(new Syntax(["", "[..(int)", "]"], [input, middle]));
-    const after = frame.add(new Syntax(["", "[(int)", "..]"], [input, middle]));
+    const event = eventAt(source.body, node.begin);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (is<BoundCheck>(check)) {
+        const length = extentOf(frame, view);
+        checkBound(frame, source, check, middle, length);
+    }
+    applyChanges(frame, source, event.changes);
+    const before = frame.add(new Syntax(["", ".Window(0U, (uint)", ")"], [view, middle]));
+    const after = frame.add(new Syntax(["", ".Window((uint)", ")"], [view, middle]));
     frame.emit(new NativeDeclare(left, before, false));
     frame.emit(new NativeDeclare(right, after, false));
     applyChanges(frame, source, eventAt(source.body, node.end).changes);
@@ -364,8 +391,20 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
     const condition = writeUse(frame, source, node.test);
-    const yes = child(frame, source, node.yes);
     const other = node.no;
+    if (!source.body.statement(node.yes).reachable) {
+        discard(frame, condition);
+        if (other !== null) {
+            writeStatement(frame, source, other);
+        }
+        return;
+    }
+    if (other !== null && !source.body.statement(other).reachable) {
+        discard(frame, condition);
+        writeStatement(frame, source, node.yes);
+        return;
+    }
+    const yes = child(frame, source, node.yes);
     const no = other === null ? null : child(frame, source, other);
     frame.emit(new If(condition, yes, no));
 }
@@ -462,13 +501,12 @@ export function writeTraversal(
     id: StatementRef,
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
-    const collection = writeUse(frame, source, node.source);
-    const body = frame.routine.child();
+    const sourceValue = writeUse(frame, source, node.source);
     const item = frame.homes.local(node.item);
     const protocol: borrow<Protocol<Use>> = node.protocol;
     const unchanged = node.deliver.sourceUnchanged;
     const element = source.body.binding(node.item);
-    const storage = frame.routine.expressionTypes[collection];
+    const storage = frame.routine.expressionTypes[sourceValue];
     const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
     const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
     const each =
@@ -477,6 +515,17 @@ export function writeTraversal(
         !element.storage.addressRequired &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Scalars>(protocol) || is<Producer>(protocol));
+    const expression: borrow<Expression> = frame.routine.expressions[sourceValue];
+    const collection =
+        !each && is<Elements>(protocol) && !is<Reference>(expression) ? frame.keep(sourceValue) : sourceValue;
+    const scope = !each && !is<Elements | Cursor<Use>>(protocol) ? frame.routine.child() : null;
+    if (scope !== null) {
+        frame.routine.enter(scope);
+    }
+    const body = frame.routine.child();
+    if (scope !== null) {
+        frame.routine.leave();
+    }
     frame.loops.push(id.position);
     frame.loopBlocks.push(body);
     if (each) {
@@ -518,7 +567,9 @@ export function writeTraversal(
         } else {
             producer = frame.keep(collection);
         }
-        const scope = frame.routine.child();
+        if (scope === null) {
+            throw new Error("Missing selected producer scope");
+        }
         frame.routine.enter(scope);
         const more = request(frame, source, node, producer);
         frame.routine.enter(body);
@@ -544,13 +595,19 @@ export function writeTraversal(
 }
 
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
-    const body = child(frame, source, node.body);
     const handler = node.handler;
-    const error = handler === null ? null : handler.error;
-    const fault = error === null ? null : frame.homes.local(error);
-    const caught = handler === null ? null : child(frame, source, handler.body);
     const last = node.finalizer;
-    const finalizer = last === null ? null : child(frame, source, last);
+    const live = handler !== null && source.body.statement(handler.body).reachable;
+    const finish = last !== null && source.body.statement(last).reachable;
+    if (!live && !finish) {
+        writeStatement(frame, source, node.body);
+        return;
+    }
+    const body = child(frame, source, node.body);
+    const error = handler === null || !live ? null : handler.error;
+    const fault = error === null ? null : frame.homes.local(error);
+    const caught = handler === null || !live ? null : child(frame, source, handler.body);
+    const finalizer = last === null || !finish ? null : child(frame, source, last);
     frame.emit(new Try(body, fault, caught, finalizer));
 }
 
@@ -558,7 +615,15 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const value: borrow<Use | null> = node.value;
     let index: uint32 | null = null;
     if (value !== null) {
-        const evaluated = writeInto(frame, source, value, source.body.signature.result.type);
+        const output = source.body.signature.result.type;
+        const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
+        let evaluated: uint32;
+        if (frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan") {
+            const observed = writeUse(frame, source, value);
+            evaluated = unionRead(frame, source, value, observed);
+        } else {
+            evaluated = writeInto(frame, source, value, target);
+        }
         if (frame.routine.expressionTypes[evaluated].keyword === "void") {
             discard(frame, evaluated);
         } else {
@@ -602,7 +667,8 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
-    const value = writeUse(frame, source, node.value);
+    const target = source.program.types.argument(source.body.signature.result.type, 0);
+    const value = node.delegated ? writeUse(frame, source, node.value) : writeInto(frame, source, node.value, target);
     applyChanges(frame, source, eventAt(source.body, node.transfer).changes);
     if (node.delegated) {
         const item = frame.temporary(frame.routine.expressionTypes[value], "item");

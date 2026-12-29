@@ -1,4 +1,3 @@
-import { CallSignature } from "@core/storage/signature";
 import { armTag, tagged } from "../../layout/union.js";
 import { OptionalElement } from "../../tree/expression.js";
 import type { Target } from "@program/targets/control/bodies";
@@ -39,12 +38,8 @@ export function emitMachine(
             frame.emit(new Declare(home, values[0], false));
         }
         const action = indexedMethod(op);
-        const signature = invocation.signature;
         if (action.name === "Pop") {
-            const input = is<CallSignature>(signature)
-                ? source.program.input(source.program.at(signature.inputs, 0)).type
-                : source.program.types.parameterType(signature, 0);
-            const element = source.program.types.argument(input, 0);
+            const element = source.program.types.argument(target.type, 0);
             let item = new OptionalElement(home, null, frame.type, armTag(source.program, element));
             if (tagged(source.program, element)) {
                 for (let i: uint32 = 0; i < source.program.types.memberCount(element); i += 1) {
@@ -55,6 +50,10 @@ export function emitMachine(
         }
         let call = new CollectionCall(home, "", "");
         call.indexed = action;
+        const list = frame.routine.variables[home].type;
+        if (list.listForm === "array") {
+            call.view = list.viewItem;
+        }
         for (let i: uint32 = 1; i < values.len(); i += 1) {
             call.arguments.push(new Child(values[i]));
         }

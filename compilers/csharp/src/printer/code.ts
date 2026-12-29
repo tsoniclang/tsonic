@@ -1,5 +1,5 @@
 import type { Routine } from "../tree/routine.js";
-import { Child, Syntax, FieldAccess, Conditional, Await, AsyncReader } from "../tree/expression.js";
+import { Child, Syntax, FieldAccess, Conditional, Await, TaskStart, AsyncReader } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { machineCall } from "./machine/machine.js";
@@ -258,7 +258,12 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     }
     if (is<Conditional>(value)) {
         const condition = childCode(symbols, row, value.condition);
-        return `(${condition} ? ${childCode(symbols, row, value.yes)} : ${childCode(symbols, row, value.no)})`;
+        const access = value.byRef ? "ref " : "";
+        return `(${condition} ? ${access}${childCode(symbols, row, value.yes)} : ${access}${childCode(symbols, row, value.no)})`;
+    }
+    if (is<TaskStart>(value)) {
+        const job = childCode(symbols, row, value.task);
+        return value.background ? `${job}.Background(${symbols.admission()})` : job;
     }
     if (is<AsyncReader>(value)) {
         const cursor = childCode(symbols, row, value.cursor);

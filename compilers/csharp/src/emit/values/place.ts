@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import { elementOf } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
 import { SharedField } from "@core/bodies/expressions";
@@ -13,19 +14,16 @@ import type { Component } from "@program/targets/control/events";
 
 export function projection(frame: mut<Frame>, source: Source, part: Component, receiver: uint32): uint32 {
     if (is<FieldPath>(part)) {
-        const parent = frame.routine.expressionTypes[receiver];
         const field = part.index;
         const target = armType(source.layout.shapes, part.type);
         frame.type = target;
-        return frame.add(new FieldAccess(receiver, parent.keyword, field));
+        return fieldOf(frame, receiver, field);
     }
     if (is<SharedField>(part)) {
         return frame.add(new Syntax(["", "." + className(part.name)], [receiver]));
     }
     if (is<ArmPath>(part)) {
-        const tag = armTag(source.program, part.type);
-        frame.type = armType(source.layout.shapes, part.type);
-        return frame.add(new Syntax(["", `.Data.a${tag}`], [receiver]));
+        return armOf(frame, source, receiver, part.type);
     }
     if (is<SavedIndex>(part)) {
         const key = part.index;
@@ -40,4 +38,23 @@ export function projection(frame: mut<Frame>, source: Source, part: Component, r
         return elementOf(frame, receiver, index, false);
     }
     return receiver;
+}
+
+export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): uint32 {
+    const owner = frame.routine.expressionTypes[receiver];
+    const base = owner.indirect ? frame.add(new Syntax(["", `.Data<${owner.keyword}>()`], [receiver])) : receiver;
+    return frame.add(new FieldAccess(base, owner.keyword, position));
+}
+
+export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
+    const owner = frame.routine.expressionTypes[receiver];
+    const type = armType(source.layout.shapes, arm);
+    frame.type = type;
+    if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
+        const method = type.scalar ? "Read" : "As";
+        return frame.add(new Syntax(["", `.${method}<${spelling}>()`], [receiver]));
+    }
+    const tag = armTag(source.program, arm);
+    return frame.add(new Syntax(["", `.Data.a${tag}`], [receiver]));
 }

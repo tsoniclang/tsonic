@@ -1,3 +1,5 @@
+import { Type } from "../../tree/type.js";
+import { armOf } from "./place.js";
 import { kindNever } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { armType } from "../../layout/shape.js";
@@ -52,10 +54,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
         if (!tagged(source.program, from)) {
             return value;
         }
-        frame.type = type;
-        const read = frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan";
-        const suffix = read ? `.Read<${type.keyword}>()` : `.Data.a${armTag(source.program, to)}`;
-        const projected = frame.add(new Syntax(["", suffix], [value]));
+        const projected = armOf(frame, source, value, to);
         frame.type = outer;
         return projected;
     }
@@ -114,10 +113,8 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
     const payload = optionalPayload(source.program, original);
     let live: uint32;
     if (payload !== null) {
-        const type = armType(source.layout.shapes, payload);
-        const borrowed = frame.routine.expressionTypes[held].keyword === "global::Tsonic.Runtime.UnionLoan";
-        const path = borrowed ? `.Read<${type.keyword}>()` : `.Data.a${armTag(source.program, payload)}`;
-        const inner = frame.add(new Syntax(["", path], [held]));
+        const inner = armOf(frame, source, held, payload);
+        frame.type = target;
         live = deliverValue(frame, source, payload, result, inner);
     } else {
         live = deliverValue(frame, source, original, result, held);
@@ -126,4 +123,49 @@ export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback:
     frame.routine.leave();
     frame.emit(new If(condition, empty, present));
     return output;
+}
+
+export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const native = frame.routine.expressionTypes[value];
+    if (native.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        return value;
+    }
+    const id = source.body.expression(use.expression).type;
+    const outer = frame.type;
+    frame.type = new Type("global::Tsonic.Runtime.UnionLoan");
+    frame.requests.runtime.addresses = true;
+    const item: borrow<Expression> = frame.routine.expressions[value];
+    let result: uint32;
+    if (absence(source.program, id)) {
+        if (!is<Literal | Reference | DefaultValue>(item)) {
+            discard(frame, value);
+        }
+        result = frame.add(new Syntax(["default(global::Tsonic.Runtime.UnionLoan)"], []));
+    } else {
+        const whole = tagged(source.program, id);
+        const tag = armTag(source.program, id);
+        if (is<Reference>(item) && (item.constant || !frame.routine.variables[item.slot].backing.isEmpty())) {
+            let descriptor = new Reference(item.slot);
+            descriptor.constant = item.constant;
+            if (whole) {
+                descriptor.lend = true;
+            } else {
+                descriptor.arm = tag;
+            }
+            result = frame.add(move(descriptor));
+        } else {
+            const prefix = whole ? "From(" : `Of(${tag}U, `;
+            const location =
+                is<Reference>(item) &&
+                frame.routine.variables[item.slot].mode.isEmpty() &&
+                !item.constant &&
+                !native.scalar &&
+                !native.indirect;
+            const load = location ? "Of(() => ref " : "Snapshot(";
+            const text = "global::Tsonic.Runtime.UnionLoan." + prefix + "global::Tsonic.Runtime.Loan." + load;
+            result = frame.add(new Syntax([text, "))"], [value]));
+        }
+    }
+    frame.type = outer;
+    return result;
 }

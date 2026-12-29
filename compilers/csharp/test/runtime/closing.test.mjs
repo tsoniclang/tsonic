@@ -414,6 +414,21 @@ class Probe : AsyncIterator<int>
         if (p.trace != (stop ? "IYE" : "IE")) throw new Exception(p.trace);
     }
 
+    static void Resumed()
+    {
+        var p = new Probe();
+        var host = new Execution<int,PlainItems<int>>();
+        var wake = new Wake();
+        var job = host.Attach(Loop(host, p.Start(), false));
+        if (host.Poll(wake) == true || host.Current is not Advance<int>)
+            throw new Exception("no pending request");
+        p.answer.SetResult(29);
+        if (host.Poll(wake) != true || host.Current != null || host.Read() != 40)
+            throw new Exception("lost current or exhaustion");
+        wake.End();
+        if (p.trace != "IE") throw new Exception(p.trace);
+    }
+
     static void Between(bool request, bool take)
     {
         var p = new Probe();
@@ -426,6 +441,7 @@ class Probe : AsyncIterator<int>
     }
 
     static void Main() {
+        Resumed();
         NativeLoop(true, false);
         NativeLoop(false, false);
         NativeLoop(false, true);
@@ -439,7 +455,7 @@ class Probe : AsyncIterator<int>
     }
 }`;
 
-test("native async moves close unopened, unread, read and pending offers exactly once", () => run(sequences, iterator));
+test("native async moves resume through exhaustion and close offers exactly once", () => run(sequences, iterator));
 
 const notifications = `using System;
 using System.Diagnostics;

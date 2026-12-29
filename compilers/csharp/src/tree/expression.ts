@@ -79,10 +79,12 @@ export class Child implements ImplicitlyCopyable {
 export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
 
 export class Conditional {
+    byRef: boolean;
     readonly condition: uint32;
     readonly yes: uint32;
     readonly no: uint32;
     constructor(condition: uint32, yes: uint32, no: uint32) {
+        this.byRef = false;
         this.condition = condition;
         this.yes = yes;
         this.no = no;
@@ -225,6 +227,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | TaskStart
     | AsyncReader
     | MachineUnit
     | View
@@ -406,5 +409,14 @@ export class AsyncReader {
     readonly cursor: uint32;
     constructor(cursor: uint32) {
         this.cursor = cursor;
+    }
+}
+
+export class TaskStart {
+    readonly task: uint32;
+    readonly background: boolean;
+    constructor(task: uint32, background: boolean) {
+        this.task = task;
+        this.background = background;
     }
 }

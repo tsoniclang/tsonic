@@ -1,3 +1,5 @@
+import { armType } from "../../layout/shape.js";
+import { unionRead } from "../values/union.js";
 import type { MeasuredLength } from "@program/targets/control/events";
 import { applyChanges } from "../cleanup/ends.js";
 import { eventAt } from "../frame/events.js";
@@ -28,6 +30,11 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     if (is<Lend>(use.access)) {
         return value;
     }
+    if (type.keyword === "global::Tsonic.Runtime.UnionLoan" && is<CopyValue>(use.access)) {
+        const owner = armType(source.layout.shapes, source.body.expression(use.expression).type);
+        frame.type = owner;
+        return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [value]));
+    }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
         return frame.add(new Syntax(["", ".Copy()"], [value]));
     }
@@ -47,8 +54,15 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     if (is<Reference>(actual) && !actual.constant && actual.slot === index) {
         return value;
     }
-    let declaration = new Declare(index, value, false);
-    declaration.materialized = use.place === null && use.mode.read() && frame.routine.variables[index].mode === "in ";
+    if (is<Reference>(actual) && !actual.constant && frame.homes.functions.containsKey(actual.slot)) {
+        return value;
+    }
+    const target = frame.routine.variables[index].type;
+    const initial =
+        target.keyword === "global::Tsonic.Runtime.UnionLoan" ? unionRead(frame, source, use, value) : value;
+    let declaration = new Declare(index, initial, false);
+    const address = source.body.expression(use.expression).place !== null && is<Lend | SelectOnly>(use.access);
+    declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     frame.emit(move(declaration));
     frame.type = frame.routine.variables[index].type;
     return frame.add(new Reference(index));

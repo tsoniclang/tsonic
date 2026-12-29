@@ -1,5 +1,6 @@
 import { kindArray, kindList } from "@types/domains/domains";
-import { DefaultValue } from "../../tree/expression.js";
+import { Type } from "../../tree/type.js";
+import { DefaultValue, type Expression, Reference } from "../../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { AppendRange, Initializer } from "@core/bodies/expressions";
 import { Aggregate, Child, Syntax } from "../../tree/expression.js";
@@ -25,6 +26,10 @@ export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, v
             parts[0] = `[with(capacity: ${values.len()}), `;
         }
         parts.push(values.len() === 0 ? "[]" : "]");
+        if (type.listForm === "slice") {
+            parts[0] = `Slice<${type.viewItem}>.Restore((${type.viewItem}[])` + parts[0];
+            parts[parts.len() - 1] += ")";
+        }
         return frame.add(new Syntax(move(parts), move(children)));
     }
     let result = new Aggregate(type);
@@ -108,4 +113,26 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
         return frame.add(new Syntax([type.listForm === "list" ? "[]" : type.keyword + ".Create(0U)"], []));
     }
     return frame.add(new DefaultValue());
+}
+
+export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
+    const type = frame.routine.expressionTypes[collection];
+    if (type.view) {
+        return collection;
+    }
+    const outer = frame.type;
+    let view = new Type(`Slice<${type.viewItem}>`);
+    view.view = true;
+    view.viewItem = type.viewItem;
+    frame.type = view;
+    let result: uint32;
+    if (type.listForm === "array") {
+        const row: borrow<Expression> = frame.routine.expressions[collection];
+        const base = is<Reference>(row) ? collection : frame.keep(collection);
+        result = frame.add(new Syntax([`new ${view.keyword}(`, ", (uint)", ".Length)"], [base, base]));
+    } else {
+        result = frame.add(new Syntax(["", ".Part()"], [collection]));
+    }
+    frame.type = outer;
+    return result;
 }

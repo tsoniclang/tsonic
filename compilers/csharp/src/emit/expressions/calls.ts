@@ -90,7 +90,17 @@ export function invoke(
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
         code.modes.push(
-            receiver.mode.read() && (receiver.place === null || type.scalar) ? "" : mode(receiver.mode, type.interior),
+            type.view ||
+                is<DispatchSlot>(target) ||
+                (receiver.mode.read() &&
+                    !type.interior &&
+                    (receiver.place === null ||
+                        type.scalar ||
+                        type.borrowed ||
+                        type.union ||
+                        type.keyword === "global::Tsonic.Runtime.Binding"))
+                ? ""
+                : mode(receiver.mode, type.interior),
         );
         first += 1;
     }
@@ -102,7 +112,7 @@ export function invoke(
         const place: borrow<Location | null> = use.place;
         const byref = place !== null && is<BindingRef>(place.root) && lend(use, source.body.binding(place.root));
         code.modes.push(
-            use.mode.read() && (!byref || !type.interior || type.view || type.union)
+            type.view || (use.mode.read() && (!byref || !type.interior || type.union))
                 ? ""
                 : mode(use.mode, type.interior),
         );

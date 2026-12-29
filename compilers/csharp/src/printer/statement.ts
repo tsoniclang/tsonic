@@ -1,6 +1,6 @@
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
-import { AsyncTask } from "../tree/routine.js";
+import { ReadyTask, AsyncTask } from "../tree/routine.js";
 import { Reference, Literal } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { operand, childCode } from "./code.js";
@@ -93,7 +93,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     if (is<Return>(value)) {
         const index = value.value;
         if (index === null) {
-            return is<AsyncTask>(row.execution) ? "return default;" : "return;";
+            return is<ReadyTask | AsyncTask>(row.execution) ? "return default;" : "return;";
         }
         return (value.byRef ? "return ref " : "return ") + childCode(symbols, row, index) + ";";
     }
