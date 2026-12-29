@@ -78,7 +78,7 @@ export function writeCast(
     design();
 }
 
-/** [lld] Observe the left operand before the optional right. Use the closed operator, width, policy and check. */
+/** [lld] Observe the left operand before the optional right. Use the closed operator, width, policy and check. Protect only the checked operation after its operands have been evaluated. */
 export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Scalar<Use>): Stored {
     design();
 }
@@ -93,7 +93,7 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
     design();
 }
 
-/** [lld] Write every required effect in order at this operand, followed by its result. Failure skips the remainder. */
+/** [lld] Write every required effect in order at this operand, followed by its result. Failure skips the remainder. Discarded operands demand a value and never a location. */
 export function writePrefix(
     frame: mut<Frame>,
     source: Source,
@@ -188,6 +188,11 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     design();
 }
 
+/** [lld] Finish the open operation, preserving only its own failure path. Its caller handles success at the selected observation or delivery. */
+function protectedOperation(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+    design();
+}
+
 /** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. */
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
@@ -213,11 +218,11 @@ export function knownDecision(frame: Frame, source: Source, point: Point | null)
     design();
 }
 
-/** [lld] Keep an evaluated test across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. */
+/** [lld] For a tested use complete a distinct handoff installation before deciding. For a store use its point directly. Keep the test value across explicit changes and yes or no work, selecting by presence for coalescing. With silent paths keep the native conditional. */
 export function decision(
     frame: mut<Frame>,
     source: Source,
-    point: Point | null,
+    test: Use | Point,
     result: Stored,
     presence: boolean,
 ): Stored {

@@ -40,7 +40,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Preserve effects, faults, ownership and discarded-result ends of the supplied use. */
+/** [lld] Request the value, including a stopping prefix result. Preserve effects, faults, ownership and discarded-result ends of the supplied use. */
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     design();
 }
