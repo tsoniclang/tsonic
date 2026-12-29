@@ -34,6 +34,8 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
+    /** [lld] Only source finalizers that may override a transfer have an explicit join. */
+    joins: FinalizerJoin[];
 
     /** [lld] Append to the current block with the selected range. */
     emit(this: mut<Frame>, item: owned<Statement>): void {
@@ -79,4 +81,16 @@ export class Frame {
 /** [lld] Map the supplied module and half-open range to the native source mark. */
 export function mark(program: Program, root: string, site: SourceSite): Line {
     design();
+}
+
+/** [lld] One non-CLR transfer join, scoped to the protected body and handler. Record the exact finalizer statement, exit label, optional entry selector and live typed result homes. */
+export class FinalizerJoin {
+    readonly body: uint32;
+    readonly label: uint32;
+    readonly selector: uint32 | null;
+    results: Set<uint32>;
+    jumped: boolean;
+    constructor(body: uint32, label: uint32, selector: uint32 | null) {
+        design();
+    }
 }

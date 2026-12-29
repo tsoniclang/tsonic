@@ -1,6 +1,8 @@
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
-import type { Frame } from "../frame/frame.js";
+import type { Protected } from "@core/bodies/statements";
+import type { Event, FinalizeAt, Waiting } from "@program/targets/control/events";
+import type { Frame, FinalizerJoin } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Departure, Transfer } from "@program/targets/control/events";
 
@@ -14,13 +16,63 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): v
     design();
 }
 
-/** [lld] Write the selected Leave as a native prefix. Keep the payload first only when this prefix emits work. */
+/** [lld] Write the selected Leave as a native prefix. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
     id: StatementRef,
     payload: uint32 | null,
     mode: string,
-): uint32 | null {
+): WrittenExit {
+    design();
+}
+
+/** [lld] Distinguish an emitted transfer from a void transfer still owed by the caller. */
+export class WrittenExit implements ImplicitlyCopyable {
+    readonly value: uint32 | null;
+    readonly redirected: boolean;
+    constructor(value: uint32 | null, redirected: boolean) {
+        design();
+    }
+}
+
+/** [lld] Keep protected execution and any handler inside the join. Leave it before writing the finalizer, so a replacing transfer reaches the outer join. Run the surviving continuation only on finalizer fallthrough. */
+export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
+    design();
+}
+
+/** [lld] Read Sequence.enter contexts. Allocate a selector only for multiple incoming transfers. Preserve typed return storage by the exact pending binding, reusing an enclosing live home. */
+function openJoin(frame: mut<Frame>, last: StatementRef, entry: Event): void {
+    design();
+}
+
+/** [lld] An entering direct transfer saves the payload before cleanup and records FinalizeAt.context before leaving the protected block. The normal entry needs no jump. */
+function redirect(
+    frame: mut<Frame>,
+    destination: FinalizeAt,
+    payload: uint32 | null,
+    result: uint32 | null,
+    prefix: uint32 | null,
+): boolean {
+    design();
+}
+
+/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. */
+function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
+    design();
+}
+
+/** [lld] Read the innermost waiting transfer from the exact entry index. No matching of payloads or destinations. */
+function waiting(entry: Event, index: uint32): borrow<Waiting, entry> {
+    design();
+}
+
+/** [lld] Emit the surviving transfers under the saved selector. Normal resumes at Protected.after. A replaced transfer is never dispatched. */
+function finishJoin(frame: mut<Frame>, source: Source, join: FinalizerJoin, entry: Event, fault: uint32 | null): void {
+    design();
+}
+
+/** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. */
+function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
     design();
 }

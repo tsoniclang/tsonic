@@ -97,7 +97,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. Route overriding exits outside a CLR finally. */
+/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With Protected.leavesFinalizer use overriding instead. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }
@@ -153,7 +153,7 @@ function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint3
 }
 
 /** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
-function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
+export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
     design();
 }
 
