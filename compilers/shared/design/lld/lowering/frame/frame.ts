@@ -168,6 +168,21 @@ export class Frame {
         design();
     }
 
+    /** [lld] Bind the narrowed operand of one key to its already evaluated switch subject. */
+    retain(this: mut<Frame>, operand: ExpressionId, slot: SlotId): void {
+        design();
+    }
+
+    /** [lld] Resolve this key operand only. All other reads use their own selected bindings. */
+    retained(operand: ExpressionId): SlotId | null {
+        design();
+    }
+
+    /** [lld] End the substitution before opening the body of the arm. */
+    release(this: mut<Frame>): void {
+        design();
+    }
+
     loop(): LoopId | null {
         design();
     }

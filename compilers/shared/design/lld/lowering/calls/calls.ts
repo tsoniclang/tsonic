@@ -4,15 +4,32 @@
  */
 
 import { design } from "../../design.js";
-import { EvaluationTarget } from "../../core/operations/call.js";
+import type { Child } from "../../core/bodies/links.js";
+import type { Call } from "../../core/bodies/expressions.js";
+import { EvaluationTarget, type Target } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
 import type { SlotId } from "../../core/storage/slot.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type DirectCall, type TypedExpression, type ValueCall } from "../../typing/rows/expressions.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
+
+/** [lld]
+ * Return the actual call and its optional proof slot together. The evaluator
+ * completes delivery in the same occurrence before it hands the result on.
+ */
+export class Invoked {
+    /** [lld] Absent on a void or nonreturning path. */
+    readonly result: SlotId | null;
+    /** [lld] Prepared children and selected target of this invocation. */
+    call: Call<Child, Target>;
+
+    constructor(result: SlotId | null, call: owned<Call<Child, Target>>) {
+        design();
+    }
+}
 
 /** [lld]
  * Keep each argument child in source order, with its access, conversion and
@@ -31,7 +48,7 @@ export function argumentsOf(
  * Record an evaluation request as an ordinary call until closure selects
  * its result. Retain only the constant when no other evaluation survives.
  */
-export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
+export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): Invoked {
     design();
 }
 
@@ -41,7 +58,7 @@ export function invoke(
     row: TypedExpression,
     call: DirectCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     design();
 }
 
@@ -54,7 +71,7 @@ export function directed(
     row: TypedExpression,
     call: DirectCall,
     run: Run<Taken, BodyPool>,
-): SlotId | null {
+): Invoked {
     design();
 }
 
@@ -65,6 +82,6 @@ export function invokeValue(
     type: TypeId,
     call: ValueCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     design();
 }
