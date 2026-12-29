@@ -1,22 +1,26 @@
-import { nativeStep } from "../cleanup/groups.js";
+import { samePoint, type Point } from "@core/bodies/structure";
+import { Use, Impossible, type Event } from "@program/targets/control/events";
 import {
+    signalYes as onYes,
+    signalNo as onNo,
     signalCompleted as completed,
     signalReplacement as replacement,
     signalFailed as failed,
 } from "@program/targets/control/bodies";
-import { checkResults, explicitWork } from "../cleanup/groups.js";
-import { writeSignal, protectedWork } from "../cleanup/entries.js";
-import { type Event } from "@program/targets/control/events";
+import { is, type mut, type uint32 } from "@platform/core";
+import { contexts, eventAt } from "../frame/events.js";
+import { quiet, complete, writeSignal, protectedWork } from "../cleanup/entries.js";
+import { present } from "../values/union.js";
+import { content, held } from "../values/place.js";
+import { Address, Stored } from "../frame/address.js";
+import { If, Evaluate, type Statement, Variable } from "../../tree/statement.js";
+import { nativeStep, checkResults, explicitWork } from "../cleanup/groups.js";
 import { keywordEmpty } from "../../tree/literal.js";
-import { type mut, type uint32 } from "@platform/core";
-import { Stored } from "../frame/address.js";
-import { held } from "../values/place.js";
 import { type Frame } from "../frame/frame.js";
-import type { Source } from "../frame/source.js";
+import { type Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { Binding } from "../../tree/binding.js";
 import { Assign } from "../../tree/expression.js";
-import { Evaluate, type Statement, Variable } from "../../tree/statement.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 
 function variable(frame: mut<Frame>): ExpressionId {
@@ -97,4 +101,89 @@ export function delivery(frame: mut<Frame>, source: Source, event: Event, value:
         writeSignal(frame, source, event, completed, null);
     }
     return result;
+}
+
+export function load(frame: mut<Frame>, value: Stored): ExpressionId {
+    const field = value.field;
+    if (field !== null && field.companion !== null) {
+        return content(frame.link.tree, new Address(value.value, field.companion, null, null));
+    }
+    return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
+}
+
+export function testInput(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+    const point = use.handoff;
+    const branch = use.decision;
+    if (samePoint(point, use.observe) || (branch !== null && samePoint(point, branch)) || quiet(frame, source, point)) {
+        return value;
+    }
+    const saved = held(frame, value);
+    complete(frame, source, point);
+    return saved;
+}
+
+export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {
+    if (point === null) {
+        return null;
+    }
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return null;
+    }
+    let answer: boolean | null = null;
+    for (let i: uint32 = 0; i < contexts(event); i += 1) {
+        const exits = event.at(i);
+        if (exits.yes === null || exits.no === null || is<Impossible>(exits.yes) === is<Impossible>(exits.no)) {
+            return null;
+        }
+        const possible = is<Impossible>(exits.no);
+        if (answer !== null && possible !== answer) {
+            return null;
+        }
+        answer = possible;
+    }
+    return answer;
+}
+
+export function decision(
+    frame: mut<Frame>,
+    source: Source,
+    test: Use | Point,
+    result: Stored,
+    presence: boolean,
+): Stored {
+    const point = is<Use>(test) ? test.decision : test;
+    if (point === null) {
+        return result;
+    }
+    const input = is<Use>(test) ? testInput(frame, source, test, result) : result;
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return input;
+    }
+    const yes = explicitWork(frame, source, event, onYes);
+    const no = explicitWork(frame, source, event, onNo);
+    if (!yes && !no) {
+        nativeStep(frame, source, event, onYes);
+        nativeStep(frame, source, event, onNo);
+    }
+    if (!yes && !no && !explicitWork(frame, source, event, completed)) {
+        return input;
+    }
+    const saved = held(frame, input);
+    writeSignal(frame, source, event, completed, null);
+    if (yes || no) {
+        const current = load(frame, saved);
+        const branch = presence ? present(frame.link.tree, current) : current;
+        frame.enter();
+        writeSignal(frame, source, event, onYes, null);
+        const first = frame.leave();
+        frame.enter();
+        writeSignal(frame, source, event, onNo, null);
+        const second = frame.leave();
+        const take = frame.link.tree.block(first);
+        const skip = no ? frame.link.tree.block(second) : null;
+        frame.statement(new If(branch, take, skip));
+    }
+    return saved;
 }

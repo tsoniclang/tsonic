@@ -1,13 +1,11 @@
 import type { Selection } from "@program/targets/control/select";
 import { fallthrough, nativeStep } from "../cleanup/groups.js";
-import { assign, delivery, protectedOperation, temporary } from "./result.js";
+import { decision, knownDecision, testInput, load, assign, delivery, protectedOperation, temporary } from "./result.js";
 import {
     signalCompleted as completed,
     signalReplacement as replacement,
     signalFailed as failed,
     signalClosed as closed,
-    signalNo as onNo,
-    signalYes as onYes,
 } from "@program/targets/control/bodies";
 import { explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, quiet } from "../cleanup/entries.js";
@@ -16,7 +14,6 @@ import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
 import {
     Deref,
-    Impossible,
     Lend,
     SelectOnly,
     type Location,
@@ -61,7 +58,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import { Acquire, Convert, BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
+import { Acquire, Convert, BindingRef, type ExpressionRef, type Point } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import {
     Host,
@@ -93,7 +90,7 @@ import {
 } from "../../tree/operator.js";
 import { Caught, Protect, If, type Statement } from "../../tree/statement.js";
 import { releaser } from "../cleanup/release.js";
-import { contexts, eventAt } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
@@ -252,7 +249,8 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
 
 export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionRef, node: TypeTest<Use>): Stored {
     const type = source.body.expression(node.value.expression).type;
-    const input = writeUse(frame, source, node.value);
+    const raw = writeUse(frame, source, node.value);
+    const input = testInput(frame, source, node.value, raw);
     const value = frame.keep(input.value, null);
     const union = is<UnionShape>(source.layout.shapes.at(type));
     let result: ExpressionId | null = null;
@@ -777,14 +775,6 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
     throw new Error("Unknown selected expression");
 }
 
-function load(frame: mut<Frame>, value: Stored): ExpressionId {
-    const field = value.field;
-    if (field !== null && field.companion !== null) {
-        return content(frame.link.tree, new Address(value.value, field.companion, null, null));
-    }
-    return value.key === null ? value.value : content(frame.link.tree, new Address(value.value, value.key, null, null));
-}
-
 export function bounds(frame: mut<Frame>, source: Source, point: Point, base: ExpressionId | null): void {
     const event = eventAt(source.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -886,81 +876,6 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
         }
     }
     return new Stored(list(frame.link.tree, items), null);
-}
-
-export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {
-    if (point === null) {
-        return null;
-    }
-    const event = eventAt(source.body, point);
-    if (!event.reachable) {
-        return null;
-    }
-    let answer: boolean | null = null;
-    for (let i: uint32 = 0; i < contexts(event); i += 1) {
-        const exits = event.at(i);
-        if (exits.yes === null || exits.no === null || is<Impossible>(exits.yes) === is<Impossible>(exits.no)) {
-            return null;
-        }
-        const possible = is<Impossible>(exits.no);
-        if (answer !== null && possible !== answer) {
-            return null;
-        }
-        answer = possible;
-    }
-    return answer;
-}
-
-export function decision(
-    frame: mut<Frame>,
-    source: Source,
-    test: Use | Point,
-    result: Stored,
-    presence: boolean,
-): Stored {
-    const point = is<Use>(test) ? test.decision : test;
-    if (point === null) {
-        return result;
-    }
-    let input = result;
-    if (
-        is<Use>(test) &&
-        !samePoint(test.handoff, point) &&
-        !samePoint(test.handoff, test.observe) &&
-        !quiet(frame, source, test.handoff)
-    ) {
-        input = held(frame, result);
-        complete(frame, source, test.handoff);
-    }
-    const event = eventAt(source.body, point);
-    if (!event.reachable) {
-        return input;
-    }
-    const yes = explicitWork(frame, source, event, onYes);
-    const no = explicitWork(frame, source, event, onNo);
-    if (!yes && !no) {
-        nativeStep(frame, source, event, onYes);
-        nativeStep(frame, source, event, onNo);
-    }
-    if (!yes && !no && !explicitWork(frame, source, event, completed)) {
-        return input;
-    }
-    const saved = held(frame, input);
-    writeSignal(frame, source, event, completed, null);
-    if (yes || no) {
-        const current = load(frame, saved);
-        const branch = presence ? present(frame.link.tree, current) : current;
-        frame.enter();
-        writeSignal(frame, source, event, onYes, null);
-        const first = frame.leave();
-        frame.enter();
-        writeSignal(frame, source, event, onNo, null);
-        const second = frame.leave();
-        const take = frame.link.tree.block(first);
-        const skip = no ? frame.link.tree.block(second) : null;
-        frame.statement(new If(branch, take, skip));
-    }
-    return saved;
 }
 
 export function writeAs(frame: mut<Frame>, source: Source, use: Use, target: TypeId, value: Stored): Stored {
