@@ -20,9 +20,11 @@ import { filled, Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
 import {
     type Action,
+    ByFlag,
     Conditional,
     Install,
     RunEnd,
+    type Release,
     type Frame,
     frameError,
     frameExhausted,
@@ -364,6 +366,18 @@ function storageFacts(
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         inspectOperation(code, id, states);
+    }
+    // An arm may acquire an owner that is never replaced. Its end
+    // still tests for presence after the paths join, even for plain storage.
+    for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+        const release = code.release(new Id<Release>(i));
+        if (is<ByFlag>(release.when)) {
+            const place = points.valid ? points.destination(release.place) : release.place;
+            const slot = wholeSlot(code.body, place);
+            if (slot !== null) {
+                editRow(states, slot.position).conditional = true;
+            }
+        }
     }
     for (let i: uint32 = 0; i < code.supportCount(); i += 1) {
         const right = code.support(new Id<ProofSupport>(i));
