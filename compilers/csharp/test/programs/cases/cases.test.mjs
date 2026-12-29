@@ -37,7 +37,7 @@ public static class Probe {
         var result = new global::System.Threading.Tasks.TaskCompletionSource<int>();
         int owner = global::System.Environment.CurrentManagedThreadId;
         int closed = 0;
-        int early = CaseFrames.registerFrame(() => throw new global::System.InvalidOperationException("stopped ticket polled"), () => { ++closed; }, true);
+        int early = CaseFrames.registerFrame(() => throw new global::System.InvalidOperationException("stopped ticket polled"), () => { ++closed; }, true, caller);
         CaseFrames.stopFrame(early, caller);
         CaseFrames.stopFrame(early, caller);
         if (closed != 1) { throw new global::System.InvalidOperationException("early release count"); }
@@ -67,7 +67,7 @@ public static class Probe {
             caller.Cancel();
             result.SetResult(value);
         }
-        ticket = CaseFrames.registerFrame(Poll, End, true);
+        ticket = CaseFrames.registerFrame(Poll, End, true, caller);
         return result.Task;
     }
     public static int run(int status) { global::System.Environment.ExitCode = status; return 11; }
