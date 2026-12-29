@@ -20,12 +20,17 @@ export class Binding implements Copy {
     }
 }
 
-// A shape has no overload resolution of its own. Keep the typed overload set
-// when the tool reports several implementations with one name on the same side.
+// On the same side of a name only the formal count distinguishes shapes.
+// Direct imports keep their typed overloads even when the count is ambiguous.
 function unique(rows: DocFunction[], method: DocFunction): boolean {
     let found = false;
     for (const row of rows) {
-        if (method.name === row.name && method.fixed === row.fixed) {
+        if (
+            !row.waits &&
+            method.name === row.name &&
+            method.fixed === row.fixed &&
+            method.inputs.len() === row.inputs.len()
+        ) {
             if (found) {
                 return false;
             }

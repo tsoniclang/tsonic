@@ -70,6 +70,51 @@ test("read views share a parameter without joining independent lists", () => {
     assert.deepEqual(needs(program, "grow", "xs"), ["lengthChange", "readProjection"]);
 });
 
+test("owners enter task and sequence frames in the same storage group as their callers", () => {
+    const program = compile(`
+        async function waitFor(xs: owned<int32[]>): Task<uint32> {
+            let held = move(xs);
+            held.reserve(4);
+            return held.len();
+        }
+        function* steps(xs: owned<int32[]>): Sequence<uint32> {
+            let held = move(xs);
+            yield held.len();
+            held.push(7);
+            yield held.len();
+        }
+        export async function run(): Task<uint32> {
+            let first: int32[] = [1];
+            let second: int32[] = [2];
+            let size = await waitFor(move(first));
+            for (const n of steps(move(second))) size += n;
+            return size;
+        }`);
+    const at = storageOf(program);
+    for (const [caller, producer, need] of [
+        ["first", "waitFor", "capacity"],
+        ["second", "steps", "lengthChange"],
+    ]) {
+        const actual = at("run", caller);
+        assert.deepEqual(actual.needs, [need]);
+        assert.deepEqual(at(producer, "xs"), actual);
+        assert.deepEqual(at(producer, "held"), actual);
+    }
+});
+
+test("a function value fixes the calling convention for its direct callers too", () => {
+    const program = compile(`
+        function size(xs: owned<int32[]>): uint32 { return xs.len(); }
+        function apply(f: (ys: owned<int32[]>) => uint32): uint32 { return f([1]); }
+        export function run(): uint32 {
+            let direct: int32[] = [1, 2];
+            return size(move(direct)) + apply(size);
+        }`);
+    const at = storageOf(program);
+    assert.equal(at("size", "xs").needs, null);
+    assert.deepEqual(at("run", "direct"), at("size", "xs"));
+});
+
 test("element stores preserve length and whole transfers carry later needs back", () => {
     const program = compile(`
         export function run(): int32 {
