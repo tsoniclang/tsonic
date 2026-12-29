@@ -17,7 +17,9 @@
  * survives, including a write selected in place of an invocation.
  * Relocate Call.bounds independently of handoff and invoke. Preserve
  * Scalar.compute for direct operations. An open calculation closed to
- * arithmetic or a cast keeps the computation on its operand take. When
+ * arithmetic or a cast keeps the computation on its operand take.
+ * A compound assignment saves the left input first and computes on
+ * the take of the right input. When
  * an invocation becomes arithmetic, its former invoke names compute.
  * The earlier handoff of the arguments remains distinct.
  */

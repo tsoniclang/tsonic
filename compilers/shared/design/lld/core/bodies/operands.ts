@@ -108,6 +108,9 @@ export class OperandSources {
      * Trace an input conversion back from this operand through the
      * consumer's loan or result save. Require the exact Widen, or the
      * temporary Install that replaces it, even for equal arguments.
+     * A comparison or a closed arithmetic operation can read the loan
+     * acquired by this child directly or through a single dereference.
+     * Require the same acquisition, loan slot, mode and source root.
      * Require the exact literal or read root. A whole temporary may carry
      * that read through its own earlier copy. For a saved test, bind
      * the operand at its installation, before the separate decision.
