@@ -45,21 +45,55 @@ export function freshToken(doc: Document, type: uint32): uint32 {
     if (j.field(args[1], "lifetime") === "'static") {
         return 0;
     }
+    return unitResult(doc, signature) ? token : 0;
+}
+
+function unitResult(doc: Document, signature: uint32): boolean {
+    const j: borrow<Json> = doc.json;
     const output = j.get(j.get(signature, "output"), "resolved_path");
     if (doc.canonical(j.field(output, "id")) !== "core::result::Result") {
-        return 0;
+        return false;
     }
     const result = j.children(j.get(j.get(j.get(output, "args"), "angle_bracketed"), "args"));
     if (result.len() !== 2) {
-        return 0;
+        return false;
     }
     const unit = j.get(j.get(result[0], "type"), "tuple");
     if (unit === 0 || j.first(unit) !== 0) {
-        return 0;
+        return false;
     }
     const error = j.get(j.get(result[1], "type"), "resolved_path");
     const path = doc.canonical(j.field(error, "id"));
-    return path === "tsonic_runtime::fault::Failure" || path === "tsonic_runtime::Failure" ? token : 0;
+    return path === "tsonic_runtime::fault::Failure" || path === "tsonic_runtime::Failure";
+}
+
+// Only this owned trait object supplies a static default. A lifetime
+// key with a null value is not evidence about any other nested input.
+export function boxedAction(doc: Document, path: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    if (doc.canonical(j.field(path, "id")) !== "alloc::boxed::Box") {
+        return false;
+    }
+    const args = j.get(j.get(path, "args"), "angle_bracketed");
+    const items = j.children(j.get(args, "args"));
+    if (items.len() !== 1 || j.first(j.get(args, "constraints")) !== 0) {
+        return false;
+    }
+    const object = j.get(j.get(items[0], "type"), "dyn_trait");
+    const lifetime = j.get(object, "lifetime");
+    if (lifetime === 0 || (j.kind(lifetime) !== "null" && j.text(lifetime) !== "'static")) {
+        return false;
+    }
+    const traits = j.children(j.get(object, "traits"));
+    if (traits.len() !== 1 || j.first(j.get(traits[0], "generic_params")) !== 0) {
+        return false;
+    }
+    const trait = j.get(traits[0], "trait");
+    if (doc.canonical(j.field(trait, "id")) !== "core::ops::function::FnOnce") {
+        return false;
+    }
+    const signature = j.get(j.get(trait, "args"), "parenthesized");
+    return signature !== 0 && j.first(j.get(signature, "inputs")) === 0 && unitResult(doc, signature);
 }
 
 export class Loans {
@@ -84,7 +118,7 @@ export class Loans {
                 if (doc.canonical(j.field(j.get(type, "resolved_path"), "id")) === "tsonic_runtime::scope::Job") {
                     continue;
                 }
-                if (freshToken(doc, type) !== 0) {
+                if (freshToken(doc, type) !== 0 || boxedAction(doc, j.get(type, "resolved_path"))) {
                     continue;
                 }
                 if (containsLoan(j, type)) {

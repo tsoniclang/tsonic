@@ -128,6 +128,12 @@ acquisition and automatic release. Reuse these operations in the
 service bridge and synchronous poll. Keep release at the service
 boundary. Do not expose a second lease end to common source.
 
+In src/native/io.rs implement PartialEq for Endpoint with Arc::ptr_eq
+on the shared retirement state. Never acquire a lease to compare two
+handles. A copy stays equal after close. Separate registrations of
+the same standard descriptor are distinct before and after close.
+Check both cases in the native module.
+
 ### 9.2. Private Rust File operations
 
 Keep the platform's native File type outside the reachable members of

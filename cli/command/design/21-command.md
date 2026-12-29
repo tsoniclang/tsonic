@@ -235,7 +235,8 @@ Repeated entries in one module keep their individual export choices.
     export interface Target {
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
-        sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
+        sourceEnding(): string;
+        slots(): NativeSlots | null;                                 // explicit source imports, e.g. ".js"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
@@ -277,7 +278,9 @@ entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
-**Native bindings.** After `answer.module`, pass the native implementation shape with
+**Native bindings.** Supply the target's location key convention once with `target.slots()`
+when setting the native file ending. Return null for one slot per input and none for the result.
+After `answer.module`, pass the native implementation shape with
 `answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
 class before its members. The owner is the exported class name for a member and null for a top-level
 export. Forms are `function`, `class`, `constructor`, `method` and `static`. Follow
@@ -342,7 +345,7 @@ and present on another declared target. Repeat until no set changes.
 Start with the full sets so a cycle alone loses nothing. Retain the
 edge that explains each loss. Only the selected body contributes its
 dependencies. For a displaced common form use only the imports needed
-by its declarations and constants. Use the frontend's source questions
+to establish its public contract and exported constant values. Use the frontend's source questions
 and the ordinary resolver. A native operation or an omitted binding
 is not a source module. Never infer absence from a diagnostic. An unknown
 name, a missing file on every target, a private path, ambiguous owners,
@@ -370,8 +373,12 @@ target declarations. This includes application modules. For a library
 check each declared target before distribution, even for exports that
 no current application uses. Compare the exports, overloads, constants,
 ownership, origins, effects and native promises of each pair (LINK08).
-Read the imports needed to establish the common declarations and their
-constant values. A body displaced by a target implementation is never
+Start from the common exports and public members. Follow aliases,
+re-exports, bounds, signature types, inferred contract facts and constant
+dependencies transitively, even through a private declaration. Include
+everything needed to prove a public representation or capability.
+A name used solely in a private field or private method of the displaced
+implementation needs no resolution on this target. A body displaced by a target implementation is never
 executed or required to link its private runtime dependencies for that
 target. Check that body on targets that select it.
 
@@ -402,7 +409,10 @@ Check that consumers still cannot import private paths.
 
 Test a library whose replacement keeps the common signature and whose
 displaced implementation depends on a different platform. An installed
-consumer must succeed without that platform. The library check must
+consumer must succeed without that platform. With a private WaitSet in
+the common Wake and a private Bell in its replacement, the replacing
+target must not request the WaitSet provider. Expose that type through a
+public result alias or an exported constant and require its resolution. The library check must
 reject a changed public result or constant with LINK08. Check LINK09
 for an import missing one of the importing file's targets in both roles.
 Accept a common file in a single-target package importing a module for

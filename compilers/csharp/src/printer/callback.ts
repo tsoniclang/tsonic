@@ -7,9 +7,16 @@ function managed(keyword: string): string {
     return keyword === "global::Tsonic.Runtime.Text" ? "string" : keyword;
 }
 
-function invocation(lines: mut<string[]>, row: Dispatch): void {
+function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
     let signature: string[] = [];
-    let values: string[] = ["binding"];
+    if (!entry.isEmpty()) {
+        signature.push(entry + " __executor");
+    }
+    let values: string[] = [];
+    if (!row.executor.isEmpty()) {
+        values.push("__executor");
+    }
+    values.push("binding");
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
         const armIndex = row.optionalTexts.get(i);
@@ -54,6 +61,13 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
 
 export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     let ids = new Set<uint32>();
+    let entries = new Map<uint32, string>();
+    let callers = new Map<uint32, string>();
+    for (const row of tree.dispatches) {
+        if ((row.slot === null || row.slot === 0) && !row.executor.isEmpty()) {
+            callers.set(row.id, row.executor);
+        }
+    }
     for (const adapter of tree.adapters) {
         for (const slot of adapter.inputs) {
             const id = slot.callback;
@@ -63,7 +77,11 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
                 slot.conversion !== "Receiver" &&
                 slot.conversion !== "Fresh"
             ) {
-                ids.insert(id);
+                if (slot.entry.isEmpty()) {
+                    ids.insert(id);
+                } else {
+                    entries.set(id, slot.entry);
+                }
             }
         }
     }
@@ -80,7 +98,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
                 }
             }
             let lines: string[] = [];
-            receive(lines, call, false);
+            receive(lines, call, false, callers);
             groups.push(move(lines));
         }
     }
@@ -97,24 +115,42 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
                 input.mode = arg.mode;
                 call.inputs.push(input);
             }
-            receive(body, call, row.slot !== null);
+            receive(body, call, row.slot !== null, callers);
             groups.push(move(body));
         }
-        if ((row.slot !== null && row.slot !== 0) || !ids.contains(row.id)) {
+        if (row.slot !== null && row.slot !== 0) {
             continue;
         }
-        let lines: string[] = [];
-        lines.push(
-            `    private sealed class Callback${row.id}(global::Tsonic.Runtime.Binding value, bool owns) : global::Tsonic.Runtime.CallbackOwner(value, owns) {`,
-        );
-        invocation(lines, row);
-        lines.push("    }");
-        groups.push(move(lines));
+        const entry = entries.get(row.id);
+        if (entry !== null) {
+            let receiver: string[] = [];
+            receiver.push(
+                `    private sealed class Entry${row.id}(global::Tsonic.Runtime.Binding value) : global::Tsonic.Runtime.CallbackOwner(value, false) {`,
+            );
+            invocation(receiver, row, entry);
+            receiver.push("    }");
+            groups.push(move(receiver));
+        }
+        if (ids.contains(row.id)) {
+            let lines: string[] = [];
+            const caller = row.executor.isEmpty() ? "" : row.executor + " __executor, ";
+            lines.push(
+                `    private sealed class Callback${row.id}(${caller}global::Tsonic.Runtime.Binding value, bool owns) : global::Tsonic.Runtime.CallbackOwner(value, owns) {`,
+            );
+            invocation(lines, row, "");
+            lines.push("    }");
+            groups.push(move(lines));
+        }
     }
 }
 
-function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): void {
-    let signature: string[] = ["global::Tsonic.Runtime.Binding target"];
+function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean, callers: Map<uint32, string>): void {
+    let signature: string[] = [];
+    const executor = callers.get(call.id);
+    if (executor !== null) {
+        signature.push(executor + " __executor");
+    }
+    signature.push("global::Tsonic.Runtime.Binding target");
     let values: string[] = [];
     let prepare: string[] = [];
     let releases: string[] = [];
@@ -130,7 +166,8 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): v
         } else {
             const prefix = input.retained ? "" : "using ";
             const value = input.retained ? `a${i}.Take()` : `a${i}`;
-            prepare.push(`${prefix}var cb${i} = new Callback${id}(${value}, ${input.retained});`);
+            const caller = callers.containsKey(id) ? "__executor, " : "";
+            prepare.push(`${prefix}var cb${i} = new Callback${id}(${caller}${value}, ${input.retained});`);
             values.push(`new ${input.native}(cb${i}.Invoke)`);
         }
         if (input.type.storage() && input.mode === "") {

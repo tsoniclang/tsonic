@@ -33,6 +33,7 @@ import {
     AllowedTruth,
     callTimeNamed,
     type Fact,
+    type NativeSlots,
     factNamed,
     Requires,
     requiresNamed,
@@ -47,6 +48,8 @@ import {
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { DriverInput, libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
 
+export type { NativeSlots };
+
 export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);
 }
@@ -54,6 +57,10 @@ export function createProject(application: boolean): SourceProject {
 // An explicit relative import with this ending goes to the platform reader.
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
     project.input.nativeEnding(extension);
+}
+
+export function nativeSlots(project: mut<SourceProject>, slots: NativeSlots | null): void {
+    project.input.nativeSlots(slots);
 }
 
 export function limitSource(

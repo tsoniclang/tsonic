@@ -16,6 +16,7 @@ import {
     useTarget,
     offerTarget,
     answerUnavailable,
+    nativeSlots,
     shareModule,
     spelledMembers,
     settingsSpan,
@@ -158,6 +159,7 @@ export class Collecting {
     // Answers until nothing is open.
     run<T extends Target>(this: mut<Collecting>, target: mut<T>, linux: boolean | null): void {
         nativeEnding(this.project, target.sourceEnding());
+        nativeSlots(this.project, target.slots());
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
             if (wanted.state === "stopped") {

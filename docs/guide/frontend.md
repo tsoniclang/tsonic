@@ -73,6 +73,12 @@ shapes src/square.ts src/square.ts
 
 If a module has a file for this target beside the file for all targets, the first one is added with `addModule` and the other one with `addForm`. Both get the same logical path with `nameModule`. The compiler compares what they offer and does not read the bodies of the second one. Give `useTarget` the file key and each target on which the file is used. Give `offerTarget` the importing instance, logical path or library name, the library flag and each target on which the address resolves. Use the same sets for automatic imports and re-exports. Supply each target once. If the selected target is absent but another target supplies the module, pass the offered targets and `answerUnavailable` with the explanation. A host without target annotations makes no target distinction.
 
+For a displaced form, request only the dependencies of the public contract
+and exported constant values. A private helper type used by an exported
+signature still needs an answer. An import used only for a private field
+of that implementation does not. Check the private field and its import
+on each target that selects the implementation.
+
 Call `shareModule(project)` immediately after adding a source or form
 that supplies a public contract across targets. Register the extension
 of a native source with `nativeEnding(project, extension)`. A command
@@ -199,6 +205,8 @@ LINK10: it needs a class that has no form here
 | Function | Meaning |
 | --- | --- |
 | `describeModule(project, instance, module, native, content)` | Begins a module. `native` is its name for messages, `content` the state of the library that was read. |
+| `nativeSlots(project, slots)` | Supply the target's location key convention before collecting modules. For JavaScript use `api.javaScriptSlots()`. Shared adds the caller's executor when required. |
+| `declareBinding(project, id, owner, name, form, arity)` | Record a native implementation for an authored binding. Count the actual formal parameters, excluding an implicit receiver. |
 | `declareItem(project, id, name, native, text)` | One function, constant or alias, with its text |
 | `declareType(project, id, name, native, head)` | A class or an interface. `head` is its text without the braces. |
 | `declareMember(project, id, native, text)` | A member of the type that was declared last |

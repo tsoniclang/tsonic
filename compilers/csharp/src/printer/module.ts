@@ -380,7 +380,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
     lines.push("    {");
     if (row.managed) {
         const tail = native.len() === 0 ? "" : ", " + native.join(", ");
-        const invoke = `InvokeDelegate${row.id}(target${tail});`;
+        const invoke = `InvokeDelegate${row.id}(${withCaller(!row.executor.isEmpty(), "target" + tail)});`;
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
         lines.push(`        if (target.Key == global::Tsonic.Runtime.Binding.DelegateTag) { ${action} }`);
     }

@@ -175,7 +175,7 @@ function sourceAdapter(
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     if (
         (tuple !== null || result.conversion === "ConstructFields") &&
-        !valueFields(program, layout, row, adapter, callbacks, link.serialCallbacks)
+        !new Products(program, row, false, link.serialCallbacks).outputs(layout, adapter, callbacks)
     ) {
         return null;
     }
@@ -261,7 +261,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             valueResult(program, layout, input.type) !== null
         ) {
             let callbacks = new Results();
-            let product = tupleField(program, layout, input.type, adapter, true, row, callbacks, false);
+            let product = new Products(program, row, true, false).tuple(layout, input.type, adapter, callbacks);
             if (product === null) {
                 return false;
             }
@@ -338,85 +338,74 @@ function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transpo
     return new Transport(type, type, 0, "tuple");
 }
 
-// The index addresses a closed product within this adapter. Build children
-// before their parent so no mutable view of the table spans a recursive call.
-function tupleField(
-    program: Program,
-    layout: mut<Layout>,
-    id: TypeId,
-    adapter: mut<Adapter>,
-    input: boolean,
-    row: External,
-    callbacks: mut<Results>,
-    serial: boolean,
-): Transport | null {
-    let tuple = valueResult(program, layout, id);
-    const members = program.fieldsOf(id);
-    if (tuple === null || members === null) {
-        return null;
+// Children precede their containing product. The direction and the
+// external declaration are fixed for the entire traversal.
+class Products {
+    readonly program: borrow<Program, program>;
+    readonly row: borrow<External, row>;
+    readonly input: boolean;
+    readonly serial: boolean;
+
+    constructor(program: Program, row: External, input: boolean, serial: boolean) {
+        this.program = program;
+        this.row = row;
+        this.input = input;
+        this.serial = serial;
     }
-    let fields: Transport[] = [];
-    for (let i: uint32 = 0; i < members.count; i += 1) {
-        const field: Field = fieldAt(program, id, i);
-        const child = tuplePart(program, layout, field, adapter, input, row, callbacks, serial);
-        if (child === null || (input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {
+
+    tuple(layout: mut<Layout>, id: TypeId, adapter: mut<Adapter>, callbacks: mut<Results>): Transport | null {
+        let tuple = valueResult(this.program, layout, id);
+        const members = this.program.fieldsOf(id);
+        if (tuple === null || members === null) {
             return null;
         }
-        fields.push(child);
-    }
-    tuple.product = adapter.products.len();
-    adapter.products.push(move(fields));
-    return tuple;
-}
-
-function tuplePart(
-    program: Program,
-    layout: mut<Layout>,
-    field: Field,
-    adapter: mut<Adapter>,
-    input: boolean,
-    row: External,
-    callbacks: mut<Results>,
-    serial: boolean,
-): Transport | null {
-    if (!field.content.owned()) {
-        return null;
-    }
-    const directField = passage(program, layout, field.type, field.content);
-    if (directField !== null) {
-        return directField;
-    }
-    if (!input && serial) {
-        const call = delegateResult(program, layout, field.type, row.rules.inputs, callbacks);
-        if (call !== null) {
-            return call;
+        let fields: Transport[] = [];
+        for (let i: uint32 = 0; i < members.count; i += 1) {
+            const field: Field = fieldAt(this.program, id, i);
+            const child = this.part(layout, field, adapter, callbacks);
+            if (child === null || (this.input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {
+                return null;
+            }
+            fields.push(child);
         }
+        tuple.product = adapter.products.len();
+        adapter.products.push(move(fields));
+        return tuple;
     }
-    return tupleField(program, layout, field.type, adapter, input, row, callbacks, serial);
-}
 
-function valueFields(
-    program: Program,
-    layout: mut<Layout>,
-    row: External,
-    adapter: mut<Adapter>,
-    callbacks: mut<Results>,
-    serial: boolean,
-): boolean {
-    const id = row.signature.result;
-    const fields = program.fieldsOf(id);
-    if (fields === null) {
-        return false;
+    private part(layout: mut<Layout>, field: Field, adapter: mut<Adapter>, callbacks: mut<Results>): Transport | null {
+        if (!field.content.owned()) {
+            return null;
+        }
+        const directField = passage(this.program, layout, field.type, field.content);
+        if (directField !== null) {
+            return directField;
+        }
+        if (!this.input && this.serial) {
+            const call = delegateResult(this.program, layout, field.type, this.row.rules.inputs, callbacks);
+            if (call !== null) {
+                return call;
+            }
+        }
+        return this.tuple(layout, field.type, adapter, callbacks);
     }
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field: Field = fieldAt(program, id, i);
-        const part = tuplePart(program, layout, field, adapter, false, row, callbacks, serial);
-        if (part === null) {
+
+    outputs(layout: mut<Layout>, adapter: mut<Adapter>, callbacks: mut<Results>): boolean {
+        const id = this.row.signature.result;
+        const fields = this.program.fieldsOf(id);
+        if (fields === null) {
             return false;
         }
-        adapter.outputs.push(new OutputSlot(part, i + 1, i, true));
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field: Field = fieldAt(this.program, id, i);
+            const part = this.part(layout, field, adapter, callbacks);
+            if (part === null) {
+                return false;
+            }
+            adapter.outputs.push(new OutputSlot(part, i + 1, i, true));
+        }
+        return true;
     }
-    return true;
 }
 
 function localLoan(program: Program, row: External, position: uint32): boolean {

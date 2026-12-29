@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { engine } from "./generated.mjs";
@@ -36,4 +37,9 @@ export async function native({ project }, names) {
         functions[name] = (await import(pathToFileURL(join(built.folder, module))))[name];
     }
     return functions;
+}
+
+// Library fixtures are authored TypeScript. Keep the emitting test on that same input.
+export function contract(name) {
+    return readFileSync(new URL("../../../../libs/test/contracts/language/" + name + ".ts", import.meta.url), "utf8");
 }

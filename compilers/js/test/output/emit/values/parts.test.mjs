@@ -44,7 +44,7 @@ test("a change through a loan of the field reaches the member, and a copy from b
             `
         function grow(n: mut<int32>): void { n += 1; }
         export function both(b: Box): int32 {
-            let first = copy(b.it); let other = copy(first);
+            let first = b.it.clone(); let other = first.clone();
             if (is<Cat>(first)) grow(first.age); else grow(first.age);
             if (is<Cat>(other)) other.age = 50; else other.age = 50;
             return first.age * 100 + other.age;
@@ -125,7 +125,7 @@ function example({ kind, grows, changes, count, width, named, rest }, id) {
     const source = `
         export function parts${id}(): int32[12] {
             const a: ${type} = [${array}];
-            ${grows ? "const size = int32(a.count);" : ""}
+            ${grows ? "const size = int32(a.len());" : ""}
             const ${unpack} = move(a);
             return [${words}];
         }

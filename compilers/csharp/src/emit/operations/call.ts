@@ -13,7 +13,7 @@ import { valueCall } from "./closure.js";
 import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
 import type { CallSignature } from "@core/storage/signature";
-import type { Alternatives } from "../../layout/view.js";
+import type { Plan } from "../slots/plan.js";
 import { SlotTarget, ValueTarget, type Target, type Call } from "@core/operations/call";
 import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
@@ -22,25 +22,19 @@ import { Reference, Invoke, MachineUnit } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
-export function call(
-    shapes: Shapes,
-    rows: Body,
-    operation: Call,
-    target: Target,
-    routine: mut<Routine>,
-    choices: Alternatives,
-    test: boolean,
-): Assign | null {
+export function call(plan: Plan, operation: Call, target: Target, routine: mut<Routine>): Assign | null {
+    const shapes: borrow<Shapes> = plan.shapes;
+    const rows: borrow<Body> = plan.code.body;
     const program: borrow<Program> = shapes.program;
     if (is<MachineTarget>(target)) {
         const op = target.operation;
         if (is<ListAction | SliceAction>(op)) {
             return listCall(shapes, rows, operation, op);
         }
-        return instruction(shapes, rows, operation, target, routine, test);
+        return instruction(plan, operation, target, routine);
     }
     if (is<ValueTarget>(target)) {
-        return valueCall(shapes, rows, operation, target, choices, routine);
+        return valueCall(plan, operation, target, routine);
     }
     if (is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
@@ -48,7 +42,7 @@ export function call(
             return null;
         }
         const type = rows.slot(receiver).type.position;
-        const signature = choices.requirement(program, type, target.position);
+        const signature = plan.choices.requirement(program, type, target.position);
         if (signature === null) {
             return null;
         }
@@ -58,28 +52,23 @@ export function call(
         let object = new Reference(receiver.position);
         object.take = program.input(program.at(signature.inputs, 0)).content.owned();
         invoke.callee = move(object);
-        return invokeCall(shapes, rows, routine, operation, signature, move(invoke));
+        return invokeCall(plan, routine, operation, signature, move(invoke));
     }
     if (is<Id<ExternalKey>>(target)) {
         let adapter = new Invoke(target.position);
         adapter.native = true;
-        return invokeCall(shapes, rows, routine, operation, program.external(target).signature, move(adapter));
+        return invokeCall(plan, routine, operation, program.external(target).signature, move(adapter));
     }
     if (!is<Id<InstanceKey>>(target)) {
         return null;
     }
     const signature = program.instance(target).signature;
-    return invokeCall(shapes, rows, routine, operation, signature, new Invoke(target.position));
+    return invokeCall(plan, routine, operation, signature, new Invoke(target.position));
 }
 
-function instruction(
-    shapes: Shapes,
-    rows: Body,
-    operation: Call,
-    target: MachineTarget,
-    routine: mut<Routine>,
-    test: boolean,
-): Assign | null {
+function instruction(plan: Plan, operation: Call, target: MachineTarget, routine: mut<Routine>): Assign | null {
+    const shapes: borrow<Shapes> = plan.shapes;
+    const rows: borrow<Body> = plan.code.body;
     const method = machineMethod(target.operation);
     const program: borrow<Program> = shapes.program;
     const carrier = program.types.carrier(target.type);
@@ -87,7 +76,12 @@ function instruction(
     if (carrier !== null && owner === null) {
         return null;
     }
-    let code = new MachineUnit(method, owner === null ? "" : owner.keyword, owner === null ? "" : owner.viewItem, test);
+    let code = new MachineUnit(
+        method,
+        owner === null ? "" : owner.keyword,
+        owner === null ? "" : owner.viewItem,
+        plan.test,
+    );
     if (carrier !== null) {
         const element = carrier.element;
         if (method.owner === "Word") {
@@ -126,13 +120,14 @@ function instruction(
 }
 
 function invokeCall(
-    shapes: Shapes,
-    rows: Body,
+    plan: Plan,
     routine: Routine,
     operation: Call,
     signature: CallSignature,
     invoke: owned<Invoke>,
 ): Assign | null {
+    const shapes: borrow<Shapes> = plan.shapes;
+    const rows: borrow<Body> = plan.code.body;
     const program: borrow<Program> = shapes.program;
     invoke.address =
         !signature.content.owned() &&

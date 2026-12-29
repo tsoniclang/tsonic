@@ -29,9 +29,9 @@ test("an unused driver contributes no host failure call to the output", () => {
     }
 });
 
-test("the wrapper and installed common package must agree on the version", () => {
+test("the wrapper must declare its own common dependency for private imports", () => {
     const cwd = project(pure, metadata => {
-        metadata.dependencies["@tsonic/common"] = "0.0.0";
+        metadata.dependencies = {};
     });
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
 });
@@ -98,6 +98,7 @@ export function main(): void {
 
 test("a reached foreign symbol has no JavaScript ABI", () => {
     const cwd = project(`import { value } from "./native";
+import { unsafe } from "lang:unsafe";
 export function main(): void { unsafe(() => value()); }`);
     writeFileSync(
         join(cwd, "src/native.ts"),
@@ -173,30 +174,34 @@ for (const { name, source, code, trace } of suspension) {
     });
 }
 
-const operations = [
-    ["thread.spawn", "const thread = spawn<int32>(() => 42); move(thread).join();"],
-    ["task.spawn", "const answer = pooled<int32>(() => 42);"],
+const threads = 'import { Thread, scope, spawn, pooled } from "common:threads";\n';
+
+for (const [name, provider, body] of [
+    ["thread launch and join", "join", "const thread = spawn<int32>(() => 42); move(thread).join();"],
+    ["pooled job", "submit", "const answer = pooled<int32>(() => 42);"],
     [
-        "thread.join",
+        "join alone",
+        "join",
         "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) move(thread).join();",
     ],
-];
-const threads = 'import { Thread, spawn, pooled } from "common:threads";\n';
-
-for (const [runtime, body] of operations) {
-    test("selection refuses " + runtime + " at its reached use", () => {
+    ["scoped launch", "scope", "scope(group => { group.spawn(() => {}); });"],
+    ["scope", "scope", "scope(group => {});"],
+]) {
+    test("a reached " + name + " requires a JavaScript provider at its use", () => {
         const cwd = project(threads + "export function main(): void { " + body + " }");
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /^src\/main\.ts:2:\d+ JS_PROVIDER /);
-        assert.ok(stderr.includes("No JavaScript runtime operation for " + runtime), stderr);
+        const file = provider === "scope" ? "src/main.ts" : "node_modules/@tsonic/common/src/threads/jobs.ts";
+        assert.ok(stderr.startsWith(file + ":"), stderr);
+        assert.ok(stderr.includes(" JS_PROVIDER " + provider + " has no JavaScript provider"), stderr);
     });
 }
 
-test("unreached thread operations do not demand a JavaScript provider", () => {
+test("unreached job and scope operations do not demand a JavaScript provider", () => {
     const cwd = project(
         threads +
             `
         function unused(): Task<int32> {
+            scope(group => { group.spawn(() => {}); });
             const thread = spawn<int32>(() => 42);
             const result = move(thread).join();
             return pooled<int32>(() => result);
@@ -207,59 +212,17 @@ test("unreached thread operations do not demand a JavaScript provider", () => {
     run(cwd, ["out/js/start.mjs"]);
 });
 
-const bounded =
-    'import { scope, condition, Condition } from "common:threads";\nimport { Mutex } from "lang:threads";\n';
-const existing = "let items: Condition<int32>[] = []; const c = items.pop(); if (c === null) return; ";
-
-for (const [name, body] of [
-    ["scoped launch", "scope(group => { group.spawn(() => {}); });"],
-    ["scope", "scope(group => {});"],
-    ["condition", "const m = new Mutex<int32>(0); const c = condition(m);"],
-    ["guarded wait", existing + "const m = new Mutex<int32>(0); using g = m.lock(); c.wait(g);"],
-    ["signal", existing + "c.signal();"],
-    ["signalAll", existing + "c.signalAll();"],
-]) {
-    test("a reached " + name + " requires a provider at the demand site", () => {
-        const cwd = project(bounded + "export function main(): void { " + body + " }");
-        const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /^src\/main\.ts:3:\d+ JS_PROVIDER .*has no JavaScript provider/);
-    });
-}
-
-test("unreached scope, wait and signal operations need no JavaScript provider", () => {
-    const cwd = project(
-        bounded +
-            `
-function unused(): void {
-    scope(group => { group.spawn(() => {}); });
-    const mutex = new Mutex<int32>(0);
-    const changed = condition(mutex);
-    using guard = mutex.lock();
-    changed.signal();
-    changed.signalAll();
-    changed.wait(guard);
-}
-export function main(): void {}`,
-    );
-    run(cwd, [command, "build"]);
-    run(cwd, ["out/js/start.mjs"]);
-});
-
-const orders = ["Acquire", "Release", "AcqRel", "SeqCst"];
-for (const order of orders) {
-    test("a reached " + order + " fence requires a JavaScript provider", () => {
-        const cwd = project(`import { fence, ${order} } from "common:threads";
-export function main(): void { fence(${order}); }`);
-        const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /JS_PROVIDER .*Fence has no JavaScript provider/);
-    });
-}
-
-test("importing memory orders and leaving a fence unused needs no provider", () => {
-    const cwd = project(`import { fence, Relaxed, Acquire, Release, AcqRel, SeqCst } from "common:threads";
-function unused(): void { fence(Release); }
+test("the platform supplies condition notifications and all four supported fences", () => {
+    const cwd = project(`import { Condvar } from "common:mutex";
+import { fence, Acquire, Release, AcqRel, SeqCst } from "common:atomic";
 export function main(): void {
-    if (Relaxed !== 0 || Acquire !== 1 || Release !== 2 || AcqRel !== 3 || SeqCst !== 4) throw new Error("Bad order");
+    const changed = new Condvar();
+    changed.notifyOne();
+    changed.notifyAll();
+    fence(Acquire);
+    fence(Release);
+    fence(AcqRel);
+    fence(SeqCst);
 }`);
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);

@@ -1,4 +1,4 @@
-import type { HiddenStorage } from "../../source/facts.js";
+import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
 import { BitIndex } from "../../base/identity/bit-index.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -22,6 +22,9 @@ import {
     kindNominal,
     kindStaticValue,
     kindString,
+    kindSlice,
+    kindUnsafeCell,
+    kindWord,
     kindUInt32,
     kindVoid,
     kindWildcard,
@@ -32,7 +35,13 @@ import {
 import { Carrier, carrierKind } from "../rows/carrier.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
-import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
+import {
+    OriginLayouts,
+    ResultBindings,
+    type ResultBinding,
+    type ResultBindingId,
+    type ResultMode,
+} from "../rows/origins.js";
 import { type FieldNames, type RecordFields, Records } from "../rows/records.js";
 import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
@@ -567,6 +576,17 @@ export class Types {
         }
         const range = this.sequences.retain(this.rows, domain, actuals);
         return this.rows.add(new TypeRow(new LibraryType(family, range), range.open, range.patterned, null));
+    }
+
+    nativeKey(type: TypeId, mode: ResultMode, slots: NativeSlots): boolean {
+        if (mode.value()) {
+            return false;
+        }
+        const kind = this.kind(type);
+        if (mode.mutable()) {
+            return kind.same(kindSlice) ? slots.slice : slots.mutable;
+        }
+        return slots.interior && (kind.same(kindUnsafeCell) || kind.same(kindWord));
     }
 
     carrier(type: TypeId): Carrier | null {

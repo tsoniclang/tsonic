@@ -1,5 +1,6 @@
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
+import { executorClass } from "../selection/bounded.js";
 import { executorInputs } from "../selection/runtime/executor.js";
 import { reportSource } from "../printer/runtime/reports.js";
 import { unsupportedWord } from "../selection/machine.js";
@@ -27,7 +28,7 @@ import { Runtime } from "../runtime/catalog.js";
 import { textData } from "../printer/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
-import { Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
 import { printTypes, unionLoans } from "../printer/struct.js";
@@ -115,6 +116,17 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(exports);
     }
     let layout = new Layout(shapes, options.test, options.sourceRoot);
+    const driver = selected.driver.executor;
+    let executor = "";
+    if (driver !== null) {
+        const type = executorClass(program, layout);
+        if (type === null) {
+            const declaration = program.classLayout(driver);
+            const site = declaration === null ? null : siteOf(program, declaration.origin);
+            return refused(new Refusal("CSHARP_LINK", "Supply the selected executor's CLR class.", site));
+        }
+        executor = type;
+    }
     const adapters = buildAdapters(program, selected, layout, options.names, links);
     if (is<Refusal>(adapters)) {
         return refused(adapters);
@@ -124,7 +136,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(tree);
     }
     tree.adapters = move(adapters);
-    const frameIssue = selectFrame(program, selected, layout, tree);
+    const frameIssue = selectFrame(program, selected, layout, tree, executor);
     if (frameIssue !== null) {
         return refused(frameIssue);
     }
@@ -134,10 +146,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (missing !== null) {
         return refused(missing);
     }
-    const inputs = executorInputs(program, selected, layout, tree, exports);
-    if (inputs !== null) {
-        return refused(inputs);
-    }
+    executorInputs(program, selected, executor, tree, exports);
     if (types.len() !== layout.structs.len()) {
         return refused(internal("late aggregate layout", null));
     }

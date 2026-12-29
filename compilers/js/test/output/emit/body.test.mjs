@@ -1,13 +1,14 @@
+import { installed, exercise } from "../../support/project.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { random, run } from "../../support/source.mjs";
 
 test("a temporary is written where it is used, and a returned value in the return", async () => {
-    const { text, api } = await run("export function add(a:int32,b:int32):int32 { return checked(a+b); }");
-    assert.equal(api.add(2, 3), 5);
+    const { text, api } = await run("export function divide(a:int32,b:int32):int32 { return a/b; }");
+    assert.equal(api.divide(10, 2), 5);
     assert.throws(
-        () => api.add(2147483647, 1),
-        error => error instanceof Error && error.name === "Error" && error.category === "Overflow",
+        () => api.divide(2147483647, 0),
+        error => error instanceof Error && error.name === "Error" && error.category === "ZeroDivisor",
     );
     assert.doesNotMatch(text, /let /);
 });
@@ -15,11 +16,11 @@ test("a temporary is written where it is used, and a returned value in the retur
 test("a branch with values is an expression, and one with checks is a statement", async () => {
     const { text, api } = await run(`
         export function least(a:int32,b:int32):int32 { return a < b ? a : b; }
-        export function after(a:int32,b:int32):int32 { return a < b ? checked(a+1) : checked(b+1); }
+        export function after(a:int32,b:int32):int32 { return a < b ? 4/a : 6/b; }
     `);
-    assert.deepEqual([api.least(1, 2), api.least(5, 2), api.after(1, 2), api.after(5, 2)], [1, 2, 2, 3]);
-    assert.equal(api.after(1, 2147483647), 2);
-    assert.throws(() => api.after(2147483647, 2147483647), { category: "Overflow" });
+    assert.deepEqual([api.least(1, 2), api.least(5, 2), api.after(1, 2), api.after(5, 2)], [1, 2, 4, 3]);
+    assert.equal(api.after(-1, 0), -4);
+    assert.throws(() => api.after(0, 0), { category: "ZeroDivisor" });
     assert.match(text, /return a < b \? a : b;/);
     assert.match(text, /if \(a < b\)/);
 });
@@ -28,9 +29,9 @@ test("a loop leaves by its head, and a step with a check follows the body", asyn
     const { text, api } = await run(`
         export function sum(count:int32):int32 {
             let sum:int32 = 0;
-            for (let i:int32 = 0; i < count; i = checked(i+1)) {
+            for (let i:int32 = 0; i < count; i = i+count/count) {
                 if (i === 2) continue;
-                sum = checked(sum+i);
+                sum = sum+i;
             }
             return sum;
         }
@@ -51,10 +52,10 @@ test("a copy is independent if the original can change", async () => {
     const { api } = await run(`
         type Pixel = { red:int32 };
         type Line = { from:Pixel, to:Pixel };
-        export function clone(line:Line):Line { return copy(line); }
+        export function duplicate(line:Line):Line { return line.clone(); }
     `);
     const old = { from: { red: 1 }, to: { red: 2 } },
-        next = api.clone(old);
+        next = api.duplicate(old);
     assert.deepEqual(next, old);
     next.from.red = 9;
     assert.equal(old.from.red, 1);
@@ -147,17 +148,17 @@ function expression(state, depth) {
     }
     const a = expression(state, depth - 1),
         b = pick(2) ? expression(state, depth - 1) : operand(state);
-    const op = pick(3);
+    const op = pick(4);
     return {
-        text: "checked(" + a.text + ["+", "-", "*"][op] + b.text + ")",
+        text: "(" + a.text + ["+", "-", "*", "/"][op] + b.text + ")",
         value(slots) {
             const x = BigInt(a.value(slots)),
                 y = BigInt(b.value(slots));
-            const exact = op === 0 ? x + y : op === 1 ? x - y : x * y;
-            if (exact !== BigInt.asIntN(32, exact)) {
-                throw new RangeError(["Add", "Subtract", "Multiply"][op]);
+            if (op === 3 && y === 0n) {
+                throw new RangeError("Divide");
             }
-            return Number(exact);
+            const exact = op === 0 ? x + y : op === 1 ? x - y : op === 2 ? x * y : x / y;
+            return Number(BigInt.asIntN(32, exact));
         },
     };
 }
@@ -221,7 +222,7 @@ function repeat(state, depth, loops) {
             i +
             ":int32=0;;" +
             i +
-            " = checked(" +
+            " = (" +
             i +
             "+1)) {" +
             (step ? "if (" + i + " !== 0) {" + step.text + "}" : "") +
@@ -291,7 +292,7 @@ function outcome(action) {
         if (error instanceof RangeError) {
             return "fault " + error.message;
         }
-        if (error instanceof Error && error.name === "Error" && error.category === "Overflow") {
+        if (error instanceof Error && error.name === "Error" && error.category === "ZeroDivisor") {
             return "fault " + error.operation;
         }
         throw error;
@@ -323,24 +324,30 @@ test("random bodies do what an interpreter of their operations does", async () =
     assert.ok(results.get("fault") > 100 && results.get("value") > 100, JSON.stringify([...results]));
 });
 
-test("an ignored map lookup still evaluates the key and a whole slice keeps the original range", async () => {
-    const { api, locate } = await run(
+test("an ignored map lookup evaluates its key exactly once", () => {
+    const output = installed(
         `
-        export declare function key():int32;
-        export function probe(items:Map<int32,int32>):void { items.get(key()); }
+        import { Map } from "common:collections";
+        function key(calls: mut<int32>): int32 { calls += 1; return calls; }
+        export function probe(): int32 {
+            let calls: int32 = 0;
+            let items = new Map<int32, int32>();
+            items.set(1, 7);
+            items.get(key(calls));
+            items.get(key(calls));
+            return calls * 10 + items[1];
+        }
+    `,
+        ["probe"],
+    );
+    exercise(output, "assert.equal(api.probe(), 27);");
+});
+
+test("a whole slice keeps the original range", async () => {
+    const { api } = await run(`
         export function whole(input:Slice<int32>):borrow<Slice<int32>,input> { return input; }
         export function part(input:Slice<int32>):borrow<Slice<int32>,input> { return input.slice(0); }
-    `,
-        {
-            rules: { key: { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] } },
-            provided: "export let calls = 0; export function key() { return ++calls; }",
-        },
-    );
-    const values = new Map([[1, 7]]);
-    api.probe(values);
-    api.probe(values);
-    assert.equal((await import(locate("../provided.mjs"))).calls, 2);
-    assert.deepEqual([...values], [[1, 7]]);
+    `);
     const view = { data: [1, 2, 3, 4], start: 1, count: 2 };
     assert.equal(api.whole(view), view);
     const part = api.part(view);

@@ -25,7 +25,10 @@ function written(output, name) {
 // Only JavaScript decides how many copies it can omit.
 test("a copy is made only where something changes the place", () => {
     const { source, calls } = inputExamples();
-    const built = compile({ "main.ts": source }, { names: calls.map(row => row.call) });
+    const built = compile(
+        { "main.ts": source },
+        { names: calls.map(row => row.call), settings: { autoImport: ["lang:all"] } },
+    );
     const output = text(built, built.manifest.exports[0].module),
         copies = name => written(output, name).split("copy(").length - 1;
     const expected = { read: 0, loop: 0, receiver: 1, other: 1, later: 1, earlier: 0, replaced: 1 };

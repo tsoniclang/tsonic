@@ -10,7 +10,7 @@ import { type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
 import type { ItemForm, NativeBinding } from "../source/items.js";
-import type { Statement } from "../source/facts.js";
+import type { NativeSlots, Statement } from "../source/facts.js";
 import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
 
 export class ItemInput {
@@ -174,6 +174,7 @@ export class Refusal {
 }
 
 export class ProjectInput {
+    slots: NativeSlots | null;
     ending: string | null;
     readonly application: boolean;
     limits: InputLimits;
@@ -193,6 +194,10 @@ export class ProjectInput {
     late: string | null;
 
     constructor(application: boolean) {
+        design();
+    }
+
+    nativeSlots(this: mut<ProjectInput>, slots: NativeSlots | null): void {
         design();
     }
 

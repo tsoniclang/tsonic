@@ -6,7 +6,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import type { Layout } from "../../layout/layout.js";
 import { armTag } from "../../layout/union.js";
 import { Transport } from "../../tree/binding.js";
-import { RootCalls, type Tree } from "../../tree/tree.js";
+import { RootCalls, RootRights, type Tree } from "../../tree/tree.js";
 import { internal } from "../diagnostic.js";
 
 export function selectFrame(
@@ -14,6 +14,7 @@ export function selectFrame(
     selected: Selection,
     layout: mut<Layout>,
     tree: mut<Tree>,
+    executor: string,
 ): Refusal | null {
     const driver = selected.driver;
     const id = driver.frame;
@@ -45,14 +46,12 @@ export function selectFrame(
         return internal("pending frame layout", null);
     }
     const body = selected.bodies.instance(id);
-    const executor = driver.executor;
     let parameter = "";
     if (selected.needsExecutor(body)) {
-        const type = executor === null ? null : layout.select(program, executor);
-        if (type === null) {
+        if (executor.isEmpty()) {
             return internal("pending frame executor", null);
         }
-        parameter = type.keyword;
+        parameter = executor;
     }
     tree.hosts.set(poll.position, new Transport(callback, callback, 0, `global::System.Func<${carrier.keyword}>`));
     tree.hosts.set(end.position, new Transport(action, action, 0, "global::System.Action"));
@@ -61,11 +60,13 @@ export function selectFrame(
         parameter,
         carrier,
         armTag(program, flag),
-        rights.keyword,
-        stop,
-        program.types.argument(result, stop).position,
-        wake,
-        program.types.argument(result, wake).position,
+        new RootRights(
+            rights.keyword,
+            stop,
+            program.types.argument(result, stop).position,
+            wake,
+            program.types.argument(result, wake).position,
+        ),
     );
     return null;
 }

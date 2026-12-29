@@ -5,6 +5,25 @@ import { SourceText } from "../platform/text.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { findUnits, sliceUnits, unitLength, validLabel } from "../platform/strings.js";
 
+// Separate location keys for writable loans, writable slices and shared loans of interior storage.
+export class NativeSlots implements ImplicitlyCopyable {
+    readonly mutable: boolean;
+    readonly slice: boolean;
+    readonly interior: boolean;
+    readonly valueReceiver: boolean;
+
+    constructor(mutable: boolean, slice: boolean, interior: boolean, valueReceiver: boolean) {
+        this.mutable = mutable;
+        this.slice = slice;
+        this.interior = interior;
+        this.valueReceiver = valueReceiver;
+    }
+
+    explicitReceiver(category: Category, runtime: RuntimeRole | null): boolean {
+        return this.valueReceiver && category.same(categoryValue) && !roleSimdPacked.same(runtime);
+    }
+}
+
 // Replacing a location also invalidates facts about its contents.
 class Write implements ImplicitlyCopyable {
     private readonly name: string;

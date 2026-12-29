@@ -1,6 +1,7 @@
 import { internalCode } from "../src/selection/diagnostic";
 import { rawDigest, type RawSources } from "./raw";
 import { manifestText } from "./manifest";
+import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
 import { selectName } from "../src/selection/exports";
@@ -46,6 +47,9 @@ export class CSharp implements Target {
     }
     sourceEnding(): string {
         return ".cs";
+    }
+    slots(): NativeSlots | null {
+        return null;
     }
     input(content: owned<uint8[]>): InputBytes {
         return input(move(content));

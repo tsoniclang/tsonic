@@ -1,4 +1,4 @@
-import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
+import { NativeSlots } from "@source/facts";
 import type { ResultMode } from "@types/rows/origins";
 import { Id } from "@base/identity/id";
 import {
@@ -29,7 +29,6 @@ import {
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { ClassForm, Field } from "@core/storage/layout";
 import type { ProgramPool, Run } from "@core/storage/run";
-import { categoryValue, roleSimdPacked } from "@source/facts";
 import type { Program } from "@program/rows/program";
 import { type Kind, kindAbsence, kindBoolean, kindChar, kindFloat16, kindString } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
@@ -251,16 +250,10 @@ function bytes(types: Types, element: TypeId): boolean {
 
 // Read loans of an inline cell or word must observe changes through other loans.
 // A slice loan already carries its array and bounds.
+export const locations = new NativeSlots(true, false, true, true);
+
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
-    if (mode.value()) {
-        return false;
-    }
-    const shape = types.at(type).shape;
-    if (mode.mutable()) {
-        return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
-    }
-    const carrier = types.carrier(type);
-    return carrier !== null && (carrierUnsafeCell.same(carrier.kind) || carrierWord.same(carrier.kind));
+    return types.nativeKey(type, mode, locations);
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {
@@ -334,13 +327,8 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     if (layout === null) {
         return null;
     }
-    // Packed lanes are immutable between the two copying boundaries.
-    const runtime = layout.form.runtime;
-    if (roleSimdPacked.same(runtime)) {
-        return new HandleShape();
-    }
     const category = layout.form.category;
-    return category === null || category.same(categoryValue)
+    return category === null || locations.explicitReceiver(category, layout.form.runtime)
         ? new ObjectShape(layout.fields, layout.form)
         : new HandleShape();
 }

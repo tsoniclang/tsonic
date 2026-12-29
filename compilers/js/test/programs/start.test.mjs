@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { moduleOf } from "../support/foreign.mjs";
 import { build, run, sandbox } from "../support/project.mjs";
@@ -12,19 +12,24 @@ const native = `
     export function later(n) { return new Promise(done => setTimeout(done, 5, n)); }
     export function never() { return new Promise(() => {}); }
 `;
-const declared = moduleOf("events", [
-    { declaration: "note(code: int32): void", parameters: { code: { escapes: "no" } } },
-    { declaration: "later(n: int32): Task<int32>", parameters: { n: { escapes: "no" } } },
-    { declaration: "never(): Task<int32>" },
-]);
+const declared = moduleOf(
+    "events",
+    [
+        { declaration: "note(code: int32): void", parameters: { code: { escapes: "no" } } },
+        { declaration: "later(n: int32): Task<int32>", parameters: { n: { escapes: "no" } } },
+        { declaration: "never(): Task<int32>" },
+    ],
+    "",
+    "./provider.js",
+);
 const common = `import { note, later, never } from "./events.js";
 class Token { id: int32; constructor(n: int32) { this.id = n; } @drop dispose(this: mut<Token>): void { note(this.id); } }
 `;
 
 // Builds the program and starts it. The start of a program with `worker` is the same.
 function started(main, status, worker) {
-    const at = sandbox({ ...declared, "events.mjs": native, "main.ts": common + main });
-    build(at, { worker });
+    const at = sandbox({ ...declared, "provider.js": native, "main.ts": common + main });
+    build(at, { worker, settings: { autoImport: ["lang:all"] } });
     return run(at, ["out/start.mjs"], { status });
 }
 
@@ -92,14 +97,7 @@ const { shutdown } = await import(
 
 for (const { name, source, trace, code, error } of shutdown) {
     test("entry and background failure on Node: " + name, () => {
-        const cwd = sandbox({ "main.ts": source });
-        writeFileSync(
-            join(cwd, "package.json"),
-            JSON.stringify({ type: "module", private: true, dependencies: { "@tsonic/node-js": "*" } }),
-        );
-        const scoped = join(cwd, "node_modules/@tsonic");
-        mkdirSync(scoped, { recursive: true });
-        symlinkSync(resolve("node_modules/@tsonic/node-js"), join(scoped, "node-js"), "dir");
+        const cwd = sandbox({ "main.ts": source }, { "@tsonic/common": "*", "@tsonic/node-js": "*" });
         build(cwd);
         const result = run(cwd, ["out/start.mjs"], { status: code });
         assert.equal(readFileSync(join(cwd, "trace"), "utf8"), trace);

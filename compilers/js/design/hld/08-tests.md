@@ -13,6 +13,21 @@ Single-source tests write native facts on the declarations before checking.
 Use the shared executor and frame fixtures for emitted library roots. Exercise
 reference counts, mutex guards and atomics with the installed common library.
 Check observable cleanup order, including the last failure on each path.
+Use a failing division when a path must fail at a machine operation.
+For generated integer expressions compare with an independent interpreter
+that wraps each arithmetic result to its width and stops at a zero divisor.
+Checked arithmetic, reference counts and map storage belong to common.
+Exercise those through their published interfaces. Assert the JavaScript
+representation only for operations the compiler owns.
+
+Test a native binding with an explicit import of a JavaScript file.
+Distinguish an absent binding, an absent export and an incompatible
+signature. Test unsupported TypeScript declarations through declared package
+exports as well as direct JavaScript references. A valid native shape alone
+does not authorize a call in Tsonic source. For private wrapper imports
+test resolution through the wrapper's own direct dependencies (command 21 §6).
+Use platform-backed locks and fences. An unbound thread launch must
+fail at the first reached provider use, including a use in common.
 For authored bindings import an explicit JavaScript provider and attach
 `binds` to the declared subject. Exercise an unbound declaration separately.
 Use the common collections for map and set iteration, including removal

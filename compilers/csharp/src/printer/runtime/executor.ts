@@ -57,6 +57,10 @@ export class ExecutorInputs {
         return value.isEmpty() ? `M0.R${id}.End` : value + ".Release";
     }
 
+    callback(id: uint32): boolean {
+        return this.values.contains(id) || this.requirements.contains(`${id}_0`);
+    }
+
     callable(id: uint32): boolean {
         return this.values.contains(id);
     }

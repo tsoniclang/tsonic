@@ -1,23 +1,20 @@
-import { examples } from "../../../support/run-text.mjs";
+import { contract } from "../../../support/run-text.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compile, exercise, text } from "../../../support/project.mjs";
+import { installed, exercise, text } from "../../../support/project.mjs";
 
-const project = compile(
-    {
-        "main.ts": (await examples("ownership/places/exchange-through-places"))["replace-and-exchange-place-values"]
-            .source,
-    },
-    { names: ["run"] },
-);
-const output = project.modules.map(file => text(project, file)).join("\n");
+const project = installed(contract("ownership/places/exchange-through-places/replace-and-exchange-place-values"), [
+    "run",
+]);
+const output = text(project, project.manifest.exports[0].module);
 
 // The lines of a function of the output.
 function body(name) {
-    const start = output.indexOf("function " + name + "(");
+    const method = name === "take";
+    const start = output.indexOf((method ? "    " : "function ") + name + "(");
     assert.notEqual(start, -1, name);
     return output
-        .slice(output.indexOf("\n", start) + 1, output.indexOf("\n}", start))
+        .slice(output.indexOf("\n", start) + 1, output.indexOf(method ? "\n    }" : "\n}", start))
         .split("\n")
         .map(line => line.trim());
 }
@@ -34,16 +31,16 @@ test("replace writes the place itself, without a pair for its loan", () => {
         assert.equal(code.split(place).length - 1, 2, name);
         assert.ok(code.indexOf(place + ";") >= 0 && code.indexOf(place + ";") < code.indexOf(place + " = "), name);
     };
-    through("take", "$1[this_key].count");
+    through("take", "this.count");
     through("outside", "x[x_key]");
     through("lent", "x[x_key]");
-    through("element", "xs[xs_key][$1]");
+    through("element", "xs[xs_key][i]");
 });
 
 test("a result that nobody uses is not read", () => {
     for (const [name, place] of [
-        ["unused", "xs[xs_key][$1]"],
-        ["unusedField", "x[x_key].n"],
+        ["unused", "xs[xs_key][i]"],
+        ["unusedField", "x.n"],
     ]) {
         const access = body(name).filter(line => line.includes(place));
         assert.equal(access.length, 1, name);

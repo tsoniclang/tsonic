@@ -464,6 +464,9 @@ export class Requests {
     private request(id: AddressId): borrow<Request, this> {
         return rowAt(this.rows, this.slots.at(id.position) - 1);
     }
+    // Before native descriptions, collect dot names and named members of source
+    // declare classes, including uncalled constructors, methods, statics and fields.
+    // Return one sorted set. Binding resolution belongs to the later signature check.
     spelled(): List<string> {
         return sorted(this.members);
     }

@@ -4,7 +4,7 @@ import { createList, rowAt, rowCount } from "@platform/list";
 import type { ModuleRow } from "@public/program";
 import { type Choice, select, Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
-import { programModules } from "@index";
+import { type NativeSlots, programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
 import { join as joinPath } from "node:path";
 import { shown } from "../package/sources";
@@ -55,6 +55,9 @@ export class Invented<Backend extends Target> implements Target {
     }
     sourceEnding(): string {
         return this.suffix;
+    }
+    slots(): NativeSlots | null {
+        return null;
     }
     input(content: owned<uint8[]>): InputBytes {
         return this.backend.input(move(content));

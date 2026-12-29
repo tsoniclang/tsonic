@@ -23,11 +23,11 @@ export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
     const present = tagged(root.answer, root.present, "value.Value");
     const poll = `new global::System.Func<${root.answer.keyword}>(Poll)`;
     const end = "new global::System.Action(root.End)";
-    const stop = symbols.field(root.rights, root.stop);
-    const wake = symbols.field(root.rights, root.wake);
-    const caller = symbols.executor.callable(root.cancel);
-    const cancel = `${caller ? "" : "static "}action => D${root.cancel}(${withCaller(caller, "action")})`;
-    const notify = `static action => D${root.notify}(action)`;
+    const stop = symbols.field(root.rights.name, root.rights.stop);
+    const wake = symbols.field(root.rights.name, root.rights.wake);
+    const caller = symbols.executor.callable(root.rights.cancel);
+    const cancel = `${caller ? "" : "static "}action => D${root.rights.cancel}(${withCaller(caller, "action")})`;
+    const notify = `static action => D${root.rights.notify}(action)`;
     return [
         `    internal static void AdmitRoot(${parameters})`,
         "    {",

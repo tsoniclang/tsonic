@@ -29,7 +29,12 @@ function importsOf(api, project, instance, list) {
 //   source(instance, module)      the source of a path, or null
 //   library(instance, specifier)  the source that a name means, or null
 //   others(project, rows)         answers the names that are left
-export async function collect(api, application, roots, { source = () => null, library = () => null, others }) {
+export async function collect(
+    api,
+    application,
+    roots,
+    { source = () => null, library = () => null, others, slots = null },
+) {
     const project = api.createProject(application),
         added = new Set();
     api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 200);
@@ -37,6 +42,7 @@ export async function collect(api, application, roots, { source = () => null, li
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
     if (others) {
         api.nativeEnding(project, ".js");
+        api.nativeSlots(project, slots);
     }
     const configured = new Set();
     const add = ({ instance, module, bytes, autoImport, targets = ["js"], shared }) => {

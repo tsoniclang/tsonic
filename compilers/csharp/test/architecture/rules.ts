@@ -26,6 +26,9 @@ export const rules: Rules = {
             return false;
         }
         const local = /^(tree|runtime)\//.test(source);
+        if (!local && (target === "@source/facts" || target === "lang:storage")) {
+            return true;
+        }
         return (local ? general : general.concat(program)).some(start => target.startsWith(start));
     },
     levels: [],

@@ -2,7 +2,7 @@ import { AddressChoice, addressable, addressForm, plainField, platformInteger } 
 import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
-import { Loans, freshToken } from "./lifetimes";
+import { Loans, freshToken, boxedAction } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
 import {
     Form,
@@ -440,6 +440,12 @@ export class Forms {
         }
         const args = argumentsOf(j, row);
         const thread = this.doc.canonical(j.field(row, "id"));
+        if (side === "input" && boxedAction(this.doc, row)) {
+            let action = new Form("() => void", "boxed-once");
+            action.callback = "FnOnce";
+            action.staticBound = true;
+            return move(action);
+        }
         if (thread === "tsonic_runtime::scope::Job") {
             if (side !== "input" || args.len() !== 0) {
                 return missing("a bounded job is a consuming input");

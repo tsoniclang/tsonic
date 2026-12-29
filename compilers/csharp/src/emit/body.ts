@@ -325,7 +325,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     let result = is<Bound>(operation)
         ? bound(frame.plan.shapes, rows, operation)
         : is<Call>(operation) && target !== null
-          ? call(frame.plan.shapes, rows, operation, target, routine, frame.plan.choices, frame.plan.test)
+          ? call(frame.plan, operation, target, routine)
           : is<Join>(operation)
             ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.contains(id.position))
             : transfer(frame.plan.shapes, frame.plan.code, id, operation, frame.plan.placement.copies);

@@ -2,6 +2,7 @@
 declare const handle: unique symbol;
 type Handle<Name extends string> = { readonly [handle]: Name };
 export type SourceProject = Handle<"SourceProject">;
+export type NativeSlots = Handle<"NativeSlots">;
 export type SettingsSpan = Handle<"SettingsSpan">;
 export type Program = Handle<"Program">;
 
@@ -106,6 +107,7 @@ export interface Wanted {
 }
 
 export function createProject(application: boolean): SourceProject;
+export function nativeSlots(project: SourceProject, slots: NativeSlots | null): void;
 export function limitSource(project: SourceProject, modules: number, bytes: number, nodes: number, diagnostics: number): void;
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;
