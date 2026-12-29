@@ -550,6 +550,16 @@ test("a binding keeps the reader identity and checks the provider before use", (
         return project;
     }
     check(input(count));
+    function paired(source, arity, facts = {}) {
+        const project = input(source, facts, "string");
+        api.declareBinding(project, "size.shape", null, "size", "function", arity);
+        return project;
+    }
+    const mixed = count + "export function direct():string { return provider(); }";
+    check(paired(mixed, 0));
+    check(paired(mixed, 1), "EXTERNAL02");
+    check(paired(mixed.replace("direct():string", "direct():uint32"), 0), "refused");
+    check(paired(mixed, 0, { requires: undefined }), "LINK10");
     const unknown = { thread: undefined, requires: undefined };
     check(input(count, unknown), "EXTERNAL02");
     check(input(count.replace("binds:", "fails:false, binds:"), unknown), "EXTERNAL02");
