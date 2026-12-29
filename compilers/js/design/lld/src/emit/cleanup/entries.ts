@@ -4,7 +4,7 @@ import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { SelectedBody, Signal, Disposition } from "@program/targets/control/bodies";
-import type { Cleanup, Entry, StepRef } from "@program/targets/control/cleanup";
+import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
 import type { Event, Arrival, Outcome, Departure, EntryKey, Outcomes } from "@program/targets/control/events";
 
@@ -62,19 +62,6 @@ export function resumeWaiting(frame: mut<Frame>, source: Source): void {
 
 /** [lld] Mark only the native handlers inside the supplied arrival. Resume a later leg only after its finalizer completes. */
 function bypass(frame: mut<Frame>, arrival: Arrival): void {
-    design();
-}
-
-/** [lld] Render a supplied local or conditional cleanup plan as native blocks. Never run the verifier graph in the output. */
-/** [lld] Emit the addressed steps with guard branches and explicit success and residual failure paths. Use the prepared assignment at Install including its residual entry. At EndRange execute the prepared native operation once under the selected action failure. Share each lexical continuation by its supplied identity. */
-/** [lld] At Install include the prepared writes in the current branch. Assignment needs no additional scope. */
-export function writeGeneral(
-    frame: mut<Frame>,
-    source: Source,
-    entry: Entry,
-    start: StepRef,
-    installation: Block | null,
-): void {
     design();
 }
 
