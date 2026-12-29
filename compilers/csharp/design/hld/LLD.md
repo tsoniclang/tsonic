@@ -1252,3 +1252,22 @@ sets its own code from two upward and ends that reader. After disposal,
 a caught fault takes priority. Otherwise resume the chosen exit in the
 outer scope. Use the current loop and join depths at the transfer,
 without inspecting already generated statements or rediscovering offers.
+
+### Environments and native callbacks
+
+An ordinary closure reads its environment through the by-value
+`Binding context` parameter. Its captured loan fields are stable
+descriptors. A nested local function addresses the same field through
+`context`. This avoids closing over a CLR reference local and keeps
+mutations visible on successive calls. A lexical function has no
+separately owned environment. Its selected storage end is empty.
+
+A callback that the CLR invokes with a different signature needs an
+adapter at the call site. For a list resize the ordinary readonly
+seed goes straight to a matching method. A clone with a retained
+receiver requires a stable cell for its readonly seed for the
+duration of that invocation. An end hook taking a stable receiver
+uses the existing cell or receives the value at its final handoff.
+There is no later access to that transferred value in the caller.
+For an explicit block end, request the selected element policy
+whenever its end delegate is emitted. Atomic words have no CLR end.

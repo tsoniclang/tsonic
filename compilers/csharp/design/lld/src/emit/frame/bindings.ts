@@ -19,7 +19,7 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     design();
 }
 
-/** [lld] Native local, parameter, retained owner or cell at each binding. Treat an escaping struct receiver like any other retained input. Give its static helper an explicit Loan<T> parameter so projections retain the original owner without capturing a struct this or a byref. */
+/** [lld] Native local, parameter, retained owner or cell at each binding. Treat an escaping struct receiver like any other retained input. Give its static helper an explicit Loan<T> parameter so projections retain the original owner without capturing a struct this or a byref. For a direct closure refer to each captured field through the context parameter. A nested local function can capture this parameter safely. Use the field as backing for a borrowed capture. Lexical routines already have the selected spelling in their caller. */
 export class Homes {
     /** [lld] Native variable index per selected binding position. No proof positions enter this table. */
     variables: uint32[];

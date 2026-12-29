@@ -39,3 +39,8 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
 function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, result: TypeId): uint32 {
     design();
 }
+
+/** [lld] Evaluate the source use once before passing its value to unionRead. Use at a borrowed union destination without a prepared operand. */
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+    design();
+}
