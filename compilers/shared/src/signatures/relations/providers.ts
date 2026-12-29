@@ -1,5 +1,13 @@
 import { coversCondition } from "../../source/conditions.js";
-import type { Item, Items } from "../../source/items.js";
+import {
+    type Item,
+    type Items,
+    bindingClass,
+    bindingConstructor,
+    bindingMethod,
+    bindingFunction,
+    bindingStatic,
+} from "../../source/items.js";
 import {
     Fails,
     InputThread,
@@ -18,8 +26,9 @@ import { issueEXTERNAL02 } from "../../diagnostics/codes.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { ClassValue, Family } from "../../names/declarations/symbol.js";
+import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { routineStaticMethod } from "../../syntax/tokens/declaration-roles.js";
+import { ClassValue, Family, NativeValue } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
@@ -311,6 +320,69 @@ function pairedMember(bindings: Bindings, id: DeclarationId): boolean {
     return is<Constructor | Routine>(data);
 }
 
+// A shape has no source-level type. Match only the ABI facts supplied
+// by the reader, before publishing any external id.
+function nativeCallable(
+    bindings: mut<Bindings>,
+    id: DeclarationId,
+    owner: uint32 | null,
+    reference: uint32 | null,
+): boolean {
+    const syntax = bindings.syntax();
+    const data = syntax.production(bindings.definition(id));
+    let kind = bindingFunction;
+    let target = reference;
+    let arity: uint32 = 0;
+    if (is<Constructor>(data)) {
+        if (owner === null) {
+            return false;
+        }
+        kind = bindingConstructor;
+        target = syntax.items.nativeMember(owner, "constructor", false);
+        arity = data.parameters.count;
+    } else if (is<Routine>(data)) {
+        arity = data.parameters.inputs.count;
+        if (owner !== null) {
+            const shared = data.modifiers.role.same(routineStaticMethod);
+            kind = shared ? bindingStatic : bindingMethod;
+            target = syntax.items.nativeMember(owner, spelling(syntax, bindings.nameNode(id)), shared);
+        } else {
+            const site = bindings.nativeReference(id);
+            if (site !== null) {
+                const form = syntax.production(site);
+                if (is<Member>(form)) {
+                    if (reference === null) {
+                        return false;
+                    }
+                    kind = bindingStatic;
+                    target = syntax.items.nativeMember(reference, spelling(syntax, form.name.of(site)), true);
+                }
+            }
+        }
+    } else {
+        return false;
+    }
+    if (target === null) {
+        return false;
+    }
+    const row = syntax.items.binding(target);
+    if (!row.kind.same(kind) || row.arity !== arity) {
+        return false;
+    }
+    bindings.bindNative(id, target);
+    return true;
+}
+
+function nativeReference(bindings: Bindings, id: DeclarationId): uint32 | null {
+    const ref = bindings.nativeReference(id);
+    if (ref === null) {
+        return null;
+    }
+    const form = bindings.syntax().production(ref);
+    const value = bindings.importedValue(is<Member>(form) ? form.receiver.of(ref) : ref);
+    return is<NativeValue>(value) ? value.position : null;
+}
+
 export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports: mut<Reports>): boolean {
     if (!bindings.hasReferences()) {
         return true;
@@ -335,6 +407,13 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
             return refuse(bindings, id, reports);
         }
         const value = bindings.importedValue(ref);
+        if (is<NativeValue>(value)) {
+            if (!bindings.syntax().items.binding(value.position).kind.same(bindingClass)) {
+                return refuse(bindings, id, reports);
+            }
+            bindings.bindNative(id, value.position);
+            continue;
+        }
         if (!is<ClassValue>(value) || !described(bindings, value.owner)) {
             return refuse(bindings, id, reports);
         }
@@ -342,6 +421,18 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const id = bindings.declarationAt(i);
+        if (bindings.boundNative(id) !== null) {
+            continue;
+        }
+        const parent = bindings.parent(id);
+        const owner = parent === null ? null : bindings.boundNative(parent);
+        const reference = nativeReference(bindings, id);
+        if (owner !== null || reference !== null) {
+            if (!nativeCallable(bindings, id, owner, reference)) {
+                return refuse(bindings, id, reports);
+            }
+            continue;
+        }
         if (bindings.nativeReference(id) === null && !pairedMember(bindings, id)) {
             continue;
         }

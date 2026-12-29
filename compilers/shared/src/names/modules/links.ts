@@ -49,6 +49,7 @@ import {
     firstSource,
     NamedLink,
     NamespaceValue,
+    NativeValue,
     sameType,
     sameValue,
     Targets,
@@ -573,6 +574,10 @@ export class Links {
         let available = target === null && edge.key !== null ? heads.direct(syntax, edge.key, edge.external) : null;
         if (target === null && (available === null || (available.type === null && available.value === null))) {
             if (edge.external) {
+                const binding = syntax.items.nativeExport(source.position, asked.name);
+                if (binding !== null) {
+                    return select(syntax, asked, new Targets(null, new NativeValue(binding)), reports);
+                }
                 if (this.unsure.lookup(source.position, 0) !== null) {
                     return null;
                 }
@@ -752,7 +757,9 @@ export class Links {
 
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         const position = this.group(name, external);
-        return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
+        const value = position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
+        // A native identity is visible through importedValue for binds only.
+        return is<NativeValue>(value) ? null : value;
     }
 
     exportedType(syntax: Syntax, heads: Heads, name: NameId): TypeTarget | null {

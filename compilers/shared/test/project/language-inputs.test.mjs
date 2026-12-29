@@ -781,3 +781,45 @@ test("a failed thread proof points to the type of the matching overload", () => 
         "BOUND01",
     );
 });
+
+test("a native shape belongs solely to an authored binding", () => {
+    const facts = 'thread:"any", requires:"nothing", fails:false, reenters:false';
+    const callable = `attr(native({binds:host, ${facts}}));
+        export declare function count(n:uint32):uint32;
+        export function read():uint32 {return count(2);}`;
+    const owner = `attr(native({binds:host, category:"handle", identity:true}), {
+        constructor:native({${facts}}), read:native({${facts}}), make:native({${facts}})
+    }); export declare class Port implements Copy { constructor(i:uint32); read():uint32; static make(i:uint32):uint32; }`;
+    const fn = ["fn", null, "provider", "function", 1];
+    const cls = ["port", null, "provider", "class", 0];
+    const ctor = ["init", "provider", "constructor", "constructor", 1];
+    const method = ["read", "provider", "read", "method", 0];
+    const factory = ["make", "provider", "make", "static", 1];
+    function input(text, ...bindings) {
+        const project = begin(`import { provider as host } from "./x.js"; ${text}`, ["lang:all"]);
+        api.nativeEnding(project, ".js");
+        api.mapModule(project, "app", "./x.js", "native", "m");
+        api.describeModule(project, "native", "m", "x.js", "1");
+        for (const binding of bindings) {
+            api.declareBinding(project, ...binding);
+        }
+        return project;
+    }
+    check(input(callable, fn));
+    check(input(callable, cls), "EXTERNAL02");
+    check(input(callable, fn.with(4, 2)), "EXTERNAL02");
+    check(input("export function f():uint32 {return host(2);}", fn), "refused");
+    check(input("export function f(x:host):void {}", cls), "refused");
+    check(input(owner, cls, ctor, method, factory));
+    check(input(owner, fn), "EXTERNAL02");
+    check(input(owner, cls, ctor, factory), "EXTERNAL02");
+    check(input(owner, cls, ctor.with(4, 0), method, factory), "EXTERNAL02");
+    check(input(owner, cls, ctor, method, factory.with(3, "method")), "EXTERNAL02");
+    check(input(callable.replace("binds:host", "binds:host.make"), cls, factory));
+    for (const bad of [fn.with(2, "different"), fn.with(0, "different"), method, fn.with(3, "unknown")]) {
+        const result = api.checkSource(input(callable, fn, bad));
+        assert.equal(result.program, null);
+        assert.equal(result.issue?.code, "IN10");
+        assert.equal(result.issue.field, "native binding");
+    }
+});
