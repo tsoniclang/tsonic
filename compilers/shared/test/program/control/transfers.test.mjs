@@ -598,3 +598,45 @@ test("selection rejects a predicate that hides the truth-value installation at i
     test.take = structuredClone(test.decision);
     assert.ok(api.publicationIssue(assembly));
 });
+
+test("implicit faults in finally share only failures that replace the pending transfer", () => {
+    const select = compile(`
+        export function escape(xs: int32[], i: uint32, fail: boolean): void {
+            try { if (fail) throw new Error("first"); }
+            finally { const v = xs[i]; const w = v / v; }
+        }
+        export function caught(xs: int32[], i: uint32, fail: boolean): void {
+            try { if (fail) throw new Error("first"); }
+            finally { try { const v = xs[i]; const w = v / v; } catch (inner) {} }
+        }
+    `);
+    for (const name of ["escape", "caught"]) {
+        const body = select(name);
+        const faults = body.expressions
+            .flatMap(row => row.events)
+            .filter(event => event.check !== null && [event.outcomes.value].flat().some(row => row.failed?.value));
+        const phases = new Map();
+        for (const event of faults) {
+            const text = body.source.slice(event.site.start, event.site.end);
+            assert.ok(!phases.has(text));
+            phases.set(text, api.phaseName(event.phase));
+            const cases = [event.outcomes.value].flat();
+            assert.equal(cases.length, name === "escape" ? 1 : 2, text);
+            for (const row of cases) {
+                const path = row.failed.value;
+                assert.deepEqual(path.fault, event.site);
+                assert.ok(row.completed.value.transfer);
+                assert.equal(api.variantReason(path.transfer.pending.reason), "Raise");
+                assert.equal(row.context.waiting.length, name === "escape" ? 0 : 1);
+                assert.equal(api.variantArrival(path.transfer.arrival), name === "escape" ? "Finish" : "CatchAt");
+            }
+        }
+        assert.deepEqual(
+            phases,
+            new Map([
+                ["xs[i]", "Check"],
+                ["v / v", "Observe"],
+            ]),
+        );
+    }
+});

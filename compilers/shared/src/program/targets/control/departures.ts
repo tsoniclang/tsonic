@@ -126,7 +126,7 @@ import {
     type AlternativesAt,
     commonLocal,
     commonReplacement,
-    commonCall,
+    commonFailure,
     commonLeave,
     coversSignals,
     Landings,
@@ -800,10 +800,9 @@ export class Departures {
         const node = at.node;
         if (
             n !== 0 &&
-            is<ExpressionRef>(node) &&
             rowAt(groups, 0).failed !== null &&
-            commonCall(this.view.code, this.outline.landings, groups) &&
-            !this.overrideOperand(node)
+            commonFailure(this.view.code, this.outline.landings, groups) &&
+            (!is<ExpressionRef>(node) || !this.overrideOperand(node))
         ) {
             return this.outcomes(at, 0, origin, true);
         }
