@@ -94,7 +94,16 @@ export class Contract implements ImplicitlyCopyable {
     readonly members: Siblings;
     readonly exported: boolean;
 
-    constructor(role: ContractRole, header: ContractHeader, members: Siblings, exported: boolean) {
+    readonly hiddenStorage: boolean;
+
+    constructor(
+        role: ContractRole,
+        header: ContractHeader,
+        members: Siblings,
+        exported: boolean,
+        hiddenStorage: boolean,
+    ) {
+        this.hiddenStorage = hiddenStorage;
         this.role = role;
         this.header = header;
         this.members = members;

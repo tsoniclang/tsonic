@@ -304,6 +304,9 @@ export function checkOverloads(
         if (!is<Routine>(kind) && !is<Constructor>(kind)) {
             continue;
         }
+        if (is<Constructor>(kind) && kind.restricted && syntax.outlined(definition)) {
+            continue;
+        }
         const operator = is<Routine>(kind) ? bindings.operatorMethod(id) : null;
         const member = operator === null && bindings.parent(id) !== null;
         if (member && bindings.siblings(id).count() === 1) {

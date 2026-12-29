@@ -5,6 +5,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { is, invalidRange, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { UnitSource } from "../../source/project.js";
 import { Span } from "../../source/span.js";
+import { Contract } from "../nodes/declaration.js";
 import { Block } from "../nodes/statement.js";
 import { Siblings } from "../nodes/children.js";
 import type { Node } from "../nodes/node.js";
@@ -97,6 +98,33 @@ export class FileTree {
             this.productions.exchange(new Id<Node>(at), new Block(new Siblings(0, 0)));
             this.childCounts.replace(at, 0);
             this.widths.replace(at, 1);
+        }
+    }
+
+    // Keep the surviving member offsets in declaration order. Node ids and spans do not move.
+    omitFields(this: mut<FileTree>, index: uint32, omitted: Uint32Vector): void {
+        const data = this.production(index);
+        if (!is<Contract>(data)) {
+            throw new Error("Expected a class");
+        }
+        const first = this.firsts.at(index) + data.members.first;
+        let count: uint32 = 0;
+        for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
+            const offset = this.offsets.at(first + slot);
+            if (omitted.at(index + offset) !== 0) {
+                this.select(index + offset, null, new Block(new Siblings(0, 0)));
+            } else {
+                this.offsets.replace(first + count, offset);
+                count += 1;
+            }
+        }
+        if (count !== data.members.count) {
+            const members = new Siblings(data.members.first, count);
+            this.childCounts.replace(index, members.first + count);
+            this.productions.exchange(
+                new Id<Node>(index),
+                new Contract(data.role, data.header, members, data.exported, true),
+            );
         }
     }
 
