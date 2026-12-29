@@ -118,9 +118,6 @@ export function withDriver(api, project, name) {
     api.addDriver(project, "launch", "driver", "executor.ts", "drive");
     addFrame(api, project);
     const checked = api.checkSource(project);
-    assert.ok(
-        checked.assembly?.program,
-        name + " " + JSON.stringify([checked.issue, checked.limit, checked.diagnostics]),
-    );
-    return checked.assembly?.program;
+    assert.ok(checked.assembly, name + " " + JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+    return checked.assembly;
 }

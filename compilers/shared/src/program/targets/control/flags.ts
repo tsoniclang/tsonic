@@ -2,10 +2,26 @@ import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { Action, type ActionId, Flag, FlagChange, Start, type StartId } from "../../../core/bodies/release.js";
+import {
+    Action,
+    type ActionId,
+    Context,
+    FirstStore,
+    Install,
+    Possible,
+    Replace,
+    Flag,
+    FlagChange,
+    Start,
+    type StartId,
+} from "../../../core/bodies/release.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import { type borrow, is, type mut, type uint32 } from "../../../platform/core.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { Store, Update } from "../../../core/bodies/statements.js";
+import type { Child } from "../../../core/bodies/links.js";
+import { StatementRef } from "../../../core/bodies/structure.js";
+import { completed } from "./signals.js";
 import type { Actions } from "./exits.js";
 
 // Most points have no changes. They share the empty run at index zero.
@@ -34,9 +50,48 @@ class Groups<T> {
     }
 }
 
+// A plain initialization commits at its own write. There is no displaced
+// owner and no separate replacement operation for a writer to perform.
+function initializations(code: Verified, completions: mut<Uint32Vector>): Uint32Vector {
+    let direct = zeros(code.startCount());
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const start = code.start(id);
+        const at = start.site;
+        const answer = code.answer(id);
+        if (!is<Replace>(at) || !is<Possible>(answer) || !is<FirstStore>(code.replaced(id))) {
+            continue;
+        }
+        const node = tree.link(at.write).point.node;
+        if (is<StatementRef>(node)) {
+            const row = rowAt(tree.statements, node.position);
+            if (is<Store<Child> | Update<Child>>(row.kind)) {
+                continue;
+            }
+        }
+        const first = code.route(answer.route).first;
+        if (first === null || code.exits(id).count !== 0) {
+            continue;
+        }
+        const action = code.action(first);
+        const work = action.work;
+        if (!is<Install>(work) || !work.write.same(at.write) || action.then !== null || is<Possible>(action.failure)) {
+            continue;
+        }
+        const owner = completed(code, at.write, new Context(start.waiting, start.closing));
+        if (owner !== null && is<Possible>(code.answer(owner))) {
+            direct.replace(i, owner.position + 1);
+            completions.replace(first.position, owner.position + 1);
+        }
+    }
+    return move(direct);
+}
+
 // Arrival order tests presence. Change arrival bits before updating presence,
 // including the clear before a failing end.
 export class Flags {
+    private readonly direct: Uint32Vector;
     private scopes: Groups<Flag>;
     private starts: Groups<FlagChange>;
     private steps: Groups<FlagChange>;
@@ -52,11 +107,19 @@ export class Flags {
             const id = new Id<Flag>(i);
             this.scopes.add(code.flag(id).scope.position, id);
         }
-        this.collect(code, actions, true);
-        this.collect(code, actions, false);
+        let completions = zeros(code.actionCount());
+        this.direct = initializations(code, completions);
+        this.collect(code, actions, completions, true);
+        this.collect(code, actions, completions, false);
     }
 
-    private collect(this: mut<Flags>, code: Verified, actions: Actions, guarded: boolean): void {
+    private collect(
+        this: mut<Flags>,
+        code: Verified,
+        actions: Actions,
+        completions: Uint32Vector,
+        guarded: boolean,
+    ): void {
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
             const id = new Id<FlagChange>(i);
             const change = code.change(id);
@@ -65,7 +128,8 @@ export class Flags {
                 continue;
             }
             if ((change.unless !== null) === guarded) {
-                this.starts.add(at.position, id);
+                const to = this.direct.at(at.position);
+                this.starts.add(to === 0 ? at.position : to - 1, id);
             }
         }
         for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {
@@ -77,10 +141,19 @@ export class Flags {
                     continue;
                 }
                 if ((change.unless !== null) === guarded) {
-                    this.steps.add(i, id);
+                    const to = completions.at(i);
+                    if (to === 0) {
+                        this.steps.add(i, id);
+                    } else {
+                        this.starts.add(to - 1, id);
+                    }
                 }
             }
         }
+    }
+
+    initialization(start: StartId): boolean {
+        return this.direct.at(start.position) !== 0;
     }
 
     flags(scope: ScopeId): borrow<IdList<Flag>, this> {

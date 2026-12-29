@@ -1,66 +1,57 @@
-import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
-import { appendNumber } from "../../../src/base/text/digits.js";
-import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
-import { Id } from "../../../src/base/identity/id.js";
-import { IdList } from "../../../src/base/identity/list.js";
-import { Body } from "../../../src/core/bodies/body.js";
-import { OperationRow } from "../../../src/core/operations/operation.js";
-import { NamedElement, OtherElements, Unpack, UnpackList } from "../../../src/core/operations/parts.js";
-import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { Run, type BodyPool } from "../../../src/core/storage/run.js";
-import type { Slot } from "../../../src/core/storage/slot.js";
-import { move, type uint32 } from "../../../src/platform/core.js";
-import { pattern } from "../../../src/program/reads/pattern.js";
-import type { Node } from "../../../src/syntax/nodes/node.js";
+import { Destructure, PatternCheck } from "../../../src/core/bodies/statements.js";
+import { Acquire, StatementRef } from "../../../src/core/bodies/structure.js";
+import { Error, is, type uint32 } from "../../../src/platform/core.js";
+import { rowAt, rowCount } from "../../../src/platform/list.js";
+import type { Use } from "../../../src/program/targets/control/events.js";
+import type { Sample } from "../client.tsonic.js";
 
-function example(named: boolean, tail: boolean, skipped: boolean): Body {
-    let rows = proofRows();
-    let names = new IdList<NamedElement>();
-    if (named) {
-        names.append(rows.elements.add(new NamedElement(0, new Id<Slot>(2))));
-        names.append(rows.elements.add(new NamedElement(2, new Id<Slot>(3))));
+// Holes have an acquisition point but no binding. A rest binding owns
+// the open suffix and appears once after all fixed positions.
+export function acquired(rows: Sample, statement: uint32, at: uint32, delivery: uint32 | null): string | null {
+    const body = rows.body();
+    const row = body.statement(new StatementRef(body.owner, statement));
+    if (!is<Destructure<Use>>(row.kind)) {
+        throw new Error("Expected destructuring");
     }
-    const others = new OtherElements(skipped ? new Id<Slot>(4) : null, tail ? new Id<Slot>(5) : null);
-    const list = new UnpackList(new Id<Slot>(0), new Id<Slot>(1), named ? 3 : 0, rows.pool.run(names), others);
-    const origin = new Origin(new Id<Node>(0), roleWritten);
-    const empty = new Run<Slot, BodyPool>(0, 0);
-    let code = new IdList<OperationRow>();
-    code.append(proofOperation(rows, new OperationRow(origin, list)));
-    code.append(proofOperation(rows, new OperationRow(origin, new Unpack(new Id<Slot>(0), empty))));
-    const block = rows.block(code);
-    return proofBody(move(rows), empty, empty, null, block);
-}
-
-export function intervals(named: boolean, tail: boolean, skipped: boolean): string {
-    const body = example(named, tail, skipped);
-    const parts = pattern(body, body.operation(body.root, 0));
-    let result = createText();
-    for (let i: uint32 = 0; i < parts.count(); i += 1) {
-        const part = parts.at(i);
-        const where = part.destination;
-        const end = part.after;
-        if (i !== 0) {
-            appendText(result, ",");
-        }
-        appendNumber(result, part.first);
-        appendText(result, ":");
-        if (end === null) {
-            appendText(result, "*");
-        } else {
-            appendNumber(result, end);
-        }
-        appendText(result, ":");
-        if (where === null) {
-            appendText(result, "-");
-        } else {
-            appendNumber(result, where.position);
-        }
+    if (at >= rowCount(row.kind.parts)) {
+        throw new Error("Missing pattern part");
     }
-    return finishText(result);
-}
-
-export function invalid(other: boolean): uint32 {
-    const body = example(false, false, false);
-    const parts = pattern(body, body.operation(body.root, other ? 1 : 0));
-    return parts.at(parts.count()).first;
+    const part = rowAt(row.kind.parts, at);
+    const point = part.acquire;
+    const node = point.node;
+    const end = row.kind.complete.phase;
+    const event = rowAt(row.events, point.phase);
+    if (!is<StatementRef>(node) || node.position !== statement || !is<Acquire>(event.phase) || point.phase >= end) {
+        throw new Error("Pattern acquisition is out of order");
+    }
+    const binding = part.binding;
+    if (delivery === null) {
+        if (binding !== null && !part.rest) {
+            throw new Error("Missing fixed pattern delivery");
+        }
+        return binding === null ? null : body.binding(binding).name;
+    }
+    const test = body.statement(new StatementRef(body.owner, delivery));
+    if (!is<PatternCheck<Use>>(test.kind) || test.kind.index !== at || binding === null || part.rest) {
+        throw new Error("Wrong pattern check");
+    }
+    const target = test.kind.delivery;
+    if (target === null || target.staged.position !== binding.position || body.binding(binding).name !== null) {
+        throw new Error("Wrong staged pattern binding");
+    }
+    const acquire = target.acquire;
+    const owner = acquire.node;
+    if (
+        !is<StatementRef>(owner) ||
+        owner.position !== delivery ||
+        test.kind.check.phase >= acquire.phase ||
+        !is<Acquire>(rowAt(test.events, acquire.phase).phase)
+    ) {
+        throw new Error("Delivery must follow its check");
+    }
+    const local = body.binding(target.binding);
+    if (local.declaration === null || local.declaration.position !== statement) {
+        throw new Error("Wrong pattern declaration");
+    }
+    return local.name;
 }
