@@ -56,7 +56,7 @@
         "result": "int32",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Read the kernel scheduling priority on null or install the given value and return it.",
         "demand": "common/src/process/machine.ts#priority"

@@ -14,7 +14,7 @@
         "result": "Endpoint | null",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Only the launcher can verify an inherited channel against the current parent and peer and prevent further inheritance. Loss of the parent ends the channel. Return null without closing an unrelated descriptor.",
         "demand": "common/src/process/greeting.ts#adoptParent"
@@ -24,7 +24,7 @@
         "result": "string[]",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "Read initial name=value strings independently of later executor changes. A native map may collapse duplicate names and use its own enumeration order.",
         "demand": "common/src/process/context.ts#environment"

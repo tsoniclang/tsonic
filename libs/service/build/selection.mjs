@@ -44,6 +44,7 @@ export const roots = {
         "taskSnapshot",
         "accountNumber",
         "fileMask",
+        "replaceMask",
         "signalSource",
         "releaseSignal",
     ],
