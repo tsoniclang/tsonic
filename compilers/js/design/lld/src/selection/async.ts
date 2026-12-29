@@ -17,7 +17,7 @@ export function checkAsync(program: Program, layout: Layout, body: SelectedBody)
     design();
 }
 
-/** [lld] At the actual provider, return, wait or offer inspect Outcomes.delivered in that context. Only a delivered type with an assimilated JS shape produces JS_ASYNC02. */
+/** [lld] At the actual provider, async return, wait or async offer inspect Outcomes.delivered in that context. Only a delivered type with an assimilated JS shape produces JS_ASYNC02. */
 export function checkDelivery(program: Program, layout: Layout, answer: Outcomes, site: SourceSite): Refusal | null {
     design();
 }

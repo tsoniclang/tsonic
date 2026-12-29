@@ -32,8 +32,8 @@ import type { Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Read body.expression(id) once at the visit. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. */
-export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
+/** [lld] Read body.expression(id) once at the visit. Dispatch by its closed kind, passing Expression.kernel to the call or function value. Keep the parent site and pending context across each child. Pass location demand to forms that select the resulting operand. */
+export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, passLocation: boolean): Stored {
     design();
 }
 
@@ -63,7 +63,13 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
 }
 
 /** [lld] Apply the exact conversion, numeric policy and delivery. Preserve supporting loans when adapting an interface or widening a union. */
-export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Cast<Use>): Stored {
+export function writeCast(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Cast<Use>,
+    passLocation: boolean,
+): Stored {
     design();
 }
 
@@ -83,12 +89,24 @@ export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRe
 }
 
 /** [lld] Write every required effect in order at this operand, followed by its result. Failure skips the remainder. */
-export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): Stored {
+export function writePrefix(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Prefix<Use>,
+    passLocation: boolean,
+): Stored {
     design();
 }
 
 /** [lld] Write the test once. Keep each value and any statements inside its own arm. Use the conditional operator where both arms fit. */
-export function writeConditional(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Conditional<Use>): Stored {
+export function writeConditional(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Conditional<Use>,
+    passLocation: boolean,
+): Stored {
     design();
 }
 
@@ -103,7 +121,13 @@ export function writeShortCircuit(
 }
 
 /** [lld] Test the observed left value for absence once. Write the fallback only on absence. Use ?? for the native null convention. */
-export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Coalesce<Use>): Stored {
+export function writeCoalesce(
+    frame: mut<Frame>,
+    source: Source,
+    id: ExpressionRef,
+    node: Coalesce<Use>,
+    passLocation: boolean,
+): Stored {
     design();
 }
 
@@ -200,7 +224,7 @@ function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: bool
     design();
 }
 
-/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. Unknown, indirect, machine and external inputs retain their declared convention. */
+/** [lld] Use the formal at this receiver-inclusive position in the closed invocation. List actions use the evaluated list. Keep the selected location for whole exchange and carrier operations. Unknown, indirect and external calls retain their declared convention. */
 function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, use: Use, index: uint32): Stored {
     design();
 }

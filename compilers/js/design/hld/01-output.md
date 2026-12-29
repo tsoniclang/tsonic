@@ -93,7 +93,7 @@ The folders have one order, and a folder imports only from earlier ones. No file
 | src/project | src/emit, src/layout, src/printer, src/runtime, src/selection |
 | src | src/layout, src/project, src/selection, src/tree |
 | reader | |
-| command | reader, src, src/project, src/selection |
+| command | src, src/project, src/selection |
 
 These are direct imports within the target. The shared platform supplies the formatting functions used by printer, layout, selection, emission and project. The frontend boundary applies separately.
 

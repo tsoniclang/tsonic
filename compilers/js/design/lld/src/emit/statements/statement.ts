@@ -35,7 +35,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. Leave a resumesWaiting fallthrough to native finally. */
+/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. Do not open a new native interval after the last child. Its end stays on the fallthrough. Leave a resumesWaiting fallthrough to native finally. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -60,7 +60,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
     design();
 }
 
-/** [lld] Select the destination once. Use Store.condition.old, presence, decision and when on that same place. Only the writing branch evaluates the right side, replaces and installs, including installation after a failed old end. */
+/** [lld] Select the destination once. Bind the old operand at Store.previous.old to Store.previous.saved before evaluating the right side, copying for Observe or lending for Acquire. Use Store.condition.old, presence, decision and when on that same place. Only the writing branch evaluates the right side, replaces and installs, including installation after a failed old end. */
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }
