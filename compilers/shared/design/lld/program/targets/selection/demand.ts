@@ -9,7 +9,8 @@ import { design } from "../../../design.js";
 import { Jobs } from "./jobs.js";
 import { IdList } from "../../../base/identity/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
+import type { ClosureId } from "../../../core/storage/key.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
 import type { Entry } from "../../rows/boundary.js";
 import { Demand, DemandIndex } from "../../rows/demand.js";
@@ -45,9 +46,21 @@ export class DeviceSupplier implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One retained environment for a fixed body and its bindings, even without a call. */
+export class DeviceEnvironment {
+    /** [lld] Original closure for host packaging. A named function has no closure. */
+    readonly closure: ClosureId | null;
+    /** [lld] All fields of this environment in capture order, including data and nested functions. */
+    readonly fields: List<DeviceCapture>;
+
+    constructor(closure: ClosureId | null, fields: owned<List<DeviceCapture>>) {
+        design();
+    }
+}
+
 export class SelectedKernels {
-    /** [lld] One ordered field list per retained environment, shared across all uses of that environment. */
-    environments: List<List<DeviceCapture>>;
+    /** [lld] Index by layout. Neither a call nor a signature match is needed to identify the original closure. */
+    environments: List<DeviceEnvironment>;
     launches: IdList<KernelLaunch>;
     hosts: IdList<KernelInstance>;
     /** [lld] Selected device number to the exact instance with its bindings and method site. */
