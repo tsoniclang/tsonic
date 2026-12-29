@@ -32,8 +32,8 @@ class Loan {
 
 export function functionNames(program: Program): List<string> {
     let result = createList<string>();
-    for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
-        appendRow(result, program.rows.instances.at(new Id<InstanceKey>(position)).name);
+    for (let position: uint32 = 0; position < program.instances(); position += 1) {
+        appendRow(result, program.instance(new Id<InstanceKey>(position)).name);
     }
     return move(result);
 }
@@ -62,7 +62,7 @@ function called(result: mut<List<Loan>>, program: Program, caller: string, rows:
         }
         const origin = lent(rows, input);
         if (origin !== null) {
-            appendRow(result, new Loan(program, caller, program.rows.instances.at(target).name, origin));
+            appendRow(result, new Loan(program, caller, program.instance(target).name, origin));
         }
     }
 }
@@ -78,8 +78,8 @@ function bodyOf(result: mut<List<Loan>>, program: Program, caller: string, rows:
 
 export function changedArguments(program: Program): List<Loan> {
     let result = createList<Loan>();
-    for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
-        const caller = program.rows.instances.at(new Id<InstanceKey>(position));
+    for (let position: uint32 = 0; position < program.instances(); position += 1) {
+        const caller = program.instance(new Id<InstanceKey>(position));
         bodyOf(result, program, caller.name, caller.code.body.rows);
     }
     return move(result);

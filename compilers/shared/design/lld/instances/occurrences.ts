@@ -95,7 +95,11 @@ export class Occurrences {
      * Translate Child.decision separately from take. Clear it on a folded edge. A surviving test stays
      * on its evaluating child, even when both successor blocks are empty.
      * If folding removes the truth slot and its Install, the retained evaluation hands off at the
-     * completion that replaces Test. A surviving Install remains the take.
+     * completion that replaces Test. For a decided predicate whose evaluation
+     * still controls a retained label, keep the original Test and hand off
+     * directly there when the truth installation was erased. Require proof
+     * of the original choice before translating a missing Install.
+     * A surviving Install remains the take.
      */
     child(value: Child): Child {
         design();

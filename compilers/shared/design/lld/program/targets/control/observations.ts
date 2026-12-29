@@ -82,6 +82,16 @@ export class Observations {
         design();
     }
 
+    /** [lld]
+     * Translate the checked Acquire of the same load that determines the access.
+     * A destructive load at Acquire before observation discharges its source
+     * there, independently of the later handoff. A loan also keeps its own
+     * acquisition. No such acquisition follows from a take of the result alone.
+     */
+    acquisition(expression: ExpressionRef): Point | null {
+        design();
+    }
+
     /** [lld] Resolve a read against the original binding for a proven direct switch predicate. */
     read(expression: ExpressionRef, root: BindingRef): BindingRef {
         design();
@@ -155,6 +165,11 @@ export class Observations {
      * preserves its acquisition for later reads. For a cursor traversal the
      * same acquisition rule saves the iterator result in the binding
      * borrowed by each advance, separately from its iterable backing.
+     * Name the acquired source in Use.save for every owned traversal,
+     * including a fresh producer, an owned list and a binding reused
+     * directly. Preserve an already held owner in place without a
+     * second move. Save the stable view of a borrowed source when a
+     * later request needs it across suspension.
      * An element selector and the index input of an insertion save the
      * checked index binding at observation. Reuse that value through
      * intervening effects and the access. Constants need no binding.

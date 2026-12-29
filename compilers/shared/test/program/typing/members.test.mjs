@@ -384,3 +384,15 @@ for (const { name, body, answers, use } of groups) {
         }
     });
 }
+
+test("specializing both switch labels keeps the retained predicate after its truth installation is gone", () => {
+    const text = `function label<T extends int32 | float64>(x: T): string {
+        switch (x) { case is<int32>: return "i"; case is<float64>: return "f"; }
+    }
+    export function run(): string { return label(1.5) + label(int32(1)); }`;
+    const result = check(text);
+    assert.deepEqual(found(result, text), []);
+    assert.ok(result.assembly);
+    assert.equal(api.consistent(result.assembly.program), true);
+    assert.ok(api.verifyAgain(result.assembly) > 0);
+});

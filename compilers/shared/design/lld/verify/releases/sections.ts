@@ -54,6 +54,16 @@ export class WorkAt {
         design();
     }
 
+    /** [lld]
+     * At a completing install, did some incoming visit already have
+     * a whole receiver? Use the same settled visits as completesReceiver.
+     * A join must retain both possibilities. Any incomplete result rules
+     * out completion and therefore also conditional completion.
+     */
+    conditionalReceiver(point: uint32): boolean {
+        design();
+    }
+
     replacement(points: Points, point: uint32): Replacement {
         design();
     }

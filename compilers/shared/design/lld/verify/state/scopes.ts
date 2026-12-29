@@ -16,7 +16,9 @@ import { type uint32 } from "../../platform/core.js";
 import type { SubjectId, Subjects } from "./subjects.js";
 
 export class Scopes {
-    /** [lld] The result slot opened by Begin. A temporary object never becomes this receiver. */
+    /** [lld] Whether Begin opens the result. Both a clone and a constructor can build it. */
+    builds: boolean;
+    /** [lld] A result opened by the root statement. A clone opens its result inside a Construct expression. */
     receiver: SlotId | null;
 
     constructor(body: Body, subjects: Subjects, consuming: boolean) {

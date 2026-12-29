@@ -77,7 +77,7 @@ import type { Operand, Place } from "../../../core/storage/place.js";
 import { type borrow, Error, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
-import { ownedPassing, type TypeId } from "../../../types/rows/type-rows.js";
+import { ownedPassing, sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
 import { Outline } from "../../rows/outline.js";
 import { siteOf, type SourceSite } from "../../rows/program.js";
 import type { ReadyTasks } from "../selection/ready.js";
@@ -786,8 +786,7 @@ export class Departures {
             this.outcome(row.exhausted, null, shared),
             this.outcome(row.closed, null, shared),
         );
-        const delivery = row.left === null ? row.completed : row.left;
-        const type = delivery === null ? null : this.deliveries.at(this.view, point, delivery);
+        const type = this.delivered(point, row);
         return new Outcomes(move(done), move(choices), move(state), this.replacement(point, index), type);
     }
 
@@ -800,19 +799,39 @@ export class Departures {
         return is<ReturnValue<Child>>(row.kind) || is<ThrowValue<Child>>(row.kind);
     }
 
+    private delivered(at: Point, row: AlternativesAt): TypeId | null {
+        const id = row.left === null ? row.completed : row.left;
+        return id === null ? null : this.deliveries.at(this.view, at, id);
+    }
+
+    private sameDelivery(at: Point, groups: List<AlternativesAt>): boolean {
+        const first = rowAt(groups, 0);
+        const type = this.delivered(at, first);
+        for (let i: uint32 = 1; i < rowCount(groups); i += 1) {
+            const row = rowAt(groups, i);
+            if (row.completesReceiver !== first.completesReceiver || !sameTypeId(type, this.delivered(at, row))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private cases(at: Point, origin: SourceSite): Outcomes | List<Outcomes> {
         const groups = this.starts.at(at);
         const n = rowCount(groups);
-        if (n !== 0 && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
+        const agrees = n === 1 || (n > 1 && this.sameDelivery(at, groups));
+        if (agrees && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
             return this.outcomes(at, 0, origin, true);
         }
         const node = at.node;
-        if (
-            n !== 0 &&
-            rowAt(groups, 0).failed !== null &&
-            commonFailure(this.view.code, this.outline.landings, groups) &&
-            (!is<ExpressionRef>(node) || !this.overrideOperand(node))
-        ) {
+        const local =
+            agrees &&
+            rowAt(groups, 0).completed !== null &&
+            n > 1 &&
+            commonLocal(this.view.code, this.outline.landings, groups, false);
+        const escapes =
+            agrees && rowAt(groups, 0).failed !== null && commonFailure(this.view.code, this.outline.landings, groups);
+        if ((local || escapes) && (!is<ExpressionRef>(node) || !this.overrideOperand(node))) {
             return this.outcomes(at, 0, origin, true);
         }
         if (n <= 1) {
@@ -823,6 +842,7 @@ export class Departures {
             const row = rowAt(code.body.structure().statements, node.position);
             const replacement = replacementOf(row.kind);
             if (
+                agrees &&
                 replacement !== null &&
                 replacement.phase === at.phase &&
                 commonReplacement(code, this.outline.landings, groups)
@@ -830,8 +850,7 @@ export class Departures {
                 return this.outcomes(at, 0, origin, true);
             }
             const exhaustion = is<Traversal<Child, Pause, Point>>(row.kind) && row.kind.exhausted.phase === at.phase;
-            const completion = is<Sequence>(row.kind) && row.kind.fallthrough.phase === at.phase;
-            if ((completion || exhaustion) && commonLocal(code, this.outline.landings, groups, exhaustion)) {
+            if (agrees && exhaustion && commonLocal(code, this.outline.landings, groups, true)) {
                 return this.outcomes(at, 0, origin, true);
             }
         }
