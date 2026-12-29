@@ -5,7 +5,7 @@ import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
 import { compareBrokerExits } from "./broker.mjs";
-import { account } from "./account.mjs";
+import { account, compareAccount } from "./account.mjs";
 import { nested } from "./damage.mjs";
 import { bodyText } from "./text.mjs";
 
@@ -24,17 +24,22 @@ export async function compileBodyClient() {
     return withCaseDriver(api, caseFrame);
 }
 
-function selection(api, content, entry) {
+function checked(api, content) {
     const project = projectOf({ ...content, ambient: { app: ["lang:all"] } });
     const result = api.checkSource(build(api, project));
     assert.deepEqual(result.diagnostics, []);
     assert.ok(result.assembly);
-    return api.textSelection(result.assembly, entry);
+    return result.assembly;
+}
+
+function selection(api, content, entry) {
+    return api.textSelection(checked(api, content), entry);
 }
 
 export function accountReadings(api) {
     assert.equal(account.trimEnd().split("\n").length, 44);
-    const selected = selection(api, { library: false, source: account }, null);
+    const assembly = checked(api, { library: false, source: account });
+    const selected = api.textSelection(assembly, null);
     const texts = new Map();
     for (const name of ["sum", "longest"]) {
         const body = api.textBody(selected, name, null);
@@ -42,6 +47,7 @@ export function accountReadings(api) {
         assert.equal(answer.protocol, "elements", name);
         assert.equal(answer.unchanged, true, name);
         assert.equal(answer.access, "lend", name);
+        compareAccount(api, assembly, selected, body.id.value, name);
         texts.set(name, bodyText(api, body));
     }
     return texts;
@@ -50,6 +56,29 @@ export function accountReadings(api) {
 export function nestedReading(api) {
     const selected = selection(api, { library: true, boundary: true, source: nested }, "run");
     return bodyText(api, api.textBody(selected, "run", null));
+}
+
+export function callablePairs(api) {
+    const source = `
+        function use(f: () => int32): int32 { return f(); }
+        function flag(f: () => boolean): boolean { return f(); }
+        export function run(f: (() => int32) & Send): int32 { return use(f) + use(f); }
+        export function other(f: (() => boolean) & Send): boolean { return flag(f); }
+        export function ordinary(f: () => int32): int32 { return use(f); }
+    `;
+    for (const [root, target] of [
+        ["run", "use"],
+        ["other", "flag"],
+        ["ordinary", "use"],
+    ]) {
+        const selected = selection(api, { library: true, source }, root);
+        function parameter(name) {
+            const body = api.textBody(selected, name, null);
+            return api.textBinding(body, body.signature.parameters[0].position).type.position;
+        }
+        const expected = root === "ordinary" ? [] : [parameter(root), parameter(target)];
+        assert.deepEqual(api.callablePairs(selected), expected, root);
+    }
 }
 
 export function closureUses(api) {

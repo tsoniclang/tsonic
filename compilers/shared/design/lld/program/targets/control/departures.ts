@@ -58,7 +58,9 @@ export class Departures {
     /** [lld]
      * Publish one event at each exact recorded point. Keep the original site
      * even for a local failure in a total function. For a bound preserve its
-     * evaluated operands and inclusive comparison. A nonfailing bound is
+     * evaluated operands and inclusive comparison. Publish a hidden length
+     * invocation as MeasuredLength with its actual point, input and result.
+     * Preserve an explicit count as a location. A nonfailing bound is
      * Proven. A possible failure is TestOnly when acknowledged and AlwaysCheck
      * otherwise. Changing test mode never changes the verifier's answer.
      * For a failing arithmetic operation use types/domains/operators.arithmeticFault.

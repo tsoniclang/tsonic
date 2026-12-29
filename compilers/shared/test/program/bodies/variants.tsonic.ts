@@ -154,6 +154,7 @@ import {
     RequestDelivery,
     ExhaustedDelivery,
     BoundCheck,
+    MeasuredLength,
     type BoundPolicy,
     Proven,
     AlwaysCheck,
@@ -684,7 +685,10 @@ export function variantIndex(row: BindingRef | ConstantId): string {
     return "Constant";
 }
 
-export function variantLimit(row: Location | ConstantId): string {
+export function variantLimit(row: Location | ConstantId | MeasuredLength): string {
+    if (is<MeasuredLength>(row)) {
+        return "MeasuredLength";
+    }
     if (is<Location>(row)) {
         return "Location";
     }
