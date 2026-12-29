@@ -1,3 +1,4 @@
+import { Task, AsyncSequence, SequenceBody } from "@program/targets/control/bodies";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { distinct } from "../../tree/item.js";
 import { rowAt, rowCount, type List } from "@platform/list";
@@ -19,7 +20,7 @@ import { child, writeStatement } from "./statement.js";
 import { Break, Continue, Declare, Assign, If, Try, BlockStatement, Goto, Label } from "../../tree/statement.js";
 import { Syntax, DefaultValue } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { eventAt, emitGroup } from "../frame/events.js";
 import { type Event, type Outcome, Path } from "@program/targets/control/events";
 import { Finish, ReturnResult, Raise, Closing } from "@program/targets/control/events";
 import { Return, Raise as Throw, Yield } from "../../tree/statement.js";
@@ -27,14 +28,14 @@ import { Reference } from "../../tree/expression.js";
 import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Departure, Transfer } from "@program/targets/control/events";
+import { type Departure } from "@program/targets/control/events";
 
 export function depart(frame: mut<Frame>, source: Source, departure: Departure): void {
     enterCleanup(frame, source, departure, null);
-    arrive(frame, source, new Transfer(departure.entry, departure.pending, departure.arrival));
+    arrive(frame, source, departure);
 }
 
-export function arrive(frame: mut<Frame>, source: Source, transfer: Transfer): void {
+export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): void {
     const arrival = transfer.arrival;
     if (is<FinalizeAt>(arrival) && is<Normal>(transfer.pending.reason)) {
         redirect(frame, arrival, null, null, null);
@@ -76,26 +77,57 @@ export function leaving(
             completeAt(frame, source, event.point);
         }
         if (event.reachable && is<Leave>(event.phase)) {
-            const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).left;
-            if (is<Path>(outcome)) {
+            const groups = source.cleanup.nativeGroups(event);
+            const count = rowCount(groups);
+            frame.routine.leave();
+            const held = payload !== null && count > 1 ? frame.hold(payload, mode) : payload;
+            let redirected: uint32 = 0;
+            for (let j: uint32 = 0; j < count; j += 1) {
+                const group = rowAt(groups, j);
+                const outcome: borrow<Outcome | null> = event.at(group.representative).left;
+                if (!is<Path>(outcome)) {
+                    continue;
+                }
+                const work = frame.routine.child();
+                frame.routine.enter(work);
                 enterCleanup(frame, source, outcome.transfer, null);
                 frame.routine.leave();
                 const destination = outcome.transfer.arrival;
                 const pending = outcome.transfer.pending;
                 const saved = pending.payload;
+                const arm = frame.routine.child();
+                frame.routine.enter(arm);
+                let jumps = false;
                 if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
                     const target = saved === null ? null : frame.homes.local(saved);
-                    if (redirect(frame, destination, payload, target, prefix)) {
-                        return new WrittenExit(null, true);
-                    }
+                    jumps = redirect(frame, destination, held, target, work);
                 }
-                if (frame.routine.blocks[prefix].nodes.len() === 0) {
-                    return new WrittenExit(payload, false);
+                if (jumps) {
+                    redirected += 1;
+                } else {
+                    frame.routine.appendPrefix(work);
                 }
-                const result = payload === null ? null : frame.hold(payload, mode);
-                frame.routine.appendPrefix(prefix);
-                return new WrittenExit(result, false);
+                frame.routine.leave();
+                frame.routine.enter(prefix);
+                emitGroup(frame, event, group, count, arm);
+                frame.routine.leave();
             }
+            if (redirected !== 0 && redirected === count) {
+                frame.routine.appendPrefix(prefix);
+                if (count > 1) {
+                    const invalid = frame.add(
+                        new Syntax(["new global::System.Diagnostics.UnreachableException()"], []),
+                    );
+                    frame.emit(new Throw(invalid));
+                }
+                return new WrittenExit(null, true);
+            }
+            if (frame.routine.blocks[prefix].nodes.len() === 0) {
+                return new WrittenExit(held, false);
+            }
+            const result = held === null || count > 1 ? held : frame.hold(held, mode);
+            frame.routine.appendPrefix(prefix);
+            return new WrittenExit(result, false);
         }
     }
     frame.routine.leave();
@@ -131,7 +163,9 @@ export function overriding(frame: mut<Frame>, source: Source, node: Protected, l
     if (selector !== null) {
         frame.waiting.set(last.position, selector);
     }
+    frame.finalizers.push(last.position);
     const block = child(frame, source, last);
+    frame.finalizers.pop();
     frame.waiting.remove(last.position);
     frame.emit(new BlockStatement(block));
     if (eventAt(source.body, sequence.fallthrough).reachable) {
@@ -355,7 +389,9 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
 }
 
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
+    frame.finalizers.push(last.position);
     const block = child(frame, source, last);
+    frame.finalizers.pop();
     const selector: uint32 | null = frame.waiting.get(last.position);
     if (selector !== null) {
         const initial = frame.add(new Syntax(["0U"], []));
@@ -381,38 +417,32 @@ export function selectNative(frame: mut<Frame>, departure: Departure): void {
     }
 }
 
-export function writeResumed(frame: mut<Frame>, source: Source, last: StatementRef, event: Event): void {
-    const groups = source.cleanup.nativeGroups(event);
-    if (rowCount(groups) === 1) {
+export function writeFallthrough(frame: mut<Frame>, source: Source, id: StatementRef, event: Event): void {
+    if (event.resumesWaiting) {
         completeAt(frame, source, event.point);
         return;
     }
+    const groups = source.cleanup.nativeGroups(event);
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);
-        const done: borrow<Outcome | null> = event.at(group.representative).completed;
-        if (!is<Path>(done)) {
-            continue;
-        }
+        const choices = event.at(group.representative);
+        const result: borrow<Outcome | null> = choices.completed;
+        const implicit: borrow<Outcome | null> = choices.left;
         const block = frame.routine.child();
         frame.routine.enter(block);
-        enterCleanup(frame, source, done.transfer, null);
+        if (is<Path>(result)) {
+            depart(frame, source, result.transfer);
+        } else if (is<Path>(implicit)) {
+            enterCleanup(frame, source, implicit.transfer, null);
+            if (id.position === source.body.root.position) {
+                if (is<Task>(source.body.form)) {
+                    frame.emit(new Return(null, false));
+                } else if (is<SequenceBody | AsyncSequence>(source.body.form)) {
+                    frame.emit(new Yield(null));
+                }
+            }
+        }
         frame.routine.leave();
-        if (frame.routine.blocks[block].nodes.len() === 0) {
-            continue;
-        }
-        if (!frame.waiting.containsKey(last.position)) {
-            const allocated = frame.temporary(new Type("uint"), "pending");
-            frame.waiting.set(last.position, allocated);
-        }
-        const selector: uint32 = frame.waiting[last.position];
-        let choices: string[] = [];
-        for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
-            const index = rowAt(group.indices, j);
-            const context = waiting(event, index);
-            choices.push(`${context.entry}U`);
-        }
-        const home = frame.add(new Reference(selector));
-        const matches = frame.add(new Syntax(["", " is " + choices.join(" or ")], [home]));
-        frame.emit(new If(matches, block, null));
+        emitGroup(frame, event, group, rowCount(groups), block);
     }
 }

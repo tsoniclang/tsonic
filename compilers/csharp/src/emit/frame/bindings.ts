@@ -22,7 +22,7 @@ import { distinct } from "../../tree/item.js";
 import { className } from "../../layout/platform.js";
 import { internal } from "../../selection/diagnostic.js";
 import { appendRow, rowAt, rowCount, createList } from "@platform/list";
-import type { Refusal } from "@program/rows/program";
+import type { Refusal } from "@program/targets/refusal";
 import type { Binding, SelectedBody, Storage } from "@program/targets/control/bodies";
 import { BindingRef } from "@core/bodies/structure";
 import type { List } from "@platform/list";

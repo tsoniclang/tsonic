@@ -1,16 +1,15 @@
 import { retainLocal } from "../statements/iteration.js";
-import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
+import { failAt, completeAt, completedAt } from "../cleanup/entries.js";
 import { armType } from "../../layout/shape.js";
 import { deliverValue, unionRead } from "../values/union.js";
 import type { Fault } from "@types/domains/operators";
 import type { Invocation } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import { Read, Call, Projection, Conditional, type ExpressionKind } from "@core/bodies/expressions";
-import { Path, type Outcome, type Suspension, type Event } from "@program/targets/control/events";
+import { Path, type Suspension, type Event } from "@program/targets/control/events";
 import { BoundFailure } from "../../tree/expression.js";
 import { mark } from "../frame/frame.js";
 import type { MeasuredLength } from "@program/targets/control/events";
-import { outcomesAt } from "../frame/events.js";
 import { extentOf } from "../values/array.js";
 import { BindingRef, type Point } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
@@ -132,8 +131,17 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
         if (is<Proven>(check.policy) || (!source.layout.test && is<TestOnly>(check.policy))) {
             return;
         }
-    } else if (!is<Path>(outcomesAt(event, frame.context, source.cleanup).failed)) {
-        return;
+    } else {
+        const groups = source.cleanup.nativeGroups(event);
+        let fails = false;
+        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+            if (is<Path>(event.at(rowAt(groups, i).representative).failed)) {
+                fails = true;
+            }
+        }
+        if (!fails) {
+            return;
+        }
     }
     const op = !is<BoundCheck>(check) || check.inclusive ? " > (uint)" : " >= (uint)";
     const condition = frame.add(new Syntax(["(uint)", op, ""], [index, length]));
@@ -142,10 +150,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
     frame.requests.runtime.faults = true;
     const at = mark(source.program, source.layout.sourceRoot, event.site);
     const error = frame.value(new BoundFailure(), at);
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).failed;
-    if (is<Path>(outcome)) {
-        enterCleanup(frame, source, outcome.transfer, null);
-    }
+    failAt(frame, source, event);
     frame.emit(new Raise(error));
     frame.routine.leave();
     frame.emit(new If(condition, fault, null));
@@ -189,13 +194,13 @@ function addressable(source: Source, use: Use): boolean {
 }
 
 export function finishValue(frame: mut<Frame>, source: Source, at: Point, value: uint32, reference: string): uint32 {
-    const path = completedAt(frame, source, at);
-    if (path === null) {
+    const completes = completedAt(source, at);
+    if (!completes) {
         return value;
     }
     const block = frame.routine.child();
     frame.routine.enter(block);
-    enterCleanup(frame, source, path, null);
+    completeAt(frame, source, at);
     frame.routine.leave();
     if (frame.routine.blocks[block].nodes.len() === 0) {
         return value;

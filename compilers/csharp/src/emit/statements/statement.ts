@@ -1,6 +1,6 @@
 import { kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
-import { declareGuards, completeAt, enterCleanup } from "../cleanup/entries.js";
+import { declareGuards, completeAt } from "../cleanup/entries.js";
 import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
 import { Cursor } from "@core/bodies/statements";
 import { kindNever } from "@types/domains/domains";
@@ -19,16 +19,15 @@ import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import { Label, Goto } from "../../tree/statement.js";
 import type { Protocol, StatementKind } from "@core/bodies/statements";
-import type { Outcome } from "@program/targets/control/events";
 import type { Fault } from "@types/domains/operators";
 import type { List } from "@platform/list";
 import { rowAt, rowCount } from "@platform/list";
-import { BoundCheck, Path } from "@program/targets/control/events";
+import { BoundCheck } from "@program/targets/control/events";
 import { Ordered } from "@program/targets/control/cleanup";
 import { unionRead, deliverValue } from "../values/union.js";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Elements, Scalars, Producer } from "@core/bodies/statements";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { eventAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
 import { writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
@@ -36,11 +35,10 @@ import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
-import { depart, leaving, overriding, nativeFinally, writeResumed, loopExit } from "./exits.js";
+import { leaving, overriding, nativeFinally, writeFallthrough, loopExit } from "./exits.js";
 import { Type } from "../../tree/type.js";
 import { FieldAccess, Reference, Syntax, AsyncReader } from "../../tree/expression.js";
 import {
-    Assign,
     BlockStatement,
     Declare as NativeDeclare,
     Evaluate as NativeEvaluate,
@@ -182,25 +180,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
-        if (exit.resumesWaiting) {
-            writeResumed(frame, source, id, exit);
-        } else {
-            const choices = outcomesAt(exit, frame.context, source.cleanup);
-            const result: borrow<Outcome | null> = choices.completed;
-            const implicit: borrow<Outcome | null> = choices.left;
-            if (is<Path>(result)) {
-                depart(frame, source, result.transfer);
-            } else if (is<Path>(implicit)) {
-                enterCleanup(frame, source, implicit.transfer, null);
-                if (id.position === source.body.root.position) {
-                    if (is<Task>(source.body.form)) {
-                        frame.emit(new Return(null, false));
-                    } else if (is<SequenceBody | AsyncSequence>(source.body.form)) {
-                        frame.emit(new Yield(null));
-                    }
-                }
-            }
-        }
+        writeFallthrough(frame, source, id, exit);
     }
     if (blocks.len() !== 0 && region !== null && is<Ordered>(region.form)) {
         frame.protectedScopes.remove(node.scope.position);
@@ -801,24 +781,9 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
 
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     const target = source.program.types.argument(source.body.signature.result.type, 0);
-    const value = node.delegated ? writeUse(frame, source, node.value) : writeInto(frame, source, node.value, target);
+    const value = writeInto(frame, source, node.value, target);
     completeAt(frame, source, node.transfer);
-    if (node.delegated) {
-        const item = frame.temporary(armType(source.layout.shapes, target), "item");
-        const body = frame.routine.child();
-        frame.routine.enter(body);
-        const outer = frame.type;
-        frame.type = frame.routine.variables[item].type;
-        const element = frame.add(new Reference(item));
-        frame.type = outer;
-        emitOffer(frame, source, node.waiting, element);
-        frame.routine.leave();
-        const asyncSource = is<AsyncSequence>(source.body.form);
-        const iterable = asyncSource ? frame.add(new AsyncReader(value)) : value;
-        frame.emit(new ForEach(item, iterable, body, asyncSource));
-    } else {
-        emitOffer(frame, source, node.waiting, value);
-    }
+    emitOffer(frame, source, node.waiting, value);
     completeAt(frame, source, node.waiting.resume);
 }
 
@@ -1009,7 +974,7 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     if (!event.reachable || !is<Outcomes>(event.outcomes)) {
         return value;
     }
-    const outcomes = outcomesAt(event, frame.context, source.cleanup);
+    const outcomes = event.at(0);
     const no = is<Impossible>(outcomes.no);
     const yes = is<Impossible>(outcomes.yes);
     if (no === yes) {

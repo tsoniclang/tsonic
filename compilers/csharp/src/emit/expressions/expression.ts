@@ -1,7 +1,7 @@
 import { distinct } from "../../tree/item.js";
 import { Deref, SelectOnly, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
-import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
+import { completeAt, completedAt } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
@@ -197,12 +197,12 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const observed = observe(frame, source, use, operand);
     const result =
         frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
-    const path = completedAt(frame, source, use.observe);
+    const completes = completedAt(source, use.observe);
     let observedValue = result;
-    if (path !== null) {
+    if (completes) {
         const prefix = frame.routine.child();
         frame.routine.enter(prefix);
-        enterCleanup(frame, source, path, null);
+        completeAt(frame, source, use.observe);
         frame.routine.leave();
         if (frame.routine.blocks[prefix].nodes.len() !== 0) {
             if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[result].keyword !== "void") {
@@ -439,7 +439,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             const at = eventAt(source.body, part.install);
             if (
                 at.check !== null ||
-                completedAt(frame, source, part.install) !== null ||
+                completedAt(source, part.install) ||
                 (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())
             ) {
                 incremental = true;

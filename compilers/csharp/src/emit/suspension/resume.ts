@@ -1,4 +1,4 @@
-import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
+import { completeAt, completedAt } from "../cleanup/entries.js";
 import type { Storage } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
@@ -46,10 +46,10 @@ export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, val
         closePaused(frame, source, wait, active);
     }
     const result = frame.add(new Await(value, job));
-    const path = completedAt(frame, source, wait.resume);
-    if (path !== null) {
+    const completes = completedAt(source, wait.resume);
+    if (completes) {
         const kept = frame.keep(result);
-        enterCleanup(frame, source, path, null);
+        completeAt(frame, source, wait.resume);
         return kept;
     }
     return result;

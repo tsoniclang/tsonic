@@ -4,17 +4,15 @@ import type { Layout } from "../../layout/layout.js";
 import { Requirements } from "../../layout/requirements.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import { createList } from "@platform/list";
-import type { Point } from "@core/bodies/structure";
 import { distinct } from "../../tree/item.js";
 import { Variable } from "../../tree/routine.js";
 import { Reference } from "../../tree/expression.js";
 import type { Homes } from "./bindings.js";
 import type { Routine } from "../../tree/routine.js";
-import { Context, type Waiting } from "@program/targets/control/events";
 import { Type } from "../../tree/type.js";
 import { Line, type Statement, Declare } from "../../tree/statement.js";
-import type { Refusal, Program, SourceSite } from "@program/rows/program";
+import type { Refusal } from "@program/targets/refusal";
+import type { Program, SourceSite } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
 export class Frame {
@@ -23,7 +21,7 @@ export class Frame {
     site: SourceSite;
     readonly homes: Homes;
     routine: Routine;
-    context: Context;
+    finalizers: uint32[];
     issue: Refusal | null;
     line: Line;
     type: Type;
@@ -64,7 +62,7 @@ export class Frame {
         this.issue = homes.issue;
         this.homes = move(homes);
         this.routine = move(routine);
-        this.context = new Context(createList<Waiting>(), createList<Point>());
+        this.finalizers = [];
         this.type = new Type("void");
         this.line = new Line("", 1, 1, true);
         this.variants = [];

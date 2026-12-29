@@ -1,7 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import { selectNative } from "../statements/exits.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
-import { type Outcome, Path, Outcomes } from "@program/targets/control/events";
+import { eventAt, emitGroup } from "../frame/events.js";
+import { type Event, type Outcome, Path, Outcomes } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
 import { Syntax } from "../../tree/expression.js";
 import { replace } from "lang:storage";
@@ -117,33 +117,61 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     }
 }
 
-export function completedAt(frame: Frame, source: Source, at: Point): borrow<Departure | null, source> {
+export function completedAt(source: Source, at: Point): boolean {
     const event = eventAt(source.body, at);
     if (!event.reachable) {
-        return null;
+        return false;
     }
     const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
-    if (!is<Outcomes>(rows)) {
-        let work = false;
-        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-            const item: borrow<Outcome | null> = rowAt(rows, i).completed;
-            if (is<Path>(item) && !is<Arrive>(source.cleanup.first(item.transfer.entry))) {
-                work = true;
-                break;
-            }
-        }
-        if (!work) {
-            return null;
+    if (is<Outcomes>(rows)) {
+        return is<Path>(rows.completed);
+    }
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        if (is<Path>(rowAt(rows, i).completed)) {
+            return true;
         }
     }
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).completed;
-    return is<Path>(outcome) ? outcome.transfer : null;
+    return false;
 }
 
 export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
-    const path = completedAt(frame, source, at);
-    if (path !== null) {
-        enterCleanup(frame, source, path, null);
+    const event = eventAt(source.body, at);
+    if (!event.reachable) {
+        return;
+    }
+    if (is<Outcomes>(event.outcomes)) {
+        const path: borrow<Outcome | null> = event.at(0).completed;
+        if (is<Path>(path)) {
+            enterCleanup(frame, source, path.transfer, null);
+        }
+        return;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const result: borrow<Outcome | null> = event.at(group.representative).completed;
+        if (is<Path>(result)) {
+            const block = frame.routine.child();
+            frame.routine.enter(block);
+            enterCleanup(frame, source, result.transfer, null);
+            frame.routine.leave();
+            emitGroup(frame, event, group, rowCount(groups), block);
+        }
+    }
+}
+
+export function failAt(frame: mut<Frame>, source: Source, event: Event): void {
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const failure: borrow<Outcome | null> = event.at(group.representative).failed;
+        if (is<Path>(failure)) {
+            const block = frame.routine.child();
+            frame.routine.enter(block);
+            enterCleanup(frame, source, failure.transfer, null);
+            frame.routine.leave();
+            emitGroup(frame, event, group, rowCount(groups), block);
+        }
     }
 }
 

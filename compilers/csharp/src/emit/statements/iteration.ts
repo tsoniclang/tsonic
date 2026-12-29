@@ -1,3 +1,4 @@
+import { rowAt, rowCount } from "@platform/list";
 import type { Storage } from "@program/targets/control/bodies";
 import { Variable } from "../../tree/routine.js";
 import { completeAt } from "../cleanup/entries.js";
@@ -8,7 +9,7 @@ import { elementOf } from "../values/array.js";
 import { Path, MoveValue } from "@program/targets/control/events";
 import { writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
-import { eventAt, outcomesAt } from "../frame/events.js";
+import { eventAt, emitGroup } from "../frame/events.js";
 import { depart } from "./exits.js";
 import { Syntax } from "../../tree/expression.js";
 import { Declare, Evaluate } from "../../tree/statement.js";
@@ -54,9 +55,17 @@ export function deliver(
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const at = eventAt(source.body, loop.exhausted);
     if (at.reachable) {
-        const outcome: borrow<Outcome | null> = outcomesAt(at, frame.context, source.cleanup).exhausted;
-        if (is<Path>(outcome)) {
-            depart(frame, source, outcome.transfer);
+        const groups = source.cleanup.nativeGroups(at);
+        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+            const group = rowAt(groups, i);
+            const outcome: borrow<Outcome | null> = at.at(group.representative).exhausted;
+            if (is<Path>(outcome)) {
+                const block = frame.routine.child();
+                frame.routine.enter(block);
+                depart(frame, source, outcome.transfer);
+                frame.routine.leave();
+                emitGroup(frame, at, group, rowCount(groups), block);
+            }
         }
     }
 }

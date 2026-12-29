@@ -4,7 +4,7 @@ import { Type } from "../../tree/type.js";
 import type { Outcome } from "@program/targets/control/events";
 import { redirect } from "../statements/exits.js";
 import { Path, FinalizeAt } from "@program/targets/control/events";
-import { eventAt, outcomesAt, resumeAt } from "../frame/events.js";
+import { eventAt, emitGroup, resumeAt } from "../frame/events.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
 import { Evaluate, Yield, Assign, Declare, If, Try } from "../../tree/statement.js";
@@ -17,7 +17,7 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
     if (!at.reachable) {
         return;
     }
-    const outcome: borrow<Outcome | null> = outcomesAt(at, frame.context, source.cleanup).closed;
+    const outcome: borrow<Outcome | null> = at.at(0).closed;
     if (is<Path>(outcome)) {
         const block = frame.routine.child();
         frame.routine.enter(block);
@@ -66,11 +66,23 @@ export function emitOffer(frame: mut<Frame>, source: Source, wait: Suspension, v
         frame.emit(new Yield(value));
         return;
     }
-    const closed: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).closed;
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        offerGroup(frame, source, wait, value, event.at(group.representative).closed);
+        frame.routine.leave();
+        emitGroup(frame, event, group, rowCount(groups), block);
+    }
+}
+
+function offerGroup(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, closed: Outcome | null): void {
     if (!is<Path>(closed)) {
         frame.emit(new Yield(value));
         return;
     }
+    const event = eventAt(source.body, wait.pending);
     const original = frame.claimed;
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);

@@ -1,3 +1,4 @@
+import { Host, Ordinary } from "@program/targets/control/bodies";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Routine } from "../tree/routine.js";
 import type { Facts } from "@program/targets/selection/facts";
@@ -105,14 +106,13 @@ function symbol(program: Program, layout: mut<Layout>, row: Request, method: mut
             break;
         }
     }
-    const instance = program.instance(new Id<InstanceKey>(method.method));
+    const body = layout.shapes.selected.body(method.method, new Host());
     if (
         !entry ||
         !method.executor.isEmpty() ||
         facts.needsProgramThread(method.method) ||
         method.fallible ||
-        instance.form.waits ||
-        instance.form.yields
+        !is<Ordinary>(body.form)
     ) {
         return false;
     }

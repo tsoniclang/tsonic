@@ -2,12 +2,12 @@ import type { Selection } from "@program/targets/control/select";
 import { finishValue } from "./places.js";
 import { CallSignature } from "@core/storage/signature";
 import { Syntax } from "../../tree/expression.js";
-import { completeAt, enterCleanup, ContentCall } from "../cleanup/entries.js";
-import { EnterCleanup, Arrive } from "@program/targets/control/cleanup";
-import { Outcomes, Path, type Event, type Outcome, type Departure } from "@program/targets/control/events";
+import { failAt, completeAt, enterCleanup, ContentCall } from "../cleanup/entries.js";
+import { Arrive } from "@program/targets/control/cleanup";
+import { Path, type Event } from "@program/targets/control/events";
 import { Try, Assign, Declare, Evaluate, Raise } from "../../tree/statement.js";
 import { Reference } from "../../tree/expression.js";
-import { outcomesAt } from "../frame/events.js";
+import { emitGroup } from "../frame/events.js";
 import { lend, resultType } from "../../layout/loan.js";
 import { BindingRef } from "@core/bodies/structure";
 import type { Target } from "@program/targets/control/bodies";
@@ -15,7 +15,7 @@ import { Id } from "@base/identity/id";
 import type { InstanceKey, ExternalKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { DispatchSlot } from "@program/targets/control/bodies";
-import { rowAt, rowCount, type List } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import { eventAt } from "../frame/events.js";
 import { mode } from "../frame/bindings.js";
 import { Invoke, Child } from "../../tree/expression.js";
@@ -133,44 +133,42 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
     if (!event.reachable) {
         return call;
     }
-    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
-    if (!is<Outcomes>(rows)) {
-        let work = false;
-        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
-            const current = rowAt(rows, i);
-            const failed: borrow<Outcome | null> = current.failed;
-            if (
-                current.replacement !== null ||
-                (is<Path>(failed) &&
-                    is<EnterCleanup>(rowAt(source.cleanup.entries, failed.transfer.entry.position).failure))
-            ) {
-                work = true;
-                break;
+    const groups = source.cleanup.nativeGroups(event);
+    let replacement = false;
+    let fails = false;
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const choices = event.at(rowAt(groups, i).representative);
+        const contents = choices.replacement;
+        if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
+            replacement = true;
+        }
+        if (is<Path>(choices.failed)) {
+            fails = true;
+        }
+    }
+    if (replacement) {
+        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+            const group = rowAt(groups, i);
+            const contents = event.at(group.representative).replacement;
+            const arm = frame.routine.child();
+            frame.routine.enter(arm);
+            if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
+                enterCleanup(frame, source, contents, new ContentCall(call));
+            } else {
+                frame.emit(new Evaluate(call));
+                frame.performed = call;
             }
+            frame.routine.leave();
+            emitGroup(frame, event, group, rowCount(groups), arm);
         }
-        if (!work) {
-            return call;
-        }
-    }
-    const choices = outcomesAt(event, frame.context, source.cleanup);
-    const contents = choices.replacement;
-    if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
-        enterCleanup(frame, source, contents, new ContentCall(call));
         return call;
     }
-    const outcome: borrow<Outcome | null> = choices.failed;
-    if (!is<Path>(outcome)) {
-        return call;
-    }
-    const departure: borrow<Departure> = outcome.transfer;
-    const entry = rowAt(source.cleanup.entries, departure.entry.position);
-    const route = entry.failure;
-    if (!is<EnterCleanup>(route)) {
+    if (!fails) {
         return call;
     }
     const handler = frame.routine.child();
     frame.routine.enter(handler);
-    enterCleanup(frame, source, departure, null);
+    failAt(frame, source, event);
     if (frame.routine.blocks[handler].nodes.len() === 0) {
         frame.routine.leave();
         return call;

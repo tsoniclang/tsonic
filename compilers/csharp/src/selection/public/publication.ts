@@ -1,5 +1,5 @@
 import type { Facts } from "@program/targets/selection/facts";
-import { Host } from "@program/targets/control/bodies";
+import { Host, Task } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
 import { optionalPayload } from "@program/types/type-contents";
 import { scalarInput } from "../../layout/loan.js";
@@ -172,7 +172,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
         }
         if (input.content.mutable()) {
             if (waits) {
-                if (!instance.form.waits || body.canSuspend) {
+                if (!is<Task>(body.form) || body.canSuspend) {
                     return forms.error(
                         program,
                         input.type,
