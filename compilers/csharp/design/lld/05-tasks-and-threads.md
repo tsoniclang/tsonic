@@ -406,9 +406,10 @@ Neither entry creates a second event loop.
 
 ## 13. Suspension and background transfer
 
-Both `task.suspend` signatures use their own selected external ids and
-caller executor. Move the registration into its subscription. Install its
-idempotent stop on the current frame. The first resume reserves one
+Both `task.suspend` signatures call the one selected `driver.install` body.
+Forward the executor when demanded, register, detach, question or null,
+and delivery. The package owns the subscription. The waiting frame
+retains the continuation, result and returned stop action. The first resume reserves one
 delivery. It cannot run the continuation inside registration. Registration
 failure invalidates any staged result. Release the callbacks without
 requesting detach or invoking a question in that case.
