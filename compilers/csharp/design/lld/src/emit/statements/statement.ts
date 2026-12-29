@@ -41,7 +41,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     design();
 }
 
-/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. */
+/** [lld] Write LocalFunction for a reserved lexical closure after observing its captures in order. Otherwise initialize the native binding. When a byref local crosses suspension, use writeStoredLoan to evaluate the loan once and retainLocal for its stable home. A CLR ref cannot survive await or yield. Apply successful acquisition once in either case. If the selected initializer has type never, evaluate its effects and close the block with finishNever. There is no native variable or completed installation on that path. A captured loan also requires a stable descriptor at its declaration, before a closure can refer to it. */
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }

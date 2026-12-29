@@ -25,7 +25,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     design();
 }
 
-/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. */
+/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. Snapshot an unaddressed read value, including an unchanged foreach element, since the CLR forbids taking a writable reference to that iteration variable. */
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

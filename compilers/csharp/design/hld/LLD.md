@@ -1126,3 +1126,22 @@ conversion from `UnionLoan` reads the selected source payload
 before inspecting native fields. The absence arm has a tag and
 no payload. Preserve any evaluation of the original expression
 and produce the empty representation without accessing `a0`.
+
+### Locations visible on cleanup and suspension
+
+A saved invocation result can be ended at invocation completion. Declare
+its selected home before executing that completion. A pending return
+owned across a native finalizer can be ended by failure of that
+finalizer. If the payload carries a duty, reserve its home outside the
+protected region, install there before arming its guard and return the
+same value. Leave pending control with the CLR. Share an existing
+outer payload home with a nested join.
+
+An owned input that must supply a stable address keeps its parameter
+name. At body entry initialize a cell from it. Subsequent uses read
+the cell, including the end of the input. A captured or suspended
+loan stores the original descriptor or a getter over the stable root
+and saved coordinates. A copied input uses the actual observation for
+its snapshot. A selected independent input in `Signature.homes` travels
+as a value before its home is initialized. A read-only iteration value
+without an address requirement may likewise provide a snapshot.

@@ -38,6 +38,8 @@ export class Frame {
     joins: FinalizerJoin[];
     /** [lld] Active Sequence.enter selectors by finalizer body. Explicit joins publish their existing selector. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;
+    pendingResults: Set<uint32>;
+    resultHome: uint32 | null;
 
     /** [lld] Append to the current block with the selected range. */
     emit(this: mut<Frame>, item: owned<Statement>): void {

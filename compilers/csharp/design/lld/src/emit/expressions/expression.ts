@@ -32,7 +32,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Visit the child once at observe. Respect access, activation, last and support. Store the required value or place into save before another child can affect it. */
+/** [lld] Visit the child once at observe. Respect access, activation, last and support. Store the required value or place into save before another child can affect it. Scope resultHome to an owned call with a selected save. Restore the outer destination immediately after generating this expression. */
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
@@ -176,12 +176,12 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     design();
 }
 
-/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. */
+/** [lld] Evaluate a loan once. Forward its typed descriptor or capture its selected managed backing. A newly produced call value with no selected place and an owned result can initialize its own cell. Never return a byref to a temporary expression. A copied input gets a snapshot of its actual value even when shared names a synthetic wholeBacking. Reuse an existing descriptor, including through a projected borrowed field. A plain ref local is never closed over. */
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
 
-/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. */
+/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. An owned parameter can also require a stable local. Method and activation signatures keep the original name. The first executable block initializes its cell exactly once. */
 export function stableHome(frame: mut<Frame>, slot: uint32): void {
     design();
 }

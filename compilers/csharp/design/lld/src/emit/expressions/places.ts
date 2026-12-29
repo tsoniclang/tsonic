@@ -14,7 +14,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     design();
 }
 
-/** [lld] Put a required observation or stable coordinate into the named binding. Use the destination binding's physical representation. A value home for a union receives the selected member or union before later arguments run, even when the consumer borrows it. A managed loan saved for lending retains its descriptor by value. A suspended save of a byref location also uses retainLocal. Keep the location for a mutable source. An unchanged readonly collection descriptor can itself be saved by value when the original address is not required. Never bind a ref to the descriptor as though it were the referent. When a call creates an owner whose whole place is lent, keep that owner in the named home if it has a physical or semantic end, even without a second observation save. No managed byref survives a pause. */
+/** [lld] Put a required observation or stable coordinate into the named binding. Use the destination binding's physical representation. A value home for a union receives the selected member or union before later arguments run, even when the consumer borrows it. A managed loan saved for lending retains its descriptor by value. A suspended save of a byref location also uses retainLocal. Keep the location for a mutable source. An unchanged readonly collection descriptor can itself be saved by value when the original address is not required. Never bind a ref to the descriptor as though it were the referent. When a call creates an owner whose whole place is lent, keep that owner in the named home if it has a physical or semantic end, even without a second observation save. No managed byref survives a pause. Stabilize a named owning root before saving a suspended or captured loan. A whole slot with a descriptor is already stable. A copied observation belongs to its own cell. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
@@ -39,7 +39,7 @@ function addressable(source: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. */
+/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. An owned invocation result with a selected save must be declared before invocation cleanup that names it. Use the caller’s scoped resultHome instead of another temporary. Return the same home to save. */
 export function finishValue(frame: mut<Frame>, source: Source, at: Point, value: uint32, reference: string): uint32 {
     design();
 }

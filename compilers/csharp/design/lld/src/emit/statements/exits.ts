@@ -18,7 +18,7 @@ export function arrive(frame: mut<Frame>, source: Source, transfer: Departure): 
     design();
 }
 
-/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. */
+/** [lld] Apply the reachable Install of the pending payload before its Leave. Emit the selected events as a native prefix after saving the payload, so a replacing finalizer can release the original result. Preserve the payload before work. A selected FinalizeAt entering an explicit join routes there instead of emitting the original CLR jump. A throw still enters through the CLR fault handler. Preserve one payload across the selected native groups. Each group follows its own destination, including the selector and saved result of an outer join. When a native finalizer has reserved this result, assign its payload exactly once before the guards. Return that same local. */
 export function leaving(
     frame: mut<Frame>,
     source: Source,
@@ -84,7 +84,7 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
     design();
 }
 
-/** [lld] Write the lexical native finalizer once. If emission needed a selector, initialize it outside the protected body and let each incoming FinalizeAt set it. Keep the ordinary CLR pending transfer. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
+/** [lld] Write the lexical native finalizer once. If emission needed a selector, initialize it outside the protected body and let each incoming FinalizeAt set it. Keep the ordinary CLR pending transfer. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. A pending owned result with a duty may be displaced by a failing native finally. Reserve its supplied payload home before the protected region so cleanup can name it. */
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
     design();
 }
@@ -96,5 +96,10 @@ export function selectNative(frame: mut<Frame>, departure: Departure): void {
 
 /** [lld] On resumesWaiting complete only local cleanup and carry selectors to later finalizers. Otherwise send each native group to its completed destination or implicit exit. Emit an implicit terminal return or yield break only at the root. */
 export function writeFallthrough(frame: mut<Frame>, source: Source, id: StatementRef, event: Event): void {
+    design();
+}
+
+/** [lld] Declare the owned payload of a pending return with a physical or authored end before entering a native protected region. Share storage with an enclosing join. */
+function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
     design();
 }

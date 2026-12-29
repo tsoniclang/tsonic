@@ -81,12 +81,12 @@ export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable 
     design();
 }
 
-/** [lld] Apply storedInput to the formal slot, including a borrowed receiver. Preserve its authored name. A constructor creates its receiver locally. */
+/** [lld] Apply storedInput to the formal slot, including a borrowed receiver. Preserve its authored name. A constructor creates its receiver locally. Use the original input number when checking for an independent home. Preserve the value input as a source for initialization, without a loan descriptor. */
 function installInput(
     layout: mut<Layout>,
     routine: mut<Routine>,
     body: SelectedBody,
-    input: Binding,
+    id: BindingRef,
     slot: uint32,
 ): void {
     design();
