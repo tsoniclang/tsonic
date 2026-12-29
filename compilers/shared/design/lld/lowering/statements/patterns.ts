@@ -7,18 +7,48 @@ import { design } from "../../design.js";
 import { type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { type Expecting, Unpacking, type UnpackingList } from "../../typing/rows/statements.js";
+import { type Expecting, Unpacking, type UnpackingList, type Sequence } from "../../typing/rows/statements.js";
+import type { LocalId } from "../../typing/rows/locals.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld]
+ * Resolve binding identity before lowering a pattern. A part transferred
+ * directly to a name of the same type and access acquires the authored
+ * binding at the destructure statement, in the enclosing scope. A default,
+ * a conversion or another intervening operation keeps separate storage.
+ * Only inputs introduced by this pattern can supply a direct binding.
+ */
+export class PatternBindings {
+    constructor(rows: TypedRows, group: Sequence) {
+        design();
+    }
+
+    /** [lld] Return the declaration owning the part or the part itself. */
+    destination(input: LocalId): LocalId {
+        design();
+    }
+
+    /** [lld] Identify a declaration already acquired by the pattern. */
+    input(destination: LocalId): LocalId | null {
+        design();
+    }
+}
+
+/** [lld]
  * Visit one source, ordered selectors, field positions, holes and rest.
- * UnpackingList transfers hidden parts atomically. Leave holes unbound.
+ * UnpackingList transfers the parts atomically. Leave holes unbound.
  * Name the count and skipped storage from that same acquisition when present.
  * A rest part names the tail binding. Records have neither count nor skipped storage.
  * Keep later checks, defaults and declarations in source order. Failure
  * preserves the earlier acquisitions and skips all later work.
  */
-export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Unpacking | UnpackingList): void {
+export function unpack(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Unpacking | UnpackingList,
+    bindings: PatternBindings,
+): void {
     design();
 }
 

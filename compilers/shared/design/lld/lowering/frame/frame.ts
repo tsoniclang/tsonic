@@ -205,6 +205,11 @@ export class Frame {
         design();
     }
 
+    /** [lld] Resolve a direct pattern declaration to the slot acquired for it in the enclosing scope. */
+    bindPart(this: mut<Frame>, id: LocalId, input: LocalId): void {
+        design();
+    }
+
     slot(local: LocalId): SlotId {
         design();
     }
