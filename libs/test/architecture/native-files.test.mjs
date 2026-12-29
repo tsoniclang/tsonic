@@ -367,8 +367,9 @@ checkTargetFiles(root, [
     })),
     {
         path: "common/src/threads/notice.js.ts",
-        decision: "Claude and Ada, 29 December 2026, A-2851. Use the local Wake for same-thread notifications.",
-        measurements: "A blocking wait prevents Node from delivering a notification. No cross-thread ticket is needed.",
+        decision: "Claude and Ada, 29 December 2026, A-2858. Post channel notices to the owning JavaScript loop.",
+        measurements:
+            "Only a port and numeric ticket travel. Use the existing loop subscriptions without a readiness broker.",
         tests: "test/contracts/threads/channel-async.ts and test/contracts/threads/reached-pooled.ts",
     },
     ...["js", "mojo"].map(target => ({

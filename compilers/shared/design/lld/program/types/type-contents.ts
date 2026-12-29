@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other
+ * A type-only exposure has an ArgumentPart with no passing mode. Stored arguments and
+ * pending deliveries have owned edges. Absent arguments have no edge.
  */
 
 import { design } from "../../design.js";

@@ -416,7 +416,7 @@ export class Layouts {
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const part = signature ? types.parameterType(type, slot) : types.argument(type, slot);
             const storage = types.hiddenArgument(type, slot);
-            if (storage !== null && storage.present() && !types.kind(part).same(kindVoid)) {
+            if (storage !== null && storage.holds() && !types.kind(part).same(kindVoid)) {
                 this.contain(headers, type, part);
             } else {
                 this.include(headers, part);

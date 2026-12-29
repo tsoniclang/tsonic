@@ -8,6 +8,22 @@ import { joined } from "./build.mjs";
 const root = new URL("../../", import.meta.url);
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("runtime/", root));
 // The host and the target share the same Program implementation.
+const { addFrame, addExecutor } = await import(
+    new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
+);
+
+export async function caseEngine() {
+    const api = await engine();
+    return {
+        ...api,
+        checkSource(project) {
+            addFrame(api, project);
+            addExecutor(api, project);
+            return api.checkSource(project);
+        },
+    };
+}
+
 export async function engine() {
     const command = fileURLToPath(new URL("../../build/build.mjs", import.meta.url));
     const manifest =
@@ -52,7 +68,7 @@ export function adapter(api) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
-        for (const id of api.externalIds(program)) {
+        for (const { id } of api.externals(program)) {
             if (!id.startsWith("boundary#") && id !== "turn#later") {
                 continue;
             }

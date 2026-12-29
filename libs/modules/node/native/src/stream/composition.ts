@@ -55,8 +55,9 @@ class Stages implements Transfers {
 
     check(): void {
         let guard = this.status.lock();
-        if (guard.value.error !== null) {
-            throw new Error(guard.value.error.clone());
+        const errorText = guard.value.error;
+        if (errorText !== null) {
+            throw new Error(errorText);
         }
         if (guard.value.closed) {
             throw new Error(prematureCloseMessage());

@@ -149,7 +149,13 @@ export class Turns {
     }
 
     admit(this: mut<Turns>, id: uint64): void {
-        if (!this.frames.containsKey(id) || this.frames[id].queued) {
+        // Frame and subscription tickets share a non-reusing counter.
+        // signal ignores a detached or already signalled subscription.
+        if (!this.frames.containsKey(id)) {
+            this.signal(id, null);
+            return;
+        }
+        if (this.frames[id].queued) {
             return;
         }
         this.ready.push(id);

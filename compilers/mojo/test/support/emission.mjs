@@ -1,7 +1,7 @@
 // The outputs of shared cases without Mojo.
 import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
-import { linkTurn, turn } from "./adapter.mjs";
+import { checkWithDriver, linkTurn, turn } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
@@ -22,15 +22,16 @@ export async function localCases() {
 
 // Links with invented names for the functions and classes without a body.
 function linkAll(options, program) {
-    const used = linkBoundary(program, options),
-        linked = new Set(used);
-    for (const { id, fails, declaringClass, constructs, name, inputs } of api.externals(program)) {
+    const linked = new Set();
+    const used = linkBoundary(program, options, linked);
+    for (const site of api.externals(program)) {
+        const { id, fails, declaringClass, constructs, name, inputs } = site;
         if (linked.has(id)) {
             continue;
         }
         linked.add(id);
-        if (id === turn) {
-            linkTurn(options);
+        if (turn(site)) {
+            linkTurn(options, id);
             continue;
         }
         api.linkFunction(options, id, "native", declaringClass ?? "", constructs ? "__init__" : name);
@@ -42,7 +43,7 @@ function linkAll(options, program) {
         }
     }
     for (const { id, name } of api.externalClasses(program)) {
-        if (!used.has(id)) {
+        if (!linked.has(id)) {
             api.linkClass(options, id, "native", name);
         }
     }
@@ -63,14 +64,17 @@ function emitted(program, positions) {
 }
 
 export function signatureOutcome(source) {
-    return outcomeOf(api, api.checkSource(build(api, projectOf({ source, library: true }))));
+    return outcomeOf(
+        api,
+        api.checkSource(build(api, projectOf({ source, library: true, ambient: { app: ["lang:all"] } }))),
+    );
 }
 
 // The projects of an accepted case. A target refuses two functions with one name in one output, so the second one has an output of
 // its own.
 export function projectsOf(content) {
     const source = targetFiles(projectOf(content));
-    const result = api.checkSource(build(api, source)),
+    const result = checkWithDriver(build(api, source)),
         { program } = result;
     if (program === null) {
         throw new Error(
@@ -97,7 +101,16 @@ export function projectsOf(content) {
     const calls = new Set(content.calls?.map(row => row.call));
     const missing = entry => entry.root !== root || !calls.has(entry.name);
     const hold = projects.filter((_, i) => !content.calls || rounds[i].some(position => missing(entries[position])));
-    return { projects, hold, linked: outside.some(({ id }) => id !== turn && !id.startsWith("boundary#")) };
+    return {
+        projects,
+        hold,
+        linked: outside.some(
+            site =>
+                !turn(site) &&
+                !site.id.startsWith("boundary#") &&
+                !(site.instance === "app" && site.source === "boundary"),
+        ),
+    };
 }
 
 // Hold every export of an uncovered selection. Stand-in links allow emission only.

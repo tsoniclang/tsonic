@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Everything that a value of a type owns, each type once
+ * Only transfer queries follow pure type exposure. Stored values and pending deliveries participate in ownership duties.
  * Excludes: What the answer is for
  */
 
@@ -11,7 +12,7 @@ import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Duty } from "../../verify/state/evidence.js";
 import type { Layouts } from "./layouts.js";
 
-// Include hidden arguments for containment and obligations. A host call exposes only visible parts.
+// Include hidden and exposed arguments for transfer. A host call exposes only visible parts.
 export function inside(headers: Headers, layouts: Layouts, type: TypeId, hidden: boolean): IdList<TypeRow> {
     design();
 }

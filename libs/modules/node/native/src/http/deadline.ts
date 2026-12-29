@@ -30,10 +30,11 @@ export class Deadline {
             return false;
         }
         let guard = this.timer.lock();
-        if (guard.value === null || guard.value.isClosed()) {
+        const timer: borrow<Timer | null> = guard.value;
+        if (timer === null || timer.isClosed()) {
             return false;
         }
-        guard.value.refresh();
+        timer.refresh();
         return true;
     }
 

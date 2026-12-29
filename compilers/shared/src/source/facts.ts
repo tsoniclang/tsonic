@@ -313,6 +313,12 @@ class HiddenStorage implements ImplicitlyCopyable {
     present(): boolean {
         return !this.same(argumentAbsent);
     }
+    holds(): boolean {
+        return this.stored() || this.pending();
+    }
+    stored(): boolean {
+        return this.same(argumentStored);
+    }
     pending(): boolean {
         return this.same(argumentPending);
     }
@@ -325,6 +331,7 @@ export type { HiddenStorage };
 
 const argumentStored = new HiddenStorage("Stored");
 const argumentPending = new HiddenStorage("Pending");
+const argumentExposed = new HiddenStorage("Exposed");
 const argumentAbsent = new HiddenStorage("Absent");
 
 // Only a type head supplied by the platform reader can carry this evidence.
@@ -845,6 +852,9 @@ export function factNamed(name: string, value: string): Fact | null {
         }
         if (value === "pending") {
             return argumentPending;
+        }
+        if (value === "exposed") {
+            return argumentExposed;
         }
         return value === "absent" ? argumentAbsent : null;
     }

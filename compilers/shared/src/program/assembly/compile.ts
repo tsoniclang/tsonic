@@ -326,7 +326,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     let types = move(tasks).intoTypes();
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
-    rows.closeNativeBounds(types);
+    rows.closeThreadBounds(types);
     names(bindings, types, rows);
     let program = new Program(
         move(types),

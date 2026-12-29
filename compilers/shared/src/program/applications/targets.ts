@@ -255,7 +255,7 @@ function storedResult(headers: Headers, demand: Demand, external: ExternalId): b
         return false;
     }
     const storage = types.hiddenArgument(owner, variable.position);
-    return storage !== null && storage.present() && !storage.pending();
+    return storage !== null && storage.stored();
 }
 
 // A stored receiver parameter returned as itself is data from the program.

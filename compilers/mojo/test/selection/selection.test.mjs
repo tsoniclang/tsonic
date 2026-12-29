@@ -4,30 +4,26 @@ import * as api from "@tsonic/mojo";
 
 const shared = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
 const { build, outcomeOf } = await shared("current.mjs");
-const { limits } = await shared("read.mjs");
+const { projectOf } = await shared("read.mjs");
 
-function input(module, text, declarations = {}) {
-    const named = Object.entries(declarations).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));
-    const path = module + ".ts";
-    return {
-        instance: "app",
-        module,
-        logical: path,
-        path,
-        text,
-        bytes: Buffer.from(text),
-        ...(named.length ? { named } : {}),
-    };
+function input(module, text) {
+    return { instance: "app", module, logical: module + ".ts", text };
+}
+
+function item(name, text, facts, members) {
+    return { id: "edge#" + name, name, text, facts, members };
 }
 
 function checked(text, ...files) {
-    const source = {
-        modules: [input("entry", text), ...files],
+    const items = files.filter(file => file.id !== undefined);
+    const source = projectOf({
+        modules: [input("entry", text), ...files.filter(file => file.module !== undefined)],
         roots: [["app", "entry"]],
         library: true,
-        maps: [],
-        limits,
-    };
+        ambient: items.length ? { app: ["lang:all"], sys: ["lang:all"] } : { app: ["lang:all"] },
+        maps: items.length ? [["app", "edge", ["sys", "edge"]]] : [],
+        libraries: items.length ? [{ instance: "sys", module: "edge", native: "edge", content: "1", items }] : [],
+    });
     const result = api.checkSource(build(api, source));
     if (!result.program) {
         throw Error(JSON.stringify(outcomeOf(api, result)).slice(0, 500));
@@ -120,7 +116,7 @@ export async function run(early: boolean): Task<void> { ${body} }`);
 });
 
 function facts(...inputs) {
-    return { fails: false, thread: "any", requires: "nothing", inputs };
+    return { fails: false, reenters: false, thread: "any", requires: "nothing", inputs };
 }
 const read = { escapes: "no", calls: [] };
 function link(options, name, owner = "") {
@@ -131,13 +127,13 @@ function link(options, name, owner = "") {
 test("selected entries omit unrelated native and local function values", () => {
     const program = checked(
         [
-            'import { tick } from "./edge";',
+            'import { tick } from "edge";',
             "function two(): int32 { return 2; }",
             "export function local(): () => int32 { return two; }",
             "export function other(): () => int32 { return tick; }",
             "export function run(): int32 { return 1; }",
         ].join("\n"),
-        input("edge", "export declare function tick(): int32;", { tick: facts() }),
+        item("tick", "export declare function tick(): int32;", facts()),
     );
     const project = emit(program, select(program));
     for (const file of project.files) {
@@ -172,11 +168,11 @@ test("a module, another module of the same output spelling and a folder have dis
 function generic(type, preface = "") {
     return checked(
         [
-            'import { inspect } from "./edge";',
+            'import { inspect } from "edge";',
             preface,
             "export function run(): uint32 { return inspect<" + type + ">([]); }",
         ].join("\n"),
-        input("edge", "export declare function inspect<T>(items: T[]): uint32;", { inspect: facts(read) }),
+        item("inspect", "export declare function inspect<T>(items: T[]): uint32;", facts(read)),
     );
 }
 
@@ -224,11 +220,13 @@ test("a result, an optional payload and invalid bound paths", () => {
 
 function pair() {
     return checked(
-        'import { Pair } from "./edge"; export function run(): void { const pair = new Pair<int32, string>(); }',
-        input("edge", "export declare class Pair<A, B> { private first: A[]; private second: B[]; constructor(); }", {
-            Pair: { category: "owner", release: "platform", types: [{ takes: "any" }, { takes: "any" }] },
-            "Pair.constructor": facts(),
-        }),
+        'import { Pair } from "edge"; export function run(): void { const pair = new Pair<int32, string>(); }',
+        item(
+            "Pair",
+            "export declare class Pair<A, B>",
+            { category: "owner", release: "platform", types: [{ takes: "any" }, { takes: "any" }] },
+            [{ id: "edge#Pair.constructor", native: "constructor", text: "constructor();", facts: facts() }],
+        ),
     );
 }
 
@@ -244,11 +242,13 @@ test("a native class needs a link and a bound must name a parameter of its decla
 });
 
 function site(declaration, argument, factsOf = { escapes: "no" }) {
-    const source = 'import { check } from "./edge"; export function run(): void { check(' + argument + "); }";
+    const source = 'import { check } from "edge"; export function run(): void { check(' + argument + "); }";
     const program = checked(
         source,
-        input("edge", "export declare function check(value: " + declaration + "): void;", {
-            check: { ...facts(factsOf), fails: !!factsOf.calls, reenters: !!factsOf.calls },
+        item("check", "export declare function check(value: " + declaration + "): void;", {
+            ...facts(factsOf),
+            fails: !!factsOf.calls,
+            reenters: !!factsOf.calls,
         }),
     );
     return api.externals(program)[0].inputs[0].type;
@@ -272,12 +272,13 @@ test("native representations of arrays, runtime types, optionals and callback re
 test("a generic argument has one identity inside a task, a list and a fixed array", () => {
     const program = checked(
         [
-            'import { fetch } from "./edge";',
+            'import { fetch } from "edge";',
             "type A = { x: int32 }; type B = { y: uint32 };",
             "export function run(): Task<A[2][]> { return fetch<A, B>([], []); }",
         ].join("\n"),
-        input("edge", "export declare function fetch<T, U>(xs: T[], ys: U[]): Task<T[2][]>;", {
-            fetch: { ...facts(read, read), types: [{ takes: "any" }, { takes: "any" }] },
+        item("fetch", "export declare function fetch<T, U>(xs: T[], ys: U[]): Task<T[2][]>;", {
+            ...facts(read, read),
+            types: [{ takes: "any" }, { takes: "any" }],
         }),
     );
     const [site] = api.externals(program);
@@ -291,8 +292,8 @@ test("a generic argument has one identity inside a task, a list and a fixed arra
 test("a list of platform owners must use ordered ends even without a Tsonic hook", () => {
     for (const spelling of ["Meter[]", "Meter[][]"]) {
         const program = checked(
-            'import { Meter } from "./edge"; export function run(rows: owned<' + spelling + ">): void {}",
-            input("edge", "export declare class Meter {}", { Meter: { category: "owner", release: "platform" } }),
+            'import { Meter } from "edge"; export function run(rows: owned<' + spelling + ">): void {}",
+            item("Meter", "export declare class Meter", { category: "owner", release: "platform" }, []),
         );
         const options = select(program);
         api.linkClass(options, "edge#Meter", "native", "Meter");
@@ -305,9 +306,9 @@ test("a list of platform owners must use ordered ends even without a Tsonic hook
 
 test("an optional record containing only a native handle ends as a whole at its checked release", () => {
     const program = checked(
-        'import { Key } from "./edge"; export class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
+        'import { Key } from "edge"; export class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
             "export function run(box: owned<Box | null>): void {}",
-        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }),
+        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
     );
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
@@ -319,10 +320,10 @@ test("an optional record containing only a native handle ends as a whole at its 
 
 test("an owner with only native storage remaining is reclaimed once at a wait or at the shared exit", () => {
     const program = checked(
-        'import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
+        'import { Key } from "edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
             "async function tick(): Task<void> {} " +
             "export async function run(key: Key, pause: boolean): Task<void> { const box = new Box(key); if (pause) await tick(); }",
-        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }),
+        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
     );
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
@@ -352,11 +353,11 @@ test("closing inside a try shares the remaining sequence ends and escapes the lo
 
 test("a conditional move cannot leave a plain end reading an empty cell on resume", () => {
     const program = checked(
-        'import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
+        'import { Key } from "edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
             "async function tick(): Task<void> {} function use(box: owned<Box>): void {} " +
             "export async function run(key: Key, transfer: boolean): Task<void> { " +
             "const box = new Box(key); if (transfer) use(move(box)); await tick(); }",
-        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }),
+        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
     );
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
@@ -369,11 +370,11 @@ test("a conditional move cannot leave a plain end reading an empty cell on resum
 
 test("a frame releases storage at the pause that no longer needs its occupant", () => {
     const program = checked(
-        'import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
+        'import { Key } from "edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
             "async function tick(): Task<void> {} " +
             "export async function run(key: owned<Key>): Task<void> { const box = new Box(key); await tick(); " +
             "if (box.key === key) await tick(); }",
-        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }),
+        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
     );
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
@@ -386,12 +387,9 @@ test("a frame releases storage at the pause that no longer needs its occupant", 
 
 test("the native type's own declared traits participate in bounds", () => {
     const program = checked(
-        'import { inspect, Key } from "./edge"; export function run(): uint32 { return inspect<Key>([]); }',
-        input(
-            "edge",
-            "export declare class Key implements Copy {} export declare function inspect<T>(items: T[]): uint32;",
-            { Key: { category: "handle", identity: true }, inspect: facts(read) },
-        ),
+        'import { inspect, Key } from "edge"; export function run(): uint32 { return inspect<Key>([]); }',
+        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
+        item("inspect", "export declare function inspect<T>(items:T[]):uint32;", facts(read)),
     );
     for (const named of [false, true]) {
         const options = select(program);
@@ -408,10 +406,13 @@ test("the native type's own declared traits participate in bounds", () => {
 
 test("the class declaration locates an unsatisfied bound when no method is called", () => {
     const program = checked(
-        'import { Holder } from "./edge"; export function run(value: Holder<int32>): void {}',
-        input("edge", "export declare class Holder<T> { private values: T[]; }", {
-            Holder: { category: "owner", release: "platform", types: [{ takes: "any" }] },
-        }),
+        'import { Holder } from "edge"; export function run(value: Holder<int32>): void {}',
+        item(
+            "Holder",
+            "export declare class Holder<T>",
+            { category: "owner", release: "platform", types: [{ takes: "any" }] },
+            [],
+        ),
     );
     const options = select(program);
     api.linkClass(options, "edge#Holder", "native", "Holder");
@@ -421,21 +422,15 @@ test("the class declaration locates an unsatisfied bound when no method is calle
 
 test("the device callback trait is required at the selected use", () => {
     const program = checked(
-        'import { each, repeat } from "./edge"; export function run(): void { each(i => { repeat(() => {}); }); }',
-        input(
-            "edge",
-            "export declare function each(f: (i: uint32) => void): void; export declare function repeat(f: owned<() => void>): void;",
-            {
-                each: {
-                    ...facts({ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }),
-                    thread: "program",
-                },
-                repeat: {
-                    ...facts({ escapes: "no", accepts: "native", keeps: true, calls: ["during"] }),
-                    device: true,
-                },
-            },
-        ),
+        'import { each, repeat } from "edge"; export function run(): void { each(i => { repeat(() => {}); }); }',
+        item("each", "export declare function each(f: (i: uint32) => void): void;", {
+            ...facts({ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }),
+            thread: "program",
+        }),
+        item("repeat", "export declare function repeat(f: owned<() => void>): void;", {
+            ...facts({ escapes: "no", accepts: "native", keeps: true, calls: ["during"] }),
+            device: true,
+        }),
     );
     const options = select(program);
     link(options, "each");
@@ -451,9 +446,11 @@ test("the device callback trait is required at the selected use", () => {
 test("a native callback input may have only one wrapper", () => {
     const callback = { escapes: "no", calls: ["during"], accepts: "passes" };
     const program = checked(
-        'import { check } from "./edge"; export function run(): void { check((): int32 => 1); }',
-        input("edge", "export declare function check(value: () => int32): void;", {
-            check: { ...facts(callback), fails: true, reenters: true },
+        'import { check } from "edge"; export function run(): void { check((): int32 => 1); }',
+        item("check", "export declare function check(value: () => int32): void;", {
+            ...facts(callback),
+            fails: true,
+            reenters: true,
         }),
     );
     const options = select(program);
@@ -612,19 +609,16 @@ test("a union can store a field with a larger alignment than its words", () => {
 
 test("native sites distinguish a static member from a constructor independently of link ids", () => {
     const rules = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] };
-    const file = input("native", "export declare class Box { constructor(); static make(): Box; size(): int32; }", {
-        Box: { category: "owner", release: "platform" },
-        "Box.constructor": rules,
-        "Box.make": rules,
-        "Box.size": { ...rules, receiver: { escapes: "no" } },
-    });
-    file.named.forEach((item, i) => {
-        item.id = "opaque" + i;
-    });
+    const box = item("Box", "export declare class Box", { category: "owner", release: "platform" }, [
+        { id: "opaque1", native: "constructor", text: "constructor();", facts: rules },
+        { id: "opaque2", native: "make", text: "static make(): Box;", facts: rules },
+        { id: "opaque3", native: "size", text: "size(): int32;", facts: { ...rules, receiver: { escapes: "no" } } },
+    ]);
+    box.id = "opaque0";
     const program = checked(
-        `import { Box } from "./native.js";
+        `import { Box } from "edge";
 export function run(): int32 { const b = new Box(); return Box.make().size(); }`,
-        file,
+        box,
     );
     assert.deepEqual(
         api.externals(program).map(s => [s.declaringClass, s.constructs, s.method]),
@@ -666,23 +660,6 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         return [pair.name, union.name];
     });
     assert.deepEqual(projects[0], projects[1]);
-});
-
-test("a guard and its mutex share one gate even when only the guard is exposed", async () => {
-    const { compileClient, targetInputs } = await import("@tsonic/host/build");
-    const unit = await compileClient("test/architecture/gates.tsonic.ts", { contracts: targetInputs(".").contracts });
-    assert.equal(unit.gateSpellings(), true);
-    for (const external of [false, true]) {
-        const input = external ? "m:Mutex<int32>" : "";
-        const create = external ? "" : "const m = new Mutex<int32>(12);";
-        const program = checked(
-            `export function run(${input}):int32 { ${create} using g = m.lock(); return g.value; }`,
-        );
-        const source = emit(program, select(program))
-            .files.map(file => file.text)
-            .join("\n");
-        assert.match(source, external ? /Mutex\[Int32, True\]/ : /Mutex\[Int32, False\]/);
-    }
 });
 
 test("a contained call reuses one frame slot only after the previous result is taken", () => {

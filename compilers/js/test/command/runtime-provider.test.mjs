@@ -29,6 +29,29 @@ test("an unused driver contributes no host failure call to the output", () => {
     }
 });
 
+test("a synchronous main drains nested microtasks after the callbacks already queued", () => {
+    const cwd = project(`import { microtask } from "common:tasks";
+import { mark } from "./native";
+export function main(): void {
+    microtask((): void => {
+        mark(1);
+        microtask((): void => { mark(3); });
+    });
+    microtask((): void => { mark(2); });
+    mark(0);
+}`);
+    writeFileSync(
+        join(cwd, "src/native.ts"),
+        `import { attr, native } from "lang:attributes";
+import { mark as record } from "./provider.js";
+attr(native({ binds: record, fails: true, thread: "program", reenters: false, requires: "nothing" }));
+export declare function mark(value: int32): void;`,
+    );
+    writeFileSync(join(cwd, "src/provider.js"), "export function mark(value) { console.log(value); }");
+    run(cwd, [command, "build"]);
+    assert.equal(run(cwd, ["out/js/start.mjs"]).stdout, "0\n1\n2\n3\n");
+});
+
 test("the wrapper must declare its own common dependency for private imports", () => {
     const cwd = project(pure, metadata => {
         metadata.dependencies = {};
@@ -208,6 +231,31 @@ test("unreached job and scope operations do not demand a JavaScript provider", (
         }
         export function main(): void {}`,
     );
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
+test("a blocked channel wait fails without losing the lock or the queued item", () => {
+    const cwd = project(`import { channel } from "common:threads";
+export function main(): void {
+    const jobs = channel<uint32>(1);
+    const blocked = "Cannot wait on the only JavaScript thread because no other thread can notify it";
+    try {
+        jobs.receiver.receive();
+        throw new Error("empty receive succeeded");
+    } catch (error) {
+        if (error.message !== blocked) throw move(error);
+    }
+    jobs.sender.send(17);
+    try {
+        jobs.sender.send(23);
+        throw new Error("full send succeeded");
+    } catch (error) {
+        if (error.message !== blocked) throw move(error);
+    }
+    const item = jobs.receiver.receive();
+    if (item === null || item.value !== 17) throw new Error("lost queued item");
+}`);
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
