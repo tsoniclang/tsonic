@@ -416,15 +416,13 @@ export class Lifetime implements ImplicitlyCopyable {
 /** [lld] State the representation obligations of a binding. The native layout remains a writer decision. */
 export class Storage {
     /** [lld]
-     * Require the address of this binding exactly when a loan of the binding
-     * itself needs a location beyond lexical capture, for example when
-     * stored, returned or held across another use. Passing it as a mutable
-     * receiver or argument requires its address on that account only when
-     * a possible input replaces the whole referent (replacesInput), including
-     * through forwarding. Changing contents alone needs no binding address.
-     * Lexical capture alone, even of a changing binding, imposes no address
-     * obligation. Preserve identity when a loan is
-     * retained for comparison or as the source of another loan. An immediate
+     * A loan requires this binding's address only when an operation through
+     * it can replace the whole referent. Carry that requirement along the
+     * entire forwarding path, including a loan stored in a field, returned
+     * or passed to a mutable receiver or input that replaces it. Keeping a
+     * loan, lexical capture and changes to contents alone require no binding
+     * address. Preserve loan identity, lifetime and backing independently
+     * for comparisons, reborrows and retained references. An immediate
      * read, suspension or a loan of a projected element alone does not require
      * the address of the containing binding. Preserve the actual loan and its
      * backing in support, including for an implicitly copied traversal item.

@@ -101,6 +101,7 @@ function reader(components) {
             name: c.name,
             dependency: c.dependency,
             repository: c.repository,
+            grouped: c.source.folders[0] !== "",
             design: select(c.design),
             source: sourceFiles(c.source, source),
             hld: select(c.root, name => name === "HLD.md" || (/^hld\/[^/]+$/.test(name) && markdown(name))),
