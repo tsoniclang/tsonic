@@ -32,7 +32,16 @@ import {
     type StartId,
 } from "../../../core/bodies/release.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
-import { Branch, Evaluate, Loop, Protected, Sequence, Traversal } from "../../../core/bodies/statements.js";
+import {
+    Branch,
+    Evaluate,
+    Loop,
+    Protected,
+    Sequence,
+    Store,
+    Traversal,
+    Update,
+} from "../../../core/bodies/statements.js";
 import { ExpressionRef, Point, ProofOnly, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
@@ -224,6 +233,7 @@ export class AlternativesAt {
     exhausted: StartId | null;
     closed: StartId | null;
     replacement: StartId | null;
+    completesReceiver: boolean;
 
     constructor(first: StartId) {
         this.first = first;
@@ -235,9 +245,16 @@ export class AlternativesAt {
         this.exhausted = null;
         this.closed = null;
         this.replacement = null;
+        this.completesReceiver = false;
     }
 
     include(this: mut<AlternativesAt>, code: Verified, actions: Actions, id: StartId): boolean {
+        if (code.completesReceiver(id)) {
+            if (this.completesReceiver) {
+                return false;
+            }
+            this.completesReceiver = true;
+        }
         let prior: StartId | null = null;
         const at = code.start(id).site;
         if (is<Replace>(at) || is<Shorten>(at)) {
@@ -322,6 +339,33 @@ export class Starts {
     }
 
     include(this: mut<Starts>, code: Verified, actions: Actions, at: Point, id: StartId): boolean {
+        if (code.completesReceiver(id)) {
+            const node = at.node;
+            if (!is<StatementRef>(node) || !is<Possible>(code.answer(id))) {
+                return false;
+            }
+            const tree = code.body.structure();
+            const row = rowAt(tree.statements, node.position);
+            const site = code.start(id).site;
+            if (is<EnterBody>(site)) {
+                if (
+                    !is<Sequence>(row.kind) ||
+                    node.position !== tree.root.position ||
+                    row.kind.enter.phase !== at.phase
+                ) {
+                    return false;
+                }
+            } else {
+                const install = is<Store<Child>>(row.kind)
+                    ? row.kind.install
+                    : is<Update<Child>>(row.kind)
+                      ? row.kind.install
+                      : null;
+                if (!is<Edge>(site) || !site.way.same(wayCompleted) || install === null || install.phase !== at.phase) {
+                    return false;
+                }
+            }
+        }
         const index = this.position(at);
         let rows: mut<List<AlternativesAt>> = editRow(this.rows, index);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {

@@ -389,7 +389,14 @@ export class Completion {
     completed: Outcome | null;
     failed: Outcome | null;
     left: Outcome | null;
-    constructor(completed: owned<Outcome | null>, failed: owned<Outcome | null>, left: owned<Outcome | null>) {
+    completesReceiver: boolean;
+    constructor(
+        completed: owned<Outcome | null>,
+        failed: owned<Outcome | null>,
+        left: owned<Outcome | null>,
+        completesReceiver: boolean,
+    ) {
+        this.completesReceiver = completesReceiver;
         this.completed = move(completed);
         this.failed = move(failed);
         this.left = move(left);
@@ -424,6 +431,7 @@ export class Outcomes {
     readonly exhausted: Outcome | null;
     readonly closed: Outcome | null;
     readonly replacement: EntryKey | null;
+    readonly completesReceiver: boolean;
     readonly delivered: TypeId | null;
 
     constructor(
@@ -449,6 +457,7 @@ export class Outcomes {
         this.closed = move(alternatives.closed);
         alternatives.closed = null;
         this.replacement = replacement;
+        this.completesReceiver = completion.completesReceiver;
         this.delivered = delivered;
     }
 }

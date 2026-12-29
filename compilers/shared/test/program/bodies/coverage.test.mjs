@@ -30,6 +30,8 @@ import {
     syntheticActivation,
     entryHomes,
     entryReachability,
+    receiverCompletion,
+    receiverReplacement,
     indexedReading,
     inputReplacement,
     nestedReading,
@@ -112,6 +114,8 @@ test("every admitted root publishes both cleanup projections in each reached dom
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
     await context.test("publish entry before operands and exclude unselected arms", () => entryReachability(api));
+    await context.test("constructor completion follows each checked install", () => receiverCompletion(api));
+    await context.test("a failed old end reaches the same receiver installation", () => receiverReplacement(api));
     await context.test("convert the retained positive coalescing operand once", () => presentConversions(api));
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));

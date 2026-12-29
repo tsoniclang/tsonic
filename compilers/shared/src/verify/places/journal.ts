@@ -135,7 +135,17 @@ export class Pause implements ImplicitlyCopyable {
     }
 }
 
-export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause;
+export class ReceiverInstall implements ImplicitlyCopyable {
+    readonly missing: boolean;
+    readonly whole: boolean;
+
+    constructor(missing: boolean, whole: boolean) {
+        this.missing = missing;
+        this.whole = whole;
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall;
 
 // A diagnostic can be produced outside the walk. Each piece of evidence
 // belongs to one concrete point, including its matched finalizer frame.
