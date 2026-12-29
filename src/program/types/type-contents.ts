@@ -12,7 +12,7 @@ import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindCallable, kindInterface, kindRecord, kindUnion, kindAbsence, kindSlice,
-    kindString, kindVoid, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
+    kindString, kindVoid, fallibleEnd, hasSeparateElements, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -202,7 +202,7 @@ class Parts {
             }
             const inline = i === 0 && (kind.same(kindArray)
                 || kind.same(kindUnsafeCell) || kind.same(kindWord));
-            const owns = inline || grows(kind) || kind.same(kindBlock);
+            const owns = inline || hasSeparateElements(kind);
             const borrows = i === 0 && kind.same(kindSlice);
             const path: PartPath = produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
             const mode = owns ? ownedPassing : borrows ? readPassing : null;

@@ -246,7 +246,7 @@ for (const [name, module, input, mode, source] of [
     ["inspect", "cell", "UnsafeCell<int32>", "borrow", "unsafe(() => inspect(owner))"],
     ["access", "cell", "UnsafeCell<int32>", "mut", "unsafe(() => access(owner))"],
     ["exclusive", "cell", "mut<UnsafeCell<int32>>", "mut", "exclusive(owner)"],
-]) test(name + " lends part of its first input without crossing a growing list", () => {
+]) test(name + " projects from its first input and follows its storage", () => {
     const carrier = module === "storage" ? "Block" : "UnsafeCell";
     const flow = flowOf(`
 import { ${carrier}, ${name} } from "lang:${module}";
@@ -255,8 +255,23 @@ export function run(owner: ${input}): int32 {
     let part: ${mode}<int32> = ${source};
     return part;
 }`);
-    assert.deepEqual(flow.through("run.part"), ["part"]);
-    assert.deepEqual(flow.origins("run.part", false), ["run.owner"]);
+    const separate = module === "storage";
+    assert.deepEqual(flow.through("run.part"), [separate ? "crossing part" : "part"]);
+    assert.deepEqual(flow.origins("run.part"), ["run.owner"]);
+    assert.deepEqual(flow.origins("run.part", false), separate ? [] : ["run.owner"]);
+});
+
+test("ending a block slot lends its allocated value directly to the element cleanup", () => {
+    const flow = flowOf(`
+import { Block, end } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+${file}
+export function run(owner: mut<Block<File>>): void { unsafe(() => end(owner, 0)); }
+`);
+    assert.deepEqual(flow.into("released Block<File>"), []);
+    assert.deepEqual(flow.into("released File"), ["crossing part a temporary"]);
+    assert.ok(flow.origins("File.drop.this").includes("run.owner"));
+    assert.ok(!flow.origins("File.drop.this", false).includes("run.owner"));
 });
 
 test("a slice is a loan of a part", () => {
@@ -336,6 +351,9 @@ const edges = [
     ["a release of a field of a shared object",
         file + "@reference class Far { readonly file: File; constructor() { this.file = new File(); } } export function run(): void { const b = new Far(); }",
         { "released File": ["crossing part released Far"] }],
+    ["a release of an inline cell payload",
+        'import { enclose } from "lang:cell";' + file + "export function run(): void { const cell = enclose<File>(new File()); }",
+        { "released File": ["part released UnsafeCell<File>"] }],
     ["a release of the elements of an array",
         file + "export function run(): void { const b: File[2] = [new File(), new File()]; }",
         { "released File": ["part released File[2]"] }],

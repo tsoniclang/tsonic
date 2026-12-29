@@ -107,6 +107,8 @@ export function lengthVaries(kind: Kind): boolean { return kind.same(kindList) |
 export function hasElements(kind: Kind): boolean { return kind.same(kindArray) || lengthVaries(kind); }
 // It owns any number of values.
 export function grows(kind: Kind): boolean { return kind.same(kindList); }
+// The owner holds its elements in a separate allocation.
+export function hasSeparateElements(kind: Kind): boolean { return grows(kind) || kind.same(kindBlock); }
 
 // Its values are given one after another.
 export function steps(kind: Kind): boolean { return kind.same(kindSequence) || kind.same(kindAsyncSequence); }

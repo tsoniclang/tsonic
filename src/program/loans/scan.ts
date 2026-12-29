@@ -9,7 +9,7 @@ import { CallableConstant, type Constant } from "../../core/storage/constant.js"
 import type { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
 import { partSlots, resultOf } from "../../core/bodies/inputs.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
-import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType, PayloadPart } from "../../core/storage/layout.js";
+import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType } from "../../core/storage/layout.js";
 import type { Operation } from "../../core/operations/operation.js";
 import type { Parts, Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
@@ -21,7 +21,7 @@ import { Borrow, Copy, Move, Pin, type Unpin, Write } from "../../core/operation
 import type { Verified } from "../../core/bodies/verified.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
-import { grows, kindAbsence, kindCallable } from "../../types/domains/domains.js";
+import { hasSeparateElements, kindAbsence, kindCallable } from "../../types/domains/domains.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
@@ -29,6 +29,7 @@ import { inputCount, type LoanNodes } from "./nodes.js";
 import { LoanPlaces } from "./place.js";
 import { LoanTable } from "./table.js";
 import type { Outside } from "../types/outside.js";
+import { releasedElement } from "../types/type-contents.js";
 import type { Program } from "../rows/program.js";
 import type { DemandIndex } from "../rows/demand.js";
 
@@ -115,16 +116,17 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
     const first = at.taken(call, 0);
     const receiver = at.loan(first);
     if (receiver === null) return;
+    const action = target.operation;
     if (projection(target) !== null) {
         const part = result === null ? null : at.loan(result);
-        if (part !== null) table.part(receiver, part, grows(at.program.types.kind(at.type(first))));
+        if (part !== null) table.part(receiver, part, hasSeparateElements(at.program.types.kind(at.type(first))));
         return;
     }
-    const action = target.operation;
     if (is<ReplaceValue>(action)) {
         table.replaced.replace(receiver, 1);
         return;
     }
+    const access = elementUse(target);
     if (is<Storage>(action)) {
         if (is<Transfer>(action.action)) {
             const other = at.taken(call, 2);
@@ -133,20 +135,24 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
                 table.same(receiver, source);
                 table.changed.replace(source, 1);
             }
-        } else if (elementUse(target) === null) return;
+        } else if (access === null) return;
     } else if (!is<ListAction>(action) || is<Len>(action.action)) return;
     table.changed.replace(receiver, 1);
-    // Elements that go away are released in their place.
-    const access = elementUse(target);
-    if (access !== null && access.use.releases) table.same(receiver, at.nodes.released(access.type));
+    if (access === null || !access.use.releases) return;
+    if (is<Storage>(action)) {
+        // End runs the slot's cleanup. The empty block has no element cleanup of its own.
+        const element = releasedElement(at.program.types, call);
+        const released = element === null ? null : at.nodes.released(element);
+        if (released !== null) table.part(receiver, released, hasSeparateElements(at.program.types.kind(access.type)));
+    } else table.same(receiver, at.nodes.released(access.type));
 }
 
 // Each half is a part of the source.
 function scanSplit(table: mut<LoanTable>, at: LoanBody, split: Split): void {
     const source = at.nodes.slot(at.number, split.source);
-    const grown = grows(at.program.types.kind(at.body.rows.slots.at(split.source).type));
-    table.part(source, at.nodes.slot(at.number, split.first), grown);
-    table.part(source, at.nodes.slot(at.number, split.second), grown);
+    const crosses = hasSeparateElements(at.program.types.kind(at.body.rows.slots.at(split.source).type));
+    table.part(source, at.nodes.slot(at.number, split.first), crosses);
+    table.part(source, at.nodes.slot(at.number, split.second), crosses);
 }
 
 function scanClosure(table: mut<LoanTable>, at: LoanBody, build: ClosureBuild): void {
@@ -334,8 +340,7 @@ class LoanProgram {
     }
 
     private crosses(type: TypeId, part: CleanupPart): boolean {
-        if (is<PayloadPart>(part)) return true;
-        if (is<ElementsPart>(part)) return grows(this.program.types.kind(type));
+        if (is<ElementsPart>(part)) return hasSeparateElements(this.program.types.kind(type));
         return is<FieldPart>(part) && this.program.rows.shared(type);
     }
 

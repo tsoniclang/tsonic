@@ -4,7 +4,7 @@ import type { Field } from "../../core/storage/layout.js";
 import { ArmStep, FieldStep, type Place, type PlaceId, SharedStep, stepType, TargetStep } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
-import { grows } from "../../types/domains/domains.js";
+import { hasSeparateElements } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { LoanNodes } from "./nodes.js";
 import type { Program } from "../rows/program.js";
@@ -85,7 +85,7 @@ export class LoanPlaces {
             const rest = place.steps.count - position - 1;
             if (is<TargetStep>(step)) start = new PlaceStart(holder, true, rest, false, true);
             else if (!is<ArmStep>(step)) {
-                const other = grows(kind) || this.shared(type) || (is<SharedStep>(step) && this.common(step));
+                const other = hasSeparateElements(kind) || this.shared(type) || (is<SharedStep>(step) && this.common(step));
                 start = new PlaceStart(start.node, start.lent, start.rest, start.crosses || other, false);
                 if (is<FieldStep>(step)) holder = this.nodes.field(this.field(type, step.position));
             }

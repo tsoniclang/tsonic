@@ -36,7 +36,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindString, kindBlock, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindAbsence, kindString, kindTask, kindNever, kindNominal, kindUnion, kindSlice, hasSeparateElements, insideAt, produces } from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -583,7 +583,7 @@ export class BodyEvidence implements Evidence {
     }
     element(type: TypeId): TypeId | null {
         const kind = this.headers.types().kind(type);
-        return grows(kind) || kind.same(kindBlock) ? this.inside(type) : null;
+        return hasSeparateElements(kind) ? this.inside(type) : null;
     }
     partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {
