@@ -7,14 +7,7 @@ import {
     signalLeft as left,
     signalFailed as failed,
 } from "@program/targets/control/bodies";
-import {
-    nativeStep,
-    fallthrough,
-    canFail,
-    checkResults,
-    payload as exitPayload,
-    explicitWork,
-} from "../cleanup/groups.js";
+import { nativeStep, canFail, checkResults, payload as exitPayload, explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
