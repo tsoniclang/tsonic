@@ -847,7 +847,7 @@ export function run(values: Values): int32 {
     assert.equal(api.phaseName(body.event(traversal.value.deliver.point).phase), "Deliver");
 });
 
-test("accumulate selects the actual field and a replaceable whole input requires an address", () => {
+test("accumulate preserves the exported mutable input and the address of a replaced local", () => {
     const body = compile(`
 type File = { n: int32 };
 function replace(n: mut<int32>): void { n = 9; }
@@ -858,7 +858,8 @@ export function accumulate(f: mut<File>): int32 {
     return f.n;
 }`)("accumulate");
     const update = body.named("update")[0].value;
-    assert.equal(destination(body, update.place, "f").addressRequired, false);
+    // An exported mutable parameter keeps its caller's location, even for a field update.
+    assert.equal(destination(body, update.place, "f").addressRequired, true);
     assert.equal(update.place.place.path.at(-1).value.index, 0);
     const input = body.named("call")[0].value.inputs[0];
     assert.equal(destination(body, input, "local").addressRequired, true);

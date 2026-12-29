@@ -3,7 +3,7 @@ import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import type { BodyRows } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
-import { type ExpressionKind, FunctionValue, Literal, Prefix, Read } from "../../src/core/bodies/expressions.js";
+import { type ExpressionKind, FunctionValue, Literal, Read } from "../../src/core/bodies/expressions.js";
 import { Child, type Pause, type OpenScalar, type OpenQuotation } from "../../src/core/bodies/links.js";
 import {
     Arm,
@@ -24,6 +24,7 @@ import {
 import {
     Activate,
     BodyStamps,
+    ExpressionRef,
     Check,
     Install,
     SelectPlace,
@@ -424,7 +425,8 @@ export function labelSelection(guard: boolean, effect: boolean, answer: boolean)
     const kept = selection.part(template, template.closures, constants, range, stamps);
     const tree = kept.body(0).structure();
     const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
-    const links: uint32 = effect ? 2 : 1;
+    const decided = effect || (guard && !answer);
+    const links: uint32 = effect ? 3 : decided ? 2 : 1;
     if (!is<Switch<Child>>(op) || rowCount(op.arms) !== 1 || rowCount(tree.links) !== links) {
         return false;
     }
@@ -447,7 +449,7 @@ export function labelSelection(guard: boolean, effect: boolean, answer: boolean)
         return false;
     }
     const check: Child | null = guard ? arm.guard : rowCount(arm.keys) === 2 ? rowAt(arm.keys, 1) : null;
-    if (!effect && (!guard || answer)) {
+    if (!decided) {
         return check === null && kept.references.constants.count() === 0;
     }
     if (check === null || check.decision === null) {
@@ -458,21 +460,24 @@ export function labelSelection(guard: boolean, effect: boolean, answer: boolean)
         return false;
     }
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
-    if (answer) {
-        return is<Literal>(kind) && kind.constant.position === flag.position;
-    }
-    if (kept.references.constants.at(0).position !== fallback.position) {
+    if (!is<Literal>(kind) || kind.constant.position !== flag.position) {
         return false;
     }
-    if (!effect) {
-        return is<Literal>(kind) && kind.constant.position === fallback.position;
-    }
-    if (!is<Prefix<Child>>(kind) || rowCount(kind.effects) !== 1 || rowAt(kind.effects, 0).decision !== null) {
+    const choice = new Id<OperationRow>(effect ? 1 : 0);
+    const point = tree.link(choice).point;
+    const operation = kept.body(0).rows.operations.at(choice).operation;
+    if (!is<Choose>(operation) || !is<ExpressionRef>(point.node)) {
         return false;
     }
-    const leaf = rowAt(tree.expressions, kind.result.expression.position);
-    const literal: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = leaf.kind;
-    return is<Literal>(literal) && literal.constant.position === fallback.position;
+    const operand = operation.test;
+    const expected = answer ? flag : fallback;
+    return (
+        is<Id<Constant>>(operand) &&
+        operand.position === expected.position &&
+        kept.references.constants.at(0).position === expected.position &&
+        point.node.position === check.expression.position &&
+        point.phase === check.decision.phase
+    );
 }
 
 function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean): Code {

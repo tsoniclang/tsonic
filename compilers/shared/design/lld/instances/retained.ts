@@ -24,7 +24,10 @@
  * still survives when one of its children ran before failure. A wholly unvisited suffix cannot add a demand.
  * A folded branch retains an evaluation when either the predicate or the enclosing statement has
  * surviving work, including the predicate scope even on an absent arm. Keep the loop predicate at
- * its iteration point. An initially false test excludes both the body scope and step. A post-test
+ * its iteration point. For each decided loop or label predicate that remains, keep the original
+ * decision point and its evaluation. Request the recorded boolean as the operand of its proof.
+ * A folded branch, conditional expression or short circuit loses the decision with the discarded arm.
+ * An initially false test excludes both the body scope and step. A post-test
  * cannot exclude its preceding body. Apply the same reachability rule to
  * the optional step as to a sequence member. Omit the step if all its
  * linked work is unvisited, including when the body always leaves the loop.
@@ -105,16 +108,16 @@ export class Retained {
     /**
      * [lld] Walk keys up to the first sure match and guards only after possible matches. A false test with
      * effects stays in place. Preserve an otherwise pure false guard if earlier keys still have effects.
-     * Keep constant ids at exactly the retained indices. A key replaced by a prefix and a false
-     * predicate no longer denotes an equality. No constant list survives that replacement.
+     * Keep equality constants at exactly the retained indices. A decided predicate that remains
+     * must run at its own point. The whole group then uses its predicates without an equality shortcut.
      * End the search on an unconditional match. Keep a default shared by a live label and miss only once.
      */
     cases(id: StatementRef): borrow<Cases, this> {
         design();
     }
 
-    /** [lld] True only when at least one retained predicate needs the group-local literal false. */
-    needsFalse(): boolean {
+    /** [lld] True when a surviving decision needs this boolean in the group's constant range. */
+    needsLiteral(answer: boolean): boolean {
         design();
     }
 
@@ -147,7 +150,7 @@ export class Retained {
         design();
     }
 
-    /** [lld] Lookup by the exact expression or statement decision point. Null leaves the dynamic choice intact. */
+    /** [lld] Lookup by the exact expression or statement decision point. Null leaves the Test intact, including a retained decision on a literal. */
     choice(test: Point): boolean | null {
         design();
     }

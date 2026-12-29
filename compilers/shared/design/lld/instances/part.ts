@@ -162,8 +162,8 @@ export class Selection {
     /**
      * [lld] Trim each reached body with its own Retained and numbering before collecting references. Preserve the
      * relative order of reached closures and the template constant range. A vanished use cannot demand a witness.
-     * If a switch or loop test needs false, locate the first boolean false supplied by formation inside this range. Reuse
-     * its ConstantId across all reached bodies, mark it once for relocation and never extend the arena here.
+     * For each boolean required by a retained decision, reuse the first matching literal in this
+     * range across all reached bodies. Mark it for relocation and never extend the arena here.
      */
     part<C extends Codes>(
         codes: C,
@@ -176,6 +176,9 @@ export class Selection {
     }
 }
 
+/** [lld] Find reached uses before restoring decided choices. An erased test operand cannot keep
+ * its producer alive. Restore only the decisions whose original Test survives selection.
+ */
 export function select<Q extends Question, C extends Codes>(
     question: mut<Q>,
     codes: C,
