@@ -528,7 +528,8 @@ export function roundEntry(loop: Loop<Child>): Point {
 function entrance(code: Verified, op: OperationId): Point {
     const tree = code.body.structure();
     let id = op;
-    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+    const allOperations = code.body.operationCount();
+    for (let i: uint32 = 0; i < allOperations; i += 1) {
         const point = tree.link(id).point;
         if (!proofOnly(code, point)) {
             return point;
