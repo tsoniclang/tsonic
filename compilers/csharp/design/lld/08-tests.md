@@ -23,7 +23,7 @@ Generated program files are output. Splitting those follows part 1.
 
 Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
 With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)
-and the Node provider (`TSONIC_NODE_CSHARP`) to `build/native-command.mjs`.
+and the Node source package (`TSONIC_NODE_NATIVE`) to `build/native-command.mjs`.
 Require the three identical generations described below and report file, byte and link counts.
 
 ## 2. Groups
@@ -516,7 +516,7 @@ wrapper remains in ordinary checked output. Exercise the producer image
 with a scalar, a ticket and a restored error. Compile without unsafe
 blocks. This does not add any unchecked C# operation.
 Inspect helper sources, project switches and the C# implementations
-of libs, globals-csharp and node-csharp. Resolve the same provider roots
+of libs, globals-native and node-native. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
 full trimmed source and multiplicity in test/architecture/pending.json.
 A line cannot move between files. Reject a new, changed or stale site.

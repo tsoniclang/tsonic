@@ -11,8 +11,8 @@ const { shutdown } = await import(
 
 function trace({ source, trace, code, error }) {
     const cwd = providerProject(source, [
-        ["node-csharp", process.env.TSONIC_NODE_CSHARP ?? resolve("../../libs/modules/node/native")],
-        ["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? resolve("../../libs/modules/js/native")],
+        ["node-native", process.env.TSONIC_NODE_NATIVE ?? resolve("../../libs/modules/node/native")],
+        ["globals-native", process.env.TSONIC_GLOBALS_NATIVE ?? resolve("../../libs/modules/js/native")],
     ]);
     const options = { cwd, timeout: 90000, encoding: "utf8" };
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel"], options);

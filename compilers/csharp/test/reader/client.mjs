@@ -25,14 +25,14 @@ function run(cwd, [executable, ...args]) {
 export async function runClient(folder, provider) {
     const { name } = JSON.parse(readFileSync(join(provider, "package.json"), "utf8"));
     const providers = [];
-    if (name === "@tsonic/node-csharp") {
-        providers.push(["node-csharp", provider]);
+    if (name === "@tsonic/node-native") {
+        providers.push(["node-native", provider]);
         providers.push([
-            "globals-csharp",
-            process.env.TSONIC_GLOBALS_CSHARP ?? join(dirname(provider), "../js/native"),
+            "globals-native",
+            process.env.TSONIC_GLOBALS_NATIVE ?? join(dirname(provider), "../js/native"),
         ]);
-    } else if (name === "@tsonic/globals-csharp") {
-        providers.push(["globals-csharp", provider]);
+    } else if (name === "@tsonic/globals-native") {
+        providers.push(["globals-native", provider]);
     } else {
         throw new Error("Unknown C# client provider " + name);
     }
