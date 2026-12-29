@@ -624,7 +624,7 @@ export function update(x:mut<Data>):void { x.n+=1; }`,
     });
     const probe = join(cwd, "Probe.cs");
     writeFileSync(probe, readFileSync(probe, "utf8").replace("var c = Api.make();", "var c = Api.make(); _ = c.n;"));
-    const denied = spawnSync("dotnet", ["build", "--no-restore", "-c", "Release"], {
+    const denied = spawnSync("dotnet", ["build", "--no-restore", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
         encoding: "utf8",

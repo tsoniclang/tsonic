@@ -11,7 +11,6 @@ function program(source) {
     const cwd = temporaryDirectory("plain storage ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
-    writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), source);
     writeFileSync(join(cwd, "src/pointers.ts"), declarations);
@@ -20,7 +19,7 @@ function program(source) {
     return cwd;
 }
 
-function compile(cwd, expected) {
+function compile(cwd, expected, startup) {
     const target = join(cwd, "out/csharp/Tsonic.targets");
     const args = [
         "build",
@@ -31,12 +30,15 @@ function compile(cwd, expected) {
         "-p:UseSharedCompilation=false",
         "-p:CustomAfterMicrosoftCommonTargets=" + target,
     ];
+    if (startup) {
+        args.push("-p:StartupObject=" + startup);
+    }
     const result = spawnSync("dotnet", args, { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(result.status, expected, result.stdout + result.stderr);
     return result.stdout + result.stderr;
 }
 
-test("unreached raw specializations select no raw unit or compiler switch", () => {
+test("unreached pointer operations select no generated raw storage", () => {
     const cwd = program(`import { Plain } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { heapAllocate, freeBlock, copyPrefix } from "./pointers";
@@ -46,7 +48,7 @@ function dead<T extends Plain>(): void {
 }
 function dropped(): void { dead<uint16>(); }
 export function main(): void {}`);
-    assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
+    assert.doesNotMatch(readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8"), /generated\/RawStorage\.cs/);
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
 });
 
@@ -69,50 +71,15 @@ test("closed pointer operations preserve physical values and isolate the compile
     assert.match(compile(cwd, 1), /CS0227/);
 });
 
-const declarations = `import { Plain, Copy, ThreadBound } from "lang:capabilities";
+const declarations = `import { Plain } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
-attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any", storage:"absent"}]}), {
-    cast:native({runtime:"pointer.cast", types:[{takes:"any"}], fails:false, reenters:false,
-        thread:"any", requires:"nothing"}),
-    offset:native({runtime:"pointer.offset", fails:false, reenters:false, thread:"any",
-        requires:{text:"Use a representable element displacement within one live allocation or one element past its end."}}),
-    read:native({runtime:"pointer.read", fails:false, reenters:false, thread:"any",
-        requires:{text:"Read one aligned, live, initialized element without conflicting access."}}),
-    write:[native({runtime:"pointer.write", fails:false, reenters:false, thread:"any",
-        requires:{text:"Hold exclusive access to one aligned, live element and supply its complete value."}}),
-        {value:native({escapes:"no"})}]
-});
-export declare class Pointer<T extends Plain> implements Copy, ThreadBound {
-    cast<U extends Plain>(): Pointer<U>;
-    offset(delta: int64): Pointer<T>;
-    read(): T;
-    write(value: T): void;
-}
-
-attr(native({runtime:"pointer.address", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
-    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}),
-    {source:native({escapes:"no", writes:["none","none"]})});
-export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
-attr(native({runtime:"pointer.view", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
-    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}));
-export declare function prefix<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
-attr(native({runtime:"pointer.edit", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
-    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}),
-    {first:native({writes:["none","none"]})});
-export declare function tail<T extends Plain>(first: mut<Pointer<T>>, start: uint32, count: uint32): mut<Slice<T>, first>;
+import type { Pointer } from "platform:pointers";
+export { heapAllocate, freeBlock, copyPrefix, view as prefix, edit, Pointer } from "platform:pointers";
+export { address } from "common:pointers";
 attr(native({runtime:"pointer.address", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
     requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}),
     {source:native({escapes:"no"})});
-export declare function readAddress<T extends Plain>(source: Slice<T>): Pointer<T>;
-attr(native({runtime:"pointer.heapAllocate", types:[{takes:"any"}], fails:true, reenters:false,
-    thread:"any", requires:"nothing"}));
-export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
-attr(native({runtime:"pointer.freeBlock", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
-    requires:{text:"Return the original heap allocation once with its exact count and no future access."}}));
-export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
-attr(native({runtime:"pointer.copyPrefix", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
-    requires:{text:"The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}}));
-export declare function copyPrefix<T extends Plain>(target: Pointer<T>, source: Pointer<T>, count: uint32): void;`;
+export declare function readAddress<T extends Plain>(source: Slice<T>): Pointer<T>;`;
 
 const client = `import { unsafe } from "lang:unsafe";
 import { Pointer, heapAllocate, freeBlock, copyPrefix } from "./pointers";
@@ -214,20 +181,22 @@ export function main(): void {
     if (data[0] !== 7) throw new Error("data");
 }`);
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
-    assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
+    assert.doesNotMatch(readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8"), /generated\/RawStorage\.cs/);
 });
 
 test("a managed pointer range aliases its original slice across a collection", () => {
     const cwd = program(
-        `import { address, prefix, tail } from "./pointers";
+        `import { address, prefix, edit } from "./pointers";
+import { start as schedule } from "common:executor/timer";
 import { GC } from "System";
 import { unsafe } from "lang:unsafe";
-export function main(): void {
+export async function main(): Task<void> {
     let items: uint32[] = [4, 5, 6, 7, 8, 9];
     const base = unsafe(() => address<uint32>(items.slice(1, 5)));
     let next = unsafe(() => base.offset(1));
     {
-        let part: mut<Slice<uint32>> = unsafe(() => tail<uint32>(next, 1, 2));
+        let whole: mut<Slice<uint32>> = unsafe(() => edit<uint32>(next, 3));
+        let part: mut<Slice<uint32>> = whole.slice(1);
         part[0] = 20;
         GC.Collect();
         part[1] = 22;
@@ -235,6 +204,7 @@ export function main(): void {
         if (unsafe(() => other.read()) !== 20) throw new Error("pin");
     }
     const range = unsafe(() => prefix<uint32>(next, 3));
+    await schedule(0, true);
     GC.Collect();
     if (range[0] !== 6 || range[1] + range[2] !== 42 ||
         items[3] !== 20 || items[4] !== 22 || items[5] !== 9) throw new Error("alias");
@@ -243,8 +213,83 @@ export function main(): void {
     const name = "generated/RawStorage.cs";
     const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");
     inspectOutput(name, raw);
-    assert.match(raw, /class Window<T>/);
-    assert.throws(() => inspectOutput(name, raw.replace("start, size)", "0, size)")), /forbidden/);
+    assert.match(raw, /Call\d+<T>\(nint a0, uint a1\).*@edit<T>\(\(T\*\)a0, a1\)/);
+    assert.throws(() => inspectOutput(name, raw.replace("@edit<T>((T*)a0, a1)", "@edit<T>((T*)a0, 0)")), /forbidden/);
+    assert.throws(
+        () => inspectOutput(name, raw.replace("Slice(first, last - first)", "Slice(0, last - first)")),
+        /forbidden/,
+    );
+    assert.throws(
+        () => inspectOutput(name, raw.replace("Slice(rest / sizeof(U), length)", "Slice(0, length)")),
+        /forbidden/,
+    );
+    compile(cwd, 0);
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], { cwd, timeout: 30000 });
+    writeFileSync(join(cwd, "LargeWindows.cs"), largeWindows);
+    compile(cwd, 0, "LargeWindows");
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], { cwd, timeout: 30000 });
+});
+
+// Touch only the ends of a backing store larger than an Int32 byte span.
+const largeWindows = `using System;
+using Tsonic.Generated;
+internal static class LargeWindows {
+    private static void Reject(Action read) {
+        try { read(); }
+        catch (ArgumentOutOfRangeException) { return; }
+        throw new Exception("invalid interval accepted");
+    }
+    public static void Main() {
+        var data = GC.AllocateUninitializedArray<long>(268435457);
+        data[0] = 71;
+        data[^1] = 93;
+        var owner = RawStorage.Keep<long>(data.AsMemory());
+        nint tail = checked((nint)(1U << 31));
+        if (RawStorage.Project<long>(owner, 0, 1)[0] != 71 ||
+            RawStorage.Project<long>(owner, tail, 1)[0] != 93 ||
+            RawStorage.Managed<long>(owner, tail, 1).Span[0] != 93) { throw new Exception("element offset"); }
+        if (RawStorage.Project<int>(owner, 0, 1)[0] != 71 ||
+            RawStorage.Project<int>(owner, 0, 536870913)[^1] != 93 ||
+            RawStorage.Managed<int>(owner, tail, 1).Span[0] != 93) { throw new Exception("changed type"); }
+        if (RawStorage.Project<int>(owner, 4, 536870912)[^1] != 93) { throw new Exception("wide interior"); }
+        try {
+            _ = RawStorage.Project<byte>(owner, 0, int.MaxValue);
+            throw new Exception("unrepresentable covering cast");
+        } catch (OverflowException) {}
+        var upper = RawStorage.Managed<int>(owner, tail + 4, 1);
+        upper.Span[0] = 42;
+        GC.Collect();
+        if (data[^1] != (42L << 32 | 93L) ||
+            RawStorage.Project<int>(owner, tail + 4, 1)[0] != 42) { throw new Exception("interior alias"); }
+        if (!RawStorage.Project<int>(owner, 0, 0).IsEmpty ||
+            !RawStorage.Managed<int>(owner, tail + 8, 0).IsEmpty) { throw new Exception("empty"); }
+        Reject(() => RawStorage.Project<long>(owner, -1, 1));
+        Reject(() => RawStorage.Project<int>(owner, tail + 4, 2));
+        Reject(() => RawStorage.Managed<int>(owner, tail + 9, 0));
+        Reject(() => RawStorage.Managed<long>(owner, nint.MaxValue, 1));
+    }
+}`;
+
+test("a view of a live heap block keeps its bounds across suspension", () => {
+    const cwd = program(`import { start as schedule } from "common:executor/timer";
+import { unsafe } from "lang:unsafe";
+import { heapAllocate, prefix, freeBlock } from "./pointers";
+export async function main(): Task<void> {
+    const p = heapAllocate<uint32>(1);
+    try {
+        unsafe(() => p.write(42));
+        const range = unsafe(() => prefix<uint32>(p, 1));
+        await schedule(0, true);
+        if (range[0] !== 42) { throw new Error("lost view"); }
+    } finally {
+        unsafe(() => freeBlock<uint32>(p, 1));
+    }
+}`);
+    const name = "generated/RawStorage.cs";
+    const raw = readFileSync(join(cwd, "out/csharp", name), "utf8");
+    inspectOutput(name, raw);
+    assert.match(raw, /class Borrowed<T>/);
+    assert.throws(() => inspectOutput(name, raw.replace("index > length", "index >= length")), /forbidden/);
     compile(cwd, 0);
     execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], { cwd, timeout: 30000 });
 });
