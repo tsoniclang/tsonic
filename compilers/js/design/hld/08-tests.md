@@ -207,7 +207,7 @@ Use an opaque handle for direct link tests and
 
 ### Observations
 
-Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
+Use Tsonic source for the generated controls, owners and mixed values of part 4 section 14. For the interpreter comparison, use the shared evaluator on the accepted entry and its module constants. Read events from the returned record in evaluation memory and compare each numeric value and escaped fault with Node. Use one disposable Node worker per emitted module graph so cached modules of earlier seeds cannot accumulate. Keep all seeds and compare each guarded call with its unguarded twin. The test client does not construct bodies, exits or evidence. The scope tests independently predict events from the live owners of each entered block.
 
 Shared refuses a copy of a type that has no copy. Test the internal guards in `test/output/layout/copies.ts` by requesting a copy helper directly for a type in an accepted program. Keep the requesting function, source position, type and cause on failure. Run the union helper on both a mutable copyable arm and an uncopyable arm. Require an independent value in the first case and an internal error in the second. Construct no program facts.
 
