@@ -1,5 +1,10 @@
 import {
-    Closure, type SourceProject, bindProject, parseModule, placeItems, resolveHeaders,
+    Closure,
+    type SourceProject,
+    bindProject,
+    parseModule,
+    placeItems,
+    resolveHeaders,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { projectOf, root } from "./project.ts";
@@ -9,7 +14,9 @@ export function parsed(text: string, diagnostics = 0xffff_ffff, position = 0) {
     const unit = unitOf(text, position);
     const reports = reportsFor(unit, 0xffff_ffff, diagnostics);
     const parsedFile = parseModule(unit, reports);
-    if (parsedFile === null) assert.fail("Unexpected stop during parse");
+    if (parsedFile === null) {
+        assert.fail("Unexpected stop during parse");
+    }
     const syntax = syntaxFor(parsedFile);
     return { syntax, reports };
 }
@@ -20,8 +27,13 @@ export function entry(text: string) {
 
 export function discovered(project: SourceProject) {
     const progress = project.finish();
-    if (progress === null || progress.reports === null) assert.fail("The input is not valid");
-    const { collection: { admitted, discovery }, reports } = progress;
+    if (progress === null || progress.reports === null) {
+        assert.fail("The input is not valid");
+    }
+    const {
+        collection: { admitted, discovery },
+        reports,
+    } = progress;
     const closure = new Closure();
     const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
@@ -32,13 +44,17 @@ export function discovered(project: SourceProject) {
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const discovery = discovered(projectOf(root(), [entry(text)], { modules: 1, diagnostics }));
     const bindings = bindProject(discovery.syntax, discovery.closure, discovery.reports);
-    if (bindings === null) assert.fail("Unexpected stop during binding");
+    if (bindings === null) {
+        assert.fail("Unexpected stop during binding");
+    }
     return { ...discovery, syntax: bindings.syntax(), bindings };
 }
 
 export function resolved(text: string, diagnostics = 0xffff_ffff) {
     const result = bound(text, diagnostics);
     const headers = resolveHeaders(result.bindings, result.reports);
-    if (headers === null) assert.fail("Unexpected stop during header resolution");
+    if (headers === null) {
+        assert.fail("Unexpected stop during header resolution");
+    }
     return { ...result, headers };
 }

@@ -1,0 +1,53 @@
+{
+  "rules": [
+    {
+      "rule": "the comparison returns the observed old value on either outcome and rejects an invalid failure order",
+      "cases": [
+        {
+          "name": "exchange",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 38
+            },
+            {
+              "call": "run",
+              "with": [
+                7
+              ],
+              "gives": 33
+            }
+          ]
+        },
+        {
+          "name": "release-on-failure",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "2",
+              "start": 206,
+              "end": 207,
+              "related": [
+                {
+                  "at": "compareExchange",
+                  "start": 179,
+                  "end": 194
+                }
+              ],
+              "expected": "failure order 0, 1, 4",
+              "actual": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

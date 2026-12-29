@@ -6,7 +6,7 @@
     "node": ">=26.13.1"
   },
   "scripts": {
-    "prepare": "if test -e .git; then git config --worktree core.hooksPath .githooks; fi",
+    "prepare": "if test -e .git; then scope=--local; if test \"$(git config --bool --get extensions.worktreeConfig)\" = true; then scope=--worktree; fi; git config \"$scope\" core.hooksPath .githooks; fi",
     "format": "node tools/build/src/format.mjs --write",
     "format:check": "node tools/build/src/format.mjs --check",
     "test": "npm run format:check && npm --prefix compilers/shared test"

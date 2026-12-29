@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "rule": "a generic wrapper retaining a guard must end before the wait even after its final read",
+      "cases": [
+        {
+          "name": "early-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "nested-guard",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "await tick()",
+              "start": 400,
+              "end": 412,
+              "related": [
+                {
+                  "at": "const box = new Wrap<Guard>(new Guard())…",
+                  "start": 354,
+                  "end": 395
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

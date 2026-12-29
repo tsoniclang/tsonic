@@ -31,9 +31,13 @@ import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 export class Id<Row> implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) {
+        this.position = position;
+    }
 
-    same(other: Id<Row>): boolean { return this.position === other.position; }
+    same(other: Id<Row>): boolean {
+        return this.position === other.position;
+    }
 }
 ```
 
@@ -45,9 +49,13 @@ export class Id<Row> implements ImplicitlyCopyable {
 export class Table<Key, Value> {
     private facts: List<Value>;
 
-    constructor() { this.facts = createList<Value>(); }
+    constructor() {
+        this.facts = createList<Value>();
+    }
 
-    count(): uint32 { return rowCount(this.facts); }
+    count(): uint32 {
+        return rowCount(this.facts);
+    }
 
     append(this: mut<Table<Key, Value>>, value: owned<Value>): void {
         appendRow(this.facts, move(value));
@@ -80,12 +88,24 @@ export type Operation = Transfer | Compute | Build | Parts | Call | Control;
 
 ```ts
 export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Advance | Sequential {
-    if (is<Scope>(operation)) return operation;
-    if (is<Choose>(operation)) return operation;
-    if (is<Loop>(operation)) return operation;
-    if (is<Protect>(operation)) return operation;
-    if (is<Leave>(operation)) return operation;
-    if (is<Advance>(operation)) return operation;
+    if (is<Scope>(operation)) {
+        return operation;
+    }
+    if (is<Choose>(operation)) {
+        return operation;
+    }
+    if (is<Loop>(operation)) {
+        return operation;
+    }
+    if (is<Protect>(operation)) {
+        return operation;
+    }
+    if (is<Leave>(operation)) {
+        return operation;
+    }
+    if (is<Advance>(operation)) {
+        return operation;
+    }
     return ordinary(operation);
 }
 ```
@@ -100,7 +120,9 @@ A function that may find nothing returns a type with `null`, and the caller has 
 
 ```ts
 export function sameFact<V>(left: Id<V> | null, right: Id<V> | null): boolean {
-    if (left === null) return right === null;
+    if (left === null) {
+        return right === null;
+    }
     return right !== null && left.same(right);
 }
 ```

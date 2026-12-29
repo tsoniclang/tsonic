@@ -1,3 +1,5 @@
+import ts from "typescript";
+import { constants, nodes, parse, vocabulary } from "./declarations.ts";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -187,40 +189,76 @@ test("standard spellings and their public domain labels are unique", () => {
 });
 
 test("type vocabulary positions follow the standard domains, libraries and builtins", () => {
-    const standard = readFileSync("src/names/declarations/standard.ts", "utf8");
-    const types = readFileSync("src/types/domains/domains.ts", "utf8");
-    const rows = [
-        ...(standard + types).matchAll(
-            /export const (\w+) = (?:new Kind\()?new (NumericDomain|Library|Builtin)\((\d+)\)/g,
-        ),
-    ];
-    const end = (name: string) => Number(standard.match(new RegExp("const " + name + ": uint32 = (\\d+)"))?.[1]);
+    const standard = parse(readFileSync("src/names/declarations/standard.ts", "utf8"));
+    const types = parse(readFileSync("src/types/domains/domains.ts", "utf8"));
+    const rows = [];
+    for (const declaration of [...constants(standard, true), ...constants(types, true)]) {
+        let value = declaration.initializer;
+        if (value && ts.isNewExpression(value) && value.expression.getText() === "Kind") {
+            value = value.arguments?.[0];
+        }
+        if (!value || !ts.isNewExpression(value)) {
+            continue;
+        }
+        const group = value.expression.getText();
+        if (["NumericDomain", "Library", "Builtin"].includes(group)) {
+            const position = value.arguments?.[0];
+            assert.ok(position && ts.isNumericLiteral(position));
+            rows.push({ name: declaration.name.getText(), group, position: Number(position.text) });
+        }
+    }
+    const end = (name: string) => {
+        const declaration = constants(standard, true).find(item => item.name.getText() === name);
+        assert.ok(
+            declaration?.type?.getText() === "uint32" &&
+                declaration.initializer &&
+                ts.isNumericLiteral(declaration.initializer),
+        );
+        return Number(declaration.initializer.text);
+    };
     const numbers = end("numericTypes"),
         families = end("standardTypes");
     assert.ok(0 < numbers && numbers < families && families < rows.length && numbers <= 32);
-    assert.ok(/class Builtin\b[^}]*this\.position = standardTypes \+ position;/.test(types));
-    for (const [index, [, name, group, position]] of rows.entries()) {
-        assert.equal(Number(position) + (group === "Builtin" ? families : 0), index, name);
+    const builtin = types.statements.filter(ts.isClassDeclaration).find(item => item.name?.text === "Builtin");
+    const constructor = builtin?.members.find(ts.isConstructorDeclaration);
+    assert.ok(
+        constructor &&
+            nodes(constructor, ts.isBinaryExpression).some(assignment => {
+                const sum = assignment.right;
+                return (
+                    ts.isPropertyAccessExpression(assignment.left) &&
+                    assignment.left.expression.kind === ts.SyntaxKind.ThisKeyword &&
+                    assignment.left.name.text === "position" &&
+                    assignment.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+                    ts.isBinaryExpression(sum) &&
+                    sum.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+                    sum.left.getText() === "standardTypes" &&
+                    sum.right.getText() === "position"
+                );
+            }),
+    );
+    for (const [index, { name, group, position }] of rows.entries()) {
+        assert.equal(position + (group === "Builtin" ? families : 0), index, name);
         assert.equal(group, index < numbers ? "NumericDomain" : index < families ? "Library" : "Builtin", name);
     }
     assert.deepEqual(
-        rows.slice(-2).map(row => row[1]),
+        rows.slice(-2).map(row => row.name),
         ["kindVariable", "kindApplication"],
     );
-    const labels = [...types.matchAll(/if \(kind\.same\((\w+)\)\) return "(\w+)";/g)];
+    const labels = vocabulary(types).filter(row => row.receiver === "kind" && !row.ctor);
     assert.deepEqual(
-        labels.map(row => row[1]),
-        rows.slice(families).map(row => row[1]),
+        labels.map(row => row.key),
+        rows.slice(families).map(row => row.name),
     );
-    assert.equal(new Set(labels.map(row => row[2])).size, labels.length);
+    assert.equal(new Set(labels.map(row => row.label)).size, labels.length);
+    const descriptors = vocabulary(standard);
     for (const [group, ctor] of [
         ["NumericDomain", "NumericSpelling"],
         ["Library", "LibraryInfo"],
     ]) {
-        const names = [...standard.matchAll(new RegExp("if \\(\\w+\\.same\\((\\w+)\\)\\) return new " + ctor, "g"))];
         assert.deepEqual(
-            names.map(row => row[1]),
-            rows.filter(row => row[2] === group).map(row => row[1]),
+            descriptors.filter(row => row.ctor === ctor).map(row => row.key),
+            rows.filter(row => row.group === group).map(row => row.name),
         );
     }
     assert.throws(() => inspect("base/a.ts", "new NumericDomain(0)"), /belongs to/);

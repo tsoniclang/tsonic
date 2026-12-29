@@ -1,3 +1,7 @@
+import { build } from "../cases/current.mjs";
+import { projectOf } from "../cases/read.mjs";
+import { compileClient, inlineDeclarations } from "../program/build.mjs";
+import { isDeepStrictEqual } from "node:util";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -188,6 +192,11 @@ test("a writer cannot register a second route to a driver or a provider", () => 
     for (const name of ["providers", "executor", "wait", "failure"]) {
         assert.throws(() => check(`import { Providers } from "@program/targets/selection/${name}";`));
     }
+});
+
+test("a target reads the one machine order type", () => {
+    check('import type { MemoryOrder } from "@types/builtins/orders";');
+    assert.throws(() => check('import type { Order } from "@types/builtins/orders";'), /Order/);
 });
 
 test("part 24 follows type-only imports, relative dependencies and re-exports", () => {
@@ -492,4 +501,114 @@ test("a target can distinguish all checked end kinds but cannot create an answer
     for (const kind of ["NoEnd", "Storage", "Cleanup"]) {
         assert.throws(() => check(imports + `new ${kind}();`), /cannot construct/);
     }
+});
+
+test("a target sees the exact demand, origin and receiver on a checked interface", async () => {
+    const api = await compileClient("test/program/entry/native.tsonic.ts", { roots: ["src/index.ts"] });
+    const source = `
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing", fails: false }));
+declare function readPort(): int32;
+interface Channel {
+    borrowAt(first: int32, second: int32): borrow<int32, second>;
+    update(this: mut<this>, next: int32): void;
+}
+export function run(link: Channel): int32 { return readPort(); }
+export function idle(): int32 { return 0; }`;
+    const { program, diagnostics } = api.checkSource(build(api, projectOf({ source, library: true })));
+    assert.deepEqual(
+        diagnostics.map(d => d.code),
+        [],
+    );
+    assert.ok(program);
+    const types = Array.from({ length: api.typeCount(program) }, (_, i) => api.typeText(program, i));
+    const channel = types.indexOf("Channel");
+    assert.ok(channel >= 0);
+    const uses = api.usesExternal(program, api.callers(program), "readPort");
+    const demand = Array.from({ length: api.bodyCount(program) }, (_, i) => i)
+        .filter(i => api.bodyReaches(uses, i))
+        .map(i => api.bodyText(program, i));
+    const expected = { demand: ["run"], origin: 1, mutable: true };
+    const actual = {
+        demand,
+        origin: api.loanOrigin(program, channel, 0),
+        mutable: api.mutableReceiver(program, channel, 1),
+    };
+    const differences = row => Object.keys(expected).filter(key => !isDeepStrictEqual(row[key], actual[key]));
+    assert.deepEqual(differences(expected), []);
+    for (const [key, wrong] of [
+        ["demand", []],
+        ["origin", 0],
+        ["mutable", false],
+    ]) {
+        assert.deepEqual(differences({ ...expected, [key]: wrong }), [key]);
+    }
+});
+
+test("the native reader refuses to lose a condition when an implementation is bound", async () => {
+    const { describe } = await import("../../bootstrap/statements.mjs");
+    const api = await import("@tsonic/host");
+    const check = condition => {
+        const source = `import { access as provider } from "./driver.rs";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: provider, thread: "any"${condition} }));
+export declare function acquire(): uint32;`;
+        const project = build(api, projectOf({ source, library: true }));
+        api.nativeEnding(project, ".rs");
+        api.mapModule(project, "app", "./driver.rs", "driver", "native");
+        describe(api, project, {
+            instance: "driver",
+            module: "native",
+            native: "driver.rs",
+            content: "1",
+            items: [
+                {
+                    id: "access",
+                    name: "access",
+                    text: "export declare function access(): uint32;",
+                    facts: { thread: "any", requires: { text: "hold the lease" } },
+                },
+            ],
+        });
+        return api.checkSource(project);
+    };
+    const complete = check(', requires: { text: "hold the lease" }');
+    assert.ok(complete.program, JSON.stringify(complete.diagnostics));
+    const missing = check("");
+    assert.equal(missing.program, null);
+    assert.deepEqual(
+        missing.diagnostics.map(row => row.code),
+        ["EXTERNAL02"],
+    );
+});
+
+test("a second supplier for the same selected native declaration is a duplicate link", async () => {
+    const api = await compileClient("test/program/ownership/ways.tsonic.ts", { roots: ["src/index.ts"] });
+    const declaration = "export declare function sample(): int32;";
+    const native = inlineDeclarations(declaration, [
+        { name: "sample", facts: { fails: false, thread: "any", requires: "nothing" } },
+    ]);
+    const modules = [
+        {
+            instance: "app",
+            module: "entry",
+            logical: "entry.ts",
+            text: 'import { sample } from "./native"; export function run(): int32 { return sample(); }',
+        },
+        { instance: "app", module: "native.ts", text: native },
+    ];
+    const { program, diagnostics } = api.checkSource(build(api, projectOf({ modules, library: true })));
+    assert.deepEqual(
+        diagnostics.map(row => row.code),
+        [],
+    );
+    assert.equal(api.externalCount(program), 1);
+    const id = "source:app/native.ts#" + native.indexOf("export declare function sample");
+    const links = api.links();
+    api.addLink(links, id);
+    const one = api.supply(program, links);
+    assert.equal(api.linkAt(one, 0), 0);
+    assert.equal(api.linkedTwice(one, 0), false);
+    api.addLink(links, id);
+    assert.equal(api.linkedTwice(api.supply(program, links), 0), true);
 });
