@@ -166,6 +166,7 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
 }
 
 export class Side implements ImplicitlyCopyable {
+    requiredAddress: boolean;
     retained: boolean;
     executor: CallbackExecutor | null;
     readonly id: TypeId;
@@ -174,6 +175,7 @@ export class Side implements ImplicitlyCopyable {
     readonly temporary: boolean;
     readonly close: string | null;
     constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+        this.requiredAddress = false;
         this.retained = false;
         this.executor = null;
         this.close = close;
@@ -297,6 +299,17 @@ function rawAddress(
             return null;
         }
         return tree.expressions.add(new Adapt(value, text));
+    }
+    // The Rust reader describes raw returns as nullable. Only a source
+    // contract requiring a live address can bind one as a plain Pointer.
+    if (
+        side.requiredAddress &&
+        !side.input &&
+        pointerClass(forms.program, side.id) &&
+        (text === "raw-result" || text === "raw-constant")
+    ) {
+        const checked = tree.expressions.add(new Adapt(value, text));
+        return tree.expressions.add(new Method(checked, "unwrap"));
     }
     const item = optionalPayload(forms.program, side.id);
     if (item === null || !pointerClass(forms.program, item)) {

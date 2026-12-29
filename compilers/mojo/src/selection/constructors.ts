@@ -2,7 +2,10 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { AggregateConstant, type Constant } from "@core/storage/constant";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, type uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
+import type { Place } from "@core/storage/place";
+import { rowAt } from "@platform/list";
+import { kindArray } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import { Begin } from "@core/operations/build";
 import type { Layout } from "../layout/layout.js";
@@ -69,6 +72,56 @@ export class Constructors {
             const constant = program.value(new Id<Constant>(position));
             if (is<AggregateConstant>(constant)) {
                 this.fieldwise.replace(constant.type.position, 1);
+            }
+        }
+        if (order.selection.kernels.devices.count() !== 0) {
+            this.deviceValues(program, order, layout);
+        }
+    }
+
+    // A projection already has its result type. Generate fieldwise construction for
+    // those device values and their children even when the class has source initializers.
+    private deviceValues(this: mut<Constructors>, program: Program, order: OutputOrder, layout: Layout): void {
+        let visited = zeros(program.instances() + program.closures());
+        let seen = zeros(program.types.count());
+        for (let i: uint32 = 0; i < order.selection.kernels.devices.count(); i += 1) {
+            const device = order.selection.kernels.devices.at(i).position;
+            const body = rowAt(program.kernels.devices, device).body;
+            if (visited.at(body) !== 0) {
+                continue;
+            }
+            visited.replace(body, 1);
+            const code = layout.bodies.code(program, body);
+            for (let j: uint32 = 0; j < code.body.placeCount(); j += 1) {
+                const place = code.body.place(new Id<Place>(j));
+                if (place.steps.count !== 0) {
+                    this.deviceValue(program, place.type, seen);
+                }
+            }
+        }
+    }
+
+    private deviceValue(this: mut<Constructors>, program: Program, type: TypeId, seen: mut<Uint32Vector>): void {
+        if (seen.at(type.position) !== 0) {
+            return;
+        }
+        seen.replace(type.position, 1);
+        if (program.types.kind(type).same(kindArray)) {
+            const size = program.types.size(program.types.extent(type));
+            if (size !== null && size !== 0) {
+                this.deviceValue(program, program.types.argument(type, 0), seen);
+            }
+            return;
+        }
+        const layout = program.classLayout(type);
+        if (layout !== null && (layout.form.external !== null || layout.form.encoded)) {
+            return;
+        }
+        const fields = program.fieldsOf(type);
+        if (fields !== null) {
+            this.fieldwise.replace(type.position, 1);
+            for (let i: uint32 = 0; i < fields.count; i += 1) {
+                this.deviceValue(program, program.field(program.at(fields, i)).type, seen);
             }
         }
     }

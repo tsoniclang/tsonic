@@ -107,21 +107,20 @@ export function callbacks(
             }
             if (conversion !== once) {
                 const form = layout.arrow(program, input.type);
-                if (
-                    !form.consumes ||
-                    !program.types.kind(program.types.resultType(input.type)).same(kindVoid) ||
-                    (conversion === "worker" && (form.executor !== null || valueExecutor(layout.selection, input.type)))
-                ) {
+                if (!form.consumes || !program.types.kind(program.types.resultType(input.type)).same(kindVoid)) {
                     return new Refusal(
                         "RUST_LINK",
-                        "Expected a consuming action independent of the caller",
+                        "Expected a consuming action returning void",
                         siteOf(program, row.origin),
                     );
                 }
+                // The fresh entry and a local retirement both transfer the
+                // actual supplier. An unrelated inhabitant of the same type
+                // can need a caller at invocation or at release.
+                if (form.executor !== null || valueExecutor(layout.selection, input.type)) {
+                    inputs.insert(key.position, j, 3);
+                }
                 if (conversion === "boxed-once") {
-                    if (form.executor !== null || valueExecutor(layout.selection, input.type)) {
-                        inputs.insert(key.position, j, 3);
-                    }
                     continue;
                 }
                 if (
@@ -217,7 +216,7 @@ function inspect(
                             siteOf(program, row.origin),
                         );
                     }
-                    layout.environments.retirement(type, source.invocation);
+                    layout.environments.retainIndependent(type, source.invocation);
                 }
                 continue;
             }
