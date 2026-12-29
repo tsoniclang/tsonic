@@ -493,6 +493,7 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
         new PatternCheck<Child>(new Child(limit, ownedPassing, observation, null), 2, check, null),
     );
     const store = builder.statement(at());
+    builder.destination(place);
     const target = builder.expression(at(), type);
     const selection = builder.point(new SelectPlace());
     builder.endExpression(target, new Read(binding, null));

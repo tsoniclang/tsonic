@@ -630,3 +630,21 @@ test("an unchecked finalizer cannot claim a selected exit", () => {
         block.kind.value.leavesFinalizer = true;
     });
 });
+
+test("a store requires its recorded destination and rejects a different place from its write", () => {
+    const program = candidate(`
+        export function run(a: int32, b: int32): int32 { let x = a; x = b; return x; }
+    `);
+    const store = rows => rows.state.value.statements.find(row => row.kind.value.replace);
+    assert.ok(store(runRows(program)).destination);
+    damage(program, "run", rows => {
+        store(rows).destination = null;
+    });
+    damage(program, "run", rows => {
+        const row = store(rows);
+        const selected = rows.places.rows[row.destination.position];
+        const other = rows.places.rows.findIndex(place => place.root.value.position !== selected.root.value.position);
+        assert.ok(other >= 0);
+        row.destination = { position: other };
+    });
+});

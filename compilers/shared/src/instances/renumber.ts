@@ -159,7 +159,7 @@ export class Renumbering {
     private maybe(id: SlotId | null): SlotId | null {
         return id === null ? null : this.slot(id);
     }
-    private place(id: PlaceId): PlaceId {
+    place(id: PlaceId): PlaceId {
         return renumbered(this.places, id);
     }
     private value(value: Taken): Taken {

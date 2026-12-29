@@ -113,11 +113,16 @@ export class Uses {
         }
         this.selection.storage(tree, this.slots, this.scopes);
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
-            if (!is<Switch<Child>>(rowAt(tree.statements, i).kind)) {
+            const id = new StatementRef(tree.owner, i);
+            if (!this.selection.statement(id)) {
                 continue;
             }
-            const id = new StatementRef(tree.owner, i);
-            if (this.selection.statement(id)) {
+            const statement = rowAt(tree.statements, i);
+            const destination = statement.destination;
+            if (destination !== null) {
+                this.place(body.rows, destination);
+            }
+            if (is<Switch<Child>>(statement.kind)) {
                 const cases = this.selection.cases(id);
                 for (let j: uint32 = 0; j < rowCount(cases.arms); j += 1) {
                     const constants: borrow<List<ConstantId> | null> = rowAt(cases.arms, j).constants;

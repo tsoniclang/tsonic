@@ -83,7 +83,8 @@ function closeStore(
     );
 }
 
-function selectedPlace(frame: mut<Frame>): Child {
+function selectedPlace(frame: mut<Frame>, place: PlaceId): Child {
+    frame.builder.destination(place);
     return frame.occurrences.child(frame.builder.point(new SelectPlace()));
 }
 
@@ -102,7 +103,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     if (place === null) {
         return;
     }
-    const selected = selectedPlace(frame);
+    const selected = selectedPlace(frame, place);
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
     const source = rows.expressions.at(action.value);
     const hold = pinParent(frame, rows, destinationRow.node, place, action.value);
@@ -121,7 +122,7 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
     if (place === null) {
         return;
     }
-    const selected = selectedPlace(frame);
+    const selected = selectedPlace(frame, place);
     const asked = rows.expressions.at(action.test).meaning;
     const old = frame.builder.point(new ObservePhase());
     let answer: Taken;
@@ -173,7 +174,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
         return;
     }
     const target = rows.expressions.at(action.target);
-    const selected = selectedPlace(frame);
+    const selected = selectedPlace(frame, place);
     const loan = read(frame, target.node, place, mutablePassing);
     const held = through(frame, loan);
     const operation = action.operation;
@@ -230,7 +231,7 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
         return;
     }
     const target = rows.expressions.at(action.target);
-    const selected = selectedPlace(frame);
+    const selected = selectedPlace(frame, place);
     const loan = read(frame, target.node, place, mutablePassing);
     const held = through(frame, loan);
     frame.occurrences.expression(frame.builder, origin, target.type);
@@ -268,7 +269,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
         return;
     }
     const target = rows.expressions.at(action.target);
-    const selected = selectedPlace(frame);
+    const selected = selectedPlace(frame, place);
     const result = rows.expressions.at(action.call);
     const call = result.meaning;
     if (!is<DirectCall | BoundCalculation>(call)) {

@@ -10,7 +10,7 @@ import { Capture } from "../core/operations/build.js";
 import type { ScopeId } from "../core/storage/marks.js";
 import { type Operation, type OperationId } from "../core/operations/operation.js";
 import { NamedElement } from "../core/operations/parts.js";
-import { Place, type Step, type Taken } from "../core/storage/place.js";
+import { Place, type PlaceId, type Step, type Taken } from "../core/storage/place.js";
 import type { Pool } from "../core/storage/pool.js";
 import type { Run, BodyPool } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
@@ -40,6 +40,11 @@ export class Renumbering {
 
     /** [lld] Translate a retained Local with the very same slot numbers used by places, inputs and captures. */
     slot(id: SlotId): SlotId {
+        design();
+    }
+
+    /** [lld] Relocate a retained place identically in statement evidence and operations. */
+    place(id: PlaceId): PlaceId {
         design();
     }
 
