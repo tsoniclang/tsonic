@@ -121,7 +121,11 @@ export class PointUses {
 
     /** [lld]
      * Preserve the selected place before a load or conversion. Null denotes
-     * a produced value without one common source place.
+     * a produced value without one common source place. At Store use
+     * the installed destination. For an update through a temporary change
+     * loan, select its original place including the saved indices. Require
+     * the observation and installation to use that same loan. Keep the
+     * acquired place of a mutable argument through handoff.
      */
     place(child: ExpressionRef): PlaceId | null {
         design();
