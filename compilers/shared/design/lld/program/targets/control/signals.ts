@@ -1,7 +1,7 @@
 /** [lld] Assign verified signals to the semantic point responsible for their effects. */
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { ActionId, Context, RouteId, StartId, WaitingId } from "../../../core/bodies/release.js";
+import type { ActionId, RouteId, StartId, WaitingId } from "../../../core/bodies/release.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Loop } from "../../../core/bodies/statements.js";
 import type { Point } from "../../../core/bodies/structure.js";
@@ -11,17 +11,7 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
-import type { Flags } from "./flags.js";
-import type { Actions } from "./exits.js";
-
-/** [lld]
- * Return Store.replace or Update.replace only for its exact install point.
- * An earlier conversion can itself install a staging value in that statement.
- * Its write keeps its own completion and cannot displace the destination.
- */
-export function replacementAt(code: Verified, point: Point): Point | null {
-    design();
-}
+import type { Actions, Flags } from "./exits.js";
 
 /** [lld] Index lexical exits once per body by their verified scope. */
 export class SignalOwners {
@@ -289,10 +279,5 @@ export function commonReplacement(code: Verified, landings: Landings, rows: List
  * Preserve the contexts of operands of explicit returns and throws.
  */
 export function commonFailure(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
-    design();
-}
-
-/** [lld] Return the unique completion matching both the operation and its waiting and closing context. */
-export function completed(code: Verified, op: OperationId, at: Context): StartId | null {
     design();
 }
