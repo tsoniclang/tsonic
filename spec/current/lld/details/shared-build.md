@@ -327,7 +327,7 @@ Keep an element clone edge independent of the release edge.
 
 ### S8. What is left of older forms
 
-S8 begins when S6 has taken out the library types. It adds nothing.
+S8 begins when S6 has taken out the library types. It adds no capability.
 
 * A native declaration is described only by `attr(native({ … }))`
   ([part 14](../14-descriptions.md)). Delete `command/project/rules`, its
