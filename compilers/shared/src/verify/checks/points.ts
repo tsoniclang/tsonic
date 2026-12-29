@@ -1,6 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import type { Constant } from "../../core/storage/constant.js";
+import { Unpack, UnpackList } from "../../core/operations/parts.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { type Place, type PlaceId, TargetStep } from "../../core/storage/place.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
@@ -626,6 +627,80 @@ function replacement(code: Verified, points: PointUses, store: Store<Child>, wri
     return is<Write>(write) && place.same(write.place);
 }
 
+function acquired(tree: Structure, target: BindingRef | null, slot: SlotId | null): boolean {
+    if (target === null || slot === null) {
+        return target === null && slot === null;
+    }
+    return binding(tree, target) && rowAt(tree.bindings, target.position).slot.same(slot);
+}
+
+function pattern(code: Verified, points: PointUses, kind: Destructure<Child>): boolean {
+    const tree = code.body.structure();
+    const take = kind.source.take;
+    if (points.count(take) !== 1) {
+        return false;
+    }
+    const op = code.body.row(points.operation(take, 0)).operation;
+    if (is<Unpack>(op)) {
+        if (kind.count !== null || kind.skipped !== null || rowCount(kind.parts) !== op.parts.count) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < op.parts.count; i += 1) {
+            const part = rowAt(kind.parts, i);
+            const field = part.field;
+            if (
+                part.rest ||
+                field === null ||
+                field !== i ||
+                !acquired(tree, part.binding, code.body.at(op.parts, i))
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (
+        !is<UnpackList>(op) ||
+        !acquired(tree, kind.count, op.count) ||
+        !acquired(tree, kind.skipped, op.others.skipped)
+    ) {
+        return false;
+    }
+    const tail = op.others.tail;
+    let width = op.width;
+    if (tail !== null) {
+        width += 1;
+    }
+    if (rowCount(kind.parts) !== width) {
+        return false;
+    }
+    let next: uint32 = 0;
+    for (let i: uint32 = 0; i < op.width; i += 1) {
+        const part = rowAt(kind.parts, i);
+        const field = part.field;
+        if (part.rest || field === null || field !== i) {
+            return false;
+        }
+        if (part.binding !== null) {
+            if (next >= op.named.count) {
+                return false;
+            }
+            const element = code.body.element(code.body.at(op.named, next));
+            if (element.position !== i || !acquired(tree, part.binding, element.slot)) {
+                return false;
+            }
+            next += 1;
+        }
+    }
+    if (tail !== null) {
+        const rest = rowAt(kind.parts, op.width);
+        if (!rest.rest || rest.field !== null || !acquired(tree, rest.binding, tail)) {
+            return false;
+        }
+    }
+    return next === op.named.count;
+}
+
 // The statement order walk already visits a containing block before its arms.
 // Mark the writing block once and carry that identity through nested choices.
 function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): boolean {
@@ -640,6 +715,16 @@ function checks(code: Verified, points: PointUses, writing: mut<Uint32Vector>): 
             if (!is<Bound>(op) || !op.comparison.same(below) || !is<Id<Constant>>(op.index)) {
                 return false;
             }
+        } else if (is<Update<Child>>(kind)) {
+            if (points.count(kind.old) !== 1) {
+                return false;
+            }
+            const copy = code.body.row(points.operation(kind.old, 0)).operation;
+            if (!is<Copy>(copy) || !acquired(tree, kind.saved, copy.result)) {
+                return false;
+            }
+        } else if (is<Destructure<Child>>(kind) && !pattern(code, points, kind)) {
+            return false;
         } else if (is<Store<Child>>(kind) && !replacement(code, points, kind, writing)) {
             return false;
         }

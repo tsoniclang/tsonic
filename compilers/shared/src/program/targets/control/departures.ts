@@ -349,7 +349,9 @@ function emptyPoint(view: Observations, outline: Destinations, number: uint32): 
             return row.kind.onContinue;
         }
         if (is<Traversal<Child, Pause, Point>>(row.kind)) {
-            return row.kind.onContinue;
+            // The empty back edge follows the round exit at onContinue.
+            // It contributes no second completion to that end.
+            return is<Repeat>(view.code.body.row(owner).operation) ? point : row.kind.onContinue;
         }
         if (is<Offer<Child, Pause>>(row.kind) && row.kind.delegated) {
             // The empty step follows delivery to our caller. The next
@@ -716,7 +718,7 @@ export class Departures {
                 }
                 failed.replace(at.action.position, i + 1);
             } else if (linked !== null) {
-                const point = owners.point(code, actions, id, linked);
+                const point = owners.point(code, actions, id, linked, outline.blocks);
                 if (point === null || !starts.include(code, actions, point, id)) {
                     valid = false;
                     if (conflict === null) {

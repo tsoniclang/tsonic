@@ -3,6 +3,7 @@ import { design } from "../../../design.js";
 import type { StartId } from "../../../core/bodies/release.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
+import type { Outline } from "../../rows/outline.js";
 import type { Actions } from "./exits.js";
 
 /** [lld] Index lexical exits once per body by their verified scope. */
@@ -14,10 +15,14 @@ export class SignalOwners {
     /** [lld]
      * On normal exit from a lexical sequence use its fallthrough. A departing
      * return, throw, break, continue, failure or close keeps its own signal.
+     * A completed loop leaves its initializer or traversal storage at
+     * onBreak. A traversal round ends the delivered item at onContinue.
+     * Resolve both from the actual crossed scope and its owning loop.
+     * The empty back edge has no work and cannot replace either exit.
      * An empty delegation step resumes the offer independently of the next
      * request. Refuse ambiguous owners and observable work on ProofOnly.
      */
-    point(code: Verified, actions: Actions, id: StartId, linked: Point): Point | null {
+    point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
         design();
     }
 }
