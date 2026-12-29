@@ -1,3 +1,4 @@
+import type { Break, Continue } from "../../tree/statement.js";
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
 import type { Protected } from "@core/bodies/statements";
@@ -74,5 +75,10 @@ function finishJoin(frame: mut<Frame>, source: Source, join: FinalizerJoin, entr
 
 /** [lld] Forward nested entries by their own FinalizeAt.context or issue the native surviving exit. Typed returns and fault delivery use the original homes. */
 function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, fault: uint32 | null): void {
+    design();
+}
+
+/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
+export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
     design();
 }

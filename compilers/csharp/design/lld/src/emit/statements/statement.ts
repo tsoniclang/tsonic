@@ -1,4 +1,3 @@
-import type { Break, Continue } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
@@ -149,11 +148,6 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
 
 /** [lld] Transfer a rest pattern from its first remaining position into independent list storage. */
 function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
-    design();
-}
-
-/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
-export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
     design();
 }
 
