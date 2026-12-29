@@ -153,7 +153,15 @@ export class Guarded implements ImplicitlyCopyable {
     /** [lld] Local successor on false, skipping the omitted work and its changes. */
     readonly no: StepRef | null;
 
-    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null) {
+    /** [lld]
+     * Shared local continuation supplied to both arms on success. Stop
+     * each arm before this step and emit it once after the choice. Either
+     * arm can start here. Null means no common step in this plan before
+     * Entry.success. A failure follows its own departure instead.
+     */
+    readonly join: StepRef | null;
+
+    constructor(sample: Guard, yes: StepRef | null, no: StepRef | null, join: StepRef | null) {
         design();
     }
 }

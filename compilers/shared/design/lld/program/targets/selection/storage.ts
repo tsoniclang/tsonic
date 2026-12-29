@@ -42,6 +42,20 @@ export class StorageNeeds implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Independent demands on the same loan. A borrowed interface view
+ * needs its referent's identity even for a synchronous call that
+ * stores nothing. A stored field need not involve an interface.
+ */
+export class LoanNeeds implements ImplicitlyCopyable {
+    readonly stored: boolean;
+    readonly interfaceLoan: boolean;
+
+    constructor(bits: uint32) {
+        design();
+    }
+}
+
 export class StorageUses {
     constructor(
         groups: owned<Uint32Vector>,
@@ -76,8 +90,8 @@ export class StorageUses {
         design();
     }
 
-    /** [lld] A selected field or closure store can retain the loan supplied by this node. */
-    storedLoan(node: uint32): boolean {
+    /** [lld] Read the closed loan requirements of this node independently of whole replacement. */
+    loans(node: uint32): LoanNeeds {
         design();
     }
 
@@ -138,6 +152,14 @@ export class StorageUses {
  * loan, reading or changing its contents or copying the referent into
  * a field does not by itself store the loan. Decide this independently
  * of escape from the current body and whole replacement.
+ *
+ * At each reached InterfaceBuild that borrows its object, mark the
+ * supplying loan. Follow selected loan edges back through forwarded
+ * arguments, projections and returned loans to every supplying root.
+ * Stop at the outside node. Do not seed a delivery by value, a plain
+ * interface method call or another caller merely using the same type.
+ * The view needs that identity while valid, even if it never escapes.
+ * This alone implies neither a field store nor whole replacement.
  *
  * Preserve the location of a scalar lent to a keyed field even if
  * every selected use excludes replacement. Carry the address requirement

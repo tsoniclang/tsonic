@@ -2,7 +2,7 @@ import { addExecutor, addFrame } from "../entry/executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "../bodies.mjs";
-import { followCleanup } from "../bodies/selected-cleanup.mjs";
+import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { initialGuards, terminalClear, loopClear, waitClear, protectedClear } from "./guards.mjs";

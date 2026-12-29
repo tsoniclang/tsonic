@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { followCleanup } from "./selected-cleanup.mjs";
+import { followCleanup } from "./cleanup.mjs";
 
 // Follow children, events and projected cleanup, never operation positions.
 export function selectedStores(api, body, literal, inputs, env) {

@@ -20,6 +20,10 @@ test("removing the only physical end removes its flag and preserves the handler 
 test("a retained NoWork transfer samples unless and cannot pass an error through", () => {
     assert.equal(client.noWorkSnapshot(), true);
 });
+test("a local join follows the retained suffix after projection", () => {
+    assert.equal(client.projectedJoin(true), true);
+    assert.equal(client.projectedJoin(false), true);
+});
 test("a choice between distinct tails requires explicit steps", () => {
     assert.equal(client.checked(true, true, false), true);
     assert.equal(client.checked(false, true, false), true);

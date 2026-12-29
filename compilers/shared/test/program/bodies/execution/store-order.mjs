@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { build } from "../../cases/current.mjs";
-import { projectOf } from "../../cases/read.mjs";
+import { build } from "../../../cases/current.mjs";
+import { projectOf } from "../../../cases/read.mjs";
 import { execution } from "./execution.mjs";
-import { selectedStores } from "./selected-stores.mjs";
-import { verifiedStores } from "./verified-stores.mjs";
+import { selectedStores } from "./selected/stores.mjs";
+import { verifiedStores } from "./verified/stores.mjs";
 
 // Each execution gets separate storage and fresh resource identities. Only
 // the source-level primitive behavior and the explicit inputs are shared.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execution } from "./execution.mjs";
+import { execution } from "./execution/execution.mjs";
 
 // Shared design, body-examples §4. This fixture is also the size input for the writers.
 export const account = `class Account {
