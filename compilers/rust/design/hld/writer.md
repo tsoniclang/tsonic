@@ -59,6 +59,8 @@ For a captured binding, homes receives the environment binding before allocating
 
 Keep the shared loan facts for all source obligations. For the Rust type parameter use the selected field representation. A mutable reference, slice, read trait object, borrowed closure environment or stored address needs a lifetime. A scalar read or a plain function pointer stored by value has no Rust reference. Read variants use their selected arm representations. Propagate lifetime use to containers through the published TypeContents.named graph, omitting signature-only parts. The aggregate declaration, nested type, inherent implementation and any release implementation use that single layout answer. A record of two read parts that are represented as a number and a function pointer has no lifetime parameter.
 
+The routine and the callable type use the same Result.origins. The receiver occupies native input zero when present. Bind the result lifetime only when the native representation contains a loan. Bind only the inputs named by that result, including the inputs of a constructor that stores a reference. A returned reference is already the address of its referent. A subsequent loan of it preserves that address.
+
 ### Direct and converted callables
 
 The declaration selects native storage once. A local with Storage.directCallOnly, initialized directly by a capturing FunctionValue, can bind its capture record itself when neither the binding nor its initializer requires a saved slot, a conditional home, a frame field or an explicit end. Record both the producing expression and its destination binding in the current Frame. Keep all capture evaluations, observation and handoff in their published order. A call through that binding uses the declared closure item with the record as the first argument. Use the same receiver mode as the item's declaration. The invocation still owns executor passing and failure handling. A value forwarded to another function, returned or put into a collection keeps its selected callable representation.
@@ -96,6 +98,14 @@ An empty tested set never matches. For a non-union input use membership of the i
 Use Statement.reachable and Expression.reachable at entry. Omit an unreachable statement, including a handler with no selected incoming error. Preserve each evaluated test and its effects. When Rust needs a value for an excluded expression arm, emit the diverging expression unreachable!() without visiting the excluded subtree. Do not recover reachability from literal tests, events or presence of a selected callable.
 
 Each cast converts from its input expression type to the cast expression's own type. In a union remap, include only members also present in that destination, with absence represented separately. Emit a diverging remainder if the source included excluded arms. Construct Some only for the actual payload of an optional. A later conversion belongs to the later consumer. Use the stored binding mode for a read of a local, the result use for the cast and the selected signature for each argument at handoff. A read view already holds the selected payload representation, so matching the view must not introduce a second layer of references. Moving a narrowed place chooses the owning source and target tags. Borrowing an owned union matches its address and copies only read scalar payloads. Type tests and projections inspect the same stored representation. Where a narrowed argument is a single arm, wrap it once in the union named by the receiving parameter.
+
+### Native places, inputs and checks
+
+The outer Use owns the requested access. The intermediate base of a Projection can have Read mode even when the final payload has Mut mode. Evaluate the base and all selectors in order, then use the granted Location and its saved selectors for the writable place. Select a writable arm through a mutable match on the original owner. A consuming projection may move the payload. The representation of a stored field comes from the field declaration, independent of its current use.
+
+Store.previous names an earlier observation for an operator call. At previous.old put the prior contents or their required address in previous.saved, according to that binding's mode. Do this on the writing arm, before evaluating the right side. Supply the installed value in the destination type. Use the declared type and passing mode of each formal parameter at handoff, including a literal or temporary that has no source place. Preserve already supplied references and distinguish them from values saved before a delayed loan.
+
+At a projection or split, emit the supplied BoundCheck at its own event before forming a native subscript or either slice. Take index and length from their selected locations or constants. For MeasuredLength use the selected base once and save its count in the specified binding. Use the event site for the fault. Omit only the comparison under Proven or disabled TestOnly. A failing check uses the same departure rules as a failing call and returns unit on success. The resulting access uses safe native indexing.
 
 ## 4. Scope and transfer
 
@@ -147,6 +157,8 @@ For a try and catch that both consist solely of returning a value, use a Rust ma
 For a terminal awaited binding followed by its return, use one native delivery match if the selected child close, any failure and the delivered return share one terminal ordered end. Compare the closed suffix after consuming the outstanding child with the terminal return's effective region and action. Require no other selected changes or local handler, and preserve the child's own close outcome. Compute the returned value only on delivery. Match the saved delivery and the single end result. Successful cleanup preserves the delivery. Failing cleanup replaces an ordinary result with Failed and a close with Closed(Err). A different suffix, guard, nested transfer or extra suspended work keeps the separate selected routes.
 
 ## 5. Runtime activation
+
+The executor parameter of a selected Task is owned by the native future. Use that same ABI at a direct call even when the task does not escape. A synchronous invocation that only borrows the executor keeps the borrowed ABI. Invocation.retainsTask selects retention separately.
 
 `needsFrame` uses this closed list. It answers whether a resumable Rust activation is needed. A pin does not imply a new heap root or a second scheduler.
 

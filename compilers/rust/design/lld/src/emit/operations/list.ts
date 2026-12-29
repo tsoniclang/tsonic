@@ -7,18 +7,12 @@ import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { BoundCheck, Use } from "@program/targets/control/events";
+import type { Event, Use } from "@program/targets/control/events";
 import type { Split } from "@core/bodies/statements";
 import type { Pair } from "../../tree/statement.js";
 
-/** [lld] Compare the saved index and length with the selected policy before native indexing. */
-export function bound(
-    frame: mut<Frame>,
-    page: Source,
-    check: BoundCheck,
-    index: ExpressionId,
-    length: ExpressionId,
-): void {
+/** [lld] Read the BoundCheck from this event. Use its saved operands, measure a dynamic base once and route a failure through this event before indexing or splitting. */
+export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
     design();
 }
 

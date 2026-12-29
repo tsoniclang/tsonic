@@ -49,3 +49,8 @@ export function invoke(
 export function rawCall(frame: mut<Frame>, page: Source, call: Call<Use, Invocation>): ExpressionId | null {
     design();
 }
+
+/** [lld] Use a selected task body’s owned executor ABI both at declaration and invocation. Keep that choice independent of admission as a retained task. */
+export function taskBody(page: Source, invocation: Invocation): boolean {
+    design();
+}

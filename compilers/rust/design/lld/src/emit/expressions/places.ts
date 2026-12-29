@@ -15,8 +15,14 @@ import type { BindingRef } from "@core/bodies/structure";
 export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     design();
 }
-/** [lld] Address the evaluated root and path with their original saved selectors. Do not fetch contents or activate a later right. */
-export function selectPlace(frame: mut<Frame>, page: Source, place: Location, value: ExpressionId): ExpressionId {
+/** [lld] Address the evaluated root and path with their original saved selectors. Use a writable arm or element for a store or change loan. Do not activate a later right. */
+export function selectPlace(
+    frame: mut<Frame>,
+    page: Source,
+    place: Location,
+    value: ExpressionId,
+    write: boolean,
+): ExpressionId {
     design();
 }
 
