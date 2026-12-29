@@ -442,7 +442,7 @@ class Local {
             if (is<Select>(work)) {
                 const yes = this.bind(request, steps, work.yes, null, next);
                 const no = this.bind(request, steps, work.no, null, next);
-                result = this.append(steps, new Guarded(bit(exits.view, work.flag), yes, no));
+                result = this.append(steps, new Guarded(bit(exits.view, work.flag), yes, no, next));
             } else {
                 const loss = exits.failure(request.start, id);
                 const action = new Action(
@@ -455,7 +455,7 @@ class Local {
                 const done = this.append(steps, move(action));
                 const when = is<RunEnd>(work) ? code.release(work.step).when : null;
                 if (is<ByFlag>(when)) {
-                    result = this.append(steps, new Guarded(bit(exits.view, when.flag), done, next));
+                    result = this.append(steps, new Guarded(bit(exits.view, when.flag), done, next, next));
                 } else {
                     result = done;
                 }

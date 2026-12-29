@@ -1347,7 +1347,10 @@ export async function conditionalStorage(api) {
             if (api.variantStep(step) !== "Guarded" || !step.value.yes) {
                 continue;
             }
-            const end = plan.steps[step.value.yes.position].value.work;
+            const action = plan.steps[step.value.yes.position].value;
+            assert.deepEqual(step.value.join, step.value.no);
+            assert.deepEqual(step.value.join, action.success);
+            const end = action.work;
             const kind = api.variantWork(end);
             const ref = kind === "EndValue" ? end.value.value.root.value : end.value.binding;
             assert.equal(api.textBinding(body, ref.position).storage.conditional, true);

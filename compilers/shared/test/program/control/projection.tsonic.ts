@@ -100,7 +100,7 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
     appendRow(before, new Change(bit, false, null));
     appendRow<Step>(steps, new Action(physical, site(2), move(before), branch ? null : next, null));
     const start = new StepRef(plan, rowCount(steps));
-    appendRow<Step>(steps, new Guarded(bit, at, next));
+    appendRow<Step>(steps, new Guarded(bit, at, next, branch ? null : next));
     let store = createList<Step>();
     appendRow<Step>(store, new Action(new Install(local), site(3), createList<Change>(), null, null));
     let plans = createList<General>();
@@ -167,7 +167,12 @@ export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): 
         return false;
     }
     if (branch && !physicalOnly) {
-        return is<GeneralRef>(region.form) && is<StepRef>(first.start);
+        const start = first.start;
+        if (!is<GeneralRef>(region.form) || !is<StepRef>(start)) {
+            return false;
+        }
+        const choice = rowAt(rowAt(result.generals, start.plan.position).steps, start.position);
+        return is<Guarded>(choice) && choice.join === null;
     }
     if (!is<Ordered>(region.form) || !is<OrderedStart>(first.start) || first.start.index !== 0) {
         return false;
@@ -183,6 +188,66 @@ export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): 
         return false;
     }
     return physicalOnly ? is<NoWork>(last.start) : is<OrderedStart>(last.start) && last.start.index === count - 1;
+}
+
+// Both arms lead to a physical release followed by a local installation.
+// Removing the release must redirect the join as well as the two arms.
+export function projectedJoin(keep: boolean): boolean {
+    const owner = new BodyStamp(8);
+    const scope = new ScopeRef(owner, 0);
+    const bit = new Guard(scope, 0);
+    const key = new EntryKey(owner, 0);
+    const plan = new GeneralRef(owner, 0);
+    const binding = new BindingRef(owner, 1);
+    const shared = new StepRef(plan, 1);
+    let steps = createList<Step>();
+    appendRow<Step>(steps, new Action(new Install(key), site(1), createList<Change>(), null, null));
+    appendRow<Step>(
+        steps,
+        new Action(new ReleaseStorage(binding), site(2), createList<Change>(), new StepRef(plan, 0), null),
+    );
+    appendRow<Step>(
+        steps,
+        new Action(new EndOffer(new BindingRef(owner, 0)), site(3), createList<Change>(), shared, null),
+    );
+    appendRow<Step>(steps, new Guarded(bit, new StepRef(plan, 2), shared, shared));
+    let plans = createList<General>();
+    appendRow(plans, new General(move(steps)));
+    let sample = createList<Guard>();
+    appendRow(sample, bit);
+    let entries = createList<Entry>();
+    const route = new EntryRoute(key, scope, new StepRef(plan, 3), new Arrive(), null);
+    appendRow(entries, new Entry(route, move(sample), createList<Change>(), null, null));
+    let flags = createList<InitialFlag>();
+    appendRow(flags, new InitialFlag(bit, true, false));
+    let regions = createList<Region | null>();
+    appendRow<Region | null>(regions, new Region(scope, null, move(flags), new Ordered(createList<OrderedEnd>())));
+    const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), acquisitions());
+    let retained = createList<BindingRef>();
+    if (keep) {
+        appendRow(retained, binding);
+    }
+    const result = source.project(retained);
+    const start = rowAt(result.entries, 0).start;
+    if (!is<StepRef>(start)) {
+        return false;
+    }
+    const general = rowAt(result.generals, start.plan.position);
+    const guard = rowAt(general.steps, start.position);
+    if (!is<Guarded>(guard) || guard.join === null || guard.yes === null || guard.no === null) {
+        return false;
+    }
+    const arm = rowAt(general.steps, guard.yes.position);
+    const next = rowAt(general.steps, guard.join.position);
+    return (
+        guard.join.plan.position === start.plan.position &&
+        guard.join.position === guard.no.position &&
+        is<Action>(arm) &&
+        arm.success !== null &&
+        arm.success.position === guard.join.position &&
+        is<Action>(next) &&
+        (keep ? is<ReleaseStorage>(next.work) : is<Install>(next.work))
+    );
 }
 
 export function noWorkSnapshot(): boolean {
