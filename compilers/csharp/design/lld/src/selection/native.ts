@@ -11,6 +11,6 @@ export function plainAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | null {
+): Adapter | string | null {
     design();
 }

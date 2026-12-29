@@ -7,6 +7,7 @@ import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 
 export class Supplier {
+    alternatives: Supplier[];
     fixed: TypeId[];
     tuple: string[];
     outputs: string[];

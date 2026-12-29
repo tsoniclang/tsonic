@@ -7,6 +7,7 @@ export class SourceBinding {
     readonly form: string;
     readonly arity: uint32;
     readonly link: Link;
+    alternatives: Link[];
     constructor(owner: string | null, name: string, form: string, arity: uint32, link: owned<Link>) {
         design();
     }

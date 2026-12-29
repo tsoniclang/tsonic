@@ -33,6 +33,15 @@ For a fieldless copyable value carry Roslyn's public, unmanaged, non-ref struct 
 
 For a generic source struct construct the definition with int at each parameter, including containing types, outermost first. If Roslyn reports managed storage, record never. Otherwise substitute string in one potentially managed position at a time and record the positions that now fail. An empty set accepts every substitution. Check the recorded positions against the selected CLR representations. A struct storing T but ignoring U admits int and string in that order only.
 Check file, declaration and public field defects at the declaration. Use the SDK's C# compiler for generic call constraints. Check the projected physical signature at each closed application.
+Group the inspected source methods by declaring type, member, form and
+arity. Publish one binding per family. Compare each complete candidate
+after substitution, including convention, ordered parameters and result.
+Require exactly one match. Check its own caller obligations. When none
+matches report the first differing position with expected and found CLR
+types from the candidate with the longest matching prefix. Use metadata
+order to break ties in diagnostics only. Preserve nested type identity in
+owner arrays and task results. Check delivery and disposal after matching.
+
 Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. Test id<int32>(1) against where T : class in the SDK build.
 
 Read named scalar constructor fields in order. Only a value copy gets independent storage.

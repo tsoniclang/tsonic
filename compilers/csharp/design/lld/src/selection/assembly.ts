@@ -22,6 +22,6 @@ export function assemblyAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | null {
+): Adapter | string | null {
     design();
 }
