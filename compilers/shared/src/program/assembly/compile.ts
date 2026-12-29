@@ -20,7 +20,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
-import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
+import { type HeaderTasks, InspectedHeaders, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -117,16 +117,19 @@ function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports:
     return checkConstructors(bindings, headers, reports);
 }
 
-// Where the program starts. A library has no main function.
+// Move existing tables here only when a client will read them after checking.
 export class Evidence {
+    headers: InspectedHeaders;
     sources: Sources | null;
     types: Types | null;
     constructor() {
         this.sources = null;
         this.types = null;
+        this.headers = new InspectedHeaders();
     }
 }
 
+// Where the program starts. A library has no main function.
 class Start {
     sources: Sources | null;
     readonly entries: EntryPoints;
@@ -337,7 +340,7 @@ export function compile(
             start.refused(bindings, tasks, reports);
             if (reports.inspecting) {
                 evidence.sources = move(start).intoSources();
-                evidence.types = move(tasks).intoTypes();
+                evidence.types = move(tasks).intoTypes(reports, evidence.headers);
             }
         }
         return null;
@@ -357,7 +360,7 @@ export function compile(
     if (attributes === null || !checkPacking(bindings, tasks, attributes, reports)) {
         return null;
     }
-    let types = move(tasks).intoTypes();
+    let types = move(tasks).intoTypes(reports, evidence.headers);
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     rows.closeThreadBounds(types);

@@ -37,15 +37,26 @@ export type DeclarationRow = Readonly<{
     site: InspectionSite;
     node: Node;
     parent: Declaration | null;
+    access: "public" | "private";
+    type: Type | null;
+    signatures: Rows<Signature>;
 }>;
 export type ContextRow = Readonly<{ declaration: Declaration }>;
 export type TypeRow = Readonly<{
     kind: string;
     declaration: Declaration | null;
+    head: Type | null;
     parts: Rows<Type>;
     signature: Signature | null;
 }>;
-export type MemberRow = Readonly<{ name: string; declaration: Declaration | null; type: Type | null }>;
+export type MemberRow = Readonly<{
+    name: string;
+    kind: string;
+    access: "public" | "private";
+    declaration: Declaration | null;
+    type: Type | null;
+    signatures: Rows<Signature>;
+}>;
 export type CallRow = Readonly<{
     dispatch: string;
     declaration: Declaration | null;
@@ -53,7 +64,24 @@ export type CallRow = Readonly<{
     receiver: Type | null;
     actuals: Rows<Type>;
 }>;
-export type SignatureRow = Readonly<{ inputs: Rows<Readonly<{ type: Type; mode: string }>>; result: Type }>;
+export type OriginRow = Readonly<{
+    input: number | null;
+    carried: boolean;
+    depth: number | null;
+    access: string;
+    extent: string;
+    stored: number | null;
+    path: Rows<number>;
+}>;
+export type SignatureRow = Readonly<{
+    declaration: Declaration | null;
+    receiver: string | null;
+    parameters: Rows<Readonly<{ node: Node; name: string | null; bounds: Rows<Node> }>>;
+    inputs: Rows<Readonly<{ node: Node | null; name: string | null; type: Type; mode: string; rest: boolean }>>;
+    result: Type;
+    resultAccess: string;
+    origins: Rows<OriginRow>;
+}>;
 export function createInspectionProject(application: boolean): SourceProject;
 export function parseFile(path: string, bytes: Uint8Array): Inspection;
 export function inspectProject(project: SourceProject): Inspection;

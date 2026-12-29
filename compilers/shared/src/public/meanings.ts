@@ -1,10 +1,11 @@
 import { Id } from "../base/identity/id.js";
 import { typeParameters } from "../names/bindings/inputs.js";
-import { spelling, type DeclarationId } from "../names/declarations/declaration.js";
+import { definitionName, spelling, type DeclarationId } from "../names/declarations/declaration.js";
 import type { Bindings } from "../names/resolution/scopes.js";
 import type { Program } from "../program/rows/program.js";
 import type { Sources } from "../program/templates/sources.js";
 import type { Source } from "../program/applications/translation.js";
+import { Contract } from "../syntax/nodes/declaration.js";
 import { Identifier } from "../syntax/nodes/production.js";
 import type { Types } from "../types/formation/formation.js";
 import { TypeWriter, type TypeSource } from "../types/relations/type-text.js";
@@ -28,7 +29,7 @@ import {
 import { DirectCall, ValueCall, type TypedExpression } from "../typing/rows/expressions.js";
 import type { Check } from "./check.js";
 import type { InspectionView } from "./inspect.js";
-import { move, is, type borrow, type uint32, type owned } from "../platform/core.js";
+import { move, is, type borrow, type mut, type uint32, type owned } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 
 export class ContextRow {
@@ -61,22 +62,47 @@ export class CallRow {
     }
 }
 
+export class OriginRow {
+    readonly input: uint32 | null;
+    readonly carried: boolean;
+    readonly depth: uint32 | null;
+    readonly access: string;
+    readonly extent: string;
+    path: List<uint32>;
+    stored: uint32 | null;
+    constructor(input: uint32 | null, carried: boolean, depth: uint32 | null, access: string, extent: string) {
+        this.input = input;
+        this.carried = carried;
+        this.depth = depth;
+        this.access = access;
+        this.extent = extent;
+        this.path = createList<uint32>();
+        this.stored = null;
+    }
+}
+
 export class TypeInfoRow {
-    readonly kind: string;
+    readonly form: string;
     readonly text: string;
     declaration: uint32 | null;
     parts: List<uint32>;
     modes: List<string>;
+    resultAccess: string | null;
+    origins: List<OriginRow>;
+    head: uint32 | null;
     result: uint32 | null;
     members: List<MemberRow>;
 
-    constructor(kind: string, text: string) {
-        this.kind = kind;
+    constructor(form: string, text: string) {
+        this.form = form;
         this.text = text;
         this.declaration = null;
         this.parts = createList<uint32>();
         this.modes = createList<string>();
         this.result = null;
+        this.resultAccess = null;
+        this.origins = createList<OriginRow>();
+        this.head = null;
         this.members = createList<MemberRow>();
     }
 }
@@ -246,6 +272,25 @@ function nominal(types: Types, id: TypeId): DeclarationId | null {
     return null;
 }
 
+function resultOrigins(row: mut<TypeInfoRow>, types: Types, id: TypeId): void {
+    const binding = types.resultBinding(id);
+    row.resultAccess = binding.access.value() ? "owned" : binding.access.mutable() ? "mut" : "borrow";
+    for (let i: uint32 = 0; i < binding.count(); i += 1) {
+        const origin = binding.at(i);
+        const access = origin.access.value() ? "owned" : origin.access.mutable() ? "mut" : "borrow";
+        const extent = origin.shape.leaf() ? "leaf" : origin.shape.subtree() ? "subtree" : "common";
+        let entry = new OriginRow(origin.parameter, origin.carried, origin.inputDepth, access, extent);
+        const stored = origin.stored;
+        if (stored !== null) {
+            entry.stored = stored.position;
+        }
+        for (let j: uint32 = 0; j < origin.fieldCount(); j += 1) {
+            appendRow(entry.path, binding.field(i, j).position);
+        }
+        appendRow(row.origins, move(entry));
+    }
+}
+
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     const bound: borrow<Bindings | null> = view.source.bound;
     const types = typeTable(view);
@@ -259,15 +304,19 @@ export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow 
     const owner = nominal(types, id);
     if (owner !== null) {
         row.declaration = bound.nameNode(owner).position;
-        for (let i = owner.position + 1; i < bound.extent(owner); i += 1) {
-            const child = bound.declarationAt(i);
-            const parent = bound.parent(child);
-            if (parent === null || !parent.same(owner)) {
-                continue;
-            }
-            const node = bound.nameNode(child);
-            if (is<Identifier>(bound.syntax().production(node))) {
-                appendRow(row.members, new MemberRow(spelling(bound.syntax(), node), node.position, null));
+        // Declaration extents are syntax positions. A contract owns the ordered
+        // members, even if other declarations precede its input file.
+        const syntax = bound.syntax();
+        const definition = bound.definition(owner);
+        const contract = syntax.production(definition);
+        if (is<Contract>(contract)) {
+            const members = contract.members;
+            for (let i: uint32 = 0; i < members.count; i += 1) {
+                const member = syntax.child(definition, members.first + i);
+                const node = definitionName(syntax, member);
+                if (is<Identifier>(syntax.production(node))) {
+                    appendRow(row.members, new MemberRow(spelling(syntax, node), node.position, null));
+                }
             }
         }
     }
@@ -279,11 +328,15 @@ export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow 
             appendRow(row.modes, mode.owned() ? "owned" : mode.mutable() ? "mut" : "borrow");
         }
         row.result = shape.result.position;
+        resultOrigins(row, types, id);
     } else if (is<UnionType>(shape)) {
         for (let i: uint32 = 0; i < types.alternativeCount(id); i += 1) {
             appendRow(row.parts, types.alternative(id, i).position);
         }
     } else if (types.applied(id)) {
+        if (is<Application>(shape)) {
+            row.head = shape.head.position;
+        }
         for (let i: uint32 = 0; i < types.argumentCount(id); i += 1) {
             const part = types.argument(id, i);
             appendRow(row.parts, part.position);

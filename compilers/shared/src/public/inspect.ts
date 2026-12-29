@@ -29,7 +29,7 @@ export class FileRow {
     readonly module: string;
     readonly path: string;
     readonly logical: string;
-    readonly kind: string;
+    readonly category: string;
     readonly length: uint32;
     readonly complete: boolean;
     readonly root: uint32;
@@ -42,7 +42,7 @@ export class FileRow {
         this.module = key.module;
         this.path = unit.diagnosticPath();
         this.logical = unit.logicalPath();
-        this.kind = key.language()
+        this.category = key.language()
             ? "language"
             : key.text() !== null
               ? "generated"
@@ -59,12 +59,12 @@ export class FileRow {
 }
 
 export class TokenRow {
-    readonly kind: string;
+    readonly terminal: string;
     readonly site: SiteRow;
     readonly lineBefore: boolean;
 
-    constructor(kind: string, site: owned<SiteRow>, lineBefore: boolean) {
-        this.kind = kind;
+    constructor(terminal: string, site: owned<SiteRow>, lineBefore: boolean) {
+        this.terminal = terminal;
         this.site = move(site);
         this.lineBefore = lineBefore;
     }
@@ -116,7 +116,7 @@ export function inspectionTokens(view: InspectionView, file: uint32): List<Token
     for (let i: uint32 = 0; i < rowCount(tokens); i += 1) {
         const token = rowAt(tokens, i);
         const site = new SiteRow(parsed.location(token.span, units));
-        appendRow(rows, new TokenRow(token.kind, move(site), token.lineBefore));
+        appendRow(rows, new TokenRow(token.terminal, move(site), token.lineBefore));
     }
     return move(rows);
 }

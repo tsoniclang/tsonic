@@ -63,8 +63,9 @@ export class Bodies {
     }
 
     intoSources(this: owned<Bodies>): Sources {
+        const empty = new Sources();
         const retained = move(this.templates.sources);
-        this.templates.sources = new Sources();
+        this.templates.sources = move(empty);
         return move(retained);
     }
 

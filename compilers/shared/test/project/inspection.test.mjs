@@ -123,7 +123,9 @@ test("same-spelled parameters in two definitions retain separate identities", ()
 });
 
 test("typed direct calls carry selected signatures, results and context identity", () => {
-    const v = checked("function id<T>(x: T): T { return x; } export function f(): int32 { return id<int32>(42); }");
+    const v = checked(
+        "function id<T extends Copy>(x: T): T { return x; } export function f(): int32 { return id<int32>(42); }",
+    );
     const [file] = modules(v);
     const call = nodes(v, file).find(node => read(c.nodeInfo(v, node)).kind === "Call");
     assert.ok(call);
@@ -136,7 +138,17 @@ test("typed direct calls carry selected signatures, results and context identity
     assert.equal(read(c.declarationInfo(v, info.declaration)).name, "id");
     assert.equal(read(c.printType(v, info.actuals[0])), "int32");
     assert.match(read(c.printSignature(v, info.signature)), /int32/);
-    assert.equal(read(c.signatureInfo(v, info.signature)).result, ty);
+    const selected = read(c.signatureInfo(v, info.signature));
+    assert.equal(selected.result, ty);
+    assert.equal(selected.declaration, info.declaration);
+    assert.equal(selected.inputs[0].name, "x");
+    assert.equal(selected.inputs[0].type, ty);
+    assert.equal(selected.parameters[0].name, "T");
+    assert.equal(selected.parameters[0].bounds.count(), 1);
+    const declared = read(c.declarationInfo(v, info.declaration));
+    assert.equal(declared.signatures.count(), 1);
+    assert.equal(read(c.signatureInfo(v, declared.signatures[0])).inputs[0].name, "x");
+    assert.equal(read(c.printType(v, read(c.signatureInfo(v, declared.signatures[0])).result)), "T");
     assert.equal(c.expressionType(v, call, ty).kind, "InvalidQuery");
     assert.equal(c.expressionType(v, read(c.rootNode(v, file)), context).kind, "InvalidQuery");
     assert.equal(c.inspectionNode, undefined);
@@ -156,4 +168,168 @@ test("input refusal and resource exhaustion retain their own outcomes", () => {
     const limited = c.inspectProject(p);
     assert.equal(c.outcome(limited).kind, "Limit");
     assert.equal(c.files(limited).length, 0);
+});
+
+function occurrences(v, file, spelling) {
+    return nodes(v, file)
+        .flatMap(node => read(c.names(v, node)))
+        .filter(use => read(c.nameInfo(v, use)).spelling === spelling);
+}
+
+function calls(v, file) {
+    const result = [];
+    for (const node of nodes(v, file)) {
+        if (read(c.nodeInfo(v, node)).kind !== "Call") continue;
+        for (const context of read(c.contexts(v, node))) {
+            const target = read(c.callInfo(v, node, context));
+            if (target) result.push({ target, node, context });
+        }
+    }
+    return result;
+}
+
+test("two generic applications keep their own substitution and one declaration", () => {
+    const v = checked(`
+        function id<T extends Copy>(x:T):T{return x;}
+        export function a():int32{return id<int32>(42);}
+        export function b():boolean{return id<boolean>(true);}
+    `);
+    const found = calls(v, modules(v)[0]);
+    assert.equal(found.length, 2);
+    const [a, b] = found;
+    assert.equal(a.target.declaration, b.target.declaration);
+    assert.notEqual(a.target.signature, b.target.signature);
+    assert.notEqual(a.context, b.context);
+    assert.equal(c.expressionType(v, a.node, b.context).kind, "InvalidQuery");
+    for (const { target, node, context } of found) {
+        const type = read(c.expressionType(v, node, context));
+        assert.equal(target.actuals[0], type);
+        assert.equal(read(c.signatureInfo(v, target.signature)).result, type);
+    }
+    assert.deepEqual(
+        found.map(({ target }) => read(c.printType(v, target.actuals[0]))),
+        ["int32", "boolean"],
+    );
+});
+
+test("calls through a function value have no invented declaration", () => {
+    const v = checked("export function apply(f: (n: int32) => int32, n: int32): int32 { return f(n); }");
+    const [{ target }] = calls(v, modules(v)[0]);
+    assert.equal(target.dispatch, "value");
+    assert.equal(target.declaration, null);
+    const signature = read(c.signatureInfo(v, target.signature));
+    assert.equal(signature.inputs[0].type, signature.result);
+    assert.equal(read(c.printType(v, signature.result)), "int32");
+});
+
+test("method and field reads retain the declaring class and parameter names", () => {
+    const v = checked(`
+        class Counter {
+            size: int32;
+            constructor(n:int32){ this.size=n; }
+            add(by:int32):int32{return this.size+by;}
+        }
+        export function f(counter: Counter):int32{return counter.add(1);}
+    `);
+    const [{ target }] = calls(v, modules(v)[0]);
+    const type = read(c.typeInfo(v, target.receiver));
+    const members = read(c.members(v, target.receiver));
+    const method = members.find(m => m.name === "add");
+    const field = members.find(m => m.name === "size");
+    assert.equal(method.declaration, target.declaration);
+    assert.ok(read(c.references(v, method.declaration)).some(use => read(c.nameInfo(v, use)).spelling === "add"));
+    assert.ok(read(c.references(v, field.declaration)).some(use => read(c.nameInfo(v, use)).spelling === "size"));
+    assert.equal(read(c.declarationInfo(v, method.declaration)).parent, type.declaration);
+    assert.equal(read(c.signatureInfo(v, method.signatures[0])).inputs[0].name, "by");
+    assert.equal(read(c.printType(v, field.type)), "int32");
+    assert.equal(field.signatures.count(), 0);
+});
+
+test("separate imports of the same spelling resolve across a renamed export", () => {
+    const v = checked(
+        `
+        import { first } from "./one";
+        import { second } from "./two";
+        export function sum():int32 {return first()+second();}
+    `,
+        {
+            "one.ts": 'import { pick } from "./a"; export function first():int32 {return pick();}',
+            "two.ts": 'import { pick } from "./b"; export function second():int32 {return pick();}',
+            "a.ts": "function select():int32{return 1;} export { select as pick };",
+            "b.ts": "export function pick():int32{return 2;}",
+        },
+    );
+    const ids = new Map(modules(v).map(file => [read(c.fileInfo(v, file)).module, file]));
+    const targets = ["one.ts", "two.ts"].map(name => {
+        const file = ids.get(name);
+        const use = occurrences(v, file, "pick").at(-1);
+        const target = read(c.declaration(v, use));
+        assert.equal(target, calls(v, file)[0].target.declaration);
+        assert.ok(read(c.references(v, target)).includes(use));
+        return target;
+    });
+    assert.notEqual(targets[0], targets[1]);
+    assert.deepEqual(
+        targets.map(id => read(c.declarationInfo(v, id)).name),
+        ["select", "pick"],
+    );
+});
+
+test("a rejected argument never publishes a tentative call", () => {
+    const v = c.inspectProject(
+        project('function pick(n:int32):int32{return n;} export function f():int32 {return pick("abc");}'),
+    );
+    assert.equal(c.outcome(v).kind, "Rejected");
+    const file = modules(v)[0];
+    const call = nodes(v, file).find(node => read(c.nodeInfo(v, node)).kind === "Call");
+    assert.ok(call);
+    const contexts = c.contexts(v, call);
+    if (contexts.kind === "Value") {
+        for (const context of contexts.value) assert.equal(read(c.callInfo(v, call, context)), null);
+    } else assert.equal(contexts.kind, "Unavailable");
+    assert.ok(c.findings(v).length);
+});
+
+test("the written use and the selected overloaded member point at the same definition", () => {
+    const v = checked(`
+        class Choice {
+            get(n:int32):int32 {return n;}
+            get(flag:boolean):boolean {return flag;}
+        }
+        export function choose(x:Choice):boolean{return x.get(true);}
+    `);
+    const file = modules(v)[0];
+    const [{ target }] = calls(v, file);
+    const declaration = read(c.declarationInfo(v, target.declaration));
+    assert.equal(read(c.signatureInfo(v, target.signature)).inputs[0].name, "flag");
+    assert.match(text(v, declaration.site), /flag:boolean/);
+    const [use] = read(c.references(v, target.declaration));
+    assert.equal(read(c.declaration(v, use)), target.declaration);
+});
+
+test("an interface requirement stays attached to the open call", () => {
+    const v = checked(`
+        interface Show { show(n:int32):int32; }
+        class Item implements Show { show(n:int32):int32 {return n;} }
+        function show<T extends Show>(item:T):int32 {return item.show(1);}
+        export function run():int32 {return show(new Item());}
+    `);
+    const chosen = calls(v, modules(v)[0]).find(row => row.target.dispatch === "requirement");
+    assert.ok(chosen);
+    const declared = read(c.declarationInfo(v, chosen.target.declaration));
+    assert.equal(declared.name, "show");
+    assert.equal(read(c.declarationInfo(v, declared.parent)).name, "Show");
+});
+
+test("a loan keeps the input origin on the selected signature", () => {
+    const v = checked(`
+        class Item {}
+        function borrowItem(value: Item):borrow<Item,value>{return value;}
+        export function use(item: Item):void {const lent=borrowItem(item);}
+    `);
+    const [{ target }] = calls(v, modules(v)[0]);
+    const signature = read(c.signatureInfo(v, target.signature));
+    assert.equal(signature.resultAccess, "borrow");
+    assert.equal(signature.origins[0].input, 0);
+    assert.equal(signature.inputs[0].name, "value");
 });

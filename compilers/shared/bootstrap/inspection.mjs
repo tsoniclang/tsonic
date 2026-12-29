@@ -63,6 +63,14 @@ class Revision {
         }
         return group.get(index);
     }
+    signature(type, declaration = null) {
+        if (type == null) return null;
+        const handle = this.handle("signature", declaration === null ? type : type + "/" + declaration);
+        const entry = this.ids.get(handle);
+        entry.type = type;
+        entry.declaration = declaration;
+        return handle;
+    }
     site(site, file) {
         const index = file ?? this.files.findIndex(f => f.instance === site.instance && f.module === site.module);
         return Object.freeze({ ...detached(site), file: index < 0 ? null : this.handle("file", index) });
@@ -115,13 +123,13 @@ function read(kind, use) {
     return (view, handle, ...args) => {
         const v = owners.get(view);
         const id = v?.ids.get(handle);
-        return id?.kind === kind ? use(v, id.index, ...args) : invalid;
+        return id?.kind === kind ? use(v, kind === "signature" ? id : id.index, ...args) : invalid;
     };
 }
 
 export const fileInfo = read("file", (v, file) => {
-    const { root, end, ...info } = v.files[file];
-    return value(Object.freeze(info));
+    const { root, end, category, ...info } = v.files[file];
+    return value(Object.freeze({ ...info, kind: category }));
 });
 export const sourceText = read("file", (v, file, start, end) => {
     if (!position(start) || !position(end) || start > end || end > v.files[file].length) return invalid;
@@ -131,7 +139,7 @@ export const tokens = read("file", (v, file) => {
     const found = engine.inspectionTokens(v.raw, file);
     if (found === null) return unavailable("scan");
     return value(
-        rows(found.map(t => Object.freeze({ kind: t.kind, lineBefore: t.lineBefore, site: v.site(t.site, file) }))),
+        rows(found.map(t => Object.freeze({ kind: t.terminal, lineBefore: t.lineBefore, site: v.site(t.site, file) }))),
     );
 });
 export const rootNode = read("file", (v, file) => value(v.handle("node", v.files[file].root)));
@@ -140,7 +148,7 @@ function nodeDetails(v, node) {
     const row = engine.inspectionNode(v.raw, node);
     if (!row) return null;
     return Object.freeze({
-        kind: row.grammar.kind,
+        kind: row.grammar.production,
         flags: rows([...row.grammar.flags]),
         site: v.site(row.site, row.file),
         complete: v.files[row.file].complete,
@@ -190,6 +198,9 @@ export const declarationInfo = read("declaration", (v, id) => {
             site: info.site,
             node: v.handle("node", d.node),
             parent: v.handle("declaration", d.parent),
+            type: v.handle("type", d.type ?? null),
+            access: d.restricted ? "private" : "public",
+            signatures: rows(d.signature == null ? [] : [v.signature(d.signature, id)]),
         }),
     );
 });
@@ -236,7 +247,7 @@ export const callInfo = read("node", (v, node, context) => {
         Object.freeze({
             dispatch: call.dispatch,
             declaration: v.handle("declaration", call.declaration),
-            signature: v.handle("signature", call.signature),
+            signature: v.signature(call.signature, call.declaration),
             receiver: v.handle("type", call.receiver),
             actuals: rows(call.actuals.map(n => v.handle("type", n))),
         }),
@@ -248,10 +259,11 @@ export const typeInfo = read("type", (v, id) => {
     if (!t) return unavailable("typing");
     return value(
         Object.freeze({
-            kind: t.kind,
+            kind: t.form,
+            head: v.handle("type", t.head),
             declaration: v.handle("declaration", t.declaration),
             parts: rows(t.parts.map(n => v.handle("type", n))),
-            signature: t.kind === "signature" ? v.handle("signature", id) : null,
+            signature: t.form === "signature" ? v.signature(id) : null,
         }),
     );
 });
@@ -260,23 +272,59 @@ export const members = read("type", (v, id) => {
     if (!t) return unavailable("typing");
     return value(
         rows(
-            t.members.map(m =>
-                Object.freeze({
+            t.members.map(m => {
+                const declaration = m.declaration === null ? null : v.names().byName.get(m.declaration);
+                return Object.freeze({
                     name: m.name,
+                    kind: declaration ? nodeDetails(v, declaration.node).kind : "Field",
                     declaration: v.handle("declaration", m.declaration),
-                    type: v.handle("type", m.type),
-                }),
-            ),
+                    access: declaration?.restricted ? "private" : "public",
+                    type: v.handle("type", m.type ?? declaration?.type ?? null),
+                    signatures: rows(
+                        declaration?.signature == null ? [] : [v.signature(declaration.signature, m.declaration)],
+                    ),
+                });
+            }),
         ),
     );
 });
-export const signatureInfo = read("signature", (v, id) => {
-    const t = engine.inspectionType(v.raw, id);
-    if (!t || t.kind !== "signature") return unavailable("typing");
+
+function parameter(v, node) {
+    const grammar = engine.inspectionNode(v.raw, node).grammar;
+    const id = grammar.children.find(child => child.role === "name")?.node;
+    const name = v.names().byNode.get(id)?.spelling ?? null;
+    return { node: v.handle("node", node), name };
+}
+
+export const signatureInfo = read("signature", (v, signature) => {
+    const t = engine.inspectionType(v.raw, signature.type);
+    if (!t || t.form !== "signature") return unavailable("typing");
+    const declaration = signature.declaration === null ? null : v.names().byName.get(signature.declaration);
+    const inputs = t.parts.map((n, i) => {
+        const node = declaration?.inputs?.[i];
+        const written = node == null ? { node: null, name: null } : parameter(v, node);
+        return Object.freeze({
+            ...written,
+            type: v.handle("type", n),
+            mode: t.modes[i],
+            rest: declaration?.rest === i,
+        });
+    });
+    const parameters = (declaration?.parameters ?? []).map(node => {
+        const fields = engine.inspectionNode(v.raw, node).grammar.children;
+        const bounds = fields.filter(c => c.role === "bounds").map(c => v.handle("node", c.node));
+        return Object.freeze({ ...parameter(v, node), bounds: rows(bounds) });
+    });
+    const origins = t.origins.map(origin => Object.freeze({ ...origin, path: rows([...origin.path]) }));
     return value(
         Object.freeze({
-            inputs: rows(t.parts.map((n, i) => Object.freeze({ type: v.handle("type", n), mode: t.modes[i] }))),
+            declaration: v.handle("declaration", signature.declaration),
+            receiver: declaration?.receiver ?? null,
+            parameters: rows(parameters),
+            inputs: rows(inputs),
             result: v.handle("type", t.result),
+            resultAccess: t.resultAccess,
+            origins: rows(origins),
         }),
     );
 });
@@ -285,4 +333,4 @@ function print(v, id) {
     return t ? value(t.text) : unavailable("typing");
 }
 export const printType = read("type", print);
-export const printSignature = read("signature", print);
+export const printSignature = read("signature", (v, signature) => print(v, signature.type));

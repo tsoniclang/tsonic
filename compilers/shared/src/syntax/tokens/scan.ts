@@ -105,11 +105,11 @@ export function identifierText(name: SourceText): boolean {
 }
 
 export class Lexeme implements ImplicitlyCopyable {
-    readonly kind: string;
+    readonly terminal: string;
     readonly span: Span;
     readonly lineBefore: boolean;
-    constructor(kind: string, span: Span, lineBefore: boolean) {
-        this.kind = kind;
+    constructor(terminal: string, span: Span, lineBefore: boolean) {
+        this.terminal = terminal;
         this.span = span;
         this.lineBefore = lineBefore;
     }
@@ -262,9 +262,9 @@ export class Scanner {
         this.braces = saved.braces;
     }
 
-    private record(this: mut<Scanner>, kind: string, before: boolean): void {
+    private record(this: mut<Scanner>, terminal: string, before: boolean): void {
         if (this.lexemes !== null) {
-            const token = new Lexeme(kind, this.span(), before);
+            const token = new Lexeme(terminal, this.span(), before);
             appendRow(this.lexemes, token);
         }
     }

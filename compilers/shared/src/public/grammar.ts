@@ -79,12 +79,12 @@ export class EdgeRow {
 }
 
 export class Grammar {
-    readonly kind: string;
+    readonly production: string;
     flags: List<string>;
     children: List<EdgeRow>;
 
-    constructor(kind: string) {
-        this.kind = kind;
+    constructor(production: string) {
+        this.production = production;
         this.flags = createList<string>();
         this.children = createList<EdgeRow>();
     }
@@ -477,6 +477,10 @@ function routineFields(syntax: Syntax, node: NodeId, data: Production): Grammar 
         }
         return move(row);
     }
+    return null;
+}
+
+function memberFields(syntax: Syntax, node: NodeId, data: Production): Grammar | null {
     if (is<ComputedFunction>(data)) {
         let row = new Grammar("ComputedFunction");
         const names = data.names;
@@ -759,6 +763,12 @@ export function describeNode(syntax: Syntax, node: NodeId): Grammar {
     }
     {
         const row = routineFields(syntax, node, data);
+        if (row !== null) {
+            return move(row);
+        }
+    }
+    {
+        const row = memberFields(syntax, node, data);
         if (row !== null) {
             return move(row);
         }
