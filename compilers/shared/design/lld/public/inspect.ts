@@ -25,10 +25,7 @@ export class InspectionView {
     }
 }
 
-// [lld] Finish the host transfer of an accepted inspection, preserving the immutability of writer programs.
-export function inspectionChecked(source: owned<Inspection>, types: owned<Types>): InspectionView {
-    design();
-}
+export type { Types };
 
 export class FileRow {
     readonly instance: string;
