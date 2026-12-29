@@ -15,7 +15,12 @@ matching the name of a type.
 
 A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the number of formal slots in the native implementation. Count defaults and rest as one slot each. Exclude the receiver. When the authored contract asks for the caller's executor, count one extra trailing slot for the executor supplied by the writer. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
 
-Only an authored `native({ binds: X })` can use that identity. Shared checks the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. An ordinary import used as a type or value needs a typed description. When a typed description is supplied, shared still compares the two contracts in full.
+An export can have both a shape and a typed description. A reader supplies the descriptions it can prove without searching the importing source for uses of `binds`. Shared selects the description at the use.
+
+* For an authored `native({ binds: X })`, use the shape if present. Check the kind, member and parameter count before publishing its id. The authored signature and effects are the contract. If only a typed description is present, compare the two contracts in full.
+* For an ordinary type or value import, require the typed description. A shape alone never makes an ordinary name available.
+
+A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
 
 ## Delivery
 
