@@ -300,22 +300,11 @@ export class TextCall {
     }
 }
 
-export class CaptureValue implements ImplicitlyCopyable {
-    /** [lld] Address expression for a typed getter on the supplied backing, when needed. */
-    place: uint32 | null;
-    readonly source: uint32;
-    readonly loan: boolean;
-    readonly take: boolean;
-    constructor(source: uint32, loan: boolean, take: boolean) {
-        design();
-    }
-}
-
 export class Environment {
-    stack: boolean;
     readonly method: uint32;
     readonly local: uint32 | null;
-    captures: CaptureValue[];
+    /** [lld] Prepared slot in capture order. Borrowed fields use an actual managed descriptor. */
+    captures: uint32[];
     constructor(method: uint32, local: uint32 | null) {
         design();
     }

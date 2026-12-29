@@ -894,3 +894,18 @@ home. Never synthesize a descriptor name from a slot number.
 Emit callable and interface dispatch methods as internal members
 of `M0` and qualify direct calls to them. A method on a generated
 struct can therefore call the same dispatch as a module function.
+
+The environment holds only the prepared slots in order. This
+removes `CaptureValue` and `capturePlace`. A second operation in
+the printer could take a captured owner twice or issue a getter
+for a local that the CLR forbids returning by reference.
+`stableHome` reserves a managed home only for an owned local
+whose address must survive. `writeStoredLoan` is the single
+producer for borrowed fields, inputs, deliveries and captures.
+
+### Starting an asynchronous iterator
+
+Both iterator forms create a cursor with `Start()`. The async
+variant overrides `Produce` and starts on the first request.
+`Execute` belongs to a task. Calling it at iterator creation
+would start the body before an element is requested.

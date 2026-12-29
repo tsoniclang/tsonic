@@ -180,3 +180,8 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
 export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
+
+/** [lld] Give an owned local used as a long-lived address one stable managed home. Reuse a prior one. Parameters and caller loans keep their existing representation. */
+export function stableHome(frame: mut<Frame>, source: Source, slot: uint32): void {
+    design();
+}
