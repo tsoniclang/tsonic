@@ -1,3 +1,4 @@
+import type { Routine } from "../../tree/routine.js";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
@@ -32,15 +33,15 @@ function invocation(choices: Alternatives, type: TypeId, target: ValueTarget): I
         return null;
     }
     const id = type.position;
-    const local = choices.functions.has(id);
-    const native = choices.suppliers.has(id);
+    const local = choices.functions.containsKey(id);
+    const native = choices.suppliers.containsKey(id);
     if (local !== native && !choices.outside.gives(type)) {
-        if (local && choices.functions[id].count === 1) {
+        if (local && choices.functions[id].len() === 1) {
             for (const body of choices.functions[id]) {
                 return new Invoke(body);
             }
         }
-        if (native && choices.suppliers[id].count === 1) {
+        if (native && choices.suppliers[id].len() === 1) {
             for (const key of choices.suppliers[id]) {
                 return adapter(key);
             }
@@ -63,6 +64,7 @@ export function valueCall(
     operation: Call,
     target: ValueTarget,
     choices: Alternatives,
+    routine: Routine,
 ): Assign | null {
     const program: borrow<Program> = shapes.program;
     const callee = target.callee;
@@ -106,12 +108,12 @@ export function valueCall(
             }
             value.lend = lend(rows, value);
         }
-        invoke.modes.add(
+        invoke.modes.push(
             !descriptor && is<Reference>(value) && !carried(program, parameterType, parameterAccess.read())
-                ? mode(parameterAccess)
+                ? mode(parameterAccess, !value.constant && routine.slots[value.slot].type.interior)
                 : "",
         );
-        invoke.arguments.add(move(value));
+        invoke.arguments.push(move(value));
     }
     const output = program.types.resultType(type);
     const gives = program.types.resultBinding(type).access.value();

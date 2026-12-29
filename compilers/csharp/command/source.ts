@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join as joinPath } from "node:path";
 import { runtime } from "../reader/tool";
 import { inspectFields } from "../reader/packages/assets";
 import type { Inputs } from "../reader/packages/record";
@@ -29,13 +29,13 @@ function digit(code: uint8): uint8 {
 
 function decode(line: string, remaining: uint32): uint8[] {
     const text = line.toBytes();
-    if (text.count === 0 || text.count % 2 !== 0 || text.count / 2 > remaining) {
+    if (text.len() === 0 || text.len() % 2 !== 0 || text.len() / 2 > remaining) {
         throw new Error("Invalid or excessive SDK reference image");
     }
     let bytes: uint8[] = [];
-    bytes.reserve(text.count / 2);
-    for (let i: uint32 = 0; i < text.count; i += 2) {
-        bytes.add((digit(text[i]) << 4) | digit(text[i + 1]));
+    bytes.reserve(text.len() / 2);
+    for (let i: uint32 = 0; i < text.len(); i += 2) {
+        bytes.push((digit(text[i]) << 4) | digit(text[i + 1]));
     }
     return move(bytes);
 }
@@ -59,30 +59,30 @@ function inspect(
         throw new Error("Missing source project properties");
     }
     const target = properties.text("TargetPath");
-    if (target.isEmpty) {
+    if (target.isEmpty()) {
         throw new Error("Missing source project output identity");
     }
     let files: string[] = [];
     for (const path of paths) {
-        providers.inputs.add(path);
-        files.add(quoted(path));
+        providers.inputs.insert(path);
+        files.push(quoted(path));
     }
     const project = new ProjectFiles([], "[]", sdk.evaluation);
     let request: string[] = [project.describe(target, files), listed(imports)];
     let seen = new Set<string>();
     for (const file of inputs.files) {
-        if (file.role === "compile" && seen.add(file.path)) {
-            request.add(file.path);
-            raw.references.add(file.path);
+        if (file.role === "compile" && seen.insert(file.path)) {
+            request.push(file.path);
+            raw.references.push(file.path);
         }
     }
-    const tool = join(runtime(), "inspection", "Fields.dll");
-    providers.inputs.add(tool);
+    const tool = joinPath(runtime(), "inspection", "Fields.dll");
+    providers.inputs.insert(tool);
     const lines = inspectFields(sdk.tools, "--sources", tool, [], [request.join("\u0000")]);
-    if (lines.count !== 0 && lines[0] === "error") {
+    if (lines.len() !== 0 && lines[0] === "error") {
         throw new Error(lines.join("\n"));
     }
-    if (lines.count !== paths.count + 2) {
+    if (lines.len() !== paths.len() + 2) {
         throw new Error("Incomplete SDK source report");
     }
     return move(lines);
@@ -121,46 +121,46 @@ export class Sources {
         let files = new Map<string, uint32>();
         for (const file of project.files) {
             const path = realpathSync(file);
-            if (holds(this.generated, path) || files.has(path)) {
+            if (holds(this.generated, path) || files.containsKey(path)) {
                 continue;
             }
-            files.set(path, paths.count);
-            paths.add(path);
+            files.set(path, paths.len());
+            paths.push(path);
         }
         let imports: string[] = [];
-        const installed = paths.count;
+        const installed = paths.len();
         for (const use of question.uses) {
             const path = use.source;
             if (path === null) {
                 continue;
             }
-            imports.add(quoted(path));
-            if (files.has(path)) {
+            imports.push(quoted(path));
+            if (files.containsKey(path)) {
                 continue;
             }
-            files.set(path, paths.count);
-            paths.add(path);
+            files.set(path, paths.len());
+            paths.push(path);
             providers.source(path);
         }
         // LLD 6. TypeDef identities are local to this SDK compilation.
         // Do not expose the support types as exports of a source file.
-        const bounded = realpathSync(join(runtime(), "sharing/Bounded.cs"));
-        if (!files.has(bounded)) {
-            paths.add(bounded);
+        const bounded = realpathSync(joinPath(runtime(), "sharing/Bounded.cs"));
+        if (!files.containsKey(bounded)) {
+            paths.push(bounded);
         }
         const lines = inspect(inputs, providers, paths, imports, this.raw);
         const bytes = decode(lines[0], reader.assemblies.remaining);
         reader.assemblies.source(inputs.project, false, move(bytes));
-        if (!lines[1].isEmpty) {
+        if (!lines[1].isEmpty()) {
             const image = decode(lines[1], reader.assemblies.remaining);
             reader.assemblies.source(inputs.project, true, move(image));
         }
-        for (let i: uint32 = 0; i < paths.count; i += 1) {
+        for (let i: uint32 = 0; i < paths.len(); i += 1) {
             const fields = lines[i + 2].split("\t");
-            if (!fields[0].isEmpty) {
+            if (!fields[0].isEmpty()) {
                 this.raw.add(paths[i], fields[0]);
             } else if (i >= installed && paths[i] !== bounded) {
-                this.extra.add(paths[i]);
+                this.extra.push(paths[i]);
             }
         }
         for (const use of question.uses) {
@@ -170,8 +170,8 @@ export class Sources {
             }
             const space = moduleKey(use);
             const names = lines[files[path] + 2].split("\t");
-            for (let j: uint32 = 1; j < names.count; j += 1) {
-                if (!names[j].isEmpty) {
+            for (let j: uint32 = 1; j < names.len(); j += 1) {
+                if (!names[j].isEmpty()) {
                     reader.assemblies.spellings.expose(space, names[j]);
                 }
             }

@@ -53,7 +53,7 @@ export function suspend(
             if (routine.catches !== 0) {
                 routine.caughtYield = true;
             }
-            routine.add(new Park(move(item), routine.relays.has(id.position), closed));
+            routine.add(new Park(move(item), routine.relays.contains(id.position), closed));
         }
         routine.enter(closed);
         edge(frame, id, wayClosed, routine);
@@ -91,12 +91,10 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
         item.value.position,
         routine.slots[cursor].type.item,
         item.waits,
-        routine.relays.has(id.position),
+        routine.relays.contains(id.position),
     );
-    let maker = routine.makers.get(id.position);
-    if (maker !== null) {
-        maker.request = routine.nodes.count;
-        routine.makers.set(id.position, maker);
+    if (routine.makers.containsKey(id.position)) {
+        routine.makers[id.position].request = routine.nodes.len();
     }
     if (item.waits) {
         const closed = routine.child();
@@ -114,8 +112,8 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
 // Every path in one activation must name the same location, including a
 // path bypassing the suspension. A captured slot already has its context.
 function retain(row: mut<Routine>, slot: uint32): void {
-    if (!row.slots[slot].captured && !row.omitted.has(slot)) {
-        row.nativeSlots.add(slot);
+    if (!row.slots[slot].captured && !row.omitted.contains(slot)) {
+        row.nativeSlots.insert(slot);
     }
 }
 
@@ -156,13 +154,13 @@ function stable(code: Verified, live: LivePlace, sources: LoanSources, row: mut<
 // ref on, even before a suspension, can expose its backing to the ABI.
 function exposedRefs(code: Verified, row: Routine): Set<uint32> {
     let exposed = new Set<uint32>();
-    if (row.atBinding.count === 0) {
+    if (row.atBinding.len() === 0) {
         return move(exposed);
     }
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
         const use = code.use(new Id<Use>(i));
         const slot = base(code.body, use.subject);
-        if (slot === null || !row.atBinding.has(slot.position)) {
+        if (slot === null || !row.atBinding.contains(slot.position)) {
             continue;
         }
         const site = use.site;
@@ -178,7 +176,7 @@ function exposedRefs(code: Verified, row: Routine): Set<uint32> {
                 continue;
             }
         }
-        exposed.add(slot.position);
+        exposed.insert(slot.position);
     }
     return move(exposed);
 }
@@ -200,7 +198,7 @@ function addresses(code: Verified, row: mut<Routine>): void {
                 if (row.slots[slot].mode === "") {
                     continue;
                 }
-                if (row.atBinding.has(slot) && !row.nativeSlots.has(slot) && !exposed.has(slot)) {
+                if (row.atBinding.contains(slot) && !row.nativeSlots.contains(slot) && !exposed.contains(slot)) {
                     continue;
                 }
             }
@@ -224,9 +222,9 @@ export function frameSlots(shapes: Shapes, code: Verified, row: mut<Routine>): v
             stable(code, code.livePlace(code.at(live, i)), sources, row);
         }
     }
-    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+    for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
         const slot = row.slots[i];
-        if (slot.captured || row.omitted.has(i)) {
+        if (slot.captured || row.omitted.contains(i)) {
             continue;
         }
         const type = slot.type;
@@ -235,20 +233,20 @@ export function frameSlots(shapes: Shapes, code: Verified, row: mut<Routine>): v
             type.address ||
             type.borrowed ||
             type.view ||
-            (slot.mode !== "" && !row.atBinding.has(i)) ||
+            (slot.mode !== "" && !row.atBinding.contains(i)) ||
             (!type.scalar &&
                 type.runner === "" &&
                 type.keyword !== "global::Tsonic.Runtime.ErrorValue" &&
                 (!source.content.owned() || type.storage() || shapes.selected.hasDuty(source.type)))
         ) {
-            row.nativeSlots.add(i);
+            row.nativeSlots.insert(i);
         }
     }
     addresses(code, row);
 }
 
 export function directIterator(row: Routine): boolean {
-    if (!row.iterator || row.captures.count !== 0 || row.cells.count !== 0 || row.fallible) {
+    if (!row.iterator || row.captures.len() !== 0 || row.cells.len() !== 0 || row.fallible) {
         return false;
     }
     for (const id of row.inputs) {
@@ -262,7 +260,7 @@ export function directIterator(row: Routine): boolean {
         }
     }
     let offered = false;
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Try | Guard | Storage | ReleaseValue | Wait | RequestItem>(item)) {
             return false;
@@ -283,7 +281,7 @@ export function directIterator(row: Routine): boolean {
 // A native async move has no item occupancy beyond the plain CLR value.
 // Unopened disposal will not enter the iterator, even for a finally.
 export function nativeMoves(row: mut<Routine>): void {
-    if (row.hasBlock() || row.captures.count !== 0 || row.caughtYield) {
+    if (row.hasBlock() || row.captures.len() !== 0 || row.caughtYield) {
         return;
     }
     for (const id of row.inputs) {
@@ -293,7 +291,7 @@ export function nativeMoves(row: mut<Routine>): void {
     }
     let waits = false;
     let offers = false;
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) {
             waits = true;

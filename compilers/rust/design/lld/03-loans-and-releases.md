@@ -235,6 +235,12 @@ For Clear detach the live prefix before any end, keeping capacity. For a shrinki
 
 Follow [part 10](10-machine.md#2-selection-and-evidence) for the selected host conversion and claim. Preserve the failure object and its original site on rethrow. A native I/O error supplies its native category and optional code before formatting. The package constructs its own detail, including absence and embedded zeros, by ordinary calls. Reading the message neither reports nor acknowledges an offer. A replacement error has a distinct identity.
 
+Keep literal reports static. An owned report keeps the place as text,
+so a failure crossing a service boundary retains its original dynamic
+location. Retain either the I/O cause or the restored kind and native
+code. Absence, a signed number and a name are distinct. The two-word
+failure holds the report and the per-throw offered flag as before.
+
 ## 9. Deep structures
 
 Use a loop that takes the next owned link before the current allocation ends. For branching or heterogeneous recursion, represent pending work by a closed enum for the recursive group. Store owners by value and schedule child jobs in reverse execution order. A range job owns its unvisited remainder and advances before each end. Keep failure handling in the same loop. Carry forward the last end failure and visit all remaining jobs.

@@ -64,7 +64,7 @@
     ["runtime/text/Boundary.cs", 62, "9f0cc0b16a722163de8358f87a390727254dfc56b54ed7861ed60c7d9ece81c7"],
     ["runtime/text/Case.cs", 91, "e6537a9ee1570aa556b9e7a334608b320ae5db615673e34734f4583ce08d36c8"],
     ["runtime/text/Encoding.cs", 37, "eeb9b48d49f19947a15909373aa87e281750638531d5933b6969b54e759cbd41"],
-    ["runtime/text/Format.cs", 150, "befb4695fd2ffbf159bd01add04609d8d458f7779cb993e984e1ed7db778efef"],
+    ["runtime/text/Format.cs", 157, "553cd5387b3b83063e41ef3f2ca53391181cb66282058f11893e376c5ce75a1c"],
     ["runtime/text/Message.cs", 18, "987abe000698c02ee5fb06e4d6de89b133b2ada7dfd78f0cb11b6a74a068842c"],
     ["runtime/text/Parse.cs", 122, "ebb5f207012976ac4b6bb739ac59e6375cc45e733049ca78f2abcbe02181e24e"],
     ["runtime/text/Search.cs", 73, "2827627ef4fd78371f1d2a74f4e15d5111fb4294bf9f3913de5f57806dc40719"],

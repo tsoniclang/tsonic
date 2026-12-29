@@ -2,10 +2,13 @@ import type { Shapes } from "../../layout/size.js";
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import { Join } from "@core/operations/build";
+import { ScalarConstant } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
 import {
+    type Kind,
     kindBFloat16,
+    kindChar,
     kindInt8,
     kindUInt8,
     kindInt16,
@@ -22,8 +25,14 @@ import { Literal, Reference, TextCall, TextLiteral } from "../../tree/expression
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
-function decimal(program: Program, rows: Body, slot: Id<Slot>): boolean {
-    const kind = program.types.kind(rows.slot(slot).type);
+function formatPart(kind: Kind): string {
+    if (kind.same(kindChar)) {
+        return "Character";
+    }
+    return kind.same(kindBFloat16) ? "Brain" : "Of";
+}
+
+function decimal(kind: Kind): boolean {
     return (
         kind.same(kindInt8) ||
         kind.same(kindUInt8) ||
@@ -52,24 +61,31 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
             }
             const kind = program.types.kind(rows.slot(part).type);
             text = kind.same(kindString);
-            if (decimal(program, rows, part) && call.integerAt === null) {
-                call.integerAt = call.arguments.count;
+            if (decimal(kind) && call.integerAt === null) {
+                call.integerAt = call.arguments.len();
             } else if (!text) {
                 direct = false;
             }
-            call.brain.add(kind.same(kindBFloat16));
+            call.formats.push(formatPart(kind));
         } else if (is<Literal>(value)) {
             direct = false;
-            call.brain.add(value.type.keyword === "global::Tsonic.Runtime.BFloat");
+            if (is<Id<Slot>>(part)) {
+                return null;
+            }
+            const constant = program.value(part);
+            if (!is<ScalarConstant>(constant)) {
+                return null;
+            }
+            call.formats.push(formatPart(constant.value.kind));
         } else if (is<TextLiteral>(value)) {
-            call.brain.add(false);
+            call.formats.push("Of");
         } else {
             return null;
         }
-        if (call.arguments.count === 0 && i + 1 === row.parts.count && text) {
+        if (call.arguments.len() === 0 && i + 1 === row.parts.count && text) {
             return new Assign(row.result.position, move(value));
         }
-        call.arguments.add(move(value));
+        call.arguments.push(move(value));
     }
     if (!direct) {
         call.integerAt = null;

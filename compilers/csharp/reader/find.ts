@@ -3,8 +3,8 @@ import { Assemblies, Assembly } from "./packages/assemblies";
 
 export function locate(set: Assemblies, name: string): uint32 | null {
     let found: uint32 | null = null;
-    for (let i: uint32 = 0; i < set.rows.count; i += 1) {
-        if (!set.rows[i].members.names.has(name) && !set.rows[i].aliases.has(name)) {
+    for (let i: uint32 = 0; i < set.rows.len(); i += 1) {
+        if (!set.rows[i].members.names.containsKey(name) && !set.rows[i].aliases.containsKey(name)) {
             continue;
         }
         const target = follow(set, i, name);
@@ -25,8 +25,8 @@ export function locate(set: Assemblies, name: string): uint32 | null {
 export function follow(set: Assemblies, start: uint32, name: string): uint32 | null {
     let at = start;
     let seen = new Set<uint32>();
-    while (seen.add(at)) {
-        if (set.rows[at].members.names.has(name)) {
+    while (seen.insert(at)) {
+        if (set.rows[at].members.names.containsKey(name)) {
             return at;
         }
         const next = set.rows[at].aliases.get(name);
@@ -34,7 +34,7 @@ export function follow(set: Assemblies, start: uint32, name: string): uint32 | n
             return null;
         }
         let found = false;
-        for (let i: uint32 = 0; i < set.rows.count; i += 1) {
+        for (let i: uint32 = 0; i < set.rows.len(); i += 1) {
             if (set.rows[i].id !== next) {
                 continue;
             }

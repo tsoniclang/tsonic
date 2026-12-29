@@ -1,10 +1,25 @@
+import {
+    roleMemoryArray,
+    roleMemoryList,
+    roleTaskSuspend,
+    roleTaskUncaught,
+    roleTargetLinux,
+    roleFailureClaim,
+    roleFailureHost,
+    rolePointerAddress,
+    rolePointerCopyPrefix,
+    rolePointerOffset,
+    rolePointerRead,
+    rolePointerWrite,
+    rolePointerCast,
+} from "@source/facts";
+import type { RuntimeRole } from "@source/facts";
+import { failureTags } from "./reports.js";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { TypeId } from "@types/rows/type-rows";
-import { sendable } from "@names/declarations/standard";
-import { kindCallable, kindError, kindInt32, kindNever, kindString } from "@types/domains/domains";
+import { kindCallable, kindError } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
-import { endpointPayload } from "./endpoint.js";
 import { loan, resultType } from "../../layout/loan.js";
 import { armTag } from "../../layout/union.js";
 import type { Layout } from "../../layout/layout.js";
@@ -27,73 +42,53 @@ function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mu
     let call = action(callback.position, `global::System.Action<${type.keyword}>`);
     let slot = new Transport(type, type, 0, type.keyword);
     slot.conversion = "Descriptor";
-    call.inputs.add(slot);
-    row.values.add(armTag(program, error));
-    row.delegates.add(move(call));
+    call.inputs.push(slot);
+    row.values.push(armTag(program, error));
+    row.delegates.push(move(call));
     return true;
 }
 
-function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adapter>): boolean {
-    const present = optionalPayload(program, kind);
-    if (present === null) {
-        return false;
+function runtimeMethod(role: RuntimeRole): string | null {
+    if (roleMemoryArray.same(role)) {
+        return "ArrayCreate";
     }
-    let number: uint32 = 0;
-    let text: uint32 = 0;
-    for (let i: uint32 = 0; i < program.types.memberCount(code); i += 1) {
-        const arm = program.types.member(code, i);
-        if (program.types.kind(arm).same(kindInt32)) {
-            number = armTag(program, arm);
-        }
-        if (program.types.kind(arm).same(kindString)) {
-            text = armTag(program, arm);
-        }
+    if (roleMemoryList.same(role)) {
+        return "ListCreate";
     }
-    if (number === 0 || text === 0) {
-        return false;
+    if (roleFailureHost.same(role)) {
+        return "HostFault";
     }
-    row.values.add(armTag(program, present));
-    row.values.add(number);
-    row.values.add(text);
-    return true;
-}
-
-function supports(key: string): boolean {
-    return (
-        key === "memory.list" ||
-        key === "memory.array" ||
-        key === "pointer.view" ||
-        key === "pointer.edit" ||
-        key === "pointer.address" ||
-        key === "pointer.cast" ||
-        key === "pointer.heapAllocate" ||
-        key === "pointer.freeBlock" ||
-        key === "pointer.copyPrefix" ||
-        key === "pointer.offset" ||
-        key === "pointer.read" ||
-        key === "pointer.write" ||
-        key === "io.adopt" ||
-        key === "io.acquire" ||
-        key === "io.file" ||
-        key === "io.standard" ||
-        key === "io.close" ||
-        key === "io.descriptor" ||
-        key === "failure.claim" ||
-        key === "failure.detail" ||
-        key === "failure.host" ||
-        key === "failure.damaged" ||
-        key === "diagnostics.stack" ||
-        key === "loop.idle" ||
-        key === "timer.start" ||
-        key === "task.background" ||
-        key === "task.microtask" ||
-        key === "thread.spawn" ||
-        key === "thread.join" ||
-        key === "task.suspend" ||
-        key === "task.uncaught" ||
-        key === "task.spawn" ||
-        key === "target.linux"
-    );
+    if (roleFailureClaim.same(role)) {
+        return "ClaimFault";
+    }
+    if (roleTaskSuspend.same(role)) {
+        return "Suspend";
+    }
+    if (roleTaskUncaught.same(role)) {
+        return "Report";
+    }
+    if (roleTargetLinux.same(role)) {
+        return "IsLinux";
+    }
+    if (rolePointerAddress.same(role)) {
+        return "Pin";
+    }
+    if (rolePointerCopyPrefix.same(role)) {
+        return "CopyPrefix";
+    }
+    if (rolePointerCast.same(role)) {
+        return "CastAddress";
+    }
+    if (rolePointerRead.same(role)) {
+        return "Load";
+    }
+    if (rolePointerWrite.same(role)) {
+        return "Store";
+    }
+    if (rolePointerOffset.same(role)) {
+        return "Offset";
+    }
+    return null;
 }
 
 // The shared checker proves the signature and effects. Select only the
@@ -101,55 +96,37 @@ function supports(key: string): boolean {
 export function runtimeAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32): Adapter | null {
     const effects = row.rules.effects;
     const key = effects.runtime;
-    if (key === null || !supports(key)) {
+    if (key === null) {
+        return null;
+    }
+    const method = runtimeMethod(key);
+    if (method === null) {
         return null;
     }
     const signature = row.signature;
     const output = layout.select(program, signature.result);
-    if (output === null || output.address || (output.indirect && key !== "thread.join")) {
+    if (output === null || output.address || output.indirect) {
         return null;
     }
     const returned = resultType(output, signature.content.read(), signature.content.owned());
     let result = new Transport(returned, output, 0, output.keyword);
-    if (key === "memory.array") {
+    if (roleMemoryArray.same(key)) {
         const size = program.types.size(program.types.extent(signature.result));
         if (size === null) {
             return null;
         }
         result.extent = size;
     }
-    if (key === "task.spawn" || key === "thread.spawn" || key === "thread.join") {
-        if (signature.inputs.count !== 1) {
-            return null;
-        }
-        const input = program.input(program.at(signature.inputs, 0));
-        if (!input.content.owned()) {
-            return null;
-        }
-        const join = key === "thread.join";
-        if (!join && (!program.callableOnce(input.type) || !program.threadQualified(input.type, sendable))) {
-            return null;
-        }
-        const container = join ? input.type : signature.result;
-        if (key !== "task.spawn" && program.threadBound(container)) {
-            return null;
-        }
-        const payload = program.types.argument(container, 0);
-        const entry = layout.worker(program, payload, key === "task.spawn");
-        if (entry === null) {
-            return null;
-        }
-        result.workerOwner = entry.keyword;
-        result.taskPart = program.types.kind(payload).same(kindNever)
-            ? new Type("void")
-            : layout.select(program, payload);
-        if (result.taskPart === null) {
-            return null;
-        }
-    }
-    let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
+    let adapter = new Adapter(id, key.key, result, effects.mayFail, effects.executionMayFail);
+    adapter.operation = method;
     adapter.access = "runtime";
-    if (key.startsWith("pointer.")) {
+    const pointer =
+        rolePointerAddress.same(key) ||
+        rolePointerCopyPrefix.same(key) ||
+        rolePointerOffset.same(key) ||
+        rolePointerRead.same(key) ||
+        rolePointerWrite.same(key);
+    if (pointer || rolePointerCast.same(key)) {
         adapter.pointerOrigin = layout.shapes.table.addressed.origin;
     }
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
@@ -170,28 +147,23 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (program.types.kind(input.type).same(kindCallable)) {
             slot.callback = input.type.position;
         }
-        if (key === "task.suspend" && i === 0 && !resume(program, layout, input.type, adapter)) {
+        if (roleTaskSuspend.same(key) && i === 0 && !resume(program, layout, input.type, adapter)) {
             return null;
         }
-        adapter.inputs.add(slot);
+        adapter.inputs.push(slot);
     }
-    if ((key === "io.file" || key === "io.adopt") && !endpointPayload(program, layout, row, adapter)) {
-        return null;
+    if (pointer) {
+        const address = rolePointerAddress.same(key)
+            ? signature.result
+            : program.input(program.at(signature.inputs, 0)).type;
+        adapter.values.push(program.types.argument(address, 0).position);
     }
-    if (key.startsWith("pointer.") && key !== "pointer.cast") {
-        const pointer =
-            key === "pointer.heapAllocate" ? signature.result : program.input(program.at(signature.inputs, 0)).type;
-        adapter.values.add(program.types.argument(pointer, 0).position);
-    }
-    if (key === "failure.host") {
+    if (roleFailureHost.same(key)) {
         const kind = program.input(program.at(signature.inputs, 0)).type;
         const code = program.input(program.at(signature.inputs, 1)).type;
         if (!failureTags(program, kind, code, adapter)) {
             return null;
         }
-    }
-    if (key === "task.background") {
-        adapter.delegates.add(action(signature.result.position, "global::System.Action"));
     }
     return move(adapter);
 }

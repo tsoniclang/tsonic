@@ -18,8 +18,8 @@ export function contracts(doc: Document, type: uint32): string[] {
             continue;
         }
         const name = named(doc, doc.get(9, row, 1));
-        if (!name.isEmpty) {
-            result.add(name);
+        if (!name.isEmpty()) {
+            result.push(name);
         }
     }
     return move(result);

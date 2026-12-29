@@ -5,11 +5,11 @@ export function quoted(value: string): string {
     for (const character of value) {
         const code = character.code;
         if (code === 34) {
-            parts.add('\\"');
+            parts.push('\\"');
         } else if (code === 92) {
-            parts.add("\\\\");
+            parts.push("\\\\");
         } else if (code >= 32 && code < 127) {
-            parts.add(string.fromCode(code) ?? "");
+            parts.push(fromCode(code) ?? "");
         } else {
             let rest = code;
             let escaped = "";
@@ -17,7 +17,7 @@ export function quoted(value: string): string {
                 escaped = digits[rest % 16] + escaped;
                 rest = rest >> 4;
             }
-            parts.add("\\U" + escaped);
+            parts.push("\\U" + escaped);
         }
     }
     return '"' + parts.join("") + '"';
@@ -30,10 +30,10 @@ export function textData(literals: Map<uint32, string>): string {
         "{",
     ];
     for (const entry of literals) {
-        lines.add(
+        lines.push(
             `    internal static readonly global::Tsonic.Runtime.Text S${entry.key} = global::Tsonic.Runtime.Text.Literal(${quoted(entry.value)});`,
         );
     }
-    lines.add("}");
+    lines.push("}");
     return lines.join("\n") + "\n";
 }

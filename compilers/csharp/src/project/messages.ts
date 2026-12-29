@@ -2,7 +2,6 @@ import {
     faultOrder,
     faultBounds,
     faultConversionRange,
-    faultOverflow,
     faultShiftRange,
     faultZeroDivisor,
 } from "@types/domains/operators";
@@ -17,7 +16,6 @@ internal static class Messages
 {
     internal const string Bounds = "${faultBounds.text}";
     internal const string Order = "${faultOrder.text}";
-    internal const string Overflow = "${faultOverflow.text}";
     internal const string ZeroDivisor = "${faultZeroDivisor.text}";
     internal const string ShiftRange = "${faultShiftRange.text}";
     internal const string ConversionRange = "${faultConversionRange.text}";

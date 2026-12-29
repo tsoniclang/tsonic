@@ -4,7 +4,17 @@ import { run } from "@command/run";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { argv, exit } from "node:process";
-import { checkedAliases, checkedOperations, checkedShape, NamedShape, Operation, Part, Shape } from "./reader";
+import {
+    checkedAliases,
+    checkedOperations,
+    checkedRoles,
+    checkedShape,
+    CheckedRole,
+    NamedShape,
+    Operation,
+    Part,
+    Shape,
+} from "./reader";
 import { Rust } from "./target";
 
 class Graph {
@@ -25,6 +35,17 @@ class Graph {
     alias(this: mut<Graph>, value: NamedShape): string {
         this.include(value.type);
         return `{"instance":${quoted(value.instance)},"module":${quoted(value.module)},"name":${quoted(value.name)},"type":${value.type}}`;
+    }
+
+    role(this: mut<Graph>, value: CheckedRole): string {
+        let inputs: string[] = [];
+        for (let i: uint32 = 0; i < rowCount(value.inputs); i += 1) {
+            const id = rowAt(value.inputs, i);
+            this.include(id);
+            inputs.push(`${id}`);
+        }
+        this.include(value.result);
+        return `{"key":${quoted(value.key)},"inputs":${listed(inputs)},"result":${value.result}}`;
     }
 
     private part(this: mut<Graph>, value: Part): string {
@@ -69,13 +90,18 @@ function project(program: Program): string {
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {
         aliases.push(graph.alias(rowAt(names, i)));
     }
+    const selected = checkedRoles(program);
+    let roles: string[] = [];
+    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+        roles.push(graph.role(rowAt(selected, i)));
+    }
     let shapes: string[] = [];
     for (let i: uint32 = 0; i < graph.queue.len(); i += 1) {
         const id = graph.queue[i];
         const shape = checkedShape(program, id);
         shapes.push(graph.shape(shape));
     }
-    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"shapes":${listed(shapes)}}\n`;
+    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"roles":${listed(roles)},"shapes":${listed(shapes)}}\n`;
 }
 
 export function main(): void {

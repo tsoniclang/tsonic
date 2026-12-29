@@ -23,14 +23,14 @@ function simple(value: Reference): boolean {
         !value.retain &&
         !value.lend &&
         value.arm === null &&
-        value.fields.count === 0 &&
+        value.fields.len() === 0 &&
         !value.address
     );
 }
 
 function holders(row: Routine, root: uint32): Set<uint32> {
     let slots = new Set<uint32>();
-    slots.add(root);
+    slots.insert(root);
     let changed = true;
     while (changed) {
         changed = false;
@@ -43,7 +43,7 @@ function holders(row: Routine, root: uint32): Set<uint32> {
             if (to === null || !simple(to) || !simple(from)) {
                 continue;
             }
-            if (slots.has(from.slot) && slots.add(to.slot)) {
+            if (slots.contains(from.slot) && slots.insert(to.slot)) {
                 changed = true;
             }
         }
@@ -53,14 +53,14 @@ function holders(row: Routine, root: uint32): Set<uint32> {
 
 function direct(call: Invoke, slots: Set<uint32>): boolean {
     const callee: borrow<Operand | null> = call.callee;
-    if (!is<Reference>(callee) || !simple(callee) || !slots.has(callee.slot)) {
+    if (!is<Reference>(callee) || !simple(callee) || !slots.contains(callee.slot)) {
         return false;
     }
     if (call.native || call.slot !== null) {
         return false;
     }
     for (const input of call.arguments) {
-        if (is<Reference>(input) && !input.constant && slots.has(input.slot)) {
+        if (is<Reference>(input) && !input.constant && slots.contains(input.slot)) {
             return false;
         }
     }
@@ -70,7 +70,7 @@ function direct(call: Invoke, slots: Set<uint32>): boolean {
 function confined(row: Routine, origin: uint32, slots: Set<uint32>): boolean {
     for (const id of slots) {
         const slot = row.slots[id];
-        if (slot.type.keyword !== "global::Tsonic.Runtime.Binding" || slot.captured || row.nativeSlots.has(id)) {
+        if (slot.type.keyword !== "global::Tsonic.Runtime.Binding" || slot.captured || row.nativeSlots.contains(id)) {
             return false;
         }
         for (const input of row.inputs) {
@@ -80,7 +80,7 @@ function confined(row: Routine, origin: uint32, slots: Set<uint32>): boolean {
         }
     }
     let seen = new Map<uint32, uint32>();
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         if (i === origin) {
             continue;
         }
@@ -88,7 +88,7 @@ function confined(row: Routine, origin: uint32, slots: Set<uint32>): boolean {
         uses(seen, i, item);
         let touches = false;
         for (const id of slots) {
-            if (seen.has(id) && seen[id] === i) {
+            if (seen.containsKey(id) && seen[id] === i) {
                 touches = true;
             }
         }
@@ -101,15 +101,15 @@ function confined(row: Routine, origin: uint32, slots: Set<uint32>): boolean {
         const value: borrow<Expression> = item.value;
         const target: borrow<Reference | null> = item.target;
         if (is<Invoke>(value) && direct(value, slots)) {
-            if (target !== null && slots.has(target.slot)) {
+            if (target !== null && slots.contains(target.slot)) {
                 return false;
             }
             continue;
         }
-        if (!is<Reference>(value) || !simple(value) || !slots.has(value.slot)) {
+        if (!is<Reference>(value) || !simple(value) || !slots.contains(value.slot)) {
             return false;
         }
-        if (target === null || !simple(target) || !slots.has(target.slot)) {
+        if (target === null || !simple(target) || !slots.contains(target.slot)) {
             return false;
         }
     }
@@ -164,7 +164,7 @@ function install(row: mut<Routine>, slots: Set<uint32>, index: uint32, method: u
     for (const id of slots) {
         row.slots[id].type = type;
     }
-    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+    for (let i: uint32 = 0; i < row.nodes.len(); i += 1) {
         let item: mut<Statement> = row.nodes[i];
         if (!is<Assign>(item)) {
             continue;
@@ -186,17 +186,17 @@ function install(row: mut<Routine>, slots: Set<uint32>, index: uint32, method: u
 
 export function localClosures(tree: mut<Tree>, choices: mut<Alternatives>): void {
     let positions = new Map<uint32, uint32>();
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         positions.set(tree.methods[i].method, i);
     }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (tree.methods[i].outcome !== null || tree.methods[i].iterator || tree.methods[i].asyncIterator) {
             continue;
         }
-        if (tree.methods[i].cells.count === 0) {
+        if (tree.methods[i].cells.len() === 0) {
             continue;
         }
-        for (let j: uint32 = 0; j < tree.methods[i].nodes.count; j += 1) {
+        for (let j: uint32 = 0; j < tree.methods[i].nodes.len(); j += 1) {
             const site: borrow<Statement> = tree.methods[i].nodes[j];
             if (!is<Assign>(site) || site.install || !is<Environment>(site.value)) {
                 continue;
@@ -216,7 +216,7 @@ export function localClosures(tree: mut<Tree>, choices: mut<Alternatives>): void
             }
             install(tree.methods[i], slots, j, method);
             tree.methods[body].stackEnvironment = true;
-            choices.stack.add(method);
+            choices.stack.insert(method);
         }
     }
 }

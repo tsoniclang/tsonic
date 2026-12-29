@@ -18,6 +18,10 @@ operation at the boundary. Never substitute a different observation,
 fabricate a value, add an unchecked cast or discard an error to close a
 row. Compiler-owned execution operations belong with their runtime.
 
+For the identity operation of an allocation handle, compare the two
+allocation pointers with `ptr_eq`. Implement `PartialEq` without bounds
+on the header or payload. Neither value is inspected by this operation.
+
 ## 2. Numeric values, time and diagnostics
 
 Use `std::primitive::f64` operations in `src/math.ts`. Preserve argument
@@ -33,6 +37,10 @@ In `src/diagnostics.ts` use the executing target's forced backtrace.
 Return the complete native display text as a single string. Formatting
 and placement in a console record belong to the caller. Do not send a
 stack query to a different process or a service.
+
+For a restored failure, expose its stored kind and native code through
+the same fault operation as local I/O. Return numeric codes and names
+separately. An absent detail stays absent. Classify only local I/O here.
 
 ## 3. Program and process
 

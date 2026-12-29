@@ -46,8 +46,8 @@ export function externalIds(program: Program): string[] {
     let seen = new Set<string>();
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const row = program.external(new Id<ExternalKey>(i));
-        if (seen.add(row.rules.id)) {
-            result.add(row.rules.id);
+        if (seen.insert(row.rules.id)) {
+            result.push(row.rules.id);
         }
     }
     return move(result);
@@ -71,7 +71,7 @@ export function supplySerialSource(
         if (row.rules.id !== key) {
             continue;
         }
-        const index = options.names.suppliers.count;
+        const index = options.names.suppliers.len();
         supply(options.names, row, path, owner + ".cs", sourceMember(program, row, member));
         options.names.suppliers[index].serialCallbacks = true;
         return;

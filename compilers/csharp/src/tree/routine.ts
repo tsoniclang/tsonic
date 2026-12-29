@@ -61,6 +61,7 @@ export class LoopScope {
 }
 
 export class Routine {
+    executor: string;
     readyPairs: Map<uint32, uint32>;
     inlineBody: boolean;
     consumesEnvironment: boolean;
@@ -123,13 +124,13 @@ export class Routine {
         if (is<Park>(item) && item.item !== null) {
             this.blocks[this.current].yieldsItem = true;
         }
-        this.blocks[this.current].nodes.add(this.nodes.count);
-        this.nodes.add(move(item));
+        this.blocks[this.current].nodes.push(this.nodes.len());
+        this.nodes.push(move(item));
     }
 
     child(this: mut<Routine>): uint32 {
-        const id = this.blocks.count;
-        this.blocks.add(new Block(this.current));
+        const id = this.blocks.len();
+        this.blocks.push(new Block(this.current));
         return id;
     }
 
@@ -160,7 +161,7 @@ export class Routine {
     // Line records carry no execution. A label reopens fallthrough.
     private endsHere(): boolean {
         const entries: borrow<uint32[]> = this.blocks[this.current].nodes;
-        for (let i = entries.count; i > 0; i -= 1) {
+        for (let i = entries.len(); i > 0; i -= 1) {
             const item: borrow<Statement> = this.nodes[entries[i - 1]];
             if (is<Line>(item)) {
                 continue;
@@ -224,7 +225,7 @@ export class Routine {
     }
 
     hasBlock(): boolean {
-        return this.nativeSlots.count !== 0 || this.cells.count !== 0;
+        return this.nativeSlots.len() !== 0 || this.cells.len() !== 0;
     }
 
     constructor(method: uint32, result: Type) {
@@ -246,6 +247,7 @@ export class Routine {
         this.symbol = null;
         this.element = null;
         this.elementBinding = false;
+        this.executor = "";
         this.method = method;
         this.result = result;
         this.outcome = null;

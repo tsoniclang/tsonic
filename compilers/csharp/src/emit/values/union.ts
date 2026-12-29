@@ -19,7 +19,7 @@ export function optionalTags(program: Program, element: TypeId): uint32[] {
     let tags: uint32[] = [];
     if (tagged(program, element)) {
         for (let i: uint32 = 0; i < program.types.memberCount(element); i += 1) {
-            tags.add(armTag(program, program.types.member(element, i)));
+            tags.push(armTag(program, program.types.member(element, i)));
         }
     }
     return move(tags);
@@ -36,7 +36,7 @@ export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null
     let matches = false;
     for (let i: uint32 = 0; i < operation.arms.count; i += 1) {
         const type = rows.at(operation.arms, i);
-        check.tags.add(armTag(program, type));
+        check.tags.push(armTag(program, type));
         if (type.same(place.type)) {
             matches = true;
         }
@@ -82,10 +82,10 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
         }
         const arm = armType(shapes, single);
         if (source.constant) {
-            source.fields.add(new Member("Data", null));
-            source.fields.add(new Member("a", armTag(program, single)));
+            source.fields.push(new Member("Data", null));
+            source.fields.push(new Member("a", armTag(program, single)));
         } else {
-            source.fields.add(projection(arm));
+            source.fields.push(projection(arm));
         }
         let narrow = new Assign(operation.result.position, move(source));
         narrow.bind = !arm.scalar && arm.keyword !== "global::Tsonic.Runtime.Binding";
@@ -113,7 +113,7 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
         if (storage(shapes, closed.from) && is<Reference>(source)) {
             source.take = true;
         }
-        aggregate.items.add(move(source));
+        aggregate.items.push(move(source));
         let assign = new Assign(operation.result.position, move(aggregate));
         assign.install = owns;
         return move(assign);
@@ -124,7 +124,7 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
     const destination = tagged(program, closed.to) ? name : null;
     let conversion = new Widening(move(source), destination);
     for (let i: uint32 = 0; i < closed.possible.count; i += 1) {
-        conversion.tags.add(armTag(program, code.at(closed.possible, i)));
+        conversion.tags.push(armTag(program, code.at(closed.possible, i)));
     }
     let moved = new Assign(operation.result.position, move(conversion));
     moved.install = owns;

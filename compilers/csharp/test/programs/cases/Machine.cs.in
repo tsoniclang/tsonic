@@ -19,9 +19,9 @@ internal static class M0
         Check(@1(from) == 4);
         @2(from,0U,10);
         @2(from,1U,20);
-        ref int edit = @4(from,1U);
+        ref int edit = ref @4(from,1U);
         edit++;
-        ref readonly int read = @3(from,1U);
+        ref readonly int read = ref @3(from,1U);
         Check(read == 21);
         @8(from,1U,0U,2U);
         @7(to,0U,from,1U,2U);
@@ -34,11 +34,11 @@ internal static class M0
     private static void Fields()
     {
         var cell = @10(3);
-        ref int exclusive = @12(cell);
+        ref int exclusive = ref @12(cell);
         exclusive++;
-        ref int access = @13(cell);
+        ref int access = ref @13(cell);
         access++;
-        ref readonly int observed = @14(cell);
+        ref readonly int observed = ref @14(cell);
         Check(observed == 5 && @11(cell) == 5);
         var word = @15(12);
         Check(@16(word) == 12);

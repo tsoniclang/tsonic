@@ -59,7 +59,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     } else if (is<Binary | NumericCall>(value)) {
         read(last, index, value.left);
         read(last, index, value.right);
-    } else if (is<Cast | Negated | MachineUnit>(value)) {
+    } else if (is<Cast | Negated>(value)) {
         read(last, index, value.value);
     } else if (is<ArmTest | Widening>(value)) {
         read(last, index, value.source);
@@ -69,7 +69,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
         for (const capture of value.captures) {
             last.set(capture.source, index);
         }
-    } else if (is<Invoke | CollectionCall | TextCall>(value)) {
+    } else if (is<Invoke | CollectionCall | TextCall | MachineUnit>(value)) {
         if (is<CollectionCall>(value) && value.slot !== null) {
             last.set(value.slot, index);
         }
@@ -141,55 +141,55 @@ export function places(access: SlotAccess, row: mut<Routine>): void {
     let homes = new Map<uint32, uint32>();
     let produced = new Set<uint32>();
     let split = new Set<uint32>();
-    for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
+    for (let block: uint32 = 0; block < row.blocks.len(); block += 1) {
         for (const i of row.blocks[block].nodes) {
             const item: borrow<Statement> = row.nodes[i];
             if (is<Scan | RequestItem | ReceiveItem | Round>(item)) {
-                produced.add(item.result);
+                produced.insert(item.result);
             }
             if (is<Wait>(item) && item.result !== null) {
-                produced.add(item.result);
+                produced.insert(item.result);
             }
             if (!is<Assign>(item) || !item.bind || item.target === null || item.target.constant) {
                 continue;
             }
             const slot = item.target.slot;
-            if (!local(row, slot) || row.omitted.has(slot)) {
+            if (!local(row, slot) || row.omitted.contains(slot)) {
                 continue;
             }
-            if (homes.has(slot)) {
-                split.add(slot);
+            if (homes.containsKey(slot)) {
+                split.insert(slot);
             } else {
                 homes.set(slot, block);
             }
         }
     }
     let seen = new Set<uint32>();
-    for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
+    for (let block: uint32 = 0; block < row.blocks.len(); block += 1) {
         let reads = new Map<uint32, uint32>();
         for (const i of row.blocks[block].nodes) {
             uses(reads, block, row.nodes[i]);
         }
         for (const entry of reads) {
-            seen.add(entry.key);
+            seen.insert(entry.key);
             const home = homes.get(entry.key);
             if (home !== null && !encloses(row, home, block)) {
-                split.add(entry.key);
+                split.insert(entry.key);
             }
         }
     }
-    for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
+    for (let slot: uint32 = 0; slot < row.slots.len(); slot += 1) {
         if (!local(row, slot)) {
             continue;
         }
         const id = new Id<Slot>(slot);
         // A consumed projection can leave reads in the verified input even
         // though neither its binding nor its uses survive in the emitted body.
-        if (!seen.has(slot) && !produced.has(slot) && !row.nativeSlots.has(slot)) {
-            row.omitted.add(slot);
+        if (!seen.contains(slot) && !produced.contains(slot) && !row.nativeSlots.contains(slot)) {
+            row.omitted.insert(slot);
         }
-        if (homes.has(slot) && !split.has(slot) && access.writes.at(id) === 1) {
-            row.atBinding.add(slot);
+        if (homes.containsKey(slot) && !split.contains(slot) && access.writes.at(id) === 1) {
+            row.atBinding.insert(slot);
         }
     }
 }

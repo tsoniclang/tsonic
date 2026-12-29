@@ -10,7 +10,7 @@ import { PublicAlias, PublicRoot, PublicType, type Publication } from "../tree/p
 export function encoded(name: string): string {
     let parts: string[] = [];
     for (const character of name) {
-        parts.add(`_${character.code}`);
+        parts.push(`_${character.code}`);
     }
     return parts.join("");
 }
@@ -30,8 +30,8 @@ function moduleName(stem: string): string {
     for (const character of stem) {
         const first = character.code;
         if (first >= 97 && first <= 122) {
-            const tail = stem.slice(stem.start.next() ?? stem.end, stem.end);
-            return spelling((string.fromCode(first - 32) ?? "") + tail);
+            const tail = stem.slice(stem.start().next() ?? stem.end(), stem.end());
+            return spelling((fromCode(first - 32) ?? "") + tail);
         }
         break;
     }
@@ -57,42 +57,42 @@ export class Names {
         for (const row of rows) {
             const source = packages.get(row.root.module);
             if (source !== null && source !== row.root.instance) {
-                this.sharedPaths.add(row.root.module);
-                this.duplicates.add(row.owner);
+                this.sharedPaths.insert(row.root.module);
+                this.duplicates.insert(row.owner);
             }
             packages.set(row.root.module, row.root.instance);
             const key = "module:" + row.root.module;
             const first = seen.get(row.owner);
             if (first !== null && first !== key) {
-                this.duplicates.add(row.owner);
+                this.duplicates.insert(row.owner);
             }
             seen.set(row.owner, key);
             if (row.method === row.owner) {
-                this.duplicates.add(row.owner);
+                this.duplicates.insert(row.owner);
             }
             for (const type of row.types) {
                 if (type.name === "Dispose" && (type.category === "reference" || type.category === "owner")) {
-                    this.duplicates.add(type.name);
+                    this.duplicates.insert(type.name);
                 }
                 const prior = seen.get(type.name);
                 if (prior !== null && prior !== type.code) {
-                    this.duplicates.add(type.name);
+                    this.duplicates.insert(type.name);
                 }
                 seen.set(type.name, type.code);
             }
         }
-        return this.duplicates.count !== 0;
+        return this.duplicates.len() !== 0;
     }
 
     owner(root: PublicRoot): string {
         const module = root.module;
         const path = module.split("/");
-        const leaf = path[path.count - 1];
-        const name = moduleName(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
-        if (!this.duplicates.has(name)) {
+        const leaf = path[path.len() - 1];
+        const name = moduleName(leaf.slice(leaf.start(), leaf.findLast(".ts") ?? leaf.end()));
+        if (!this.duplicates.contains(name)) {
             return name;
         }
-        return "Module" + encoded(module) + (this.sharedPaths.has(module) ? "__" + encoded(root.instance) : "");
+        return "Module" + encoded(module) + (this.sharedPaths.contains(module) ? "__" + encoded(root.instance) : "");
     }
 
     // Escapes belong to C# syntax. The assembly and manifest see the
@@ -111,7 +111,7 @@ export class Names {
         const origin = layout !== null ? layout.origin : alias !== null ? alias.origin : null;
         const at = origin === null ? null : siteOf(program, origin);
         let name = memberName(raw);
-        if (this.duplicates.has(name)) {
+        if (this.duplicates.contains(name)) {
             name += (at === null ? "" : encoded(at.source)) + "_" + code;
         }
         let type = new PublicType(name, this.space + "." + name, kind, code, this.shared.collided(id));
@@ -129,7 +129,7 @@ export class Names {
                 continue;
             }
             const home = program.module(row.root);
-            type.aliases.add(new PublicAlias(new PublicRoot(home.packageInstance, home.name), row.name));
+            type.aliases.push(new PublicAlias(new PublicRoot(home.packageInstance, home.name), row.name));
         }
         return move(type);
     }

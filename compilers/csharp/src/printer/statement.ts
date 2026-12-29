@@ -1,8 +1,8 @@
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
-import { Aggregate, DefaultValue } from "../tree/expression.js";
+import { Aggregate, DefaultValue, MachineUnit } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
-import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
+import { Invoke, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import {
     Extend,
     BeginScan,
@@ -42,7 +42,7 @@ import {
     type Statement,
     type Condition,
 } from "../tree/statement.js";
-import { expression, invocation, operand } from "./code.js";
+import { expression, invocation, operand, machine } from "./code.js";
 
 export function label(value: Label): string {
     return `L${value.number}_${value.part.suffix}`;
@@ -56,6 +56,13 @@ function collect(symbols: Symbols, call: string, enabled: boolean): string {
 
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
+    if (value.block) {
+        return place + ".Free();";
+    }
+    const retire = value.retire;
+    if (retire !== null) {
+        return collect(symbols, `${place}.Retire(M0.R${retire}.End);`, value.collect);
+    }
     const policy = value.policy;
     if (policy !== null) {
         return collect(symbols, `M0.R${policy}.End(ref ${place});`, value.collect);
@@ -377,14 +384,14 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
     throw new Error("Expected a leaf or a block header");
 }
 
-function guarded(symbols: Symbols, assign: string, fault: string, site: string): string {
-    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.${fault}); }`;
+function guarded(symbols: Symbols, assign: string, site: string): string {
+    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.ConversionRange); }`;
 }
 
 function assignedValue(symbols: Symbols, item: Assign, site: string): string {
     const target: borrow<Reference | null> = item.target;
     const value: borrow<Expression> = item.value;
-    if (target !== null && !target.constant && symbols.nullable.has(target.slot)) {
+    if (target !== null && !target.constant && symbols.nullable.contains(target.slot)) {
         if (is<Aggregate>(value) && value.armIndex !== null) {
             if (value.armIndex === 0) {
                 return "null";
@@ -404,34 +411,37 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && target.address && !target.constant && row.slots[target.slot].type.stackOnly) {
         return `${operand(symbols, target)} = ref ${expression(symbols, value.value, site)};`;
     }
-    if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
+    if (target !== null && (target.address || (value.bind && row.kept.contains(target.slot)))) {
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source)
             ? invocation(symbols, source, "loan")
-            : is<Reference>(source)
-              ? retainedPlace(symbols, source)
-              : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
+            : is<MachineUnit>(source)
+              ? machine(symbols, source, site, true)
+              : is<Reference>(source)
+                ? retainedPlace(symbols, source)
+                : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
         if (target.address) {
             return `${operand(symbols, target)} = ${next};`;
         }
         const id = target.slot;
-        if (waits && row.nativeSlots.has(id)) {
+        if (waits && row.nativeSlots.contains(id)) {
             return `loan${id} = ${next};`;
         }
-        if (!row.atBinding.has(id)) {
+        if (!row.atBinding.contains(id)) {
             return `loan${id} = ${next}; ${symbols.slots[id]} = ref loan${id}.Value;`;
         }
         const mode = row.slots[id].mode === "in " ? "ref readonly" : "ref";
         return `var loan${id} = ${next}; ${mode} var ${symbols.slots[id]} = ref loan${id}.Value;`;
     }
-    const native = target !== null && !target.constant && target.fields.count === 0 && symbols.lists.has(target.slot);
+    const native =
+        target !== null && !target.constant && target.fields.len() === 0 && symbols.lists.containsKey(target.slot);
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) {
         return `${operand(symbols, target)} = [];`;
     }
     const plain =
         target !== null &&
         !target.constant &&
-        target.fields.count === 0 &&
+        target.fields.len() === 0 &&
         row.slots[target.slot].type.plainCollection();
     if (!native && !plain && value.install && target !== null) {
         return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
@@ -443,17 +453,14 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     const right = assignedValue(symbols, value, site);
     const prefix = value.returning ? "return " : target === null ? "" : left + (value.bind ? " = ref " : " = ");
     const assign = prefix + right + ";";
-    if (value.bind && target !== null && row.atBinding.has(target.slot)) {
+    if (value.bind && target !== null && row.atBinding.contains(target.slot)) {
         const local = row.slots[target.slot];
         const mode = local.mode === "in " ? "ref readonly" : "ref";
         return `${mode} ${symbols.spelling(typeName(local.type))} ${assign}`;
     }
     const rhs: borrow<Expression> = value.value;
-    if (is<Binary>(rhs) && rhs.exact) {
-        return guarded(symbols, assign, "Overflow", site);
-    }
-    if (is<Cast>(rhs) && rhs.exact) {
-        return guarded(symbols, assign, rhs.truncating ? "ConversionRange" : "Overflow", site);
+    if (is<Cast>(rhs) && rhs.truncating) {
+        return guarded(symbols, assign, site);
     }
     return assign;
 }

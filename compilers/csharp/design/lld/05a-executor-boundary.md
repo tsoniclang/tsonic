@@ -25,6 +25,12 @@ cleanup. An adapter for a body with less demand can ignore an unneeded
 hidden input. Thread affinity and starting a task are separate facts.
 Selection has closed all suppliers and ends. Never recompute their demand.
 
+### Library entry
+
+When a published body needs the executor, expose the selected driver
+executor as the first CLR parameter and forward it unchanged. The caller
+owns entry, draining and close. Library publication never starts a loop.
+
 ## 2. Callback entry
 
 Use `rules.input(i).executor` for an actual input including the receiver

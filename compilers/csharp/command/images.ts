@@ -30,7 +30,7 @@ export function image(
     if (archive === null) {
         return null;
     }
-    if (seen.has(archive)) {
+    if (seen.containsKey(archive)) {
         return seen[archive];
     }
     const suffix = system === "linux" ? ".so" : ".dylib";
@@ -38,7 +38,7 @@ export function image(
     if (end === null || !archive.endsWith(".a")) {
         throw new Error("Expected an archive ending in .a");
     }
-    const file = archive.slice(archive.start, end) + suffix;
+    const file = archive.slice(archive.start(), end) + suffix;
     if (!isFile(file) || realpathSync(file) !== file) {
         throw new Error("Missing regular companion image " + file);
     }
@@ -60,27 +60,27 @@ export function imageTargets(
     let rows: string[] = ["<Project>", "  <ItemGroup>"];
     for (const row of images) {
         const name = row.value;
-        if (!seen.add(name)) {
+        if (!seen.insert(name)) {
             continue;
         }
-        rows.add(
+        rows.push(
             `    <Content Include="$(MSBuildThisFileDirectory)native/${name}" Link="${name}" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />`,
         );
     }
-    rows.add("  </ItemGroup>");
-    if (sources.count !== 0) {
+    rows.push("  </ItemGroup>");
+    if (sources.len() !== 0) {
         const folder = projectPath(relative(plan.output, plan.folder));
         const owner = "$([MSBuild]::NormalizePath(\u0060$(MSBuildThisFileDirectory)" + folder + "\u0060))";
-        rows.add(`  <ItemGroup Condition="'$(MSBuildProjectDirectory)' == '${owner}'">`);
+        rows.push(`  <ItemGroup Condition="'$(MSBuildProjectDirectory)' == '${owner}'">`);
         for (const source of sources) {
             const path = projectPath(relative(plan.output, source));
-            rows.add(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
+            rows.push(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
         }
-        rows.add("  </ItemGroup>");
+        rows.push("  </ItemGroup>");
     }
-    if (digest !== null || raw.files.count !== 0) {
+    if (digest !== null || raw.files.len() !== 0) {
         rawTarget(rows, digest, raw, plan.output);
     }
-    rows.add("</Project>");
+    rows.push("</Project>");
     output.text("Tsonic.targets", rows.join("\n") + "\n");
 }

@@ -4,15 +4,21 @@ use crate::Text;
 use std::{fmt, io, sync::Arc};
 
 #[derive(Debug, Clone)]
+pub enum NativeCode { Absent, Number(i32), Name(Text) }
+
+#[derive(Debug, Clone)]
+enum Cause { Io(Arc<io::Error>), Host(u32, NativeCode) }
+
+#[derive(Debug, Clone)]
 pub struct Report {
     message: Text,
-    place: &'static str,
-    cause: Option<Arc<io::Error>>,
+    place: Text,
+    cause: Option<Cause>,
 }
 
 impl Report {
     pub const fn new(message: Text, place: &'static str) -> Self {
-        Self { message, place, cause: None }
+        Self { message, place: Text::literal(place), cause: None }
     }
 }
 
@@ -68,11 +74,22 @@ impl Failure {
     #[cold]
     pub fn from_io(error: io::Error, place: &'static str) -> Self {
         let mut report = Report::new(Text::from(error.to_string()), place);
-        report.cause = Some(Arc::new(error));
+        report.cause = Some(Cause::Io(Arc::new(error)));
         Self(Source::Owned(Box::new(report), Flags::default()))
     }
 
-    pub fn io_cause(&self) -> Option<&io::Error> { self.report().cause.as_deref() }
+    pub fn from_host(kind: Option<u32>, code: NativeCode, message: Text, place: Text) -> Self {
+        let report = Report { message, place, cause: kind.map(|k| Cause::Host(k, code)) };
+        Self(Source::Owned(Box::new(report), Flags::default()))
+    }
+
+    pub fn io_cause(&self) -> Option<&io::Error> {
+        match &self.report().cause { Some(Cause::Io(error)) => Some(error), _ => None }
+    }
+
+    pub fn host_cause(&self) -> Option<(u32, &NativeCode)> {
+        match &self.report().cause { Some(Cause::Host(kind, code)) => Some((*kind, code)), _ => None }
+    }
 
     #[inline]
     pub fn literal(report: &'static Report) -> Self {
@@ -90,7 +107,7 @@ impl Failure {
     #[inline]
     pub fn message(&self) -> Text { self.report().message.clone() }
 
-    pub fn place(&self) -> &'static str { self.report().place }
+    pub fn place(&self) -> &str { self.report().place.as_str() }
 }
 
 #[cfg(test)]

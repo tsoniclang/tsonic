@@ -1,3 +1,4 @@
+import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
 import { quoted } from "./words.js";
@@ -13,7 +14,7 @@ import { control } from "./control.js";
 
 function forwarded(symbols: Symbols, row: Routine, id: uint32): string {
     const mode = row.slots[id].mode;
-    if (row.kept.has(id)) {
+    if (row.kept.contains(id)) {
         return mode === "" ? `input${id}` : `loan${id}`;
     }
     return `${mode}${symbols.slots[id]}`;
@@ -22,19 +23,22 @@ function forwarded(symbols: Symbols, row: Routine, id: uint32): string {
 // Only an escaping result needs a task and an observation right.
 function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: Type, signature: string): void {
     let args: string[] = [];
+    if (!row.executor.isEmpty()) {
+        args.push("__executor");
+    }
     for (const id of row.inputs) {
-        args.add(forwarded(symbols, row, id));
+        args.push(forwarded(symbols, row, id));
     }
     const type = symbols.spelling(typeName(result));
     const task = "global::System.Threading.Tasks.Task";
-    lines.add(`        var flow = new ${symbols.spelling(row.result.runner)}();`);
-    lines.add(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
-    lines.add(
+    lines.push(`        var flow = new ${symbols.spelling(row.result.runner)}();`);
+    lines.push(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
+    lines.push(
         `        catch (${symbols.support("Fault")} ${symbols.taskFailure}) { return flow.Attach(${task}.FromException<${type}>(${symbols.taskFailure})); }`,
     );
-    lines.add("    }");
-    lines.add(`    private static ${type} Ready${row.method}(${signature})`);
-    lines.add("    {");
+    lines.push("    }");
+    lines.push(`    private static ${type} Ready${row.method}(${signature})`);
+    lines.push("    {");
 }
 
 // The only common continuation of these two arms is a plain return
@@ -42,23 +46,26 @@ function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: T
 function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     let args: string[] = [];
     let inputs = new Set<uint32>();
-    if (row.captures.count !== 0) {
-        environment(lines, row);
-        args.add(row.stackEnvironment ? `E${row.method} context` : symbols.support("Binding") + " context");
+    if (!row.executor.isEmpty()) {
+        args.push(row.executor + " __executor");
     }
-    for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
+    if (row.captures.len() !== 0) {
+        environment(lines, row);
+        args.push(row.stackEnvironment ? `E${row.method} context` : symbols.support("Binding") + " context");
+    }
+    for (let position: uint32 = 0; position < row.inputs.len(); position += 1) {
         const id = row.inputs[position];
-        inputs.add(id);
+        inputs.insert(id);
         if (row.receiver !== null && row.receiver === id) {
             continue;
         }
         const mode = row.slots[id].mode;
         const name = symbols.spelling(typeName(row.slots[id].type));
-        const retained = row.kept.has(id) && mode !== "";
+        const retained = row.kept.contains(id) && mode !== "";
         const prefix = retained
             ? `Loan<${name}> loan${id}`
-            : mode + name + " " + (row.kept.has(id) ? `input${id}` : symbols.slots[id]);
-        args.add(`${attributes(row.attributes, position)}${prefix}`);
+            : mode + name + " " + (row.kept.contains(id) ? `input${id}` : symbols.slots[id]);
+        args.push(`${attributes(row.attributes, position)}${prefix}`);
     }
     const receiver = row.receiver;
     const modifier = receiver === null ? "static " : row.slots[receiver].mode === "in " ? "readonly " : "";
@@ -66,15 +73,15 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const outcome = row.outcome;
     const result = row.onlyReady && outcome !== null ? outcome : row.result;
     const signature = row.constructs
-        ? (args.count === 0 ? "public " : "internal ") + owner
+        ? (args.len() === 0 ? "public " : "internal ") + owner
         : `internal ${modifier}${symbols.spelling(typeName(result))} ${symbols.method(row.method)}`;
-    lines.add(
+    lines.push(
         `    ${automatic(row, row.scalarChoice)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`,
     );
-    lines.add("    {");
+    lines.push("    {");
     // Once entered, the checked body owns remaining captures on all exits.
     if (row.consumesEnvironment) {
-        lines.add(`        context.Data<E${row.method}>().entered = true;`);
+        lines.push(`        context.Data<E${row.method}>().entered = true;`);
     }
     if (outcome !== null && row.inlineBody && !row.onlyReady) {
         wrapper(symbols, lines, row, outcome, args.join(", "));
@@ -82,67 +89,67 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.directIterator) {
         let names: string[] = [];
         for (const id of row.inputs) {
-            names.add(forwarded(symbols, row, id));
+            names.push(forwarded(symbols, row, id));
         }
-        lines.add(
+        lines.push(
             `        return ${symbols.spelling(typeName(row.result))}.Import(Items${row.method}(${names.join(", ")}));`,
         );
-        lines.add("    }");
-        lines.add(
+        lines.push("    }");
+        lines.push(
             `    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`,
         );
-        lines.add("    {");
+        lines.push("    {");
     }
     if (outcome === null || row.inlineBody || row.directIterator) {
         locals(symbols, lines, row, inputs);
     } else {
         activation(symbols, lines, row, outcome);
         for (const id of row.nativeSlots) {
-            inputs.add(id);
+            inputs.insert(id);
         }
         localsByType(symbols, lines, row, inputs);
     }
     body(symbols, lines, row);
-    lines.add("#line default");
+    lines.push("#line default");
     if (outcome !== null && !row.inlineBody && !row.directIterator) {
-        lines.add("        }");
+        lines.push("        }");
     }
-    lines.add("    }");
+    lines.push("    }");
 }
 
 function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     localsByType(symbols, lines, row, inputs);
     for (const id of row.inputs) {
-        if (!row.kept.has(id)) {
+        if (!row.kept.contains(id)) {
             continue;
         }
         const type = symbols.spelling(typeName(row.slots[id].type));
         if (row.slots[id].mode === "") {
             cell(symbols, lines, id, type, `input${id}`);
         } else {
-            lines.add(`        ref ${type} ${symbols.slots[id]} = ref loan${id}.Value;`);
+            lines.push(`        ref ${type} ${symbols.slots[id]} = ref loan${id}.Value;`);
         }
     }
     for (const local of row.cells) {
-        lines.add(`        ${symbols.spelling(typeName(local.value))}? storage${local.key} = null;`);
+        lines.push(`        ${symbols.spelling(typeName(local.value))}? storage${local.key} = null;`);
     }
-    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
+    for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
         const access = slot.mode === "in " ? "ref readonly" : "ref";
         if (row.stackEnvironment) {
-            lines.add(
+            lines.push(
                 `        ${access} ${symbols.spelling(typeName(slot.type))} ${symbols.slots[index]} = ref context.f${i};`,
             );
             continue;
         }
         const suffix = slot.mode === "" ? "" : ".Value";
-        if (row.kept.has(index)) {
+        if (row.kept.contains(index)) {
             const source = `context.Data<E${row.method}>().f${i}`;
             const hold = slot.mode === "" ? `${symbols.support("Loan")}.Of(() => ref ${source})` : source;
-            lines.add(`        var loan${index} = ${hold};`);
+            lines.push(`        var loan${index} = ${hold};`);
         }
-        lines.add(
+        lines.push(
             `        ${access} ${symbols.spelling(typeName(slot.type))} ${symbols.slots[index]} = ref context.Data<E${row.method}>().f${i}${suffix};`,
         );
     }
@@ -150,16 +157,16 @@ function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Se
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.fallible) {
-        lines.add(`        ${symbols.support("Fault")}? releaseError = null;`);
+        lines.push(`        ${symbols.support("Fault")}? releaseError = null;`);
     }
     if (row.savesFailure) {
-        lines.add(`        ${symbols.support("Fault")}? lastRelease = null;`);
+        lines.push(`        ${symbols.support("Fault")}? lastRelease = null;`);
     }
     for (const flag of row.flags) {
-        lines.add(`        bool flag${flag} = false;`);
+        lines.push(`        bool flag${flag} = false;`);
     }
     for (const scope of row.selectors) {
-        lines.add(`        long case${scope} = -1;`);
+        lines.push(`        long case${scope} = -1;`);
     }
     control(symbols, lines, row, "        ", false);
 }
@@ -197,43 +204,43 @@ export class Part {
 
 function append(parts: mut<Part[]>, current: uint32, member: string[]): uint32 {
     let position = current;
-    if (parts[current].lines.count !== 0 && parts[current].lines.count + member.count > 8184) {
+    if (parts[current].lines.len() !== 0 && parts[current].lines.len() + member.len() > 8184) {
         const source = parts[current].source;
         const index = parts[current].index;
         const sites = parts[current].sites;
-        position = parts.count;
+        position = parts.len();
         let next = new Part(source, index + 1);
         next.sites = sites;
-        parts.add(move(next));
+        parts.push(move(next));
     }
     for (const line of member) {
-        parts[position].lines.add(line);
+        parts[position].lines.push(line);
     }
     return position;
 }
 
 function checkSites(parts: mut<Part[]>, tree: Tree): void {
-    let shared = parts.count;
+    let shared = parts.len();
     let first = new Part(null, 0);
     first.sites = true;
-    parts.add(move(first));
+    parts.push(move(first));
     let header: string[] = ["    internal static Fault.Site CheckSite(uint id)", "    {"];
-    header.add("        return ((id - SiteBase) >> 8) switch {");
+    header.push("        return ((id - SiteBase) >> 8) switch {");
     let group: string[] = [];
     let id: uint32 = 0;
     for (const row of tree.methods) {
         for (const site of row.sites) {
             if (id % 256 === 0) {
                 const part = id / 256;
-                header.add(`            ${part}U => Sites${part}(id - SiteBase),`);
-                group.add(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
+                header.push(`            ${part}U => Sites${part}(id - SiteBase),`);
+                group.push(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
             }
-            group.add(
+            group.push(
                 `        ${id}U => new(${row.method}U, ${site.operation}U, ${quoted(site.path)}, ${site.line}U, ${site.column}U),`,
             );
             id += 1;
             if (id % 256 === 0) {
-                group.add("        _ => throw new global::System.InvalidOperationException() };");
+                group.push("        _ => throw new global::System.InvalidOperationException() };");
                 shared = append(parts, shared, group);
                 group = [];
             }
@@ -246,14 +253,14 @@ function checkSites(parts: mut<Part[]>, tree: Tree): void {
         append(parts, shared, empty);
         return;
     }
-    if (group.count !== 0) {
-        group.add("        _ => throw new global::System.InvalidOperationException() };");
+    if (group.len() !== 0) {
+        group.push("        _ => throw new global::System.InvalidOperationException() };");
         shared = append(parts, shared, group);
     }
-    header.add("            _ => throw new global::System.InvalidOperationException() };");
-    header.add("    }");
-    header.add("    internal const uint SiteBase = 0U;");
-    header.add(`    internal const uint SiteCount = ${id}U;`);
+    header.push("            _ => throw new global::System.InvalidOperationException() };");
+    header.push("    }");
+    header.push("    internal const uint SiteBase = 0U;");
+    header.push(`    internal const uint SiteCount = ${id}U;`);
     append(parts, shared, header);
 }
 
@@ -261,15 +268,15 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean):
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const row of tree.methods) {
-        if (!positions.has(row.sourceModule)) {
-            positions.set(row.sourceModule, parts.count);
-            parts.add(new Part(row.sourceModule, 0));
+        if (!positions.containsKey(row.sourceModule)) {
+            positions.set(row.sourceModule, parts.len());
+            parts.push(new Part(row.sourceModule, 0));
         }
     }
     let shared: uint32 = 0;
-    if (parts.count !== 1) {
-        shared = parts.count;
-        parts.add(new Part(null, 0));
+    if (parts.len() !== 1) {
+        shared = parts.len();
+        parts.push(new Part(null, 0));
     }
     if (faults) {
         checkSites(parts, tree);
@@ -285,7 +292,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean):
             positions.set(row.sourceModule, append(parts, position, lines));
         } else {
             const owner = row.slots[receiver].type.keyword;
-            parts[position].members.add(`internal partial struct ${owner}\n{\n${lines.join("\n")}\n}\n`);
+            parts[position].members.push(`internal partial struct ${owner}\n{\n${lines.join("\n")}\n}\n`);
         }
     }
     return move(parts);
@@ -295,17 +302,17 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
     let shared = initial;
     let lines: string[] = [];
     for (const note of tree.notes) {
-        lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
+        lines.push(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
     }
     shared = append(parts, shared, lines);
     for (const item of tree.constants) {
         lines = [];
         const type = symbols.spelling(typeName(item.type));
-        lines.add(`    internal static class C${item.id}`);
-        lines.add("    {");
-        lines.add(`        internal static ${type} Storage;`);
-        lines.add(`        static C${item.id}() { Storage = ${operand(symbols, item.value)}; }`);
-        lines.add("    }");
+        lines.push(`    internal static class C${item.id}`);
+        lines.push("    {");
+        lines.push(`        internal static ${type} Storage;`);
+        lines.push(`        static C${item.id}() { Storage = ${operand(symbols, item.value)}; }`);
+        lines.push("    }");
         shared = append(parts, shared, lines);
     }
     for (const row of tree.policies) {
@@ -341,52 +348,57 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
 }
 
 function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
-    let parameters: string[] = ["global::Tsonic.Runtime.Binding target"];
+    let parameters: string[] = [];
+    if (!row.executor.isEmpty()) {
+        parameters.push(row.executor + " __executor");
+    }
+    parameters.push("global::Tsonic.Runtime.Binding target");
     let native: string[] = [];
     let args: string[] = [];
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+    for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
-        const kept = row.kept.has(i) && input.mode !== "";
+        const kept = row.kept.contains(i) && input.mode !== "";
         const type = typeName(input.type);
-        parameters.add(kept ? `Loan<${type}> a${i}` : `${input.mode}${type} a${i}`);
-        native.add(`${input.mode}a${i}${kept ? ".Value" : ""}`);
-        args.add(kept ? `a${i}` : `${input.mode}a${i}`);
+        parameters.push(kept ? `Loan<${type}> a${i}` : `${input.mode}${type} a${i}`);
+        native.push(`${input.mode}a${i}${kept ? ".Value" : ""}`);
+        args.push(kept ? `a${i}` : `${input.mode}a${i}`);
     }
     const output = typeName(row.result);
     const slot = row.slot;
     const name = slot === null ? `D${row.id}` : `I${row.id}_${slot}`;
-    lines.add(`    private static ${output} ${name}(${parameters.join(", ")})`);
-    lines.add("    {");
+    lines.push(`    private static ${output} ${name}(${parameters.join(", ")})`);
+    lines.push("    {");
     if (row.managed) {
-        const tail = native.count === 0 ? "" : ", " + native.join(", ");
+        const tail = native.len() === 0 ? "" : ", " + native.join(", ");
         const invoke = `InvokeDelegate${row.id}(target${tail});`;
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
-        lines.add(`        if (target.Key == global::Tsonic.Runtime.Binding.DelegateTag) { ${action} }`);
+        lines.push(`        if (target.Key == global::Tsonic.Runtime.Binding.DelegateTag) { ${action} }`);
     }
-    const single = row.targets.count + row.adapters.count === 1;
+    const single = row.targets.len() + row.adapters.len() === 1;
     if (!single) {
-        lines.add("        switch (target.Key)");
-        lines.add("        {");
+        lines.push("        switch (target.Key)");
+        lines.push("        {");
     }
     for (const id of row.adapters) {
-        const call = `N${id}(${native.join(", ")});`;
+        const passed = withCaller(symbols.executor.adapters.contains(id), native.join(", "));
+        const call = `N${id}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
-        lines.add(
+        lines.push(
             single
                 ? `        ${action}`
                 : `            case global::Tsonic.Runtime.Binding.NativeTag | ${id}U: ${action}`,
         );
     }
-    for (let i: uint32 = 0; i < row.targets.count; i += 1) {
+    for (let i: uint32 = 0; i < row.targets.len(); i += 1) {
         const method = row.targets[i];
         let armIndex = method;
-        let prefix = row.environments.has(method) ? "target" : "";
+        let prefix = row.environments.contains(method) ? "target" : "";
         if (slot !== null) {
             const receiver: borrow<Receiver> = row.receivers[i];
             armIndex = receiver.armIndex;
             if (receiver.type.view) {
                 prefix = `target.Range<${typeName(receiver.type)}>()`;
-            } else if (row.receiversKept.has(method) && receiver.mode !== "") {
+            } else if (row.receiversKept.contains(method) && receiver.mode !== "") {
                 prefix = `target.Place<${typeName(receiver.type)}>()`;
             } else {
                 prefix =
@@ -395,33 +407,34 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
                         : `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
             }
         }
-        if (prefix !== "" && args.count !== 0) {
+        if (prefix !== "" && args.len() !== 0) {
             prefix += ", ";
         }
-        const call = `M0.${symbols.method(method)}(${prefix}${args.join(", ")});`;
+        const passed = withCaller(symbols.executor.methods.contains(method), prefix + args.join(", "));
+        const call = `M0.${symbols.method(method)}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
-        lines.add(single ? `        ${action}` : `            case ${armIndex}U: ${action}`);
+        lines.push(single ? `        ${action}` : `            case ${armIndex}U: ${action}`);
     }
     if (!single) {
-        lines.add("            default: throw new global::System.InvalidOperationException();");
-        lines.add("        }");
+        lines.push("            default: throw new global::System.InvalidOperationException();");
+        lines.push("        }");
     }
-    lines.add("    }");
+    lines.push("    }");
 }
 
 function environment(lines: mut<string[]>, row: Routine): void {
     const name = `E${row.method}`;
-    lines.add(row.stackEnvironment ? `    internal ref struct ${name}` : `    private partial struct ${name}`);
-    lines.add("    {");
+    lines.push(row.stackEnvironment ? `    internal ref struct ${name}` : `    private partial struct ${name}`);
+    lines.push("    {");
     if (row.consumesEnvironment) {
-        lines.add("        internal bool entered;");
+        lines.push("        internal bool entered;");
     }
-    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
+    for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
         const slot = row.slots[row.captures[i]];
         const type = typeName(slot.type);
         const byref = slot.mode === "in " ? "ref readonly " : "ref ";
         const field = slot.mode === "" ? type : row.stackEnvironment ? byref + type : `Loan<${type}>`;
-        lines.add(`        internal ${field} f${i};`);
+        lines.push(`        internal ${field} f${i};`);
     }
-    lines.add("    }");
+    lines.push("    }");
 }

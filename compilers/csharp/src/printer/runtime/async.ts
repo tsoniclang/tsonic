@@ -8,25 +8,25 @@ function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         block(symbols, lines, row);
     }
     for (const id of row.inputs) {
-        if (!row.nativeSlots.has(id)) {
+        if (!row.nativeSlots.contains(id)) {
             field(symbols, lines, row, id);
         }
     }
-    if (row.captures.count !== 0) {
-        lines.add(`        internal ${symbols.support("Binding")} context;`);
+    if (row.captures.len() !== 0) {
+        lines.push(`        internal ${symbols.support("Binding")} context;`);
     }
-    for (let i: uint32 = 0; i < row.captures.count; i += 1) {
+    for (let i: uint32 = 0; i < row.captures.len(); i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
         const suffix = slot.mode === "" ? "" : ".Value";
-        if (row.kept.has(index)) {
+        if (row.kept.contains(index)) {
             const origin =
                 suffix === ""
                     ? `${symbols.support("Loan")}.Of(() => ref ${symbols.slots[index]})`
                     : `context.Data<E${row.method}>().f${i}`;
-            lines.add(`        private Loan<${typeName(slot.type)}> loan${index} => ${origin};`);
+            lines.push(`        private Loan<${typeName(slot.type)}> loan${index} => ${origin};`);
         }
-        lines.add(
+        lines.push(
             `        private ref ${typeName(slot.type)} ${symbols.slots[index]} => ref context.Data<E${row.method}>().f${i}${suffix};`,
         );
     }
@@ -36,70 +36,72 @@ function field(symbols: Symbols, lines: mut<string[]>, row: Routine, i: uint32):
     const slot = row.slots[i];
     const name = symbols.spelling(typeName(slot.type));
     if (slot.mode === "") {
-        lines.add(`        internal ${name} ${symbols.slots[i]};`);
-        if (row.kept.has(i)) {
-            lines.add(
+        lines.push(`        internal ${name} ${symbols.slots[i]};`);
+        if (row.kept.contains(i)) {
+            lines.push(
                 `        internal Loan<${name}> loan${i} => ${symbols.support("Loan")}.Of(() => ref ${symbols.slots[i]});`,
             );
         }
     } else {
-        lines.add(`        internal Loan<${name}> loan${i};`);
-        lines.add(`        internal ref ${name} ${symbols.slots[i]} => ref loan${i}.Value;`);
+        lines.push(`        internal Loan<${name}> loan${i};`);
+        lines.push(`        internal ref ${name} ${symbols.slots[i]} => ref loan${i}.Value;`);
     }
 }
 
 function block(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
-    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
-        if (!row.nativeSlots.has(i)) {
+    for (let i: uint32 = 0; i < row.slots.len(); i += 1) {
+        if (!row.nativeSlots.contains(i)) {
             continue;
         }
         field(symbols, lines, row, i);
     }
     for (const cell of row.cells) {
-        lines.add(`        private ${symbols.spelling(typeName(cell.value))}? storage${cell.key};`);
+        lines.push(`        private ${symbols.spelling(typeName(cell.value))}? storage${cell.key};`);
     }
 }
 
 export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine, outcome: Type): void {
-    lines.add(`        var flow = new A${row.method}();`);
-    if (row.captures.count !== 0) {
-        lines.add("        flow.context = context;");
+    lines.push(`        var flow = new A${row.method}();`);
+    if (row.captures.len() !== 0) {
+        lines.push("        flow.context = context;");
     }
     for (const id of row.inputs) {
         if (row.slots[id].mode === "") {
-            lines.add(`        flow.${symbols.slots[id]} = ${row.kept.has(id) ? `input${id}` : symbols.slots[id]};`);
+            lines.push(
+                `        flow.${symbols.slots[id]} = ${row.kept.contains(id) ? `input${id}` : symbols.slots[id]};`,
+            );
         } else {
-            lines.add(`        flow.loan${id} = loan${id};`);
+            lines.push(`        flow.loan${id} = loan${id};`);
         }
     }
     if (row.iterator) {
-        lines.add("        return flow.Start();");
+        lines.push("        return flow.Start();");
     } else if (row.result.item !== "") {
-        lines.add("        return flow.Start(flow.Execute());");
+        lines.push("        return flow.Start(flow.Execute());");
     } else {
-        lines.add("        return flow.Attach(flow.Execute());");
+        lines.push("        return flow.Attach(flow.Execute());");
     }
-    lines.add("    }");
+    lines.push("    }");
     const base = row.asyncIterator
         ? `AsyncIterator<${row.result.item}>`
         : row.iterator
           ? `Iterator<${row.result.item}>`
           : row.result.runner;
-    lines.add(`    private sealed class A${row.method} : ${symbols.spelling(base)}`);
-    lines.add("    {");
+    lines.push(`    private sealed class A${row.method} : ${symbols.spelling(base)}`);
+    lines.push("    {");
     fields(symbols, lines, row);
     if (row.asyncIterator) {
-        lines.add(
+        lines.push(
             `        protected override async global::System.Collections.Generic.IAsyncEnumerator<${row.result.item}> Produce()`,
         );
     } else if (row.iterator) {
-        lines.add(
+        lines.push(
             `        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`,
         );
     } else {
-        lines.add(
+        lines.push(
             `        internal async global::System.Threading.Tasks.Task<${symbols.spelling(typeName(outcome))}> Execute()`,
         );
     }
-    lines.add("        {");
+    lines.push("        {");
 }

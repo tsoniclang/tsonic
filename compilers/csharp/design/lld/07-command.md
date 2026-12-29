@@ -243,7 +243,9 @@ Exercise an ordinary application without this target.
 
 ## 5. Manifest
 
-Use part 1’s manifest, including `types`. Give the framework and `runtimeId`
+Use part 1’s manifest, including `types`. Each export’s `executor` replaces
+`manifest.host`. The CLR caller owns executor entry and close.
+Give the framework and `runtimeId`
 (empty for a portable build) once. Sort `references` by origin, role, identity
 and digest. Use the pack, package or project identity from the selected
 graph. Reuse each image's metadata and SHA-256 across roles. For example
@@ -343,8 +345,10 @@ diagnostics and fragments. The language checker owns all semantic judgments.
 ### Private compiler platform
 
 The two command source sets use the same shared inventory and logical
-module names. The bootstrap set uses the shared declarations and JavaScript
-provider. For a native host, place every source from selfBuildSources("utf16")
+module names. Both import the ordinary collection and text operations from
+`common:prelude`. Array methods belong to the language. Compiler run counts
+belong to their published pools. The bootstrap uses the shared declarations
+and JavaScript provider. For a native host, place every source from selfBuildSources("utf16")
 once at the shared path. Use its text, units, IEEE, formatting and Wide
 bodies. Supply frontend/platform/bitcast.ts with four ordinary calls
 to BitConverter. Place host/backend/assets.ts beside assets.cs. Its explicit
@@ -429,7 +433,13 @@ publication. A missing platform operation has no implicit binary fallback.
 
 Keep `system` unset for portable output. Pass the registered exports
 through the shared project as [driver inputs](../../../shared/design/hld/writers.md).
-Resolve explicit source references once in the active import graph.
+Register the [installed slots](../../../shared/design/hld/writers.md#installed-driver-inputs)
+from the C# wrapper, including `frame` from `common:tasks/frame`.
+In the same installation request `Pointer` from
+`common:pointers` as a private source type. When a native signature
+mentions a pointer, refer to that exact instance, module and export after
+opening the native module. This import adds neither a driver slot nor
+an application mapping.
 Use `program.driverRoots` for the checked identities. Select once
 with part 1. Only a `launch` input admits the private driver module.
 An unused registration introduces neither output nor a public export.

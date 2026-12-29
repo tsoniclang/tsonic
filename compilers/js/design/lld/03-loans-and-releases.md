@@ -139,7 +139,7 @@ For `try { return file } finally { work() }` keep the owned result pending. A ha
 
 ## 9. Deep structures
 
-Use the P24 ownership group even for plain members. Read Finish, Visible, hook and end failure from `contents`. Register each needed helper before its callees. Recursive ends and dynamic re-entry use an explicit stack in P0 cleanup order. Never derive groups from helper calls.
+Use the P24 ownership group even for plain members. Read Finish, Visible, hook and end failure from `contents`. Register each needed helper before its callees. Recursive ends of fields, lists, unions, interfaces and captures use an explicit stack in P0 cleanup order. A hook that releases a value itself, including Rc, Arc and Map, uses ordinary nested calls. Its depth is subject to the native stack limit. Never derive groups from helper calls.
 
 **Step of a type.** For each recursive helper generate a step. Use the same work list throughout. With file before next in the plan, write
 

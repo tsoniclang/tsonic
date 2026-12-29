@@ -61,11 +61,11 @@ export class Outside {
             }
         }
         // The adapter supplies callbacks and owns the returned rights in both handoffs.
-        const install = selected === null ? program.driverRoots.install : selected.install;
+        const install = selected === null ? program.driverRoots.install : selected.driver.install;
         if (install !== null) {
             this.begin(program, program.instance(install).signature, types);
         }
-        const frame = selected === null ? program.driverRoots.frame : selected.frame;
+        const frame = selected === null ? program.driverRoots.frame : selected.driver.frame;
         if (frame !== null) {
             this.begin(program, program.instance(frame).signature, types);
         }

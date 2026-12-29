@@ -6,18 +6,26 @@ Dispatch an intrinsic only through `MachineTarget`. Feed it
 the selected closed type, prepared operands in Taken order, source site,
 result destination, and the selected end and clone where applicable.
 Those operands are stable locals or already evaluated places. Changes
-to backing or cleanup must never repeat user expressions. Validate
-validMachineShape and validWord before laying out a call. The order
-matrix comes from shared. An unsupported or missing selected answer
-stops publication at that site.
+to backing or cleanup must never repeat user expressions. Shared validates
+call shapes, atomic elements and order pairs once before publication.
+C# checks whether the selected representation can implement the operation
+and refuses an unsupported representation at the demand site.
 
-Read `Call.target` and dispatch by action before requesting a carrier.
+Use `selection.index.target(bodyNumber, operationId, call)` for emission,
+placement and job preparation. Read operands in order from the verified
+body with `body.taken(body.at(call.inputs, i))`. Read verification runs
+with `verified.at` and program runs with `program.at`. Dispatch by
+action before requesting a carrier. Compare payload-free actions and
+carrier kinds with their named constants.
 Use `layout/carrier.ts` for Storage, Interior and Atomic, `selection/machine.ts`
-for selected support, `printer/machine.ts` for the instruction,
+for the closed C# instruction and `printer/machine.ts` for its spelling,
 `printer/indexed.ts` for list and slice actions and `printer/word.ts` for
-atomic instructions. Only ReplaceValue may have a view of the old value.
-Only Resize can have a selected clone. Executable operands contain no
-type or order arguments. Apply the same rules to source and fixture input.
+atomic instructions. Read the old view on ReplaceValue, the selected
+clone on Resize and the orders on the individual atomic action. Selection
+and emission store only C# operations, physical types and local method
+numbers on the tree. Printer and runtime selection read that tree.
+Executable operands contain no type or order arguments. Use the same
+translation for source and fixture input.
 
 ## 1. Managed storage
 
@@ -75,9 +83,10 @@ publication is a transfer. No movement of a published carrier.
 
 Init constructs a struct containing the selected integer field.
 Boolean uses one byte, and a pointer with no managed origin uses nint.
-Only a pointer with managed provenance has a dedicated lock. Its inline
-struct protects the complete address and owner, comparing the selected
-logical identity. No atomic operation extends a lifetime grant.
+Refuse an atomic pointer at its first selected use if its representation
+requires a managed owner. The CLR cannot atomically compare and update
+both fields. Never insert a lock or discard provenance. No atomic
+operation extends a lifetime grant.
 
 | Action | Integer instruction |
 | --- | --- |
@@ -100,8 +109,9 @@ must admit every operation required of it. CLR lists admit neither
 observable element ends nor loans of a slot. Carry the checked list or
 slice action through storage selection to the indexed printer. Retain
 the existing transfer, optional arm and discarded result decisions
-at the call. Use the checked replacement view on the old value after
-exchange. A Through bound and a two-result Split stay separate.
+at the call. Replace returns the entire previous value in its declared storage type.
+The checked view describes the old value only. Preserve its tag until a
+checked projection reads the payload. A Through bound and a two-result Split stay separate.
 
 | member | source | usual C# | when | other form | reason |
 |---|---|---|---|---|---|
@@ -131,11 +141,13 @@ exchange. A Through bound and a two-result Split stay separate.
 The project supplies `program.driverRoots` by declaration id. A private
 module exists exactly when a `launch` input exists. It contains plain
 and fresh and, for an application, a synchronous zero-input void start
-calling the selected launch overload with main. `selection/driver.ts`
-binds only the reached `selection.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
+calling the selected launch overload with main. Entry selection and
+adapter selection consume only the reached `selection.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
 uses the exported signature and caller executor. Resolve
 uncaught, host and claim by their ExternalIds to the selected adapters.
 A present slot has exactly one link, absent slots cause no discovery.
+Compare RuntimeRole identities in adapter selection. Carry the chosen CLR
+operation on the adapter and use the shared key only in external text.
 A suspension call uses its own external adapter and effects.needsExecutor.
 The driver carries the closed executor type. Uncaught consumes
 the pending failure. Host preserves the payload. Claim takes exclusive

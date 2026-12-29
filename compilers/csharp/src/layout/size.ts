@@ -67,9 +67,9 @@ function measure(
         return;
     }
     sizes.replace(root.position, 1);
-    stack.add(new Measure(program, root));
-    while (stack.count !== 0) {
-        const top = stack.count - 1;
+    stack.push(new Measure(program, root));
+    while (stack.len() !== 0) {
+        const top = stack.len() - 1;
         const current = stack[top];
         const index = current.type.position;
         if (current.next === current.count || current.places > inlinePlaces) {
@@ -86,14 +86,14 @@ function measure(
             const saved = sizes.at(child.position);
             if (saved === 0) {
                 sizes.replace(child.position, 1);
-                stack.add(new Measure(program, child));
+                stack.push(new Measure(program, child));
                 continue;
             }
             if (saved === 1) {
                 // A recursive product needs a managed edge. Prefer the row
                 // on that cycle, otherwise separate the current product.
                 let cut = index;
-                for (let i = stack.count; i > 0; i -= 1) {
+                for (let i = stack.len(); i > 0; i -= 1) {
                     if (stack[i - 1].extent !== null) {
                         cut = stack[i - 1].type.position;
                         break;
@@ -157,7 +157,7 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
             if (!kind.same(kindSlice)) {
                 continue;
             }
-            if (addressed.elements.has(program.types.argument(entry.type, 0).position)) {
+            if (addressed.elements.contains(program.types.argument(entry.type, 0).position)) {
                 origins.replace(node, 1);
             }
             if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) {

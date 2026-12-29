@@ -120,7 +120,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         bounded.ts
         delegate.ts
         diagnostic.ts
-        driver.ts
         exports.ts
         foreign.ts
         generic.ts
@@ -298,6 +297,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         memory.test.mjs
         owners.test.mjs
         places.test.mjs
+        entry.test.mjs
         programs.test.mjs
         suppliers.test.mjs
         union-storage.test.mjs
@@ -400,6 +400,11 @@ Place methods by their definition module, including specializations.
 For multiple parts derive source names from the package instance and module name digest (module id for in-memory emission without a digest).
 M0.cs holds shared declarations or the entire single-part program. Split again before the next complete member group would exceed 8,192
 lines including the file wrapper. Keep a larger single group intact.
+For a dense constant backed by a CLR array, pass one typed array initializer
+to `ListBlock.Adopt`. Keep the checked element order. No chained calls,
+intermediate block or second copy. Inline and sparse constants keep their
+own extent and initial writes.
+
 Number continuations per module. Initialize constants from known values and runtime storage before user code, independently of C# static constructor order.
 
 Use the auto-generated header. Only the compiler's Command.csproj disables EnableTrimAnalyzer, EnableAotAnalyzer and EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
@@ -497,9 +502,11 @@ Under the selected output folder, normally `out/csharp/`, the design writes
 
 The shared command owns `.tsonic` and replacement. The manifest contains
 `target`, `program` with version, `profile` (net11.0), evaluated framework,
-SDK and reference pack, qualified `host` or null, `start` (null for a library),
+SDK and reference pack, `start` (null for a library),
 `files`, `exports` in request order, `types`, `packages` and reference identities
-and content digests per part 7. Record each export’s root (instance and module), name, CLR owner, method, wait and failure flags. Read its signature in Exports.cs.
+and content digests per part 7. Record each export’s root (instance and module), name, CLR owner, method, wait and failure flags. Record `executor` on each export
+as the qualified CLR type of its first parameter when demanded, otherwise null.
+Read its signature in Exports.cs.
 Use stable relative paths without timestamps, installation prefixes or SDK products.
 
 This is the whole output. A project in memory represents these files. The user's [SDK project](07-command.md)

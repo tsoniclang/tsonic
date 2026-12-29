@@ -41,7 +41,7 @@ class Links {
 
     selected(this: mut<Links>, code: Verified, step: OperationId): boolean | null {
         const key = step.position;
-        if (this.mixed.has(key)) {
+        if (this.mixed.contains(key)) {
             return null;
         }
         const known = this.choices.get(key);
@@ -52,15 +52,16 @@ class Links {
         if (row === null) {
             throw new Error("Missing prefix step");
         }
+        const sources = row.sources;
         let decision: boolean | null = row.canGive;
-        if (!row.canGive && row.sources.count !== 0) {
-            const first = code.source(code.at(row.sources, 0));
+        if (!row.canGive && sources.count !== 0) {
+            const first = code.source(code.at(sources, 0));
             if (is<Direct>(first)) {
                 decision = this.selected(code, first.step);
             } else {
                 decision = this.selected(code, first.store);
-                for (let i: uint32 = 1; i < row.sources.count; i += 1) {
-                    const arm = code.source(code.at(row.sources, i));
+                for (let i: uint32 = 1; i < sources.count; i += 1) {
+                    const arm = code.source(code.at(sources, i));
                     if (!is<Arm>(arm)) {
                         throw new Error("Mixed prefix source kinds");
                     }
@@ -72,7 +73,7 @@ class Links {
             }
         }
         if (decision === null) {
-            this.mixed.add(key);
+            this.mixed.insert(key);
         } else {
             this.choices.set(key, decision);
         }
@@ -143,7 +144,7 @@ export class Prefixes {
             return;
         }
         const result = nesting.at(new Site(id, 0));
-        if (result === null || !result.here || !this.skipFirst.has(result.producer.position)) {
+        if (result === null || !result.here || !this.skipFirst.contains(result.producer.position)) {
             return;
         }
         const join = code.body.row(result.producer).operation;
@@ -156,7 +157,13 @@ export class Prefixes {
         }
         const first = nesting.at(new Site(result.producer, 0));
         const last = nesting.at(new Site(result.producer, 1));
-        if (first === null || !first.here || !this.empty.has(first.producer.position) || last === null || !last.here) {
+        if (
+            first === null ||
+            !first.here ||
+            !this.empty.contains(first.producer.position) ||
+            last === null ||
+            !last.here
+        ) {
             return;
         }
         const prefix = code.body.row(first.producer).operation;
@@ -168,12 +175,12 @@ export class Prefixes {
             return;
         }
         this.direct.set(id.position, suffix.place);
-        this.nested.add(first.producer.position);
-        this.nested.add(last.producer.position);
-        this.nested.add(result.producer.position);
-        routine.omitted.add(prefix.result.position);
-        routine.omitted.add(suffix.result.position);
-        routine.omitted.add(join.result.position);
+        this.nested.insert(first.producer.position);
+        this.nested.insert(last.producer.position);
+        this.nested.insert(result.producer.position);
+        routine.omitted.insert(prefix.result.position);
+        routine.omitted.insert(suffix.result.position);
+        routine.omitted.insert(join.result.position);
     }
 
     install(shapes: Shapes, code: Verified, work: Install, routine: mut<Routine>): boolean {
@@ -215,7 +222,7 @@ export class Prefixes {
             } else {
                 throw new Error("Unknown prefix grant");
             }
-            this.empty.add(row.step.position);
+            this.empty.insert(row.step.position);
         }
         if (type === null) {
             return;
@@ -229,25 +236,25 @@ export class Prefixes {
             for (let j: uint32 = 0; j < row.sources.count; j += 1) {
                 const source = code.source(code.at(row.sources, j));
                 if (is<Arm>(source)) {
-                    if (!mixed || !links.mixed.has(source.choice.position)) {
+                    if (!mixed || !links.mixed.contains(source.choice.position)) {
                         continue;
                     }
                     const decision = links.choices.get(source.store.position);
                     if (decision !== null) {
                         this.stores.set(source.store.position, new SetFlag(flag, decision, null));
                     }
-                } else if (this.empty.has(source.step.position) && is<Join>(code.body.row(row.step).operation)) {
-                    this.skipFirst.add(row.step.position);
+                } else if (this.empty.contains(source.step.position) && is<Join>(code.body.row(row.step).operation)) {
+                    this.skipFirst.insert(row.step.position);
                 }
             }
         }
     }
 
     supplyEmpty(id: OperationId, operation: Operation, routine: mut<Routine>): boolean {
-        if (this.nested.has(id.position)) {
+        if (this.nested.contains(id.position)) {
             return true;
         }
-        if (!this.empty.has(id.position)) {
+        if (!this.empty.contains(id.position)) {
             return false;
         }
         if (is<Copy>(operation)) {
@@ -264,7 +271,7 @@ export class Prefixes {
             routine.add(mark);
         }
         const grant = this.writes.get(id.position);
-        if (grant === null || this.direct.has(id.position)) {
+        if (grant === null || this.direct.containsKey(id.position)) {
             return;
         }
         const write = code.body.row(id).operation;
@@ -277,15 +284,15 @@ export class Prefixes {
         }
         let held = new Reference(write.value.position);
         if (tagged(shapes.program, code.body.place(write.place).type)) {
-            target.fields.add(new Member("Data", null));
-            target.fields.add(new Member("a", armTag(shapes.program, grant.type)));
+            target.fields.push(new Member("Data", null));
+            target.fields.push(new Member("a", armTag(shapes.program, grant.type)));
         }
         if (tagged(shapes.program, code.body.slot(write.value).type)) {
-            held.fields.add(new Member("Data", null));
-            held.fields.add(new Member("a", armTag(shapes.program, grant.type)));
+            held.fields.push(new Member("Data", null));
+            held.fields.push(new Member("a", armTag(shapes.program, grant.type)));
         }
         if (grant.flag !== null) {
-            routine.flags.add(grant.flag);
+            routine.flags.push(grant.flag);
         }
         const text = shapes.program.types.kind(grant.type).same(kindString);
         routine.add(new Extend(move(target), move(held), text, grant.flag, false));

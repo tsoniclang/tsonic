@@ -81,7 +81,7 @@ export function supply(names: mut<OutputNames>, row: External, owner: string, pa
         }
         target += "." + className(part);
     }
-    names.suppliers.add(new Supplier(row.rules.id, target, path, null, valid));
+    names.suppliers.push(new Supplier(row.rules.id, target, path, null, valid));
 }
 
 export class Link {

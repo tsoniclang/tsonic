@@ -19,20 +19,20 @@ function project(plan: PackedPlacement, item: mut<Struct>): string | null {
         item.stack ||
         item.type.separate ||
         item.type.indirect ||
-        item.properties.count !== 0 ||
-        item.fields.count !== plan.count()
+        item.properties.len() !== 0 ||
+        item.fields.len() !== plan.count()
     ) {
         return "the CLR representation needs additional storage";
     }
     let result = new Placement(size.word3, alignment);
     let names = new Set<string>();
-    names.add(item.type.keyword);
+    names.insert(item.type.keyword);
     let aligned = alignment === 1;
     for (let order: uint32 = 0; order < plan.count(); order += 1) {
         const field = plan.at(order);
         const id = field.logical;
         if (
-            id >= item.fields.count ||
+            id >= item.fields.len() ||
             !field.offset.fits(32) ||
             !field.size.fits(32) ||
             field.offset.word3 >= size.word3 ||
@@ -41,15 +41,21 @@ function project(plan: PackedPlacement, item: mut<Struct>): string | null {
             return `field ${id} does not fit the CLR value`;
         }
         const type = item.fields[id];
-        if (type.address || type.indirect || type.separate || type.view || (type.block && type.inlineStorage.isEmpty)) {
+        if (
+            type.address ||
+            type.indirect ||
+            type.separate ||
+            type.view ||
+            (type.block && type.inlineStorage.isEmpty())
+        ) {
             return `${item.names[id]} has no inline Plain representation`;
         }
         if (field.alignment === alignment) {
             aligned = true;
         }
-        names.add(item.names[id]);
-        result.order.add(id);
-        result.offsets.add(field.offset.word3);
+        names.insert(item.names[id]);
+        result.order.push(id);
+        result.offsets.push(field.offset.word3);
     }
     if (!aligned) {
         result.anchor = distinct("alignment", names);
@@ -59,7 +65,7 @@ function project(plan: PackedPlacement, item: mut<Struct>): string | null {
 }
 
 export function packedTypes(program: Program, layout: Layout, types: mut<Struct[]>): Refusal | null {
-    for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
+    for (let i: uint32 = 0; i < layout.structs.len(); i += 1) {
         const type = layout.structs[i];
         const plan: borrow<PackedPlacement | null> = program.packed(type);
         if (plan === null) {
