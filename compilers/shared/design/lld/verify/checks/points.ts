@@ -28,6 +28,10 @@ import type { Verified } from "../../core/bodies/verified.js";
  * test, step or request. Revisit a pair only on a changed incoming fact. Cover
  * each route through failed ends, finalizers, resume and close. Reject an extra
  * execution, an unmatched start or an omission without verified exclusion.
+ * At a pattern check require a strict bound before the next pattern step.
+ * At a conditional store match the observed value to the decision. Require
+ * the right child and installation on the writing arm alone, using the
+ * same destination. The retaining arm performs no replacement.
  */
 export function validPoints(code: Verified): boolean {
     design();

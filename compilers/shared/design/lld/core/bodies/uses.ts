@@ -92,6 +92,8 @@ export class PointUses {
      * or literal storage to its child. Reject a different producer,
      * a projected place or a change loan. Do not invent a use for a
      * skipped arm, a bare selection or a literal with no consuming operation.
+     * A pattern check consumes only its limit child. An indexed access
+     * consumes its selector. The other bound operand is proof evidence.
      */
     takes(child: ExpressionRef): borrow<IdList<Use>, this> {
         design();
