@@ -9,7 +9,10 @@ only `common:text/utf8` and `common:host-failure` from common. Use the
 library codec and the platform diagnostic contract. Keep the reader
 independent of any library operation implemented through the service.
 
-One checked Rust project supplies the public operations. Keep the
+One checked Rust project supplies the public operations. Its producer
+uses the existing common implementations for child processes, file
+watches, signals, process settings and OS queries. The restriction on
+reader imports applies only to the generated package. Keep the
 generator independent of the platform. The checked exports, roles and
 shapes govern the readers, signatures, lifetimes and errors.
 
