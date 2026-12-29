@@ -158,9 +158,18 @@ export function background(frame: mut<Frame>, source: Source, operation: Backgro
     const type = source.program.types.argument(source.slot(operation.value).type, 0);
     let inputs = new IdList<Expression>();
     inputs.append(task);
-    if (source.layout.releasing.has(type)) {
-        inputs.append(releaser(frame.link, source.program, source.layout, type));
+    inputs.append(releaser(frame.link, source.program, source.layout, type));
+    const driver = source.layout.selection.driver;
+    const admit = driver.frame;
+    const report = driver.uncaught;
+    if (admit === null || report === null) {
+        throw new Error("Missing selected background driver");
     }
+    const admission = frame.link.instance(source.program, admit);
+    inputs.append(reference(frame.link.tree, admission));
+    inputs.append(frame.executorValue());
+    const reporter = frame.link.external(source.program, report);
+    inputs.append(reference(frame.link.tree, reporter));
     const delivery = frame.link.invoke(runtimeBackground, inputs);
     frame.effect(delivery);
 }

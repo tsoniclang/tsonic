@@ -1,12 +1,11 @@
 import { Copy } from "lang:capabilities";
-import { Set } from "../collections";
 import { width16 } from "../text/utf16";
 import { decimal, identifierPart, identifierStart, loneProperty, propertyValue } from "./properties";
 import { PatternMistake } from "./flags";
 
 // The grammar indexes the original spelling. Store a hole for the second
 // UTF-16 unit so every cursor and reported offset has the unit of part 1.
-function spelling(text: string): uint32[] {
+export function spelling(text: string): uint32[] {
     let result: uint32[] = [];
     for (const c of text) {
         result.push(c.code);
@@ -17,7 +16,7 @@ function spelling(text: string): uint32[] {
     return move(result);
 }
 
-function scalarAt(text: Slice<uint32>, at: uint32): uint32 | null {
+export function scalarAt(text: Slice<uint32>, at: uint32): uint32 | null {
     if (at >= text.len() || text[at] === 0x110000) {
         return null;
     }
@@ -106,24 +105,24 @@ function letter(scalar: uint32 | null): boolean {
 
 // The grammar of ECMA-262, 15th edition, section 22.2.1, with the flag `u` and without annex B.
 class PatternReader {
-    private readonly text: uint32[];
+    private readonly text: borrow<Slice<uint32>, text>;
     private at: uint32;
     // Whether the part in front of this place can be repeated.
     private repeatable: boolean;
     private groups: uint32;
     // Where each open group begins.
     private open: uint32[];
-    private names: Set<string>;
+    private names: string[];
     private references: Reference[];
     private mistake: PatternMistake | null;
 
-    constructor(text: string) {
-        this.text = spelling(text);
+    constructor(text: Slice<uint32>) {
+        this.text = text;
         this.at = 0;
         this.repeatable = false;
         this.groups = 0;
         this.open = [];
-        this.names = new Set<string>();
+        this.names = [];
         this.references = [];
         this.mistake = null;
     }
@@ -285,14 +284,23 @@ class PatternReader {
         if (name === null) {
             return false;
         }
-        if (this.names.contains(name)) {
+        if (this.named(name)) {
             return this.fail(first, "Another group has this name");
         }
         if (!this.numbered(start)) {
             return false;
         }
-        this.names.insert(name);
+        this.names.push(name);
         return true;
+    }
+
+    private named(name: string): boolean {
+        for (const entry of this.names) {
+            if (entry === name) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private numbered(this: mut<PatternReader>, start: uint32): boolean {
@@ -393,7 +401,7 @@ class PatternReader {
         for (let index: uint32 = 0; index < this.references.len(); index += 1) {
             const reference = this.references[index];
             const name = reference.name;
-            if (name === null ? reference.number <= this.groups : this.names.contains(name)) {
+            if (name === null ? reference.number <= this.groups : this.named(name)) {
                 continue;
             }
             this.mistake = new PatternMistake(reference.start, reference.end, "The pattern has no such group");
@@ -592,7 +600,7 @@ class PatternReader {
 }
 
 // Null if the pattern is right.
-export function readPattern(text: string): PatternMistake | null {
+export function readPattern(text: Slice<uint32>): PatternMistake | null {
     let reader = new PatternReader(text);
     return reader.read();
 }

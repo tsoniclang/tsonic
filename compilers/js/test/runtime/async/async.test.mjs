@@ -266,12 +266,15 @@ test("background task and result-end failures escape the caller once on the owni
     for (const listen of [true, false]) {
         for (const fail of [true, false]) {
             const program = `
-            import { background } from "${library}";
+            import { background, uncaught } from "${library}";
+            function admit(poll, end) {
+                return { stop() {}, wake() { if (poll()) end(); } };
+            }
             if (${listen}) process.on("uncaughtException", (e, origin) => console.log(origin, e.message));
             process.on("unhandledRejection", () => console.log("rejection"));
             try {
                 const task = ${fail} ? Promise.reject(new Error("task")) : Promise.resolve(7);
-                background(task, n => { console.log("end", n); throw new Error("release"); });
+                background(task, n => { console.log("end", n); throw new Error("release"); }, admit, {}, uncaught);
             } catch { console.log("caller"); }
             console.log("main");
         `;
