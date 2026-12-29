@@ -395,7 +395,7 @@ export class Headers {
         design();
     }
 
-    canInstall(bindings: Bindings, id: DeclarationId): boolean {
+    canInstall(bindings: Bindings, id: DeclarationId, frame: boolean): boolean {
         design();
     }
 
