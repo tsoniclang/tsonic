@@ -7,6 +7,7 @@ import { design } from "../../../design.js";
 import type { Point } from "@core/bodies/structure";
 import type { borrow, mut, uint32 } from "@platform/core";
 import type { Frame } from "./frame.js";
+import type { NativeGroup } from "@program/targets/control/cleanup";
 import type { Source } from "./source.js";
 import type { List } from "@platform/list";
 import type { Disposition, Signal, SelectedBody } from "@program/targets/control/bodies";
@@ -48,7 +49,7 @@ export function written(frame: mut<Frame>, page: Source, event: Event, signal: S
 }
 
 /** [lld] Native fallthrough or branch to a point without outstanding projected work. Never covers errors, close or replacement. */
-function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, outcome: Outcome | null): void {
+function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, row: uint32 | NativeGroup): void {
     design();
 }
 

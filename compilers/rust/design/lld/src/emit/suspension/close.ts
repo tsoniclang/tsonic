@@ -3,6 +3,7 @@
  * Excludes: Guessing outstanding work or synthesizing a generator slot.
  */
 
+import type { Point } from "@core/bodies/structure";
 import type { EntryKey } from "@program/targets/control/events";
 import type { Arrive } from "@program/targets/control/cleanup";
 import type { Departure } from "@program/targets/control/events";
@@ -29,5 +30,10 @@ function forwardClose(frame: mut<Frame>, page: Source, transfer: Departure, acti
 
 /** [lld] Follow exactly one selected outstanding-child consumption to its parent suffix. */
 export function childSuffix(page: Source, transfer: Departure, active: Resumption): EntryKey | Arrive | null {
+    design();
+}
+
+/** [lld] Select the checked closed outcome of this suspension in the active case. A waiting traversal can carry it on request. */
+export function closePoint(page: Source, wait: Suspension, active: Resumption): Point {
     design();
 }

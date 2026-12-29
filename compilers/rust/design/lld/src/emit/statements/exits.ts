@@ -3,8 +3,9 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
-import type { ScopeRef, Point } from "@core/bodies/structure";
-import type { Use, EntryKey, Event } from "@program/targets/control/events";
+import type { ScopeRef, Point, StatementRef } from "@core/bodies/structure";
+import type { Signal } from "@program/targets/control/bodies";
+import type { Use, EntryKey, Event, Suspension } from "@program/targets/control/events";
 import type { Sequence } from "@core/bodies/statements";
 import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
@@ -82,5 +83,21 @@ export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
 
 /** [lld] Allow a native shorthand to omit a completed path only if it has no transfer work in this context. Test failed and left alternatives independently. */
 export function continues(frame: Frame, page: Source, event: Event): boolean {
+    design();
+}
+
+/** [lld] Emit the selected return publication and transfer. Keep native return in tail position when no work intervenes. */
+export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
+    design();
+}
+
+/** [lld] At a grouped site emit one match on the innermost waiting route for a replacement, failure or cancellation. */
+export function splitSignal(
+    frame: mut<Frame>,
+    page: Source,
+    event: Event,
+    signal: Signal,
+    input: CleanupInput | Suspension,
+): boolean {
     design();
 }
