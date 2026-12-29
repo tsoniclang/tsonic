@@ -220,23 +220,53 @@ export class Statement {
     }
 }
 
+export class Forward implements ImplicitlyCopyable {
+    readonly number: uint32;
+
+    constructor(number: uint32) {
+        this.number = number;
+    }
+}
+
+export class Submissions {
+    readonly launches: List<uint32 | null>;
+
+    constructor(launches: owned<List<uint32 | null>>) {
+        this.launches = move(launches);
+    }
+}
+
+export class ExpressionSite {
+    readonly site: SourceSite;
+    readonly type: TypeId;
+    place: Location | null;
+
+    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>) {
+        this.site = site;
+        this.type = type;
+        this.place = move(place);
+    }
+}
+
 export class Expression {
     readonly site: SourceSite;
     readonly type: TypeId;
     readonly place: Location | null;
     readonly kind: ExpressionKind<Use, Invocation, Suspension>;
     readonly events: List<Event>;
+    readonly kernel: Forward | Submissions | null;
 
     constructor(
-        site: SourceSite,
-        type: TypeId,
-        place: owned<Location | null>,
+        source: owned<ExpressionSite>,
+        kernel: owned<Forward | Submissions | null>,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
         events: owned<List<Event>>,
     ) {
-        this.site = site;
-        this.type = type;
-        this.place = move(place);
+        this.site = source.site;
+        this.type = source.type;
+        this.place = move(source.place);
+        source.place = null;
+        this.kernel = move(kernel);
         this.kind = move(kind);
         this.events = move(events);
     }
@@ -297,7 +327,16 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly declaration: StatementRef | null;
     readonly name: string | null;
     readonly scope: ScopeRef;
-    constructor(site: SourceSite, declaration: StatementRef | null, name: string | null, scope: ScopeRef) {
+    readonly supplier: CallbackSupplier | null;
+
+    constructor(
+        site: SourceSite,
+        declaration: StatementRef | null,
+        name: string | null,
+        scope: ScopeRef,
+        supplier: CallbackSupplier | null,
+    ) {
+        this.supplier = supplier;
         this.site = site;
         this.declaration = declaration;
         this.name = name;
@@ -314,10 +353,12 @@ export class Binding {
     readonly mode: PassingMode;
     readonly mutable: boolean;
     readonly storage: Storage;
+    readonly supplier: CallbackSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         this.site = source.site;
         this.declaration = source.declaration;
+        this.supplier = source.supplier;
         this.name = source.name;
         this.type = type;
         this.scope = source.scope;
@@ -328,21 +369,24 @@ export class Binding {
 }
 
 export class SelectedRows {
-    readonly statements: List<Statement>;
-    readonly expressions: List<Expression>;
+    statements: List<Statement>;
+    expressions: List<Expression>;
+    cleanup: CleanupPlan;
     bindings: List<Binding>;
-    readonly cleanup: CleanupPlan;
+    readonly taskLoss: TaskLoss | null;
 
     constructor(
         statements: owned<List<Statement>>,
         expressions: owned<List<Expression>>,
-        bindings: owned<List<Binding>>,
         cleanup: owned<CleanupPlan>,
+        bindings: owned<List<Binding>>,
+        taskLoss: TaskLoss | null,
     ) {
         this.statements = move(statements);
         this.expressions = move(expressions);
-        this.bindings = move(bindings);
         this.cleanup = move(cleanup);
+        this.bindings = move(bindings);
+        this.taskLoss = taskLoss;
     }
 }
 
@@ -351,13 +395,12 @@ export class BodyIdentity implements ImplicitlyCopyable {
     readonly id: BodyId;
     readonly domain: Domain;
     readonly number: uint32;
-    readonly root: StatementRef;
-    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32, root: StatementRef) {
-        this.root = root;
-        this.number = number;
+
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain, number: uint32) {
         this.owner = owner;
         this.id = id;
         this.domain = domain;
+        this.number = number;
     }
 }
 
@@ -374,19 +417,14 @@ export class TaskLoss implements ImplicitlyCopyable {
 
 export class Execution {
     readonly form: Form;
+    readonly root: StatementRef;
     readonly canSuspend: boolean;
     initial: Suspension | null;
     readonly cost: uint32;
-    readonly taskLoss: TaskLoss | null;
-    constructor(
-        form: Form,
-        canSuspend: boolean,
-        initial: owned<Suspension | null>,
-        cost: uint32,
-        taskLoss: TaskLoss | null,
-    ) {
+
+    constructor(form: Form, root: StatementRef, canSuspend: boolean, initial: owned<Suspension | null>, cost: uint32) {
         this.form = form;
-        this.taskLoss = taskLoss;
+        this.root = root;
         this.canSuspend = canSuspend;
         this.initial = move(initial);
         this.cost = cost;
@@ -423,12 +461,12 @@ export class SelectedBody {
         this.definition = move(definition);
         this.form = execution.form;
         this.signature = move(signature);
-        this.root = identity.root;
+        this.root = execution.root;
         this.canSuspend = execution.canSuspend;
         this.initial = move(execution.initial);
         execution.initial = null;
         this.cost = execution.cost;
-        this.taskLoss = execution.taskLoss;
+        this.taskLoss = rows.taskLoss;
         const emptyBindings = createList<Binding>();
         this.bindings = move(rows.bindings);
         rows.bindings = move(emptyBindings);

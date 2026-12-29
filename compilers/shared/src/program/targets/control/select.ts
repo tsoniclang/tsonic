@@ -31,7 +31,9 @@ export class Selection {
             const row = rowAt(bodies, i);
             const number = row.number;
             const reached = is<Host>(row.domain)
-                ? number < facts.bodies.count && facts.index.body(number)
+                ? number < facts.bodies.count
+                    ? facts.index.body(number)
+                    : facts.kernels.hostInstance(number) !== null
                 : number < facts.kernels.devices.count();
             if (!reached || positions.insert(number, key(row.domain), i) !== null) {
                 throw new Error("Invalid or duplicate selected body");
@@ -54,13 +56,17 @@ export class Selection {
 function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>): Selection | SelectionIssue {
     const ready = new ReadyTasks(program, facts.bodies);
     const suppliers = new Suppliers(program, facts);
+    const issue = suppliers.kernels.issue;
+    if (issue !== null) {
+        return issue;
+    }
     const fields = new TaskFields(program, facts);
     let rows = createList<SelectedBody>();
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         const domain: Domain = pass === 0 ? new Host() : new Device();
-        const count = pass === 0 ? facts.bodies.count : facts.kernels.devices.count();
+        const count = pass === 0 ? facts.bodies.count + facts.kernels.additionalHosts() : facts.kernels.devices.count();
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (pass === 0 && !facts.index.body(i)) {
+            if (pass === 0 && i < facts.bodies.count && !facts.index.body(i)) {
                 continue;
             }
             const view = new Observations(program, facts, i, domain, stamps.next());

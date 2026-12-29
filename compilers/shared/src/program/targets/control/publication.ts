@@ -83,6 +83,7 @@ import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
 import { SelectionIssue } from "../selection/facts.js";
+import type { KernelLinks } from "../selection/kernel-links.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import { bindPlan } from "./plans.js";
@@ -101,6 +102,9 @@ import {
     Execution,
     Executor,
     Expression,
+    ExpressionSite,
+    Forward,
+    Submissions,
     type Form,
     Implicit,
     Invocation,
@@ -658,6 +662,31 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
     return new Invocation(move(effects), move(target), view.domain, contractAt, device(view, id));
 }
 
+function kernel(
+    view: Observations,
+    links: KernelLinks,
+    key: ExpressionRef,
+    kind: ClosedExpression,
+): Forward | Submissions | null {
+    if (is<Device>(view.domain)) {
+        return null;
+    }
+    const number = view.selectedNumber;
+    const forward = links.forward(number, key.position);
+    if (forward !== null) {
+        return new Forward(forward);
+    }
+    if (!is<InvocationNode<Use, Invocation>>(kind) || !links.submits(number, key.position)) {
+        return null;
+    }
+    const offset: uint32 = kind.receiver === null ? 0 : 1;
+    let launches = createList<uint32 | null>();
+    for (let i: uint32 = 0; i < rowCount(kind.inputs); i += 1) {
+        appendRow<uint32 | null>(launches, links.launch(number, key.position, i + offset));
+    }
+    return new Submissions(move(launches));
+}
+
 export function publishBody(
     view: Observations,
     ready: ReadyTasks,
@@ -679,7 +708,7 @@ export function publishBody(
             null,
         );
     }
-    const locals = view.bindings();
+    const locals = view.bindings(suppliers.kernels);
     const plan = bindPlan(exits, rowCount(locals));
     if (plan === null) {
         return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);
@@ -700,17 +729,19 @@ export function publishBody(
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }
-        appendRow(expressions, new Expression(site, row.type, view.place(key), move(kind), exits.events(key)));
+        const source = new ExpressionSite(site, row.type, view.place(key));
+        const choice = kernel(view, suppliers.kernels, key, kind);
+        appendRow(expressions, new Expression(move(source), move(choice), move(kind), exits.events(key)));
     }
-    const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber, ref(view, tree.root));
+    const identity = new BodyIdentity(view.owner, id, view.domain, view.selectedNumber);
     const allOperations = view.code.body.operationCount();
-    const execution = new Execution(
-        form(view),
-        exits.canSuspend,
-        exits.initial(),
-        allOperations,
+    const execution = new Execution(form(view), ref(view, tree.root), exits.canSuspend, exits.initial(), allOperations);
+    const rows = new SelectedRows(
+        move(statements),
+        move(expressions),
+        move(plan),
+        move(locals),
         taskLoss(view, fields),
     );
-    const rows = new SelectedRows(move(statements), move(expressions), move(locals), move(plan));
     return new SelectedBody(identity, move(execution), move(name), signature(view, id), move(rows));
 }
