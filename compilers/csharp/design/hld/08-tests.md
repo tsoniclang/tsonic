@@ -13,6 +13,14 @@ Generated program files are output. Splitting those follows part 1.
 
 [Part 1](01-output.md#1-directory-structure) lists the files under `test/`.
 * `architecture/` checks the inventory, dependencies and use of shared answers.
+  Exercise `SelectedBody` under an import alias. Allow the required
+  `canSuspend` read. Reject a fallback for that fact, access to private
+  rows or facts, construction of a selected body, and writes to the program.
+  A removed verifier class cannot exercise the writer's current boundary.
+* `programs/readings/` checks the fourteen source examples, including the
+  broker fixture. Count C# including private helpers against the source
+  limit. Keep the build entry types under `build/target.d.ts` in the
+  inventory because clients use them to describe the public adapter.
 * `cases/` runs the shared cases and checks selection, including repeated names.
 * `command/` checks installation, native metadata, projection and generated output against the manifest.
 * `cost/` compares each group with handwritten C# kept beside its runner.

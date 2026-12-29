@@ -75,6 +75,7 @@ Check the remaining files against this list in both directions.
       command-package.mjs
       native-command.mjs
       notices.mjs
+      target.d.ts
       target.mjs
     test/
       architecture/
@@ -97,6 +98,11 @@ Check the remaining files against this list in both directions.
           machine.test.mjs
           machine.tsonic.ts
           ticket.test.mjs
+        readings/
+          broker.mjs
+          emit.mjs
+          sizes.test.mjs
+          sources.mjs
         checked.test.mjs
         control.test.mjs
         memory.test.mjs
