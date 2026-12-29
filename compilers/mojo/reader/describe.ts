@@ -395,7 +395,7 @@ function describe(
     }
     modules[home.path].bindings.describe(home, name, reader.links, reader.handles);
     if (forward && modules[home.path].first.containsKey(name)) {
-        const first = modules[home.path].first[name];
+        const first: string = modules[home.path].first[name];
         modules[specifier].passed.set(freeName(name), first);
     }
 }

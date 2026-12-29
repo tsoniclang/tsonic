@@ -119,3 +119,7 @@ The six synchronous traversals meet the 1.1 limit. A known producer calls the vi
 A relay forwards the same visitor. An indirect traversal selects the producer once.
 The tree used no heap blocks in this run. An input passed into a separate function used one.
 The three asynchronous traversals with no time limit are recorded above. Their costs remain open.
+
+## Numeric list constants
+
+Mojo 1.3.0 Linux x64, two jobs, -O0. For the 44,466 UInt32 values from mixed, global_constant accepts an Array (26.91 s) but refuses a List because its copy and destruction are nontrivial. Lists of 64 elements extended into one took 23.53 s. One hexadecimal literal and a loop took 2.19 s. Checksums agreed, including high bytes and zeros. Plain and hex lists took 2.00 and 1.96 s for 256 elements, 2.22 and 2.10 s for 512, 2.90 and 2.12 s for 1,024, 5.69 and 2.25 s for 2,048.

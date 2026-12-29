@@ -79,9 +79,9 @@ function output(row: DocStruct, handle: SourceHandle, method: DocFunction): stri
     if (method.result.isEmpty()) {
         return ": void";
     }
-    const start = method.result.start().after("ref[self] ");
-    const byReference = start !== null && method.result.startsWith("ref[self] ");
-    const result = byReference ? method.result.slice(start ?? method.result.start()) : method.result;
+    const afterRef = method.result.start().after("ref[self] ");
+    const byReference = afterRef !== null && method.result.startsWith("ref[self] ");
+    const result = byReference ? method.result.slice(afterRef ?? method.result.start()) : method.result;
     // The tool cannot tell whether an owner of an unconstrained T is independent
     // of a loan into the receiver. Only an authored binding gives that contract.
     if (!byReference && method.resultPath.isEmpty() && result !== "Self") {

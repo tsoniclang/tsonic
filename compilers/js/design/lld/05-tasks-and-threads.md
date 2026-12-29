@@ -77,7 +77,7 @@ even after retirement. The main completion handed to Background by launch
 uses this same registration. Pass the hidden executor last, after the
 receiver, explicit arguments and any result address.
 
-At `Background` attach one thread-owned continuation. End a delivered owner once. Send rejection or result-end failure to the selected uncaught path on that executor, even after main. Bypass the caller’s catch.
+At `Background` attach one thread-owned continuation. End a delivered owner once. Let rejection or result-end failure leave the poll or end. The selected common frame offers it once on that executor, even after main. Bypass the caller’s catch.
 
 ## 5. The loop of a thread
 
@@ -191,7 +191,7 @@ Give the owning executor the pending subscription and its question, when present
 The package decides when to ask and when to close. Return an idempotent
 stop for this subscription, also used on abandonment. Preserve the native
 Promise limits of section 6. Observe late errors. Never cancel an independent
-host operation. Report uncaught errors through the selected external.
+host operation. An ordinary checked call in the package supplies the uncaught operation.
 
 Run the shared six suspension programs in fresh projects. Check exit
 status, exact trace and timeout. Check registration failure, duplicate
