@@ -30,12 +30,12 @@ import type { Tree } from "../../tree/tree.js";
 import { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { Chain, cleanupOf, endAction, executorInput, method, released } from "./release.js";
+import { Chain, cleanupOf, endAction, executorInput, method, released, releaser } from "./release.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
 
 // Whether a value of this type can own one of the type `owner` again at any depth.
-export function returns(types: Closed, owner: TypeId, part: TypeId): boolean {
+function returns(types: Closed, owner: TypeId, part: TypeId): boolean {
     const own = types.layout.releasing.group(owner);
     const other = types.layout.releasing.group(part);
     return own !== null && other !== null && own === other;
@@ -50,9 +50,20 @@ function later(link: mut<Link>, step: ExpressionId, value: ExpressionId, work: E
     return invoke(link.tree, push, inputs);
 }
 
-export function stepOf(link: mut<Link>, type: TypeId): ExpressionId {
+function stepOf(link: mut<Link>, type: TypeId): ExpressionId {
     const binding = link.step(type);
     return reference(link.tree, binding);
+}
+
+// A direct end can also act as a step if it ignores the extra arguments.
+// An end that needs the caller must leave the second argument for the work list.
+export function releaseEntry(link: mut<Link>, types: Closed, owner: TypeId, part: TypeId): ExpressionId {
+    if (types.layout.releasing.group(owner) !== null && types.layout.releasing.has(part)) {
+        if (returns(types, owner, part) || types.layout.selection.needsExecutorRelease(part)) {
+            return stepOf(link, part);
+        }
+    }
+    return releaser(link, types.program, types.layout, part);
 }
 
 class Part implements ImplicitlyCopyable {
@@ -101,9 +112,7 @@ export class Parts {
             if (work === null) {
                 throw new Error("A part that comes back needs the list");
             }
-            const step = returns(this.types, this.owner, part.type)
-                ? stepOf(link, part.type)
-                : endAction(link, this.types, part.type);
+            const step = releaseEntry(link, this.types, this.owner, part.type);
             const call = later(link, step, part.value, work);
             this.chain.add(link.tree, new Evaluate(call), false);
         }
