@@ -111,7 +111,7 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Adapt both arm values to the selected result type with unionInput before storing the join. The carrier is that of the result, including on a statically selected edge. */
+/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. Each branch includes its own selected Cast when conversion is needed. Store the already converted value with the join holding and leave a statically selected value in that form. */
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -131,7 +131,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Join the loan representation where the result is a loan, as for a conditional. Preserve the carried origins on either result. For a present optional convert its unwrapped arm to the join type with unionInput before holding the result. Use the same rule for a statically present arm. Convert the fallback at its own handoff. Use a stable selected optional directly. Consume a named owner once for extraction. Do not implicitly copy Optional or create a second backing for an existing read. */
+/** [lld] Use Coalesce only for an unchanged present set. Observe the left once, reuse its saved place, test native absence, and retain the original union when the destination type is unchanged. Otherwise project its present payload with the selected ownership mode. Run fallback only on absence. Widened arms arrive as explicit Conditional children with Cast. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
