@@ -11,7 +11,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Point } from "@core/bodies/structure";
 import type { InstallValue } from "@program/targets/control/cleanup";
 
-/** [lld] Own the prepared operands of one replacement across both successful and failing ends. A destructive take leaves a vacant slot. Nested cleanup gets its own installation. */
+/** [lld] Own the prepared operands of one replacement across both successful and failing ends. The destination determines how to install. A native variable or direct field has Mojo initialization tracking, including an out receiver during construction. A take through a pointer or another untracked projection instead requires fillplace. Never decide this from the incoming type. Nested cleanup gets its own installation. */
 export class Installation implements ImplicitlyCopyable {
     readonly place: ExpressionId;
     readonly value: ExpressionId;
@@ -36,7 +36,7 @@ export function replace(
     design();
 }
 
-/** [lld] Use the two evaluated native operands held for this entry. Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. Use fillplace after a destructive take, normal assignment for a still-initialized value. */
+/** [lld] Use the two evaluated native operands held for this entry. Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. Use native assignment to initialize or reinitialize a tracked place. Use fillplace only for a vacant indirect place. */
 export function install(
     reading: Reading,
     frame: mut<Frame>,

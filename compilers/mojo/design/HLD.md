@@ -71,19 +71,19 @@ Use the projected answer at each departure. Retain owners and evaluated coordina
 
 **Responsibility.** Bindings resolve native symbols. Layout chooses physical forms. Emission consumes selected children, events and cleanup entries. The printer spells the resulting tree. Dependencies within `src` point within a folder or back through `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project` in that order.
 
-The table lists direct imports between source folders. The entry module in `src` exposes selection and project output. References from lower layers into `src` reach only the staged `platform/format` module. They cannot use the entry module. The host replacements and native reader remain independent.
+The table lists direct imports between source folders. The entry module in `src` exposes selection and project output. The build supplies `platform/format`. Access to that module grants no access to the entry module. The host replacements and native reader remain independent.
 
 | Folder | May use |
 | --- | --- |
 | host | |
 | reader | |
-| src/tree | src |
+| src/tree | |
 | src/runtime | |
-| src/printer | src, src/tree |
-| src/layout | src, src/runtime, src/tree |
-| src/selection | src, src/layout, src/runtime |
-| src/emit | src, src/layout, src/runtime, src/selection, src/tree |
-| src/project | src, src/emit, src/layout, src/printer, src/runtime, src/selection, src/tree |
+| src/printer | src/tree |
+| src/layout | src/runtime, src/tree |
+| src/selection | src/layout, src/runtime |
+| src/emit | src/layout, src/runtime, src/selection, src/tree |
+| src/project | src/emit, src/layout, src/printer, src/runtime, src/selection, src/tree |
 | src | src/project, src/selection |
 | command | reader, src, src/project, src/selection |
 
