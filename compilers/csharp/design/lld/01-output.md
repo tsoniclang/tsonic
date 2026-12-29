@@ -497,9 +497,11 @@ Under the selected output folder, normally `out/csharp/`, the design writes
 
 The shared command owns `.tsonic` and replacement. The manifest contains
 `target`, `program` with version, `profile` (net11.0), evaluated framework,
-SDK and reference pack, qualified `host` or null, `start` (null for a library),
+SDK and reference pack, `start` (null for a library),
 `files`, `exports` in request order, `types`, `packages` and reference identities
-and content digests per part 7. Record each export’s root (instance and module), name, CLR owner, method, wait and failure flags. Read its signature in Exports.cs.
+and content digests per part 7. Record each export’s root (instance and module), name, CLR owner, method, wait and failure flags. Record `executor` on each export
+as the qualified CLR type of its first parameter when demanded, otherwise null.
+Read its signature in Exports.cs.
 Use stable relative paths without timestamps, installation prefixes or SDK products.
 
 This is the whole output. A project in memory represents these files. The user's [SDK project](07-command.md)

@@ -243,7 +243,7 @@ Exercise an ordinary application without this target.
 
 ## 5. Manifest
 
-Use part 1’s manifest, including `types`. Give the framework and `runtimeId`
+Use part 1’s manifest, including `types` and each export’s `executor`. Give the framework and `runtimeId`
 (empty for a portable build) once. Sort `references` by origin, role, identity
 and digest. Use the pack, package or project identity from the selected
 graph. Reuse each image's metadata and SHA-256 across roles. For example
