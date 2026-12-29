@@ -1,58 +1,18 @@
+import { installCommand } from "../../build/command-package.mjs";
 import { program } from "../../command/reader.mjs";
 import assert from "node:assert/strict";
 import { after } from "node:test";
 import { spawnSync } from "node:child_process";
-import {
-    copyFileSync,
-    cpSync,
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    readdirSync,
-    rmSync,
-    symlinkSync,
-    writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+export { installCommand };
 
 // Common and platform sources imported by the command's driver.
 export const preludeModules = 43;
 
 // The command of the package, as it was built.
 export const command = fileURLToPath(new URL("start.mjs", import.meta.resolve("@tsonic/javascript")));
-
-// Keep package roots inside this installation so that npm lookup from common
-// reaches the same platform as the wrapper. Link only their immutable contents.
-export function installCommand(folder, replace) {
-    const root = dirname(dirname(command));
-    const modules = join(folder, "node_modules/@tsonic");
-    const wrapper = join(modules, "javascript");
-    mkdirSync(wrapper, { recursive: true });
-    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-    if (replace) {
-        replace(manifest);
-    }
-    writeFileSync(join(wrapper, "package.json"), JSON.stringify(manifest));
-    symlinkSync(join(root, "dist"), join(wrapper, "dist"), "dir");
-    for (const name of ["common", "node-js", "platform-js"]) {
-        const from = join(root, "node_modules/@tsonic", name);
-        const to = join(modules, name);
-        mkdirSync(to);
-        for (const file of ["package.json", "tsonic.json"]) {
-            copyFileSync(join(from, file), join(to, file));
-        }
-        if (existsSync(join(from, "node-types"))) {
-            // A symlink to the source package would resolve its imports against
-            // a second copy of these declarations, changing nominal identity.
-            cpSync(join(from, "src"), join(to, "src"), { recursive: true });
-            cpSync(join(from, "node-types"), join(to, "node-types"), { recursive: true });
-        } else {
-            symlinkSync(join(from, "src"), join(to, "src"), "dir");
-        }
-    }
-}
 
 export function sandbox(files = {}, dependencies = {}) {
     const parent = resolve(process.env.TMPDIR || ".temp");
