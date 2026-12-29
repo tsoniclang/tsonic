@@ -55,6 +55,10 @@ A constructor reserves separate typed homes for its receiver fields. Use the sup
 
 For a captured binding, homes receives the environment binding before allocating the contiguous body homes. Use a Member of that environment as the home itself. A shared invocation receives a shared environment, an exclusive invocation reborrows it mutably and a consuming invocation receives the value. Record indirect invocations at the call using the selected callable type and ArrowForm. Enum storage alone creates no explicit end. The selected visible work plus physical resources propagated by Releasing determine which local ends to project.
 
+### Lifetimes of Rust fields
+
+Keep the shared loan facts for all source obligations. For the Rust type parameter use the selected field representation. A mutable reference, slice, read trait object, borrowed closure environment or stored address needs a lifetime. A scalar read or a plain function pointer stored by value has no Rust reference. Read variants use their selected arm representations. Propagate lifetime use to containers through the published TypeContents.named graph, omitting signature-only parts. The aggregate declaration, nested type, inherent implementation and any release implementation use that single layout answer. A record of two read parts that are represented as a number and a function pointer has no lifetime parameter.
+
 ### Direct and converted callables
 
 The declaration selects native storage once. A local with Storage.directCallOnly, initialized directly by a capturing FunctionValue, can bind its capture record itself when neither the binding nor its initializer requires a saved slot, a conditional home, a frame field or an explicit end. Record both the producing expression and its destination binding in the current Frame. Keep all capture evaluations, observation and handoff in their published order. A call through that binding uses the declared closure item with the record as the first argument. Use the same receiver mode as the item's declaration. The invocation still owns executor passing and failure handling. A value forwarded to another function, returned or put into a collection keeps its selected callable representation.
@@ -80,6 +84,12 @@ The [statement dispatcher](../lld/src/emit/statements/statement.ts) and [express
 - Protected owns the handler and the one finalizer. Route every exit from the protected scope through its selected entries, including a failed end reaching a catch. An inner catch cannot displace an enclosing saved transfer. ReturnValue, ThrowValue, BreakLoop, ContinueLoop and CloseBody all enter depart. Offer uses the active request context.
 
 For a switch with constant patterns, evaluate the subject at the match and do not save it for subsequent comparisons. The miss body is the default, even when also listed among the arms. Without a native match, evaluate the checked boolean test of each key directly. Never add another comparison around a shared test. For a store whose sole action is an unconditional installation with no earlier change, consume the prepared value at that action directly. Preserve a separate value when there is an intervening end. Catch, close, return and suspension all compute a payload before any end that could consume its inputs.
+
+### Selected and excluded children
+
+Use Statement.reachable and Expression.reachable at entry. Omit an unreachable statement, including a handler with no selected incoming error. Preserve each evaluated test and its effects. When Rust needs a value for an excluded expression arm, emit the diverging expression unreachable!() without visiting the excluded subtree. Do not recover reachability from literal tests, events or presence of a selected callable.
+
+Each cast converts from its input expression type to the cast expression's own type. In a union remap, include only members also present in that destination, with absence represented separately. Emit a diverging remainder if the source included excluded arms. Construct Some only for the actual payload of an optional. A later conversion belongs to the later consumer. Use the stored binding mode for a read of a local, the result use for the cast and the selected signature for each argument at handoff. A read view already holds the selected payload representation, so matching the view must not introduce a second layer of references. Moving a narrowed place chooses the owning source and target tags. Borrowing an owned union matches its address and copies only read scalar payloads. Type tests and projections inspect the same stored representation. Where a narrowed argument is a single arm, wrap it once in the union named by the receiving parameter.
 
 ## 4. Scope and transfer
 
@@ -119,6 +129,8 @@ An interval here is the native code leading to one selected failure destination.
    When a unit call still needs a failure block, match Ok(()) directly. Print arms and control transfers on their own lines, with the body at the next indentation level. Measure the complete printed form.
 3. **One labelled block.** Break to one enclosing block with the selected error. Prefer this when failures occur at statement boundaries and the same block can carry the success value. Also use it whenever the interval must preserve an outward return, break, continue, suspension or a borrow that cannot cross a closure. Preserve embedded effects in place with a local match in that case. The locked region in [reading 4](body-readings.md#4-retiring-the-broker) uses this form.
 4. **Local Result closure.** For remaining embedded failures such as the post-lock tests, loop requests and arguments in reading 4, use one immediately invoked closure so `?` exits just that interval. No return, break, continue or await may leave the interval. The closure must preserve capture rights, evaluation order and end timing. Consume its Result at the existing destination.
+
+Use one comparison of empty cleanup links for direct returns, replacement failure, common ends and child close. Stop at the first work, sample, guard change or installation. Only an arrival after those empty links counts as an empty suffix.
 
 ### Native continuations
 

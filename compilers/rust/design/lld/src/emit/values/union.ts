@@ -29,13 +29,29 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     design();
 }
-/** [lld] Change the closed representation once at the supplied delivery. */
+/** [lld] Remap only source members in the cast expression type. A strict narrowing has a diverging remainder. */
 export function widen(
     frame: mut<Frame>,
     page: Source,
     row: Cast<Use>,
     value: ExpressionId,
-    target: TypeId,
+    consumer: Use,
 ): ExpressionId | null {
+    design();
+}
+
+/** [lld] The selected Rust representation of a union place, before any conversion for its consumer. */
+export function storedView(page: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Construct the receiving union once at a call or return whose supplied operand is a narrower type. */
+export function deliverUnion(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    wanted: TypeId,
+): ExpressionId {
     design();
 }

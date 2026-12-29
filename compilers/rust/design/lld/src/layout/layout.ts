@@ -64,6 +64,10 @@ export class Layout {
     carriesLoan(type: TypeId): boolean {
         design();
     }
+    /** [lld] Whether the selected Rust storage actually names a lifetime. Shared loan duties remain unchanged. */
+    lifetime(type: TypeId): boolean {
+        design();
+    }
     independent(type: TypeId): boolean {
         design();
     }

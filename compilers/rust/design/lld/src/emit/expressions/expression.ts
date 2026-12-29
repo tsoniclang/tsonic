@@ -46,8 +46,8 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
     design();
 }
 
-/** [lld] Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
-export function writeExpression(frame: mut<Frame>, page: Source, id: ExpressionRef): ExpressionId | null {
+/** [lld] Read body.expression(use.expression) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
+export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     design();
 }
 
@@ -77,7 +77,7 @@ function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node:
 }
 
 /** [lld] Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. */
-function writeCast(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
+function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): ExpressionId | null {
     design();
 }
 

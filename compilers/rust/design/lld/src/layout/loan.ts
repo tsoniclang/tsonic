@@ -11,3 +11,8 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 export function pointer(program: Program, type: TypeId, mode: PassingMode, layout: Layout | null): boolean {
     design();
 }
+
+/** [lld] Whether a read union or sliced interface contains a native pointer in any selected alternative. */
+export function viewAddress(program: Program, layout: Layout, type: TypeId): boolean {
+    design();
+}
