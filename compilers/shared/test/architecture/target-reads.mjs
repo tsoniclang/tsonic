@@ -314,6 +314,7 @@ const constructible = words(
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
+    ["source/facts.HiddenStorage", words("present pending")],
     ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
@@ -365,7 +366,7 @@ const fields = new Map([
     [
         "Types",
         words(`binding staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
-        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`),
+        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName member memberCount size`),
     ],
 ]);
 
