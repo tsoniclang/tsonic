@@ -1242,3 +1242,11 @@ and memory checks on a real Mac remain open.
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). The writer uses Rust's thread builder for each dedicated start. A pooled job runs on the executor worker pool.
+
+In src/native/threads.rs dedicated start consumes one Send + 'static
+FnOnce returning Result<(), Failure>. Run the job inside the native
+panic boundary. Always call endthread after the job returns, on success
+and failure. A failure of endthread supersedes the job failure just as
+a failing finally does. Preserve that result in the existing join handle.
+The generated adapter owns the rejection path of a failed spawn.
+Test a successful job and a failing job with a failing slot retirement.
