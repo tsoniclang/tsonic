@@ -270,6 +270,12 @@ A statement start obtains its task before entering the admission handler. On a r
 
 At a call that retains an owned task pass the selected frame its payload release action, including the executor when required. A fresh bare task call that can outlive this operand gets the nonconsuming rejection observer immediately. An immediate await, forwarded return or background handoff accepts the value directly. Read Demand and SelectedKernels through the selected interface, and siteOf through refusal. Determine interior storage from Types.carrier and the closed carrier kind. Read the selected callee form in the invocation domain. A direct call to a Task body without `retainsTask` already yields a promise. Unknown task representations may need `takeTask` before await. Preserve the single native await turn.
 
+### Fixed half precision arrays at a native file
+
+NativeValues seeds the existing conversion graph with every fixed array whose ArrayShape.half is true. Use the ordinary list conversion with its scalar child. A list or record containing a changed field, an optional arm, a callback and a task use that same child through their normal conversions. The byte view remains exclusive to packed bytes.
+
+For this fixed array the list adapter passes Array.from(value) to a native file and receives new Float16Array(value). Both consume the value once. A slice or map on the typed array would preserve its typed array constructor. A replaceable place keeps the same base and key on either side, including a place in a record. Test the actual array kind, length and contents at entry and check half rounding on receipt, directly and inside a containing list. Keep unchanged number lists and fixed bytes as controls.
+
 ## Module boundaries
 
 The layer order for types, selection, emission, the native tree, printer and project remains the [JS module order](01-output.md#2-imports). Within emission use these immediate dependencies. The groups on the right contain no imports back to the left.
