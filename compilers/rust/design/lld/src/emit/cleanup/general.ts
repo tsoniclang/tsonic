@@ -21,7 +21,7 @@ export function writeStep(frame: mut<Frame>, page: Source, at: StepRef, input: C
     design();
 }
 
-/** [lld] Use the evaluated replacement pair once at a common element installation and return the displaced owner. */
+/** [lld] Use the prepared replacement pair once at a common installation and return the displaced owner. A borrowed destination must stay occupied. An input with a separate vacant slot keeps its slot protocol. */
 function exchange(frame: mut<Frame>, input: Prepared): ExpressionId {
     design();
 }

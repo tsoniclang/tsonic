@@ -198,11 +198,11 @@ function checkedValue(
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Publish a held result before observing it. */
+/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. If the call itself is the observation of a saved result, store the result before completing it and return no later operand. */
 function writeCall(
     frame: mut<Frame>,
     page: Source,
-    id: ExpressionRef,
+    use: Use,
     node: Call<Use, Invocation>,
     future: boolean,
 ): ExpressionId | null {

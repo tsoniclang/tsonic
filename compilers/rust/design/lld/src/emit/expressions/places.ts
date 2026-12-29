@@ -3,6 +3,7 @@
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
  */
 
+import type { TypeId } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { borrow, mut } from "@platform/core";
@@ -33,6 +34,22 @@ export function selectPlace(
 
 /** [lld] Use the supplied place or a unique checked backing for the complete lent projection. Preserve saved selectors. */
 export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {
+    design();
+}
+
+/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. */
+export function borrowPlace(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    reference: boolean,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Does the element have a native coercion from a function item or concrete box at its staging site? */
+export function coercedItem(page: Source, type: TypeId): boolean {
     design();
 }
 

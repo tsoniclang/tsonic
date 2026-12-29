@@ -69,7 +69,7 @@ export function deliverUnion(
     design();
 }
 
-/** [lld] Convert the stored enum to the selected view or owner at a cast, save, iteration delivery or handoff. Keep only the selected arms. */
+/** [lld] Convert the stored enum to the selected view or owner at a cast, save, iteration delivery or handoff. Keep only the selected arms. At widening from absence retain the source computation exactly once and create None with the new type. */
 export function convertUnion(
     frame: mut<Frame>,
     page: Source,
