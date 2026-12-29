@@ -34,6 +34,8 @@ import {
     Loop,
     Offer,
     Protected,
+    ReturnValue,
+    ThrowValue,
     Sequence,
     type StatementKind,
     Store,
@@ -125,6 +127,7 @@ import { Flags } from "./flags.js";
 import {
     type AlternativesAt,
     commonLocal,
+    commonCall,
     commonLeave,
     coversSignals,
     Landings,
@@ -571,7 +574,6 @@ export class Departures {
     private readonly outline: Destinations;
     private readonly starts: Starts;
     private readonly entries: Uint32Vector;
-    private readonly failed: Uint32Vector;
     private readonly growth: Growth;
     private readonly deliveries: Deliveries;
     private readonly valid: boolean;
@@ -629,7 +631,7 @@ export class Departures {
                 }
             }
         }
-        const landings = new Landings(code, points, actions);
+        const landings = new Landings(code, points, actions, move(failed));
         if (landings.conflict !== null) {
             valid = false;
             if (conflict === null) {
@@ -653,7 +655,6 @@ export class Departures {
         this.outline = new Destinations(code, move(blocks), move(landings));
         this.entries = move(entries);
         this.starts = move(starts);
-        this.failed = move(failed);
         this.canSuspend = canSuspend;
         this.growth = new Growth(code, view.owner);
         this.deliveries = new Deliveries(view);
@@ -724,12 +725,12 @@ export class Departures {
             return null;
         }
         const code: borrow<Verified> = this.view.code;
-        const id = this.failed.at(action.position);
+        const id = this.outline.landings.failure(action);
         const answer = code.action(action).failure;
-        if (id === 0 || !is<Possible>(answer) || !is<Possible>(code.answer(start))) {
+        if (id === null || !is<Possible>(answer) || !is<Possible>(code.answer(start))) {
             throw new Error("Missing failed-end continuation");
         }
-        return this.departure(new Id<Start>(id - 1), answer.route, false);
+        return this.departure(id, answer.route, false);
     }
 
     private outcome(start: StartId | null, fault: SourceSite | null, shared: boolean): Outcome | null {
@@ -800,16 +801,34 @@ export class Departures {
         return new Outcomes(move(done), move(choices), move(state), this.replacement(point, index), type);
     }
 
+    private overrideOperand(expression: ExpressionRef): boolean {
+        let at = this.view.points.parent(expression);
+        while (is<ExpressionRef>(at)) {
+            at = this.view.points.parent(at);
+        }
+        const row = rowAt(this.view.code.body.structure().statements, at.position);
+        return is<ReturnValue<Child>>(row.kind) || is<ThrowValue<Child>>(row.kind);
+    }
+
     private cases(at: Point, origin: SourceSite): Outcomes | List<Outcomes> {
         const groups = this.starts.at(at);
         const n = rowCount(groups);
         if (n !== 0 && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
             return this.outcomes(at, 0, origin, true);
         }
+        const node = at.node;
+        if (
+            n !== 0 &&
+            is<ExpressionRef>(node) &&
+            rowAt(groups, 0).failed !== null &&
+            commonCall(this.view.code, this.outline.landings, groups) &&
+            !this.overrideOperand(node)
+        ) {
+            return this.outcomes(at, 0, origin, true);
+        }
         if (n <= 1) {
             return this.outcomes(at, 0, origin, false);
         }
-        const node = at.node;
         if (is<StatementRef>(node)) {
             const code: borrow<Verified> = this.view.code;
             const row = rowAt(code.body.structure().statements, node.position);

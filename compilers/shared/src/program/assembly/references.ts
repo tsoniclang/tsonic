@@ -3,6 +3,7 @@ import {
     AppendRange,
     Construct,
     Cast,
+    Coalesce,
     type ExpressionKind,
     Field as FieldPart,
     FunctionValue,
@@ -21,10 +22,12 @@ import { Call, type Target } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
 import { scalarValue } from "../../types/domains/value.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { ClosureBuild } from "../../core/operations/build.js";
+import { Choose } from "../../core/operations/control.js";
+import { type ClosureBuild, Widen } from "../../core/operations/build.js";
 import {
     AbsentConstant,
     AggregateConstant,
@@ -40,7 +43,7 @@ import type { ClosureKey, InstanceId, InstanceKey, ModuleConstantKey } from "../
 import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
-import { type borrow, is, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import {
     kindChar,
     kindUInt32,
@@ -188,7 +191,13 @@ function functionValue(program: Program, type: TypeId, value: FunctionValue<Chil
     return key.position < program.externals() && matchesCallable(program, type, program.external(key).signature);
 }
 
-function projected(program: Program, tree: Structure, type: TypeId, projection: Projection<Child>): boolean {
+function projected(
+    program: Program,
+    tree: Structure,
+    type: TypeId,
+    projection: Projection<Child>,
+    widened: uint32,
+): boolean {
     const base = rowAt(tree.expressions, projection.base.expression.position).type;
     if (!closedType(program, base)) {
         return false;
@@ -196,7 +205,11 @@ function projected(program: Program, tree: Structure, type: TypeId, projection: 
     if (is<FieldPart>(projection.part)) {
         const fields = program.fieldsOf(base);
         const pos = projection.part.position;
-        return fields !== null && pos < fields.count && program.field(program.at(fields, pos)).type.same(type);
+        if (fields === null || pos >= fields.count) {
+            return false;
+        }
+        const stored = program.field(program.at(fields, pos)).type;
+        return stored.same(type) || stored.position + 1 === widened;
     }
     if (is<ArmValue>(projection.part)) {
         return type.same(projection.part.type);
@@ -228,14 +241,58 @@ function exactCount(program: Program, id: ConstantId, expected: uint32): boolean
     return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) && value.value.bits.word3 === expected;
 }
 
-function fixedOperands(program: Program, body: Body): boolean {
+function presence(program: Program, literal: ConstantId, test: ConstantId): boolean {
+    if (literal.position >= program.values() || test.position >= program.values()) {
+        return false;
+    }
+    const value = program.value(test);
+    if (
+        !is<ScalarConstant>(value) ||
+        !closedType(program, value.type) ||
+        !program.types.kind(value.type).same(kindBoolean) ||
+        !value.value.kind.same(kindBoolean) ||
+        !value.value.bits.fits(1)
+    ) {
+        return false;
+    }
+    return (value.value.bits.word3 === 1) === !is<AbsentConstant>(program.value(literal));
+}
+
+function fixedOperands(program: Program, body: Body, widened: mut<Uint32Vector>): boolean {
     const tree = body.structure();
+    let tests = zeros(rowCount(tree.expressions));
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (is<Coalesce<Child>>(row.kind)) {
+            const left = row.kind.left;
+            const test = left.decision;
+            if (test !== null && is<Literal>(rowAt(tree.expressions, left.expression.position).kind)) {
+                tests.replace(left.expression.position, test.phase + 1);
+            }
+        }
+    }
     for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = body.row(id).operation;
         const at = tree.link(id).point;
         const owner = at.node;
-        if (is<Bound>(op) && is<StatementRef>(owner)) {
+        if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) === at.phase + 1) {
+            const left = rowAt(tree.expressions, owner.position);
+            const test = op.test;
+            if (!is<Literal>(left.kind) || !is<Id<Constant>>(test) || !presence(program, left.kind.constant, test)) {
+                return false;
+            }
+        } else if (is<Widen>(op) && is<ExpressionRef>(owner)) {
+            // The closed conversion is checked independently in matchesConversion.
+            // Only the widening at the projection can explain its field type.
+            const row = rowAt(tree.expressions, owner.position);
+            if (is<Projection<Child>>(row.kind) && op.to.same(row.type)) {
+                if (widened.at(owner.position) !== 0) {
+                    return false;
+                }
+                widened.replace(owner.position, op.from.position + 1);
+            }
+        } else if (is<Bound>(op) && is<StatementRef>(owner)) {
             const row = rowAt(tree.statements, owner.position);
             if (is<PatternCheck<Child>>(row.kind)) {
                 const index = op.index;
@@ -266,7 +323,8 @@ function fixedOperands(program: Program, body: Body): boolean {
 
 export function validOccurrences(program: Program, body: Body): boolean {
     const tree = body.structure();
-    if (!fixedOperands(program, body)) {
+    let widened = zeros(rowCount(tree.expressions));
+    if (!fixedOperands(program, body, widened)) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
@@ -315,7 +373,7 @@ export function validOccurrences(program: Program, body: Body): boolean {
                     return false;
                 }
             }
-        } else if (is<Projection<Child>>(kind) && !projected(program, tree, type, kind)) {
+        } else if (is<Projection<Child>>(kind) && !projected(program, tree, type, kind, widened.at(i))) {
             return false;
         }
     }

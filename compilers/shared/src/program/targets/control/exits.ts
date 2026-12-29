@@ -6,6 +6,12 @@ import { Graph } from "../../../base/order/graph.js";
 import {
     Action,
     type ActionId,
+    Always,
+    CallerError,
+    Handler,
+    IfReady,
+    Start,
+    type StartId,
     ByFlag,
     EndRemaining,
     Install,
@@ -19,7 +25,7 @@ import {
     Possible,
 } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { Value } from "../../../core/bodies/ways.js";
+import { Raising, Value } from "../../../core/bodies/ways.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
 import { type borrow, invalidRange, is, type mut, type uint32 } from "../../../platform/core.js";
@@ -250,4 +256,143 @@ export class Actions {
     reads(flag: uint32): boolean {
         return this.needed.at(this.n + this.n + flag) !== 0;
     }
+}
+
+// Compare a pair only once, even when the same suffix is reached both
+// by completing an end and by replacing the error on failure.
+function pair(pairs: mut<PairIndex>, left: ActionId | null, right: ActionId | null): boolean {
+    if (left === null || right === null) {
+        return left === null && right === null;
+    }
+    if (!left.same(right)) {
+        pairs.insert(left.position, right.position, 1);
+    }
+    return true;
+}
+
+function boundaries(code: Verified, pairs: mut<PairIndex>, a: StartId, b: StartId): boolean {
+    const left = code.exits(a);
+    const right = code.exits(b);
+    if (left.count !== right.count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < left.count; i += 1) {
+        const x = code.exit(code.at(left, i));
+        const y = code.exit(code.at(right, i));
+        if (!x.scope.same(y.scope) || !pair(pairs, x.first, y.first) || !pair(pairs, x.after, y.after)) {
+            return false;
+        }
+    }
+    const u = code.answer(a);
+    const v = code.answer(b);
+    if (!is<Possible>(u) || !is<Possible>(v)) {
+        return false;
+    }
+    return pair(pairs, code.route(u.route).first, code.route(v.route).first);
+}
+
+function sameChanges(code: Verified, left: Action, right: Action): boolean {
+    if (left.changes.count !== right.changes.count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < left.changes.count; i += 1) {
+        const x = code.change(code.at(left.changes, i));
+        const y = code.change(code.at(right.changes, i));
+        const a = x.unless;
+        const b = y.unless;
+        if (!x.flag.same(y.flag) || x.value !== y.value || (a === null ? b !== null : b === null || !a.same(b))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameDuty(code: Verified, pairs: mut<PairIndex>, a: Work, b: Work): boolean {
+    if (is<Select>(a)) {
+        return is<Select>(b) && a.flag.same(b.flag) && pair(pairs, a.yes, b.yes) && pair(pairs, a.no, b.no);
+    }
+    if (!is<RunEnd>(a) || !is<RunEnd>(b)) {
+        // Other work, including a particular installation, requires the
+        // same action identity, already handled by pair.
+        return false;
+    }
+    const x = code.release(a.step);
+    const y = code.release(b.step);
+    if (!x.place.same(y.place) || !x.type.same(y.type) || x.plain !== y.plain) {
+        return false;
+    }
+    const left = x.when;
+    const right = y.when;
+    if (is<ByFlag>(left)) {
+        return is<ByFlag>(right) && left.flag.same(right.flag);
+    }
+    return is<Always>(left) ? is<Always>(right) : is<IfReady>(right);
+}
+
+function sameFailure(code: Verified, a: Possible, b: Possible): boolean {
+    const x = code.arrival(a.route);
+    const y = code.arrival(b.route);
+    if (x.waiting !== null || y.waiting !== null || x.closing !== null || y.closing !== null) {
+        return false;
+    }
+    const left = code.route(a.route);
+    const right = code.route(b.route);
+    const reason = left.reason;
+    const other = right.reason;
+    if (!is<Raising>(reason) || !is<Raising>(other) || !reason.error.same(other.error)) {
+        return false;
+    }
+    const u = left.to;
+    const v = right.to;
+    if (is<CallerError>(u)) {
+        return is<CallerError>(v) && u.error.same(v.error);
+    }
+    return is<Handler>(u) && is<Handler>(v) && u.protect.same(v.protect) && u.error.same(v.error);
+}
+
+export function sameExit(
+    code: Verified,
+    failed: Uint32Vector,
+    changed: Uint32Vector,
+    left: StartId,
+    right: StartId,
+): boolean {
+    let pairs = new PairIndex();
+    if (!boundaries(code, pairs, left, right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
+        const a = new Id<Action>(pairs.leftAt(i));
+        const b = new Id<Action>(pairs.rightAt(i));
+        const x = code.action(a);
+        const y = code.action(b);
+        if (
+            !x.scope.same(y.scope) ||
+            !sameDuty(code, pairs, x.work, y.work) ||
+            !sameChanges(code, x, y) ||
+            !pair(pairs, x.then, y.then)
+        ) {
+            return false;
+        }
+        const u = x.failure;
+        const v = y.failure;
+        if (is<Possible>(u)) {
+            const p = failed.at(a.position);
+            const q = failed.at(b.position);
+            if (
+                !is<Possible>(v) ||
+                !sameFailure(code, u, v) ||
+                p === 0 ||
+                q === 0 ||
+                changed.at(p - 1) !== 0 ||
+                changed.at(q - 1) !== 0 ||
+                !boundaries(code, pairs, new Id<Start>(p - 1), new Id<Start>(q - 1))
+            ) {
+                return false;
+            }
+        } else if (is<Possible>(v)) {
+            return false;
+        }
+    }
+    return true;
 }
