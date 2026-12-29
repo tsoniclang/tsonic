@@ -19,6 +19,7 @@ import { arrowPath, externalName, externalWalk } from "../../selection/names.js"
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import {
+    Adapt,
     Callback,
     Indirect,
     Converted,
@@ -306,6 +307,13 @@ function argumentsOf(
             continue;
         }
         const variable = tree.expressions.add(new Variable(name));
+        if (links.conversion(link, i) === "boxed-once") {
+            const form = forms.layout.arrow(program, input.type);
+            tree.usage.invoke(arrowPath(input.type));
+            const conversion = form.plain ? "boxed-plain" : "boxed-once";
+            argumentsList.append(tree.expressions.add(new Adapt(variable, conversion)));
+            continue;
+        }
         if (links.conversion(link, i) === "worker") {
             worker = forms.layout.arrow(program, input.type);
             tree.usage.invoke(arrowPath(input.type));

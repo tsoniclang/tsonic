@@ -47,7 +47,15 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
             item.reason = "a native single call needs an owned Send + 'static input";
             return;
         }
-        item.facts.push(new Fact(subject, position, "accepts", once || consumingWorker(input) ? "native" : "no", ""));
+        item.facts.push(
+            new Fact(
+                subject,
+                position,
+                "accepts",
+                once || consumingWorker(input) || conversion === "boxed-once" ? "native" : "no",
+                "",
+            ),
+        );
         for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
             if (how === "overlapping" && input.callback !== "Fn") {
                 continue;

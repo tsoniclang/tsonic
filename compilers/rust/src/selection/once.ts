@@ -69,30 +69,45 @@ export function callbacks(
                 inputs.insert(key.position, j, 2);
                 continue;
             }
-            if (conversion !== once && conversion !== "worker") {
+            if (conversion !== once && conversion !== "worker" && conversion !== "boxed-once") {
                 continue;
             }
             const calls = row.rules.input(j).calls;
             if (
                 !input.content.owned() ||
                 !program.types.kind(input.type).same(kindCallable) ||
-                !calls.foreign ||
+                calls.foreign !== (conversion !== "boxed-once") ||
                 calls.overlapping ||
                 program.types.parameterCount(input.type) !== 0
             ) {
-                return new Refusal("RUST_LINK", "Expected one owned foreign call", siteOf(program, row.origin));
+                return new Refusal(
+                    "RUST_LINK",
+                    "Expected one owned call with matching thread evidence",
+                    siteOf(program, row.origin),
+                );
             }
-            if (conversion === "worker") {
+            if (conversion !== once) {
                 const form = layout.arrow(program, input.type);
                 const executor = row.rules.input(j).executor;
                 if (
                     !form.consumes ||
-                    !form.sent ||
                     !program.types.kind(program.types.resultType(input.type)).same(kindVoid) ||
+                    form.executor !== null ||
+                    valueExecutor(layout.selection, input.type)
+                ) {
+                    return new Refusal(
+                        "RUST_LINK",
+                        "Expected a consuming action independent of the caller",
+                        siteOf(program, row.origin),
+                    );
+                }
+                if (conversion === "boxed-once") {
+                    continue;
+                }
+                if (
+                    !form.sent ||
                     executor === null ||
                     !executor.fresh ||
-                    form.executor !== null ||
-                    valueExecutor(layout.selection, input.type) ||
                     link.count !== 2 ||
                     link.unsafe() ||
                     link.error !== "failure" ||

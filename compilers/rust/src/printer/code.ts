@@ -365,6 +365,11 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     }
     out.text(")");
 }
+function invokeJob(out: mut<Writer>, infallible: boolean): void {
+    out.text(infallible ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
+    out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
+}
+
 // The native closure and the rejecting caller compete for one transfer.
 // Neither invocation nor release may run under the handoff lock.
 function handoff(out: mut<Writer>, tree: Tree, row: Foreign, infallible: boolean): void {
@@ -374,8 +379,7 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, infallible: boolean
     out.text("match tsonic_runtime::native(move || ");
     nativePath(out, tree, row);
     out.text("(move || { let mut job = worker.lock().unwrap().take().unwrap(); ");
-    out.text(infallible ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
-    out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
+    invokeJob(out, infallible);
     out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
     out.text("tsonic_runtime::TryRelease::try_release(job)?; Err(error) } } }");
@@ -713,6 +717,14 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (name === "boxed-plain" || name === "boxed-once") {
+        out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
+        expression(out, tree, row.value);
+        out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
+        out.text("Box::new(move || { let mut job = owner.get().take().unwrap(); ");
+        invokeJob(out, name === "boxed-plain");
+        return out.text("}) }");
+    }
     addressStart(out, name);
     if (name === "empty-array") {
         out.text("tsonic_runtime::Empty::from");
