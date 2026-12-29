@@ -812,7 +812,8 @@ test("three failing calls and normal completion share the acquired end with four
         const ends = cleanup.regions[block.position].form.value.ends;
         assert.equal(ends.length, 1);
         assert.ok(ends[0].fails);
-        assert.deepEqual(ends[0].activeFrom, file.complete);
+        assert.equal(api.variantAcquisition(ends[0].activeFrom), "Point");
+        assert.deepEqual(ends[0].activeFrom.value, file.complete);
         assert.deepEqual(ends[0].work.value.value.root.value, file.binding);
         const active = cleanup.entries.filter(e => e.scope?.position === block.position && e.start.value.index === 0);
         assert.equal(active.length, 4);

@@ -1,5 +1,12 @@
 // Ask the typed reader about union cases. Numeric tags in a compiled test host are build-local.
-import { type Occurrence, StatementRef, ExpressionRef, Point, BindingRef } from "../../../src/core/bodies/structure.js";
+import {
+    type Occurrence,
+    StatementRef,
+    ExpressionRef,
+    Enter,
+    Point,
+    BindingRef,
+} from "../../../src/core/bodies/structure.js";
 import {
     type StatementKind,
     Sequence,
@@ -493,6 +500,10 @@ export function variantReason(row: Reason): string {
         return "Closing";
     }
     throw new Error("Unknown Reason variant");
+}
+
+export function variantAcquisition(row: Enter | Point): string {
+    return is<Enter>(row) ? "Enter" : "Point";
 }
 
 export function variantArrival(row: Arrival): string {

@@ -68,7 +68,8 @@ function selectedRoutes(api, body) {
         const declaration = declarations.find(
             row => api.variantStatement(row.kind) === "Declare" && row.kind.value.binding.position === id.position,
         );
-        assert.deepEqual(end.activeFrom, declaration.kind.value.complete);
+        assert.equal(api.variantAcquisition(end.activeFrom), "Point");
+        assert.deepEqual(end.activeFrom.value, declaration.kind.value.complete);
         assert.equal(end.condition, null);
         assert.equal(end.fails, true);
     }

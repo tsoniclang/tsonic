@@ -45,6 +45,9 @@ import type { CleanupPlan } from "./projection.js";
  * Bind equal suffixes once within the scope. Require equal live parts,
  * ownership, sites, snapshots, changes, normal and failed successors and
  * surviving context. Keep distinct incoming reasons and payloads as data.
+ * Certify Enter only for a whole owner occupied at body entry whose
+ * verified uses preserve it and whose scope exits all owe its unconditional
+ * end. A failed end resumes the existing exit after the consumed duty.
  * Mark a declaration completion as the start of an active interval only
  * when the binding has that unique initialization and remains owned until
  * its scope ends. A move, ownership gap or partial departure forbids the mark.

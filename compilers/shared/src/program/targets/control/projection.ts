@@ -2,7 +2,7 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Member, SharedField } from "../../../core/bodies/expressions.js";
-import { BindingRef, Point, type ScopeRef } from "../../../core/bodies/structure.js";
+import { BindingRef, type Enter, Point, type ScopeRef } from "../../../core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import {
@@ -338,7 +338,7 @@ function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guard
 }
 
 // Only an unconditional end of the acquired whole binding protects a region.
-function site(action: Action, guard: Guard | null, acquisitions: List<Point | null>): EndSite {
+function site(action: Action, guard: Guard | null, acquisitions: List<Enter | Point | null>): EndSite {
     const work: borrow<Work> = action.work;
     if (guard === null && is<EndValue>(work) && rowCount(work.value.path) === 0) {
         const root = work.value.root;
@@ -349,7 +349,7 @@ function site(action: Action, guard: Guard | null, acquisitions: List<Point | nu
     return new EndSite(action.site, null);
 }
 
-function ordered(sequence: Order, plan: General, guards: Guards, acquisitions: List<Point | null>): Ordered {
+function ordered(sequence: Order, plan: General, guards: Guards, acquisitions: List<Enter | Point | null>): Ordered {
     let output = createList<OrderedEnd>();
     for (let i: uint32 = 0; i < sequence.ends.count(); i += 1) {
         const action = rowAt(plan.steps, sequence.ends.at(i));
@@ -585,9 +585,14 @@ class Projection {
     private readonly plans: borrow<List<Layout>, plans>;
     private readonly guards: Guards;
     private readonly prefixes: List<Prefix | null>;
-    private readonly acquisitions: borrow<List<Point | null>, acquisitions>;
+    private readonly acquisitions: borrow<List<Enter | Point | null>, acquisitions>;
 
-    constructor(all: Cleanup, plans: List<Layout>, keep: Uint32Vector | null, acquisitions: List<Point | null>) {
+    constructor(
+        all: Cleanup,
+        plans: List<Layout>,
+        keep: Uint32Vector | null,
+        acquisitions: List<Enter | Point | null>,
+    ) {
         this.acquisitions = acquisitions;
         let prefixes = createList<Prefix | null>();
         for (let i: uint32 = 0; i < rowCount(all.regions); i += 1) {
@@ -769,9 +774,9 @@ class Projection {
 export class CleanupPlan {
     private readonly all: Cleanup;
     private readonly unfiltered: List<Layout>;
-    private readonly acquisitions: List<Point | null>;
+    private readonly acquisitions: List<Enter | Point | null>;
 
-    constructor(all: owned<Cleanup>, acquisitions: owned<List<Point | null>>) {
+    constructor(all: owned<Cleanup>, acquisitions: owned<List<Enter | Point | null>>) {
         this.unfiltered = layouts(all, null);
         this.all = move(all);
         this.acquisitions = move(acquisitions);
