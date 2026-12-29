@@ -22,7 +22,7 @@ import {
 } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { Place } from "../../core/storage/place.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, DirectRows } from "../../core/storage/run.js";
 import { chargeSpecialization } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { checks, Dimensions } from "../../instances/checks.js";
@@ -235,7 +235,12 @@ class Filling {
     }
 
     // A declared function is a value in this application only if a constant of it is left.
-    private convert(demand: mut<Demand>, map: Relocation, run: Run<Conversion>, functions: PairIndex): void {
+    private convert(
+        demand: mut<Demand>,
+        map: Relocation,
+        run: Run<Conversion, DirectRows>,
+        functions: PairIndex,
+    ): void {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const row = rowAt(this.shared.conversions, run.first + i);
             if (functions.lookup(functionOf(row.target), row.type.position) === null) {
@@ -493,9 +498,9 @@ class Filling {
 
 class Application implements ImplicitlyCopyable {
     readonly key: InstanceKey;
-    readonly conversions: Run<Conversion>;
+    readonly conversions: Run<Conversion, DirectRows>;
 
-    constructor(key: InstanceKey, conversions: Run<Conversion>) {
+    constructor(key: InstanceKey, conversions: Run<Conversion, DirectRows>) {
         this.key = key;
         this.conversions = conversions;
     }

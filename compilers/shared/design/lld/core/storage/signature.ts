@@ -6,7 +6,7 @@ import { design } from "../../design.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { Origin } from "./origin.js";
 import type { ModuleId } from "../../source/project.js";
-import type { Run } from "./run.js";
+import type { Run, ProgramPool } from "./run.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { ResultBindingId } from "../../types/rows/origins.js";
 
@@ -30,13 +30,19 @@ export class Input implements ImplicitlyCopyable {
 }
 
 export class CallSignature implements ImplicitlyCopyable {
-    readonly inputs: Run<Input>;
+    readonly inputs: Run<Input, ProgramPool>;
     readonly receiver: boolean;
     readonly result: TypeId;
     readonly content: PassingMode;
     readonly origins: ResultBindingId;
 
-    constructor(inputs: Run<Input>, receiver: boolean, result: TypeId, content: PassingMode, origins: ResultBindingId) {
+    constructor(
+        inputs: Run<Input, ProgramPool>,
+        receiver: boolean,
+        result: TypeId,
+        content: PassingMode,
+        origins: ResultBindingId,
+    ) {
         design();
     }
 }

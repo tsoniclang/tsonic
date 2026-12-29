@@ -5,7 +5,7 @@ import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 export { type BoundedInput, boundFresh, boundReceiver } from "./facts.js";
 import type { Item } from "./items.js";
-import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole } from "./facts.js";
+import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole, roleTargetLinux } from "./facts.js";
 import { type CallbackExecutor, type BoundedInput, type AllowedValue, type Write, Writes } from "./facts.js";
 
 // A system decision may remove an import before the reader runs. Require the
@@ -23,7 +23,7 @@ export function systemContract(item: Item): boolean {
         }
         const fact = row.fact;
         if (is<RuntimeRole>(fact)) {
-            role = fact.key === "target.linux";
+            role = roleTargetLinux.same(fact);
         } else if (is<Fails>(fact) && fact.name === "fails") {
             pure = !fact.possible;
         } else if (is<Reenters>(fact)) {
@@ -236,13 +236,13 @@ export class Failures implements ImplicitlyCopyable {
 
 export class OperationPlatform implements ImplicitlyCopyable {
     readonly device: DeviceOperation | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
     readonly noResultCalls: boolean;
     readonly needsExecutor: boolean;
 
     constructor(
         device: DeviceOperation | null,
-        runtime: string | null,
+        runtime: RuntimeRole | null,
         noResultCalls: boolean,
         needsExecutor: boolean,
     ) {
@@ -268,7 +268,7 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly unsupported: string | null;
 
     readonly device: DeviceOperation | null;
-    readonly runtime: string | null;
+    readonly runtime: RuntimeRole | null;
     readonly foreign: ForeignLink | null;
     readonly fixed: boolean;
     readonly noResultCalls: boolean;

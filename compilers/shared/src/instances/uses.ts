@@ -48,7 +48,7 @@ import { rootScope } from "../core/storage/marks.js";
 import type { Operation, OperationRow } from "../core/operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../core/operations/parts.js";
 import { ElementStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
-import type { Run } from "../core/storage/run.js";
+import type { Run, BodyPool } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/operations/transfer.js";
@@ -111,7 +111,7 @@ export class Uses {
         }
     }
 
-    private slotRun(this: mut<Uses>, rows: BodyRows, run: Run<Slot>): void {
+    private slotRun(this: mut<Uses>, rows: BodyRows, run: Run<Slot, BodyPool>): void {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             this.slot(rows, rows.pool.at(run, i));
         }
@@ -125,7 +125,7 @@ export class Uses {
         }
     }
 
-    private values(this: mut<Uses>, rows: BodyRows, run: Run<Taken>): void {
+    private values(this: mut<Uses>, rows: BodyRows, run: Run<Taken, BodyPool>): void {
         for (let i: uint32 = 0; i < run.count; i += 1) {
             const id = rows.pool.at(run, i);
             this.taken.replace(id.position, 1);

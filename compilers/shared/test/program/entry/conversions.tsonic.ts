@@ -3,7 +3,7 @@ import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Block } from "../../../src/core/storage/block.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { Slot, temporarySlot } from "../../../src/core/storage/slot.js";
 import { matchesConversion } from "../../../src/program/assembly/validation.js";
 import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -68,7 +68,7 @@ export function acceptsConversion(program: Program, change: string): boolean {
         const result = rows.slots.add(new Slot(temporarySlot, op.to, ownedPassing, null, rootScope()));
         const step = new Widen(result, op.from, op.to, input);
         const id = rows.operations.add(new OperationRow(site.origin, step));
-        const empty = new Run<Slot>(0, 0);
+        const empty = new Run<Slot, BodyPool>(0, 0);
         const body = new Body(move(rows), empty, empty, null, new Block(0, 1));
         let facts = new Facts(neverFails);
         let arms = new IdList<TypeRow>();
@@ -80,7 +80,7 @@ export function acceptsConversion(program: Program, change: string): boolean {
             arms.append(change === "duplicate" || change === "swapped" ? first : second);
         }
         const run = facts.pool.run(arms);
-        const possible = change === "range" ? new Run<TypeRow>(1, run.count) : run;
+        const possible = change === "range" ? new Run<TypeRow, VerifiedPool>(1, run.count) : run;
         const access = change === "access" ? readPassing : ownedPassing;
         const details = new ConversionDetails(change === "payload" ? number : text, change !== "absent", access);
         const row = new Conversion(

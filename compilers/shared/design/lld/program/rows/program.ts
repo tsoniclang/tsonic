@@ -30,7 +30,7 @@ import {
     type RecordLayout,
     type Requirement,
 } from "../../core/storage/layout.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { Input } from "../../core/storage/signature.js";
 import type {
     ClosureKey,
@@ -74,7 +74,7 @@ export class ProgramRows {
     inputs: Arena<Input>;
     entries: Arena<Entry>;
     aliases: Arena<ExportedAlias>;
-    pool: Pool;
+    pool: Pool<ProgramPool>;
     descriptions: Descriptions;
 
     constructor() {
@@ -163,7 +163,7 @@ export class ProgramRows {
         design();
     }
 
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         design();
     }
 
@@ -209,7 +209,7 @@ export class Program {
         design();
     }
 
-    at<T>(run: Run<T>, position: uint32): Id<T> {
+    at<T>(run: Run<T, ProgramPool>, position: uint32): Id<T> {
         design();
     }
     entry(position: uint32): Entry {
@@ -298,7 +298,7 @@ export class Program {
     interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
         design();
     }
-    fieldsOf(type: TypeId): Run<Field> | null {
+    fieldsOf(type: TypeId): Run<Field, ProgramPool> | null {
         design();
     }
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {

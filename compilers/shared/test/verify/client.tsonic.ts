@@ -33,7 +33,7 @@ import { ClosingBody, Raising, Returning, Value } from "../../src/core/bodies/wa
 import { Groups } from "../../src/verify/releases/routes.js";
 import { dutyPlain } from "../../src/verify/state/evidence.js";
 import type { Step } from "../../src/core/storage/place.js";
-import { Run } from "../../src/core/storage/run.js";
+import { Run, type BodyPool } from "../../src/core/storage/run.js";
 import { Slot } from "../../src/core/storage/slot.js";
 import type { Facts, OperationFacts, Verified } from "../../src/core/bodies/verified.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -653,7 +653,7 @@ function released(answer: Answer, steps: Steps, position: uint32): Place {
     }
     const row = work(answer, steps, position);
     if (is<Lose>(row) && is<Value>(row.result)) {
-        return new Place(row.result.slot, new Run<Step>(0, 0), row.result.type);
+        return new Place(row.result.slot, new Run<Step, BodyPool>(0, 0), row.result.type);
     }
     return answer.verified.body.rows.places.at(release(answer, steps, position).place);
 }

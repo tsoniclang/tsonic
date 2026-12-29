@@ -1,22 +1,22 @@
 import { Id } from "../../../src/base/identity/id.js";
 import {
-    Allocate,
-    Capacity,
-    Edit,
-    End,
-    Free,
-    Put,
-    Read,
-    Slide,
+    storageAllocate,
+    storageCapacity,
+    storageEdit,
+    storageEnd,
+    storageFree,
+    storagePut,
+    storageRead,
+    storageSlide,
     Storage,
-    Take,
-    Transfer,
-    Access,
-    Enclose,
-    Exclusive,
-    Inspect,
+    storageTake,
+    storageTransfer,
+    interiorAccess,
+    interiorEnclose,
+    interiorExclusive,
+    interiorInspect,
     Interior,
-    Open,
+    interiorOpen,
     Atomic,
     CompareExchange,
     Exchange,
@@ -24,20 +24,20 @@ import {
     Init,
     Load,
     Store,
-    Clear,
-    Len,
+    listClear,
+    listLen,
     ListAction,
-    Push,
-    Remove,
+    listPush,
+    listRemove,
     Resize,
-    Error as MakeError,
+    errorError,
     ErrorAction,
     MachineTarget,
     wordTarget,
     type MachineOp,
     ReplaceValue,
-    Part,
-    PartToChange,
+    slicePart,
+    slicePartToChange,
     SliceAction,
 } from "../../../src/core/operations/machine.js";
 import {
@@ -123,7 +123,6 @@ import {
     relationNotEqual,
 } from "../../../src/types/domains/operators.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { checked } from "./checked.tsonic.js";
 import { Error, type mut, type uint32 } from "../../../src/platform/core.js";
 import { origin, passing, placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { domain } from "./types.tsonic.js";
@@ -386,7 +385,7 @@ function builtIn(name: string): BuiltIn {
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
     if (name === "error") {
-        calls(draft, result, new MachineTarget(new ErrorAction(new MakeError()), typeAt(type), null));
+        calls(draft, result, new MachineTarget(new ErrorAction(errorError), typeAt(type)));
         return;
     }
     const orders = name === "init" ? null : new OrderChoice(relaxed, name === "compare exchange" ? relaxed : null);
@@ -428,95 +427,95 @@ export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value
 
 function instruction(name: string, clone: uint32): MachineOp {
     if (name === "allocate") {
-        return new Storage(new Allocate());
+        return new Storage(storageAllocate);
     }
     if (name === "capacity") {
-        return new Storage(new Capacity());
+        return new Storage(storageCapacity);
     }
     if (name === "put") {
-        return new Storage(new Put());
+        return new Storage(storagePut);
     }
     if (name === "read") {
-        return new Storage(new Read());
+        return new Storage(storageRead);
     }
     if (name === "edit") {
-        return new Storage(new Edit());
+        return new Storage(storageEdit);
     }
     if (name === "take") {
-        return new Storage(new Take());
+        return new Storage(storageTake);
     }
     if (name === "end") {
-        return new Storage(new End());
+        return new Storage(storageEnd);
     }
     if (name === "slide") {
-        return new Storage(new Slide());
+        return new Storage(storageSlide);
     }
     if (name === "transfer") {
-        return new Storage(new Transfer());
+        return new Storage(storageTransfer);
     }
     if (name === "free") {
-        return new Storage(new Free());
+        return new Storage(storageFree);
     }
     if (name === "enclose") {
-        return new Interior(new Enclose());
+        return new Interior(interiorEnclose);
     }
     if (name === "open") {
-        return new Interior(new Open());
+        return new Interior(interiorOpen);
     }
     if (name === "access") {
-        return new Interior(new Access());
+        return new Interior(interiorAccess);
     }
     if (name === "inspect") {
-        return new Interior(new Inspect());
+        return new Interior(interiorInspect);
     }
     if (name === "exclusive") {
-        return new Interior(new Exclusive());
+        return new Interior(interiorExclusive);
     }
     if (name === "init") {
-        return new Atomic(new Init(), null, null);
+        return new Atomic(new Init());
     }
     if (name === "load") {
-        return new Atomic(new Load(), acquire, null);
+        return new Atomic(new Load(acquire));
     }
     if (name === "store") {
-        return new Atomic(new Store(), release, null);
+        return new Atomic(new Store(release));
     }
     if (name === "exchange") {
-        return new Atomic(new Exchange(), relaxed, null);
+        return new Atomic(new Exchange(relaxed));
     }
     if (name === "cas") {
-        return new Atomic(new CompareExchange(), acquireRelease, acquire);
+        return new Atomic(new CompareExchange(acquireRelease, acquire));
     }
     if (name === "add") {
-        return new Atomic(new FetchAdd(), sequential, null);
+        return new Atomic(new FetchAdd(sequential));
     }
     if (name === "len") {
-        return new ListAction(new Len(), null);
+        return new ListAction(listLen);
     }
     if (name === "clear") {
-        return new ListAction(new Clear(), null);
+        return new ListAction(listClear);
     }
     if (name === "push") {
-        return new ListAction(new Push(), null);
+        return new ListAction(listPush);
     }
     if (name === "remove") {
-        return new ListAction(new Remove(), null);
+        return new ListAction(listRemove);
     }
     if (name === "resize") {
-        return new ListAction(new Resize(), clone === 0 ? null : new Id<InstanceKey>(clone - 1));
+        return new ListAction(new Resize(clone === 0 ? null : new Id<InstanceKey>(clone - 1)));
     }
     if (name === "part") {
-        return new SliceAction(new Part());
+        return new SliceAction(slicePart);
     }
     if (name === "partMut") {
-        return new SliceAction(new PartToChange());
+        return new SliceAction(slicePartToChange);
     }
     if (name === "replace") {
-        return new ReplaceValue();
+        return new ReplaceValue(null);
     }
     throw new Error("Unknown machine operation");
 }
 
 export function machineCall(draft: mut<Draft>, result: uint32, name: string, type: uint32, clone: uint32): void {
-    calls(draft, result, new MachineTarget(instruction(name, clone), typeAt(type), null));
+    calls(draft, result, new MachineTarget(instruction(name, clone), typeAt(type)));
 }

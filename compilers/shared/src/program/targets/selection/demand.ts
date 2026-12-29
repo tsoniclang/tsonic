@@ -1,5 +1,11 @@
 import { Jobs } from "./jobs.js";
-import { cloneOf, ErrorAction, MachineTarget, NativeError } from "../../../core/operations/machine.js";
+import {
+    cloneOf,
+    ErrorAction,
+    MachineTarget,
+    errorNativeError,
+    ReplaceValue,
+} from "../../../core/operations/machine.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -309,9 +315,9 @@ export class Discovery {
         }
         const target = op.target;
         if (is<MachineTarget>(target)) {
-            this.operandTypes(target.type, target.view, at);
             const action = target.operation;
-            if (is<ErrorAction>(action) && is<NativeError>(action.action)) {
+            this.operandTypes(target.type, is<ReplaceValue>(action) ? action.view : null, at);
+            if (is<ErrorAction>(action) && errorNativeError.same(action.action)) {
                 const driver = context.program.driverRoots;
                 this.required(driver.host, "host", at);
                 this.required(driver.claim, "claim", at);

@@ -1,6 +1,6 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { Finalizer, Handler, Leave, Protect, Scope, ThrowExit } from "../../../src/core/operations/control.js";
-import { Run } from "../../../src/core/storage/run.js";
+import { Run, type DirectRows } from "../../../src/core/storage/run.js";
 import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { localSlot } from "../../../src/core/storage/slot.js";
 import { type Always, always, ByFlag, Flag, Release } from "../../../src/core/bodies/release.js";
@@ -62,7 +62,7 @@ export function selectEnds(draft: mut<Draft>, flag: uint32, first: uint32, secon
 
 export function batch(draft: mut<Draft>, first: uint32): uint32 {
     const count = rowCount(draft.pieces) - first;
-    appendRow(draft.batches, new Run<Piece>(first, count));
+    appendRow(draft.batches, new Run<Piece, DirectRows>(first, count));
     return rowCount(draft.batches);
 }
 
@@ -79,7 +79,7 @@ export function change(draft: mut<Draft>, operation: uint32, event: string, unle
 }
 
 export function bit(draft: mut<Draft>, scope: uint32, start: boolean, first: uint32): void {
-    const events = new Run<Change>(first, rowCount(draft.changes) - first);
+    const events = new Run<Change, DirectRows>(first, rowCount(draft.changes) - first);
     appendRow(draft.bits, new Bit(scope, start, events));
 }
 

@@ -56,7 +56,7 @@ import {
     type Taken,
     TargetStep,
 } from "../storage/place.js";
-import type { Run } from "../storage/run.js";
+import type { Run, BodyPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import { Split } from "../operations/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, type Write } from "../operations/transfer.js";
@@ -147,7 +147,7 @@ function taken<S extends InputSink>(out: mut<S>, value: Taken): void {
     }
 }
 
-function list<S extends InputSink>(out: mut<S>, body: BodyRows, values: Run<Taken>): void {
+function list<S extends InputSink>(out: mut<S>, body: BodyRows, values: Run<Taken, BodyPool>): void {
     for (let position: uint32 = 0; position < values.count; position += 1) {
         taken(out, body.taken.at(body.pool.at(values, position)));
     }
@@ -210,7 +210,7 @@ function call<S extends InputSink>(out: mut<S>, body: BodyRows, call: Call): voi
     list(out, body, call.inputs);
 }
 
-function captures<S extends InputSink>(out: mut<S>, body: BodyRows, captures: Run<Capture>): void {
+function captures<S extends InputSink>(out: mut<S>, body: BodyRows, captures: Run<Capture, BodyPool>): void {
     for (let position: uint32 = 0; position < captures.count; position += 1) {
         consume(out, body.captures.at(body.pool.at(captures, position)).value);
     }

@@ -3,29 +3,40 @@ import { type Kind, kindBlock, kindUnsafeCell, kindWord } from "../domains/domai
 import type { TypeId } from "./type-rows.js";
 
 // The representation is fixed by the kind. The element remains part of the type.
-export class Block implements ImplicitlyCopyable {}
-export class UnsafeCell implements ImplicitlyCopyable {}
-export class Word implements ImplicitlyCopyable {}
-export type CarrierKind = Block | UnsafeCell | Word;
+class CarrierForm implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: CarrierForm): boolean {
+        return this.label === other.label;
+    }
+}
 
-export function carrierKind(kind: Kind): CarrierKind | null {
+export type { CarrierForm };
+
+export const carrierBlock = new CarrierForm("Block");
+export const carrierUnsafeCell = new CarrierForm("UnsafeCell");
+export const carrierWord = new CarrierForm("Word");
+
+export function carrierKind(kind: Kind): CarrierForm | null {
     if (kind.same(kindBlock)) {
-        return new Block();
+        return carrierBlock;
     }
     if (kind.same(kindUnsafeCell)) {
-        return new UnsafeCell();
+        return carrierUnsafeCell;
     }
     if (kind.same(kindWord)) {
-        return new Word();
+        return carrierWord;
     }
     return null;
 }
 
 export class Carrier implements ImplicitlyCopyable {
-    readonly kind: CarrierKind;
+    readonly kind: CarrierForm;
     readonly element: TypeId;
 
-    constructor(kind: CarrierKind, element: TypeId) {
+    constructor(kind: CarrierForm, element: TypeId) {
         this.kind = kind;
         this.element = element;
     }

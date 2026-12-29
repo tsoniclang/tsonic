@@ -12,7 +12,7 @@ import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
 import type { Place, PlaceId, Taken } from "../../core/storage/place.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, BodyPool } from "../../core/storage/run.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Move, Write } from "../../core/operations/transfer.js";
 import { issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../../diagnostics/codes.js";
@@ -104,7 +104,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.receive(held, this.body.captures);
     }
 
-    private receive(held: mut<Holdings>, slots: Run<Slot>): void {
+    private receive(held: mut<Holdings>, slots: Run<Slot, BodyPool>): void {
         for (let position: uint32 = 0; position < slots.count; position += 1) {
             const slot = this.body.rows.pool.at(slots, position);
             held.set(this.records.subjects.slot(slot), full());

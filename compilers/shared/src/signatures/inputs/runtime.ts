@@ -1,5 +1,30 @@
 import type { ExternalHead } from "./bounded.js";
-import { CallbackExecutor } from "../../source/facts.js";
+import {
+    CallbackExecutor,
+    type RuntimeRole,
+    roleGpuAt,
+    rolePointer,
+    roleSimdPacked,
+    roleGpuLaunch,
+    roleTargetLinux,
+    roleTaskSuspend,
+    roleTaskUncaught,
+    roleFailureHost,
+    roleFailureClaim,
+    roleMemoryList,
+    roleMemoryArray,
+    rolePointerAddress,
+    rolePointerCopyPrefix,
+    rolePointerCast,
+    rolePointerRead,
+    rolePointerWrite,
+    rolePointerOffset,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
+} from "../../source/facts.js";
 // Check runtime contracts at declaration. Only the checked role and types reach a writer.
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -40,37 +65,37 @@ import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { ruleOf } from "./categories.js";
 
-function pointer(key: string): boolean {
+function pointer(key: RuntimeRole): boolean {
     return (
-        key === "pointer.address" ||
-        key === "pointer.copyPrefix" ||
-        key === "pointer.cast" ||
-        key === "pointer.offset" ||
-        key === "pointer.read" ||
-        key === "pointer.write"
+        rolePointerAddress.same(key) ||
+        rolePointerCopyPrefix.same(key) ||
+        rolePointerCast.same(key) ||
+        rolePointerOffset.same(key) ||
+        rolePointerRead.same(key) ||
+        rolePointerWrite.same(key)
     );
 }
 
-function unfilled(key: string): boolean {
-    return key === "memory.list" || key === "memory.array";
+function unfilled(key: RuntimeRole): boolean {
+    return roleMemoryList.same(key) || roleMemoryArray.same(key);
 }
 
-function vectorOperation(key: string): boolean {
+function vectorOperation(key: RuntimeRole): boolean {
     return (
-        key === "simd.pack" ||
-        key === "simd.lanes" ||
-        key === "simd.load" ||
-        key === "simd.store" ||
-        key === "simd.gather"
+        roleSimdPack.same(key) ||
+        roleSimdLanes.same(key) ||
+        roleSimdLoad.same(key) ||
+        roleSimdStore.same(key) ||
+        roleSimdGather.same(key)
     );
 }
 
-function nominal(bindings: Bindings, types: Types, type: TypeId, key: string): boolean {
+function nominal(bindings: Bindings, types: Types, type: TypeId, key: RuntimeRole): boolean {
     if (!types.kind(type).same(kindNominal)) {
         return false;
     }
     const rule = ruleOf(bindings, types.nominalOwner(type));
-    return rule !== null && (rule.runtime ?? "") === key;
+    return rule !== null && key.same(rule.runtime);
 }
 
 function callback(types: Types, type: TypeId, inputs: uint32): boolean {
@@ -168,13 +193,13 @@ function task(types: Types, type: TypeId): boolean {
 }
 
 export class RuntimeSignature implements ImplicitlyCopyable {
-    readonly key: string;
+    readonly key: RuntimeRole;
     readonly declaration: DeclarationId;
     readonly type: TypeId;
     readonly result: TypeId;
     readonly arity: uint32;
 
-    constructor(key: string, declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
+    constructor(key: RuntimeRole, declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
         this.key = key;
         this.declaration = declaration;
         this.type = type;
@@ -204,7 +229,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
 
     private packed(bindings: Bindings, types: Types, type: TypeId): boolean {
         return (
-            nominal(bindings, types, type, "simd.Packed") &&
+            nominal(bindings, types, type, roleSimdPacked) &&
             types.argumentCount(type) === 2 &&
             this.parameter(types, types.argument(type, 0), 0) &&
             this.parameter(types, types.argument(type, 1), 1)
@@ -213,24 +238,24 @@ export class RuntimeSignature implements ImplicitlyCopyable {
 
     private address(bindings: Bindings, types: Types, type: TypeId): boolean {
         return (
-            nominal(bindings, types, type, "pointer.Pointer") &&
+            nominal(bindings, types, type, rolePointer) &&
             types.argumentCount(type) === 1 &&
             this.parameter(types, types.argument(type, 0), 0)
         );
     }
 
-    private vector(bindings: Bindings, types: Types, key: string, count: uint32): boolean {
+    private vector(bindings: Bindings, types: Types, key: RuntimeRole, count: uint32): boolean {
         if (types.bounds.numbers(this.declaration, 0) === null || count === 0) {
             return false;
         }
         const first = types.parameterType(this.type, 0);
-        if (key === "simd.pack") {
+        if (roleSimdPack.same(key)) {
             return count === 1 && this.array(types, first) && this.packed(bindings, types, this.result);
         }
-        if (key === "simd.lanes") {
+        if (roleSimdLanes.same(key)) {
             return count === 1 && this.packed(bindings, types, first) && this.array(types, this.result);
         }
-        if (key === "simd.store") {
+        if (roleSimdStore.same(key)) {
             return (
                 count === 3 &&
                 this.packed(bindings, types, first) &&
@@ -242,19 +267,19 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         if (count !== 2 || !this.range(types, first, kindSlice) || !this.array(types, this.result)) {
             return false;
         }
-        if (key === "simd.load") {
+        if (roleSimdLoad.same(key)) {
             return this.input(types, 1, kindUInt32);
         }
         const positions = types.parameterType(this.type, 1);
         return (
-            key === "simd.gather" &&
+            roleSimdGather.same(key) &&
             types.kind(positions).same(kindArray) &&
             types.kind(types.argument(positions, 0)).same(kindUInt32) &&
             this.parameter(types, types.extent(positions), 1)
         );
     }
 
-    private memory(bindings: Bindings, types: Types, key: string, count: uint32): boolean {
+    private memory(bindings: Bindings, types: Types, key: RuntimeRole, count: uint32): boolean {
         if (this.arity === 0 || !types.bounds.plainBound(this.declaration, 0)) {
             return false;
         }
@@ -263,7 +288,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
             if (width === null || !types.kind(width).same(kindUInt32)) {
                 return false;
             }
-            if (key === "memory.array") {
+            if (roleMemoryArray.same(key)) {
                 return count === 0 && this.array(types, this.result);
             }
             return this.vector(bindings, types, key, count);
@@ -271,15 +296,15 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         if (this.arity !== 1 || count === 0) {
             return false;
         }
-        if (key === "memory.list") {
+        if (roleMemoryList.same(key)) {
             return count === 1 && this.input(types, 0, kindUInt32) && this.range(types, this.result, kindList);
         }
         const first = types.parameterType(this.type, 0);
-        if (key === "pointer.address") {
+        if (rolePointerAddress.same(key)) {
             return count === 1 && this.range(types, first, kindSlice) && this.address(bindings, types, this.result);
         }
         return (
-            key === "pointer.copyPrefix" &&
+            rolePointerCopyPrefix.same(key) &&
             count === 3 &&
             types.kind(this.result).same(kindVoid) &&
             this.address(bindings, types, first) &&
@@ -307,7 +332,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
             types.parameterCount(kernel) !== 1 ||
             !types.parameterAccess(kernel, 0).read() ||
             !types.kind(types.resultType(kernel)).same(kindVoid) ||
-            !nominal(bindings, types, types.parameterType(kernel, 0), "gpu.at")
+            !nominal(bindings, types, types.parameterType(kernel, 0), roleGpuAt)
         ) {
             return false;
         }
@@ -321,15 +346,15 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         return false;
     }
 
-    private operation(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
+    private operation(bindings: Bindings, types: Types, key: RuntimeRole, count: uint32, item: Item): boolean {
         const result = this.result;
         if (this.arity !== 0) {
             return false;
         }
-        if (key === "failure.claim") {
+        if (roleFailureClaim.same(key)) {
             return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindBoolean);
         }
-        if (key === "failure.host") {
+        if (roleFailureHost.same(key)) {
             return (
                 count === 4 &&
                 detail(types, types.parameterType(this.type, 0), false) &&
@@ -339,20 +364,20 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                 types.kind(result).same(kindNever)
             );
         }
-        if (key === "target.linux") {
+        if (roleTargetLinux.same(key)) {
             return count === 0 && types.kind(result).same(kindBoolean);
         }
-        if (key === "gpu.launch") {
+        if (roleGpuLaunch.same(key)) {
             return this.launch(bindings, types, count, item);
         }
         if (count === 0) {
             return false;
         }
         const first = types.parameterType(this.type, 0);
-        if (key === "task.uncaught") {
+        if (roleTaskUncaught.same(key)) {
             return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
         }
-        if (key === "task.suspend") {
+        if (roleTaskSuspend.same(key)) {
             if (
                 (count !== 2 && count !== 3) ||
                 !task(types, result) ||
@@ -379,7 +404,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
         }
         const count = types.parameterCount(this.type);
         if (owner !== null) {
-            if (key === "pointer.cast") {
+            if (rolePointerCast.same(key)) {
                 return (
                     count === 0 &&
                     receiver !== null &&
@@ -387,7 +412,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                     this.arity === 1 &&
                     types.bounds.plainBound(this.declaration, 0) &&
                     types.bounds.numbers(this.declaration, 0) === null &&
-                    nominal(bindings, types, owner, "pointer.Pointer") &&
+                    nominal(bindings, types, owner, rolePointer) &&
                     this.address(bindings, types, this.result) &&
                     types.nominalOwner(owner).same(types.nominalOwner(this.result))
                 );
@@ -396,20 +421,20 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                 this.arity !== 0 ||
                 receiver === null ||
                 !receiver.read() ||
-                !nominal(bindings, types, owner, "pointer.Pointer") ||
+                !nominal(bindings, types, owner, rolePointer) ||
                 types.argumentCount(owner) !== 1
             ) {
                 return false;
             }
             const element = types.argument(owner, 0);
-            if (key === "pointer.offset") {
+            if (rolePointerOffset.same(key)) {
                 return count === 1 && this.input(types, 0, kindInt64) && this.result.same(owner);
             }
-            if (key === "pointer.read") {
+            if (rolePointerRead.same(key)) {
                 return count === 0 && this.result.same(element);
             }
             return (
-                key === "pointer.write" &&
+                rolePointerWrite.same(key) &&
                 count === 1 &&
                 types.parameterType(this.type, 0).same(element) &&
                 types.kind(this.result).same(kindVoid)
@@ -426,20 +451,20 @@ export class RuntimeSignature implements ImplicitlyCopyable {
 }
 
 // Check the modes even when the element happens to be implicitly copyable.
-function access(key: string, types: Types, signature: TypeId): boolean {
+function access(key: RuntimeRole, types: Types, signature: TypeId): boolean {
     const result = types.resultBinding(signature);
     if (!result.access.value() || result.count() !== 0) {
         return false;
     }
-    const take = key === "task.suspend" || key === "task.uncaught";
+    const take = roleTaskSuspend.same(key) || roleTaskUncaught.same(key);
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
-        if (key === "pointer.address" && index === 0 && mode.read()) {
+        if (rolePointerAddress.same(key) && index === 0 && mode.read()) {
             continue;
         }
         const change =
-            (index === 0 && (key === "failure.claim" || key === "pointer.address")) ||
-            (index === 1 && key === "simd.store");
+            (index === 0 && (roleFailureClaim.same(key) || rolePointerAddress.same(key))) ||
+            (index === 1 && roleSimdStore.same(key));
         if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) {
             return false;
         }
@@ -503,23 +528,23 @@ function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
     return keeps && accepts && time && foreign === fresh;
 }
 
-export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
-    const stops = key === "failure.host";
+export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenters: boolean | null): boolean {
+    const stops = roleFailureHost.same(key);
     const independent =
         stops ||
-        key === "failure.claim" ||
-        key === "target.linux" ||
+        roleFailureClaim.same(key) ||
+        roleTargetLinux.same(key) ||
         pointer(key) ||
         unfilled(key) ||
         vectorOperation(key);
     const unsafe =
-        (pointer(key) && key !== "pointer.cast") ||
+        (pointer(key) && !rolePointerCast.same(key)) ||
         unfilled(key) ||
-        key === "simd.load" ||
-        key === "simd.store" ||
-        key === "simd.gather";
-    const fails = stops || key === "memory.list" || key === "gpu.launch" || key === "task.suspend";
-    const nested = key === "task.suspend" || key === "task.uncaught";
+        roleSimdLoad.same(key) ||
+        roleSimdStore.same(key) ||
+        roleSimdGather.same(key);
+    const fails = stops || roleMemoryList.same(key) || roleGpuLaunch.same(key) || roleTaskSuspend.same(key);
+    const nested = roleTaskSuspend.same(key) || roleTaskUncaught.same(key);
     if (
         reenters === null ||
         reenters !== nested ||
@@ -531,12 +556,12 @@ export function runtimeEffects(key: string, effects: OperationRule, reenters: bo
         return false;
     }
     const device = effects.device;
-    if (key === "simd.pack" || key === "simd.lanes") {
+    if (roleSimdPack.same(key) || roleSimdLanes.same(key)) {
         if (device === null || (device.role ?? "") !== "uniform") {
             return false;
         }
     } else if (device !== null) {
         return false;
     }
-    return key !== "task.suspend" || (effects.executionMayFail && effects.closeMayFail);
+    return !roleTaskSuspend.same(key) || (effects.executionMayFail && effects.closeMayFail);
 }

@@ -88,7 +88,7 @@ import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
 import { rootScope, type ScopeId, type ScopeMark } from "../../core/storage/marks.js";
 import type { Taken } from "../../core/storage/place.js";
-import type { Run } from "../../core/storage/run.js";
+import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
@@ -383,7 +383,13 @@ class Starts {
         return key !== null && this.sites.lookup(key, siteIndex(site)) !== null;
     }
 
-    list(this: mut<Starts>, facts: Facts, blocks: Blocks, run: Run<Start>, owner: OperationId | ScopeId): boolean {
+    list(
+        this: mut<Starts>,
+        facts: Facts,
+        blocks: Blocks,
+        run: Run<Start, VerifiedPool>,
+        owner: OperationId | ScopeId,
+    ): boolean {
         if (!fits(run.first, run.count, facts.pool.count())) {
             return false;
         }

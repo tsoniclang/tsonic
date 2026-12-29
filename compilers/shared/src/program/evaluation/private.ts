@@ -6,7 +6,15 @@ import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+    type ImplicitlyCopyable,
+} from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -37,9 +45,20 @@ export class Asked {
 }
 
 // What a private group follows: only the calls, or also what the claims of threads ask for, as the program does.
-export type Extent = OnlyCalls | CallsAndClaims;
-export class OnlyCalls {}
-export class CallsAndClaims {}
+class GroupExtent implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+    same(other: GroupExtent): boolean {
+        return this.label === other.label;
+    }
+}
+
+export type { GroupExtent };
+
+export const groupOnlyCalls = new GroupExtent("OnlyCalls");
+export const groupCallsAndClaims = new GroupExtent("CallsAndClaims");
 
 // What the roots of a group can reach, as far as it is checked.
 export class Reached {
@@ -49,14 +68,14 @@ export class Reached {
     readonly applied: boolean;
     // The places of `code` whose texts the group computes.
     readonly waiting: List<Waiting>;
-    readonly extent: Extent;
+    readonly extent: GroupExtent;
 
     constructor(
         constants: owned<IdList<Declaration>>,
         helpers: owned<IdList<Declaration>>,
         applied: boolean,
         waiting: owned<List<Waiting>>,
-        extent: owned<Extent>,
+        extent: owned<GroupExtent>,
     ) {
         this.constants = move(constants);
         this.helpers = move(helpers);
@@ -275,7 +294,7 @@ export class PrivateGroup {
         if (!bodies.texts(headers, group, search, this.reached.waiting, reports)) {
             return false;
         }
-        return is<CallsAndClaims>(this.reached.extent)
+        return this.reached.extent.same(groupCallsAndClaims)
             ? bodies.expandAll(headers, group, search, reports)
             : bodies.expand(headers, group, search, reports);
     }
