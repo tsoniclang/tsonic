@@ -157,7 +157,8 @@ Hand both a background statement and `task.background` to the same
 non-independent frame, even on inline completion. The operation returns
 the frame's stop right. Dropping the right leaves the work running.
 On refused admission the operation fails to its caller. For the statement,
-common reports the failure as unhandled.
+pass the final owned failure and `true` to `selection.driver.report` as
+an ordinary call after cleanup. Common reports it as unhandled.
 
 A leaf publishes its result before signalling the root. Only the Send
 wake right may cross threads. On the owner, poll the ready chain

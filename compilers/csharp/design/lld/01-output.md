@@ -86,7 +86,9 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         foreign.ts
         indexed.ts
         loan.ts
-        machine.ts
+        machine/
+          machine.ts
+          word.ts
         module.ts
         native.ts
         numbers.ts
@@ -105,7 +107,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         struct.ts
         symbol.ts
         types.ts
-        word.ts
         words.ts
       project/
         emission.ts
