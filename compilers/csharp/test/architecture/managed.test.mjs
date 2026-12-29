@@ -11,15 +11,20 @@ test("the ordinary printer and runtime have no native access sites", () => {
 });
 
 test("only the checked lease may access a borrowed descriptor", () => {
-    const file = "runtime/storage/Endpoint.cs";
-    const source = readFileSync(new URL("../../src/" + file, import.meta.url), "utf8");
-    inspectOutput(file, source);
-    assert.throws(() => inspectOutput("generated/Endpoint.cs", source), /forbidden/);
+    const file = "libs/platform/csharp/src/native/Io.cs";
+    const source = readFileSync(new URL("../../../../" + file, import.meta.url), "utf8");
+    const inventory = JSON.parse(readFileSync(new URL("pending-handles.json", import.meta.url), "utf8"));
+    const calls = pending(true)[file];
+    assert.equal(calls.length, 4);
+    assert.deepEqual(calls, inventory[file]);
+    for (const path of ["generated/Endpoint.cs", "runtime/storage/Endpoint.cs", file]) {
+        assert.throws(() => inspectOutput(path, source), /forbidden/);
+    }
     for (const name of ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"]) {
         const call = "handle." + name + "();";
         assert.throws(() => inspectManaged("M0.cs", call), /forbidden/);
-        assert.throws(() => inspectOutput(file, source + call), /altered/);
-        assert.throws(() => inspectOutput(file, source.replace(name, "Other")), /altered/);
+        assert.throws(() => shrink(inventory, { [file]: [...calls, call] }), /unapproved/);
+        assert.throws(() => shrink(inventory, { "other.cs": calls }), /unapproved/);
     }
 });
 

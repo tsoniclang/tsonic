@@ -91,15 +91,21 @@ public abstract class Lease : Owner
     }
 
     public bool isSocket() => this is SocketLease;
-    public ref readonly Socket socket()
+    public static ref readonly Socket socket(Lease input)
     {
-        if (owner is null || this is not SocketLease lease) throw new InvalidOperationException();
+        if (input.owner is null || input is not SocketLease lease)
+        {
+            throw new InvalidOperationException();
+        }
         return ref lease.Resource;
     }
 
-    public ref readonly SafeFileHandle file()
+    public static ref readonly SafeFileHandle file(Lease input)
     {
-        if (owner is null || this is not FileLease lease) throw new InvalidOperationException();
+        if (input.owner is null || input is not FileLease lease)
+        {
+            throw new InvalidOperationException();
+        }
         return ref lease.Resource;
     }
 

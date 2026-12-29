@@ -18,6 +18,8 @@ their resolved dependencies. Include the build tools at the roots, follow
 each installed version once and report missing required inputs. Include
 native assets and explicit imports, even when absent from NuGet. Print
 the complete inventory before failing on every unknown dependency.
+The shared and JavaScript builds may use their pinned TypeScript 6.0.3
+as a development tool only. No runtime import is permitted.
 Test indirect violations and misleading prefixes with synthetic data.
 Use a clean project owned by the test. Never apply this inventory as a
 restriction to a user's own project or their packages.

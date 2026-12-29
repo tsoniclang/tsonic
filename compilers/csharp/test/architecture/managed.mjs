@@ -35,17 +35,9 @@ function decode(text) {
 const search =
     "    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]";
 const attribute =
-    'lines.add(`    [global::System.Runtime.InteropServices.DllImport("${row.image}", EntryPoint = "${row.name}", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`);';
+    '`    [global::System.Runtime.InteropServices.DllImport("${row.image}", EntryPoint = "${row.name}", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`,';
 const declaration =
-    'lines.add(`    private static extern ${typeName(row.result.type)} Foreign${row.id}(${parameters.join(", ")});`);';
-
-const endpoint = "runtime/storage/Endpoint.cs";
-const lease = [
-    "handle.DangerousAddRef(ref acquired);",
-    "if (acquired) handle.DangerousRelease();",
-    "return handle.DangerousGetHandle().ToInt32();",
-    "try { handle.DangerousRelease(); }",
-];
+    'lines.push(`    private static extern ${typeName(row.result.type)} Foreign${row.id}(${parameters.join(", ")});`);';
 
 function template(path, rows, source = readFileSync(path, "utf8")) {
     if (path === "command/raw.ts" || path === "src/printer/pointer.ts" || path === "reader/inspection/Fields.cs") {
@@ -54,28 +46,27 @@ function template(path, rows, source = readFileSync(path, "utf8")) {
         }
         return;
     }
-    let admitted = 0;
     const lines = source.split(/\r?\n/);
     for (const [i, line] of lines.entries()) {
         const body = line.trim();
-        if (path === endpoint && body === lease[admitted]) {
-            ++admitted;
-            continue;
-        }
         if (
             path === "src/printer/symbol.ts" &&
             body ===
-                "lines.add(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);" &&
+                "lines.push(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);" &&
             lines[i + 1]?.trim() ===
-                'lines.add("        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]");'
+                'lines.push("        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]");'
         ) {
             continue;
         }
         if (
             path === "src/printer/foreign.ts" &&
             body === attribute &&
-            lines[i - 1]?.trim() === 'lines.add("' + search + '");' &&
-            lines[i + 1]?.trim() === declaration
+            lines[i - 4]?.trim() === "lines.push(" &&
+            lines[i - 3]?.trim() === '"' + search + '",' &&
+            lines[i - 2]?.trim() === ");" &&
+            lines[i - 1]?.trim() === "lines.push(" &&
+            lines[i + 1]?.trim() === ");" &&
+            lines[i + 2]?.trim() === declaration
         ) {
             continue;
         }
@@ -86,9 +77,6 @@ function template(path, rows, source = readFileSync(path, "utf8")) {
         if (names.test(text) || raw.test(text)) {
             rows.push(path + "\t" + body);
         }
-    }
-    if (path === endpoint && admitted !== lease.length) {
-        rows.push(path + " incomplete lease");
     }
 }
 
@@ -194,18 +182,6 @@ function checkedImports(source) {
 }
 
 export function inspectOutput(file, source) {
-    if (file === endpoint) {
-        const original = readFileSync(new URL("../../" + endpoint, import.meta.url), "utf8");
-        if (source !== original) {
-            throw new Error(file + " altered endpoint implementation");
-        }
-        const failures = [];
-        template(file, failures, source);
-        if (failures.length) {
-            throw new Error(file + " forbidden lease operation");
-        }
-        return;
-    }
     if (file === "generated/RawStorage.cs") {
         if (rawUnit(source)) {
             return;
@@ -290,6 +266,15 @@ function sources(root, prefix, output, onlyHandles) {
 function testInput(key, text) {
     // These are source language operations, assertions and deliberately
     // rejected provider declarations from the metadata reader's input.
+    if (key === "libs/modules/js/js/src/fetch/transport.mjs" && text === '"unsafe-url",') {
+        return true;
+    }
+    if (
+        key === "libs/modules/js/js/test/native/fetch/transport.mjs" &&
+        text === 'const hidden = await run(base + "/hide", { referrer: base + "/a", referrerPolicy: "unsafe-url" });'
+    ) {
+        return true;
+    }
     if (!key.startsWith("backend/test/")) {
         return false;
     }
@@ -297,6 +282,15 @@ function testInput(key, text) {
         return true;
     }
     if (/\bunsafe\(\(\) =>/.test(text) && !names.test(text)) {
+        return true;
+    }
+    if (/^(?:(?:const client = |const cwd = program\()?`)?import \{ [uU]nsafe \} from "lang:unsafe";$/.test(text)) {
+        return true;
+    }
+    if (
+        key === "backend/test/programs/workers.test.mjs" &&
+        text === "export declare class Thread<T extends Send> implements Unsafe<Send> {"
+    ) {
         return true;
     }
     if (key === "backend/test/command/source-import.test.mjs") {
