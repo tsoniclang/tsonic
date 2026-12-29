@@ -1,4 +1,4 @@
-import { Evaluate } from "../../tree/statement.js";
+import { Hold } from "../../tree/statement.js";
 import { is, Error } from "@platform/core";
 import { type ExpressionKind, Call, Literal, Read, Projection, Field, Element } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
@@ -26,7 +26,7 @@ import { type Expression, Mapping, Optional, Matches, Remap, VariantPath } from 
 import { concat } from "../../platform/format.js";
 import { absence, nullable } from "../../layout/union.js";
 import { type Frame, type ExpressionId } from "../frame/frame.js";
-import { Forms } from "../types/typing.js";
+import { Forms, valueType } from "../types/typing.js";
 import { ArmSource, armPath, pack, selectArm } from "./arm.js";
 export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     const program: borrow<Program> = forms.program;
@@ -227,7 +227,10 @@ export function convertUnion(
         if (is<Optional>(at) && at.value === null) {
             return source.value;
         }
-        frame.statement(new Evaluate(source.value));
+        const name = frame.fresh();
+        let absenceValue = new Hold(name, source.value);
+        absenceValue.annotation = valueType(frame.tree, forms, source.type);
+        frame.statement(absenceValue);
         return frame.expression(new Optional(null));
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {

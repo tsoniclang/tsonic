@@ -57,6 +57,7 @@ import {
     TailValue,
     Field,
     Global,
+    Address,
     Element,
     Load,
     Matches,
@@ -125,18 +126,24 @@ import type { Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
-    const value = writeUse(frame, page, use);
+    const value = writeUse(frame, page, use, null);
     if (value === null) {
         throw new Error("Selected operand has no Rust value");
     }
     return value;
 }
-export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+export function writeUse(frame: mut<Frame>, page: Source, use: Use, owner: Point | null): ExpressionId | null {
     const child = writeExpression(frame, page, use);
-    return finishUse(frame, page, use, child);
+    return finishUse(frame, page, use, child, owner);
 }
 
-function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionId | null): ExpressionId | null {
+function finishUse(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    child: ExpressionId | null,
+    owner: Point | null,
+): ExpressionId | null {
     const source = page.body.expression(use.expression);
     if (
         child === null ||
@@ -149,6 +156,10 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
     const value = observe(frame, page, use, child);
     const temporary = use.save;
     const conversion = use.convert;
+    const separate =
+        (owner === null || !samePoint(owner, use.handoff)) &&
+        !samePoint(use.observe, use.handoff) &&
+        (conversion === null || !samePoint(conversion, use.handoff));
     // A deferred loan selects its place here. Its saved selectors have
     // already run. Acquiring the address waits until the call handoff.
     if (
@@ -162,7 +173,7 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
         if (conversion !== null) {
             proceed(frame, page, conversion);
         }
-        if (!samePoint(use.observe, use.handoff) && (conversion === null || !samePoint(conversion, use.handoff))) {
+        if (separate) {
             proceed(frame, page, use.handoff);
         }
         return value;
@@ -187,13 +198,13 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
     let delivered = actual;
     if (temporary !== null) {
         const saved = page.body.binding(temporary);
-        const owner =
+        const saveOwner =
             is<Lend>(use.access) &&
             is<Immediate>(use.activation) &&
             saved.mode.owned() &&
             saved.storage.conditional &&
             pointer(page.program, saved.type, use.mode, page.layout);
-        delivered = owner ? frame.saveOwner(page, temporary, actual) : save(frame, page, temporary, actual);
+        delivered = saveOwner ? frame.saveOwner(page, temporary, actual) : save(frame, page, temporary, actual);
     }
     if (conversion !== null) {
         if (temporary === null) {
@@ -212,7 +223,10 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
             delivered = borrowPlace(frame, page, use, delivered, true);
         }
     }
-    if (!samePoint(use.observe, use.handoff) && (conversion === null || !samePoint(conversion, use.handoff))) {
+    if (separate) {
+        if (temporary === null) {
+            return afterValue(frame, page, delivered, use.handoff);
+        }
         proceed(frame, page, use.handoff);
     }
     return delivered;
@@ -412,18 +426,31 @@ function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: N
 }
 
 function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
-    if (use.save !== null || use.convert !== null || !is<CopyValue>(use.access)) {
-        return operand(frame, page, use);
+    const saved = use.save;
+    const source = page.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
+    const global = is<Read>(kind) && !is<BindingRef>(kind.root);
+    if ((saved !== null && !global) || use.convert !== null || !is<CopyValue>(use.access)) {
+        const native = operand(frame, page, use);
+        return frame.tree.isReference(native) ? frame.tree.dereference(native) : native;
     }
     const value = writeExpression(frame, page, use);
     if (value === null) {
         throw new Error("Missing Rust comparison operand");
     }
     proceed(frame, page, use.observe);
+    let place = frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
+    if (saved !== null) {
+        // A module item is stable across the other operand. Store its address
+        // rather than attempting to move a non-Copy value out of a static.
+        const loan = frame.expression(new Address(place, false, true));
+        const staged = save(frame, page, saved, loan);
+        place = frame.tree.dereference(staged);
+    }
     if (!samePoint(use.observe, use.handoff)) {
         proceed(frame, page, use.handoff);
     }
-    return frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
+    return place;
 }
 
 function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
@@ -442,12 +469,12 @@ function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
 
 function writePrefix(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Prefix<Use>): ExpressionId | null {
     for (let i: uint32 = 0; i < rowCount(node.effects); i += 1) {
-        const value = writeUse(frame, page, rowAt(node.effects, i));
+        const value = writeUse(frame, page, rowAt(node.effects, i), null);
         if (value !== null) {
             frame.statement(new Evaluate(value));
         }
     }
-    return writeUse(frame, page, node.result);
+    return writeUse(frame, page, node.result, null);
 }
 
 export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index: uint32): ExpressionId {
@@ -738,7 +765,7 @@ export function directFuture(frame: mut<Frame>, page: Source, use: Use): Express
         taskBody(frame, page, kind) !== null
     ) {
         const future = writeCall(frame, page, use, kind, true);
-        const task = finishUse(frame, page, use, future);
+        const task = finishUse(frame, page, use, future, null);
         if (task === null) {
             throw new Error("Missing direct task producer");
         }
@@ -790,7 +817,7 @@ function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: P
 
 function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, result: ExpressionRef): ExpressionId {
     frame.begin();
-    const answer = writeUse(frame, page, use);
+    const answer = writeUse(frame, page, use, install);
     let value: ExpressionId;
     if (answer === null) {
         if (!page.program.types.kind(page.body.expression(use.expression).type).same(kindVoid)) {

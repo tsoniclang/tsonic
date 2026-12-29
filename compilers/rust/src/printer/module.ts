@@ -544,7 +544,7 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
-    out.text("pub(crate) static VALUE_");
+    out.text(row.constant ? "pub(crate) const VALUE_" : "pub(crate) static VALUE_");
     out.text(decimal(row.index));
     out.text(": ");
     if (row.lazy) {

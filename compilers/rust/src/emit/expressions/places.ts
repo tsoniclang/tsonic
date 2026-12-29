@@ -173,6 +173,10 @@ export function borrowPlace(
 ): ExpressionId {
     const type = page.body.expression(use.expression).type;
     const boxed = use.mode.read() && page.program.types.kind(type).same(kindInterface) && !page.layout.sliced(type);
+    const native = frame.tree.expressions.at(value);
+    if (boxed && is<Load>(native) && !native.safe) {
+        return native.pointer;
+    }
     const place = boxed ? frame.expression(new Load(value, true)) : value;
     return frame.expression(new Address(place, use.mode.mutable(), reference));
 }
@@ -321,7 +325,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const observed = frame.tree.isReference(value) && is<CopyValue>(use.access) ? frame.tree.dereference(value) : value;
     if (
         is<CopyValue>(use.access) &&
-        !use.last &&
+        (!use.last || is<Global>(frame.tree.expressions.at(observed))) &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
         use.place !== null
     ) {

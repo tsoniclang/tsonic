@@ -198,7 +198,7 @@ export function exhaust(
 export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
     const close: borrow<Use | null> = loop.close;
     if (close !== null) {
-        const action = writeUse(frame, page, close);
+        const action = writeUse(frame, page, close, null);
         if (action !== null) {
             frame.statement(new Evaluate(action));
         }

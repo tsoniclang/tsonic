@@ -217,7 +217,7 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
 }
 
 function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: Evaluate<Use>): void {
-    const result = writeUse(frame, page, node.value);
+    const result = writeUse(frame, page, node.value, null);
     const child = page.body.expression(node.value.expression);
     if (is<Wait<Use, Suspension>>(child.kind) && page.program.types.kind(child.type).same(kindVoid)) {
         return;
@@ -242,7 +242,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
             }
         }
     }
-    const given = initial === null ? null : writeUse(frame, page, initial);
+    const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
     const value =
         given === null || initial === null
             ? null
