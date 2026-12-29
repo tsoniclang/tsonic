@@ -1,6 +1,7 @@
 import { ProofOnly, Complete, Observe } from "../../core/bodies/structure.js";
 import { Child } from "../../core/bodies/links.js";
 import {
+    ArmInstalls,
     Coalesce,
     Prefix,
     Conditional,
@@ -586,29 +587,35 @@ class Expressions {
                 : widenArm(frame, source, row.type, value);
             value = deliver(frame, source.node, wide, task.fork.mode, new ProofOnly());
         }
-        const block = task.fork.arm(frame, row, value);
+        const arm = task.fork.arm(frame, row, value);
         if (yes === null) {
             const acquire = child !== null && implicit(rows, child, row.type) ? frame.builder.acquisition(null) : null;
-            this.arm(frame, rows, row, new Arm(task.visit, task.fork, block, task.selection, acquire));
+            this.arm(frame, rows, row, new Arm(task.visit, task.fork, arm, task.selection, acquire));
             return;
         }
-        const result = task.fork.finish(frame, row, yes, block);
+        const result = task.fork.finish(frame, row, yes.block, arm.block);
+        const installs = new ArmInstalls(yes.install, arm.install);
         this.results.put(deliver(frame, row.node, result, task.visit.mode, new Observe()));
         const choice = task.selection === null ? row.meaning : task.selection.choice;
         const tested = frame.occurrences.child(task.fork.decision);
         const take = frame.builder.point(new Complete());
         const first = frame.occurrences.child(take);
         if (is<ShortCircuit>(choice)) {
-            finishKind(frame, task.visit, new Logical<Child>(tested, choice.decisive, first), result !== null);
+            finishKind(
+                frame,
+                task.visit,
+                new Logical<Child>(tested, choice.decisive, first, installs),
+                result !== null,
+            );
         } else if (
             is<Choice>(choice) &&
             implicit(rows, choice.yes, row.type) &&
             (selection === null || selection.suffix === null)
         ) {
-            finishKind(frame, task.visit, new Coalesce<Child>(tested, first, task.acquire), result !== null);
+            finishKind(frame, task.visit, new Coalesce<Child>(tested, first, task.acquire, installs), result !== null);
         } else {
             const second = frame.occurrences.child(take);
-            finishKind(frame, task.visit, new Conditional<Child>(tested, first, second), result !== null);
+            finishKind(frame, task.visit, new Conditional<Child>(tested, first, second, installs), result !== null);
         }
     }
 

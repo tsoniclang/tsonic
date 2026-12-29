@@ -64,10 +64,10 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import { OpenNumber } from "../types/builtins/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { active } from "./active.js";
-import type { Kept } from "./kept.js";
+import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
 import { trim } from "./tidy.js";
-import { Uses } from "./uses.js";
+import { Uses } from "./retention/uses.js";
 
 // What a body calls, and where. The place is null for a function that is used as a value.
 export class BodyUse implements ImplicitlyCopyable {

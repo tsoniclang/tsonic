@@ -24,9 +24,9 @@ import {
     type owned,
     type uint32,
 } from "../platform/core.js";
-import { allOf, type Kept } from "./kept.js";
-import { Renumbering } from "./renumber.js";
-import { complete, Uses } from "./uses.js";
+import { allOf, type Kept } from "./retention/kept.js";
+import { Renumbering } from "./retention/renumber.js";
+import { complete, Uses } from "./retention/uses.js";
 
 function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<Arena<Row>>, row: Row): void {
     for (let i: uint32 = 0; i < marks.count(); i += 1) {

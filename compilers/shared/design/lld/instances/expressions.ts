@@ -8,6 +8,9 @@
  * circuit, loop iteration or suspended expression. A skipped child contributes no use, phase or demand.
  * Map Read.acquire, Projection.acquire and Coalesce.acquire with their
  * retained occurrence. Only the present arm owns the last of these.
+ * On a retained choice relocate each ArmInstalls point with its own
+ * write, preserving predicate order and absence. A folded choice has
+ * only its selected result. Never retain a skipped installation.
  * Keep the operation's exact phase through substitution and compaction.
  */
 

@@ -1,4 +1,4 @@
-import { Install as InstallPhase } from "../../core/bodies/structure.js";
+import { Install as InstallPhase, type Point } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
 import { Origin, roleArgument } from "../../core/storage/origin.js";
@@ -45,12 +45,14 @@ export function operand(frame: mut<Frame>, value: Taken): Operand {
     return value;
 }
 
-export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): void {
+export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): Point | null {
     if (slot === null || value === null) {
-        return;
+        return null;
     }
     const place = frame.builder.place(slot);
-    frame.emit(origin, new Write(place, value, null), new InstallPhase());
+    const point = frame.builder.point(new InstallPhase());
+    frame.emitAt(origin, new Write(place, value, null), point);
+    return point;
 }
 
 // Taking a constant creates a fresh value. A path or view borrows the constant itself.

@@ -170,6 +170,33 @@ function deviceProject(source, messages = false) {
     return check({ library: true, roots: [["app", "entry"]], modules, ambient: { app: ["lang:all"] } });
 }
 
+test("a device-only closure exposes its data in capture order without host execution", () => {
+    const project = deviceProject(`export function run(n: uint32, enabled: boolean): void {
+        each(i => { if (enabled) { const x = i + n; } });
+    }`);
+    assert.equal(api.environmentWidth(project, 0), 2);
+    const empty = deviceProject("export function run(): void { each(i => {}); }");
+    assert.equal(api.environmentWidth(empty, 0), 0);
+});
+
+test("a selected host closure has an environment and a closure from another entry does not", () => {
+    const project = check({
+        library: true,
+        source: `
+            export function run(x: int32): int32 {
+                const read = (): int32 => x;
+                return read();
+            }
+            export function other(): int32 {
+                const zero = (): int32 => 0;
+                return zero();
+            }
+        `,
+    });
+    assert.equal(api.environmentWidth(project, 0), 1);
+    assert.throws(() => api.environmentWidth(project, 1), /Closure environment was not selected/);
+});
+
 test("a kernel helper invoked with different environments publishes both launches", () => {
     const project = deviceProject(`function relay(f: (n: uint32) => void): void { each(f); }
         export function run(): void { relay(i => {}); relay(i => {}); }`);

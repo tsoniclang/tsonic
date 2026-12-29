@@ -4,6 +4,7 @@ import type { Body } from "../../src/core/bodies/body.js";
 import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import {
     AppendRange,
+    ArmInstalls,
     Conditional,
     Construct,
     type ConstructionPart,
@@ -50,9 +51,9 @@ import { Copy } from "../../src/core/operations/transfer.js";
 import { Block } from "../../src/core/storage/block.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { SlotName, type SlotId } from "../../src/core/storage/slot.js";
-import { allOf, Kept } from "../../src/instances/kept.js";
+import { allOf, Kept } from "../../src/instances/retention/kept.js";
 import { tidy } from "../../src/instances/tidy.js";
-import { Uses } from "../../src/instances/uses.js";
+import { Uses } from "../../src/instances/retention/uses.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
@@ -393,7 +394,10 @@ function ternary(stamps: mut<BodyStamps>, effect: boolean): Body {
     const none = new Block(0, 0);
     builder.append(block, at(2), new Choose(place, none, none), decision);
     const result = builder.point(new Complete());
-    builder.endExpression(value, new Conditional<Child>(new Child(test, ownedPassing, take, decision), yes, no));
+    builder.endExpression(
+        value,
+        new Conditional<Child>(new Child(test, ownedPassing, take, decision), yes, no, new ArmInstalls(null, null)),
+    );
     builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, result, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
