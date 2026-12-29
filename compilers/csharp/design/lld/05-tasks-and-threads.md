@@ -149,8 +149,9 @@ non-independent root to a pending, unregistered execution after the call
 succeeds. Its poll leaves the completed value or failure with the job.
 Retiring the root clears registration. Moving a job preserves registration.
 Detach retires the wake before await, publication, background transfer or
-close. If admission fails, close the work and return the original failure
-as the job's outcome for its owner.
+close. If admission fails, close the work and return the failure as the
+job's outcome for its owner. A failure during release replaces the admission
+failure for both a retained job and a background handoff.
 
 Hand both a background statement and `task.background` to the same
 non-independent frame, even on inline completion. The operation returns
