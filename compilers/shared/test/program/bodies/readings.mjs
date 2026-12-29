@@ -58,6 +58,32 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export async function presentConversions(api) {
+    for (const n of [6, 7]) {
+        const file = new URL("../../cases/corpus/interfaces/choices/choice-parameter-" + n + ".ts", import.meta.url);
+        const source = await readFile(file, "utf8");
+        const selected = selection(api, { library: true, source }, "f");
+        const body = api.textBody(selected, "f", null);
+        function operand(use, expected) {
+            const row = api.textExpression(body, use.expression);
+            assert.equal(api.variantExpression(row.kind), expected);
+            return row.kind.value;
+        }
+        const block = api.textStatement(body, body.root).kind.value;
+        const returned = api.textStatement(body, block.children[0]).kind.value;
+        const call = operand(returned.value, "Call");
+        const choice = operand(call.inputs[0], "Conditional");
+        const test = operand(choice.test, "TypeTest");
+        const yes = operand(choice.yes, "Cast");
+        const no = operand(choice.no, "Cast");
+        assert.ok(yes.delivery !== null && no.delivery !== null);
+        const projection = operand(yes.value, "Projection");
+        const saved = operand(projection.base, "Read");
+        assert.equal(saved.root.value.position, test.value.save.position);
+        operand(test.value, n === 6 ? "Call" : "Conditional");
+    }
+}
+
 export function switchSubjects(api) {
     for (const [input, subject, direct] of [
         ["n: int32", "n", true],

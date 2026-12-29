@@ -164,7 +164,7 @@ function directRead(frame: mut<Frame>, row: TypedExpression, slot: SlotId, mode:
 
 function projectedPresence(frame: Frame, rows: TypedRows, choice: Choice, suffix: boolean): boolean {
     const yes = rows.expressions.at(choice.yes);
-    return suffix && is<Present>(yes.meaning) && !frame.targets.kind(yes.type).same(kindNever);
+    return !is<Present>(yes.meaning) || (suffix && !frame.targets.kind(yes.type).same(kindNever));
 }
 
 function testKind(frame: mut<Frame>, check: Tested, acquire: Point | null): TypeTest<Child> {
@@ -368,9 +368,7 @@ class Expressions {
             this.push(Visit.value(op.value, op.lent ? readPassing : ownedPassing));
             return;
         }
-        if (!is<Present>(op)) {
-            open(frame, row);
-        }
+        open(frame, row);
         if (this.constant(frame, rows, row, visit)) {
             return;
         }
@@ -608,16 +606,17 @@ class Expressions {
         const branch = current.meaning;
         if (!is<Present>(branch)) {
             this.push(Visit.value(root, null));
-        } else if (path.next !== null) {
+        } else {
             const held = rowAt(this.values, rowCount(this.values) - 1);
             if (!is<Id<Slot>>(held)) {
                 throw new Error("Missing saved projection base");
             }
-            if (branch.payload) {
+            const nested = branch.payload && (path.next !== null || !path.leaf.same(root));
+            if (nested) {
                 open(frame, current);
             }
             directRead(frame, rows.expressions.at(branch.source), held, readPassing);
-            if (branch.payload) {
+            if (nested) {
                 const kind = pathKind(frame, rows, root);
                 frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
             }
@@ -694,36 +693,39 @@ class Expressions {
         this.push(task);
         const first = task.yes === null;
         const child = first ? task.fork.yes : task.fork.no;
+        const selection = task.selection;
+        const mode = task.fork.mode;
         if (child === null) {
             this.put(constant(frame, row.type, truth(first)));
+        } else if (
+            is<Present>(rows.expressions.at(child).meaning) &&
+            (selection === null || selection.suffix === null)
+        ) {
+            // Coalesce already owns this child. Deliver the payload to the
+            // fork without evaluating the left expression or opening a node.
+            if (selection === null && !frame.admit(rows.expressions.at(child).node)) {
+                return;
+            }
+            const visit = task.visit.invoked
+                ? Visit.callee(rows, child, rows.changes(child))
+                : Visit.value(child, mode);
+            const transfer = selection === null ? null : selection.project.transfer;
+            const project = new Project(visit, new Segment(child, null), transfer);
+            const held = popRow(this.values);
+            const value = project.finish(frame, rows, held, this.segments);
+            this.put(value);
         } else if (task.visit.statement && task.fork.slot === null && is<Choice>(row.meaning)) {
             this.push(statement(frame, rows, child));
         } else if (task.visit.invoked) {
             this.push(Visit.callee(rows, child, rows.changes(child)));
-        } else {
-            this.child(frame, rows, task.visit, task.selection, child, task.fork.mode);
-        }
-    }
-
-    private child(
-        this: mut<Expressions>,
-        frame: mut<Frame>,
-        rows: TypedRows,
-        visit: Visit,
-        selection: Selection | null,
-        id: ExpressionId,
-        mode: PassingMode,
-    ): void {
-        if (selection === null) {
-            this.push(Visit.value(id, mode));
+        } else if (selection === null) {
+            this.push(Visit.value(child, mode));
         } else {
             const project = selection.project;
             const transfer = project.transfer;
-            const result = selection.suffix === null ? id : transfer === null ? project.visit.id : transfer.operand;
-            if (selection.suffix !== null || !is<Present>(rows.expressions.at(id).meaning)) {
-                open(frame, rows.expressions.at(result));
-            }
-            this.push(new Project(Visit.value(result, mode), new Segment(id, selection.suffix), transfer));
+            const result = selection.suffix === null ? child : transfer === null ? project.visit.id : transfer.operand;
+            open(frame, rows.expressions.at(result));
+            this.push(new Project(Visit.value(result, mode), new Segment(child, selection.suffix), transfer));
         }
     }
 
@@ -1153,7 +1155,7 @@ class Expressions {
                 const leaf = project.path.leaf;
                 if (root === null) {
                     frame.occurrences.stopExpression(frame.builder, project.visit.mode ?? ownedPassing);
-                } else if (project.path.next !== null || !is<Present>(rows.expressions.at(leaf).meaning)) {
+                } else {
                     const outer = project.path.next === null ? leaf : project.visit.id;
                     const kind = pathKind(frame, rows, outer);
                     finishKind(frame, project.visit, move(kind), value !== null);
