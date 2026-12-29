@@ -102,6 +102,8 @@ function invalid(
         path,
         item: null,
         native: null,
+        site: null,
+        related: null,
     });
 }
 
@@ -324,6 +326,8 @@ function wrongItem(
         path: null,
         item,
         native: null,
+        site: null,
+        related: null,
     });
 }
 

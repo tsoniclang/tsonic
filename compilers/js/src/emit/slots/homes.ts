@@ -371,7 +371,7 @@ export class Homes {
                     continue;
                 }
                 const returned = is<Leave>(operation) ? finished(operation) : null;
-                if (returned !== null && returned.same(slot)) {
+                if (returned !== null && returned.same(slot) && isResult(rows.slot(slot))) {
                     this.mention(slot, levels, spot);
                     continue;
                 }

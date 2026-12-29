@@ -225,6 +225,10 @@ does not suppress a factory. A dependency has its own settings even when its fir
 Use the logical settings name `tsonic.json` within each package, so that `./grammar` names `grammar.ts` in
 that package's source root. Show the installed settings path in a diagnostic by looking up its package instance.
 
+For an input issue caused by a finding, follow the registration and rule with
+the inner site and any related site. Show the file, one-based line and column
+and the value at each site. Label a generated driver as generated.
+
 The compiler package supplies `common:prelude` through its automatic imports. Use its ordinary maps, sets and text
 operations. Where a file joins text and paths, name the path import `joinPath` to leave the text extension visible.
 Use positions belonging to the text being sliced. Keep the offsets of settings and reported places in UTF-16.

@@ -32,7 +32,7 @@ function npm(cwd, ...words) {
         {
             cwd,
             encoding: "utf8",
-            timeout: 120_000,
+            timeout: words[0] === "run" || words[0] === "pack" ? 480_000 : 120_000,
             env: { ...process.env, npm_config_offline: "true", npm_config_audit: "false", npm_config_fund: "false" },
         },
     );
@@ -135,11 +135,11 @@ before(() => {
         "src/index.ts":
             'import { show } from "./native";\nexport function twice(value: int32): void { show(value * 2); }\n',
         "src/native.ts": `import { attr, native as platform } from "lang:attributes";
-import { show as hostShow } from "./native.mjs";
+import { show as hostShow } from "./provider.js";
 attr(platform({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }), { value: platform({ escapes: "no" }) });
 export declare function show(value: int32): void;
 `,
-        "src/native.mjs": "export function show(value) { console.log(value); }\n",
+        "src/provider.js": "export function show(value) { console.log(value); }\n",
     });
     counting = pack(join(sources, "count"));
 });

@@ -272,7 +272,7 @@ export function places(program: Program, external: External): uint32 {
 
 // The links of the functions that the output uses, in the order of their first use, and all classes of plain data.
 export class FunctionLinks {
-    rows: List<FunctionLink>;
+    private rows: List<FunctionLink>;
     private fields: List<FieldLink>;
     conversions: Conversions;
     // By function or field: the position of its first conversion.
