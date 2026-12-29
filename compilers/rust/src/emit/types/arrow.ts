@@ -21,7 +21,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { contentType, type Forms } from "./typing.js";
 
-export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
+export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < forms.program.types.parameterCount(id); i += 1) {
         const input = forms.program.types.parameterType(id, i);
@@ -52,7 +52,8 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         return false;
     }
     const run = tree.types.run(inputs);
-    const form = forms.layout.arrow(forms.program, id);
+    let form = forms.layout.arrow(forms.program, id);
+    form.bound = form.bound && exposed;
     const group = form.group;
     if (group !== null) {
         tree.queues.group(group, form.executor);

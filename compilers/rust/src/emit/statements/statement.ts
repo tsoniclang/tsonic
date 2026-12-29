@@ -4,8 +4,8 @@ import { proceed, continues } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
-import { Address, Filled, Vector, FunctionValue as NativeFunction } from "../../tree/expression.js";
-import { bound } from "../operations/list.js";
+import { Address, Cloned, Filled, Vector, FunctionValue as NativeFunction } from "../../tree/expression.js";
+import { split } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
 import { rawCall } from "../expressions/calls.js";
@@ -28,7 +28,7 @@ import { Path, ContinueHere, Impossible, BoundCheck, Proven, TestOnly } from "@p
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
-import { kindArray, kindList } from "@types/domains/domains";
+import { kindArray, kindList, kindNever } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -54,7 +54,6 @@ import {
     ErrorValue,
     Offer as YieldValue,
     IndexGuard,
-    Bisect,
     exitLoop,
     type Statement,
 } from "../../tree/statement.js";
@@ -365,10 +364,9 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
 function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Split<Use>): void {
     const source = operand(frame, page, node.source);
     const at = operand(frame, page, node.at);
-    bound(frame, page, eventAt(page.body, node.begin), source);
+    const pair = split(frame, page, node, source, at);
+    frame.statement(pair);
     point(frame, page, node.begin);
-    const bisect = new Bisect(source, at, frame.name(node.left), frame.name(node.right), node.mode.mutable());
-    frame.statement(bisect);
     point(frame, page, node.end);
 }
 
@@ -823,6 +821,9 @@ function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: Express
             return;
         }
     }
+    if (value !== null) {
+        frame.statement(new EvaluateValue(value));
+    }
 }
 function empty(frame: mut<Frame>): Block {
     frame.begin();
@@ -835,10 +836,19 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
         const old = page.body.binding(previous.saved);
         const observed = pointer(page.program, old.type, old.mode, page.layout)
             ? frame.expression(new Address(place, old.mode.mutable(), true))
-            : place;
+            : page.layout.bitwise(old.type)
+              ? place
+              : frame.expression(new Cloned(place));
         save(frame, previous.saved, observed);
     }
     const value = operand(frame, page, node.value);
+    if (
+        !eventAt(page.body, node.replace).reachable ||
+        page.program.types.kind(page.body.expression(node.value.expression).type).same(kindNever)
+    ) {
+        frame.statement(new EvaluateValue(value));
+        return;
+    }
     const wanted = page.body.expression(node.place.expression).type;
     const installed = deliverUnion(frame, page, node.value, value, wanted);
     replace(frame, page, node, place, installed);

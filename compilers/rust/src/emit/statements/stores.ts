@@ -70,9 +70,11 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
     const value =
         prepared !== null
             ? prepared.value
-            : is<BindingRef>(source)
-              ? frame.local(source)
-              : constant(frame.tree, new Forms(page.program, page.layout), source);
+            : source === null
+              ? null
+              : is<BindingRef>(source)
+                ? frame.local(source)
+                : constant(frame.tree, new Forms(page.program, page.layout), source);
     if (value === null) {
         throw new Error("Missing Rust installation source");
     }

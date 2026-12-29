@@ -46,7 +46,7 @@ export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, str
     const typesOf = new Forms(program, forms);
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
-        if (program.types.kind(type).same(kindCallable) && !arrow(tree, typesOf, type)) {
+        if (program.types.kind(type).same(kindCallable) && !arrow(tree, typesOf, type, i < structs.exposed)) {
             return internal("function signature", null);
         }
     }

@@ -7,7 +7,8 @@ import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
 import { type uint32 } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
-import { Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
+import { rowAt, rowCount } from "@platform/list";
+import { Field, Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
 import { Assign, Declare, Hold, Grow, PushItem } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
@@ -107,9 +108,17 @@ export function appendRange(
     proceed(frame, page, at.point);
 }
 
-export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
+export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<Use>, value: ExpressionId): void {
     const name = frame.name(group.binding);
     frame.statement(new Hold(name, value));
+    const type = page.body.binding(group.binding).type;
+    for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
+        const path = fieldPath(page.program, page.layout.fields, type, i);
+        const source = frame.local(group.binding);
+        const part = frame.expression(new Field(source, path));
+        const home = frame.name(rowAt(group.parts, i));
+        frame.statement(new Hold(home, part));
+    }
 }
 
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {

@@ -482,7 +482,6 @@ export class PinnedFrame implements ImplicitlyCopyable {
 }
 
 export type Statement =
-    | Bisect
     | IndexGuard
     | PushItem
     | JoinExit
@@ -747,20 +746,6 @@ export class IndexGuard implements ImplicitlyCopyable {
     }
 }
 
-export class Bisect implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    readonly index: Id<Expression>;
-    readonly left: Id<Binding>;
-    readonly right: Id<Binding>;
-    readonly mutable: boolean;
-    constructor(value: Id<Expression>, index: Id<Expression>, left: Id<Binding>, right: Id<Binding>, mutable: boolean) {
-        this.value = value;
-        this.index = index;
-        this.left = left;
-        this.right = right;
-        this.mutable = mutable;
-    }
-}
 export class ReserveList implements ImplicitlyCopyable {
     readonly target: Id<Binding>;
     readonly source: Id<Expression>;

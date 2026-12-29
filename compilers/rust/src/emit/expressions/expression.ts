@@ -162,10 +162,20 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
         return writeLiteral(frame, page, id, node);
     }
     if (is<Read>(node)) {
-        return writeRead(frame, page, id, node);
+        const result = writeRead(frame, page, id, node);
+        const at = node.acquire;
+        if (at !== null) {
+            proceed(frame, page, at);
+        }
+        return result;
     }
     if (is<Projection<Use>>(node)) {
-        return writeProjection(frame, page, id, node);
+        const result = writeProjection(frame, page, id, node);
+        const at = node.acquire;
+        if (at !== null) {
+            proceed(frame, page, at);
+        }
+        return result;
     }
     if (is<TypeTest<Use>>(node)) {
         return writeTypeTest(frame, page, id, node);
@@ -409,7 +419,7 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
             appendRange(frame, page, node.receiver, part, value);
         } else {
             const value = operand(frame, page, part.source);
-            installGroup(frame, part, value);
+            installGroup(frame, page, part, value);
             for (let j: uint32 = 0; j < rowCount(part.fields); j += 1) {
                 const field = rowAt(part.fields, j);
                 const installed = operand(frame, page, field.value);
@@ -522,13 +532,8 @@ function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: St
     return node.background ? frame.expression(new Launch(task, 0, "detach", null)) : task;
 }
 
-function writeWait(
-    frame: mut<Frame>,
-    page: Source,
-    id: ExpressionRef,
-    node: Wait<Use, Suspension>,
-): ExpressionId | null {
-    const selected = page.body.expression(node.task.expression);
+export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
+    const selected = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = selected.kind;
     if (
         selected.reachable &&
@@ -536,9 +541,25 @@ function writeWait(
         !kind.target.retainsTask &&
         taskBody(frame, page, kind) !== null
     ) {
-        const future = writeCall(frame, page, node.task.expression, kind, true);
-        const task = finishUse(frame, page, node.task, future);
-        return task === null ? null : awaitValue(frame, page, node.waiting, task, true);
+        const future = writeCall(frame, page, use.expression, kind, true);
+        const task = finishUse(frame, page, use, future);
+        if (task === null) {
+            throw new Error("Missing direct task producer");
+        }
+        return task;
+    }
+    return null;
+}
+
+function writeWait(
+    frame: mut<Frame>,
+    page: Source,
+    id: ExpressionRef,
+    node: Wait<Use, Suspension>,
+): ExpressionId | null {
+    const future = directFuture(frame, page, node.task);
+    if (future !== null) {
+        return awaitValue(frame, page, node.waiting, future, true);
     }
     const task = operand(frame, page, node.task);
     return awaitValue(frame, page, node.waiting, task, false);

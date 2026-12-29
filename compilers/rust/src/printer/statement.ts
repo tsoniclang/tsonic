@@ -32,7 +32,6 @@ import {
     hold,
 } from "./parts.js";
 import {
-    Bisect,
     PushItem,
     JoinBlock,
     JoinExit,
@@ -170,18 +169,6 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(".push(");
         expression(out, tree, row.value);
         out.text(");");
-        return;
-    }
-    if (is<Bisect>(row)) {
-        out.text("let (");
-        out.text(binding(tree, row.left));
-        out.text(", ");
-        out.text(binding(tree, row.right));
-        out.text(") = ");
-        expression(out, tree, row.value);
-        out.text(row.mutable ? ".split_at_mut(" : ".split_at(");
-        expression(out, tree, row.index);
-        out.text(" as usize);");
         return;
     }
     if (is<IndexGuard>(row)) {
@@ -696,7 +683,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
-    out.text("(");
+    out.text("let (");
     out.text(binding(tree, row.first));
     out.text(", ");
     out.text(binding(tree, row.second));

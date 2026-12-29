@@ -24,7 +24,7 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly once: boolean;
     readonly job: boolean;
     exclusive: boolean;
-    readonly bound: boolean;
+    bound: boolean;
     readonly sent: boolean;
     readonly sync: boolean;
     readonly consumes: boolean;

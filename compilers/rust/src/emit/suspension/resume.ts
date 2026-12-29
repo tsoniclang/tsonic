@@ -7,7 +7,7 @@ import { type Use, type ItemDelivery, EntryKey, Finish, ReturnResult, Raise } fr
 import { Ordered, type GeneralRef, type End, EndValue } from "@program/targets/control/cleanup";
 import { AwaitResult } from "../../tree/statement.js";
 import { TailValue } from "../../tree/expression.js";
-import { operand } from "../expressions/expression.js";
+import { directFuture, operand } from "../expressions/expression.js";
 import { location } from "../expressions/places.js";
 import { lastEnd, unchanged } from "../statements/exits.js";
 import { childSuffix } from "./close.js";
@@ -228,7 +228,10 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     if (!is<EndValue>(end) || frame.tree.bindings.at(name).manual) {
         return false;
     }
-    const child = operand(frame, page, wait.task);
+    const child = directFuture(frame, page, wait.task);
+    if (child === null) {
+        return false;
+    }
     frame.begin();
     const returned = operand(frame, page, result);
     const prefix = frame.end();

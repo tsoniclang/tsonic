@@ -6,7 +6,7 @@ import { Hold } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { location } from "../expressions/places.js";
-import { outcomesAt } from "../frame/events.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
 import { depart, directFinish } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
@@ -88,12 +88,28 @@ export function sliceBase(frame: mut<Frame>, source: Use, value: ExpressionId): 
     }
     return frame.expression(new Address(value, source.mode.mutable(), false));
 }
-export function split(frame: mut<Frame>, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
+export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();
     args.append(sliceBase(frame, row.source, source));
     args.append(at);
+    const event = eventAt(page.body, row.begin);
+    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
-    const call = new Builtin(name, frame.tree.expressions.run(args), false);
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    const call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
     const value = frame.expression(call);
-    return new Pair(frame.name(row.left), frame.name(row.right), value);
+    let result = value;
+    if (!is<Path>(outcome)) {
+        result = frame.expression(new Method(value, "unwrap"));
+    } else if (
+        !is<Raise>(outcome.transfer.pending.reason) ||
+        !directFinish(page, outcome.transfer) ||
+        is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        frame.begin();
+        depart(frame, page, outcome.transfer, null, null);
+        const failed = frame.end();
+        result = frame.expression(new Fallible(value, failed, false));
+    }
+    return new Pair(frame.name(row.left), frame.name(row.right), result);
 }
