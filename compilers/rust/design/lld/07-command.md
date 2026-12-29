@@ -414,6 +414,11 @@ In `command/target.ts` read the installation's driver bindings. Register the wra
 
 `command/describe.ts` reads `Question.libraries` in discovery order. Each row gives the instance and folder of an installed package that supplied a module. Resolve its native manifest under that folder. Key paths and dependencies by that instance, preserving two installations with the same name. Use `Question.uses` for requested names and exact native paths, `members` for the member spellings and `library` for the output kind. An installation alone demands no emitted call.
 
+The compiler packages for both builds take the compiler auto imports
+from the JavaScript bootstrap project. Keep this input beside the
+ordinary entry and service projection. Use one copy for the Rust
+native build as well. Application auto imports belong to that project.
+
 The installed wrapper registers frame from common:tasks/frame with
 export frame beside install. Its selected id, its caller requirements
 and the result fields come from the same checked driver as launch.
