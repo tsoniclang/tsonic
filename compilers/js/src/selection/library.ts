@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import {
     type RuntimeRole,
     roleTaskBackground,
@@ -630,5 +631,7 @@ export function providerRefusal(request: JavaScriptRequest, position: uint32, me
     const issue = request.selection.facts.providerIssue(request.program, demand, message);
     let refusal = new Refusal(codeProvider, issue.reason, issue.site);
     refusal.related = issue.related;
-    return demand.body === null ? refusal : inBody(request.program, demand.body, refusal);
+    return demand.body === null
+        ? refusal
+        : inBody(request.program, request.selection.body(demand.body, new Host()), refusal);
 }

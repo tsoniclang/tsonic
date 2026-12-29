@@ -12,13 +12,13 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location):
     return placeAddress(frame, source, place);
 }
 
-export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
     const type = source.body.expression(use.expression).type;
     const where: borrow<Location | null> = use.place;
     if (is<SelectOnly>(use.access)) {
         return value;
     }
-    if (is<Lend>(use.access) && replaceable(source.program.types, type, use.mode.local())) {
+    if (location && is<Lend>(use.access) && replaceable(source.program.types, type, use.mode.local())) {
         if (value.key !== null) {
             return value;
         }

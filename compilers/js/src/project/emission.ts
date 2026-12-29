@@ -153,7 +153,7 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         const body = request.selection.body(number, new Host());
         const waiting = checkAsync(program, layout, body);
         if (waiting !== null) {
-            return refused(inBody(program, number, waiting));
+            return refused(inBody(program, body, waiting));
         }
     }
     const modules = new OutputModules(program, request.selection);

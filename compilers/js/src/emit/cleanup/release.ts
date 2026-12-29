@@ -1,3 +1,4 @@
+import type { InstanceId } from "@core/storage/key";
 import { Closed } from "../frame/closed.js";
 import { Binding } from "../../tree/binding.js";
 import { Routine } from "../../tree/routine.js";
@@ -6,14 +7,14 @@ import { runtimeAbandon, runtimeReturnIterator } from "../../runtime/catalog.js"
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/declarations/standard";
-import { Cleanup } from "@core/storage/layout";
+import { Cleanup, FieldPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { Error, is, move, type mut } from "@platform/core";
+import { type uint32, Error, is, move, type mut } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { ResourceShape } from "../../layout/model/shape.js";
 import { Arrow, type Expression } from "../../tree/expression.js";
-import { Evaluate, Finalized, Protect, type Statement } from "../../tree/statement.js";
+import { Finalized, Protect, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId, invoke, member, nothing, reference, returning } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -123,6 +124,23 @@ export function released(link: mut<Link>, types: Closed, type: TypeId, value: Ex
             return link.invoke(runtimeAbandon, inputs);
         }
     }
+    const cleanup = types.program.cleanup(type);
+    if (is<Cleanup>(cleanup)) {
+        const hook = cleanup.hook;
+        if (hook !== null && types.layout.classes.method(hook.position)) {
+            let parts = false;
+            for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
+                const part = types.program.part(types.program.at(cleanup.parts, i));
+                if (!is<FieldPart>(part) || types.layout.releasing.has(part.type)) {
+                    parts = true;
+                    break;
+                }
+            }
+            if (!parts) {
+                return hookMethod(link, types, hook, value);
+            }
+        }
+    }
     return endCall(link, types, type, value);
 }
 
@@ -133,4 +151,14 @@ export function releaser(link: mut<Link>, program: Program, layout: Layout, type
     }
     const own = link.release(type);
     return reference(link.tree, own);
+}
+
+export function hookMethod(link: mut<Link>, types: Closed, hook: InstanceId, value: ExpressionId): ExpressionId {
+    const name = types.layout.classes.name(types.program, hook);
+    const callee = member(link.tree, value, name);
+    let inputs = new IdList<Expression>();
+    if (types.layout.selection.facts.needsExecutor(types.layout.selection.facts.bodies.instance(hook))) {
+        executorInput(link, types, inputs);
+    }
+    return invoke(link.tree, callee, inputs);
 }

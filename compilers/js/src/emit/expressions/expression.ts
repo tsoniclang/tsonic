@@ -88,11 +88,11 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     const value = writeExpression(frame, source, use.expression);
-    return observedUse(frame, source, use, value);
+    return observedUse(frame, source, use, value, true);
 }
 
-function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
-    const observed = observe(frame, source, use, value);
+function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
+    const observed = observe(frame, source, use, value, location);
     const saved = save(frame, source, use, observed);
     if (quiet(frame, source, use.observe)) {
         return saved;
@@ -234,7 +234,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (!is<Scalar<Use>>(parent)) {
             throw new Error("Invalid scalar parent");
         }
-        left = observedUse(frame, source, parent.left, left);
+        left = observedUse(frame, source, parent.left, left, true);
     }
 }
 
@@ -391,7 +391,8 @@ export function writeCall(
     let args = createList<Stored>();
     const callee: borrow<Use | null> = node.callee;
     if (callee !== null) {
-        const name = writeUse(frame, source, callee);
+        const callable = writeExpression(frame, source, callee.expression);
+        const name = observedUse(frame, source, callee, callable, false);
         appendRow(args, held(frame, name));
     }
     const receiver: borrow<Use | null> = node.receiver;

@@ -151,7 +151,8 @@ export class Links {
         const home = rowAt(this.instances, row.instance.position);
         const module = home.module;
         const name = home.name === null && module.same(row.root) ? row.name : home.name;
-        replaceRow(this.instances, row.instance.position, new Home(module, name, true, home.local));
+        const local = home.local;
+        replaceRow(this.instances, row.instance.position, new Home(module, name, true, local));
     }
 
     private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {

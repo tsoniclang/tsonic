@@ -21,7 +21,7 @@ class Entries<K, V> {
         const at = this.index;
         if (at >= this.source.len()) return null;
         this.index += 1;
-        const row = this.source[at];
+        const row: borrow<Item<K, V>> = this.source[at];
         return { key: row.key, value: row.value };
     }
 }

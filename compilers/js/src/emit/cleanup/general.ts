@@ -1,9 +1,9 @@
 import type { Departure } from "@program/targets/control/events";
-import { type borrow, Error, is, type mut } from "@platform/core";
+import { type uint32, type borrow, Error, is, type mut } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { type Work, type Entry, Guarded, Install, type StepRef } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
-import { Group, If } from "../../tree/statement.js";
+import { If } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { applyChanges, sampled, writeEnd } from "./ends.js";
@@ -49,7 +49,10 @@ export function writeGeneral(
             if (work.entry.owner.serial !== entry.key.owner.serial) {
                 throw new Error("Missing prepared replacement");
             }
-            frame.statement(new Group(null, installation));
+            for (let i: uint32 = 0; i < installation.count; i += 1) {
+                const item = frame.link.tree.identity(installation, i);
+                frame.include(item);
+            }
         } else if (failure === null) {
             writeEnd(frame, source, work, step.site);
         } else {

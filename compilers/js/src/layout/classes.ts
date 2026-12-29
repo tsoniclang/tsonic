@@ -133,17 +133,19 @@ export class Classes {
                 continue;
             }
             const input = program.input(program.at(row.signature.inputs, 0));
-            if (
-                !input.type.same(owner) ||
-                input.content.owned() ||
-                input.content.mutable() ||
-                selected.indirectCaller(i)
-            ) {
+            if (!input.type.same(owner) || input.content.owned() || selected.indirectCaller(i)) {
                 continue;
             }
             const cleanup = program.cleanup(owner);
-            if (releasing.has(owner) && is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) {
-                continue;
+            if (input.content.mutable()) {
+                if (!releasing.has(owner) || !is<Cleanup>(cleanup) || cleanup.hook === null || !cleanup.hook.same(id)) {
+                    continue;
+                }
+                const body = selection.body(i, new Host());
+                const receiver = body.signature.receiver;
+                if (receiver === null || body.binding(receiver).storage.addressRequired) {
+                    continue;
+                }
             }
             this.add(program, owner, id);
         }

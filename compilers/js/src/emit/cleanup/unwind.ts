@@ -31,7 +31,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { Chain, cleanupOf, endAction, executorInput, method, released, releaser } from "./release.js";
+import { Chain, hookMethod, cleanupOf, endAction, executorInput, method, released, releaser } from "./release.js";
 import { active } from "../values/union.js";
 import { viewed } from "../values/view.js";
 
@@ -147,6 +147,11 @@ function boxed(link: mut<Link>, chain: mut<Chain>, value: ExpressionId): Express
 function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId, value: ExpressionId): ExpressionId {
     const hook = cleanupOf(types.program, type).hook;
     if (hook === null) {
+        return value;
+    }
+    if (types.layout.classes.method(hook.position)) {
+        const call = hookMethod(link, types, hook, value);
+        chain.add(link.tree, new Evaluate(call), types.layout.releasing.hookThrows(type));
         return value;
     }
     const binding = link.instance(types.program, hook);
