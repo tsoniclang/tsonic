@@ -22,8 +22,8 @@ import { Error, is, type uint32 } from "@platform/core";
 import { Path, ValueDelivery, ErrorDelivery, ExhaustedDelivery } from "@program/targets/control/events";
 import { Delivery as Receive } from "../../tree/statement.js";
 import { contextIndex, eventAt, deliveryAt, outcomesAt } from "../frame/events.js";
-import { depart } from "../statements/exits.js";
-import { closePaused } from "./close.js";
+import { depart, splitSignal } from "../statements/exits.js";
+import { closePaused, closePoint } from "./close.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId } from "../frame/frame.js";
@@ -43,10 +43,13 @@ export function awaitValue(
         const closed = suspend(frame, page, wait, active);
         const answer = deliveryAt(page.body, eventAt(page.body, wait.point), wait, active);
         const failure: borrow<Outcome | null> = answer.failed;
-        written(frame, page, eventAt(page.body, wait.point), signalFailed, failure);
+        const event = eventAt(page.body, wait.point);
         frame.begin();
-        if (is<Path>(failure)) {
-            depart(frame, page, failure.transfer, null, null);
+        if (!is<Path>(failure) || !splitSignal(frame, page, event, signalFailed, null)) {
+            written(frame, page, event, signalFailed, failure);
+            if (is<Path>(failure)) {
+                depart(frame, page, failure.transfer, null, null);
+            }
         }
         const failed = frame.end();
         frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, direct));
@@ -65,9 +68,14 @@ import type { Suspension, Resumption, Delivery } from "@program/targets/control/
 
 export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
     proceed(frame, page, wait.point);
-    const closed: borrow<Outcome | null> = deliveryAt(page.body, eventAt(page.body, wait.pending), wait, active).closed;
+    const closed: borrow<Outcome | null> = deliveryAt(
+        page.body,
+        eventAt(page.body, closePoint(page, wait, active)),
+        wait,
+        active,
+    ).closed;
     if (!is<Path>(closed)) {
-        written(frame, page, eventAt(page.body, wait.pending), signalClosed, closed);
+        written(frame, page, eventAt(page.body, closePoint(page, wait, active)), signalClosed, closed);
         return null;
     }
     frame.begin();
@@ -118,7 +126,12 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
     ) {
         return false;
     }
-    const closed: borrow<Outcome | null> = deliveryAt(page.body, eventAt(page.body, wait.pending), wait, active).closed;
+    const closed: borrow<Outcome | null> = deliveryAt(
+        page.body,
+        eventAt(page.body, closePoint(page, wait, active)),
+        wait,
+        active,
+    ).closed;
     if (!is<Path>(closed)) {
         return false;
     }
@@ -255,7 +268,7 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     const owner = location(frame, page, end.value);
     frame.statement(new AwaitResult(child, name, value, owner, page.layout.releaseExecutor(end.type) !== null));
     const waiting = eventAt(page.body, wait.waiting.point);
-    const pending = eventAt(page.body, wait.waiting.pending);
+    const pending = eventAt(page.body, closePoint(page, wait.waiting, rowAt(wait.waiting.cases, 0)));
     const answers = outcomesAt(page.body, waiting, frame.context);
     const closing = outcomesAt(page.body, pending, frame.context);
     written(frame, page, waiting, signalFailed, answers.failed);

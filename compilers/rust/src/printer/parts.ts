@@ -2,7 +2,16 @@ import { ReplaceValue } from "@core/operations/machine";
 import type { Attempt } from "../tree/statement.js";
 import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
-import { Instruction, Load, Matches, Method, type Expression } from "../tree/expression.js";
+import {
+    Instruction,
+    Load,
+    Matches,
+    Method,
+    Variable,
+    Address,
+    Optional,
+    type Expression,
+} from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -104,7 +113,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
                 out.text("_, ");
             }
         }
-        if (structure !== null) {
+        if (structure !== null && part.field !== binding(tree, part.target)) {
             out.text(part.field);
             out.text(": ");
         }
@@ -283,7 +292,17 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         out.text("#[allow(unreachable_code)] { let _ = ");
     } else {
         const value = tree.expressions.at(row.value);
-        if (is<Instruction>(value) && is<ReplaceValue>(value.operation)) {
+        if (is<Optional>(value) && value.value === null) {
+            out.text("()");
+            return;
+        }
+        if (is<Variable>(value)) {
+            out.text("{ let _ts0_discard = ");
+            expression(out, tree, row.value);
+            out.text("; }");
+            return;
+        }
+        if (is<Address>(value) || (is<Instruction>(value) && is<ReplaceValue>(value.operation))) {
             out.text("let _ = ");
         }
     }

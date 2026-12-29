@@ -1,9 +1,9 @@
-import { written } from "../frame/events.js";
-import { signalCompleted, signalFailed, signalExhausted } from "@program/targets/control/bodies";
+import { written, handled } from "../frame/events.js";
+import { nativeSignal, signalCompleted, signalFailed, signalExhausted } from "@program/targets/control/bodies";
 import { proceed } from "../statements/exits.js";
 import { kindArray } from "@types/domains/domains";
 import { NextItem } from "../../tree/statement.js";
-import { Point } from "@core/bodies/structure";
+import { Point, samePoint } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Block } from "../../tree/block.js";
@@ -12,7 +12,7 @@ import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Protocol } from "@core/bodies/statements";
-import type { Outcome } from "@program/targets/control/events";
+import type { Outcome, Departure } from "@program/targets/control/events";
 import { Error, is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Cursor, Elements, Producer, Scalars } from "@core/bodies/statements";
@@ -22,7 +22,7 @@ import { Method } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { suspend } from "../suspension/resume.js";
-import { depart } from "./exits.js";
+import { depart, unchanged, splitSignal } from "./exits.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -51,7 +51,10 @@ export function request(
     const kind: borrow<Protocol<Use>> = loop.protocol;
     const target = frame.name(loop.item);
     const request = eventAt(page.body, loop.request);
-    proceed(frame, page, request.point);
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    if (waiting === null || !samePoint(waiting.point, request.point)) {
+        proceed(frame, page, request.point);
+    }
 
     if (is<Cursor<Use>>(kind)) {
         const next = operand(frame, page, kind.advance);
@@ -69,7 +72,6 @@ export function request(
         if (home === null) {
             throw new Error("Missing Rust producer");
         }
-        const waiting: borrow<Suspension | null> = loop.waiting;
         let closing: Block | null = null;
         if (waiting !== null) {
             for (let i: uint32 = 0; i < rowCount(waiting.cases); i += 1) {
@@ -81,15 +83,26 @@ export function request(
         }
         const answers = outcomesAt(page.body, request, frame.context);
         const failure: borrow<Outcome | null> = answers.failed;
-        written(frame, page, request, signalFailed, failure);
         frame.begin();
-        if (is<Path>(failure)) {
-            depart(frame, page, failure.transfer, null, null);
+        if (!is<Path>(failure) || !splitSignal(frame, page, request, signalFailed, null)) {
+            written(frame, page, request, signalFailed, failure);
+            if (is<Path>(failure)) {
+                depart(frame, page, failure.transfer, null, null);
+            }
         }
         const failed = frame.end();
         const exits = new RequestExits(exhausted, is<Path>(failure) ? failed : null, closing);
         frame.statement(new Request(home, target, waiting !== null, exits));
         return null;
+    }
+    const exhausted: borrow<Outcome | null> = outcomesAt(page.body, request, frame.context).exhausted;
+    if (is<Path>(exhausted)) {
+        const exit: borrow<Departure> = exhausted.transfer;
+        if (is<Point>(exit.arrival) && rowCount(exit.continuation) === 0 && unchanged(page, exit)) {
+            handled(frame, page, request, signalExhausted, nativeSignal);
+        }
+    } else {
+        written(frame, page, request, signalExhausted, exhausted);
     }
     const access = loop.deliver.access;
     const index = is<Elements>(kind) ? kind.index : is<Scalars>(kind) ? kind.index : null;

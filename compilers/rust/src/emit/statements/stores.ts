@@ -1,13 +1,10 @@
 import { handled } from "../frame/events.js";
 import { signalReplacement, writtenSignal } from "@program/targets/control/bodies";
-import { proceed } from "../statements/exits.js";
+import { proceed, splitSignal } from "../statements/exits.js";
 import type { Location } from "@program/targets/control/events";
 import type { borrow } from "@platform/core";
-import { FinalizeAt, Deref, type Event } from "@program/targets/control/events";
-import { Type } from "../../tree/type.js";
-import { smallLiteral } from "../../tree/literal.js";
-import { IdList } from "@base/identity/list";
-import { Part, Load, Optional, PendingPart, Excluded, type Expression } from "../../tree/expression.js";
+import { Deref } from "@program/targets/control/events";
+import { Part, Load, Optional } from "../../tree/expression.js";
 import { Prepared } from "../cleanup/entries.js";
 import { rowAt, rowCount } from "@platform/list";
 import { Action, Install, StepRef } from "@program/targets/control/cleanup";
@@ -15,18 +12,17 @@ import type { Source } from "../frame/source.js";
 import type { Store as WrittenStore, Update as WrittenUpdate } from "@core/bodies/statements";
 import type { Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
-import { is, Error, type uint32 } from "@platform/core";
+import { is, Error } from "@platform/core";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { entryBlock } from "../cleanup/entries.js";
 import { location } from "../expressions/places.js";
 import { Forms } from "../types/typing.js";
 import { constant } from "../values/constant.js";
-import { Store, Hold, Match, MatchArm, Evaluate } from "../../tree/statement.js";
+import { Store, Hold } from "../../tree/statement.js";
 
 import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-import type { Point } from "@core/bodies/structure";
 import type { InstallValue } from "@program/targets/control/cleanup";
 
 export function replace(
@@ -90,7 +86,7 @@ export function replace(
         }
     }
     const input = new Prepared(destination, staged, slot, written);
-    if (frame.context !== null && splitReplacement(frame, page, event, input)) {
+    if (splitSignal(frame, page, event, signalReplacement, input)) {
         return;
     }
     entryBlock(frame, page, entry, input);
@@ -124,58 +120,4 @@ export function install(frame: mut<Frame>, page: Source, work: InstallValue, pre
         frame.statement(new Store(target, occupied));
     }
     proceed(frame, page, work.at);
-}
-
-function splitReplacement(frame: mut<Frame>, page: Source, event: Event, input: Prepared): boolean {
-    const active = frame.context;
-    if (active === null) {
-        return false;
-    }
-    const groups = page.cleanup.nativeGroups(event);
-    if (rowCount(groups) < 2) {
-        return false;
-    }
-    frame.usesPending = true;
-    let arms = new IdList<MatchArm>();
-    const limit = rowCount(frame.routes);
-    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
-        const group = rowAt(groups, i);
-        let keys = new IdList<Expression>();
-        for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
-            const row = event.at(rowAt(group.indices, j));
-            const entry = rowAt(row.context.waiting, 0).entry;
-            for (let k: uint32 = 0; k < limit; k += 1) {
-                const route = rowAt(frame.routes, k);
-                if (route.entry.body.position === active.body.position && route.entry.context === entry) {
-                    const number = route.resume.number;
-                    const key = smallLiteral(new Type("u32", null, null, null), number);
-                    keys.append(frame.expression(key));
-                }
-            }
-        }
-        if (keys.count() === 0) {
-            continue;
-        }
-        const selected = event.at(group.representative);
-        const replacement = selected.replacement;
-        if (replacement === null) {
-            throw new Error("Missing waiting replacement");
-        }
-        frame.context = new FinalizeAt(active.body, rowAt(selected.context.waiting, 0).entry);
-        frame.begin();
-        entryBlock(frame, page, replacement, input);
-        frame.emission.handle(event, group, signalReplacement, writtenSignal);
-        const body = frame.end();
-        frame.context = active;
-        const patterns = frame.tree.expressions.run(keys);
-        arms.append(frame.tree.arms.add(new MatchArm(patterns, body)));
-    }
-    frame.begin();
-    const impossible = frame.expression(new Excluded());
-    frame.statement(new Evaluate(impossible));
-    const miss = frame.end();
-    const tag = frame.expression(new PendingPart(active.body.position, false));
-    const choices = frame.tree.arms.run(arms);
-    frame.statement(new Match(tag, choices, miss));
-    return true;
 }

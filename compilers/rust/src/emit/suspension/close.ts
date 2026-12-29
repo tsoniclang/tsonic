@@ -1,7 +1,7 @@
 import { written } from "../frame/events.js";
 import { signalClosed } from "@program/targets/control/bodies";
 import type { EntryKey } from "@program/targets/control/events";
-import { BindingRef } from "@core/bodies/structure";
+import { type Point, BindingRef } from "@core/bodies/structure";
 import { type Departure, Closing, Finish } from "@program/targets/control/events";
 import {
     StepRef,
@@ -25,7 +25,7 @@ import { is, type uint32 } from "@platform/core";
 import { Path } from "@program/targets/control/events";
 import { Offer } from "../../tree/statement.js";
 import { contextIndex, eventAt, deliveryAt } from "../frame/events.js";
-import { depart, lastEnd } from "../statements/exits.js";
+import { depart, lastEnd, splitSignal } from "../statements/exits.js";
 
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -44,9 +44,17 @@ export function closeUnopened(frame: mut<Frame>, page: Source, initial: Suspensi
     }
 }
 
+export function closePoint(page: Source, wait: Suspension, active: Resumption): Point {
+    const pending = eventAt(page.body, wait.pending);
+    return deliveryAt(page.body, pending, wait, active).closed === null ? wait.point : wait.pending;
+}
+
 export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
-    const event = eventAt(page.body, wait.pending);
+    const event = eventAt(page.body, closePoint(page, wait, active));
     const outcome: borrow<Outcome | null> = deliveryAt(page.body, event, wait, active).closed;
+    if (outcome !== null && splitSignal(frame, page, event, signalClosed, wait)) {
+        return;
+    }
     written(frame, page, event, signalClosed, outcome);
     if (is<Path>(outcome)) {
         if (!forwardClose(frame, page, outcome.transfer, active)) {

@@ -60,7 +60,7 @@ import { rowCount } from "@platform/list";
 import { type mut } from "@platform/core";
 import { Point as Destination, Test } from "@core/bodies/structure";
 import { type Outcome, Impossible, Path } from "@program/targets/control/events";
-import { Arrive } from "@program/targets/control/cleanup";
+import { Arrive, NativeGroup } from "@program/targets/control/cleanup";
 import {
     type Signal,
     type Disposition,
@@ -99,7 +99,10 @@ export function written(frame: mut<Frame>, page: Source, event: Event, signal: S
     }
 }
 
-function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, outcome: Outcome | null): void {
+function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signal, row: uint32 | NativeGroup): void {
+    const answer = event.at(is<NativeGroup>(row) ? row.representative : row);
+    const outcome: borrow<Outcome | null> =
+        signal.bit === signalCompleted.bit ? answer.completed : signal.bit === signalYes.bit ? answer.yes : answer.no;
     if (outcome === null) {
         return;
     }
@@ -111,7 +114,7 @@ function nativeEdge(frame: mut<Frame>, page: Source, event: Event, signal: Signa
     ) {
         return;
     }
-    handled(frame, page, event, signal, is<Impossible>(outcome) ? impossibleSignal : nativeSignal);
+    frame.emission.handle(event, row, signal, is<Impossible>(outcome) ? impossibleSignal : nativeSignal);
 }
 
 // The native expression or statement now exists. Its local continuations
@@ -122,11 +125,22 @@ export function nativeFlow(frame: mut<Frame>, page: Source, events: List<Event>)
         if (!event.reachable || event.resumesWaiting) {
             continue;
         }
-        const answer = outcomesAt(page.body, event, frame.context);
-        nativeEdge(frame, page, event, signalCompleted, answer.completed);
-        if (is<Test>(event.phase)) {
-            nativeEdge(frame, page, event, signalYes, answer.yes);
-            nativeEdge(frame, page, event, signalNo, answer.no);
+        if (is<Outcomes>(event.outcomes)) {
+            nativeEdge(frame, page, event, signalCompleted, 0);
+            if (is<Test>(event.phase)) {
+                nativeEdge(frame, page, event, signalYes, 0);
+                nativeEdge(frame, page, event, signalNo, 0);
+            }
+            continue;
+        }
+        const groups = page.cleanup.nativeGroups(event);
+        for (let j: uint32 = 0; j < rowCount(groups); j += 1) {
+            const group = rowAt(groups, j);
+            nativeEdge(frame, page, event, signalCompleted, group);
+            if (is<Test>(event.phase)) {
+                nativeEdge(frame, page, event, signalYes, group);
+                nativeEdge(frame, page, event, signalNo, group);
+            }
         }
     }
 }

@@ -80,7 +80,7 @@ import { entryBlock, RangeCall } from "../cleanup/entries.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
-import { depart, directFinish } from "../statements/exits.js";
+import { depart, directFinish, splitSignal } from "../statements/exits.js";
 import { ArmSource, common, selectArm, pack } from "../values/arm.js";
 import { tag } from "../values/union.js";
 import { constant, zeros } from "../values/constant.js";
@@ -660,8 +660,11 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         const outcomes = outcomesAt(page.body, event, frame.context);
         const replacement = outcomes.replacement;
         if (replacement !== null && !is<Arrive>(page.cleanup.first(replacement))) {
-            entryBlock(frame, page, replacement, new RangeCall(event.point, delivered));
-            handled(frame, page, event, signalReplacement, writtenSignal);
+            const range = new RangeCall(event.point, delivered);
+            if (!splitSignal(frame, page, event, signalReplacement, range)) {
+                entryBlock(frame, page, replacement, range);
+                handled(frame, page, event, signalReplacement, writtenSignal);
+            }
             return null;
         }
         if (replacement !== null) {
@@ -674,6 +677,7 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
         }
         const exit: borrow<Departure> = outcome.transfer;
         if (
+            !frame.insideFinalizer &&
             is<Raise>(exit.pending.reason) &&
             directFinish(page, exit) &&
             !is<Task | SequenceBody | AsyncSequence>(page.body.form)
@@ -682,8 +686,10 @@ function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value:
             continue;
         }
         frame.begin();
-        depart(frame, page, exit, null, null);
-        handled(frame, page, event, signalFailed, writtenSignal);
+        if (!splitSignal(frame, page, event, signalFailed, null)) {
+            depart(frame, page, exit, null, null);
+            handled(frame, page, event, signalFailed, writtenSignal);
+        }
         const failed = frame.end();
         const unit = page.program.types.kind(page.body.expression(id).type).same(kindVoid);
         delivered = frame.expression(new Fallible(delivered, failed, unit));

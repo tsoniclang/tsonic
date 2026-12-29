@@ -5,7 +5,7 @@ import { Literal as NativeLiteral } from "../../tree/literal.js";
 import { samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
-import { proceed, continues } from "../statements/exits.js";
+import { proceed, continues, splitSignal } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
@@ -80,7 +80,7 @@ import { suspend, terminalAwait } from "../suspension/resume.js";
 import { save, ownerValue } from "../expressions/places.js";
 import { replace } from "./stores.js";
 import { TraversalInput, request, deliver, close } from "./iteration.js";
-import { inlineInput, depart, chainStart, writeChain, directFinish, unchanged } from "./exits.js";
+import { inlineInput, depart, chainStart, writeChain, leave, unchanged } from "./exits.js";
 import type { ConstantId } from "@core/storage/constant";
 import type { Expression } from "../../tree/expression.js";
 import { constant } from "../values/constant.js";
@@ -345,10 +345,16 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (!proven && is<Path>(outcome)) {
         frame.begin();
-        depart(frame, page, outcome.transfer, null, null);
+        if (!splitSignal(frame, page, event, signalFailed, null)) {
+            depart(frame, page, outcome.transfer, null, null);
+            written(frame, page, event, signalFailed, outcome);
+        }
         const failed = frame.end();
         frame.statement(new IndexGuard(limit, node.index, failed, placeText(page.program, event.site)));
+    } else {
+        written(frame, page, event, signalFailed, outcome);
     }
+    proceed(frame, page, node.check);
     const delivered = node.delivery;
     if (delivered !== null) {
         const target = frame.name(delivered.binding);
@@ -540,6 +546,7 @@ function writeTraversal(
     const head = frame.closeLoop(id.position, none, null);
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, page, node);
+    point(frame, page, node.onBreak);
     writtenExit(frame, page, page.body.statement(id).events);
 }
 
@@ -896,53 +903,6 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         depart(frame, page, outcome.transfer, null, null);
     } else if (is<Path>(left)) {
         depart(frame, page, left.transfer, null, null);
-    }
-}
-function returnsCall(frame: Frame, page: Source, id: StatementRef): boolean {
-    if (!page.body.signature.fails || is<SequenceBody | AsyncSequence | Task>(page.body.form)) {
-        return false;
-    }
-    const statement: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
-    if (!is<ReturnValue<Use>>(statement)) {
-        return false;
-    }
-    const input: borrow<Use | null> = statement.value;
-    if (input === null || input.save !== null) {
-        return false;
-    }
-    const source = page.body.expression(input.expression);
-    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-    if (!is<Call<Use, Invocation>>(call) || !call.target.fails || !source.type.same(page.body.signature.result.type)) {
-        return false;
-    }
-    const event = eventAt(page.body, call.invoke);
-    const failed: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
-    return is<Path>(failed) && is<Raise>(failed.transfer.pending.reason) && directFinish(page, failed.transfer);
-}
-
-function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
-    const events: borrow<List<SharedEvent>> = page.body.statement(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!event.reachable) {
-            continue;
-        }
-        const answers = outcomesAt(page.body, event, frame.context);
-        const exit: borrow<Outcome | null> = answers.left;
-        written(frame, page, event, signalLeft, exit);
-        if (is<Path>(exit)) {
-            if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
-                let result = new NativeReturn(value, false, false);
-                result.direct = true;
-                frame.statement(result);
-                return;
-            }
-            depart(frame, page, exit.transfer, value, null);
-            return;
-        }
-    }
-    if (value !== null) {
-        frame.statement(new EvaluateValue(value));
     }
 }
 function empty(frame: mut<Frame>): Block {
