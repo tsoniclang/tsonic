@@ -18,7 +18,9 @@ import type { Verified } from "../../core/bodies/verified.js";
  * in ordinal order against the proof block, operand and successor it must have.
  * Check tests and skipped children on their own edges, acquisition before each
  * install, the completed argument prefix on failure and all takes at handoff.
- * Require a nonempty Prefix at the original child. Its effects keep their
+ * Keep Prefix at the original child. With no earlier effects its one
+ * non-returning operand ends at the expression's own Complete point.
+ * Require that exact link even in this case. Prior effects keep their
  * order, support and ends, and cannot cross an earlier sibling's failure.
  * Constants and empty phases may advance without an operation. A proof-only
  * link cannot account for a required check, effect, delivery or transfer.

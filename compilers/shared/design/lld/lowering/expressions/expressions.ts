@@ -2,6 +2,9 @@
  * Owns: Explicit expression stack, ordered inputs and suspended arms
  * Excludes: Statement nesting
  *
+ * Stop an eager input list at its first non-returning operand. Attach
+ * that operand and every prior evaluation to Prefix in the original
+ * position. Emit no later operand, handoff, call or unused decision.
  * A non-returning index ends the path at its reached operands. Keep
  * the base and the index in order without a fictitious bounds check.
  * Preserve the exact constant of a switch equality when lowering the

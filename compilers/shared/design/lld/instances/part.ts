@@ -162,7 +162,7 @@ export class Selection {
     /**
      * [lld] Trim each reached body with its own Retained and numbering before collecting references. Preserve the
      * relative order of reached closures and the template constant range. A vanished use cannot demand a witness.
-     * If a switch needs false, locate the first boolean false supplied by formation inside this range. Reuse
+     * If a switch or loop test needs false, locate the first boolean false supplied by formation inside this range. Reuse
      * its ConstantId across all reached bodies, mark it once for relocation and never extend the arena here.
      */
     part<C extends Codes>(

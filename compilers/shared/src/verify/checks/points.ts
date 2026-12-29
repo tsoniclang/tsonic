@@ -46,6 +46,7 @@ import {
     Activate,
     BindingRef,
     Check,
+    Complete,
     Install,
     Observe,
     SelectPlace,
@@ -268,7 +269,10 @@ function expressions(code: Verified, points: PointUses): boolean {
             }
         } else if (is<Prefix<Child>>(kind)) {
             if (rowCount(kind.effects) === 0) {
-                return false;
+                const end = kind.result.take;
+                if (!owns(tree, id, end) || !is<Complete>(phase(tree, end)) || kind.result.decision !== null) {
+                    return false;
+                }
             }
         } else if (is<Conditional<Child>>(kind)) {
             if (!decision(tree, kind.test)) {
