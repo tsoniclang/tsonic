@@ -314,11 +314,12 @@ const constructible = words(
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
-    ["source/facts.HiddenStorage", words("present pending")],
+    ["source/facts.HiddenStorage", words("present stored pending")],
     ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
     ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
     ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
+    ["program/rows/program.Refusal", words("code message site related")],
     ["program/rows/program.SourceSite", words("source instance start")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],

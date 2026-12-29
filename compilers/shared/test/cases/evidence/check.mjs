@@ -52,7 +52,8 @@ function controls(api, required) {
     const computed = {
         library: true,
         source: [
-            "function size<N extends comptime<uint32>>(): uint32 { const k = N + 1; const a = new int32[k](); return a.slice(0).count; }",
+            'import { comptime } from "lang:comptime";',
+            "function size<N extends comptime<uint32>>(): uint32 { const k = N + 1; const a = new int32[k](); return a.slice(0).len(); }",
             "export function run(): uint32 { return size<3>(); }",
         ],
     };

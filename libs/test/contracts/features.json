@@ -17,6 +17,22 @@
         "files": {
             "all": {
                 "headers.ts": "values/headers.ts"
+            },
+            "rust": {
+                "address.ts": "values/address/rust.ts",
+                "address.rs": "values/address/address.rs"
+            },
+            "csharp": {
+                "address.ts": "values/address/csharp.ts",
+                "Address.cs": "values/address/Address.cs"
+            },
+            "mojo": {
+                "address.ts": "values/address/mojo.ts",
+                "address.mojo": "values/address/address.mojo",
+                "__init__.mojo": "values/address/__init__.mojo"
+            },
+            "js": {
+                "address.ts": "values/address/js.ts"
             }
         },
         "jsMessage": "This module is unavailable on a required target. Available targets: csharp, rust, mojo"
