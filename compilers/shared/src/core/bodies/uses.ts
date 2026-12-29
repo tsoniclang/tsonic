@@ -51,7 +51,7 @@ import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Arithmetic, Bound, Convert } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
-import { callHandoff, OperandSources, sameNode, testHandoff } from "./operands.js";
+import { AccessProof, callHandoff, OperandSources, sameNode, testHandoff } from "./operands.js";
 import { Fillers, wholeSlot } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
 import {
@@ -61,6 +61,7 @@ import {
     type ThroughLoan,
     Element,
     Projection,
+    Read,
     AppendRange,
     Call as InvokeValue,
     Wait,
@@ -517,6 +518,17 @@ class PhaseIndex {
         return old === null ? write.place : null;
     }
 
+    private access(code: Verified, node: ExpressionRef, site: Site, at: Point | null, after: Point | null): boolean {
+        let proof = new AccessProof(at);
+        for (let i: uint32 = after === null ? 0 : after.phase + 1; i < rowCount(site.phases); i += 1) {
+            const point = new Point(node, i);
+            if (!proof.accept(code, point, this.at(point).operations, rowAt(site.phases, i))) {
+                return false;
+            }
+        }
+        return proof.complete();
+    }
+
     link(this: mut<PhaseIndex>, code: Verified, makers: Fillers): boolean {
         const tree = code.body.structure();
         if (rowCount(tree.links) !== code.body.operationCount()) {
@@ -584,6 +596,15 @@ class PhaseIndex {
             const row = rowAt(tree.expressions, i);
             const node = new ExpressionRef(tree.owner, i);
             const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+            if (is<Read>(kind) && !this.access(code, node, row.site, kind.acquire, null)) {
+                return false;
+            }
+            if (is<Projection<Child>>(kind)) {
+                const bounds = is<Element<Child>>(kind.part) ? kind.part.bounds : null;
+                if (!this.access(code, node, row.site, kind.acquire, bounds)) {
+                    return false;
+                }
+            }
             const children = expressionInputs(row);
             if (is<InvokeValue<Child, Target>>(kind) && !callHandoff(node, row.site, kind, children)) {
                 return false;

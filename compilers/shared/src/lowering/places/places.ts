@@ -252,29 +252,33 @@ export function pathKind(
     const row = rows.expressions.at(id);
     const slot = named(frame, rows, id);
     if (slot !== null) {
-        return new BindingRead(frame.builder.binding(slot));
+        return new BindingRead(frame.builder.binding(slot), frame.builder.acquisition(null));
     }
     const part = row.meaning;
     const base = frame.occurrences.child(frame.builder.point(new SelectPlace()));
     if (is<Projection>(part)) {
         const shared = part.shared;
         if (shared === null) {
-            return new Access<Child>(base, new Field(part.position));
+            return new Access<Child>(base, new Field(part.position), frame.builder.acquisition(null));
         }
         let members = createList<Member>();
         for (let i: uint32 = 0; i < shared.count; i += 1) {
             const member = rowAt(rows.members, shared.first + i);
             appendRow(members, new Member(member.type, member.position));
         }
-        return new Access<Child>(base, new SharedField(shared.text, row.type, move(members)));
+        return new Access<Child>(
+            base,
+            new SharedField(shared.text, row.type, move(members)),
+            frame.builder.acquisition(null),
+        );
     }
     if (is<Element>(part)) {
         const bounds = frame.occurrences.bounds(frame.builder);
         const index = frame.occurrences.child(bounds);
-        return new Access<Child>(base, new AtIndex<Child>(index, bounds));
+        return new Access<Child>(base, new AtIndex<Child>(index, bounds), frame.builder.acquisition(bounds));
     }
     if ((is<View>(part) && part.payload) || (is<Present>(part) && part.payload)) {
-        return new Access<Child>(base, new ArmValue(row.type));
+        return new Access<Child>(base, new ArmValue(row.type), frame.builder.acquisition(null));
     }
     return new Cast<Child>(base, null, null);
 }

@@ -285,7 +285,7 @@ export function expect(
     let size: Taken;
     if (is<Id<Local>>(limit)) {
         const slot = frame.slot(limit);
-        const read = new Read(frame.builder.binding(slot));
+        const read = new Read(frame.builder.binding(slot), frame.builder.acquisition(null));
         frame.occurrences.endExpression(frame.builder, read, ownedPassing, null);
         size = slot;
     } else {

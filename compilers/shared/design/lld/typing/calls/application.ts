@@ -44,6 +44,11 @@ export class Apply implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld]
+     * For a successfully typed resource operation, mark only the resulting
+     * expression when this invocation has explicit acknowledgement.
+     * Its receiver and arguments keep their own independent facts.
+     */
     finish(
         context: mut<Context>,
         rows: mut<TypedRows>,

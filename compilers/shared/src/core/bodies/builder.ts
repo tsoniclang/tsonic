@@ -14,6 +14,7 @@ import {
     rowCount,
 } from "../../platform/list.js";
 import {
+    Acquire,
     BindingRef,
     type BodyStamp,
     ExpressionRef,
@@ -252,6 +253,16 @@ export class Builder {
         const index = this.top();
         let current = editRow(this.open, index);
         return current.add(phase);
+    }
+
+    acquisition(after: Point | null): Point | null {
+        const site = rowAt(this.open, this.top());
+        for (let i: uint32 = after === null ? 0 : after.phase + 1; i < rowCount(site.phases); i += 1) {
+            if (is<Acquire>(rowAt(site.phases, i))) {
+                return new Point(site.node, i);
+            }
+        }
+        return null;
     }
 
     decision(this: mut<Builder>): Point {

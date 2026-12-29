@@ -161,6 +161,7 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, origin
             const type = frame.targets.primitive(kindUInt32);
             frame.occurrences.expression(frame.builder, origin, type);
             frame.occurrences.endExpression(frame.builder, new Literal(index), ownedPassing, null);
+            frame.occurrences.bounds(frame.builder);
             const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, null));
             frame.remember(current, step);
         }
@@ -193,12 +194,12 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         }
         const leaf = is<Transfer>(form) ? form.operand : capture.source;
         const place = captured(frame, rows, leaf, origin);
-        const kind = pathKind(frame, rows, leaf);
         const scope = frame.scope();
         const value = frame.builder.loan(source.type, capture.access, scope);
         const stored = frame.builder.rows.places.at(place).type;
         if (target !== null) {
             const input = viewed(frame, arrow.arrow, place, readPassing, source.type);
+            const kind = pathKind(frame, rows, leaf);
             frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
             const cloned = unary(frame, origin, target, value, input);
             const call = cloned.expression(frame, 1, false);
@@ -209,6 +210,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
             } else {
                 frame.emit(origin, new Borrow(value, place, capture.access, stored), new AcquirePhase());
             }
+            const kind = pathKind(frame, rows, leaf);
             frame.occurrences.endExpression(frame.builder, move(kind), capture.access, null);
         }
         captures.append(

@@ -2,7 +2,7 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { SharedField } from "../../../core/bodies/expressions.js";
-import { BindingRef, ExpressionRef, Point, type ScopeRef } from "../../../core/bodies/structure.js";
+import { BindingRef, type ScopeRef } from "../../../core/bodies/structure.js";
 import { InstanceKey } from "../../../core/storage/key.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -24,28 +24,19 @@ import {
     type Work,
 } from "./cleanup.js";
 import {
-    type Arrival,
     ArmPath,
-    BreakTo,
-    CatchAt,
     type Change,
-    Closing,
-    type Context,
-    ContinueAt,
-    Normal,
-    type Reason,
-    ReturnResult,
     type Component,
     type Departure,
     Deref,
     EntryKey,
     FieldPath,
-    FinalizeAt,
-    Finish,
     type Guard,
     type Location,
     Raise,
     SavedIndex,
+    sameContinuation,
+    samePoint,
 } from "./events.js";
 
 export class Order {
@@ -70,109 +61,14 @@ export class Order {
     }
 }
 
-function samePoint(left: Point, right: Point): boolean {
-    return (
-        left.phase === right.phase &&
-        (is<ExpressionRef>(left.node)
-            ? is<ExpressionRef>(right.node) && left.node.position === right.node.position
-            : !is<ExpressionRef>(right.node) && left.node.position === right.node.position)
-    );
-}
-
-function sameBinding(left: BindingRef | null, right: BindingRef | null): boolean {
-    return left === null ? right === null : right !== null && left.position === right.position;
-}
-
-function sameArrival(left: Arrival, right: Arrival): boolean {
-    if (is<Point>(left)) {
-        return is<Point>(right) && samePoint(left, right);
-    }
-    if (is<CatchAt>(left)) {
-        return (
-            is<CatchAt>(right) &&
-            left.handler.position === right.handler.position &&
-            sameBinding(left.error, right.error)
-        );
-    }
-    if (is<FinalizeAt>(left)) {
-        return is<FinalizeAt>(right) && left.body.position === right.body.position;
-    }
-    return is<Finish>(right);
-}
-
-function sameReason(a: Reason, b: Reason): boolean {
-    if (is<BreakTo>(a)) {
-        return is<BreakTo>(b) && a.loop.position === b.loop.position;
-    }
-    if (is<ContinueAt>(a)) {
-        return is<ContinueAt>(b) && a.loop.position === b.loop.position;
-    }
-    if (is<Normal>(a)) {
-        return is<Normal>(b);
-    }
-    if (is<ReturnResult>(a)) {
-        return is<ReturnResult>(b);
-    }
-    return is<Raise>(a) ? is<Raise>(b) : is<Closing>(b);
-}
-
-function sameClosing(left: List<Point>, right: List<Point>): boolean {
-    if (rowCount(left) !== rowCount(right)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
-        if (!samePoint(rowAt(left, i), rowAt(right, i))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function sameArrivals(left: List<Arrival>, right: List<Arrival>): boolean {
-    if (rowCount(left) !== rowCount(right)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
-        if (!sameArrival(rowAt(left, i), rowAt(right, i))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function sameContext(left: Context, right: Context): boolean {
-    if (!sameClosing(left.closing, right.closing) || rowCount(left.waiting) !== rowCount(right.waiting)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < rowCount(left.waiting); i += 1) {
-        const a = rowAt(left.waiting, i);
-        const b = rowAt(right.waiting, i);
-        if (
-            !samePoint(a.protect, b.protect) ||
-            !sameReason(a.pending.reason, b.pending.reason) ||
-            !sameBinding(a.pending.payload, b.pending.payload) ||
-            !a.pending.mode.same(b.pending.mode) ||
-            !sameArrivals(a.resume, b.resume) ||
-            !sameClosing(a.closing, b.closing)
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
 // The error may change, but a different waiting context or continuation
 // cannot be represented by a single ordered failure destination.
 function compatible(left: Departure, right: Departure, skip: uint32): boolean {
     if (
         !is<Raise>(left.pending.reason) ||
         !is<Raise>(right.pending.reason) ||
-        !sameBinding(left.pending.payload, right.pending.payload) ||
-        !left.pending.mode.same(right.pending.mode) ||
-        !sameArrival(left.arrival, right.arrival) ||
-        !sameArrivals(left.continuation, right.continuation) ||
-        rowCount(left.crossed) !== rowCount(right.crossed) + skip ||
-        !sameContext(left.context, right.context)
+        !sameContinuation(left, right) ||
+        rowCount(left.crossed) !== rowCount(right.crossed) + skip
     ) {
         return false;
     }
