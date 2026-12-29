@@ -157,6 +157,9 @@ export class Departures {
      * the originating return's leave in that context. At a completing provider
      * task invocation use its resolved payload type, at a successful wait its
      * result and at an offer the delivered element. Exclude impossible delivery.
+     * Resolve delivery against the original operation and its linked
+     * proof point, including when the visible completion is owned by
+     * an enclosing sequence. Compare these deliveries before sharing.
      * Preserve the originating module and full range for events and faults.
      *
      * Project each verified canGive prefix through its recorded links to the
