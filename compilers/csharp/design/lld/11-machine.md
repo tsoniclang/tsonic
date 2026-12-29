@@ -144,13 +144,13 @@ and fresh and, for an application, a synchronous zero-input void start
 calling the selected launch overload with main. Entry selection and
 adapter selection consume only the reached `selection.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
 uses the exported signature and caller executor. Resolve
-uncaught, host and claim by their ExternalIds to the selected adapters.
+host and claim by their ExternalIds to the selected adapters.
 A present slot has exactly one link, absent slots cause no discovery.
 Compare RuntimeRole identities in adapter selection. Carry the chosen CLR
 operation on the adapter and use the shared key only in external text.
 A suspension call uses its own external adapter and effects.needsExecutor.
-The driver carries the closed executor type. Uncaught consumes
-the pending failure. Host preserves the payload. Claim takes exclusive
+The driver carries the closed executor type. The selected package handles
+uncaught failures through its frame. Host preserves the payload. Claim takes exclusive
 access and can succeed once. Supply the same hidden executor only when
 the closed effect or selection.needsExecutor(body) says so, including
 zero-input calls and callbacks. A worker gets its own executor. The
