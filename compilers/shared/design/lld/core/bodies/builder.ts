@@ -86,7 +86,8 @@ export class Builder {
     }
 
     /** [lld]
-     * Reserve one Test on the evaluating child before it closes. Keep this
+     * Observe the result before its Test. Reserve one Test on the evaluating
+     * child before it closes. Keep this
      * point outstanding until the corresponding choice is appended after
      * its blocks, even for an empty pair. An arm cannot consume a sibling's
      * decision. Reject a second decision on the same evaluated child.
@@ -104,8 +105,11 @@ export class Builder {
     }
 
     /** [lld]
-     * Commit the typed alternative with the phases in creation order. An
-     * open scalar retains both operands until substitution selects its form.
+     * Every expression has an Observe at formation, including a literal or
+     * binding read without proof work. Preserve an explicit observation.
+     * Otherwise supply it at the result, before a decision or at closure.
+     * Never use the parent's take as the child's observation. An open
+     * scalar retains both operands until substitution selects its form.
      */
     endExpression(
         this: mut<Builder>,

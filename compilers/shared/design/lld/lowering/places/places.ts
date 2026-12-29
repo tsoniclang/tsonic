@@ -3,6 +3,8 @@
  * Excludes: Access checks
  */
 
+import type { Cast, Projection, Read } from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
 import { design } from "../../design.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { Id } from "../../base/identity/id.js";
@@ -74,5 +76,14 @@ export class Segment implements ImplicitlyCopyable {
 }
 
 export function extended(frame: mut<Frame>, parent: PlaceId, step: Id<Step>, type: TypeId): PlaceId {
+    design();
+}
+
+/** [lld]
+ * Attach the checked path at this evaluation, including a closure capture.
+ * Use the checked field and member positions, payload and index exactly
+ * once, with the bounds point of the evaluated selector.
+ */
+export function pathKind(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Read | Projection<Child> | Cast<Child> {
     design();
 }

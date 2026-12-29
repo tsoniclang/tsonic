@@ -88,6 +88,36 @@ export class Destructure<U> {
     }
 }
 
+/** [lld] A required bound at its written position between pattern steps. */
+export class PatternCheck<U> {
+    /** [lld] Stored count or selected extent. */
+    readonly limit: origins<U, limit>;
+    /** [lld] Required zero-based position. */
+    readonly index: uint32;
+    /** [lld] Check before any following acquisition or default. */
+    readonly check: Point;
+
+    constructor(limit: owned<U>, index: uint32, check: Point) {
+        design();
+    }
+}
+
+/** [lld] Test the selected destination before evaluating a conditional replacement. */
+export class StoreCondition implements ImplicitlyCopyable {
+    /** [lld] Observe the old value once. */
+    readonly old: Point;
+    /** [lld] Test presence for ??=, or use the boolean itself for &&= and ||=. */
+    readonly presence: boolean;
+    /** [lld] Choice between replacing and retaining. */
+    readonly decision: Point;
+    /** [lld] Answer on which the value, replacement and installation run. */
+    readonly when: boolean;
+
+    constructor(old: Point, presence: boolean, decision: Point, when: boolean) {
+        design();
+    }
+}
+
 /** [lld] Select a location before evaluating its replacement. */
 export class Store<U> {
     /** [lld] Location including saved selectors. */
@@ -99,7 +129,10 @@ export class Store<U> {
     /** [lld] Install even after failed replacement when the departure requires it. */
     readonly install: Point;
 
-    constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point) {
+    /** [lld] Absent for an unconditional store. A retained value skips the entire right side. */
+    readonly condition: StoreCondition | null;
+
+    constructor(place: owned<U>, value: owned<U>, replace: Point, install: Point, condition: StoreCondition | null) {
         design();
     }
 }
@@ -400,6 +433,7 @@ export type StatementKind<U, W, D> =
     | Evaluate<U>
     | Declare<U>
     | Destructure<U>
+    | PatternCheck<U>
     | Store<U>
     | Update<U>
     | Split<U>

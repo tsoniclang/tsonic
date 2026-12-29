@@ -3,6 +3,7 @@
  * Excludes: Proof of bounds
  */
 
+import type { ConstantId } from "../../core/storage/constant.js";
 import { design } from "../../design.js";
 import { type PlaceId, type Taken } from "../../core/storage/place.js";
 import type { Construct, ConstructionPart, Fill as ZeroFill } from "../../core/bodies/expressions.js";
@@ -22,11 +23,11 @@ import {
 } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
-export function unsigned(frame: mut<Frame>, n: uint32): Taken {
+export function unsigned(frame: mut<Frame>, n: uint32): ConstantId {
     design();
 }
 
-export function extentOf(frame: mut<Frame>, term: TypeId): Taken {
+export function extentOf(frame: mut<Frame>, term: TypeId): ConstantId {
     design();
 }
 

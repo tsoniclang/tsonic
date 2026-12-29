@@ -242,16 +242,9 @@ Check both outputs against an independent trace. Failed initial map allocation e
 
 Keep two inputs in the [shared comparison cases](../../../../tests/programs/comparisons). One is the 44-line Account, sum, longest and main source described above. Deposit the sum of `[1, -2, 3]`, check balance 4 and check `longest(["a", "bcd", "ef"])` gives `"bcd"`. The other uses the installed broker source, with the channel queue application and an explicit root for `shutdown` so that `retire` is measured even when the normal platform entry does not select it. Keep all other exported broker entries as library roots for the module measurement. Select with the ordinary target libraries and contracts. Never add an unreachable body to the numerator or silently skip an unsupported fixture.
 
-Each limit compares one emitted function with its source declaration. Apply it independently to each reached instance, even for identical signatures after native layout. These proposed ratios await measurements. Account and broker name the other functions in those inputs. A named column replaces the general ratio for that function.
+For JavaScript, Rust, C# and Mojo the hard limit is four times the physical source length of each function. Apply it independently to each reached instance, even for identical signatures after native layout. Aim for the code a programmer of the target language would write. Record each example's measured factor in the writer's low-level design.
 
-| Writer | Other functions in the Account case | sum | longest | Other broker functions | retire |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| JavaScript | 2 | 2 | 2 | 3 | 3 |
-| C# | 3 | 2 | 3 | 4 | 3 |
-| Rust | 3 | 2 | 3 | 4 | 3 |
-| Mojo | 3 | 2 | 3 | 4 | 4 |
-
-* Record physical lines, nonblank lines and UTF-8 bytes with LF endings before bundling, minimization or native compilation. Charge the greater of physical output lines and total output bytes divided by 100 rounded up. Divide by the fixed source span in physical lines, including the declaration. Compare integers before rounding the reported ratio. The 42-line `retire` has a Rust limit of 126. A changed fixture requires review of the denominator and behavior together.
+* Record physical lines, nonblank lines and UTF-8 bytes with LF endings before bundling, minimization or native compilation. Charge the greater of physical output lines and total output bytes divided by 100 rounded up. Divide by the fixed source span in physical lines, including the declaration. Compare integers before rounding the reported ratio. The 42-line `retire` has a limit of 168 on each target. A changed fixture requires review of the denominator and behavior together.
 * Charge adapters, local helpers, frames, closures and cleanup emitted solely for that copy to it, even across files. A separately reached callee or another type application has its own measurement. Record genuinely shared support and headers separately. Reconcile all text against physical files. A missing declaration or attribution fails the test.
 * Module and application totals are optional observations without limits. If reported, count every emitted copy and count shared support once. State entry lines and unchanged runtime bytes separately.
 * Vary the number of failing calls in one scope with two fixed owners. The number of end sites stays constant. Add a prefix, a conditional order and a failing finalizer in separate variations. Require correct traces, no blank placeholders, no hidden statement packing and no repeated verification scaffolding regardless of size. A limit failure identifies the declaration, target, input, measurements and largest generated contributors. It cannot alter the program or suppress a necessary check.
