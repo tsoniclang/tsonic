@@ -1,5 +1,4 @@
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { missingOperator } from "./contracts.js";
 import { type TypeId, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { ClaimSearch, type Contracts } from "./contracts.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
@@ -262,7 +261,7 @@ export class Applications {
                     }
                     continue;
                 }
-                if (group === null && !operator) {
+                if (group === null) {
                     continue;
                 }
                 if (context === null) {
@@ -273,26 +272,6 @@ export class Applications {
                     if (context === null) {
                         break;
                     }
-                }
-                const missing = missingOperator(
-                    this.bindings,
-                    types,
-                    formation,
-                    variable,
-                    actual,
-                    null,
-                    context,
-                    site,
-                    reports,
-                );
-                if (
-                    missing !== null &&
-                    (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(missing))))
-                ) {
-                    return false;
-                }
-                if (group === null) {
-                    continue;
                 }
                 const required = claims.group(group);
                 const receiver = types.kind(actual).same(kindNominal)

@@ -2,9 +2,7 @@ import { expandOrigins } from "../../types/relations/origin-projection.js";
 import { OperatorRequirement } from "../../names/declarations/core.js";
 import { type NumericOperator, opAdd, operatorSlot } from "../../syntax/tokens/operators.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
-import { type TypeRange, noArguments } from "../../types/rows/type-rows.js";
 import { scalarCount } from "../../types/builtins/open-numbers.js";
-import { issueBOUND01 } from "../../diagnostics/codes.js";
 import {
     is,
     move,
@@ -48,12 +46,12 @@ import type { SignatureFormation } from "../types/annotations.js";
 export class OperatorEvidence implements ImplicitlyCopyable {
     readonly result: TypeId;
     readonly method: DeclarationId | null;
-    readonly actuals: TypeRange;
+    readonly scope: Environment | null;
 
-    constructor(result: TypeId, method: DeclarationId | null, actuals: TypeRange) {
+    constructor(result: TypeId, method: DeclarationId | null, scope: Environment | null) {
         this.result = result;
         this.method = method;
-        this.actuals = actuals;
+        this.scope = scope;
     }
 }
 
@@ -200,7 +198,7 @@ function operatorMethod(
     const arity = typeParameterCount(bindings.syntax(), definition);
     if (arity === 0) {
         return types.parameterType(signature, 0).same(left) && types.parameterType(signature, 1).same(right)
-            ? new OperatorEvidence(types.resultType(signature), method, noArguments)
+            ? new OperatorEvidence(types.resultType(signature), method, null)
             : null;
     }
     if (!reports.admitWork(chargeConformance, arity, site)) {
@@ -258,7 +256,7 @@ function operatorMethod(
     ) {
         return null;
     }
-    return new OperatorEvidence(types.resultType(applied), method, scope.actuals);
+    return new OperatorEvidence(types.resultType(applied), method, scope);
 }
 
 export function requiredOperator(
@@ -282,7 +280,7 @@ function independentResult(types: Types, result: TypeId, reports: mut<Reports>, 
 
 // Look up the two operand families once for each ordered pair. The expected result
 // never breaks a tie. A requirement can supply evidence only for an open parameter.
-export function operatorEvidence(
+export function operatorCandidates(
     bindings: Bindings,
     types: mut<Types>,
     formation: mut<SignatureFormation>,
@@ -291,24 +289,26 @@ export function operatorEvidence(
     right: TypeId,
     site: Span,
     reports: mut<Reports>,
-): OperatorEvidence | null {
+): List<OperatorEvidence> {
+    let matches = createList<OperatorEvidence>();
     if (left.same(right)) {
         const set = types.scalars(left);
         if (set !== null && (set.numeric() || (operator.same(opAdd) && !set.at(scalarCount - 2)))) {
-            return new OperatorEvidence(left, null, noArguments);
+            appendRow(matches, new OperatorEvidence(left, null, null));
+            return move(matches);
         }
     }
     const bound = requiredOperator(types, left, operator, right);
     if (bound !== null) {
-        return independentResult(types, bound.result, reports, site)
-            ? new OperatorEvidence(bound.result, null, noArguments)
-            : null;
+        if (independentResult(types, bound.result, reports, site)) {
+            appendRow(matches, new OperatorEvidence(bound.result, null, null));
+        }
+        return move(matches);
     }
     const slot = operatorSlot(operator);
     if (slot === null) {
-        return null;
+        return move(matches);
     }
-    let chosen: OperatorEvidence | null = null;
     for (let side: uint32 = 0; side < 2; side += 1) {
         const type = side === 0 ? left : right;
         if (!types.kind(type).same(kindNominal)) {
@@ -323,20 +323,17 @@ export function operatorEvidence(
             continue;
         }
         if (!reports.admitWork(chargeConformance, family.count(), site)) {
-            return null;
+            return move(matches);
         }
         for (let i: uint32 = 0; i < family.count(); i += 1) {
             const method = bindings.overload(family, i);
             const match = operatorMethod(bindings, types, formation, method, left, right, site, reports);
-            if (match !== null) {
-                if (chosen !== null) {
-                    return null;
-                }
-                chosen = match;
+            if (match !== null && independentResult(types, match.result, reports, site)) {
+                appendRow(matches, match);
             }
         }
     }
-    return chosen !== null && independentResult(types, chosen.result, reports, site) ? chosen : null;
+    return move(matches);
 }
 
 function appliedOperatorType(
@@ -352,48 +349,26 @@ function appliedOperatorType(
     return outer === null || scope === null ? outer : substitutions.project(types, scope, outer, reports, site);
 }
 
-export function missingOperator(
-    bindings: Bindings,
+export function projectOperator(
     types: mut<Types>,
     formation: mut<SignatureFormation>,
-    variable: TypeId,
+    bound: OperatorBound,
     actual: TypeId,
     enclosing: Environment | null,
     scope: Environment | null,
     site: Span,
     reports: mut<Reports>,
-): NodeId | null {
-    for (let index: uint32 = 0; ; index += 1) {
-        const bound = types.bounds.operatorAt(variable, index);
-        if (bound === null) {
-            return null;
-        }
-        const right = bound.right.same(variable)
-            ? actual
-            : appliedOperatorType(types, formation.substitutions, bound.right, enclosing, scope, site, reports);
-        if (right === null) {
-            return bound.requirement.site;
-        }
-        const found = operatorEvidence(
-            bindings,
-            types,
-            formation,
-            bound.requirement.operator,
-            actual,
-            right,
-            site,
-            reports,
-        );
-        if (found === null) {
-            return bound.requirement.site;
-        }
-        const result = bound.result.same(variable)
-            ? actual
-            : appliedOperatorType(types, formation.substitutions, bound.result, enclosing, scope, site, reports);
-        if (result === null || !found.result.same(result)) {
-            return bound.requirement.site;
-        }
+): OperatorBound | null {
+    const right = bound.right.same(bound.left)
+        ? actual
+        : appliedOperatorType(types, formation.substitutions, bound.right, enclosing, scope, site, reports);
+    if (right === null) {
+        return null;
     }
+    const result = bound.result.same(bound.left)
+        ? actual
+        : appliedOperatorType(types, formation.substitutions, bound.result, enclosing, scope, site, reports);
+    return result === null ? null : new OperatorBound(bound.requirement, actual, right, result);
 }
 
 export class Contracts {
@@ -665,33 +640,8 @@ export class Contracts {
         return true;
     }
 
-    checkOperators(
-        bindings: Bindings,
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        reports: mut<Reports>,
-    ): boolean {
-        const syntax = bindings.syntax();
-        for (let i: uint32 = 0; i < rowCount(this.operatorClaims); i += 1) {
-            const bound: OperatorBound = rowAt(this.operatorClaims, i);
-            const site = syntax.span(bound.requirement.site);
-            const evidence = operatorEvidence(
-                bindings,
-                types,
-                formation,
-                bound.requirement.operator,
-                bound.left,
-                bound.right,
-                site,
-                reports,
-            );
-            if (evidence === null || !evidence.result.same(bound.result)) {
-                if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, null))) {
-                    return false;
-                }
-            }
-        }
-        return true;
+    operatorClaim(index: uint32): OperatorBound | null {
+        return index < rowCount(this.operatorClaims) ? rowAt(this.operatorClaims, index) : null;
     }
 
     collect(

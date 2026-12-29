@@ -1,3 +1,4 @@
+import { selectOperator } from "../../signatures/relations/operator-bounds.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
 import { Projected } from "./pending.js";
@@ -50,7 +51,7 @@ import { hasShape, shapeField } from "../../signatures/relations/shapes.js";
 import type { Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { type TypeId, noArguments } from "../../types/rows/type-rows.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { bind, Methods, project, signature } from "../projection/applications.js";
 import { Decisions } from "../projection/decisions.js";
@@ -431,8 +432,9 @@ class Filling {
             const bound = use.bound;
             const left = map.type(bound.left);
             const right = map.type(bound.right);
-            const evidence = headers.operator(
+            const evidence = selectOperator(
                 demand.bindings,
+                headers,
                 bound.requirement.operator,
                 left,
                 right,
@@ -448,7 +450,8 @@ class Filling {
             if (evidence.method === null) {
                 continue;
             }
-            const key = new InstanceKey(evidence.method, null, evidence.actuals, null);
+            const argumentsList = evidence.scope === null ? noArguments : evidence.scope.actuals;
+            const key = new InstanceKey(evidence.method, null, argumentsList, null);
             const answer = this.implementation(headers, demand, key, use.origin, reports);
             if (answer === null) {
                 return false;

@@ -42,7 +42,7 @@ import { contractOf } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { checkConstructors } from "../relations/constructor-bounds.js";
-import { checkShapes } from "../relations/shape-bounds.js";
+import { checkOperators, checkWrittenBounds } from "../relations/operator-bounds.js";
 import { declareNumbers } from "../inputs/numeric-bounds.js";
 import { declareLayouts, declareRecords } from "../inputs/origin-paths.js";
 import { typeOrder, type TypeStep } from "../../names/resolution/type-order.js";
@@ -681,7 +681,7 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified =
             checkOverloads(bindings, this.table, this.signatures, reports) &&
-            this.members.contracts.checkOperators(bindings, this.table, this.signatures, reports) &&
+            this.operators(bindings, reports) &&
             this.membersReady(bindings, reports) &&
             checkContents(bindings, this.table, this.signatures.annotations, reports) &&
             checkSuppliers(bindings, this.members.conformance.evidence, this.rows, reports) &&
@@ -704,6 +704,11 @@ export class HeaderTasks {
         return valid;
     }
 
+    private operators(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        let headers = this.view();
+        return checkOperators(bindings, headers, reports);
+    }
+
     private callbacks(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         let headers = this.view();
         return checkCallbacks(bindings, headers, reports);
@@ -718,7 +723,8 @@ export class HeaderTasks {
         }
         let headers = this.view();
         return (
-            checkShapes(bindings, headers, written, reports) && checkConstructors(bindings, headers, written, reports)
+            checkWrittenBounds(bindings, headers, written, reports) &&
+            checkConstructors(bindings, headers, written, reports)
         );
     }
 

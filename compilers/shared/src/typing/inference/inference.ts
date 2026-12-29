@@ -152,16 +152,9 @@ export class Inference {
                 }
                 const right = this.known(context, operation.right, span, reports);
                 if (right !== null) {
-                    const evidence = context.headers.operator(
-                        context.bindings,
-                        operation.requirement.operator,
-                        slot.type,
-                        right,
-                        span,
-                        reports,
-                    );
-                    if (evidence !== null) {
-                        appendRow(answers.found, new Question(pattern, evidence.result, site));
+                    const result = bound.operatorResult(context, slot.type, right, span, reports);
+                    if (result !== null) {
+                        appendRow(answers.found, new Question(pattern, result, site));
                     }
                 }
                 continue;

@@ -1,3 +1,4 @@
+import { missingBound, selectOperator } from "../../signatures/relations/operator-bounds.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
 import { GivenConstructor, takesAll } from "../../signatures/relations/constructor-bounds.js";
 import { meetsShape } from "../../signatures/relations/shape-bounds.js";
@@ -262,6 +263,32 @@ export class BoundPattern implements ImplicitlyCopyable {
         this.slot = slot;
         this.pattern = pattern;
     }
+
+    // Inference needs only the inferred result. The completed application commits the thread requirements.
+    operatorResult(
+        context: mut<Context>,
+        left: TypeId,
+        right: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const bound = this.operator;
+        if (bound === null) {
+            return null;
+        }
+        const mark = context.headers.claimMark();
+        const evidence = selectOperator(
+            context.bindings,
+            context.headers,
+            bound.requirement.operator,
+            left,
+            right,
+            site,
+            reports,
+        );
+        context.headers.rewindClaims(mark);
+        return evidence === null ? null : evidence.result;
+    }
 }
 
 // The name belongs to the declaration. The arguments and receiver belong to this use.
@@ -399,7 +426,7 @@ export class Callee implements ImplicitlyCopyable {
             }
             const site = syntax.span(node);
             const filled = Filled.at(context.headers.types(), scope, enclosing, i);
-            const missing = context.headers.missing(context.bindings, filled, site, reports);
+            const missing = missingBound(context.bindings, context.headers, filled, site, reports);
             if (reports.stopped()) {
                 return false;
             }
