@@ -77,10 +77,17 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
 
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
     const check: borrow<Fault | BoundCheck | null> = event.check;
-    if (!is<BoundCheck>(check) || is<Proven>(check.policy) || (!source.layout.test && is<TestOnly>(check.policy))) {
+    if (!event.reachable) {
         return;
     }
-    const op = check.inclusive ? " > (uint)" : " >= (uint)";
+    if (is<BoundCheck>(check)) {
+        if (is<Proven>(check.policy) || (!source.layout.test && is<TestOnly>(check.policy))) {
+            return;
+        }
+    } else if (!is<Path>(outcomesAt(event, frame.context).failed)) {
+        return;
+    }
+    const op = !is<BoundCheck>(check) || check.inclusive ? " > (uint)" : " >= (uint)";
     const condition = frame.add(new Syntax(["(uint)", op, ""], [index, length]));
     const fault = frame.routine.child();
     frame.routine.enter(fault);

@@ -1,4 +1,4 @@
-import { Deref } from "@program/targets/control/events";
+import { Deref, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
@@ -158,7 +158,7 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const value = writeExpression(frame, source, use.expression, writable);
     const outer = frame.type;
     frame.type = frame.routine.expressionTypes[value];
-    const place = use.place;
+    const place: borrow<Location | null> = use.place;
     let operand = value;
     if (
         frame.type.address &&
@@ -175,10 +175,16 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
     const path = completedAt(frame, source, use.observe);
     let observedValue = result;
     if (path !== null) {
-        if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[result].keyword !== "void") {
-            observedValue = frame.keep(result);
-        }
+        const prefix = frame.routine.child();
+        frame.routine.enter(prefix);
         enterCleanup(frame, source, path, null);
+        frame.routine.leave();
+        if (frame.routine.blocks[prefix].nodes.len() !== 0) {
+            if (use.save === null && use.mode.owned() && frame.routine.expressionTypes[result].keyword !== "void") {
+                observedValue = frame.keep(result);
+            }
+            frame.routine.appendPrefix(prefix);
+        }
     }
     frame.type = outer;
     return observedValue;
@@ -431,8 +437,20 @@ export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
     let values: uint32[] = [];
+    let held: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        values.push(writeUse(frame, source, rowAt(node.parts, i)));
+        const prefix = frame.routine.child();
+        frame.routine.enter(prefix);
+        const piece = writeUse(frame, source, rowAt(node.parts, i));
+        frame.routine.leave();
+        if (frame.routine.blocks[prefix].nodes.len() !== 0) {
+            while (held < i) {
+                values[held] = frame.keep(values[held]);
+                held += 1;
+            }
+            frame.routine.appendPrefix(prefix);
+        }
+        values.push(piece);
     }
     return joinText(frame, source, node, values);
 }
@@ -601,7 +619,7 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
             return loan;
         }
     }
-    const whole = use.wholeBacking;
+    const whole: borrow<Location | null> = use.wholeBacking;
     let selected = value;
     if (whole !== null) {
         selected = location(frame, source, whole);

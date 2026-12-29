@@ -3,7 +3,7 @@ import { Path } from "@program/targets/control/events";
 import { eventAt, outcomesAt, resumeAt } from "../frame/events.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
-import { Evaluate } from "../../tree/statement.js";
+import { Evaluate, Yield } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Suspension, Resumption } from "@program/targets/control/events";
@@ -20,6 +20,9 @@ export function closeUnopened(frame: mut<Frame>, source: Source, initial: Suspen
         enterCleanup(frame, source, outcome.transfer, null);
         frame.routine.leave();
         if (frame.routine.blocks[block].nodes.len() !== 0) {
+            frame.routine.enter(block);
+            frame.emit(new Yield(null));
+            frame.routine.leave();
             frame.routine.unopened = block;
         }
     }

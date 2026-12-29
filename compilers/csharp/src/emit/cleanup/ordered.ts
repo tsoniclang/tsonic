@@ -18,7 +18,7 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     }
     const failure: borrow<Departure | null> = entry.onFailure;
     if (failure === null) {
-        suffix(frame, source, region, start.index);
+        suffix(frame, source, region, start.index, rowCount(region.ends));
         return;
     }
     const handler = frame.routine.child();
@@ -26,25 +26,25 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     enterCleanup(frame, source, failure, null);
     if (frame.routine.blocks[handler].nodes.len() === 0) {
         frame.routine.leave();
-        suffix(frame, source, region, start.index);
+        suffix(frame, source, region, start.index, rowCount(region.ends));
         return;
     }
     frame.emit(new Raise(null));
     frame.routine.leave();
     const body = frame.routine.child();
     frame.routine.enter(body);
-    suffix(frame, source, region, start.index);
+    suffix(frame, source, region, start.index, rowCount(region.ends));
     frame.routine.leave();
     frame.emit(new Try(body, null, handler, null));
 }
 
-export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32): void {
+export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first: uint32, limit: uint32): void {
     const origin = frame.line;
     const blockAtEntry = frame.routine.current;
     let remaining: uint32 = 0;
-    for (let i: uint32 = first; i < rowCount(region.ends); i += 1) {
+    for (let i: uint32 = first; i < limit; i += 1) {
         const item = rowAt(region.ends, i);
-        const more = item.fails && i + 1 < rowCount(region.ends);
+        const more = item.fails && i + 1 < limit;
         if (more) {
             const block = frame.routine.child();
             const next = frame.routine.child();
@@ -74,20 +74,21 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
     frame.line = origin;
 }
 
-export function protectedStart(region: Ordered): Enter | StatementRef | null {
-    if (rowCount(region.ends) !== 1) {
-        return null;
+export function protectedStarts(region: Ordered): (Enter | StatementRef)[] {
+    let result: (Enter | StatementRef)[] = [];
+    for (let i: uint32 = 0; i < rowCount(region.ends); i += 1) {
+        const end = rowAt(region.ends, i);
+        const active = end.activeFrom;
+        if (active === null || end.condition !== null) {
+            return [];
+        }
+        if (is<Enter>(active)) {
+            result.push(active);
+        } else if (is<StatementRef>(active.node)) {
+            result.push(active.node);
+        } else {
+            return [];
+        }
     }
-    const end = rowAt(region.ends, 0);
-    const active = end.activeFrom;
-    if (active === null || end.condition !== null) {
-        return null;
-    }
-    if (is<Enter>(active)) {
-        return active;
-    }
-    if (!is<StatementRef>(active.node)) {
-        return null;
-    }
-    return active.node;
+    return move(result);
 }

@@ -32,7 +32,7 @@ import { checkBound } from "../expressions/places.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver } from "./iteration.js";
 import { operation } from "../values/number.js";
-import { protectedStart, suffix } from "../cleanup/ordered.js";
+import { protectedStarts, suffix } from "../cleanup/ordered.js";
 import { depart } from "./exits.js";
 import { distinct } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
@@ -142,26 +142,43 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
         frame.lexicalGuards.insert(node.scope.position);
         declareGuards(frame, region);
     }
-    completeAt(frame, source, node.enter);
-    const acquisition = region !== null && is<Ordered>(region.form) ? protectedStart(region.form) : null;
-    let block: uint32 | null = null;
-    if (is<Enter>(acquisition)) {
-        block = frame.routine.child();
-        frame.protectedScopes.insert(node.scope.position);
-        frame.routine.enter(block);
+    const unopened = frame.routine.unopened;
+    if (unopened !== null && id.position === source.body.root.position) {
+        const interrupted = frame.add(new Syntax(["Interrupted"], []));
+        frame.emit(new If(interrupted, unopened, null));
     }
-    for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
-        const item = rowAt(node.children, i);
-        writeStatement(frame, source, item);
-        if (
-            is<StatementRef>(acquisition) &&
-            acquisition.position === item.position &&
-            source.body.statement(item).reachable
-        ) {
-            block = frame.routine.child();
+    completeAt(frame, source, node.enter);
+    const starts: (Enter | StatementRef)[] =
+        region !== null && is<Ordered>(region.form) ? protectedStarts(region.form) : [];
+    let blocks: uint32[] = [];
+    let limits: uint32[] = [];
+    let remaining = starts.len();
+    let visit: uint32 = 0;
+    while (true) {
+        const stop = remaining;
+        while (remaining !== 0) {
+            const start = starts[remaining - 1];
+            if (is<Enter>(start)) {
+                if (visit !== 0) {
+                    break;
+                }
+            } else if (visit === 0 || rowAt(node.children, visit - 1).position !== start.position) {
+                break;
+            }
+            remaining -= 1;
+        }
+        if (remaining !== stop) {
+            const block = frame.routine.child();
+            blocks.push(block);
+            limits.push(stop);
             frame.protectedScopes.insert(node.scope.position);
             frame.routine.enter(block);
         }
+        if (visit === rowCount(node.children)) {
+            break;
+        }
+        writeStatement(frame, source, rowAt(node.children, visit));
+        visit += 1;
     }
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
@@ -183,14 +200,19 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
             }
         }
     }
-    if (block !== null && region !== null && is<Ordered>(region.form)) {
-        frame.routine.leave();
+    if (blocks.len() !== 0 && region !== null && is<Ordered>(region.form)) {
         frame.protectedScopes.remove(node.scope.position);
-        const finalizer = frame.routine.child();
-        frame.routine.enter(finalizer);
-        suffix(frame, source, region.form, 0);
-        frame.routine.leave();
-        frame.emit(new Try(block, null, null, finalizer));
+        let depth = blocks.len();
+        while (depth !== 0) {
+            depth -= 1;
+            frame.routine.leave();
+            const finalizer = frame.routine.child();
+            frame.routine.enter(finalizer);
+            suffix(frame, source, region.form, remaining, limits[depth]);
+            frame.routine.leave();
+            frame.emit(new Try(blocks[depth], null, null, finalizer));
+            remaining = limits[depth];
+        }
     }
 }
 
@@ -288,7 +310,15 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                     field !== null && !owner.block && !owner.view
                         ? frame.add(new FieldAccess(base, owner.keyword, field))
                         : elementOf(frame, base, index, take, false);
-                frame.emit(new NativeDeclare(home, value, false));
+                if (count !== null && (owner.block || owner.view)) {
+                    const size = frame.add(new Reference(frame.homes.local(count)));
+                    const safe = frame.add(
+                        new Syntax(["(uint)", " < (uint)", " ? ", " : default"], [index, size, value]),
+                    );
+                    frame.emit(new NativeDeclare(home, safe, false));
+                } else {
+                    frame.emit(new NativeDeclare(home, value, false));
+                }
             }
         } else if (skipped !== null) {
             const home = frame.homes.local(skipped);
@@ -391,11 +421,8 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const left = frame.homes.local(node.left);
     const right = frame.homes.local(node.right);
     const event = eventAt(source.body, node.begin);
-    const check: borrow<Fault | BoundCheck | null> = event.check;
-    if (is<BoundCheck>(check)) {
-        const length = extentOf(frame, view);
-        checkBound(frame, source, event, middle, length);
-    }
+    const length = extentOf(frame, view);
+    checkBound(frame, source, event, middle, length);
     completeAt(frame, source, node.begin);
     const before = frame.add(new Syntax(["", ".Window(0U, (uint)", ")"], [view, middle]));
     const after = frame.add(new Syntax(["", ".Window((uint)", ")"], [view, middle]));

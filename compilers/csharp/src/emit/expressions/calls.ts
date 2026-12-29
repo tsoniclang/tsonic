@@ -1,3 +1,5 @@
+import { CallSignature } from "@core/storage/signature";
+import { Syntax } from "../../tree/expression.js";
 import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import { EnterCleanup } from "@program/targets/control/cleanup";
 import { Path, type Event, type Outcome, type Departure } from "@program/targets/control/events";
@@ -38,7 +40,7 @@ export function invoke(
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
         const machine = emitMachine(frame, source, call, values, event);
-        return invocation.fails ? protectedCall(frame, source, event, machine) : machine;
+        return invocation.fails ? protectedCall(frame, source, event, machine, "") : machine;
     }
     if (is<Submissions>(kernel)) {
         throw new Error("Device submission survived C# selection");
@@ -116,10 +118,28 @@ export function invoke(
         );
     }
     const value = frame.add(move(code));
-    return invocation.fails ? protectedCall(frame, source, event, value) : value;
+    if (!invocation.fails) {
+        return value;
+    }
+    const signature = invocation.signature;
+    const type = frame.routine.expressionTypes[value];
+    let reference = "";
+    if (
+        is<CallSignature>(signature) &&
+        is<Id<InstanceKey> | Id<ClosureKey>>(target) &&
+        !type.view &&
+        !signature.content.owned()
+    ) {
+        if (signature.content.mutable() || type.interior) {
+            reference = "ref ";
+        } else if (!type.scalar && !type.union && type.keyword !== "global::Tsonic.Runtime.Binding") {
+            reference = "in ";
+        }
+    }
+    return protectedCall(frame, source, event, value, reference);
 }
 
-function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32): uint32 {
+function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32, reference: string): uint32 {
     if (!event.reachable) {
         return call;
     }
@@ -149,6 +169,14 @@ function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: ui
         frame.routine.enter(body);
         frame.emit(new Evaluate(call));
         frame.performed = call;
+    } else if (!reference.isEmpty()) {
+        const reserve = frame.temporary(type, "storage");
+        const initial = frame.add(new Syntax(["default"], []));
+        frame.emit(new Declare(reserve, initial, false));
+        const slot = frame.add(new Reference(reserve));
+        result = frame.hold(slot, reference);
+        frame.routine.enter(body);
+        frame.emit(new Assign(result, call, "= ref"));
     } else {
         const target = frame.temporary(type, "value");
         frame.emit(new Declare(target, null, false));
