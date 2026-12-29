@@ -244,7 +244,7 @@ Repeated entries in one module keep their individual export choices.
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
-        emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
+        emit(this: mut<this>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void;
         setup(): string;
         handbook(): string;                                            // "javascript"
     }
@@ -265,6 +265,12 @@ The command sets the read-only `Plan.build` once from the request before
 carries this same value into `describe`. The target reads the plan in `emit`
 and never parses command arguments again. Both modes still validate the entire
 output and report the same refusals.
+
+Pass the accepted check's original `Assembly` to `emit` in both modes. Every
+target calls shared selection with that mutable assembly and its ordered
+choices. Selection allocates fresh stamps from the project's counter. A target
+borrows the immutable program from this assembly after selection, without
+rebuilding the assembly or starting a new counter.
 
 After `configure`, the command decides once whether the package has an entry (section 1). It passes the package's answer to `describe` as the read-only field `Question.library`. This is true exactly when the package has neither `main` nor a function named by the target for platform callers. Only `check` reaches `describe` in that case. Otherwise both commands require emission on success.
 
