@@ -108,6 +108,9 @@ test("coalescence decides on the presence of the same borrowed input", () => {
     assert.equal(points.coalesced(4), false, "wrong owner of the presence observation");
     assert.equal(points.coalesced(5), false, "another decision result");
     assert.equal(points.coalesced(6), false, "different access mode");
+    assert.equal(points.coalesced(7), true, "the exact owned input saved by a move");
+    assert.equal(points.coalesced(8), false, "another binding moved to the saved input");
+    assert.equal(points.coalesced(9), false, "a move cannot stand for a borrowed input");
 });
 
 test("a common handoff preserves the order of nested results of the same type", () => {

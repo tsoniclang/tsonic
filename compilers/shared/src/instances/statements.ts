@@ -205,11 +205,14 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return choice(ids, id, value, extra);
     }
     if (is<Loop<Child>>(value)) {
+        const test = value.test;
+        const body = selected(ids, value.body);
+        const origin = rowAt(ids.source.statements, value.body.position).site.origin;
         return new Loop<Child>(
             selected(ids, value.initial),
-            optional(ids, value.test),
+            test === null ? null : extra.predicate(ids, test),
             value.testAfterBody,
-            ids.statement(value.body),
+            body === null ? extra.empty(ids.statement(id).owner, origin) : body,
             selected(ids, value.step),
             ids.point(value.onContinue),
             ids.point(value.onBreak),

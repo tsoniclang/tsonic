@@ -58,7 +58,10 @@ class Additions {
 /**
  * [lld] Follow existing named roles. Preserve sequence entry and fallthrough, initializer order, destructure
  * holes and acquisitions, split access, and replacement before installation. Retain PatternCheck at its
- * precise sequence position, including the limit child, fixed index and point of the bound.
+ * precise sequence position, including the limit child, fixed index and point of the bound. Translate
+ * both the saved count and the skipped elements binding with the same map as their later reads.
+ * A loop with a folded false pre-test has an impossible empty destination in place of its eliminated
+ * body. Keep predicate effects before its known answer. Never keep the unused scope or run the step.
  * A conditional Store has one place. Retain its old observation, presence or truth test, decision and writing
  * polarity when dynamic. A determined write needs no second decision. A determined skip evaluates the
  * destination only, without retaining any demand of the right side, replacement or installation.
