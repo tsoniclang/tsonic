@@ -11,7 +11,10 @@ import {
     TypeTest,
 } from "../../core/bodies/expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
-import { BindingRef } from "../../core/bodies/structure.js";
+import { PatternCheck } from "../../core/bodies/statements.js";
+import { Bound } from "../../core/operations/compute.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { BindingRef, StatementRef } from "../../core/bodies/structure.js";
 import type { Target } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
@@ -38,6 +41,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
 import {
     kindChar,
+    kindUInt32,
     kindAbsence,
     kindArray,
     kindBoolean,
@@ -214,8 +218,41 @@ function projected(program: Program, tree: Structure, type: TypeId, projection: 
     return true;
 }
 
+function patternBounds(program: Program, body: Body): boolean {
+    const tree = body.structure();
+    for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = body.row(id).operation;
+        if (!is<Bound>(op)) {
+            continue;
+        }
+        const owner = tree.link(id).point.node;
+        if (is<StatementRef>(owner)) {
+            const row = rowAt(tree.statements, owner.position);
+            if (is<PatternCheck<Child>>(row.kind)) {
+                const index = op.index;
+                if (!is<Id<Constant>>(index) || index.position >= program.values()) {
+                    return false;
+                }
+                const literal = program.value(index);
+                if (
+                    !is<ScalarConstant>(literal) ||
+                    !literal.value.kind.same(kindUInt32) ||
+                    literal.value.bits.word3 !== row.kind.index
+                ) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 export function validOccurrences(program: Program, body: Body): boolean {
     const tree = body.structure();
+    if (!patternBounds(program, body)) {
+        return false;
+    }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
         if (!program.validOrigin(rowAt(tree.statements, i).site.origin)) {
             return false;
