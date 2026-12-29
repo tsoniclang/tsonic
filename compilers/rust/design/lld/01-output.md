@@ -185,12 +185,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         words.rs              comparison, conversion and extension
     reader/                reading crates and staging native package sources
       packages/
-        memory/
-          src/
-            index.rs          unfilled lists and arrays
-        pointers/
-          src/
-            index.rs          plain addresses and heap blocks
         simd/
           src/
             vector.rs         CPU vector operations
