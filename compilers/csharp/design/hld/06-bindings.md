@@ -26,7 +26,8 @@ with exactly one owner of disposal, including on early close.
 ## Native signatures across modules
 
 Use part 1 for required providers, including layout references without calls.
-Inspect evaluated Compile items except prior output. Scope linked sources by project and framework with applicable Using items, language version and effective defines. Read resolved project edges and nearest frameworks from the restored graph. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
+Inspect evaluated Compile items except prior output. Keep one compilation per source project and selected framework. Parse a linked file in each owning project with its Using items, language version and effective defines. Resolve partial types in that compilation. Pass dependencies by project reference within this graph and use the selected images for ordinary references. Respect ReferenceOutputAssembly and DisableTransitiveProjectReferences.
+Return one metadata image per source project. Associate each import with the declarations in its own file and project. Only add sources without an SDK owner to the consuming project. Check the imported provider's project reference before inspection.
 Do not execute targets to manufacture missing facts. Use part 7 for stale inputs. Require the pinned SDK and pack for app and suppliers. Check owner array element types.
 Fieldless copyable values require public unmanaged non-ref structs. Reject positive arrays of unknown stride.
 Check file, declaration and public field defects at the declaration. Have Roslyn bind the exact closed call for generic constraints.
