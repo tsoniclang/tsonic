@@ -235,7 +235,11 @@ export class ShortCircuit<U> {
     }
 }
 
-/** [lld] Supply a fallback only for a null result. */
+/** [lld]
+ * Supply a fallback only for a null result. The present payload already
+ * has the result type. A required widening belongs to an explicit arm
+ * of Conditional, even if a target uses identical native representations.
+ */
 export class Coalesce<U> {
     /** [lld] One observation used for the decision and the present value. */
     readonly left: origins<U, left>;

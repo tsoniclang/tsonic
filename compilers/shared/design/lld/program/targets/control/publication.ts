@@ -42,6 +42,11 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Before exposing a body, reject any lost or multiply assigned observable
  * transition at its source site. No writer reconstructs a proof-only exit.
  * Reject an unresolved operand access at the source site of its expression.
+ * Check a coalescing join against the actual present payload and the
+ * bound Widen. Reject a missing required conversion at its source site.
+ * An ordinary null test can change the observed type without requiring
+ * a conversion. For a widened payload require the matching Cast in the
+ * present arm. The writer chooses the representation of that conversion.
  * Reject missing storage for an end or an installation at the affected binding before publishing the body.
  * An update uses the selected old snapshot if needed, before its right use.
  * Publish Store.previous with its observation and the exact first input
