@@ -18,7 +18,7 @@ import { Borrow, Copy, Move, Pin, Write } from "../operations/transfer.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { ModuleConstantId } from "../storage/key.js";
 import { ElementStep, type Place, type PlaceId, selector, type Taken } from "../storage/place.js";
-import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
+import type { Slot, SlotId } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import {
     type InputSink,
@@ -51,28 +51,16 @@ import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Arithmetic, Bound, Convert } from "../operations/compute.js";
 import type { Constant } from "../storage/constant.js";
+import { OperandSources, sameNode } from "./operands.js";
 import { Fillers, wholeSlot } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
-import {
-    AppendRange,
-    Call as InvokeValue,
-    Construct,
-    type ExpressionKind,
-    Initializer,
-    Literal,
-    Read,
-} from "./expressions.js";
+import { AppendRange, Call as InvokeValue, Construct, type ExpressionKind, Initializer } from "./expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause, Site, Structure } from "./links.js";
 import {
-    Acquire,
-    BindingRef,
-    Convert as ConvertPhase,
-    Handoff,
     Install,
     ExpressionRef,
     Observe,
     type Occurrence,
-    type Phase,
     Point,
     SelectPlace,
     StatementRef,
@@ -314,13 +302,6 @@ class InputUse {
             this.place = place;
         }
     }
-}
-
-function sameNode(left: Occurrence, right: Occurrence): boolean {
-    if (is<StatementRef>(left)) {
-        return is<StatementRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
-    }
-    return is<ExpressionRef>(right) && left.owner.serial === right.owner.serial && left.position === right.position;
 }
 
 class PhaseIndex {
@@ -571,92 +552,6 @@ function operandIds(code: Verified, id: OperationId): IdList<Use> {
     return move(ids);
 }
 
-function matchesRead(code: Verified, read: Read, id: PlaceId): boolean {
-    const tree = code.body.structure();
-    const root = read.root;
-    const actual = code.body.place(id).root;
-    if (is<BindingRef>(root)) {
-        return (
-            root.owner.serial === tree.owner.serial &&
-            root.position < rowCount(tree.bindings) &&
-            is<Id<Slot>>(actual) &&
-            rowAt(tree.bindings, root.position).slot.same(actual)
-        );
-    }
-    return !is<Id<Slot>>(actual) && root.same(actual);
-}
-
-// CopiedInput lends an owned result to a read formal. Follow only the
-// parent's recorded conversions, stopping at this exact child's producer.
-function copiedInput(code: Verified, makers: Fillers, edge: Child, slot: SlotId): boolean {
-    const tree = code.body.structure();
-    const owner = edge.take.node;
-    if (!is<ExpressionRef>(owner)) {
-        return false;
-    }
-    const phases: borrow<List<Phase>> = rowAt(tree.expressions, owner.position).site.phases;
-    if (!is<Handoff>(rowAt(phases, edge.take.phase))) {
-        return false;
-    }
-    const row = rowAt(tree.expressions, edge.expression.position);
-    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
-    let before = edge.take.phase;
-    let at: Taken = slot;
-    while (is<Id<Slot>>(at)) {
-        const source = makers.source(at);
-        if (source === null || !code.reached(source) || !isTemporary(code.body.slot(at))) {
-            return false;
-        }
-        const point = tree.link(source).point;
-        const op = code.body.row(source).operation;
-        if (sameNode(point.node, edge.expression)) {
-            if (!code.body.slot(at).content.owned()) {
-                return false;
-            }
-            if (is<Read>(kind)) {
-                return is<Copy>(op) && matchesRead(code, kind, op.place);
-            }
-            return !is<Literal>(kind) || (is<Write>(op) && is<Id<Constant>>(op.value) && kind.constant.same(op.value));
-        }
-        if (!sameNode(point.node, owner) || point.phase >= before) {
-            return false;
-        }
-        const phase = rowAt(phases, point.phase);
-        if (is<Borrow>(op) && is<Acquire>(phase) && before === edge.take.phase && op.access.read()) {
-            const value = wholeSlot(code.body, op.place);
-            if (value === null || !code.body.slot(value).content.owned()) {
-                return false;
-            }
-            at = value;
-        } else if (is<Write>(op) && is<Install>(phase) && is<Id<Constant>>(op.value)) {
-            at = op.value;
-        } else if (is<Widen>(op) && is<ConvertPhase>(phase) && before < edge.take.phase) {
-            at = op.value;
-        } else {
-            return false;
-        }
-        before = point.phase;
-    }
-    return is<Literal>(kind) && is<Id<Constant>>(at) && kind.constant.same(at);
-}
-
-function accepts(code: Verified, makers: Fillers, edge: Child, use: Use): boolean {
-    const tree = code.body.structure();
-    const row = rowAt(tree.expressions, edge.expression.position);
-    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
-    const subject = use.subject;
-    if (is<Id<Constant>>(subject)) {
-        return !is<Literal>(kind) || kind.constant.same(subject);
-    }
-    if (is<Id<Place>>(subject)) {
-        return !is<Read>(kind) || matchesRead(code, kind, subject);
-    }
-    if (!use.action.same(useTake) || edge.mode.same(use.access)) {
-        return true;
-    }
-    return edge.mode.owned() && use.access.read() && is<Id<Slot>>(subject) && copiedInput(code, makers, edge, subject);
-}
-
 function updateOperand(code: Verified, makers: Fillers, at: Point, op: Arithmetic): boolean {
     const owner = at.node;
     const tree = code.body.structure();
@@ -747,7 +642,7 @@ function onlyFinal(ids: mut<IdList<Use>>): void {
 
 function bindOperands(
     code: Verified,
-    makers: Fillers,
+    sources: OperandSources,
     consumers: List<Child>,
     operations: IdList<OperationRow>,
     inputs: mut<List<InputUse>>,
@@ -770,16 +665,14 @@ function bindOperands(
                 return false;
             }
             if (count !== size) {
-                if (
-                    count !== 1 ||
-                    !installation(code, makers, code.body.structure().link(id).point, operation, rowAt(consumers, 0))
-                ) {
+                const at = code.body.structure().link(id).point;
+                if (count !== 1 || !installation(code, sources.makers, at, operation, rowAt(consumers, 0))) {
                     return false;
                 }
                 onlyFinal(ids);
             }
         } else if (is<Arithmetic>(operation) && ids.count() === 2 && count === 1) {
-            if (!updateOperand(code, makers, code.body.structure().link(id).point, operation)) {
+            if (!updateOperand(code, sources.makers, code.body.structure().link(id).point, operation)) {
                 return false;
             }
             onlyFinal(ids);
@@ -797,7 +690,8 @@ function bindOperands(
             const edge = rowAt(consumers, cursor);
             const key = ids.at(j);
             const use = code.use(key);
-            if (!accepts(code, makers, edge, use)) {
+            const parent = rowAt(inputs, edge.expression.position).parent;
+            if (!sources.accepts(code, edge, parent, use)) {
                 return false;
             }
             const child = edge.expression.position;
@@ -920,9 +814,10 @@ export class PointUses {
         let valid = table.link(code);
         const makers = new Fillers(code.body);
         if (valid) {
+            const sources = new OperandSources(code, makers);
             for (let i: uint32 = 0; i < rowCount(table.phases); i += 1) {
                 const phase = rowAt(table.phases, i);
-                if (!bindOperands(code, makers, phase.children, phase.operations, table.inputs)) {
+                if (!bindOperands(code, sources, phase.children, phase.operations, table.inputs)) {
                     valid = false;
                     break;
                 }

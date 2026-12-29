@@ -49,3 +49,31 @@ test("a conditional store writes the observed place on exactly the indicated ans
         assert.equal(points.conditional(fault), false);
     }
 });
+
+test("all incoming writes must install the same joined input before it is lent", () => {
+    assert.equal(points.copied(4), true);
+    assert.equal(points.copied(5), false);
+});
+
+test("indexed access consumes its own selector copy and the result of its implicit length call", () => {
+    assert.equal(points.indexed(0), true);
+    assert.equal(points.indexed(1), false, "copy of a different binding");
+    assert.equal(points.indexed(2), false, "an unrelated limit");
+    assert.equal(points.indexed(3), false, "a mutating list operation in place of length");
+    assert.equal(points.indexed(4), false, "copy owned by the wrong occurrence");
+});
+
+test("a saved decision comes from its own observation and the controlling statement's installation", () => {
+    assert.equal(points.decisionInput(0), true);
+    assert.equal(points.decisionInput(1), false, "copy from another input");
+    assert.equal(points.decisionInput(2), false, "missing installation");
+    assert.equal(points.decisionInput(3), false, "installed by a different statement");
+});
+
+test("a retained left operand names the result of the copy at its observation", () => {
+    assert.equal(points.oldValue(0), true);
+    assert.equal(points.oldValue(1), false, "different result binding");
+    assert.equal(points.oldValue(2), false, "not the observation");
+    assert.equal(points.oldValue(3), false, "use did not read the source");
+    assert.equal(points.oldValue(4), false, "source binding instead of the saved value");
+});
