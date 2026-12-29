@@ -11,7 +11,7 @@ import type { Homes } from "./bindings.js";
 import type { Routine } from "../../tree/routine.js";
 import { Context, type Waiting } from "@program/targets/control/events";
 import { Type } from "../../tree/type.js";
-import { Line, type Statement, Declare } from "../../tree/statement.js";
+import { Line, type Statement, Declare, Assign } from "../../tree/statement.js";
 import type { Refusal, Program, SourceSite } from "@program/rows/program";
 import type { Expression } from "../../tree/expression.js";
 
@@ -31,8 +31,17 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
+    outer: Set<uint32>;
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
+        if (is<Declare>(item) && this.outer.contains(item.variable)) {
+            const initial = item.initial;
+            if (initial !== null) {
+                const target = this.add(new Reference(item.variable));
+                this.routine.add(new Assign(target, initial, "="), this.line);
+            }
+            return;
+        }
         this.requests.runtime.statement(item);
         this.routine.add(move(item), this.line);
     }
@@ -67,6 +76,7 @@ export class Frame {
         this.nextLabel = 0;
         this.switches = [];
         this.protectedScopes = new Set<uint32>();
+        this.outer = new Set<uint32>();
     }
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {
@@ -79,8 +89,16 @@ export class Frame {
     }
 
     keep(this: mut<Frame>, value: uint32): uint32 {
+        return this.hold(value, "");
+    }
+
+    hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
         const type = this.routine.expressionTypes[value];
-        const local = this.temporary(type, "value");
+        const local = this.routine.variables.len();
+        let variable = new Variable(type, mode, this.routine.current);
+        variable.name = distinct("value", this.routine.taken);
+        this.requests.runtime.type(type);
+        this.routine.variables.push(variable);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, value, false), site);
         const outer = this.type;

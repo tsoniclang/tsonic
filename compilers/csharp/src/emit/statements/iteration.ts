@@ -25,7 +25,7 @@ export function request(
     const waiting: borrow<Suspension | null> = loop.waiting;
     const request = is<Cursor<Use>>(protocol) ? writeUse(frame, source, protocol.advance) :
         frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
-    return waiting === null ? request : suspend(frame, source, waiting, request);
+    return waiting === null ? request : suspend(frame, source, waiting, request, is<Cursor<Use>>(protocol));
 }
 
 export function deliver(

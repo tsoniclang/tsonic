@@ -11,17 +11,30 @@ import { constantOperand } from "../values/constant.js";
 import { eventAt } from "../frame/events.js";
 import { enterCleanup } from "./entries.js";
 import { Reference } from "../../tree/expression.js";
-import { Label, Goto, If, Assign, Try, BlockStatement, Raise } from "../../tree/statement.js";
+import { Label, Goto, If, Assign, Try, Raise } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { StepRef } from "@program/targets/control/cleanup";
+import type { StepRef, Action } from "@program/targets/control/cleanup";
 
 export function writeGeneral(frame: mut<Frame>, source: Source, start: StepRef, installation: uint32 | null): void {
     const rows = rowAt(source.cleanup.generals, start.plan.position);
+    let first = start;
+    while (true) {
+        const step = rowAt(rows.steps, first.position);
+        if (is<Guarded>(step)) {
+            break;
+        }
+        action(frame, source, step, installation);
+        const next = step.success;
+        if (next === null) {
+            return;
+        }
+        first = next;
+    }
     const base = frame.nextLabel;
     const finish = base + rowCount(rows.steps);
     frame.nextLabel = finish + 1;
-    let pending: uint32[] = [start.position];
+    let pending: uint32[] = [first.position];
     let written = new Set<uint32>();
     const origin = frame.line;
     for (let i: uint32 = 0; i < pending.len(); i += 1) {
@@ -41,49 +54,7 @@ export function writeGeneral(frame: mut<Frame>, source: Source, start: StepRef, 
             jump(frame, pending, row.no, base, finish);
             continue;
         }
-        const failure: borrow<Departure | null> = row.failure;
-        const block = frame.routine.child();
-        frame.routine.enter(block);
-        frame.line = mark(source.program, source.layout.sourceRoot, row.site);
-        applyChanges(frame, source, row.before);
-        const work: borrow<Work> = row.work;
-        if (is<Install>(work)) {
-            const entry = rowAt(source.cleanup.entries, work.entry.position);
-            const target: borrow<InstallValue | null> = entry.install;
-            if (target === null) {
-                throw new Error("No value for a replacement installation");
-            }
-            const destination = location(frame, source, target.destination);
-            const input = target.source;
-            if (installation !== null) {
-                frame.emit(new Assign(destination, installation, "="));
-            } else if (is<BindingRef>(input)) {
-                const index = frame.homes.local(input);
-                const value = frame.add(new Reference(index));
-                frame.emit(new Assign(destination, value, "="));
-            } else {
-                const operand = constantOperand(source.layout.shapes, input);
-                if (operand === null) {
-                    throw new Error("No replacement constant");
-                }
-                const value = frame.add(move(operand));
-                frame.emit(new Assign(destination, value, "="));
-            }
-            applyChanges(frame, source, eventAt(source.body, target.at).changes);
-        } else {
-            writeEnd(frame, source, work);
-        }
-        frame.routine.leave();
-        if (failure !== null) {
-            const handler = frame.routine.child();
-            frame.routine.enter(handler);
-            enterCleanup(frame, source, failure, installation);
-            frame.emit(new Raise(null));
-            frame.routine.leave();
-            frame.emit(new Try(block, null, handler, null));
-        } else {
-            frame.emit(new BlockStatement(block));
-        }
+        action(frame, source, row, installation);
         jump(frame, pending, row.success, base, finish);
     }
     frame.emit(new Label(finish));
@@ -97,4 +68,56 @@ function jump(frame: mut<Frame>, pending: mut<uint32[]>, next: StepRef | null, b
         pending.push(next.position);
         frame.emit(new Goto(base + next.position));
     }
+}
+
+function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | null): void {
+    const origin = frame.line;
+    const failure: borrow<Departure | null> = row.failure;
+    const block = frame.routine.child();
+    frame.routine.enter(block);
+    frame.line = mark(source.program, source.layout.sourceRoot, row.site);
+    applyChanges(frame, source, row.before);
+    const work: borrow<Work> = row.work;
+    if (is<Install>(work)) {
+        const entry = rowAt(source.cleanup.entries, work.entry.position);
+        const target: borrow<InstallValue | null> = entry.install;
+        if (target === null) {
+            throw new Error("No value for a replacement installation");
+        }
+        const destination = location(frame, source, target.destination);
+        const input = target.source;
+        if (installation !== null) {
+            frame.emit(new Assign(destination, installation, "="));
+        } else if (is<BindingRef>(input)) {
+            const index = frame.homes.local(input);
+            const value = frame.add(new Reference(index));
+            frame.emit(new Assign(destination, value, "="));
+        } else {
+            const operand = constantOperand(source.layout.shapes, input);
+            if (operand === null) {
+                throw new Error("No replacement constant");
+            }
+            const value = frame.add(move(operand));
+            frame.emit(new Assign(destination, value, "="));
+        }
+        applyChanges(frame, source, eventAt(source.body, target.at).changes);
+    } else {
+        writeEnd(frame, source, work);
+    }
+    frame.routine.leave();
+    if (failure !== null) {
+        const handler = frame.routine.child();
+        frame.routine.enter(handler);
+        enterCleanup(frame, source, failure, installation);
+        if (frame.routine.blocks[handler].nodes.len() !== 0) {
+            frame.emit(new Raise(null));
+            frame.routine.leave();
+            frame.emit(new Try(block, null, handler, null));
+            frame.line = origin;
+            return;
+        }
+        frame.routine.leave();
+    }
+    frame.routine.appendPrefix(block);
+    frame.line = origin;
 }

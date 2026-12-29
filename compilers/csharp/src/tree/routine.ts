@@ -56,6 +56,8 @@ export class Routine {
     required: NativeFields;
     executor: string;
     authored: string;
+    flow: string;
+    execute: string;
     symbol: string | null;
     sourceModule: uint32;
     receiver: uint32 | null;
@@ -120,6 +122,8 @@ export class Routine {
         this.required = new NativeFields();
         this.executor = "";
         this.authored = "";
+        this.flow = "";
+        this.execute = "";
         this.symbol = null;
         this.sourceModule = 0;
         this.receiver = null;

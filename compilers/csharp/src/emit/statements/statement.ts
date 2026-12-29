@@ -25,7 +25,7 @@ import { request, exhaust, close, deliver } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { enterCleanup } from "../cleanup/entries.js";
-import { suffix } from "../cleanup/ordered.js";
+import { prepareScope, suffix } from "../cleanup/ordered.js";
 import { depart } from "./exits.js";
 import { distinct } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
@@ -122,13 +122,21 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     applyChanges(frame, source, eventAt(source.body, node.enter).changes);
     const ordered = region !== null && is<Ordered>(region.form) && rowCount(region.form.ends) !== 0;
     const block = frame.routine.child();
-    if (ordered) {
-        frame.protectedScopes.insert(node.scope.position);
-        frame.routine.enter(block);
+    let acquisition: uint32 | null = null;
+    if (ordered && region !== null && is<Ordered>(region.form)) {
+        acquisition = prepareScope(frame, source, region.form, node.scope.position);
+        if (acquisition === null) {
+            frame.protectedScopes.insert(node.scope.position);
+            frame.routine.enter(block);
+        }
     }
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const item = rowAt(node.children, i);
         writeStatement(frame, source, item);
+        if (acquisition !== null && acquisition === item.position) {
+            frame.protectedScopes.insert(node.scope.position);
+            frame.routine.enter(block);
+        }
     }
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
@@ -248,9 +256,24 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const target = writeUse(frame, source, node.place);
     const previous = frame.type;
     frame.type = frame.routine.expressionTypes[target];
-    const left = frame.keep(target);
+    const saved = node.saved;
+    let left = target;
+    if (saved !== null) {
+        const home = frame.homes.local(saved);
+        frame.emit(new NativeDeclare(home, target, false));
+        left = frame.add(new Reference(home));
+    }
+    const prefix = frame.routine.child();
+    frame.routine.enter(prefix);
     applyChanges(frame, source, eventAt(source.body, node.old).changes);
     const right = writeUse(frame, source, node.right);
+    frame.routine.leave();
+    if (frame.routine.blocks[prefix].nodes.len() !== 0) {
+        if (saved === null) {
+            left = frame.keep(target);
+        }
+        frame.routine.appendPrefix(prefix);
+    }
     const value = operation(frame, node.operation, left, right);
     applyChanges(frame, source, eventAt(source.body, node.compute).changes);
     replaceValue(frame, source, node, target, value);
@@ -364,7 +387,10 @@ export function writeTraversal(frame: mut<Frame>, source: Source, id: StatementR
     const protocol: borrow<Protocol<Use>> = node.protocol;
     const unchanged = node.deliver.sourceUnchanged;
     const element = source.body.binding(node.item);
-    const each = unchanged && !element.storage.addressRequired && !element.mode.mutable() &&
+    const storage = frame.routine.expressionTypes[collection];
+    const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
+    const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
+    const each = unchanged && !liveSpan && !element.storage.addressRequired && !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Scalars>(protocol) || is<Producer>(protocol));
     frame.loops.push(id.position);
     frame.loopBlocks.push(body);
@@ -432,31 +458,38 @@ export function writeReturnValue(
 ): void {
     const value: borrow<Use | null> = node.value;
     const index = value === null ? null : writeUse(frame, source, value);
-    leaving(frame, source, id);
-    frame.emit(new Return(index, !source.body.signature.result.mode.owned()));
+    const mode = source.body.signature.result.mode;
+    const access = mode.owned() ? "" : mode.read() ? "in " : "ref ";
+    const result = leaving(frame, source, id, index, access);
+    frame.emit(new Return(result, !mode.owned()));
 }
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const value = writeUse(frame, source, node.error);
-    leaving(frame, source, id);
-    const exception = frame.add(new Syntax(["", ".Exception"], [value]));
-    frame.emit(new Raise(exception));
+    const result = leaving(frame, source, id, value, "");
+    if (result === null) {
+        throw new Error("Missing error payload");
+    }
+    const exception = frame.add(new Syntax(["", ".Exception"], [result]));
+    let raise = new Raise(exception);
+    raise.located = true;
+    frame.emit(move(raise));
 }
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
-    leaving(frame, source, id);
+    leaving(frame, source, id, null, "");
     const label = loopLabel(frame, node.loop, true);
     frame.emit(new Break(label));
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
-    leaving(frame, source, id);
+    leaving(frame, source, id, null, "");
     const label = loopLabel(frame, node.loop, false);
     frame.emit(new Continue(label));
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
-    leaving(frame, source, id);
+    leaving(frame, source, id, null, "");
     frame.emit(new Yield(null));
 }
 
@@ -517,18 +550,27 @@ function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
     frame.emit(new If(failed, stop, null));
 }
 
-function leaving(frame: mut<Frame>, source: Source, id: StatementRef): void {
+function leaving(frame: mut<Frame>, source: Source, id: StatementRef, payload: uint32 | null, mode: string): uint32 | null {
     const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
         if (event.reachable && is<Leave>(event.phase)) {
             const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).left;
             if (is<Path>(outcome)) {
+                const prefix = frame.routine.child();
+                frame.routine.enter(prefix);
                 enterCleanup(frame, source, outcome.transfer, null);
-                return;
+                frame.routine.leave();
+                if (frame.routine.blocks[prefix].nodes.len() === 0) {
+                    return payload;
+                }
+                const result = payload === null ? null : frame.hold(payload, mode);
+                frame.routine.appendPrefix(prefix);
+                return result;
             }
         }
     }
+    return payload;
 }
 
 function labels(type: Type, node: Choose<Use>): boolean {
@@ -595,6 +637,26 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
 function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     const type = frame.routine.variables[home].type;
     const from = frame.routine.expressionTypes[base];
+    if (!from.inlineStorage.isEmpty() && type.listForm.isEmpty()) {
+        const empty = frame.add(new Syntax(["default"], []));
+        frame.emit(new NativeDeclare(home, empty, false));
+        const receiver = frame.add(new Reference(home));
+        const cursor = frame.temporary(new Type("uint"), "index");
+        const name = frame.routine.variables[cursor].name;
+        const start = frame.add(new Syntax([`uint ${name} = ${first}U`], []));
+        const index = frame.add(new Reference(cursor));
+        const length = extentOf(frame, base);
+        const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
+        const step = frame.add(new Syntax(["", "++"], [index]));
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        const value = elementOf(frame, base, index, true);
+        const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
+        frame.emit(new NativeEvaluate(append));
+        frame.routine.leave();
+        frame.emit(new For(start, test, step, block));
+        return;
+    }
     if (type.listForm.isEmpty() && from.block && from.listForm.isEmpty()) {
         const empty = frame.add(new Syntax(["default"], []));
         frame.emit(new NativeDeclare(home, empty, false));

@@ -136,8 +136,10 @@ export class Return {
 }
 
 export class Raise {
+    located: boolean;
     readonly failure: uint32 | null;
     constructor(failure: uint32 | null) {
+        this.located = false;
         this.failure = failure;
     }
 }

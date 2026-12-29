@@ -1,3 +1,7 @@
+import { BindingRef } from "@core/bodies/structure";
+import { EndValue, EndRange, EndOffer, type End } from "@program/targets/control/cleanup";
+import { Declare } from "../../tree/statement.js";
+import { Syntax } from "../../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { OrderedStart } from "@program/targets/control/cleanup";
 import { mark } from "../frame/frame.js";
@@ -49,4 +53,40 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
     }
     frame.routine.enter(blockAtEntry);
     frame.line = origin;
+}
+
+function endRoot(work: End): BindingRef | null {
+    if (is<EndValue>(work)) {
+        const root = work.value.root;
+        return is<BindingRef>(root) ? root : null;
+    }
+    if (is<EndRange>(work)) {
+        return work.source;
+    }
+    return is<EndOffer>(work) ? work.value : work.binding;
+}
+
+export function prepareScope(frame: mut<Frame>, source: Source, region: Ordered, scope: uint32): uint32 | null {
+    for (let i: uint32 = 0; i < rowCount(region.ends); i += 1) {
+        const end = rowAt(region.ends, i);
+        const root = endRoot(end.work);
+        if (root === null) {
+            continue;
+        }
+        const binding = source.body.binding(root);
+        const declaration = binding.declaration;
+        if (binding.scope.position !== scope || declaration === null) {
+            continue;
+        }
+        if (rowCount(region.ends) === 1 && end.condition === null) {
+            return declaration.position;
+        }
+        const local = frame.homes.local(root);
+        if (!frame.outer.contains(local)) {
+            const initial = frame.add(new Syntax(["default"], []));
+            frame.emit(new Declare(local, initial, false));
+            frame.outer.insert(local);
+        }
+    }
+    return null;
 }

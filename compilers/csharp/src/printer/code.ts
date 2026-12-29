@@ -259,7 +259,10 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return `(${condition} ? ${childCode(symbols, row, value.yes)} : ${childCode(symbols, row, value.no)})`;
     }
     if (is<Await>(value)) {
-        return "await " + childCode(symbols, row, value.value);
+        const target = childCode(symbols, row, value.value);
+        const caller = row.flow.isEmpty() ? "this" : row.flow;
+        const gate = value.job ? target + ".Wait(" + caller + (value.turn ? ", true)" : ")") : target;
+        return value.inline ? gate + ".GetAwaiter().GetResult()" : "await " + gate;
     }
     if (is<MachineUnit>(value)) {
         return machine(symbols, row, value, site, false);
@@ -532,7 +535,13 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary): string
             `(double)(${first}) ${value.operator} (double)(${operand(symbols, row, value.right)})`,
         );
     }
-    return cast === null ? inner : `unchecked((${cast.keyword})${inner})`;
+    if (cast === null) {
+        return inner;
+    }
+    if (cast.keyword === "int" || cast.keyword === "uint" || cast.keyword === "long" || cast.keyword === "ulong") {
+        return `unchecked${inner}`;
+    }
+    return `unchecked((${cast.keyword})${inner})`;
 }
 
 function environment(symbols: Symbols, value: Environment): string {

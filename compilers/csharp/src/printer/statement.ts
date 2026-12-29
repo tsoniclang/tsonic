@@ -79,7 +79,11 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     }
     if (is<Raise>(value)) {
         const failure = value.failure;
-        return failure === null ? "throw;" : "throw " + childCode(symbols, row, failure) + ";";
+        if (failure === null) {
+            return "throw;";
+        }
+        const origin = value.located ? `.AtThrow(${symbols.site(row.method, failure)})` : "";
+        return "throw " + childCode(symbols, row, failure) + origin + ";";
     }
     if (is<Break>(value)) {
         return value.label.isEmpty() ? "break;" : "break " + value.label + ";";

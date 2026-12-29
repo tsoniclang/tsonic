@@ -389,7 +389,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
     const value = writeUse(frame, source, node.task);
-    return suspend(frame, source, node.waiting, value);
+    return suspend(frame, source, node.waiting, value, true);
 }
 
 function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operator: string): uint32 {

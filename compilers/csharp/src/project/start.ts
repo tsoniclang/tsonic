@@ -11,6 +11,10 @@ export function startModule(method: string, fails: boolean): CSharpFile {
         catch (global::Tsonic.Runtime.Fault failure)
         {
             global::System.Console.Error.WriteLine("Error: " + failure.Message);
+            if (failure.Origin is { } at)
+            {
+                global::System.Console.Error.WriteLine($"    at {at.Path}:{at.Line}:{at.Column}");
+            }
             return 1;
         }`
         : call;

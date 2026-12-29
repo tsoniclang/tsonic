@@ -91,8 +91,14 @@ export class Conditional {
 
 export class Await {
     readonly value: uint32;
-    constructor(value: uint32) {
+    readonly job: boolean;
+    readonly turn: boolean;
+    readonly inline: boolean;
+    constructor(value: uint32, job: boolean, turn: boolean, inline: boolean) {
         this.value = value;
+        this.job = job;
+        this.turn = turn;
+        this.inline = inline;
     }
 }
 

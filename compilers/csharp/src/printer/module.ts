@@ -71,6 +71,9 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         lines.push("    }");
         lines.push(`    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`);
         lines.push("    {");
+    } else if (!row.flow.isEmpty()) {
+        localTask(symbols, lines, row);
+        return;
     } else if (!is<Direct>(form)) {
         activation(symbols, lines, row, row.outcome);
         control(symbols, lines, row, "            ", 0);
@@ -358,5 +361,17 @@ function environment(lines: mut<string[]>, row: Routine): void {
         const field = slot.mode === "" ? type : `Loan<${type}>`;
         lines.push(`        internal ${field} f${i};`);
     }
+    lines.push("    }");
+}
+
+function localTask(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+    const policy = symbols.executor.policy(row.result.policy);
+    const result = symbols.spelling(typeName(row.outcome));
+    lines.push(`        var ${row.flow} = new ${symbols.spelling(row.result.runner)}(${policy});`);
+    lines.push(`        return ${row.flow}.Attach(${row.execute}());`);
+    lines.push(`        async global::System.Threading.Tasks.Task<${result}> ${row.execute}()`);
+    lines.push("        {");
+    control(symbols, lines, row, "            ", 0);
+    lines.push("        }");
     lines.push("    }");
 }

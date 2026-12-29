@@ -20,7 +20,8 @@ import { closeUnopened } from "./suspension/close.js";
 import type { Program } from "@program/rows/program";
 import type { Domain } from "@program/targets/control/bodies";
 import type { Layout } from "../layout/layout.js";
-import { Routine } from "../tree/routine.js";
+import { distinct } from "../tree/item.js";
+import { AsyncTask, Routine } from "../tree/routine.js";
 import type { Selection } from "@program/targets/control/select";
 import type { Refusal } from "@program/targets/refusal";
 
@@ -91,6 +92,21 @@ export function writeBody(
     }
     writeStatement(frame, source, body.root);
     const form = execution(source, frame.routine);
+    if (is<AsyncTask>(form) && form.fields.len() === 0 && frame.routine.receiver === null &&
+        frame.routine.captures.len() === 0) {
+        let local = true;
+        for (const home of frame.routine.inputs) {
+            if (!frame.routine.variables[home].mode.isEmpty()) {
+                local = false;
+            }
+        }
+        if (local) {
+            const flow = distinct("flow", frame.routine.taken);
+            const execute = distinct("Run", frame.routine.taken);
+            frame.routine.flow = flow;
+            frame.routine.execute = execute;
+        }
+    }
     frame.routine.execution = move(form);
     return move(frame).finish(layout);
 }
