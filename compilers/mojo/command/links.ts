@@ -23,18 +23,18 @@ import {
 import { MojoOptions } from "../src/project/options";
 import { DocStruct } from "../reader/document";
 import { Reader } from "../reader/describe";
-import { CallbackLink, NativeLink } from "../reader/links";
+import { NativeLink } from "../reader/links";
 import { Declaration, Expected, fieldProblem, implement, Member, structOf } from "../reader/native";
 import { ExternalInput, ExternalSite, ExternalType } from "../src/selection/native";
 
 const code = "MOJO_LINK";
 
-function supply(options: mut<MojoOptions>, row: NativeLink, id: string, callbacks: CallbackLink[]): void {
+function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
     linkFunction(options, id, row.module, row.owner, row.name);
     for (const conversion of row.conversions) {
         linkValue(options, conversion);
     }
-    for (const callback of callbacks) {
+    for (const callback of row.callbacks) {
         linkCallback(options, callback.input, callback.module, callback.trait);
     }
     linkNeeds(options, row.raises);
@@ -68,11 +68,11 @@ function declaration(site: ExternalSite, row: NativeLink, executor: boolean): De
     for (let i: uint32 = 0; i < rowCount(site.inputs); i += 1) {
         inputs.push(expected(rowAt(site.inputs, i)));
     }
-    if (executor) {
-        inputs.push(new Expected("imm", "Executor", false, false, false));
-    }
     const member = new Member(site.id, row.owner, row.name);
     let result = new Declaration(member, site.method, site.fails, move(inputs), expected(site.result));
+    if (executor) {
+        result.inputs.push(new Expected("imm", "Executor", false, false, false));
+    }
     result.rawSpan = site.rawSpan;
     for (let i: uint32 = 0; i < rowCount(site.providers); i += 1) {
         result.providers.push(rowAt(site.providers, i));
@@ -179,21 +179,21 @@ export function supplied(
         const row: borrow<NativeLink> = reader.links[index[id]];
         if (row.binding === null || row.binding !== id) {
             if (linked.insert(id)) {
-                supply(options, row, id, row.callbacks);
+                supply(options, row, id);
             }
             parameters(options, row, key.position);
             continue;
         }
         const site = new ExternalSite(program, external);
         const contract = declaration(site, row, external.rules.effects.needsExecutor);
-        const match = implement(contract, reader.documents[row.module], row.position);
+        const match = implement(contract, reader.documents[row.module], row);
         if (is<string>(match)) {
             const at = siteOf(program, rowAt(order.origins, i));
             output.refuseAt(at.instance, at.source, at.start, code, `${row.module} ${match}`);
             return;
         }
         if (linked.insert(id)) {
-            supply(options, row, id, match.callbacks);
+            supply(options, match, id);
         }
         parameters(options, match, key.position);
     }
