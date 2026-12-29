@@ -125,7 +125,7 @@ export class Frame {
         design();
     }
 
-    /** [lld] One check for Keep access, whether selected as guarded storage or already declared in the enclosing block for a branch result. */
+    /** [lld] One check for Keep access, whether selected as guarded storage or already declared in the enclosing block for a branch result. An alias is an exposed native operand, including an ABI parameter. Never wrap its accesses in container operations. */
     kept(id: BindingRef): boolean {
         design();
     }

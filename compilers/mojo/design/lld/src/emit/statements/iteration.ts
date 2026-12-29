@@ -3,8 +3,8 @@
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 
-import type { StatementRef, Point, BindingRef } from "@core/bodies/structure";
-import type { Offer, Traversal } from "@core/bodies/statements";
+import type { Point, BindingRef } from "@core/bodies/structure";
+import type { Traversal } from "@core/bodies/statements";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -51,17 +51,12 @@ function producer(
 ): void {
     design();
 }
-/** [lld] Evaluate the native advance exactly once. Use its declared failure transfer, or a native impossible-failure handler if the typed outcome rules out failure despite the ABI. A request yields an optional address. Receive the actual request or delivery point from the caller. A delegated request and a traversal share exactly one answer representation and failure path. */
+/** [lld] Evaluate the native advance exactly once. Use its declared failure transfer, or a native impossible-failure handler if the typed outcome rules out failure despite the ABI. A request yields an optional address. Receive the actual request or delivery point from the caller. Shared represents delegation as a traversal with an ordinary item offer. */
 function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: ExpressionId): ExpressionId {
     design();
 }
 
 /** [lld] Initialize one progress location. A supplied position lives in its selected home. Without one only an ordinary local index is needed. */
 function progress(reading: Reading, frame: mut<Frame>, id: BindingRef | null, text: boolean): ExpressionId {
-    design();
-}
-
-/** [lld] Use the delegated Offer.value.save as the producer home. At the typed Request take the producer once. An absent answer executes the selected Leave cleanup and exits. On delivery restore the producer, take its item and pass that item through offer. Close uses the shared paused exit. Never forward the producer as an item or use the outward yield label to stand for an asynchronous request. */
-export function relay(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }

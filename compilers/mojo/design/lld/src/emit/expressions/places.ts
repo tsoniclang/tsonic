@@ -22,7 +22,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     design();
 }
 
-/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. */
+/** [lld] Install the observed result once in its preselected home before any following child that can invalidate it. Store with heldAs and holding using the destination mode. Return the exposed native place, including when a guarded slot supplies the pointer. A whole loan is never wrapped in lend or subscripted. Fill an enclosing Keep in place without another declaration. Declare a local conditional container outside branch guards. Keep every fill and replacement in the selected arm. */
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
     design();
 }
@@ -47,7 +47,7 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     design();
 }
 
-/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. */
+/** [lld] Preserve a copy or transfer supplied as the backing for a read. Use the supplied whole backing when separate, otherwise hold a fresh value in native storage before lending. Never turn an existing loan into a copy. When observing a computed owner for selection, transfer a named native temporary to the selected owning home exactly once. Leave source places and borrowed homes alone. */
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -58,7 +58,7 @@ export function savedOperand(
     design();
 }
 
-/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations put empty storage in the step prefix, outside the distinct guards that initialize and use it. */
+/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations put empty storage in the step prefix, outside the distinct guards that initialize and use it. A compiler-generated conditional backing can be released after the surrounding branch, so its empty container also belongs in the native routine prefix. */
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     design();
 }

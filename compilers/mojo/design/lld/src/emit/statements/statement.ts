@@ -3,6 +3,7 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Block } from "../../tree/block.js";
 import type {
     Handler,
@@ -30,7 +31,6 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { ReturnSlot, Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { StatementRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
@@ -54,7 +54,7 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
     design();
 }
 
-/** [lld] Evaluate the subject once and take the indicated fields in order. Bind a supplied count with counted so the native length uses the language width. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. */
+/** [lld] Evaluate the subject once and take the indicated fields in order. Bind a supplied count with counted so the native length uses the language width. Preserve selectors, rest, holes, acquisition events and completion. Use tailof for the owned suffix from an array or list view. A split through a loan keeps its span. A rest owner is a separate list. For a moved list with a skipped home, move optional prefix items and remaining ranges into their selected homes with splitOwner. Omit the ordinary indexed read for those positions. */
 function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     design();
 }
@@ -89,7 +89,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. For a step-local initializer enclosing a suspended test, step or body, reserve the empty local before its one-time initialization. Resume guards can then see it even when a step overwrites the value after waiting. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }
@@ -139,7 +139,7 @@ function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     design();
 }
 
-/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the delegated request when present and the paused close on rejection. Evaluate and transfer a delegated source once before entering relay, with the complete request loop in a child block. */
+/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the paused close on rejection. Delegation is a shared traversal with this ordinary item offer. */
 function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }
@@ -154,5 +154,16 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
 }
 /** [lld] Write the finalizer under each selected entry context. Native labels identify the suspended arm. Restore unchanged waiting transfers only on successful completion. */
 function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, selector: ExpressionId): Block {
+    design();
+}
+
+/** [lld] Move selected items from the owned collection with takeelement. Group adjacent holes using the supplied positions. Route holes and an unbound suffix to skippedfrom, or holes alone to skippedof when the suffix has a rest binding. Transfer rest with tailof. Consume the empty list or array storage only after each original slot has moved once. */
+function splitOwner(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Destructure<Use>,
+    owner: ExpressionId,
+    skipped: BindingRef,
+): void {
     design();
 }
