@@ -24,6 +24,7 @@ import {
     ownStruct,
     inlineCount,
     nativeHandle,
+    storedHandle,
     platformOwner,
 } from "./class.js";
 import type { Program } from "@program/rows/program";
@@ -285,29 +286,32 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     if (clrHandle(program, id)) {
         return managedType();
     }
-    if (opaqueValue(program, id)) {
+    const stored = storedHandle(program, id);
+    if (stored || opaqueValue(program, id)) {
         const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) {
             return null;
         }
         const key = row.form.external;
         const external = key === null ? null : shapes.declarations.get(key);
+        let name = "";
         if (external !== null) {
-            const name = qualified(external);
-            if (name === null || program.types.argumentCount(id) !== 0) {
+            const path = qualified(external.split("\u0060")[0]);
+            if (path === null) {
                 return null;
             }
-            return new Type("global::" + name);
+            name = "global::" + path;
+        } else {
+            const owner = shapes.owners.get(program.site(row.origin).module.position);
+            if (owner === null) {
+                return null;
+            }
+            name = `${owner}.${className(row.name)}`;
         }
-        const owner = shapes.owners.get(program.site(row.origin).module.position);
-        if (owner === null) {
-            return null;
-        }
-        const name = `${owner}.${className(row.name)}`;
         let args: string[] = [];
         for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
             const part = elementType(shapes, program.types.argument(id, i));
-            if (part === null || part.view || part.storage() || part.keyword === "void") {
+            if (part === null || part.view || (!stored && part.storage()) || part.keyword === "void") {
                 return null;
             }
             args.push(part.keyword);

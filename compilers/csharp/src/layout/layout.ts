@@ -10,7 +10,7 @@ import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
+import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
 import {
     wide,
@@ -166,9 +166,10 @@ export class Layout {
         if (handle.keyword === "global::Tsonic.Runtime.Managed") {
             return handle;
         }
-        if (opaqueValue(program, type)) {
+        if (opaqueValue(program, type) || storedHandle(program, type)) {
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-                if (this.select(program, program.types.argument(type, i)) === null) {
+                const arg = program.types.argument(type, i);
+                if (!this.active.contains(arg.position) && this.select(program, arg) === null) {
                     return null;
                 }
             }

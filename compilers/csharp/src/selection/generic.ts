@@ -17,6 +17,8 @@ import { backedElement, wide, sequenceType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";
 import type { Type } from "../tree/type.js";
+import { storedHandle } from "../layout/class.js";
+import { resultType } from "../layout/loan.js";
 
 // The frontend checks the declared bounds. Descriptor storage needs
 // a physical copy and release pair at an owning handle factory.
@@ -119,6 +121,53 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
     let result = new Transport(type, item, 0, `global::System.Memory<${item.keyword}>`);
     result.conversion = "Range";
     return result;
+}
+
+// A field of the source handle crosses the adapter as its physical storage
+// type. A borrowed result must retain the receiver and reproject that field.
+export function storedArgument(program: Program, owner: TypeId | null, id: TypeId): boolean {
+    if (owner === null || !storedHandle(program, owner)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+        if (program.types.argument(owner, i).same(id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function storedResult(program: Program, layout: mut<Layout>, row: External): Transport | null {
+    const sig = row.signature;
+    const item = layout.select(program, sig.result);
+    if (item === null || item.view || item.stackOnly) {
+        return null;
+    }
+    const output = resultType(item, sig.content.read(), sig.content.owned());
+    let part = new Transport(output, item, 0, item.keyword);
+    part.conversion = "Descriptor";
+    if (!sig.content.owned()) {
+        const origins = program.types.binding(sig.origins);
+        if (!sig.receiver || sig.inputs.count !== 1 || origins.count() !== 1 || origins.at(0).parameter !== null) {
+            return null;
+        }
+        if (output.address) {
+            part.conversion = "ReceiverLoan";
+        } else if (!item.scalar) {
+            return null;
+        }
+    }
+    return move(part);
+}
+
+export function storedInput(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
+    const item = layout.select(program, id);
+    if (item === null || item.view || item.stackOnly || !access.owned()) {
+        return null;
+    }
+    let part = new Transport(item, item, 0, item.keyword);
+    part.conversion = item.storage() ? "Transfer" : "Descriptor";
+    return move(part);
 }
 
 export function direct(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {

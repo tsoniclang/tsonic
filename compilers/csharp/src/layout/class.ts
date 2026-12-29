@@ -46,6 +46,19 @@ export function nativeHandle(program: Program, type: TypeId): boolean {
     return category !== null && category.called("handle") && program.copies(type);
 }
 
+// Source handles store their closed arguments without owning them on each copy.
+// Runtime primitives such as pointers keep their own layout.
+export function storedHandle(program: Program, type: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    return (
+        row !== null &&
+        row.form.runtime === null &&
+        program.types.argumentCount(type) !== 0 &&
+        nativeHandle(program, type) &&
+        !clrHandle(program, type)
+    );
+}
+
 // Native value declarations with a type argument and a static width
 // use the supplier's generic struct over exact inline storage.
 export function inlineCount(program: Program, type: TypeId): uint32 | null {

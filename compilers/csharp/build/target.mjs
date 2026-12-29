@@ -139,7 +139,8 @@ async function inspector(folder) {
         }
     }
     const source = await readFile(join(root, "src/layout/platform.ts"), "utf8");
-    if (!source.includes(`const identifierRows: string = "${rows}";`)) {
+    const table = /^const identifierRows: string =\s*"([0-9a-z]+)";$/m.exec(source);
+    if (table?.[1] !== rows) {
         throw Error("The Roslyn identifier table changed. Expected identifierRows = " + rows);
     }
 }

@@ -10,7 +10,17 @@ import type { Supplier } from "./names.js";
 import { opaqueValue, fieldAt, ownStruct, inlineCount, nativeHandle, platformOwner } from "../layout/class.js";
 import { className } from "../layout/platform.js";
 import { produces, kindList, kindUInt8, kindError, kindString, kindSlice } from "@types/domains/domains";
-import { unmanaged, arrayArguments, argumentsOf, bufferResult, range, direct } from "./generic.js";
+import {
+    storedArgument,
+    storedInput,
+    storedResult,
+    unmanaged,
+    arrayArguments,
+    argumentsOf,
+    bufferResult,
+    range,
+    direct,
+} from "./generic.js";
 import { transport, mutableFields, outcome, passage } from "./arguments.js";
 
 // The verifier has already proved the lifetime and effect of every
@@ -73,6 +83,7 @@ export function plainAdapter(
         width !== null ||
         row.application.actuals.count !== 0 ||
         (owner !== null && program.types.argumentCount(owner) !== 0);
+    const stored = storedArgument(program, owner, sig.result);
     const textLoan =
         method &&
         owner !== null &&
@@ -82,6 +93,7 @@ export function plainAdapter(
     if (
         !sig.content.owned() &&
         !textLoan &&
+        !stored &&
         !scalarLoan(program, row) &&
         !(generic && program.types.kind(sig.result).same(kindSlice))
     ) {
@@ -95,16 +107,17 @@ export function plainAdapter(
         owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1
             ? program.types.argument(owner, 0)
             : null;
-    let result =
-        element !== null && element.same(sig.result)
-            ? direct(program, layout, sig.result, sig.content)
-            : generic
-              ? (bufferResult(program, layout, sig.result) ??
-                range(program, layout, sig.result) ??
-                outcome(program, layout, sig.result, sig.content) ??
-                direct(program, layout, sig.result, sig.content))
-              : (outcome(program, layout, sig.result, sig.content) ??
-                (ownStruct(program, sig.result) ? direct(program, layout, sig.result, sig.content) : null));
+    let result = stored
+        ? storedResult(program, layout, row)
+        : element !== null && element.same(sig.result)
+          ? direct(program, layout, sig.result, sig.content)
+          : generic
+            ? (bufferResult(program, layout, sig.result) ??
+              range(program, layout, sig.result) ??
+              outcome(program, layout, sig.result, sig.content) ??
+              direct(program, layout, sig.result, sig.content))
+            : (outcome(program, layout, sig.result, sig.content) ??
+              (ownStruct(program, sig.result) ? direct(program, layout, sig.result, sig.content) : null));
     let calls: DelegateCall[] = [];
     if (result === null && link.serialCallbacks) {
         result = delegateResult(program, layout, sig.result, row.rules.inputs, calls);
@@ -169,15 +182,17 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             : null;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
-        let field =
-            element !== null && element.same(input.type)
-                ? direct(program, layout, input.type, input.content)
-                : generic
-                  ? (range(program, layout, input.type) ??
-                    passage(program, layout, input.type, input.content) ??
-                    direct(program, layout, input.type, input.content))
-                  : (passage(program, layout, input.type, input.content) ??
-                    (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null));
+        const stored = storedArgument(program, owner, input.type);
+        let field = stored
+            ? storedInput(program, layout, input.type, input.content)
+            : element !== null && element.same(input.type)
+              ? direct(program, layout, input.type, input.content)
+              : generic
+                ? (range(program, layout, input.type) ??
+                  passage(program, layout, input.type, input.content) ??
+                  direct(program, layout, input.type, input.content))
+                : (passage(program, layout, input.type, input.content) ??
+                  (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null));
         if (program.types.kind(input.type).same(kindError) && !input.content.mutable()) {
             const text = layout.select(program, input.type);
             if (text === null) {
@@ -201,7 +216,12 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
                 field = receiver;
             }
         }
-        if (!input.content.mutable() && (!method || i !== 0) && valueResult(program, layout, input.type) !== null) {
+        if (
+            !stored &&
+            !input.content.mutable() &&
+            (!method || i !== 0) &&
+            valueResult(program, layout, input.type) !== null
+        ) {
             let product = tupleField(program, layout, input.type, adapter, true);
             if (product === null) {
                 return false;
