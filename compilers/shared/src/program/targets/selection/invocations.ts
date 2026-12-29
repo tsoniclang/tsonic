@@ -8,7 +8,7 @@ import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
-import { type DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
+import { ClosureKey, type DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import {
     type ClassLayout,
     type Cleanup,
@@ -113,7 +113,6 @@ export class Invocations {
 
     constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
-        const bodies: borrow<BodyList> = scope.bodies;
         this.nodes = nodes;
         this.graph = new Graph(nodes.count);
         this.unknown = zeros(nodes.count);
@@ -126,7 +125,7 @@ export class Invocations {
         if (!scope.callerDemand) {
             this.unknowns(program, scope.outside);
         }
-        this.build(program, bodies, selected, walks);
+        this.build(program, scope, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
     }
 
@@ -165,10 +164,11 @@ export class Invocations {
     private build(
         this: mut<Invocations>,
         program: Program,
-        bodies: BodyList,
+        scope: CallScope,
         selected: DemandIndex | null,
         nativeWalks: Walks | null,
     ): void {
+        const bodies: borrow<BodyList> = scope.bodies;
         this.releases(program, bodies, selected);
         this.constants(program, selected);
         this.values(program, selected);
@@ -179,7 +179,17 @@ export class Invocations {
             }
             const code = bodies.code(program, body);
             const rows: borrow<Body> = code.body;
-            const waits = bodies.form(program, body).waits;
+            const form = bodies.form(program, body);
+            const waits = form.waits;
+            // Next and end use one protocol, even if the caller advances the
+            // producer directly and never selects a separate release action.
+            if (scope.callerDemand && form.yields) {
+                const sequence =
+                    body < bodies.instances
+                        ? program.instance(new Id<InstanceKey>(body)).signature.result
+                        : program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
+                this.graph.connect(body, this.nodes.release(sequence));
+            }
             let drives = waits;
             let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -189,6 +199,9 @@ export class Invocations {
                     this.executor.replace(body, 1);
                 }
                 if (is<Advance>(operation) && is<Produce>(operation.item)) {
+                    if (scope.callerDemand) {
+                        this.graph.connect(this.nodes.release(rows.slot(operation.source).type), body);
+                    }
                     if (operation.item.waits) {
                         this.executor.replace(body, 1);
                     }

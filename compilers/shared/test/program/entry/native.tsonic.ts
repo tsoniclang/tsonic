@@ -767,6 +767,19 @@ export function rootFrame(program: Program, entry: uint32): string {
 
 // Query both the incoming frame values and their package callers. The wake
 // travels in the opposite direction and can run on a thread without the owner.
+export function producerExecutor(program: Program, entry: uint32, producer: uint32, consumer: uint32): string {
+    const selected = selectedEntries(program, entry);
+    if (selected === null) {
+        throw new Error("Missing selection");
+    }
+    const sequence = program.instance(new Id<InstanceKey>(producer)).signature.result;
+    let result = createText();
+    appendText(result, selected.needsExecutor(producer) ? "P" : "-");
+    appendText(result, selected.needsExecutorRelease(sequence) ? "E" : "-");
+    appendText(result, selected.needsExecutor(consumer) ? "C" : "-");
+    return finishText(result);
+}
+
 export function frameExecutor(program: Program, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
