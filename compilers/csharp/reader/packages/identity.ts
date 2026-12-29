@@ -47,6 +47,7 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
 // The stem includes the namespace. A suffix belongs only to a family
 // containing several different CLR arities, even across references.
 export class TypeNames {
+    unmanaged: Map<string, string>;
     private files: Map<string, string>;
     private collisions: Set<string>;
     private paths: Map<string, uint32>;
@@ -55,6 +56,7 @@ export class TypeNames {
     private generic: Map<string, string>;
 
     constructor() {
+        this.unmanaged = new Map<string, string>();
         this.files = new Map<string, string>();
         this.collisions = new Set<string>();
         this.paths = new Map<string, uint32>();
@@ -111,7 +113,8 @@ export class TypeNames {
         return match;
     }
 
-    expose(this: mut<TypeNames>, space: string, path: string): void {
+    expose(this: mut<TypeNames>, space: string, path: string, unmanaged: string): void {
+        this.unmanaged.set(space + "\u0000" + path, unmanaged);
         const names = this.spelling(path).split(".");
         const key = space + "\u0000" + names[names.len() - 1];
         const previous = this.files.get(key);
@@ -185,6 +188,9 @@ export class Spellings {
     constructor(index: TypeNames, space: string) {
         this.index = index;
         this.space = space;
+    }
+    unmanaged(path: string): string {
+        return this.index.unmanaged.get(this.space + "\u0000" + path) ?? "never";
     }
     name(path: string): string {
         return this.index.name(this.space, path);

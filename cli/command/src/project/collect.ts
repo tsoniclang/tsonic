@@ -40,7 +40,7 @@ import { Settings, Slash, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
-import type { WrapperImport } from "./plan";
+import type { Plan, WrapperImport } from "./plan";
 import { Library, Question, SourceType, Use } from "./question";
 
 export class Collecting {
@@ -157,7 +157,8 @@ export class Collecting {
     }
 
     // Answers until nothing is open.
-    run<T extends Target>(this: mut<Collecting>, target: mut<T>, linux: boolean | null): void {
+    run<T extends Target>(this: mut<Collecting>, target: mut<T>, plan: Plan): void {
+        const linux = plan.linux;
         nativeEnding(this.project, target.sourceEnding());
         nativeSlots(this.project, target.slots());
         while (this.findings.none()) {
@@ -179,11 +180,11 @@ export class Collecting {
                 return;
             }
             if (linux === null) {
-                this.describe(wanted.rows, target);
+                this.describe(wanted.rows, target, plan.build);
             } else {
                 const active = activeModules(this.project, linux);
                 if (active.state !== "stopped") {
-                    this.describe(active.rows, target);
+                    this.describe(active.rows, target, plan.build);
                 }
             }
             return;
@@ -438,7 +439,12 @@ export class Collecting {
     }
 
     // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
-    private describe<T extends Target>(this: mut<Collecting>, rows: List<WantedRow>, target: mut<T>): void {
+    private describe<T extends Target>(
+        this: mut<Collecting>,
+        rows: List<WantedRow>,
+        target: mut<T>,
+        build: boolean,
+    ): void {
         let uses: Use[] = [];
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
             const row: borrow<WantedRow> = rowAt(rows, position);
@@ -462,7 +468,7 @@ export class Collecting {
             libraries.push(new Library(source.folder, source.instance));
         }
         const root: borrow<Package> = this.libraries.packages[0];
-        const question = new Question(root, this.types, move(uses), move(members), move(libraries));
+        const question = new Question(root, build, this.types, move(uses), move(members), move(libraries));
         const replies = asked(this.project, question, target, this.findings);
         if (!this.findings.none()) {
             return;

@@ -23,6 +23,7 @@ export class Supplier {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    requiresUnsafe: boolean;
     serialCallbacks: boolean;
     owner: string;
     omitted: uint32;
@@ -34,7 +35,7 @@ export class Supplier {
 export class OutputNames {
     images: Map<uint32, string>;
     declarations: Map<string, string>;
-    managedSources: Set<string>;
+    sourceStorage: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {

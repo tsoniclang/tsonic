@@ -13,7 +13,9 @@ import type { uint32, owned } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 
 export class InspectionView {
-    readonly source: Inspection;
+    // [lld] A checked inspection retains the types after consuming the program.
+    readonly accepted: boolean;
+    source: Inspection;
     readonly check: Check | null;
     offsets: List<Units>;
 

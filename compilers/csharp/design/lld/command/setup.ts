@@ -27,6 +27,6 @@ export function projectReady(
     library: boolean,
     providers: mut<Providers>,
     output: mut<Output>,
-): boolean {
+): string | null {
     design();
 }

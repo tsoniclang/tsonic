@@ -99,12 +99,12 @@ function refused(diagnostic: Refusal): CSharpEmission {
 
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
-    const links = selectLinks(program, selected, options.names);
+    const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
+    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
+    const links = selectLinks(shapes, options.names);
     if (is<Refusal>(links)) {
         return refused(links);
     }
-    const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
-    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
     const wordIssue = unsupportedWord(shapes);
     if (wordIssue !== null) {
         return refused(wordIssue);

@@ -1,6 +1,6 @@
-import type { Plan } from "@command/project/plan";
+import type { Sources } from "./source";
 import { relative } from "node:path";
-import { type RawSources, rawTarget, projectPath } from "./raw";
+import { rawTarget, projectPath } from "./raw";
 import { isFile } from "@command/package/sources";
 import type { Output } from "@command/output/output";
 import type { ForeignLink } from "@source/external";
@@ -51,12 +51,15 @@ export function image(
 export function imageTargets(
     images: Map<uint32, string>,
     digest: string | null,
-    raw: RawSources,
-    sources: string[],
-    plan: Plan,
+    sources: Sources,
+    folder: string,
+    project: string,
 ): string {
     let seen = new Set<string>();
-    let rows: string[] = ["<Project>", "  <ItemGroup>"];
+    const file = projectPath(relative(folder, project));
+    const owner = "$([MSBuild]::NormalizePath(\u0060$(MSBuildThisFileDirectory)" + file + "\u0060))";
+    const condition = `Condition="'$(MSBuildProjectFullPath)' == '${owner}'"`;
+    let rows: string[] = ["<Project>", `  <ItemGroup ${condition}>`];
     for (const row of images) {
         const name = row.value;
         if (!seen.insert(name)) {
@@ -66,19 +69,13 @@ export function imageTargets(
             `    <Content Include="$(MSBuildThisFileDirectory)native/${name}" Link="${name}" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />`,
         );
     }
-    rows.push("  </ItemGroup>");
-    if (sources.len() !== 0) {
-        const folder = projectPath(relative(plan.output, plan.folder));
-        const owner = "$([MSBuild]::NormalizePath(\u0060$(MSBuildThisFileDirectory)" + folder + "\u0060))";
-        rows.push(`  <ItemGroup Condition="'$(MSBuildProjectDirectory)' == '${owner}'">`);
-        for (const source of sources) {
-            const path = projectPath(relative(plan.output, source));
-            rows.push(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
-        }
-        rows.push("  </ItemGroup>");
+    for (const source of sources.extra) {
+        const path = projectPath(relative(folder, source));
+        rows.push(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
     }
-    if (digest !== null || raw.files.len() !== 0) {
-        rawTarget(rows, digest, raw, plan.output);
+    rows.push("  </ItemGroup>");
+    if (digest !== null || sources.raw.files.len() !== 0) {
+        rawTarget(rows, digest, sources.raw, folder, condition);
     }
     rows.push("</Project>");
     return rows.join("\n") + "\n";

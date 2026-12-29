@@ -27,6 +27,12 @@ export class RawSources {
     }
 }
 
-export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSources, folder: string): void {
+export function rawTarget(
+    rows: mut<string[]>,
+    digest: string | null,
+    raw: RawSources,
+    folder: string,
+    condition: string,
+): void {
     design();
 }

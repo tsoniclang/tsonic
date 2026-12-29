@@ -93,7 +93,7 @@ export function projectReady(
     library: boolean,
     providers: mut<Providers>,
     output: mut<Output>,
-): boolean {
+): string | null {
     let path = "";
     try {
         path = projectPath(folder, library);
@@ -101,7 +101,7 @@ export function projectReady(
         output.uses(path);
     } catch (error) {
         output.refuse(projectCode(error.message), (path.isEmpty() ? "" : path + " ") + projectIssue(error.message));
-        return false;
+        return null;
     }
     const sdk = providers.sdk;
     if (sdk === null) {
@@ -109,7 +109,7 @@ export function projectReady(
     }
     const repair = block(!sdk.asynchronous, !sdk.dependency.isEmpty(), false);
     if (repair.isEmpty()) {
-        return true;
+        return path;
     }
     const detail = sdk.dependency.isEmpty() ? "" : " Compile includes " + sdk.dependency + ".";
     output.refuse(
@@ -122,5 +122,5 @@ export function projectReady(
             "\n" +
             handbook,
     );
-    return false;
+    return null;
 }

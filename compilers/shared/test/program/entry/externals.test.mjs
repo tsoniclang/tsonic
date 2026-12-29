@@ -645,6 +645,25 @@ export function run(pid: int32): int32 {
     );
 });
 
+test("closed native calls keep stated requires independent of the residual condition", () => {
+    for (const [clause, stated, residual] of [
+        ["", false, "Check the native preconditions"],
+        [', requires: "nothing"', true, null],
+        [', requires: { text: "Keep the owner alive." }', true, "Keep the owner alive."],
+    ]) {
+        const call = residual === null ? "fetchValue<int32>()" : "unsafe(() => fetchValue<int32>())";
+        const program = compile(
+            `attr(native({ thread: "any", fails: false, reenters: false${clause} }));
+            declare function fetchValue<T>(): T;
+            export function use(): int32 { return ${call}; }`,
+            { native: "", named: [] },
+        );
+        assert.equal(api.externalCount(program), 1);
+        assert.equal(api.statedRequires(program, 0), stated);
+        assert.equal(api.residualCondition(program, 0), residual);
+    }
+});
+
 test("a library query asks for the caller executor through its declaration", () => {
     const facts = { ...whole, thread: "program", executor: "caller", reenters: false, fails: true };
     const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';

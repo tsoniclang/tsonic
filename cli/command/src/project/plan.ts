@@ -51,6 +51,7 @@ export class Plan implements Entries {
     // The folder of the output. It need not exist yet.
     readonly output: string;
     readonly test: boolean;
+    readonly build: boolean;
     entries: Entry[];
     imports: WrapperImport[];
     linux: boolean | null;
@@ -58,8 +59,9 @@ export class Plan implements Entries {
     strays: Span[];
     private packages: Map<string, PackagePaths>;
 
-    constructor(folder: string, source: string, output: string, test: boolean) {
+    constructor(folder: string, source: string, output: string, test: boolean, build: boolean) {
         this.test = test;
+        this.build = build;
         this.folder = folder;
         this.source = source;
         this.output = output;
