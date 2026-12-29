@@ -1,4 +1,5 @@
 import { design } from "../../../design.js";
+import type { BindingRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
@@ -9,7 +10,7 @@ export function installField(
     frame: mut<Frame>,
     source: Source,
     item: Initializer<Use>,
-    receiver: uint32,
+    receiver: BindingRef,
     value: uint32,
 ): void {
     design();
@@ -31,7 +32,7 @@ export function installGroup(
     frame: mut<Frame>,
     source: Source,
     group: FieldGroup<Use>,
-    receiver: uint32,
+    receiver: BindingRef,
     value: uint32,
 ): void {
     design();

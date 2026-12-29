@@ -475,3 +475,24 @@ call. The test executor used by a public export must itself be public.
 On a reachable sequence exit consume its changes once. Where
 `Event.resumesWaiting` holds, native finally completes the waiting
 transfer directly. All other completions retain their selected paths.
+
+`installField` and `installGroup` take `Construct.receiver` itself.
+Its binding distinguishes a fixed array backed by a block from a
+list backed by the same CLR type. The former writes its initialized
+slot. Only the latter appends. `widenValue` forwards the selected
+target id into `deliverValue` so explicit and contextual deliveries
+share the same arm handling. `Invocation.signature` supplies direct
+argument destinations after the receiver. A concrete collection read
+provides the requesting slice with live backing.
+
+`Routine.returnsReceiver` records a receiver origin while reading
+the signature. Only a byref instance return needs the lifetime
+attribute. `Declare.materialized` marks a saved read with no place
+so the local owns its storage. The incoming mode remains intact.
+
+The selected Pop returns an optional. `OptionalElement` carries
+the actual result type and the element tag or its permitted tags.
+Only the present case removes an element. A synchronous explicit
+producer request uses `MoveNext(out var item)` and its one delivered
+item. Its finally calls `End` even on early departure. A named
+cursor retains the independent `advance` and `close` calls.

@@ -11,7 +11,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 }
 
 /** [lld] Construct only the chosen arm and preserve the selected backing and payload. */
-export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
+export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     design();
 }
 

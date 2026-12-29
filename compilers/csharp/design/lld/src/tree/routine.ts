@@ -70,6 +70,8 @@ export class Routine {
     sourceModule: uint32;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
+    /** [lld] The result borrows the struct receiver according to Signature.result.origins. On a member this permits the result to escape the implicit this parameter. */
+    returnsReceiver: boolean;
     /** [lld] A static method takes the actual receiver as a byref argument instead of making a defensive struct copy. */
     explicitReceiver: boolean;
     constructs: boolean;
