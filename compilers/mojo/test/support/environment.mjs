@@ -89,10 +89,13 @@ const librariesRoot = fileURLToPath(new URL("../../../libs/", import.meta.resolv
 
 // The application and the installed wrapper see one instance of the common driver.
 // The platform resolves the generated service from the common run through node_modules.
-function installDriver(folder, manifest, direct) {
+function installDriver(folder, manifest, direct, service) {
     const wrapper = join(folder, "node_modules/@tsonic/mojo");
     const common = install(folder, { tsonic: join(librariesRoot, "common") });
     install(folder, { tsonic: join(librariesRoot, "platform/mojo") });
+    if (service) {
+        cpSync(resolve(service), join(folder, "node_modules/@tsonic/service"), { recursive: true });
+    }
     if (!existsSync(join(wrapper, "package.json"))) {
         mkdirSync(wrapper, { recursive: true });
         const dependencies = { [common.name]: common.version };
@@ -120,7 +123,7 @@ export function environment(folder, packages = [], { manifest = true, env = proc
     }
     const file = join(folder, "package.json"),
         project = metadata(file);
-    installDriver(folder, project, common);
+    installDriver(folder, project, common, env.TSONIC_SERVICE);
     let wanted = "";
     for (const row of packages) {
         if (row.tsonic !== undefined) {
