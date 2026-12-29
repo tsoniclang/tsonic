@@ -1,6 +1,6 @@
-import type { OperatorBound } from "../../types/formation/bounds.js";
+import { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import { requiredOperator, operatorCandidates, projectOperator, type OperatorEvidence } from "./contracts.js";
+import { requiredOperator, type OperatorUse, type OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -443,13 +443,23 @@ export class Headers {
     operatorMatches(
         this: mut<Headers>,
         bindings: Bindings,
-        operator: NumericOperator,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
+        use: OperatorUse,
         reports: mut<Reports>,
     ): List<OperatorEvidence> {
-        return operatorCandidates(bindings, this.table, this.formation, operator, left, right, site, reports);
+        return use.candidates(bindings, this.table, this.formation, reports);
+    }
+
+    private operand(
+        this: mut<Headers>,
+        type: TypeId,
+        filled: Filled,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const enclosing = filled.enclosing;
+        const scope = filled.scope;
+        const outer = enclosing === null ? type : this.project(enclosing, type, reports, site);
+        return outer === null || scope === null ? outer : this.project(scope, outer, reports, site);
     }
 
     applyBound(
@@ -459,16 +469,14 @@ export class Headers {
         site: Span,
         reports: mut<Reports>,
     ): OperatorBound | null {
-        return projectOperator(
-            this.table,
-            this.formation,
-            bound,
-            filled.actual,
-            filled.enclosing,
-            filled.scope,
-            site,
-            reports,
-        );
+        const right = bound.right.same(bound.left) ? filled.actual : this.operand(bound.right, filled, site, reports);
+        if (right === null) {
+            return null;
+        }
+        const result = bound.result.same(bound.left)
+            ? filled.actual
+            : this.operand(bound.result, filled, site, reports);
+        return result === null ? null : new OperatorBound(bound.requirement, filled.actual, right, result);
     }
 
     operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {

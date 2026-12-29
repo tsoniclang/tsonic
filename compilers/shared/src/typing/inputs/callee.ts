@@ -1,3 +1,4 @@
+import { OperatorUse } from "../../signatures/contracts/contracts.js";
 import { missingBound, selectOperator } from "../../signatures/relations/operator-bounds.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
 import { GivenConstructor, takesAll } from "../../signatures/relations/constructor-bounds.js";
@@ -280,10 +281,7 @@ export class BoundPattern implements ImplicitlyCopyable {
         const evidence = selectOperator(
             context.bindings,
             context.headers,
-            bound.requirement.operator,
-            left,
-            right,
-            site,
+            new OperatorUse(bound.requirement.operator, left, right, site),
             reports,
         );
         context.headers.rewindClaims(mark);

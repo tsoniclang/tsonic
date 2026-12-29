@@ -3,10 +3,9 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import type { OperatorEvidence } from "../contracts/contracts.js";
+import { OperatorUse, type OperatorEvidence } from "../contracts/contracts.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, type ConstructorUse } from "../inputs/kinds.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
@@ -22,9 +21,7 @@ import { meetsShape } from "./shape-bounds.js";
 // One ordered operation and the candidates still to try. An inner operation must
 // select its own unique candidate before its result can satisfy the parent.
 class OperatorTrial {
-    readonly operator: NumericOperator;
-    readonly left: TypeId;
-    readonly right: TypeId;
+    readonly use: OperatorUse;
     readonly expected: TypeId | null;
     readonly mark: uint32;
     candidates: List<OperatorEvidence>;
@@ -33,17 +30,8 @@ class OperatorTrial {
     pending: OperatorEvidence | null;
     chosen: OperatorEvidence | null;
 
-    constructor(
-        operator: NumericOperator,
-        left: TypeId,
-        right: TypeId,
-        expected: TypeId | null,
-        mark: uint32,
-        candidates: owned<List<OperatorEvidence>>,
-    ) {
-        this.operator = operator;
-        this.left = left;
-        this.right = right;
+    constructor(use: OperatorUse, expected: TypeId | null, mark: uint32, candidates: owned<List<OperatorEvidence>>) {
+        this.use = use;
         this.expected = expected;
         this.mark = mark;
         this.candidates = move(candidates);
@@ -55,7 +43,9 @@ class OperatorTrial {
 
     asks(bound: OperatorBound): boolean {
         return (
-            this.operator.same(bound.requirement.operator) && this.left.same(bound.left) && this.right.same(bound.right)
+            this.use.operator.same(bound.requirement.operator) &&
+            this.use.left.same(bound.left) &&
+            this.use.right.same(bound.right)
         );
     }
 
@@ -101,10 +91,7 @@ function proves(
     const evidence = selectOperator(
         bindings,
         headers,
-        bound.requirement.operator,
-        bound.left,
-        bound.right,
-        site,
+        new OperatorUse(bound.requirement.operator, bound.left, bound.right, site),
         reports,
     );
     return evidence !== null && evidence.result.same(bound.result);
@@ -200,10 +187,10 @@ function applicable(
     bindings: Bindings,
     headers: mut<Headers>,
     evidence: OperatorEvidence,
-    needs: mut<List<OperatorBound>>,
-    site: Span,
+    trial: mut<OperatorTrial>,
     reports: mut<Reports>,
 ): boolean {
+    const site = trial.use.site;
     const scope = evidence.scope;
     if (scope === null) {
         return true;
@@ -212,7 +199,7 @@ function applicable(
         const filled = Filled.at(headers.types(), scope, null, i);
         if (
             argumentError(bindings, headers, filled, site, reports) !== null ||
-            obligations(headers, filled, site, needs, reports) !== null
+            obligations(headers, filled, site, trial.needs, reports) !== null
         ) {
             return false;
         }
@@ -223,14 +210,12 @@ function applicable(
 export function selectOperator(
     bindings: Bindings,
     headers: mut<Headers>,
-    operator: NumericOperator,
-    left: TypeId,
-    right: TypeId,
-    site: Span,
+    use: OperatorUse,
     reports: mut<Reports>,
 ): OperatorEvidence | null {
-    const initial = headers.operatorMatches(bindings, operator, left, right, site, reports);
-    let current = new OperatorTrial(operator, left, right, null, headers.claimMark(), move(initial));
+    const site = use.site;
+    const initial = headers.operatorMatches(bindings, use, reports);
+    let current = new OperatorTrial(use, null, headers.claimMark(), move(initial));
     let stack = createList<OperatorTrial>();
     while (!reports.stopped()) {
         if (rowCount(current.needs) !== 0) {
@@ -244,9 +229,10 @@ export function selectOperator(
                 continue;
             }
             const op = need.requirement.operator;
-            const choices = headers.operatorMatches(bindings, op, need.left, need.right, site, reports);
+            const nested = new OperatorUse(op, need.left, need.right, site);
+            const choices = headers.operatorMatches(bindings, nested, reports);
             appendRow(stack, move(current));
-            current = new OperatorTrial(op, need.left, need.right, need.result, headers.claimMark(), move(choices));
+            current = new OperatorTrial(nested, need.result, headers.claimMark(), move(choices));
             continue;
         }
         const ambiguous = current.pending !== null && current.chosen !== null;
@@ -257,7 +243,7 @@ export function selectOperator(
         if (!ambiguous && rowCount(current.candidates) !== 0) {
             current.attempt = headers.claimMark();
             const choice = popRow(current.candidates);
-            if (applicable(bindings, headers, choice, current.needs, site, reports)) {
+            if (applicable(bindings, headers, choice, current, reports)) {
                 current.pending = choice;
             } else {
                 headers.rewindClaims(current.attempt);
