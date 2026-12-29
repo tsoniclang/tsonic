@@ -1179,3 +1179,41 @@ test("a computed test subject delivers its read loan at the producer observation
     const cleanup = api.cleanupOf(body.sample, true);
     assert.notEqual(api.variantStart(cleanup.entries[at.position].start), "NoWork");
 });
+
+test("a nonreturning right operand keeps the original simple, indexed and compound destinations", () => {
+    const select = compile(`
+        class Cell {
+            value: int32;
+            constructor(value: int32) { this.value = value; }
+            static [operators.add](a: Cell, b: uint8): never { throw new Error("stop"); }
+        }
+        function stop(): never { throw new Error("stop"); }
+        function which(): uint32 { return 0; }
+        export function plain(): void { let x: int32 = 0; x = stop(); }
+        export function indexed(): void { let items: int32[] = [1]; items[which()] = stop(); }
+        export function compound(): int32 {
+            let cell = new Cell(9);
+            try { cell += 1; } catch (error) { return cell.value; }
+            return 0;
+        }
+    `);
+    for (const [fn, name] of [
+        ["plain", "x"],
+        ["indexed", "items"],
+        ["compound", "cell"],
+    ]) {
+        const body = select(fn);
+        const store = body.named("store")[0].value;
+        const destination = store.place;
+        assert.ok(destination.place);
+        assert.equal(api.bindingAt(body.sample, destination.place.root.value).name, name);
+        assert.deepEqual(body.expression(destination).row.place, destination.place);
+        if (fn === "indexed") {
+            assert.equal(destination.selectors.length, 1);
+            assert.equal(body.named("call").length, 2);
+        }
+        if (fn === "compound") {
+            assert.ok(store.previous);
+        }
+    }
+});
