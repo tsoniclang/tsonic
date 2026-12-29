@@ -45,16 +45,27 @@ class Environment {
         const name = this.runtime.names[target.position];
         this.events.push("call " + name);
         const result = this.runtime.call(target, args);
-        assert.ok("returned" in result);
+        if ("raised" in result) {
+            return this.fail("call " + name, result.raised);
+        }
         const value = result.returned;
         if (typeof value?.close === "function") {
             value.sequence = this.opened++ === 0 ? "old" : "fresh";
+        }
+        if (value?.sequence || value?.fields) {
             this.held.add(value);
         }
-        return value;
+        return result;
     }
 
-    end(value) {
+    end(value, type, hook) {
+        if (value?.fields) {
+            assert.ok(this.held.delete(value), "unknown or already closed file");
+            const site = "end " + value.fields[0];
+            this.events.push(site);
+            const error = this.runtime.endFile(value, type, hook);
+            return error ? this.fail(site, error.raised) : null;
+        }
         if (!value?.sequence) {
             return null;
         }
