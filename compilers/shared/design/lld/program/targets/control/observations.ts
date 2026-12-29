@@ -118,6 +118,9 @@ export class Observations {
      * After decomposition, require the first source binding, layout
      * position and consumed field slot to match the same Unpack.
      * Never infer a copy from missing evidence.
+     * Publish a predicate's handoff at the parent's acceptance of its
+     * truth value. Complete that transfer, including the evaluation
+     * scope's ends, before following the separate decision when present.
      * Save only the value or selectors required at the observation.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate

@@ -56,6 +56,9 @@ export class PointUses {
      * False on a foreign owner, bad family, missing point, repeated or gapped
      * ordinal, incompatible operand, or conflicting child assignment. Check
      * bounds against proof and structure sizes before indexing or allocating.
+     * When a statement saves a predicate across its evaluation scope,
+     * require its take to name the exact installation that supplies the
+     * decision. A direct predicate transfers at the decision itself.
      */
     readonly valid: boolean;
 
