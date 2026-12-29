@@ -111,7 +111,7 @@ The program finishes without printing anything. A source library alone can be ch
 
 ## Read the rules for a function
 
-Each external function you declare needs a thread and a condition. The other facts have conservative defaults. For instance, omit `fails` when the operation may throw. An outside error enters the program as an [`Error`](../errors/throwing.md).
+State the thread for each external function. If you omit `requires` on an ordinary native declaration, callers must acknowledge the [unchecked operation](unsafe.md). Use `requires: "nothing"` only with evidence that every input in the signature is safe. Other facts have conservative defaults. For instance, omit `fails` when the operation may throw. An outside error enters the program as an [`Error`](../errors/throwing.md).
 
 | Field | Meaning |
 | --- | --- |

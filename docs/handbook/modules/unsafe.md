@@ -28,7 +28,7 @@ return magnitude(-4);
        ^ UNSAFE01 Acknowledge this unsafe operation at the call site. This has to hold: n: not the smallest number of its type
 ```
 
-A platform reader can describe an ordinary native function without knowing its caller requirements. Calling that function directly also needs an acknowledgement. Check the native contract first. The missing information cannot justify declaring the function safe for every input. An acknowledgement cannot supply a missing thread or make an unsupported operation available.
+An ordinary native declaration or platform description can omit the caller requirements. Calling that function directly also needs an acknowledgement. Check the native contract first. The missing information cannot justify declaring the function safe for every input. An acknowledgement cannot supply a missing thread or make an unsupported operation available.
 
 ## Check the input and acknowledge one call
 
