@@ -86,14 +86,15 @@ export class PointUses {
     /** [lld]
      * The actual takes of one child, including distinct consuming arms.
      * At a common handoff, partition by receiver, argument and element order.
-     * Equal operands still have separate uses. A copied input can arrive
-     * as a read loan only through the recorded acquisition of its own
-     * value before handoff. Trace the whole temporary through widening
-     * or literal storage to its child. Reject a different producer,
-     * a projected place or a change loan. Do not invent a use for a
+     * Equal operands still have separate uses. Give OperandSources the
+     * unique parent and child to check each use. Do not invent a use for a
      * skipped arm, a bare selection or a literal with no consuming operation.
      * A pattern check consumes only its limit child. An indexed access
      * consumes its selector. The other bound operand is proof evidence.
+     * An Update has one right child. The left operand must be the saved
+     * observation of the selected place. At a list construction installation
+     * match the loan of the receiver and any reserve count separately from
+     * the written child, which supplies the final input of push or append.
      */
     takes(child: ExpressionRef): borrow<IdList<Use>, this> {
         design();

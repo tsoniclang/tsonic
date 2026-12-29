@@ -32,6 +32,11 @@ import type { Verified } from "../../core/bodies/verified.js";
  * At a conditional store match the observed value to the decision. Require
  * the right child and installation on the writing arm alone, using the
  * same destination. The retaining arm performs no replacement.
+ * A call belongs to its invocation. A machine operation installing a
+ * list part belongs to precisely that part’s Install point. An indexed
+ * projection may invoke the machine length operation on one receiver
+ * before its bounds check. Its result must supply the length of that
+ * exact check. No other call can occupy this point.
  */
 export function validPoints(code: Verified): boolean {
     design();
