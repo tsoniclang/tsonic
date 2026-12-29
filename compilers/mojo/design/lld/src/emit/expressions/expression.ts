@@ -84,7 +84,7 @@ function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node:
     design();
 }
 
-/** [lld] Visit left before the optional right. Materialize an observed scalar read before evaluating a nontrivial right operand if the native expression would borrow the left place through that evaluation. Render the closed numeric operation with its policy and original failure site. */
+/** [lld] Visit left before the optional right. Preserve Use.save for the left value before a conflicting right evaluation. Shared owns the conflict decision. Render the closed numeric operation with its policy and original failure site. */
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
     design();
 }
