@@ -1,5 +1,5 @@
 import type { Departure } from "@program/targets/control/events";
-import { StatementRef } from "@core/bodies/structure";
+import { StatementRef, type Enter } from "@core/bodies/structure";
 import { Raise } from "../../tree/statement.js";
 import { enterCleanup } from "./entries.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -74,7 +74,7 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
     frame.line = origin;
 }
 
-export function protectedStart(region: Ordered): uint32 | null {
+export function protectedStart(region: Ordered): Enter | StatementRef | null {
     if (rowCount(region.ends) !== 1) {
         return null;
     }
@@ -83,5 +83,5 @@ export function protectedStart(region: Ordered): uint32 | null {
     if (active === null || end.condition !== null || !is<StatementRef>(active.node)) {
         return null;
     }
-    return active.node.position;
+    return active.node;
 }

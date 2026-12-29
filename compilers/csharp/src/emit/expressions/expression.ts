@@ -24,7 +24,7 @@ import {
 import { floating } from "@types/domains/domains";
 import { BindingRef } from "@core/bodies/structure";
 import { measured } from "./places.js";
-import { BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
+import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
 import { mark } from "../frame/frame.js";
 import { eventAt } from "../frame/events.js";
@@ -194,7 +194,7 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
             const length = is<MeasuredLength>(check.length)
                 ? measured(frame, source, check.length, receiver)
                 : extentOf(frame, receiver);
-            checkBound(frame, source, check, index, length);
+            checkBound(frame, source, event, index, length);
         }
         return elementOf(frame, receiver, index, false);
     }
@@ -480,6 +480,18 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         return unionRead(frame, source, use, value);
     }
     const native = frame.routine.expressionTypes[value];
+    if (
+        use.save === null &&
+        use.mode.read() &&
+        is<CopyValue>(use.access) &&
+        use.place !== null &&
+        !native.scalar &&
+        !native.view &&
+        !native.borrowed &&
+        !(native.storage() && native.copyMethod())
+    ) {
+        return frame.keep(value);
+    }
     if (native.block && is<Id<InstanceKey> | Id<ClosureKey>>(target)) {
         const selection: borrow<Selection> = source.layout.shapes.selected;
         const number = is<Id<InstanceKey>>(target)

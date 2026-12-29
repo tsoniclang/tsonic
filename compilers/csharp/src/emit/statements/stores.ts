@@ -1,3 +1,7 @@
+import { Read, Projection, Field, ArmValue, type ExpressionKind } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import { writeUse } from "../expressions/expression.js";
 import { rowCount } from "@platform/list";
 import { Arrive, Install, Action, StepRef } from "@program/targets/control/cleanup";
 import { rowAt } from "@platform/list";
@@ -68,4 +72,25 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
     frame.emit(new Assign(location, value, "="));
     applyChanges(frame, source, eventAt(source.body, at).changes);
     return location;
+}
+
+export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
+    const target = writeUse(frame, source, use);
+    if (!repeated || use.save !== null) {
+        return target;
+    }
+    let current = use.expression;
+    while (true) {
+        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(current).kind;
+        if (is<Read>(node)) {
+            return target;
+        }
+        if (!is<Projection<Use>>(node) || !is<Field | ArmValue>(node.part)) {
+            return frame.hold(target, "ref ");
+        }
+        if (node.base.save !== null) {
+            return target;
+        }
+        current = node.base.expression;
+    }
 }

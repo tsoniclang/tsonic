@@ -1,5 +1,14 @@
 import type { Routine } from "../tree/routine.js";
-import { Child, Syntax, FieldAccess, Conditional, Await, TaskStart, AsyncReader } from "../tree/expression.js";
+import {
+    Child,
+    Syntax,
+    FieldAccess,
+    Conditional,
+    Await,
+    BoundFailure,
+    TaskStart,
+    AsyncReader,
+} from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { machineCall } from "./machine/machine.js";
@@ -261,6 +270,9 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         const access = value.byRef ? "ref " : "";
         return `(${condition} ? ${access}${childCode(symbols, row, value.yes)} : ${access}${childCode(symbols, row, value.no)})`;
     }
+    if (is<BoundFailure>(value)) {
+        return `${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.Bounds)`;
+    }
     if (is<TaskStart>(value)) {
         const job = childCode(symbols, row, value.task);
         return value.background ? `${job}.Background(${symbols.admission()})` : job;
@@ -297,7 +309,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         );
     }
     if (is<Environment>(value)) {
-        return environment(symbols, value);
+        return environment(symbols, row, value);
     }
     if (is<TextLiteral>(value)) {
         return operand(symbols, row, value);
@@ -556,7 +568,7 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary): string
     return `unchecked((${cast.keyword})${inner})`;
 }
 
-function environment(symbols: Symbols, value: Environment): string {
+function environment(symbols: Symbols, row: Routine, value: Environment): string {
     if (value.captures.len() === 0) {
         return `new ${symbols.support("Binding")}(${value.method}U)`;
     }
@@ -564,11 +576,12 @@ function environment(symbols: Symbols, value: Environment): string {
     for (let i: uint32 = 0; i < value.captures.len(); i += 1) {
         const capture = value.captures[i];
         const slot = symbols.slots[capture.source];
+        const place = capture.place;
         const input = capture.loan
             ? value.stack
                 ? "ref " + slot
-                : symbols.backing[capture.source].isEmpty()
-                  ? `${symbols.support("Loan")}.Snapshot(${slot})`
+                : place !== null
+                  ? `${symbols.support("Loan")}.Of(() => ref ${childCode(symbols, row, place)})`
                   : symbols.backing[capture.source]
             : capture.take
               ? slot + ".Take()"

@@ -41,6 +41,9 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     const original = source.body.expression(node.value.expression).type;
+    if (original.position !== target.position && tagged(source.program, original) && tagged(source.program, target)) {
+        return deliverArms(frame, source, target, target, value);
+    }
     return deliverValue(frame, source, original, target, value);
 }
 
@@ -61,16 +64,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     frame.type = type;
     let result: uint32;
     if (tagged(source.program, from)) {
-        let arms = new Widening(new Child(value), type);
-        for (let i: uint32 = 0; i < source.program.types.memberCount(from); i += 1) {
-            const arm = source.program.types.member(from, i);
-            for (let j: uint32 = 0; j < source.program.types.memberCount(to); j += 1) {
-                if (source.program.types.member(to, j).position === arm.position) {
-                    arms.tags.push(armTag(source.program, arm));
-                }
-            }
-        }
-        result = frame.add(move(arms));
+        result = deliverArms(frame, source, from, to, value);
     } else {
         if (absence(source.program, from)) {
             const item: borrow<Expression> = frame.routine.expressions[value];
@@ -166,6 +160,19 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
             result = frame.add(new Syntax([text, "))"], [value]));
         }
     }
+    frame.type = outer;
+    return result;
+}
+
+function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target: TypeId, value: uint32): uint32 {
+    const outer = frame.type;
+    const type = armType(source.layout.shapes, target);
+    frame.type = type;
+    let arms = new Widening(new Child(value), type);
+    for (let i: uint32 = 0; i < source.program.types.memberCount(selected); i += 1) {
+        arms.tags.push(armTag(source.program, source.program.types.member(selected, i)));
+    }
+    const result = frame.add(move(arms));
     frame.type = outer;
     return result;
 }

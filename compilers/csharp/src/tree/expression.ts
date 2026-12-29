@@ -227,6 +227,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | BoundFailure
     | TaskStart
     | AsyncReader
     | MachineUnit
@@ -374,10 +375,12 @@ export class TextCall {
 
 // A load has no replacement. A conditional exchange also has a comparand.
 export class CaptureValue implements ImplicitlyCopyable {
+    place: uint32 | null;
     readonly source: uint32;
     readonly loan: boolean;
     readonly take: boolean;
     constructor(source: uint32, loan: boolean, take: boolean) {
+        this.place = null;
         this.source = source;
         this.loan = loan;
         this.take = take;
@@ -420,3 +423,5 @@ export class TaskStart {
         this.background = background;
     }
 }
+
+export class BoundFailure {}

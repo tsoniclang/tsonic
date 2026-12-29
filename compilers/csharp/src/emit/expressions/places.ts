@@ -1,8 +1,16 @@
 import { armType } from "../../layout/shape.js";
 import { unionRead } from "../values/union.js";
+import type { Fault } from "@types/domains/operators";
+import type { Invocation } from "@program/targets/control/bodies";
+import { CallSignature } from "@core/storage/signature";
+import { Read, Call, Projection, Conditional, type ExpressionKind } from "@core/bodies/expressions";
+import { Path, type Outcome, type Suspension, type Event } from "@program/targets/control/events";
+import { BoundFailure } from "../../tree/expression.js";
+import { enterCleanup } from "../cleanup/entries.js";
+import { mark } from "../frame/frame.js";
 import type { MeasuredLength } from "@program/targets/control/events";
 import { applyChanges } from "../cleanup/ends.js";
-import { eventAt } from "../frame/events.js";
+import { eventAt, outcomesAt } from "../frame/events.js";
 import { extentOf } from "../values/array.js";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
@@ -12,7 +20,7 @@ import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { projection } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Location, Use, BoundCheck } from "@program/targets/control/events";
+import { type Location, type Use, BoundCheck } from "@program/targets/control/events";
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
@@ -61,22 +69,29 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     const initial =
         target.keyword === "global::Tsonic.Runtime.UnionLoan" ? unionRead(frame, source, use, value) : value;
     let declaration = new Declare(index, initial, false);
-    const address = source.body.expression(use.expression).place !== null && is<Lend | SelectOnly>(use.access);
+    const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     frame.emit(move(declaration));
     frame.type = frame.routine.variables[index].type;
     return frame.add(new Reference(index));
 }
 
-export function checkBound(frame: mut<Frame>, source: Source, check: BoundCheck, index: uint32, length: uint32): void {
-    if (is<Proven>(check.policy) || is<TestOnly>(check.policy)) {
+export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (!is<BoundCheck>(check) || is<Proven>(check.policy) || is<TestOnly>(check.policy)) {
         return;
     }
     const op = check.inclusive ? " > (uint)" : " >= (uint)";
     const condition = frame.add(new Syntax(["(uint)", op, ""], [index, length]));
     const fault = frame.routine.child();
     frame.routine.enter(fault);
-    const error = frame.add(new Syntax(["new global::System.IndexOutOfRangeException()"], []));
+    frame.requests.runtime.faults = true;
+    const at = mark(source.program, source.layout.sourceRoot, event.site);
+    const error = frame.value(new BoundFailure(), at);
+    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
+    if (is<Path>(outcome)) {
+        enterCleanup(frame, source, outcome.transfer, null);
+    }
     frame.emit(new Raise(error));
     frame.routine.leave();
     frame.emit(new If(condition, fault, null));
@@ -105,4 +120,16 @@ export function measured(frame: mut<Frame>, source: Source, length: MeasuredLeng
     frame.emit(new Declare(home, value, false));
     applyChanges(frame, source, eventAt(source.body, length.at).changes);
     return frame.add(new Reference(home));
+}
+
+function addressable(source: Source, use: Use): boolean {
+    if (!is<Lend | SelectOnly>(use.access)) {
+        return false;
+    }
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    if (is<Call<Use, Invocation>>(node)) {
+        const signature = node.target.signature;
+        return is<CallSignature>(signature) && !signature.content.owned();
+    }
+    return is<Read | Projection<Use> | Conditional<Use>>(node);
 }

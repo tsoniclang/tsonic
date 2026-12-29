@@ -6,7 +6,7 @@ import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { LocalFunction } from "../../tree/statement.js";
-import { Leave } from "@core/bodies/structure";
+import { Enter, Leave } from "@core/bodies/structure";
 import { writeExpression } from "../expressions/expression.js";
 import { observe } from "../expressions/places.js";
 import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
@@ -22,13 +22,13 @@ import { rowAt, rowCount } from "@platform/list";
 import { BoundCheck, Path } from "@program/targets/control/events";
 import { Ordered } from "@program/targets/control/cleanup";
 import { unionRead } from "../values/union.js";
-import { Task, AsyncSequence } from "@program/targets/control/bodies";
+import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Elements, Scalars, Producer } from "@core/bodies/statements";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
 import { writeUse, writeInto } from "../expressions/expression.js";
 import { checkBound } from "../expressions/places.js";
-import { replace as replaceValue } from "./stores.js";
+import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { applyChanges } from "../cleanup/ends.js";
@@ -58,7 +58,7 @@ import {
 } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { StatementRef } from "@core/bodies/structure";
+import { StatementRef } from "@core/bodies/structure";
 import {
     Sequence,
     Evaluate,
@@ -152,10 +152,19 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     applyChanges(frame, source, eventAt(source.body, node.enter).changes);
     const acquisition = region !== null && is<Ordered>(region.form) ? protectedStart(region.form) : null;
     let block: uint32 | null = null;
+    if (is<Enter>(acquisition)) {
+        block = frame.routine.child();
+        frame.protectedScopes.insert(node.scope.position);
+        frame.routine.enter(block);
+    }
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const item = rowAt(node.children, i);
         writeStatement(frame, source, item);
-        if (acquisition !== null && acquisition === item.position) {
+        if (
+            is<StatementRef>(acquisition) &&
+            acquisition.position === item.position &&
+            source.body.statement(item).reachable
+        ) {
             block = frame.routine.child();
             frame.protectedScopes.insert(node.scope.position);
             frame.routine.enter(block);
@@ -165,9 +174,20 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     if (exit.reachable) {
         applyChanges(frame, source, exit.changes);
         if (!exit.resumesWaiting) {
-            const result: borrow<Outcome | null> = outcomesAt(exit, frame.context).completed;
+            const choices = outcomesAt(exit, frame.context);
+            const result: borrow<Outcome | null> = choices.completed;
+            const implicit: borrow<Outcome | null> = choices.left;
             if (is<Path>(result)) {
                 depart(frame, source, result.transfer);
+            } else if (is<Path>(implicit)) {
+                enterCleanup(frame, source, implicit.transfer, null);
+                if (id.position === source.body.root.position) {
+                    if (is<Task>(source.body.form)) {
+                        frame.emit(new Return(null, false));
+                    } else if (is<SequenceBody | AsyncSequence>(source.body.form)) {
+                        frame.emit(new Yield(null));
+                    }
+                }
             }
         }
     }
@@ -292,10 +312,11 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
 
 export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
     const length = writeUse(frame, source, node.limit);
-    const check: borrow<Fault | BoundCheck | null> = eventAt(source.body, node.check).check;
+    const event = eventAt(source.body, node.check);
+    const check: borrow<Fault | BoundCheck | null> = event.check;
     if (is<BoundCheck>(check)) {
         const index = frame.add(new Syntax([`${node.index}U`], []));
-        checkBound(frame, source, check, index, length);
+        checkBound(frame, source, event, index, length);
     }
     const delivery = node.delivery;
     if (delivery !== null) {
@@ -316,7 +337,7 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
-    const target = writeUse(frame, source, node.place);
+    const target = storePlace(frame, source, node.place, node.previous !== null || node.condition !== null);
     const previous = node.previous;
     if (previous !== null) {
         const slot = frame.homes.local(previous.saved);
@@ -340,7 +361,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
 }
 
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
-    const target = writeUse(frame, source, node.place);
+    const target = storePlace(frame, source, node.place, true);
     const previous = frame.type;
     frame.type = frame.routine.expressionTypes[target];
     const saved = node.saved;
@@ -379,7 +400,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (is<BoundCheck>(check)) {
         const length = extentOf(frame, view);
-        checkBound(frame, source, check, middle, length);
+        checkBound(frame, source, event, middle, length);
     }
     applyChanges(frame, source, event.changes);
     const before = frame.add(new Syntax(["", ".Window(0U, (uint)", ")"], [view, middle]));
