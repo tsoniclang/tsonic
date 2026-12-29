@@ -200,7 +200,10 @@ export class AppendRange<U> {
     readonly remaining: uint32;
     readonly install: Point;
 
-    constructor(source: owned<U>, remaining: uint32, install: Point) {
+    readonly whole: boolean;
+
+    constructor(source: owned<U>, remaining: uint32, install: Point, whole: boolean) {
+        this.whole = whole;
         this.source = move(source);
         this.remaining = remaining;
         this.install = install;
