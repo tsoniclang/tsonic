@@ -69,6 +69,15 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Preserve the losing site and the field name and declaration or unique
  * creation site. Retain no target-specific refusal or diagnostic wording.
  *
+ * Check each possible path from its named executable points, through all
+ * applicable outcome contexts and cleanup successors, against the verified
+ * steps. Each required effect must be reachable exactly once on that path,
+ * including EndValue, EndRange, EndOffer, release of owner storage, Install,
+ * Invoke and every check that can fail. ProofOnly may own none of these.
+ * Enter scope ends from Sequence.fallthrough on normal exit or from the
+ * named departure on early exit. Preserve failure work and displaced
+ * payloads. An omitted, repeated or unnamed effect is a located SelectionIssue.
+ *
  * Require matching owner, role, type, child order, local effects and complete
  * Departures for every retained phase. Require a valid bound plan and check every
  * nested reference before ownership passes to SelectedBody. Locate a mismatch

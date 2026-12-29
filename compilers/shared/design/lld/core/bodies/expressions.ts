@@ -246,7 +246,19 @@ export class AppendRange<U> {
     /** [lld] Append point after evaluating this source. */
     readonly install: Point;
 
-    constructor(source: owned<U>, remaining: uint32, install: Point) {
+    /** [lld]
+     * True when source is the unchanged whole list at this append. In that
+     * case source directly names the list use, evaluated once. A compiler
+     * adapter that only forms its full range is proof evidence, never a
+     * second executable child. Require no independent observable invocation,
+     * check, saved intermediate, transfer or failure in that adapter.
+     * Otherwise source is the actual range use and whole is false. Preserve
+     * the list's observation, support, access and install on either path.
+     * This does not grant mutation or waive the element copy contract.
+     */
+    readonly whole: boolean;
+
+    constructor(source: owned<U>, remaining: uint32, install: Point, whole: boolean) {
         design();
     }
 }
