@@ -80,6 +80,18 @@ export class Finish implements ImplicitlyCopyable {
     }
 }
 
+export class Fallback implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly child: ExpressionId;
+    readonly widenTo: TypeId | null;
+
+    constructor(visit: Visit, child: ExpressionId, widenTo: TypeId | null) {
+        this.visit = visit;
+        this.child = child;
+        this.widenTo = widenTo;
+    }
+}
+
 export class Arm implements ImplicitlyCopyable {
     readonly visit: Visit;
     readonly fork: Fork;
@@ -337,6 +349,7 @@ export type Task =
     | Visit
     | Fill
     | Finish
+    | Fallback
     | Arm
     | Project
     | Selection
