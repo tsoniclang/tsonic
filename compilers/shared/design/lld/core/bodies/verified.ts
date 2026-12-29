@@ -538,3 +538,8 @@ export class Verified {
         design();
     }
 }
+
+/** [lld] Return the subject slot or the root slot of a place, excluding constants and globals. */
+export function slotOf(code: Verified, subject: Subject): SlotId | null {
+    design();
+}
