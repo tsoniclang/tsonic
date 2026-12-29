@@ -76,7 +76,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../../sr
 import { createList } from "../../../src/platform/list.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { External, Overload } from "../../../src/program/rows/boundary.js";
-import type { Program, ProgramRows } from "../../../src/program/rows/program.js";
+import { Assembly, type Program, type ProgramRows } from "../../../src/program/rows/program.js";
 import {
     ExternalRules,
     Failures,
@@ -355,6 +355,12 @@ function candidate(stamps: mut<BodyStamps>, damaged: boolean): Program {
 export function acceptsExternalHook(): boolean {
     let stamps = new BodyStamps();
     return validateProgram(candidate(stamps, true));
+}
+
+export function failingTicketAssembly(): Assembly {
+    let stamps = new BodyStamps();
+    const program = failingTicketProject(stamps);
+    return new Assembly(move(program), move(stamps));
 }
 
 export function failingTicketProgram(): Program {
