@@ -86,7 +86,7 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const id = this.tree.bindings.add(new Binding(null, null, false, null));
+        const id = this.tree.bindings.add(new Binding(null, "live", false, null));
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }

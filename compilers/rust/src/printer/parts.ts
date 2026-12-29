@@ -59,10 +59,12 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
         const target = tree.destinations.at(tree.destinations.item(row.named, i));
         gap(out, target.gap, skipped !== null);
         const next = target.next;
-        if (next === null) {
-            assign(out, tree, target.target, "ts0_items.next().unwrap()");
-        } else {
+        if (next !== null) {
             assign(out, tree, target.target, next);
+        } else if (target.optional) {
+            assign(out, tree, target.target, target.flatten ? "ts0_items.next().flatten()" : "ts0_items.next()");
+        } else {
+            assign(out, tree, target.target, "ts0_items.next().unwrap()");
         }
     }
     gap(out, rest.gap, skipped !== null);
@@ -147,11 +149,12 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     if (form !== null) {
         return pattern(out, tree, row, form);
     }
-    out.text(row.rest === null ? "{ let ts0_source = " : "{ let mut ts0_source = ");
+    const rest = row.rest;
+    const drains = rest !== null && rest.tail !== null && rest.count !== null;
+    out.text(drains ? "{ let mut ts0_source = " : "{ let ts0_source = ");
     expression(out, tree, row.owner);
     out.text(";");
     out.depth += 1;
-    const rest = row.rest;
     if (rest !== null) {
         elements(out, tree, row, rest);
     } else {

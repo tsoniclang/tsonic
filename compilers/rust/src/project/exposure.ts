@@ -13,7 +13,7 @@ import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
 import { concat, decimal } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
 import { viewName } from "../layout/view.js";
-import { tagged, unionName, loanName, partName } from "../layout/union.js";
+import { tagged, unionName, loanName, loanPath, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
 import { arrowName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
@@ -240,6 +240,7 @@ export function exposeTypes(
             );
         }
         if (tagged(program, row.type)) {
+            root.usage.name(loanPath(row.type));
             root.publicNames.add(
                 new PublicName(loanName(row.type), spellings.helper(row.source, row.home, "_Loan"), null),
             );

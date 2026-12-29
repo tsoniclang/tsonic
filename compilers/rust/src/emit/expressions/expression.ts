@@ -1,3 +1,6 @@
+import { pointer } from "../../layout/loan.js";
+import { optionalPayload } from "@program/types/type-contents";
+import { readPassing } from "@types/rows/type-rows";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
 import { proceed } from "../statements/exits.js";
@@ -202,7 +205,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
         return writeShortCircuit(frame, page, id, node);
     }
     if (is<Coalesce<Use>>(node)) {
-        return writeCoalesce(frame, page, id, node);
+        return writeCoalesce(frame, page, use, node);
     }
     if (is<Construct<Use>>(node)) {
         return writeConstruct(frame, page, id, node);
@@ -397,8 +400,18 @@ function writeShortCircuit(
     return frame.expression(new IfValue(test, node.decisive ? decisive : right, node.decisive ? right : decisive));
 }
 
-function writeCoalesce(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Coalesce<Use>): ExpressionId | null {
-    const test = operand(frame, page, node.left);
+function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coalesce<Use>): ExpressionId | null {
+    const id = consumer.expression;
+    const source = page.body.expression(node.left.expression).type;
+    const inner = optionalPayload(page.program, source);
+    const left = operand(frame, page, node.left);
+    const copy =
+        inner !== null &&
+        consumer.mode.owned() &&
+        storedView(page, node.left) &&
+        page.program.implicit(inner) &&
+        pointer(page.program, inner, readPassing, page.layout);
+    const test = copy ? frame.expression(new Method(left, "cloned")) : left;
     const acquire = node.acquire;
     frame.begin();
     if (acquire !== null) {

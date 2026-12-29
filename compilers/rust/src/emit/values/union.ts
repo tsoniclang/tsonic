@@ -1,14 +1,15 @@
 import { is, Error } from "@platform/core";
-import { type ExpressionKind, Read, Projection, Field, Element } from "@core/bodies/expressions";
+import { type ExpressionKind, Call, Read, Projection, Field, Element } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
-import type { Invocation } from "@program/targets/control/bodies";
+import { MachineTarget, projection } from "@core/operations/machine";
+import { Callable, type Invocation } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import { pointer } from "../../layout/loan.js";
 import { readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { type Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -16,7 +17,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
 import { Builtin } from "../../tree/expression.js";
 import { kindCallable, kindInt32, kindString, kindUnion } from "@types/domains/domains";
-import { type TypeId } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { type Cast, type TypeTest } from "@core/bodies/expressions";
 import { type Use } from "@program/targets/control/events";
 import { type Tree } from "../../tree/tree.js";
@@ -115,6 +116,17 @@ export function storedView(page: Source, use: Use): boolean {
         const root = kind.root;
         return is<BindingRef>(root) && page.body.binding(root).mode.read();
     }
+    if (is<Call<Use, Invocation>>(kind)) {
+        const signature = kind.target.signature;
+        if (is<Id<TypeRow>>(signature)) {
+            const target = kind.target.target;
+            if (is<Callable>(target)) {
+                return page.program.types.resultBinding(signature).access.read();
+            }
+            return is<MachineTarget>(target) && projection(target) !== null;
+        }
+        return signature.content.read();
+    }
     if (is<Projection<Use>>(kind)) {
         const base = page.body.expression(kind.base.expression).type;
         if (is<Field>(kind.part)) {
@@ -143,7 +155,7 @@ export function deliverUnion(
     const type = page.body.expression(use.expression).type;
     const loan = storedView(page, use);
     const read = use.mode.read();
-    if (type.same(wanted) && (loan || !read)) {
+    if (type.same(wanted) && loan === read) {
         return value;
     }
     return convertUnion(frame, page, new ArmSource(type, value, loan, false), wanted, read);
@@ -191,7 +203,14 @@ function convertUnion(frame: mut<Frame>, page: Source, source: ArmSource, target
         const from = tag(frame.tree, forms, source.type, arm, source.loan);
         const to = tag(frame.tree, forms, target, arm, read);
         let action = "same";
-        if (reference && !absence(page.program, arm)) {
+        if (
+            source.loan &&
+            !read &&
+            pointer(page.program, arm, readPassing, page.layout) &&
+            page.program.implicit(arm)
+        ) {
+            action = page.layout.boxes.has(arm) ? "rebox" : "clone";
+        } else if (reference && !absence(page.program, arm)) {
             if (page.layout.boxes.has(arm)) {
                 action = "block";
             } else if (!pointer(page.program, arm, readPassing, page.layout)) {

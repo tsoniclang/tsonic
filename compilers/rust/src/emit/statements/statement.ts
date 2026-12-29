@@ -1,3 +1,4 @@
+import { nullable } from "../../layout/union.js";
 import { Literal as NativeLiteral } from "../../tree/literal.js";
 import { samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
@@ -30,7 +31,7 @@ import { Path, ContinueHere, Impossible, BoundCheck, Proven, TestOnly } from "@p
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
-import { kindArray, kindList, kindNever, kindVoid } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindUnion, kindVoid } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -299,7 +300,14 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
                 structure = page.layout.structs.path(type);
             }
             const home = frame.name(binding);
-            named.append(frame.tree.destinations.add(new Destination(gap, home, index, field)));
+            let target = new Destination(gap, home, index, field);
+            if (dynamic) {
+                const slot = page.body.binding(binding).type;
+                const item = page.program.types.argument(type, 0);
+                target.optional = page.program.types.kind(slot).same(kindUnion) && nullable(page.program, slot);
+                target.flatten = target.optional && item.same(slot);
+            }
+            named.append(frame.tree.destinations.add(target));
             gap = 0;
         }
         point(frame, page, part.acquire);
@@ -334,7 +342,12 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
     if (delivered !== null) {
         const target = frame.name(delivered.binding);
         const staged = frame.local(delivered.staged);
-        frame.statement(new Hold(target, staged));
+        const source = page.body.binding(delivered.staged).type;
+        const destination = page.body.binding(delivered.binding).type;
+        const value = source.same(destination) ? staged : frame.expression(new Method(staged, "unwrap"));
+        let handoff = new Hold(target, value);
+        handoff.authored = true;
+        frame.statement(handoff);
         point(frame, page, delivered.acquire);
     }
 }
