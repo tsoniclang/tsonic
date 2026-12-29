@@ -23,7 +23,11 @@
  * A folded branch retains an evaluation when either the predicate or the enclosing statement has
  * surviving work, including the predicate scope even on an absent arm. Keep the loop predicate at
  * its iteration point. An initially false test excludes both the body scope and step. A post-test
- * cannot exclude its preceding body. Keep the saved count and skipped storage of a live pattern.
+ * cannot exclude its preceding body. Apply the same reachability rule to
+ * the optional step as to a sequence member. Omit the step if all its
+ * linked work is unvisited, including when the body always leaves the loop.
+ * A continue reaching the step still keeps it and its children.
+ * Keep the saved count and skipped storage of a live pattern.
  * No dependence on the order in which a lowering visitor allocated its child rows.
  */
 

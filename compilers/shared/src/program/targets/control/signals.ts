@@ -135,20 +135,39 @@ function completionPoint(code: Verified, id: OperationId): Point {
 // the same time. The start carries the exact scopes, even for a final
 // declaration whose last operation only groups expression temporaries.
 export class SignalOwners {
+    readonly valid: boolean;
     private readonly sequences: Uint32Vector;
 
     constructor(code: Verified) {
         const tree = code.body.structure();
         let sequences = zeros(code.body.scopeCount());
+        let valid = true;
         for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
             const row = rowAt(tree.statements, i);
             if (is<Sequence>(row.kind)) {
                 const proof = rowAt(tree.scopes, row.kind.scope.position).proof;
-                const at = sequences.at(proof.position);
-                sequences.replace(proof.position, at === 0 ? i + 1 : rowCount(tree.statements) + 1);
+                // Specialization represents empty arms with the root scope.
+                // Entering an arm must not reinitialize the root.
+                if (i !== tree.root.position && proof.same(code.body.rootScope)) {
+                    continue;
+                }
+                if (sequences.at(proof.position) !== 0) {
+                    valid = false;
+                }
+                sequences.replace(proof.position, i + 1);
             }
         }
         this.sequences = move(sequences);
+        this.valid = valid;
+    }
+
+    enter(code: Verified, scope: ScopeId): Point | null {
+        const number = this.sequences.at(scope.position);
+        if (number === 0) {
+            return null;
+        }
+        const row = rowAt(code.body.structure().statements, number - 1);
+        return is<Sequence>(row.kind) ? row.kind.enter : null;
     }
 
     point(code: Verified, actions: Actions, id: StartId, linked: Point, outline: Outline): Point | null {
@@ -170,9 +189,6 @@ export class SignalOwners {
                         }
                     }
                     continue;
-                }
-                if (number > rowCount(tree.statements)) {
-                    return null;
                 }
                 const row = rowAt(tree.statements, number - 1);
                 if (!is<Sequence>(row.kind) || proofOnly(code, row.kind.fallthrough)) {

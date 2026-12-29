@@ -8,6 +8,7 @@ import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../.
 import {
     Action,
     Arrive,
+    startsHere,
     Cleanup,
     type End,
     EndOffer,
@@ -616,7 +617,7 @@ class Projection {
             if (rowCount(initial) === 0 && prefix.count === 0) {
                 return null;
             }
-            return new Region(region.scope, move(initial), prefix.ordered(region.form, this.guards));
+            return new Region(region.scope, region.enter, move(initial), prefix.ordered(region.form, this.guards));
         }
         const id = region.form.position;
         const plan = rowAt(this.plans, id);
@@ -624,18 +625,23 @@ class Projection {
             if (rowCount(initial) === 0) {
                 return null;
             }
-            return new Region(region.scope, move(initial), new Ordered(createList<OrderedEnd>()));
+            return new Region(region.scope, region.enter, move(initial), new Ordered(createList<OrderedEnd>()));
         }
         const sequence: borrow<Order | null> = plan.sequence;
         if (sequence !== null) {
             const steps = rowAt(this.all.generals, id);
-            return new Region(region.scope, move(initial), ordered(sequence, steps, this.guards, this.acquisitions));
+            return new Region(
+                region.scope,
+                region.enter,
+                move(initial),
+                ordered(sequence, steps, this.guards, this.acquisitions),
+            );
         }
         const general = plan.general;
         if (general === null) {
             throw new Error("Missing projected general reference");
         }
-        return new Region(region.scope, move(initial), general);
+        return new Region(region.scope, region.enter, move(initial), general);
     }
 
     private start(entry: Entry): OrderedStart | NoWork | StepRef {
@@ -668,10 +674,7 @@ class Projection {
         return departure(entry.onFailure);
     }
 
-    private effective(entry: Entry): boolean {
-        if (!is<NoWork>(this.start(entry))) {
-            return true;
-        }
+    private retainsGuards(entry: Entry): boolean {
         for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
             if (this.guards.has(rowAt(entry.sample, i))) {
                 return true;
@@ -686,7 +689,7 @@ class Projection {
     }
 
     // Memoize the first effective entry. The marker n+1 distinguishes
-    // arrival from an entry that has not been examined.
+    // arrival from an unseen entry. Mark the active path with n+2.
     private destinations(): Uint32Vector {
         const n = rowCount(this.all.entries);
         let result = zeros(n);
@@ -697,7 +700,7 @@ class Projection {
             while (result.at(at) === 0) {
                 const entry = rowAt(this.all.entries, at);
                 pending.append(at);
-                if (this.effective(entry)) {
+                if (startsHere(this.start(entry), entry.install, this.retainsGuards(entry))) {
                     destination = at + 1;
                     break;
                 }
@@ -705,7 +708,11 @@ class Projection {
                 if (is<Arrive>(next)) {
                     break;
                 }
+                result.replace(at, n + 2);
                 at = next.position;
+            }
+            if (result.at(at) === n + 2) {
+                throw new Error("Cycle of empty cleanup entries");
             }
             if (result.at(at) !== 0) {
                 destination = result.at(at);
@@ -717,16 +724,24 @@ class Projection {
         return move(result);
     }
 
+    private resolve(key: EntryKey | Arrive, destinations: Uint32Vector): EntryKey | Arrive {
+        if (is<Arrive>(key)) {
+            return key;
+        }
+        const dest = destinations.at(key.position) - 1;
+        return dest === rowCount(this.all.entries) ? new Arrive() : rowAt(this.all.entries, dest).key;
+    }
+
     private incoming(entry: Entry, destinations: Uint32Vector): Failure | null {
         const fallback = entry.failure;
         if (fallback === null) {
             return null;
         }
-        const dest = destinations.at(entry.key.position) - 1;
-        if (dest === rowCount(this.all.entries)) {
+        const dest = this.resolve(entry.key, destinations);
+        if (is<Arrive>(dest)) {
             return fallback;
         }
-        const target = rowAt(this.all.entries, dest);
+        const target = rowAt(this.all.entries, dest.position);
         const scope = target.scope;
         if (scope === null) {
             throw new Error("Work requires a cleanup scope");
@@ -757,7 +772,7 @@ class Projection {
                 entry.key,
                 entry.scope,
                 start,
-                entry.success,
+                this.resolve(entry.success, destinations),
                 this.incoming(entry, destinations),
             );
             const changes = this.guards.changes(entry.changes);

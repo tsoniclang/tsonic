@@ -1,4 +1,11 @@
-import { BindingRef, BodyStamp, type Enter, Point, ScopeRef } from "../../../src/core/bodies/structure.js";
+import {
+    BindingRef,
+    BodyStamp,
+    type Enter,
+    Point,
+    ScopeRef,
+    StatementRef,
+} from "../../../src/core/bodies/structure.js";
 import { is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { SourceSite } from "../../../src/program/rows/program.js";
@@ -16,8 +23,10 @@ import {
     Handler,
     InitialFlag,
     Install,
+    InstallValue,
     NoWork,
     Ordered,
+    OrderedEnd,
     OrderedStart,
     PassOn,
     Region,
@@ -27,6 +36,8 @@ import {
 } from "../../../src/program/targets/control/cleanup.js";
 import {
     type Arrival,
+    type Component,
+    Location,
     Change,
     Context,
     Departure,
@@ -104,7 +115,7 @@ function example(branch: boolean, physicalOnly: boolean): CleanupPlan {
         appendRow(flags, new InitialFlag(skip, false));
     }
     let regions = createList<Region | null>();
-    appendRow<Region | null>(regions, new Region(scope, move(flags), plan));
+    appendRow<Region | null>(regions, new Region(scope, null, move(flags), plan));
     return new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(plans)), acquisitions());
 }
 
@@ -130,6 +141,8 @@ export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): 
     const region = rowAt(result.regions, 0);
     if (!keep && physicalOnly) {
         return (
+            is<Arrive>(result.first(first.key)) &&
+            is<Arrive>(first.success) &&
             region === null &&
             is<Handler>(first.failure) &&
             is<PassOn>(last.failure) &&
@@ -169,7 +182,11 @@ export function noWorkSnapshot(): boolean {
     const set = rowAt(full.entries, 1);
     const gone = rowAt(empty.entries, 1);
     const region = rowAt(full.regions, 0);
+    const target = full.first(set.key);
     return (
+        is<EntryKey>(target) &&
+        target.position === set.key.position &&
+        is<Arrive>(empty.first(gone.key)) &&
         is<NoWork>(set.start) &&
         region !== null &&
         rowCount(region.initial) === 2 &&
@@ -217,7 +234,7 @@ export function failures(skip: boolean): boolean {
     let generals = createList<General>();
     appendRow(generals, new General(move(steps)));
     let regions = createList<Region | null>();
-    appendRow<Region | null>(regions, new Region(scope, createList<InitialFlag>(), plan));
+    appendRow<Region | null>(regions, new Region(scope, null, createList<InitialFlag>(), plan));
     let entries = createList<Entry>();
     const head = new EntryRoute(new EntryKey(owner, 0), scope, first, new Arrive(), null);
     const tail = new EntryRoute(residual, scope, last, exit, new PassOn());
@@ -266,7 +283,7 @@ export function residuals(otherSite: boolean): boolean {
         appendRow(entries, new Entry(target, createList<Guard>(), createList<Change>(), null, null));
     }
     let regions = createList<Region | null>();
-    appendRow<Region | null>(regions, new Region(scope, createList<InitialFlag>(), plan));
+    appendRow<Region | null>(regions, new Region(scope, null, createList<InitialFlag>(), plan));
     let generals = createList<General>();
     appendRow(generals, new General(move(steps)));
     const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
@@ -320,7 +337,7 @@ export function duplicateTail(caught: boolean): boolean {
     appendRow(entries, new Entry(finish, createList<Guard>(), createList<Change>(), null, null));
     appendRow(entries, new Entry(end, createList<Guard>(), createList<Change>(), null, null));
     let regions = createList<Region | null>();
-    appendRow<Region | null>(regions, new Region(scope, createList<InitialFlag>(), plan));
+    appendRow<Region | null>(regions, new Region(scope, null, createList<InitialFlag>(), plan));
     let generals = createList<General>();
     appendRow(generals, new General(move(steps)));
     const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
@@ -341,5 +358,48 @@ export function duplicateTail(caught: boolean): boolean {
         a.onFailure.entry.position === exit.position &&
         b.onFailure !== null &&
         b.onFailure.entry.position === other.position
+    );
+}
+
+// Two empty entries precede an install without a step. The source key of
+// a failed end remains stable even when the first effective entry changes.
+export function chain(serial: uint32, index: uint32, cycle: boolean): boolean {
+    const owner = new BodyStamp(8);
+    const scope = new ScopeRef(owner, 0);
+    const first = new EntryKey(owner, 0);
+    const middle = new EntryKey(owner, 1);
+    const end = new EntryKey(owner, 2);
+    let entries = createList<Entry>();
+    const a = new EntryRoute(first, scope, new NoWork(), middle, new PassOn());
+    const b = new EntryRoute(middle, scope, new NoWork(), cycle ? first : end, new PassOn());
+    const c = new EntryRoute(end, scope, new NoWork(), new Arrive(), null);
+    appendRow(entries, new Entry(a, createList<Guard>(), createList<Change>(), null, null));
+    appendRow(entries, new Entry(b, createList<Guard>(), createList<Change>(), null, null));
+    const at = new Point(new StatementRef(owner, 0), 0);
+    const binding = new BindingRef(owner, 0);
+    const value = new InstallValue(new Location(binding, createList<Component>()), new BindingRef(owner, 1), at);
+    appendRow(entries, new Entry(c, createList<Guard>(), createList<Change>(), null, move(value)));
+    let regions = createList<Region | null>();
+    appendRow<Region | null>(
+        regions,
+        new Region(scope, at, createList<InitialFlag>(), new Ordered(createList<OrderedEnd>())),
+    );
+    const plan = new CleanupPlan(
+        new Cleanup(owner, move(entries), move(regions), createList<General>()),
+        acquisitions(),
+    );
+    const result = plan.project(createList<BindingRef>());
+    const key = result.first(new EntryKey(new BodyStamp(serial), index));
+    const start = rowAt(result.entries, 0);
+    const next = start.success;
+    const failure = start.failure;
+    return (
+        is<EntryKey>(key) &&
+        key.position === 2 &&
+        is<EntryKey>(next) &&
+        next.position === 2 &&
+        is<EnterCleanup>(failure) &&
+        failure.entry.position === 2 &&
+        rowAt(result.entries, key.position).install !== null
     );
 }
