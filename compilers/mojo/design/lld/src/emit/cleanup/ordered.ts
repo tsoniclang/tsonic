@@ -53,7 +53,7 @@ export function beginIntervals(
     design();
 }
 
-/** [lld] Close innermost first with the published work and site in each finally. Raise through the next enclosing finalizer so its failure takes priority. Leave local installations and source finalizers at their selected points. */
+/** [lld] Close innermost first with the published work and site in each finally. Raise through the next enclosing finalizer so its failure takes priority. Leave local installations and source finalizers at their selected points. Splice the body directly when the published release emits no native instructions. An empty finally can turn a nonthrowing suite into a Mojo 1.3 diagnostic. */
 export function endIntervals(reading: Reading, frame: mut<Frame>, scope: ScopeRef): void {
     design();
 }

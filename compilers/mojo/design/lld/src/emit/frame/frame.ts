@@ -60,6 +60,10 @@ export class Frame {
     constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>) {
         design();
     }
+    /** [lld] Declare empty local storage before any dispatch guard in the current routine. Flush the prefix once when the enclosing native routine closes. */
+    prepend(this: mut<Frame>, value: owned<Statement>): void {
+        design();
+    }
     /** [lld] Append to the current native block without moving child effects to the parent. */
     statement(this: mut<Frame>, value: owned<Statement>): void {
         design();

@@ -54,6 +54,7 @@ export const intrinsicLen = new Intrinsic("len");
 export const intrinsicInt = new Intrinsic("Int");
 export const intrinsicUInt = new Intrinsic("UInt");
 export const intrinsicStringSpan = new Intrinsic("StringSpan");
+export const intrinsicRebind = new Intrinsic("rebind");
 export const intrinsicRead = new Intrinsic("ImmUnsafeAnyOrigin");
 export const intrinsicChange = new Intrinsic("MutUnsafeAnyOrigin");
 
@@ -72,6 +73,7 @@ export const numberBFloat16 = new NumberName("bfloat16");
 export const numberFloat32 = new NumberName("float32");
 export const numberFloat64 = new NumberName("float64");
 
+/** [lld] Recognize built-in Mojo spellings including the compile-time checked rebind operation. It requires no module import. */
 export function intrinsicName(name: string): boolean {
     design();
 }

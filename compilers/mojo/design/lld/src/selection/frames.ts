@@ -112,3 +112,8 @@ export function inputFor(sig: Signature, position: uint32): BindingRef | null {
 export function frameField(body: SelectedBody, position: uint32): boolean {
     design();
 }
+
+/** [lld] Return the index in the declared capture list for maker initialization and field selection. */
+export function captureIndex(sig: Signature, position: uint32): uint32 | null {
+    design();
+}

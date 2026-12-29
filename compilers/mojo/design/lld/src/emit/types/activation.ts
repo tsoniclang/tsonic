@@ -36,7 +36,7 @@ export function activation(
     design();
 }
 
-/** [lld] Emit the step and its wrapper. Only saved values with a native home and projected guard bits occupy fields. Initialize every guard in the maker from Region.initial. The step reads the same bit on a resume. A projected alias uses its selected home and needs no extra empty slot. Initialize scalar capture fields directly from the corresponding environment member in the maker. Use one field for both entry and later reads. The step never names a parameter local to the maker. Supply an entry loan from the original native parameter place and a copied input home from its named input. Never lend a transient result. */
+/** [lld] Emit the step and its wrapper. Only saved values with a native home and projected guard bits occupy fields. Initialize every guard in the maker from Region.initial. The step reads the same bit on a resume. A projected alias uses its selected home and needs no extra empty slot. Initialize scalar capture fields directly from the corresponding environment member in the maker. Use one field for both entry and later reads. The step never names a parameter local to the maker. Supply an entry loan from the original native parameter place and a copied input home from its named input. Never lend a transient result. Read a borrowed capture directly from the environment at its declared capture index. Preserve its held type. */
 export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>): Routine {
     design();
 }

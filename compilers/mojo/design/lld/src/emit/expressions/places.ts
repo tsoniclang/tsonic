@@ -58,7 +58,7 @@ export function savedOperand(
     design();
 }
 
-/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. */
+/** [lld] Reserve a single enclosing Keep once before the native alternatives using it. The same operation serves a loan backing and a selected pending result or error. For step-local declarations put empty storage in the step prefix, outside the distinct guards that initialize and use it. */
 export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     design();
 }

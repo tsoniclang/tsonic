@@ -49,7 +49,7 @@ function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     design();
 }
 
-/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. Repack a narrower initializer to the declared sum before saving its owner or view. */
+/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. Repack a narrower initializer to the declared sum before saving its owner or view. In a step, give initialized local declarations a home visible across sibling state guards. Keep their initialization at the selected statement. Only selected fields survive a suspension. */
 function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
     design();
 }
@@ -89,12 +89,12 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. A resumed protected child skips the step and test prefix. A fresh iteration still takes the checked continue path. Seal the entire loop and its jump boundary as one child of the surrounding native block. Evaluate a one-time initializer before that child. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }
 
-/** [lld] Evaluate source once. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. Give a suspending traversal its own child block. Its predecessor evaluates and saves the source once. On resume dispatch to the traversal even if a later sibling also suspends. Reserve the saved producer handle before evaluating its source. Fields already have vacancy-aware storage. */
+/** [lld] Evaluate source once. Use native for only for a compatible protocol, access, unchanged source and close. Emit the selected request, delivery, body and exhaustion. Give a suspending traversal its own child block. Its predecessor evaluates and saves the source once. On resume dispatch to the traversal even if a later sibling also suspends. Reserve the saved producer handle before evaluating its source. Fields already have vacancy-aware storage. Finish the loop boundary and any forwarded jumps inside the same child block before sealing it in the parent. A later sibling cannot put a fresh-only guard around an earlier resume. */
 function writeTraversal(
     reading: Reading,
     frame: mut<Frame>,
