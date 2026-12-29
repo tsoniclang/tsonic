@@ -16,7 +16,10 @@ import {
     Context,
     Empty,
     EnterBody,
+    Finalizer,
     First,
+    Waiting,
+    type WaitingId,
     LoopBody,
     LoopStep,
     AfterLoop,
@@ -50,6 +53,7 @@ import type { OperationId, OperationRow } from "../../../core/operations/operati
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Write } from "../../../core/operations/transfer.js";
 import {
+    Error,
     type borrow,
     type ImplicitlyCopyable,
     is,
@@ -61,6 +65,7 @@ import {
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import { Breaking, Normal } from "../../../core/bodies/ways.js";
+import { samePoint } from "./events.js";
 import type { Flags } from "./flags.js";
 import { type Actions, sameEscape, sameExit } from "./exits.js";
 
@@ -320,6 +325,9 @@ export class AlternativesAt {
 }
 
 export class Starts {
+    readonly valid: boolean;
+    private readonly finalizers: Uint32Vector;
+    private readonly contexts: Uint32Vector;
     private readonly offsets: Uint32Vector;
     private rows: List<List<AlternativesAt>>;
     private readonly expressions: uint32;
@@ -340,8 +348,71 @@ export class Starts {
                 appendRow(rows, createList<AlternativesAt>());
             }
         }
+
+        // Each finalizer entry has its own ordered run. Distinct waits
+        // can have identical visible contexts, so retain their identities.
+        const count = code.waitingCount();
+        let finalizers = zeros(count === 0 ? 0 : rowCount(rows));
+        let contexts = zeros(count);
+        let valid = true;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (contexts.at(i) !== 0) {
+                continue;
+            }
+            const op = code.waiting(new Id<Waiting>(i)).protect;
+            const node = tree.link(op).point.node;
+            if (!is<StatementRef>(node)) {
+                valid = false;
+                break;
+            }
+            const owner = rowAt(tree.statements, node.position);
+            if (!is<Protected>(owner.kind) || owner.kind.finalizer === null) {
+                valid = false;
+                break;
+            }
+            const body = owner.kind.finalizer;
+            const row = rowAt(tree.statements, body.position);
+            if (!is<Sequence>(row.kind) || proofOnly(code, row.kind.enter)) {
+                valid = false;
+                break;
+            }
+            const entry = first.at(body.position) + row.kind.enter.phase;
+            if (finalizers.at(entry) !== 0) {
+                valid = false;
+                break;
+            }
+            finalizers.replace(entry, op.position + 1);
+            const run = code.continuations(op);
+            for (let j: uint32 = 0; j < run.count; j += 1) {
+                const id = code.at(run, j);
+                if (contexts.at(id.position) !== 0 || !code.waiting(id).protect.same(op)) {
+                    valid = false;
+                }
+                contexts.replace(id.position, j + 1);
+            }
+            if (contexts.at(i) === 0) {
+                valid = false;
+                break;
+            }
+        }
+        this.finalizers = move(finalizers);
+        this.contexts = move(contexts);
+        this.valid = valid;
         this.offsets = move(first);
         this.rows = move(rows);
+    }
+
+    protect(point: Point): OperationId | null {
+        const op: uint32 = this.finalizers.count() === 0 ? 0 : this.finalizers.at(this.position(point));
+        return op === 0 ? null : new Id<OperationRow>(op - 1);
+    }
+
+    context(id: WaitingId): uint32 {
+        const value = this.contexts.at(id.position);
+        if (value === 0) {
+            throw new Error("Missing finalizer entry");
+        }
+        return value - 1;
     }
 
     private position(point: Point): uint32 {
@@ -381,6 +452,9 @@ export class Starts {
                     return false;
                 }
             }
+        }
+        if (this.protect(at) !== null) {
+            return false;
         }
         const index = this.position(at);
         let rows: mut<List<AlternativesAt>> = editRow(this.rows, index);
@@ -490,15 +564,6 @@ function entrance(code: Verified, op: OperationId): Point {
     return tree.link(op).point;
 }
 
-function samePoint(x: Point, y: Point): boolean {
-    return (
-        x.phase === y.phase &&
-        (is<StatementRef>(x.node)
-            ? is<StatementRef>(y.node) && x.node.position === y.node.position
-            : is<ExpressionRef>(y.node) && x.node.position === y.node.position)
-    );
-}
-
 // A route may be shared. Only a unique preceding start can establish
 // that a named completion belongs to the same public occurrence.
 function sourceStarts(code: Verified): Uint32Vector {
@@ -595,7 +660,19 @@ export class Landings {
             const id = new Id<Route>(i);
             const to = code.route(id).to;
             let target: Point | null = null;
-            if (is<Next>(to)) {
+            if (is<Finalizer>(to)) {
+                const incoming = code.arrival(id);
+                const saved = code.waiting(to.waiting);
+                const close = saved.closing;
+                const live = incoming.closing;
+                if (
+                    incoming.waiting === null ||
+                    !incoming.waiting.same(to.waiting) ||
+                    (close === null ? live !== null : live === null || !close.same(live))
+                ) {
+                    conflict = code.body.structure().link(saved.protect).point;
+                }
+            } else if (is<Next>(to)) {
                 target = entrance(code, to.operation);
             } else if (is<First>(to)) {
                 const block = code.block(to.block);

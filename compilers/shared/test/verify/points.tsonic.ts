@@ -223,7 +223,12 @@ export function copied(fault: uint32): boolean {
             builder.append(ops, site, new Copy(ac, ap), ao);
         }
         const ar = builder.binding(left);
-        builder.endExpression(a, new Read(ar));
+        const direct = builder.acquisition(null);
+        const marked = fault === 8 ? null : fault === 9 ? enter : direct;
+        if (fault === 10) {
+            builder.point(new Acquire());
+        }
+        builder.endExpression(a, new Read(ar, marked));
     } else {
         const first = builder.expression(site, type);
         const value = new Id<Constant>(0);
@@ -252,7 +257,7 @@ export function copied(fault: uint32): boolean {
     const bo = builder.point(new Observe());
     builder.append(ops, site, new Copy(bc, bp), bo);
     const br = builder.binding(right);
-    builder.endExpression(b, new Read(br));
+    builder.endExpression(b, new Read(br, null));
     const bl = builder.loan(type, readPassing, scope);
     const second = builder.place(bc);
     const ba = builder.point(new Acquire());
@@ -344,7 +349,7 @@ export function conditional(fault: uint32): boolean {
     const place = builder.expression(site, type);
     builder.point(new SelectPlace());
     const local = builder.binding(left);
-    builder.endExpression(place, new Read(local));
+    builder.endExpression(place, new Read(local, null));
     const selected = builder.point(new SelectPlace());
     const old = builder.point(new Observe());
     const previous = builder.temporary(type, scope);
@@ -408,14 +413,14 @@ export function indexed(fault: uint32): boolean {
     const base = builder.expression(site, type);
     builder.point(new SelectPlace());
     const listBinding = builder.binding(list);
-    builder.endExpression(base, new Read(listBinding));
+    builder.endExpression(base, new Read(listBinding, null));
     const selector = builder.expression(site, type);
     const observe = builder.point(new Observe());
     if (fault !== 4) {
         builder.append(ops, site, new Copy(saved, origin), observe);
     }
     const indexBinding = builder.binding(index);
-    builder.endExpression(selector, new Read(indexBinding));
+    builder.endExpression(selector, new Read(indexBinding, null));
     const acquire = builder.point(new Acquire());
     const invoke = builder.point(new Invoke());
     const check = builder.point(new Check());
@@ -436,7 +441,7 @@ export function indexed(fault: uint32): boolean {
     );
     const input = new Child(base, readPassing, acquire, null);
     const key = new Child(selector, ownedPassing, check, null);
-    builder.endExpression(element, new Projection<Child>(input, new Element<Child>(key, check)));
+    builder.endExpression(element, new Projection<Child>(input, new Element<Child>(key, check), null));
     const taken = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(element, ownedPassing, taken, null)));
     let children = createList<StatementRef>();
@@ -502,7 +507,7 @@ export function inserted(fault: uint32): boolean {
     const address = builder.place(list);
     builder.append(ops, site, new Borrow(saved, address, mutablePassing, type), borrow);
     const binding = builder.binding(list);
-    builder.endExpression(base, new Read(binding));
+    builder.endExpression(base, new Read(binding, borrow));
     const selector = builder.expression(site, type);
     builder.point(new Observe());
     const zero = new Id<Constant>(0);
@@ -510,7 +515,7 @@ export function inserted(fault: uint32): boolean {
     const dynamic = fault === 8 || fault === 9;
     if (dynamic) {
         const input = builder.binding(variable);
-        builder.endExpression(selector, new Read(input));
+        builder.endExpression(selector, new Read(input, null));
     } else {
         builder.endExpression(selector, new Literal(zero));
     }
@@ -618,7 +623,7 @@ export function decisionInput(fault: uint32): boolean {
     builder.append(ops, site, new Copy(observed, from), read);
     const decision = builder.decision();
     const binding = builder.binding(source);
-    builder.endExpression(value, new Read(binding));
+    builder.endExpression(value, new Read(binding, null));
     const install = fault === 2 ? builder.point(new Observe()) : builder.point(new Install());
     if (fault !== 3) {
         builder.append(ops, site, new Write(test, observed, null), install);
@@ -752,7 +757,7 @@ export function coalesced(fault: uint32): boolean {
     }
     const decision = builder.decision();
     const binding = builder.binding(source);
-    builder.endExpression(left, new Read(binding));
+    builder.endExpression(left, new Read(binding, acquire));
     const question = builder.point(new Observe());
     if (fault !== 4) {
         builder.append(ops, site, presence, question);
@@ -804,7 +809,7 @@ export function oldValue(fault: uint32): boolean {
     const left = builder.expression(site, type);
     builder.point(new Observe());
     const binding = builder.binding(fault === 1 ? unrelated : fault === 4 ? source : observed);
-    builder.endExpression(left, new Read(binding));
+    builder.endExpression(left, new Read(binding, null));
     const literal = new Id<Constant>(0);
     const right = builder.expression(site, type);
     builder.point(new Observe());

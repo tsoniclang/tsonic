@@ -1,16 +1,16 @@
-import { move } from "../../../platform/core.js";
+import { type borrow, Error, is, move } from "../../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
-import { createList, type List } from "../../../platform/list.js";
+import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { Fault } from "../../../types/domains/operators.js";
-import type {
-    BindingRef,
-    BodyStamp,
+import {
+    type BindingRef,
+    type BodyStamp,
     ExpressionRef,
-    Phase,
+    type Phase,
     Point,
-    ScopeRef,
-    StatementRef,
+    type ScopeRef,
+    type StatementRef,
 } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { SharedField } from "../../../core/bodies/expressions.js";
@@ -264,8 +264,11 @@ export class CatchAt implements ImplicitlyCopyable {
 export class FinalizeAt implements ImplicitlyCopyable {
     readonly body: StatementRef;
 
-    constructor(body: StatementRef) {
+    readonly context: uint32;
+
+    constructor(body: StatementRef, context: uint32) {
         this.body = body;
+        this.context = context;
     }
 }
 
@@ -516,6 +519,117 @@ export class EventSite implements ImplicitlyCopyable {
     }
 }
 
+export function samePoint(left: Point, right: Point): boolean {
+    if (left.phase !== right.phase) {
+        return false;
+    }
+    if (is<ExpressionRef>(left.node)) {
+        return (
+            is<ExpressionRef>(right.node) &&
+            left.node.owner.serial === right.node.owner.serial &&
+            left.node.position === right.node.position
+        );
+    }
+    return !is<ExpressionRef>(right.node) && sameStatement(left.node, right.node);
+}
+
+function sameBinding(left: BindingRef | null, right: BindingRef | null): boolean {
+    return left === null
+        ? right === null
+        : right !== null && left.owner.serial === right.owner.serial && left.position === right.position;
+}
+
+function sameStatement(a: StatementRef, b: StatementRef): boolean {
+    return a.owner.serial === b.owner.serial && a.position === b.position;
+}
+
+function sameArrival(left: Arrival, right: Arrival): boolean {
+    if (is<Point>(left)) {
+        return is<Point>(right) && samePoint(left, right);
+    }
+    if (is<CatchAt>(left)) {
+        return is<CatchAt>(right) && sameStatement(left.handler, right.handler) && sameBinding(left.error, right.error);
+    }
+    if (is<FinalizeAt>(left)) {
+        return is<FinalizeAt>(right) && sameStatement(left.body, right.body) && left.context === right.context;
+    }
+    return is<Finish>(right);
+}
+
+function sameReason(a: Reason, b: Reason): boolean {
+    if (is<BreakTo>(a)) {
+        return is<BreakTo>(b) && sameStatement(a.loop, b.loop);
+    }
+    if (is<ContinueAt>(a)) {
+        return is<ContinueAt>(b) && sameStatement(a.loop, b.loop);
+    }
+    if (is<Normal>(a)) {
+        return is<Normal>(b);
+    }
+    if (is<ReturnResult>(a)) {
+        return is<ReturnResult>(b);
+    }
+    return is<Raise>(a) ? is<Raise>(b) : is<Closing>(b);
+}
+
+function sameClosing(left: List<Point>, right: List<Point>): boolean {
+    if (rowCount(left) !== rowCount(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
+        if (!samePoint(rowAt(left, i), rowAt(right, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sameArrivals(left: List<Arrival>, right: List<Arrival>): boolean {
+    if (rowCount(left) !== rowCount(right)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left); i += 1) {
+        if (!sameArrival(rowAt(left, i), rowAt(right, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function samePending(left: Pending, right: Pending): boolean {
+    return (
+        sameReason(left.reason, right.reason) && sameBinding(left.payload, right.payload) && left.mode.same(right.mode)
+    );
+}
+
+function sameContext(left: Context, right: Context): boolean {
+    if (!sameClosing(left.closing, right.closing) || rowCount(left.waiting) !== rowCount(right.waiting)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(left.waiting); i += 1) {
+        const a = rowAt(left.waiting, i);
+        const b = rowAt(right.waiting, i);
+        if (
+            !samePoint(a.protect, b.protect) ||
+            !samePending(a.pending, b.pending) ||
+            !sameArrivals(a.resume, b.resume) ||
+            !sameClosing(a.closing, b.closing)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function sameContinuation(left: Departure, right: Departure): boolean {
+    return (
+        samePending(left.pending, right.pending) &&
+        sameArrival(left.arrival, right.arrival) &&
+        sameArrivals(left.continuation, right.continuation) &&
+        sameContext(left.context, right.context)
+    );
+}
+
 export class Event {
     readonly point: Point;
     readonly phase: Phase;
@@ -540,6 +654,39 @@ export class Event {
         this.check = move(check);
         this.outcomes = move(outcomes);
         this.giveTo = giveTo;
+    }
+
+    index(active: Context): uint32 {
+        const rows: borrow<Outcomes | List<Outcomes>> = this.outcomes;
+        if (is<Outcomes>(rows)) {
+            return 0;
+        }
+        let found: uint32 | null = null;
+        for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+            if (sameContext(rowAt(rows, i).context, active)) {
+                if (found !== null) {
+                    throw new Error("Ambiguous event context");
+                }
+                found = i;
+            }
+        }
+        if (found === null) {
+            throw new Error("Missing event context");
+        }
+        return found;
+    }
+
+    at(index: uint32): borrow<Outcomes, this> {
+        if (is<Outcomes>(this.outcomes)) {
+            if (index !== 0) {
+                throw new Error("Event context index out of range");
+            }
+            return this.outcomes;
+        }
+        if (index >= rowCount(this.outcomes)) {
+            throw new Error("Event context index out of range");
+        }
+        return rowAt(this.outcomes, index);
     }
 }
 

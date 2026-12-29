@@ -106,11 +106,11 @@ export function growthLink(change: uint32): boolean {
     const start = b.point(new Enter());
     const store = b.statement(at);
     const place = b.expression(at, type);
-    b.endExpression(place, new Read(input));
+    b.endExpression(place, new Read(input, null));
     const select = b.point(new SelectPlace());
     const list = b.expression(at, type);
     const read = b.expression(at, type);
-    b.endExpression(read, new Read(input));
+    b.endExpression(read, new Read(input, null));
     const first = b.point(new Install());
     const other = b.point(new Install());
     const finish = b.point(new Complete());

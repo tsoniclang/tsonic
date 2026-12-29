@@ -94,7 +94,7 @@ function branches(stamps: mut<BodyStamps>, effect: boolean, scoped: boolean): Bo
         builder.append(block, at(1), new Copy(temp, place), take);
     }
     const decision = builder.decision();
-    builder.endExpression(test, new Read(binding));
+    builder.endExpression(test, new Read(binding, null));
     const yes = empty(builder, 2);
     const no = scoped ? null : empty(builder, 3);
     const none = new Block(0, 0);
@@ -300,11 +300,11 @@ export function declared(mode: uint32): boolean {
         const expression = builder.expression(at(3), type);
         if (mode === 2) {
             builder.point(new Observe());
-            builder.endExpression(expression, new Read(local));
+            builder.endExpression(expression, new Read(local, null));
         } else {
             const capture = builder.expression(at(3), type);
             builder.point(new Observe());
-            builder.endExpression(capture, new Read(local));
+            builder.endExpression(capture, new Read(local, null));
             let captures = createList<Child>();
             const taken = builder.point(new Install());
             appendRow(captures, new Child(capture, ownedPassing, taken, null));
@@ -318,7 +318,7 @@ export function declared(mode: uint32): boolean {
         const place = builder.place(slot);
         const left = builder.expression(at(4), type);
         builder.point(new SelectPlace());
-        builder.endExpression(left, new Read(local));
+        builder.endExpression(left, new Read(local, null));
         const select = builder.point(new SelectPlace());
         const value = builder.expression(at(4), type);
         builder.point(new Observe());
@@ -399,7 +399,7 @@ function copies(stamps: mut<BodyStamps>): Body {
         builder.append(block, at(i), new Copy(result, place), take);
     }
     const binding = builder.binding(input);
-    builder.endExpression(expression, new Read(binding));
+    builder.endExpression(expression, new Read(binding, null));
     builder.endStatement(statement, new Evaluate<Child>(new Child(expression, ownedPassing, take, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);

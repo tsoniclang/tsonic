@@ -47,7 +47,7 @@ import {
 import { Id } from "../../base/identity/id.js";
 
 import { Bound, through as inclusive } from "../../core/operations/compute.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Origin, roleAcknowledged, roleWritten } from "../../core/storage/origin.js";
 import { type Taken } from "../../core/storage/place.js";
 import { Slot } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
@@ -88,7 +88,8 @@ import {
     builtInsert,
 } from "../../types/builtins/operations.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
-import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
+import type { TypedRows } from "../../typing/rows/body.js";
+import type { ExpressionId, ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
 import { lengthOf } from "./arrays.js";
 import { argumentsOf } from "../calls/calls.js";
 import type { Frame } from "../frame/frame.js";
@@ -231,10 +232,12 @@ export function resourceTarget(call: ResourceCall, clone: InstanceId | null): Ma
 
 export function operate(
     frame: mut<Frame>,
-    row: TypedExpression,
+    rows: TypedRows,
+    id: ExpressionId,
     call: ResourceCall,
     values: mut<List<Taken | null>>,
 ): Invoked {
+    const row = rows.expressions.at(id);
     if (call.operation.same(builtInsert)) {
         admit(frame, row, call, values);
     }
@@ -242,5 +245,6 @@ export function operate(
     const mode = call.operation.resultMode();
     const result = run === null ? null : resultOfExpression(frame, row.type, mode);
     const target = resourceTarget(call, call.operation.same(builtResize) ? frame.targets.resize(call.type) : null);
-    return invocation(frame, new Origin(row.node, roleWritten), target, result, run);
+    const origin = new Origin(row.node, rows.acknowledged(id) ? roleAcknowledged : roleWritten);
+    return invocation(frame, origin, target, result, run);
 }
