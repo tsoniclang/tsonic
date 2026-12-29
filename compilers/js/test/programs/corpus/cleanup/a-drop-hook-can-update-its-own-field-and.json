@@ -4,10 +4,10 @@
     "build"
   ],
   "files": {
-    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
-    "events.ts": "import { note as host_note } from \"./events.mjs\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_note, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "record.js": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { note as host_note } from \"./record.js\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_note, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
     "main.ts": "import { note } from \"./events.js\";\n\n    class Token {\n        id: int32;\n        constructor(id: int32) { this.id = id; }\n        @drop release(this: mut<Token>): void { note(this.id); }\n    }\n    function fail(d: int32): int32 { return 1 / d; }\n\n        function update(x:mut<int32>):void { x += 1; }\n        class Numbered {\n            id:int32;\n            constructor() { this.id=40; }\n            @drop close(this:mut<Numbered>):void {\n                update(this.id);\n                const other = new Token(42);\n                note(this.id);\n            }\n        }\n        export function finish():void { const n=new Numbered(); }\n",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        api.finish(); events(41,42);\n        assert.deepEqual(log, []);\n    ",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./record.js\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        api.finish(); events(41,42);\n        assert.deepEqual(log, []);\n    ",
     "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"finish\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}"
   },
   "runs": [
@@ -37,9 +37,9 @@
       ],
       "bindings": [
         {
-          "id": "project/events.ts#note",
+          "id": "96752952a7e873d14e85924bfd75ff3c",
           "name": "note",
-          "specifier": "../events.mjs"
+          "specifier": "../record.js"
         }
       ]
     },

@@ -186,6 +186,26 @@ link or unsupported cross-agent payload at its first demand, before output.
 A library implements job submission and synchronization through its
 declared calls and ordinary checked bodies.
 
+### Library entries
+
+A JavaScript library has no second main. The first call that requires an
+executor opens the platform Executor once for this loaded output on this
+thread. The entry runtime module holds it. All modules of the output import
+that one module. Two outputs have independent slot tables, even when both
+use slot zero. A supplied executor always wins, including a nested callback
+and a job on a fresh executor.
+
+A change on an idle library executor starts a watch with the library's
+checked turn. While active, changes wake that watch. At idle stop watching
+without ending the loop, retiring its port or closing its executor. Escaped
+callbacks, sequences and values released by a later entry retain access to
+the same slots. Only the application path completes main and retires its
+executor.
+
+A referenced subscription keeps Node alive even with no timer deadline.
+A wait without a reference contributes no liveness. A pending main with no
+producer still reaches beforeExit and ends with status 13.
+
 ## 11. An entry that waits
 
 [Part 10](10-machine.md#application-entry) determines the only entry.

@@ -87,7 +87,13 @@
           "takeBack": []
         }
       ],
-      "bindings": []
+      "bindings": [
+        {
+          "id": "21402cecd68a399b5bc36a655ae17556",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/allocation.js"
+        }
+      ]
     },
     "runs": [
       {

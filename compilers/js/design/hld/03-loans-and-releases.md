@@ -77,6 +77,11 @@ Compare generated calls with direct JS reads and writes. Exercise two reads, a r
 
 ## 6. Moves, stores and exchange
 
+A return reads its operand, including an ordinary temporary returned directly
+by a checked body. Only a designated result slot has a separate implicit
+read at the exit. Count that read once. A call producing a returned temporary
+must still supply its result to the return.
+
 A Move transfers the native binding and the supplied flag changes. A moved arm also vacates its container. Copy uses [part 2](02-values.md#10-copies). Resolve a Write destination once. Preserve the held input while reading `replaced(start)` at Replace. FirstStore requires no old storage. Occupied holds the indicated parts. Conditional reads its flag before any detachment. Emit exactly the supplied store at Install with [permitted prefix reuse](02-values.md#growth-at-write).
 
 For `x = fresh()` a throw before Replace cannot change x by this assignment. A failed old end still reaches the store. Native `try { end(old) } finally { base[key] = held }` works if both routes require the same Install there. Only success enters Completed(write). For builtReplaceValue use a temporary and a direct store. The old owner is returned. For exchange check both indices and swap without a language end.

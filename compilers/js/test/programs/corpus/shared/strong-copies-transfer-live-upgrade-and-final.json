@@ -4,11 +4,11 @@
     "build"
   ],
   "files": {
-    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
-    "events.ts": "import { note as host_note } from \"./events.mjs\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_note, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
-    "main.ts": "import { Arc, Weak } from \"common:arc\";\nimport { Atomic } from \"common:atomic\";\nimport { note } from \"./events.js\";\n\n\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Arc<Item> { return new Arc<Item>(new Item(n)); }\n    export function duplicate(s: Arc<Item>): Arc<Item> { return s.clone(); }\n    export function transfer(s: owned<Arc<Item>>): Arc<Item> { return move(s); }\n    export function release(s: owned<Arc<Item>>): void {}\n    export function observe(s: Arc<Item>): Weak<Item> { return s.downgrade(); }\n    export function acquire(w: Weak<Item>): Arc<Item> | null { return w.upgrade(); }\n    export function read(s: Arc<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Arc<Item>, value: int32): void { s.value.count.store(value); }\n",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const first = api.create(41);\n        const weak = api.observe(first);\n        const moved = api.transfer(api.duplicate(first));\n        api.write(moved, 42);\n        assert.equal(api.read(first), 42);\n        const rescued = api.acquire(weak);\n        assert.notEqual(rescued, null);\n        api.release(first);\n        api.release(moved);\n        events();\n        assert.equal(api.read(rescued), 42);\n        const other = api.create(7);\n        api.release(rescued);\n        events(42);\n        assert.equal(api.acquire(weak), null);\n        api.release(other);\n        events(7);\n        assert.equal(api.acquire(weak), null);\n    \n        assert.deepEqual(log, []);\n    ",
-    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"create\",\"duplicate\",\"transfer\",\"release\",\"observe\",\"acquire\",\"read\",\"write\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}",
+    "record.js": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { note as host_note } from \"./record.js\";\nimport { attr, native } from \"lang:attributes\";\nattr(native({ binds: host_note, fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "main.ts": "import { Arc, Weak } from \"common:arc\";\nimport { Atomic } from \"common:atomic\";\nimport { note } from \"./events.js\";\n\n\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Arc<Item> { return new Arc<Item>(new Item(n)); }\n    export function duplicate(s: Arc<Item>): Arc<Item> { return s.clone(); }\n    export function transfer(s: owned<Arc<Item>>): Arc<Item> { return move(s); }\n    export function release(s: owned<Arc<Item>>): void {}\n    export function observe(s: Arc<Item>): Weak<Item> { return s.downgrade(); }\n    export function acquire(w: Weak<Item>): Arc<Item> | null { return w.upgrade(); }\n    export function read(s: Arc<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Arc<Item>, value: int32): void { s.value.count.store(value); }\n\nexport function closeWeak(w: owned<Weak<Item>>): void {}\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./record.js\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const first = api.create(41);\n        const weak = api.observe(first);\n        const moved = api.transfer(api.duplicate(first));\n        api.write(moved, 42);\n        assert.equal(api.read(first), 42);\n        const rescued = api.acquire(weak);\n        assert.notEqual(rescued, null);\n        api.release(first);\n        api.release(moved);\n        events();\n        assert.equal(api.read(rescued), 42);\n        const other = api.create(7);\n        api.release(rescued);\n        events(42);\n        assert.equal(api.acquire(weak), null);\n        api.release(other);\n        events(7);\n        assert.equal(api.acquire(weak), null);\n    \n        assert.deepEqual(log, []);\n        api.closeWeak(weak);\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"create\",\"duplicate\",\"transfer\",\"release\",\"observe\",\"acquire\",\"read\",\"write\",\"closeWeak\"]}}},\"source\":\".\",\"output\":\"out\",\"autoImport\":[\"lang:all\"]}",
     "package.json": "{\"type\":\"module\",\"private\":true,\"dependencies\":{\"@tsonic/common\":\"*\"}}"
   },
   "runs": [
@@ -108,7 +108,13 @@
           ],
           "result": "Direct",
           "types": "module0.d.ts",
-          "takeBack": []
+          "takeBack": [
+            {
+              "entry": 8,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -123,14 +129,14 @@
               "entry": 2,
               "parameter": 0,
               "path": [
-                "Shared<Item>"
+                "Arc<Item>"
               ]
             },
             {
               "entry": 3,
               "parameter": 0,
               "path": [
-                "Shared<Item>"
+                "Arc<Item>"
               ]
             }
           ]
@@ -155,13 +161,28 @@
           "result": "Direct",
           "types": "module0.d.ts",
           "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "closeWeak",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "id": "project/events.ts#note",
+          "id": "21402cecd68a399b5bc36a655ae17556",
+          "name": "constructor",
+          "specifier": "@tsonic/platform-js/src/native/allocation.js"
+        },
+        {
+          "id": "96752952a7e873d14e85924bfd75ff3c",
           "name": "note",
-          "specifier": "../events.mjs"
+          "specifier": "../record.js"
         }
       ]
     },
