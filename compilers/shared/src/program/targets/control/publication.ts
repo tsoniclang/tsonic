@@ -62,6 +62,8 @@ import {
     PatternDelivery,
     Producer,
     Protected,
+    ProtectedOffers,
+    ProtectedParts,
     type Protocol,
     ReturnValue,
     Scalars,
@@ -393,13 +395,17 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
         return traversal(exits, op);
     }
     if (is<Protected>(op)) {
-        return new Protected(
+        const parts = new ProtectedParts(
             ref(view, op.body),
             handler(view, op.handler),
             optionalRef(view, op.finalizer),
-            exits.leavesFinalizer(op.finalizer),
-            view.point(op.after),
         );
+        const offers = new ProtectedOffers(
+            exits.offers(op.body),
+            exits.offers(op.handler === null ? null : op.handler.body),
+            exits.offers(op.finalizer),
+        );
+        return new Protected(parts, exits.leavesFinalizer(op.finalizer), offers, view.point(op.after));
     }
     if (is<ReturnValue<Child>>(op)) {
         return new ReturnValue<Use>(optional(view, op.value));

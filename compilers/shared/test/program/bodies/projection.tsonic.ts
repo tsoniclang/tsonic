@@ -7,6 +7,7 @@ import type { SelectedBody } from "../../../src/program/targets/control/bodies.j
 import {
     type Arrive,
     type Cleanup,
+    EndValue,
     EnterCleanup,
     type Entry,
     type GeneralRef,
@@ -181,6 +182,14 @@ function release(body: SelectedBody, plan: Cleanup, work: Work, retained: boolea
         if (rowAt(plan.entries, work.entry.position).install === null) {
             throw new Error("Install has no local replacement");
         }
+    }
+    if (is<EndValue>(work) && work.storageOnly) {
+        const root = work.value.root;
+        if (!retained || !is<BindingRef>(root) || rowCount(work.value.path) === 0 || work.hook !== null) {
+            throw new Error("Invalid physical end of a retained part");
+        }
+        scope(plan, body.binding(root).scope);
+        return 1;
     }
     if (!is<ReleaseStorage>(work)) {
         return 0;

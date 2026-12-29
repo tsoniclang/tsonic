@@ -546,7 +546,7 @@ export class Departures {
     constructor(view: Observations, ready: ReadyTasks) {
         const code: borrow<Verified> = view.code;
         const blocks = new Outline(code.body);
-        let reachability = new Reachability(view);
+        let reachability = new Reachability(view, blocks);
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
         const actions = work(view);
@@ -867,6 +867,10 @@ export class Departures {
             appendRow(rows, this.outcomes(at, i, origin, false, phases));
         }
         return move(rows);
+    }
+
+    offers(part: StatementRef | null): boolean {
+        return this.outline.reachability.offers(part);
     }
 
     leavesFinalizer(finalizer: StatementRef | null): boolean {

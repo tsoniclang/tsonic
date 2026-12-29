@@ -28,6 +28,7 @@ import {
     Impossible,
     type ItemDelivery,
     type Location,
+    type Outcome,
     Outcomes,
     type Support,
     type Suspension,
@@ -598,6 +599,35 @@ class Signal implements ImplicitlyCopyable {
         this.bit = bit;
         this.name = name;
     }
+
+    outcome(row: Outcomes): borrow<Outcome | null, row> {
+        if (this.bit === signalCompleted.bit) {
+            return row.completed;
+        }
+        if (this.bit === signalFailed.bit) {
+            return row.failed;
+        }
+        if (this.bit === signalLeft.bit) {
+            return row.left;
+        }
+        if (this.bit === signalYes.bit) {
+            return row.yes;
+        }
+        if (this.bit === signalNo.bit) {
+            return row.no;
+        }
+        if (this.bit === signalExhausted.bit) {
+            return row.exhausted;
+        }
+        if (this.bit === signalClosed.bit) {
+            return row.closed;
+        }
+        throw new Error("Replacement has an entry key instead of an outcome");
+    }
+
+    replacing(): boolean {
+        return this.bit === signalReplacement.bit;
+    }
 }
 
 export type { Signal };
@@ -652,28 +682,6 @@ function supplied(row: Outcomes): uint32 {
     return bits;
 }
 
-function excluded(row: Outcomes, bit: uint32): boolean {
-    if (bit === signalCompleted.bit) {
-        return is<Impossible>(row.completed);
-    }
-    if (bit === signalFailed.bit) {
-        return is<Impossible>(row.failed);
-    }
-    if (bit === signalLeft.bit) {
-        return is<Impossible>(row.left);
-    }
-    if (bit === signalYes.bit) {
-        return is<Impossible>(row.yes);
-    }
-    if (bit === signalNo.bit) {
-        return is<Impossible>(row.no);
-    }
-    if (bit === signalExhausted.bit) {
-        return is<Impossible>(row.exhausted);
-    }
-    return bit === signalClosed.bit && is<Impossible>(row.closed);
-}
-
 function firstMissing(bits: uint32): string {
     if ((bits & signalCompleted.bit) !== 0) {
         return signalCompleted.name;
@@ -724,7 +732,11 @@ export class Emission {
                 i < n ? rowAt(rows.statements, i).events : rowAt(rows.expressions, i - n).events;
             for (let j: uint32 = 0; j < rowCount(events); j += 1) {
                 phases.append(masks.count());
-                const choices: borrow<Outcomes | List<Outcomes>> = rowAt(events, j).outcomes;
+                const event: borrow<Event> = rowAt(events, j);
+                if (!event.reachable) {
+                    continue;
+                }
+                const choices: borrow<Outcomes | List<Outcomes>> = event.outcomes;
                 if (is<Outcomes>(choices)) {
                     masks.append(supplied(choices));
                 } else {
@@ -757,7 +769,8 @@ export class Emission {
         if ((bits & signal.bit) === 0) {
             throw new Error("Absent emission signal");
         }
-        if (excluded(event.at(index), signal.bit) !== (how.shift === impossibleSignal.shift)) {
+        const impossible = !signal.replacing() && is<Impossible>(signal.outcome(event.at(index)));
+        if (impossible !== (how.shift === impossibleSignal.shift)) {
             throw new Error("Invalid disposition for selected outcome");
         }
         this.masks.replace(first + index, bits | (signal.bit << how.shift));
@@ -783,6 +796,9 @@ export class Emission {
         const first = this.nodes.at(index);
         if (point.phase >= this.nodes.at(index + 1) - first) {
             throw new Error("Invalid emission phase");
+        }
+        if (!event.reachable) {
+            throw new Error("Unreachable emission event");
         }
         const phase = first + point.phase;
         if (is<NativeGroup>(row)) {

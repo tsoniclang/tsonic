@@ -26,19 +26,25 @@ async function subject(api, file, name, wanted) {
 function calls(api, events, plan) {
     const actions = [];
     for (const event of events) {
+        if (!event.reachable) {
+            continue;
+        }
         for (const group of api.nativeGroups(plan, event)) {
             const row = api.eventAt(event, group.representative);
             for (const signal of signals) {
-                const answer = row[signal];
+                const replacing = api.emissionReplacing(signal);
+                assert.equal(replacing, signal === "replacement");
+                const answer = replacing ? row.replacement : api.emissionOutcome(row, signal);
+                assert.deepEqual(answer, row[signal]);
                 if (answer === null) {
                     continue;
                 }
-                const impossible = signal !== "replacement" && api.variantOutcome(answer) === "Impossible";
+                const impossible = !replacing && api.variantOutcome(answer) === "Impossible";
                 actions.push({
                     event,
                     group,
                     signal,
-                    how: impossible ? "impossible" : signal === "replacement" ? "written" : "native",
+                    how: impossible ? "impossible" : replacing ? "written" : "native",
                 });
             }
         }
@@ -51,6 +57,38 @@ function handle(api, emission, action) {
     api.emissionHandle(emission, event, group.representative, group, signal, how);
 }
 
+export async function reachableEmission(api) {
+    for (const [file, name, outcome] of [
+        ["records/instances/creation", "a-loop-that-never-ends", "Path"],
+        ["ownership/control/short-circuit", "skipped-operands-keep-owners", "Impossible"],
+    ]) {
+        function excluded(event) {
+            if (event.reachable || (outcome === "Path" && api.phaseName(event.phase) !== "Resume")) {
+                return false;
+            }
+            const result = api.eventAt(event, 0).completed;
+            return result !== null && api.variantOutcome(result) === outcome;
+        }
+        const { body, events } = await subject(api, file, name, rows => rows.some(excluded));
+        const event = events.find(excluded);
+        const plan = api.textFullCleanup(body);
+        const record = api.openEmission(body);
+        const how = outcome === "Path" ? "native" : "impossible";
+        for (const group of [null, api.nativeGroups(plan, event)[0]]) {
+            assert.throws(() => api.emissionHandle(record, event, 0, group, "completed", how), /Unreachable emission/);
+        }
+        const actions = calls(api, events, plan);
+        const last = actions.pop();
+        assert.ok(last);
+        for (const action of actions) {
+            handle(api, record, action);
+        }
+        assert.throws(() => api.checkEmission(record), new RegExp("Unhandled " + last.signal + " in body "));
+        handle(api, record, last);
+        api.checkEmission(record);
+    }
+}
+
 export async function emissionCoverage(api) {
     const isClear = event => api.phaseName(event.phase) === "Invoke" && api.eventAt(event, 0).replacement !== null;
     const { body, events } = await subject(
@@ -60,6 +98,7 @@ export async function emissionCoverage(api) {
         rows => rows.some(isClear),
     );
     const clear = events.find(isClear);
+    assert.throws(() => api.emissionOutcome(api.eventAt(clear, 0), "replacement"), /Replacement has an entry key/);
     const omitted = api.openEmission(body);
     for (const plan of [api.textCleanup(body), api.textFullCleanup(body)]) {
         const all = calls(api, events, plan);

@@ -347,10 +347,13 @@ function boundaryEffects(program: Program, selected: Facts, stored: mut<Uint32Ve
     return move(writes);
 }
 
+const onReplacement: uint32 = 1;
+const byLocation: uint32 = 2;
+
 // Storage may follow a projection. Address and whole replacement
 // concern only the referent itself.
 class Referents {
-    address: Uint32Vector;
+    private address: Uint32Vector;
     replaced: Uint32Vector;
     stored: Uint32Vector;
 
@@ -370,6 +373,13 @@ class Referents {
         }
         this.address = zeros(count);
         this.replaced = move(replaced);
+    }
+
+    // A later direct use cannot cancel a boundary's location requirement.
+    requireAddress(this: mut<Referents>, node: uint32, boundary: boolean): void {
+        if (boundary || this.address.at(node) === 0) {
+            this.address.replace(node, boundary ? byLocation : onReplacement);
+        }
     }
 
     close(this: mut<Referents>, loans: LoanFlow, program: Program): void {
@@ -397,11 +407,10 @@ class Referents {
             }
         }
         for (let i: uint32 = 0; i < this.address.count(); i += 1) {
-            if ((this.stored.at(i) & needsAddress) !== 0) {
-                this.address.replace(i, 1);
-            } else if (this.replaced.at(i) === 0) {
-                this.address.replace(i, 0);
-            }
+            const access = this.address.at(i);
+            const fixed = access === byLocation || (this.stored.at(i) & needsAddress) !== 0;
+            const write = access === onReplacement && this.replaced.at(i) !== 0;
+            this.address.replace(i, fixed || write ? 1 : 0);
         }
         loans.towardsOrigins(this.stored, outside);
         loans.towardsOrigins(this.address, stops);
@@ -545,7 +554,12 @@ class Lists {
             }
             if (body.slot(value).content.mutable()) {
                 const node = this.selected.loans.nodes.slot(this.number, value);
-                referents.address.replace(node, 1);
+                const boundary =
+                    external !== null || is<SlotTarget>(target) || (is<ValueTarget>(target) && target.known === null);
+                referents.requireAddress(
+                    node,
+                    boundary && !this.program.types.kind(body.slot(value).type).same(kindSlice),
+                );
                 if (this.mayReplace(call, i, value, referents)) {
                     referents.replaced.replace(node, 1);
                 }
@@ -678,7 +692,7 @@ class Lists {
                 referents.stored.replace(node, 1);
             }
             if (row.content.mutable() && (is<InputSlot>(row.role) || isLocal(row) || isResult(row))) {
-                referents.address.replace(node, 1);
+                referents.requireAddress(node, boundary && is<InputSlot>(row.role) && !kind.same(kindSlice));
             }
             if (!row.content.owned() || kind.same(kindSlice)) {
                 if (is<CaptureSlot>(row.role) || isResult(row) || this.selected.loans.compared(node)) {
@@ -769,7 +783,7 @@ export function storage(program: Program, selected: Facts): StorageUses {
             lasting.replace(edge.from, 1);
         }
         if (edge.to > nodes.outside) {
-            referents.address.replace(edge.to, 1);
+            referents.requireAddress(edge.to, false);
         }
     }
     loans.towardsOrigins(lasting, zeros(loans.edgeCount()));

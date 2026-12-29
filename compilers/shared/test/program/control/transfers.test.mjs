@@ -9,7 +9,7 @@ import { terminalClear, loopClear, waitClear, protectedClear } from "./guards.mj
 import { priorAssignments, fieldAssignments } from "./history.mjs";
 import { specializedStores } from "./specialization.mjs";
 import { partialConstructor, listOperations, zeroFill } from "./shortening.mjs";
-import { emissionCoverage } from "./emission.mjs";
+import { emissionCoverage, reachableEmission } from "./emission.mjs";
 
 let api;
 before(async () => {
@@ -37,6 +37,7 @@ test("resize, indexed replacement and pop have separate release sites", () => li
 test("a zero fill owns no previous element", () => zeroFill(api));
 test("handling one signal covers exactly its own selected rows, irrespective of planning reads", () =>
     emissionCoverage(api));
+test("unreachable phases carry no signal obligations and reject handling", () => reachableEmission(api));
 
 function compile(text, driver = null) {
     const select = compileEntries(api, text, driver);
