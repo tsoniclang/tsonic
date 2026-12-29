@@ -15,8 +15,10 @@
  */
 
 import { design } from "../design.js";
+import type { mut } from "../platform/core.js";
+import type { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { Structure } from "../core/bodies/links.js";
-import type { BindingRef, ExpressionRef, Point, ScopeRef, StatementRef } from "../core/bodies/structure.js";
+import type { BindingRef, ExpressionRef, Occurrence, Point, ScopeRef, StatementRef } from "../core/bodies/structure.js";
 import type { Kept } from "./kept.js";
 
 /**
@@ -60,6 +62,16 @@ export class Retained {
 
     /** [lld] Drop a silenced handler independently of a surviving finally. Unwrap only when Kept did so. */
     handler(id: StatementRef): boolean {
+        design();
+    }
+
+    /** [lld] Follow a folded wrapper to its surviving child. Never coalesce distinct uses by Origin. */
+    forward(id: Occurrence): Occurrence {
+        design();
+    }
+
+    /** [lld] Join the typed uses with the proof slot and scope marks once, before numbering either column. */
+    storage(this: mut<Retained>, source: Structure, slots: mut<Uint32Vector>, scopes: mut<Uint32Vector>): void {
         design();
     }
 

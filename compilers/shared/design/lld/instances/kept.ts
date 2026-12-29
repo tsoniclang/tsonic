@@ -30,6 +30,11 @@ export class Kept {
         design();
     }
 
+    /** [lld] Distinguish a visited but eliminated answer from a suffix that was never reached. */
+    visited(id: OperationId): boolean {
+        design();
+    }
+
     has(id: OperationId): boolean {
         design();
     }

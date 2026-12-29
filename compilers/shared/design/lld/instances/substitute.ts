@@ -17,7 +17,7 @@ import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
 
 /**
- * [lld] Create BodyRows(stamps.next()) and plan Occurrences from code.body.structure() with the same
+ * [lld] Create BodyRows(stamps.next()) and plan Occurrences from code.body with the same
  * Specialization(fields, map) before appending.
  * Close each operation once at its original id. Pass the result and link(id, 0) together to BodyRows.record.
  * Resolve the typed operator, test, target or conversion from that same decision through its recorded link.
