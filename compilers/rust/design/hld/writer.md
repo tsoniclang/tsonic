@@ -51,7 +51,7 @@ Record each store or mutable loan of a named place at its writer. The root of a 
 
 The environment layout owns native lifetime and adapter choices. Keep suppliers only for selected callable alternatives. The job writer takes its supplier from the invocation. Remove the old body/slot and body/operation lookup tables, unused direct traversal adapter and unused delivery field. Recursive trait ends use the queue of their release group, independently of iteration over source sequences.
 
-A constructor reserves separate typed homes for its receiver fields. Use the supplied receiver root and field path at installation and on reads. Assemble those homes at the implicit or explicit successful return, before any intervening end. Never load a partially initialized receiver.
+A constructor reserves separate typed homes for its receiver fields. Use the supplied receiver root and field path at installation and on reads. At Outcomes.completesReceiver assemble the still separate homes into the receiver immediately after the selected installation, or at root entry for an empty class. Preserve a whole receiver on a path that has already assembled it. Further operations, including implicit and explicit successful returns, use that receiver. Never load a partially initialized receiver.
 
 For a captured binding, homes receives the environment binding before allocating the contiguous body homes. Use a Member of that environment as the home itself. A shared invocation receives a shared environment, an exclusive invocation reborrows it mutably and a consuming invocation receives the value. Record indirect invocations at the call using the selected callable type and ArrowForm. Enum storage alone creates no explicit end. The selected visible work plus physical resources propagated by Releasing determine which local ends to project.
 
@@ -64,6 +64,8 @@ The routine and the callable type use the same Result.origins. The receiver occu
 ### Native type names
 
 Select storage and end obligations before any child. Request the Rust type spelling at a typed declaration, field, signature, variant, conversion or public export. A local whose type Rust infers needs no explicit alias. Keep name demand separate for the owner and read representation of a tagged union, even in a library. A type alias for a plain function pointer needs an actual reference or public export. Register uses while writing each consumer, before choosing its declarations. Never scan or edit the printed program.
+
+Calling an inferred function pointer uses only the local. Calling a stored closure uses the call method of its named Rust representation. Where a signature or conversion names a pointer alias, retain that alias independently of invocation. Register public entry signature types before writing the type module.
 
 ### Direct and converted callables
 
@@ -108,6 +110,10 @@ Each cast converts from its input expression type to the cast expression's own t
 The outer Use owns the requested access. The intermediate base of a Projection can have Read mode even when the final payload has Mut mode. Evaluate the base and all selectors in order, then use the granted Location and its saved selectors for the writable place. Select a writable arm through a mutable match on the original owner. A consuming projection may move the payload. The representation of a stored field comes from the field declaration, independent of its current use.
 
 Store.previous names an earlier observation for an operator call. At previous.old put the prior contents or their required address in previous.saved, according to that binding's mode. Do this on the writing arm, before evaluating the right side. Supply the installed value in the destination type. Use the declared type and passing mode of each formal parameter at handoff, including a literal or temporary that has no source place. Preserve already supplied references and distinguish them from values saved before a delayed loan.
+
+For a direct selected projection with a loan and no Use.place, a single supporting right for the entire result can identify its backing. Use the checked right and its saved selectors. In particular a fixed constant index can be the complete backing of a deferred argument. Preserve the selected place until activation, even if Use.save names a home for it. A copy saved before a change still owns the copied value. Record mutation on the local that owns the projected backing. Never select one of several possible origins.
+
+Each value-producing arm of a conditional and the fallback of a coalescing expression uses the expression’s declared result type as its consumer. Perform any union conversion inside that branch. Preserve diverging arms and all observation effects. For a constant type predicate over a literal absence there is no operand work. Rust can use the boolean directly. A predicate over an evaluated expression must retain its evaluation even for a constant answer.
 
 At a projection or split, emit the supplied BoundCheck at its own event before forming a native subscript or either slice. Take index and length from their selected locations or constants. For MeasuredLength use the selected base once and save its count in the specified binding. Use the event site for the fault. Omit only the comparison under Proven or disabled TestOnly. A failing check uses the same departure rules as a failing call and returns unit on success. The resulting access uses safe native indexing.
 
@@ -194,11 +200,15 @@ Print native rows only. Preserve authored spellings and case, qualify collisions
 
 Hold each closed source function to the [shared charge](../../../shared/design/hld/body-examples.md#4-size-tests) including all its generated continuations and helpers. Four times the source is the maximum. If a fact required for direct output is missing, report its source example, missing answer and field to shared before proceeding on that form.
 
+### Interpolation
+
+Evaluate each part once in order. Convert a floating point part with the runtime number_text::show for its selected width. This preserves signed zero and the specified shortest decimal representation. Reserve UTF-8 bytes from the length of the resulting text and the original text parts, or the fixed bound for a character, integer or boolean. Use checked addition. A raw numeric value never supplies a string slice.
+
 ### Native test client
 
 The boundary client owns its provider declarations. Use the actual selected callable types of the external signatures, including nested and returned functions. The fixture can refer to those types by name in the client module. Invoke the generated safe call method and consume owned arguments with TryRelease. Do not keep an erased code pointer table or a second representation for callbacks. A provider is present only when its declaration is linked. The Rust compilation check uses the complete emitted crate and its declared client modules, without changing any generated function.
 
-Compile each of the fourteen original reading outputs with the native test client and the required provider and executor modules. Exercise returned values, failed acquisitions, failed end actions, replacement, mutation and resumption in native assertions. Keep the size comparison over the untouched writer output. Supplement the original fixtures with both outcomes of the caught call and success of the finalizer. Suspend a child after opening the owner and close the parent under an infallible and a failing end. The real broker check uses the installed common and platform packages in addition to the isolated reading.
+Compile each of the fourteen original reading outputs with the native test client and the required provider and executor modules. Exercise returned values, failed acquisitions, failed end actions, replacement, mutation and resumption in native assertions. Keep the size comparison over the untouched writer output. Supplement the original fixtures with both outcomes of the caught call and success of the finalizer. Exercise completion with a provider that yields once. Eager admission and wait may both poll during a single parent poll. For the two close clients supply a separate pending future, verify that the parent really suspended after acquiring the owner, and close it under an infallible and a failing end. The real broker check uses the installed common and platform packages in addition to the isolated reading.
 
 ## 7. Ownership of native operations
 

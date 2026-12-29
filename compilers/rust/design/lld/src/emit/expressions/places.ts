@@ -5,7 +5,7 @@
 
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
+import type { borrow, mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { Location, Use } from "@program/targets/control/events";
@@ -23,6 +23,11 @@ export function selectPlace(
     value: ExpressionId,
     write: boolean,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Use the supplied place or a unique checked backing for the complete lent projection. Preserve saved selectors. */
+export function projectionPlace(page: Source, use: Use): borrow<Location | null, use> {
     design();
 }
 

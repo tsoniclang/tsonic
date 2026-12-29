@@ -43,7 +43,7 @@ export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: E
     design();
 }
 
-/** [lld] Reserve the constructor receiver's selected native field homes before the first assignment. Only the successful return assembles the class value. */
+/** [lld] Reserve the constructor receiver's selected native field homes before the first assignment. Outcomes.completesReceiver selects the assembly point. */
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     design();
 }
