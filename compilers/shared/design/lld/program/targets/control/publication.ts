@@ -100,7 +100,11 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
  * Prefix effects inside their operand, spread installations, fallthrough,
- * traversal and loop destinations. Keep the closed definition and actuals,
+ * traversal and loop destinations. Publish Loop.exhausted with the
+ * surviving test. Its false edge reaches that Leave before onBreak.
+ * For a traversal the request owns the exhausted outcome even when it
+ * suspends. Traversal.exhausted names the subsequent Leave.
+ * Keep the closed definition and actuals,
  * early producer close, exact signature, receiver, captures, form, sites and
  * verified cost. Publish canSuspend from the reachable possible suspensions
  * in Departures. Transfer the complete ordered binding table once, without

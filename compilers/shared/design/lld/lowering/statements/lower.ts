@@ -92,6 +92,8 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * order and enter its body without an additional fallthrough path.
  * A conditional chain stays a Branch.
  * Keep initializer, test position, step and destinations on each loop.
+ * Keep the Leave returned by guard as Loop.exhausted with its pre-test
+ * or post-test. Without a repeated predicate both fields are null.
  * A non-returning test runs as an evaluation at its original position.
  * It replaces both successors of a branch, the body of a pre-test loop
  * or the decision after a post-test loop body. No choice follows it.

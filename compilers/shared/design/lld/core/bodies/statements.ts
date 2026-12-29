@@ -373,6 +373,12 @@ export class Loop<U> {
     readonly initial: StatementRef | null;
     /** [lld] Repeated predicate if present. */
     readonly test: origins<U | null, test>;
+    /** [lld]
+     * Leave on the false edge of this test, null exactly when test is
+     * null. Its left outcome runs the exit before reaching onBreak.
+     * An explicit break has its own Leave.
+     */
+    readonly exhausted: Point | null;
     /** [lld] Check the predicate after each body when set. */
     readonly testAfterBody: boolean;
     /** [lld] Iteration statements. */
@@ -387,6 +393,7 @@ export class Loop<U> {
     constructor(
         initial: StatementRef | null,
         test: owned<U | null>,
+        exhausted: Point | null,
         testAfterBody: boolean,
         control: LoopControl,
         step: StatementRef | null,
