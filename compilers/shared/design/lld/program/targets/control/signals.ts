@@ -92,6 +92,10 @@ export class Landing implements ImplicitlyCopyable {
  * the verified resumption entry, including all of its effects, after that
  * body's completed cleanup. No other point owns it. Reject
  * missing, cyclic or ambiguous continuations before publishing any body.
+ * Consecutive normal completions owned by the same point and context
+ * form one departure only when the first explicitly continues into the
+ * second. Keep both entries in order, including failure routes. A second
+ * independent incoming signal remains a conflict.
  */
 export class Landings {
     readonly conflict: Point | null;
@@ -104,6 +108,10 @@ export class Landings {
     }
     /** [lld] An event that changes a live guard cannot vanish or be shared across different effects. */
     changes(id: StartId): boolean {
+        design();
+    }
+    /** [lld] A continued entry is reached through its predecessor, never a second start on the public event. */
+    continued(id: StartId): boolean {
         design();
     }
     at(route: RouteId): Landing {

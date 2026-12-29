@@ -147,4 +147,9 @@ export class Departures {
     onward(start: StartId): EntryKey | null {
         design();
     }
+
+    /** [lld] The entry owns the changes when a continued start has no independent event. */
+    continued(start: StartId): boolean {
+        design();
+    }
 }
