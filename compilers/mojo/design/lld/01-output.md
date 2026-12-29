@@ -304,6 +304,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card
       command/                package inputs and native bindings (fixtures)
         command.test.mjs        packages that the command builds
+        installed.mjs           installed projects, emission and native builds for compiler tests
         providers.mjs           driver, host and library provider tests in the same command run
         language-inputs.test.mjs  common language declarations and links
         contract.test.mjs       shared checks with the invented and actual targets
