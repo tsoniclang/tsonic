@@ -184,6 +184,11 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
 // returning an independent sequence needs a type-erased allocation.
 function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(" { ");
+    if (row.hasExecutor) {
+        out.text("let ts0_executor = ");
+        out.executorName();
+        out.text(".clone(); ");
+    }
     out.text("tsonic_runtime::sequence::");
     out.text(row.effects.waits ? "async_sequence" : "sequence");
     out.text("(move |items| produce_");
@@ -222,13 +227,19 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
         if (row.hasExecutor && i + 1 === row.inputs.count) {
             out.beginExecutor();
             out.text(": ");
-            printType(out, tree, input.type);
+            const owner = input.type.inner;
+            if (owner === null) {
+                throw new Error("Missing producer executor type");
+            }
+            printType(out, tree, tree.types.at(owner));
         } else {
             parameter(out, tree, input);
         }
     }
     out.text(") -> tsonic_runtime::task::Delivery<()> ");
+    out.ownsExecutor = row.hasExecutor;
     block(out, tree, row.body);
+    out.ownsExecutor = false;
 }
 
 function start(out: mut<Writer>, item: Start): void {

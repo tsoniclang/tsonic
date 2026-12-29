@@ -1,4 +1,5 @@
-import { Hold } from "../tree/statement.js";
+import { Hold, Storage } from "../tree/statement.js";
+import { Parameter } from "../tree/type.js";
 import type { borrow } from "@platform/core";
 import type { Signature } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
@@ -64,6 +65,14 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const page = new Source(link.program, link.layout, body, move(cleanup));
     let frame = new Frame(link.tree, body, move(storage));
     frame.environment = environment;
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        const input = rowAt(signature.parameters, i);
+        const name = frame.name(input);
+        if (frame.tree.bindings.at(name).manual) {
+            const local = new Parameter(name, frame.type(page, input));
+            frame.statement(new Storage(local, true));
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(page.cleanup.regions); i += 1) {
         const region = rowAt(page.cleanup.regions, i);
         if (region !== null && region.enter === null) {

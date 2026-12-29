@@ -39,6 +39,17 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Location, Use } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 
+export function ownerValue(frame: mut<Frame>, root: BindingRef, take: boolean, write: boolean): ExpressionId {
+    const home = frame.local(root);
+    const binding = frame.tree.bindings.at(frame.name(root));
+    if (!binding.manual || binding.local === null) {
+        return home;
+    }
+    const selected = frame.expression(new Method(home, take ? "take" : write ? "as_mut" : "as_ref"));
+    const owner = frame.expression(new Method(selected, "unwrap"));
+    return take ? owner : frame.expression(new Load(owner, true));
+}
+
 export function location(frame: mut<Frame>, page: Source, place: Location): ExpressionId {
     const root = place.root;
     const value = is<BindingRef>(root)
@@ -137,6 +148,17 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     let selectedPlace = value;
+    if (is<Read>(kind)) {
+        const name = kind.root;
+        if (is<BindingRef>(name) && frame.tree.bindings.at(frame.name(name)).manual) {
+            if (is<MoveValue>(use.access)) {
+                return ownerValue(frame, name, true, false);
+            }
+            if (use.mode.mutable() && !is<SelectOnly>(use.access)) {
+                selectedPlace = ownerValue(frame, name, false, true);
+            }
+        }
+    }
     const backing: borrow<Location | null> = use.wholeBacking;
     if (place === null && use.mode.mutable() && is<Read>(kind) && backing !== null) {
         const root = backing.root;
@@ -170,7 +192,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
                 }
             }
             if (rowCount(place.path) !== 0 && is<Read | Projection<Use>>(kind)) {
-                const base = frame.local(root);
+                const base = ownerValue(frame, root, false, true);
                 selectedPlace = selectPlace(frame, page, place, base, true);
             } else if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) {
                 selectedPlace = frame.tree.dereference(value);

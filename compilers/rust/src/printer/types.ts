@@ -17,7 +17,7 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
         bindingAttributes(out, tree, row.name);
         origin(out, tree, row.name, true, false);
     }
-    if (tree.mutable(row.name)) {
+    if (!tree.bindings.at(row.name).manual && tree.mutable(row.name)) {
         out.text("mut ");
     }
     out.text(binding(tree, row.name));

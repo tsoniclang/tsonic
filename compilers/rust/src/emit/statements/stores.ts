@@ -37,9 +37,16 @@ export function replace(
     const selected: borrow<Location | null> = is<WrittenStore<Use>>(node) ? node.place.place : node.place.place;
     const root = selected === null ? null : selected.root;
     const written = is<BindingRef>(root) ? root : null;
+    const occupied =
+        selected !== null &&
+        rowCount(selected.path) === 0 &&
+        written !== null &&
+        frame.tree.bindings.at(frame.name(written)).manual;
+    const destination = occupied && written !== null ? frame.local(written) : place;
+    const installed = occupied ? frame.expression(new Optional(value)) : value;
     const entry = outcomesAt(page.body, event, frame.context).replacement;
     if (entry === null) {
-        let store = new Store(place, value);
+        let store = new Store(destination, installed);
         store.authored = written === null ? null : frame.name(written);
         frame.statement(store);
         proceed(frame, page, installation);
@@ -52,10 +59,10 @@ export function replace(
         const step = rowAt(rowAt(page.cleanup.generals, start.plan.position).steps, start.position);
         direct = is<Action>(step) && is<Install>(step.work) && rowCount(step.before) === 0;
     }
-    let staged = value;
+    let staged = installed;
     if (!direct) {
         const saved = frame.fresh();
-        frame.statement(new Hold(saved, value));
+        frame.statement(new Hold(saved, installed));
         staged = frame.tree.read(saved);
     }
     let slot: BindingRef | null = null;
@@ -64,7 +71,7 @@ export function replace(
             slot = written;
         }
     }
-    entryBlock(frame, page, entry, new Prepared(place, staged, slot, written));
+    entryBlock(frame, page, entry, new Prepared(destination, staged, slot, written));
 }
 
 export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {

@@ -9,7 +9,7 @@ import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Truth, Negated } from "../../tree/expression.js";
 import { End as EndCall, Destroy, Branch, Assign } from "../../tree/statement.js";
 import { BindingRef, samePoint } from "@core/bodies/structure";
-import { location } from "../expressions/places.js";
+import { location, ownerValue } from "../expressions/places.js";
 
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -33,7 +33,10 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         }
         const executor = page.layout.releaseExecutor(end.type) !== null;
         const slot = is<Prepared>(input) ? input.slot : null;
-        let value = location(frame, page, end.value);
+        let value =
+            is<BindingRef>(root) && rowCount(end.value.path) === 0
+                ? ownerValue(frame, root, true, false)
+                : location(frame, page, end.value);
         if (
             slot !== null &&
             is<BindingRef>(root) &&

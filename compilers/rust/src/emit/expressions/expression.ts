@@ -4,7 +4,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { readPassing } from "@types/rows/type-rows";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
-import { proceed } from "../statements/exits.js";
+import { continues, proceed } from "../statements/exits.js";
 import { relationEqual } from "@types/domains/operators";
 import { Absurd, Excluded, Method } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
@@ -88,7 +88,7 @@ import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { rawCall, taskBody } from "./calls.js";
 import { installField, installGroup, appendRange, completeReceiver } from "./construction.js";
-import { save, observe, projectionPlace } from "./places.js";
+import { save, observe, ownerValue, projectionPlace } from "./places.js";
 
 import {
     Literal,
@@ -245,7 +245,7 @@ function writeLiteral(frame: mut<Frame>, page: Source, id: ExpressionRef, node: 
 function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Read): ExpressionId | null {
     const root = node.root;
     if (is<BindingRef>(root)) {
-        const home = frame.local(root);
+        const home = ownerValue(frame, root, false, false);
         if (!rowAt(frame.storage, root.position).vacant) {
             return readMember(frame, page, page.body.expression(id).type, root, home);
         }
@@ -574,9 +574,23 @@ function writeCall(
     if (checked === null) {
         return null;
     }
-    return page.program.types.kind(page.body.expression(id).type).same(kindNever)
-        ? frame.expression(new Absurd(checked))
-        : checked;
+    const kind = page.program.types.kind(page.body.expression(id).type);
+    if (kind.same(kindNever)) {
+        return frame.expression(new Absurd(checked));
+    }
+    const invocation = eventAt(page.body, node.invoke);
+    if (continues(frame, page, invocation)) {
+        return checked;
+    }
+    if (kind.same(kindVoid)) {
+        frame.statement(new Evaluate(checked));
+        proceed(frame, page, node.invoke);
+        return null;
+    }
+    const result = frame.fresh();
+    frame.statement(new Hold(result, checked));
+    proceed(frame, page, node.invoke);
+    return frame.tree.read(result);
 }
 
 function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
