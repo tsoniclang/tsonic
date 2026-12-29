@@ -63,12 +63,13 @@ export class If implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Null binding spells the native discard pattern. */
 export class For implements ImplicitlyCopyable {
-    readonly binding: Id<Binding>;
+    readonly binding: Id<Binding> | null;
     readonly view: Id<Expression>;
     readonly body: Block;
 
-    constructor(binding: Id<Binding>, view: Id<Expression>, body: Block) {
+    constructor(binding: Id<Binding> | null, view: Id<Expression>, body: Block) {
         design();
     }
 }

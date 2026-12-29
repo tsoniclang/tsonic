@@ -3,7 +3,7 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
-import type { ExpressionId } from "../frame/expression.js";
+import type { ReturnSlot, Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type {
@@ -30,7 +30,6 @@ import type {
 import type { StatementRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
-import type { Frame } from "../frame/frame.js";
 
 /** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. */
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
@@ -72,12 +71,12 @@ function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Evaluate source then boundary once. Issue both typed spans with the given mode, access interval and disjoint extent. */
+/** [lld] Evaluate source then boundary once. Issue both typed spans with the given mode, access interval and disjoint extent. Save a slice descriptor by value. Only a collection place takes a native ref. */
 function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Split<Use>): void {
     design();
 }
 
-/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. An absent else is an implicit path and has no unreachable certificate. */
+/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. With no explicit else, only an Impossible no outcome at Use.decision certifies that the false path cannot run. Absence of a decision or an outcome proves nothing. */
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     design();
 }
@@ -87,7 +86,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. */
+/** [lld] Place the initializer, test before or after the body, and step at the supplied edges. A continue reaches the specified destination through cleanup. Open one boundary around the native loop itself, after initialization. Finish it before onBreak. The same applies after the source of a traversal is prepared. A resumed do or stepped for is already inside its first native iteration. Set the first flag from the entry test and include frame-resident initialization in the preceding segment. Leave a lexical declaration in the scope of its loop. No initialization, test or increment of a retained counter repeats on resume. */
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     design();
 }
@@ -102,12 +101,12 @@ function writeTraversal(
     design();
 }
 
-/** [lld] For a synchronous try with just one reachable scalar return and a finalizer but no live catch, reserve one native result local. The native compiler can crash when a finally containing a Never call encloses an early return. Save the value at its selected arrival, then return after normal completion of finally. A stopping operand produces no value. */
-function returnSlot(reading: Reading, frame: mut<Frame>, body: StatementRef): ExpressionId | null {
+/** [lld] For a synchronous try ending in a reachable scalar return and a finalizer but no live catch, reserve one native result local. The native compiler can crash when a finally containing a Never call encloses an early return. Save the value at its selected arrival, then return after normal completion of finally. A stopping operand produces no value. */
+function returnSlot(reading: Reading, frame: mut<Frame>, id: StatementRef, body: StatementRef): ReturnSlot | null {
     design();
 }
 
-/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. */
+/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Limit returnSlot to the protected body itself. Restore the enclosing destination before the finalizer and return the saved scalar only after the native try. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. For a multi-statement suite ending in a scalar return, place a single-pass loop inside try. A selected return assigns its local and exits the loop. Use openLoop and finishLoop so an enclosing labelled jump still goes to its original destination. On success forward the saved result to the enclosing slot if present. A throwing or overriding finalizer bypasses forwarding. A sole return needs no loop. */
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }

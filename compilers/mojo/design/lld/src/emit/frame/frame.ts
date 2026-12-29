@@ -82,8 +82,11 @@ export class Frame {
     /** [lld] Native executor supplied by the selected signature. */
     loop: ExpressionId | null;
 
-    /** [lld] Native scalar destination during the sole returned expression of a synchronous protected suite. Clear before rendering its finalizer so a new transfer supersedes the pending return. */
-    pendingReturn: ExpressionId | null;
+    /** [lld] Native scalar destination during a synchronous protected suite that ends with a return. Clear before rendering its finalizer so a new transfer supersedes the pending return. */
+    pendingReturn: ReturnSlot | null;
+
+    /** [lld] A native alias requested while writing the current body. Only decides whether a native iteration binder has a spelling. Never use for source liveness or release. */
+    aliasesUsed: Uint32Vector;
 
     /** [lld] Environment input of the active closure. */
     environment: ExpressionId | null;
@@ -192,5 +195,14 @@ export class LoopBoundary {
         this.loop = loop;
         this.signal = signal;
         this.crossings = createList<Crossing>();
+    }
+}
+
+/** [lld] Native result for a protected scalar return. A sole return needs only a local. Multiple statements use the protected statement identity for a single-pass native loop and the existing loop transfer machinery. */
+export class ReturnSlot implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly boundary: StatementRef | null;
+    constructor(value: ExpressionId, boundary: StatementRef | null) {
+        design();
     }
 }

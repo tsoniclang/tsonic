@@ -33,12 +33,17 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
-/** [lld] Use body.bindings in position order. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. */
+/** [lld] Use body.bindings in position order. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. */
 export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
     design();
 }
 
 /** [lld] Supply each binding with an explicit physical end once. Automatic native destruction suffices only with the required visibility, support and timing. */
 export function retained(body: SelectedBody, storage: List<Home>): List<BindingRef> {
+    design();
+}
+
+/** [lld] A scalar parameter or capture passed from the native maker to step. The position comes from Signature. */
+function entryRegister(body: SelectedBody, position: uint32): boolean {
     design();
 }

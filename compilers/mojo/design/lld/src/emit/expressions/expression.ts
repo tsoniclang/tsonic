@@ -169,7 +169,7 @@ function writeFunctionValue(
     design();
 }
 
-/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. */
+/** [lld] Evaluate callee, receiver and inputs in that order. Check each child departure, then prepareCall with the containing Expression. Only success reaches handoff and then invoke, each once. Read the formal from Invocation.signature at the position after the optional receiver. For a closed CallSignature, unionInput adapts a narrower input to its selected sum carrier. Perform this while writing each operand, before any later operand. */
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,

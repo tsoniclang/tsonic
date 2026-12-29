@@ -27,3 +27,14 @@ export function widen(
 ): ExpressionId {
     design();
 }
+
+/** [lld] At a typed boundary read the actual expression type and the selected formal or element type. When they differ and the destination is a sum, use the same native repacking as an explicit widening. Apply the selected destination mode. Materialize an addressable arm once before lending it to the call. No overload or arm selection by names. */
+export function unionInput(
+    frame: mut<Frame>,
+    source: TypeId,
+    target: TypeId,
+    owned: boolean,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}

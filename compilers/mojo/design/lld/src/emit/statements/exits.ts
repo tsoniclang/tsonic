@@ -24,7 +24,7 @@ export function depart(
     design();
 }
 
-/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. */
+/** [lld] Deliver the surviving transfer to its named continuation, handler, finalizer or Finish. For ReturnResult arriving at FinalizeAt with a pendingReturn destination, assign the surviving scalar there instead of emitting an early native return. An installation already executed cannot recur here. Use the same native forwarding operation after a nested protected suite. */
 export function arrive(
     reading: Reading,
     frame: mut<Frame>,
@@ -103,5 +103,10 @@ export function loopJump(frame: mut<Frame>, loop: StatementRef, again: boolean):
 
 /** [lld] Declare a needed signal locally before the loop. After the loop and its native finalizers, forward a selected crossing to the next enclosing loop before local onBreak work. Do not replay the departure or create a new target. */
 export function finishLoop(frame: mut<Frame>): void {
+    design();
+}
+
+/** [lld] Assign the already selected scalar and leave its single-pass native boundary if present. Outside a delayed return, emit the native return. */
+export function returnScalar(frame: mut<Frame>, value: ExpressionId): void {
     design();
 }

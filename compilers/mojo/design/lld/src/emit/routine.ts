@@ -14,7 +14,7 @@ import type { Parameter } from "../tree/type.js";
 import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
-/** [lld] Place the receiver, formal inputs, captures and selected implicit inputs in ABI order. A nonempty host Signature.captures owns one native environment pointer first, before an executor. Bind each capture with heldAs and exposed, the inverse of settleCaptures. Whole views stay whole. A guarded owner is opened once. Use ref for a fixed address and mut for writable rights. */
+/** [lld] Place the receiver, formal inputs, captures and selected implicit inputs in ABI order. A nonempty host Signature.captures owns one native environment pointer first, before an executor. Bind each capture with heldAs and exposed, the inverse of settleCaptures. Whole views stay whole. A guarded owner is opened once. Use ref for a fixed address and mut for writable rights. Leave a scalar capture with an activation field addressed through that field. Only the maker can see the incoming environment parameter. */
 export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> {
     design();
 }
