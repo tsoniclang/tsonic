@@ -43,6 +43,20 @@ export class Changes {
         design();
     }
 
+    /** [lld] Include each use of a shared end at its own settled point. */
+    reuse(this: mut<Changes>, facts: Facts, point: uint32, id: ActionId): void {
+        design();
+    }
+
+    /** [lld]
+     * Start at each pre-change sample of a choice or guarded end. Follow
+     * settled predecessors backwards, including failed ends, handlers,
+     * finalizers, loop backs and close. A fresh scope starts a new guard.
+     * A reaching write supplies the sample. Stop at a definite overwrite.
+     * For a conditional write also follow the skipped path and demand its
+     * unless input before the group. Visit each demanded point and guard
+     * once. A change reached by no such path is unobserved.
+     */
     publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes): void {
         design();
     }
