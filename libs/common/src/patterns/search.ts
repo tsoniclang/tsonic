@@ -1,4 +1,5 @@
 import { Arc } from "../arc";
+import { replace } from "../ownership";
 import { Position, start } from "../text/positions";
 import { Pattern } from "./program";
 import { Work } from "./work";
@@ -42,8 +43,7 @@ export function find(source: Prepared, text: string, from: Position): Hit | null
     if (work === null) {
         return null;
     }
-    const groups = move(work.captures);
-    work.captures = [];
+    const groups = replace(work.captures, []);
     return new Hit(pattern.names, text, move(groups));
 }
 
