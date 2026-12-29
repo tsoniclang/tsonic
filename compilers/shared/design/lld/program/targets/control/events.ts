@@ -422,9 +422,10 @@ export class Transfer implements ImplicitlyCopyable {
 /** [lld] Preserve an exit even when it crosses no physical work. */
 export class Departure {
     /** [lld]
-     * First entry for this checked start in every projection. Resolve it
-     * even for a transfer that crosses no scope. Only the projection knows
-     * which guard writes survive the native storage choice.
+     * Stable key for this checked start in every projection. Resolve it
+     * with Cleanup.first even for a transfer that crosses no scope. Keep
+     * the original key for its incoming failure decision. Only the
+     * projection knows which guard writes survive the native storage choice.
      */
     readonly entry: EntryKey;
     /** [lld] Waiting and closing state at transfer. */
