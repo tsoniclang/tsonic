@@ -38,7 +38,7 @@ export function nativeChoice(link: Link, type: TypeId): boolean {
 export function recordChoice(link: Link, type: TypeId): boolean {
     if (
         !fieldChoice(link, type) ||
-        !link.program.copies(type) ||
+        !link.program.implicit(type) ||
         link.layout.releasing.has(type) ||
         link.layout.reads(type) ||
         link.layout.changes(type)
@@ -57,7 +57,7 @@ export function recordChoice(link: Link, type: TypeId): boolean {
         if (
             layout === null ||
             layout.form.external !== null ||
-            !link.program.copies(arm) ||
+            !link.program.implicit(arm) ||
             link.layout.boxes.has(arm)
         ) {
             return false;

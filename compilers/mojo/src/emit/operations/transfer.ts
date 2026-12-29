@@ -88,7 +88,7 @@ function copyOf(link: mut<Link>, spot: Spot): ExpressionId {
     const form = loanForm(link.program, spot.type, false);
     if (spot.content.owned() || spot.content.mutable() || !form.whole) {
         // Only some of its arms can be copied.
-        if (!tagged(link.program, spot.type) || link.program.copies(spot.type)) {
+        if (!tagged(link.program, spot.type) || link.program.implicit(spot.type)) {
             return copied(link, spot.type, spot.value);
         }
         const lent = method0(link.tree, spot.value, "lent");
