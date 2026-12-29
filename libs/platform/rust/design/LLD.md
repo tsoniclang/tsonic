@@ -28,11 +28,15 @@ Use `std::primitive::f64` operations in `src/math.ts`. Preserve argument
 order for atan2, signed zeros, infinities and NaNs. Use ln, ln_1p and
 exp_m1 directly. No policy for Math belongs here.
 
-In `src/clock.ts` read a normalized seconds and nanoseconds pair from
-the real-time Unix clock or the one stable monotonic clock. Reject a
-fraction outside 0 through 999999999 and an out-of-range signed result.
-For negative seconds, combine the fraction with the preceding second
-before subtraction so the minimum representable result is valid.
+Bind `src/clock.ts` to the Rust clock in `src/native/clock.rs`.
+Read wall time with SystemTime on either side of UNIX_EPOCH. Apply the
+sign to the full nanosecond magnitude before checking the int64 range,
+including its negative endpoint. Measure elapsed time from one shared
+Instant origin initialized before the first interval reading. Use the
+same origin on all threads and for every deadline. The absolute origin
+of a monotonic interval is private. Preserve the overflow failure.
+Check both signs, the signed limits and a pair of elapsed readings.
+
 In `src/diagnostics.ts` use the executing target's forced backtrace.
 Return the complete native display text as a single string. Formatting
 and placement in a console record belong to the caller. Do not send a
@@ -191,10 +195,6 @@ inside the typed function with its exact arguments. No pointer is
 retained. On the documented failure return capture last_os_error
 immediately and throw that native error. Preserve kind and number.
 
-* clock_gettime writes one initialized timespec. Both fields are
-  integers and zero is valid on both targets. Construct the native
-  value with zeroed before passing its exclusive loan. Use CLOCK_REALTIME
-  for epoch time, CLOCK_MONOTONIC for intervals. Check §2 bounds.
 * kill takes an exact pid and signal including zero. Return true on
   success. A failed call is an error. Keep user validation in common.
 * setuid, seteuid, setgid and setegid each receive one numeric identity.
@@ -1144,8 +1144,7 @@ Never use unsafe to discard the reader's failure or reentry facts.
 
 #### S2.11.2. System-specific worker declarations
 
-Use the selected libc widths of clockid_t, nfds_t and the resource
-selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
+Use the selected libc widths of nfds_t and the resource selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
 the fixed-system choices at the calls whose names differ. Require each
 active name and explicit re-export. Omit only imports whose uses the
 shared system choice has proved inactive.

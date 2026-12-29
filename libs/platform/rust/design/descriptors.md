@@ -62,8 +62,11 @@ close and two overlapping claims that outlive retirement.
 
 ## 12. Transfers
 
-In `src/io.ts` keep a lease until after each system call, on either
-outcome. The caller supplies an already initialized exclusive byte
+In `src/io.ts` keep a lease until after each operation, on either
+outcome. For an owned endpoint the lease lends its original File to Read
+or Write, or to FileExt read_at or write_at for an explicit offset.
+Reject negative offsets with EINVAL. Preserve the underlying append
+mode. Acquire no second handle and make no temporary change of offset. The caller supplies an already initialized exclusive byte
 slice to read or pread and a read slice to write or pwrite. Select the
 offset variant only on an explicit position. Return zero for a read
 of zero capacity before acquiring a lease. Read into the caller's slice
