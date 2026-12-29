@@ -1,15 +1,15 @@
 // Programs that give a value away and use its place later. In the right one the place has got a new value in between. Every object
 // counts when it is made and when it is released, so the output of a right program shows whether each was released exactly once.
 
-import { counterLog, guard, items, owner, startLog } from "../support/owners.mjs";
+import { numbered, guard, items, owner, startLog } from "../support/owners.mjs";
 
 export const shared = "Logs";
-const logSource = counterLog();
+const logSource = numbered;
 const local = [
     owner, guard, items,
-    `class K { n: int32; ended: boolean; log: ${shared}; constructor(log: ${shared}) { this.n = 1; this.ended = false; this.log = log.clone(); recordCount(log.value.n, countOf(log.value.n) + 1); }`
+    `class K { n: int32; id: int32; constructor(log: ${shared}) { this.n = 1; this.id = fresh(log); }`
     + " look(): boolean { return this.n > 0; } change(this: mut<K>): void { this.n += 1; } eat(this: owned<K>): boolean { return this.n > 0; }"
-    + " @drop close(this: mut<K>): void { recordCount(this.log.value.n, countOf(this.log.value.n) + (this.ended ? 1000000 : 1000)); this.ended = true; } }",
+    + " @drop close(this: mut<K>): void { record(this.id); } }",
     "class Has { k: K; b: int32; constructor(k: owned<K>) { this.k = move(k); this.b = 1; } fine(): boolean { return this.b > 0; } }",
     "class Outer { h: Has; constructor(h: owned<Has>) { this.h = move(h); } fine(): boolean { return this.h.fine(); } }",
     "class Pair { a: origins<K, a>; k: origins<K, k>; constructor(a: owned<K>, k: owned<K>) { this.a = move(a); this.k = move(k); } fine(): boolean { return this.a.look() && this.k.look(); } }",
@@ -64,9 +64,9 @@ const places = [
     { id: "local in a block with an end", p: "a", write: body("try { let a = make(log);", "} finally { countOf(log.value.n); }") },
     { id: "local in an end", p: "a", write: body("try { maybe(c); } finally { let a = make(log);", "}") },
     { id: "local in an arrow", p: "a", write: body("const f = () => { let a = make(log);", "}; f(); f();") },
-    { id: "local in a sequence", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); yield 1; ${s} yield 2; }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(log.clone(), c)) { if (n > 2) return; } }`] },
-    { id: "local in a sequence that is left", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); ${s} yield 1; countOf(log.value.n); }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(log.clone(), c)) { if (c) return; } }`] },
-    { id: "local in a task", p: "a", task: true, write: s => ["async function wait(): Task<void> {}", `async function later(log: owned<${shared}>, c: owned<boolean>): Task<void> { let a = make(log); ${s} await wait(); }`, `function work(log: ${shared}, c: boolean): void { later(log.clone(), c); }`] },
+    { id: "local in a sequence", p: "a", write: s => [`function* steps(c: owned<boolean>): Sequence<int32> { ${startLog()} let a = make(log); yield 1; ${s} yield 2; }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(c)) { if (n > 2) return; } }`] },
+    { id: "local in a sequence that is left", p: "a", write: s => [`function* steps(c: owned<boolean>): Sequence<int32> { ${startLog()} let a = make(log); ${s} yield 1; countOf(log.value.n); }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(c)) { if (c) return; } }`] },
+    { id: "local in a task", p: "a", task: true, write: s => ["async function wait(): Task<void> {}", `async function later(c: owned<boolean>): Task<void> { ${startLog()} let a = make(log); ${s} await wait(); }`, `function work(log: ${shared}, c: boolean): void { later(c); }`] },
     { id: "field of a receiver that is owned", p: "this.k", write: s => [`class Work { k: K; b: int32; constructor(k: owned<K>) { this.k = move(k); this.b = 1; } go(this: owned<Work>, log: ${shared}, c: boolean): void { ${s} } }`, `function work(log: ${shared}, c: boolean): void { new Work(make(log)).go(log, c); }`] },
     { id: "local in a generic function", p: "a", write: s => [`function inner<T extends Copy>(log: ${shared}, c: boolean, u: T): void { let a = make(log); ${s} }`, `function work(log: ${shared}, c: boolean): void { inner<int32>(log, c, 1); }`] },
 ];
@@ -82,7 +82,8 @@ const ways = [
     ["element", p => `const all: K[] = [make(log), move(${p})];`],
     ["added element", p => `let all: K[] = []; all.push(move(${p}));`],
     ["overwritten element", p => `let all: K[] = [make(log)]; all[0] = move(${p});`],
-    ["entry", p => `let all = new Items<K>(); all.values.push(make(log)); all.values[0] = move(${p});`],
+    // The key is fixed. Its store and replacement must not add a failure before the source is filled again.
+    ["entry", p => `let all: K[1] = [make(log)]; all[0] = move(${p});`],
     ["record", p => `const r1: { x: K, y: int32 } = { x: move(${p}), y: 1 };`],
     ["constructor", p => `const h1 = new Has(move(${p}));`],
     ["overwritten field", p => `let h1 = new Has(make(log)); h1.k = move(${p});`],
@@ -98,8 +99,8 @@ const ways = [
     ["element that is taken out", p => `let all: K[] = [make(log), move(${p}), make(log)]; try { all.remove(1); } catch { countOf(log.value.n); }`],
     ["last element", p => `let all: K[] = [make(log), move(${p})]; all.pop();`],
     ["cleared list", p => `let all: K[] = [make(log), move(${p})]; all.clear();`],
-    ["entry that is replaced", p => `let all = new Items<K>(); all.values.push(move(${p})); const b = replace(all.values[0], make(log));`],
-    ["entry that is taken out", p => `let all = new Items<K>(); all.values.push(move(${p})); if (c) all.remove(0);`],
+    ["entry that is replaced", p => `let all: K[1] = [move(${p})]; const b = replace(all[0], make(log));`],
+    ["entry that is taken out", p => `let all = new Items<K>(); all.push(move(${p})); if (c) all.values.pop();`],
     ["function that is owned", p => `const eat = (k: owned<K>): boolean => k.look(); eat(move(${p}));`],
     ["captured", p => `const b = move(${p}); const f = move(() => b.look()); f();`],
     ["one path", p => `if (c) take(move(${p}));`],
@@ -135,7 +136,7 @@ const around = [
     ["whole, with an error", (w, give, fill) => `${give} ${fill === "" ? "fails();" : `${fill} fails();`}`],
 ];
 
-export const run = [`export function run(c: boolean): int32 { ${startLog()} try { work(log, c); } catch { countOf(log.value.n); } return countOf(log.value.n); }`];
+export const run = [`export function run(c: boolean): int32 { ${startLog()} try { work(log, c); } catch { countOf(log.value.n); } return released(); }`];
 
 // After a move the type of a union is the whole one again, so its uses take any member.
 const ofAny = new Set(["loan", "second move", "on one path", "in a loop", "in the handler", "at the end of a block", "filled on one path"]);
@@ -170,7 +171,7 @@ export function* programs(every = 1, wait = false) {
             const middle = place.any ? write(at, "GIVE", fill) : write(at, give(place.p), fill);
             const body = place.write(place.any ? any(middle).replace("GIVE", give(place.p)) : middle);
             if (place.task && wait) return [body[0], body[1],
-                `export async function run(c: boolean): Task<int32> { ${startLog()} try { await later(log.clone(), c); } catch { countOf(log.value.n); } return countOf(log.value.n); }`,
+                `export async function run(c: boolean): Task<int32> { ${startLog()} try { await later(c); } catch { countOf(log.value.n); } return released(); }`,
             ].join("\n");
             return [...body, ...run].join("\n");
         };
@@ -180,8 +181,7 @@ export function* programs(every = 1, wait = false) {
     }
 }
 
-// The right programs, `size` of them in one source. Each has a function `run…` with its number, which gives how many objects were made,
-// plus 1000 for each that was released, plus 1000000 for each that was released again.
+// Each numbered entry returns how many distinct objects it made, or -1 for a missing, repeated or premature release.
 export function* sources(size, every, wait = false) {
     let rows = [];
     const all = () => ({ source: [...declarations, ...rows.map(row => row.text)].join("\n"), rows });
@@ -196,4 +196,4 @@ export function* sources(size, every, wait = false) {
     if (rows.length > 0) yield all();
 }
 
-export const releasedOnce = count => count > 0 && Math.floor(count / 1000) === count % 1000;
+export const releasedOnce = count => count > 0;

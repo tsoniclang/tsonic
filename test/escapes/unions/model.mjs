@@ -52,12 +52,13 @@ export class Machine {
         this.file = ts.createSourceFile("program.ts", text, ts.ScriptTarget.Latest, true);
         this.root = new Scope(null);
         this.rounds = 0;
+        this.events = [];
         this.classes = new Map();
         for (const row of this.file.statements) {
             if (ts.isFunctionDeclaration(row)) this.root.lend(row.name.text, new Slot(new Closure(row, this.root, []), false));
             else if (ts.isClassDeclaration(row)) this.classes.set(row.name.text, row);
             else if (ts.isImportDeclaration(row) && row.getText() === 'import { started } from "./boundary";') this.started = true;
-            else if (ts.isImportDeclaration(row) && row.moduleSpecifier.text.startsWith("lang:")) continue;
+            else if (ts.isImportDeclaration(row) && (row.moduleSpecifier.text.startsWith("lang:") || row.moduleSpecifier.text === "./boundary")) continue;
             else if (!ts.isTypeAliasDeclaration(row)) this.unknown(row);
         }
     }
@@ -315,6 +316,7 @@ export class Machine {
     }
 
     *advance(sequence) {
+        if (sequence instanceof List) return sequence.items.shift() ?? null;
         const item = this.step(sequence);
         if (sequence.state === "failed") throw new Thrown(sequence.error);
         return sequence.state === "ended" ? null : item;
@@ -508,6 +510,11 @@ export class Machine {
                 return items;
             }
             if (callee.text === "comptime") return yield* this.expression(input, scope, held);
+            if (callee.text === "record") {
+                this.events.push(new Slot((yield* this.expression(input, scope, held)).value, true));
+                return this.made(null, held);
+            }
+            if (callee.text === "notes") return this.made(new List(this.events.splice(0)), held);
             if (callee.text === "init") return this.made(new Word((yield* this.expression(input, scope, held)).value), held);
             if (callee.text === "load" || callee.text === "store") {
                 const word = (yield* this.expression(input, scope, held)).value;
@@ -544,7 +551,7 @@ export class Machine {
                 return lends(method.type) ? returned : this.made(returned.take(), held);
             }
             const inputs = yield* this.inputs(node.arguments, scope, held);
-            const result = yield* this.library(value, name, inputs) ?? this.unknown(node);
+            const result = yield* (this.library(value, name, inputs) ?? this.unknown(node));
             return this.made(result, held);
         }
         const { value } = yield* this.expression(callee, scope, held);

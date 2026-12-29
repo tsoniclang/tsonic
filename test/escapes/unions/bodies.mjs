@@ -1,4 +1,4 @@
-import { counterLog, startLog, owner } from "../../support/owners.mjs";
+import { trace, owner } from "../../support/owners.mjs";
 
 // Bodies that nobody has thought of. Each one works with places whose type is a union: `Tx` has to be finished, `K` cleans itself up, `P`
 // and `null` need nothing. A body is made of random statements. Some of them can fail, wait, or leave before the end. `judge.mjs` says
@@ -9,17 +9,16 @@ import { counterLog, startLog, owner } from "../../support/owners.mjs";
 const plain = "class P { d: int32; constructor(d: int32) { this.d = d; } }", failing = "class P { d: int32; constructor(d: int32) { this.d = d; } @drop end(this: mut<P>): void { const t = start(); } }";
 const head = fixture => `async function none(): Task<void> {}
 ${fixture?.start ?? 'async function start(): Task<void> { try { await none(); } finally { throw new Error("start"); } }'}
-${counterLog("int32")}
-function mark(log: Logs, d: int32): void { recordCount(log.value.n, (countOf(log.value.n) * 31 + d) % 1000003); }
-class Tx { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = log.clone(); this.d = d; } @finish end(this: owned<Tx>): void { mark(this.log, 1000 + this.d); } }
-class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = log.clone(); this.d = d; } @drop end(this: mut<K>): void { mark(this.log, this.d); } }
-class Bad { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = log.clone(); this.d = d; } @drop end(this: mut<Bad>): void { mark(this.log, this.d); const t = start(); } }
+${trace}
+class Tx { d: int32; constructor(d: int32) { this.d = d; } @finish end(this: owned<Tx>): void { record(1000 + this.d); } }
+class K { d: int32; constructor(d: int32) { this.d = d; } @drop end(this: mut<K>): void { record(this.d); } }
+class Bad { d: int32; constructor(d: int32) { this.d = d; } @drop end(this: mut<Bad>): void { record(this.d); const t = start(); } }
 type U = Tx | K | P | null;
-function made(log: Logs, a: boolean, b: boolean, d: int32): U { if (a) { if (b) return new Tx(log, d); return new K(log, d); } if (b) return new P(d); return null; }
-function some(log: Logs, a: boolean, b: boolean, d: int32): K | P | null { if (a) { if (b) return new K(log, d); return new P(d); } return null; }
-function maybe(log: Logs, c: boolean, d: int32): void { mark(log, d); if (c) throw new Error("maybe"); }
-async function later(log: owned<Logs>, c: owned<boolean>, d: int32): Task<void> { const k = new K(log, d); await none(); if (c) throw new Error("later"); }
-function* items(log: owned<Logs>, d: owned<int32>): Sequence<int32> { const k = new K(log, d); try { yield 1; yield 2; } finally { mark(log, d + 500); } }
+function made(a: boolean, b: boolean, d: int32): U { if (a) { if (b) return new Tx(d); return new K(d); } if (b) return new P(d); return null; }
+function some(a: boolean, b: boolean, d: int32): K | P | null { if (a) { if (b) return new K(d); return new P(d); } return null; }
+function maybe(c: boolean, d: int32): void { record(d); if (c) throw new Error("maybe"); }
+async function later(c: owned<boolean>, d: int32): Task<void> { const k = new K(d); await none(); if (c) throw new Error("later"); }
+function* items(d: owned<int32>): Sequence<int32> { const k = new K(d); try { yield 1; yield 2; } finally { record(d + 500); } }
 function look<T>(x: T): void { }
 function touch<T>(x: mut<T>): void { }
 function pass<T>(x: owned<T>): T { return move(x); }
@@ -97,14 +96,14 @@ class Bodies {
     value(env, self) {
         const { generic, fresh, lent } = this.how, d = this.digit(), others = fresh || lent ? [] : this.here(env).filter(x => x !== self);
         // Without places there is nothing that has to be finished either.
-        if (this.how.at.length === 0) return [this.pick(4) === 0 ? `new Bad(log, ${d})` : `new K(log, ${d})`, k];
+        if (this.how.at.length === 0) return [this.pick(4) === 0 ? `new Bad(${d})` : `new K(${d})`, k];
         const kind = this.pick(12);
         if (kind < 2) return ["null", nothing];
-        if (kind < 4) return lent ? ["one.clone()", tx] : generic ? ["given.pop()", tx | nothing] : [`new Tx(log, ${d})`, tx];
-        if (kind < 6) return [`new K(log, ${d})`, k];
+        if (kind < 4) return lent ? ["one.clone()", tx] : generic ? ["given.pop()", tx | nothing] : [`new Tx(${d})`, tx];
+        if (kind < 6) return [`new K(${d})`, k];
         if (kind < 7) return [`new P(${d})`, p];
-        if (kind < 9 && this.flags < 5) return generic ? [`some(log, ${this.flag()}, ${this.flag()}, ${d})`, all & ~tx] : [`made(log, ${this.flag()}, ${this.flag()}, ${d})`, all];
-        if (others.length === 0) return [`new K(log, ${d})`, k];
+        if (kind < 9 && this.flags < 5) return generic ? [`some(${this.flag()}, ${this.flag()}, ${d})`, all & ~tx] : [`made(${this.flag()}, ${this.flag()}, ${d})`, all];
+        if (others.length === 0) return [`new K(${d})`, k];
         const x = this.one(others), arms = env.get(x);
         env.set(x, gone);
         return this.pick(3) === 0 ? [`pass<${this.how.type}>(move(${x}))`, all] : [`move(${x})`, arms];
@@ -194,7 +193,7 @@ class Bodies {
             const i = `i${this.digit()}`, each = this.pick(2) === 0;
             if (each) this.settle(env, out);
             const [body, end] = arm(env, { ...how, loop: true });
-            say(each ? `for (const ${i} of items(log.clone(), ${this.digit()})) ` : `for (let ${i} = 0; ${i} < 2; ${i} += 1) `, body);
+            say(each ? `for (const ${i} of items(${this.digit()})) ` : `for (let ${i} = 0; ${i} < 2; ${i} += 1) `, body);
             return either(env, end);
         }
         if (kind === 22 && here.length > 0) {
@@ -203,17 +202,17 @@ class Bodies {
             say(`touch<${this.how.type}>(${x});`);
             return env.set(x, all);
         }
-        if (kind === 23) return say(`const o${this.digit()} = new K(log, ${this.digits});`);
+        if (kind === 23) return say(`const o${this.digit()} = new K(${this.digits});`);
         if (kind === 24 && this.how.waits !== undefined && !how.last) {
             this.settle(env, out);
-            return say(this.how.waits === "yield" ? this.one([`yield ${this.digit()};`, `yield* items(log.clone(), ${this.digit()});`]) : this.flags < 6 ? `await later(log.clone(), ${this.flag()}, ${this.digit()});` : "await none();");
+            return say(this.how.waits === "yield" ? this.one([`yield ${this.digit()};`, `yield* items(${this.digit()});`]) : this.flags < 6 ? `await later(${this.flag()}, ${this.digit()});` : "await none();");
         }
         if (kind < 28) {
             // Everything that can fail, also at the end of the scope.
             this.settle(env, out);
-            if (kind === 25) return say(this.pick(2) === 0 ? `const t${this.digit()} = start();` : `const b${this.digit()} = new Bad(log, ${this.digits});`);
+            if (kind === 25) return say(this.pick(2) === 0 ? `const t${this.digit()} = start();` : `const b${this.digit()} = new Bad(${this.digits});`);
             if (kind === 26 && inner) { say(`throw new Error("${this.digit()}");`); return null; }
-            return this.flags < 6 ? say(`maybe(log, ${this.flag()}, ${this.digit()});`) : say(`mark(log, ${this.digit()});`);
+            return this.flags < 6 ? say(`maybe(${this.flag()}, ${this.digit()});`) : say(`record(${this.digit()});`);
         }
         if (kind < 31 && inner) return this.leave(env, how, out, say);
         if (kind === 31 && inner) {
@@ -230,7 +229,7 @@ class Bodies {
     waiting(env, depth, how, say) {
         const back = at => {
             // Mostly a result that cleans itself up, because a lost `Tx` is refused.
-            const rows = [], plain = this.how.leaves !== "value" ? "" : this.pick(4) > 0 ? `new K(log, ${this.digit()})` : null, text = plain ?? this.value(at, null)[0];
+            const rows = [], plain = this.how.leaves !== "value" ? "" : this.pick(4) > 0 ? `new K(${this.digit()})` : null, text = plain ?? this.value(at, null)[0];
             this.settle(at, rows);
             return [...rows, node("statement", `return${text === "" ? "" : ` ${text}`};`)].flatMap(row => [row, " "]);
         };
@@ -240,7 +239,7 @@ class Bodies {
             return null;
         }
         const body = node("block", "{ ", node("statement", first), " ", ...back(new Map(after)), "}");
-        const call = this.flags < 6 ? [node("statement", `maybe(log, ${this.flag()}, ${this.digit()});`), " "] : [];
+        const call = this.flags < 6 ? [node("statement", `maybe(${this.flag()}, ${this.digit()});`), " "] : [];
         const [finalizer] = this.pick(2) === 0 ? [node("block", "{ ", ...call, "}")] : this.block(either(env, after), depth - 1, { last: true, leaves: true });
         say("{ ", fails(), " try ", body, " finally ", finalizer, " }");
         return null;
@@ -297,72 +296,68 @@ class Bodies {
 const inputs = count => Array.from({ length: count }, (_, at) => `, c${at}: boolean`).join("");
 const kept = count => inputs(count).replaceAll("boolean", "owned<boolean>");
 const answers = count => Array.from({ length: count }, (_, at) => `, ((way >> ${at}) & 1) === 1`).join("");
-const main = (call, how = "") => `export ${how === "" ? "function" : "async function"} run(way: int32): ${how === "" ? "int32" : "Task<int32>"} { ${startLog()} try { ${call} mark(log, 88); } catch { mark(log, 99); } return countOf(log.value.n); }`;
-const holder = (more, fromLog = false) => `class H {
-    log: origins<Logs, log>; w: int32;
-    s: origins<U, ${fromLog ? "log" : "s"}>; t: origins<U, ${fromLog ? "log" : "t"}>;
-    ${more}
-}`;
-const filled = "constructor(log: Logs, w: int32, s: owned<U>, t: owned<U>) { this.log = log.clone(); this.w = w; this.s = move(s); this.t = move(t); }";
+const main = (call, how = "") => `export ${how === "" ? "function" : "async function"} run(way: int32): ${how === "" ? "string" : "Task<string>"} { try { ${call} record(88); } catch { record(99); } return history(); }`;
+const holder = more => `class H { w: int32; s: U; t: U; ${more} }`;
+const filled = "constructor(w: int32, s: owned<U>, t: owned<U>) { this.w = w; this.s = move(s); this.t = move(t); }";
 const done = "@finish done(this: owned<H>): void { if (is<Tx>(this.s)) move(this.s).end(); if (is<Tx>(this.t)) move(this.t).end(); }";
 
 // A type that can be copied and has a release, and one without.
 const counted = `${owner}
 class View implements Clone { readonly x: borrow<X, x>; constructor(x: X) { this.x = x; } }
-class X { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = log.clone(); this.d = d; } @drop end(this: mut<X>): void { mark(this.log, this.d); } }`;
-const each = call => `function first(log: Logs, way: int32): void { { const x = new Owner<X>(new X(log, 2001)); ${call("View", "new View(x.share())")} } mark(log, 77); }
-function second(log: Logs, way: int32): void { ${call("int32", "7")} mark(log, 77); }`;
-const boxed = (text, type) => text.replace(/new K\(log, (\d+)\)/g, `new Box<${type}>(log, $1, one.clone())`).replace(/\bK\b/g, `Box<${type}>`)
+class X { d: int32; constructor(d: int32) { this.d = d; } @drop end(this: mut<X>): void { record(this.d); } }`;
+const each = call => `function first(way: int32): void { { const x = new Owner<X>(new X(2001)); ${call("View", "new View(x.share())")} } record(77); }
+function second(way: int32): void { ${call("int32", "7")} record(77); }`;
+const boxed = (text, type) => text.replace(/new K\((\d+)\)/g, `new Box<${type}>($1, one.clone())`).replace(/\bK\b/g, `Box<${type}>`)
     .replace(/\bmade\(/g, `madeOf<${type}>(one.clone(), `).replace(/\bput\(/g, `putOf<${type}>(`);
 
 // Where the two places are. `first` is what they hold at the beginning, `body` the statements, and `count` the number of answers. Without
 // `known` the first value counts by its type.
 const places = {
     result: { at: [], leaves: "value", around: (body, first, count) =>
-        `function f(log: Logs${inputs(count)}): K | Bad { ${body} return new K(log, 98); }
-function g(log: Logs${inputs(count)}): K | Bad { return f(log${Array.from({ length: count }, (_, at) => `, c${at}`).join("")}); }\n${main(`const r = g(log${answers(count)}); mark(log, 77);`)}` },
+        `function f(${inputs(count).slice(2)}): K | Bad { ${body} return new K(98); }
+function g(${inputs(count).slice(2)}): K | Bad { return f(${Array.from({ length: count }, (_, at) => `c${at}`).join(", ")}); }\n${main(`const r = g(${answers(count).slice(2)}); record(77);`)}` },
     awaited: { at: [], leaves: "value", waits: "await", around: (body, first, count) =>
-        `async function f(log: owned<Logs>${kept(count)}): Task<K | Bad> { ${body} return new K(log, 98); }
-async function g(log: owned<Logs>${kept(count)}): Task<K | Bad> { return await f(log.clone()${Array.from({ length: count }, (_, at) => `, c${at}`).join("")}); }\n${main(`const r = await g(log.clone()${answers(count)}); mark(log, 77);`, "async")}` },
+        `async function f(${kept(count).slice(2)}): Task<K | Bad> { ${body} return new K(98); }
+async function g(${kept(count).slice(2)}): Task<K | Bad> { return await f(${Array.from({ length: count }, (_, at) => `c${at}`).join(", ")}); }\n${main(`const r = await g(${answers(count).slice(2)}); record(77);`, "async")}` },
     local: { at: ["a", "b"], known: true, leaves: "value", around: (body, first, count) =>
-        `function f(log: Logs${inputs(count)}): U { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} return null; }\n${main(`const r = f(log${answers(count)}); mark(log, 77); put(move(r));`)}` },
+        `function f(${inputs(count).slice(2)}): U { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} return null; }\n${main(`const r = f(${answers(count).slice(2)}); record(77); put(move(r));`)}` },
     input: { at: ["a", "b"], leaves: "value", around: (body, first, count) =>
-        `function f(log: Logs, a: owned<U>, b: owned<U>${inputs(count)}): U { ${body} return null; }\n${main(`const r = f(log, ${first.join(", ")}${answers(count)}); mark(log, 77); put(move(r));`)}` },
+        `function f(a: owned<U>, b: owned<U>${inputs(count)}): U { ${body} return null; }\n${main(`const r = f(${first.join(", ")}${answers(count)}); record(77); put(move(r));`)}` },
     sequence: { at: ["a", "b"], known: true, leaves: "nothing", waits: "yield", around: (body, first, count) =>
-        `function* f(log: owned<Logs>${kept(count)}): Sequence<int32> { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} }\n${
-            main(`let left = way >> ${count}; for (const n of f(log.clone()${answers(count)})) { mark(log, 300 + n); if (left === 1) break; left = left === 0 ? 0 : left - 1; }`)}`, more: 2 },
+        `function* f(${kept(count).slice(2)}): Sequence<int32> { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} }\n${
+            main(`let left = way >> ${count}; for (const n of f(${answers(count).slice(2)})) { record(300 + n); if (left === 1) break; left = left === 0 ? 0 : left - 1; }`)}`, more: 2 },
     task: { at: ["a", "b"], known: true, leaves: "nothing", waits: "await", around: (body, first, count, fixture) =>
-        `async function f(log: owned<Logs>${kept(count)}): Task<void> { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} }\n${
-            main(`const t = f(log.clone()${answers(count)}); mark(log, 66); if (((way >> ${count}) & 1) === 0) { await move(t); }${fixture ? " else { await none(); await move(t); }" : ""}`, "async")}`, more: 1 },
+        `async function f(${kept(count).slice(2)}): Task<void> { let a: U = ${first[0]}; let b: U = ${first[1]}; ${body} }\n${
+            main(`const t = f(${answers(count).slice(2)}); record(66); if (((way >> ${count}) & 1) === 0) { await move(t); }${fixture ? " else { await none(); await move(t); }" : ""}`, "async")}`, more: 1 },
     generic: { at: ["a", "b"], known: true, leaves: "nothing", generic: true, type: "T | K | P | null", around: (body, first, count) =>
-        `class X { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = log.clone(); this.d = d; } @drop end(this: mut<X>): void { mark(this.log, this.d); } }
-function f<T>(log: Logs, given: mut<T[]>, taken: mut<T[]>${inputs(count)}): void { let a: T | K | P | null = ${first[0]}; let b: T | K | P | null = ${first[1]}; ${body} }
-${["X", "K"].map(type => `function with${type}(log: Logs, way: int32): void { let given: ${type}[] = [${[1, 2, 3, 4].map(n => `new ${type}(log, ${2000 + n})`).join(", ")}]; let taken: ${type}[] = []; f<${type}>(log, given, taken${answers(count)}); mark(log, 77); }`).join("\n")}
-${main(`if (((way >> ${count}) & 1) === 0) withX(log, way); else withK(log, way);`)}`, more: 1 },
+        `class X { d: int32; constructor(d: int32) { this.d = d; } @drop end(this: mut<X>): void { record(this.d); } }
+function f<T>(given: mut<T[]>, taken: mut<T[]>${inputs(count)}): void { let a: T | K | P | null = ${first[0]}; let b: T | K | P | null = ${first[1]}; ${body} }
+${["X", "K"].map(type => `function with${type}(way: int32): void { let given: ${type}[] = [${[1, 2, 3, 4].map(n => `new ${type}(${2000 + n})`).join(", ")}]; let taken: ${type}[] = []; f<${type}>(given, taken${answers(count)}); record(77); }`).join("\n")}
+${main(`if (((way >> ${count}) & 1) === 0) withX(way); else withK(way);`)}`, more: 1 },
     // The places belong to the caller. A write releases what is there, and only the instance knows how.
     lent: { at: ["a", "b"], leaves: "nothing", generic: true, lent: true, type: "T | K | P | null", around: (body, first, count) =>
         `${counted}
-function f<T extends Clone>(log: Logs, one: T, a: mut<T | K | P | null>, b: mut<T | K | P | null>${inputs(count)}): void { ${body} }
-${each((type, one) => `const one: ${type} = ${one}; let a: ${type} | K | P | null = ${first[0]}; let b: ${type} | K | P | null = ${first[1]}; f<${type}>(log, one, a, b${answers(count)});`)}
-${main(`if (((way >> ${count}) & 1) === 0) first(log, way); else second(log, way);`)}`, more: 1 },
+function f<T extends Clone>(one: T, a: mut<T | K | P | null>, b: mut<T | K | P | null>${inputs(count)}): void { ${body} }
+${each((type, one) => `const one: ${type} = ${one}; let a: ${type} | K | P | null = ${first[0]}; let b: ${type} | K | P | null = ${first[1]}; f<${type}>(one, a, b${answers(count)});`)}
+${main(`if (((way >> ${count}) & 1) === 0) first(way); else second(way);`)}`, more: 1 },
     // In place of `K` a class that contains one and a `T`. Somebody has to finish another arm.
     boxed: { at: ["a", "b"], leaves: "nothing", type: "W<T>", around: (body, first, count) =>
         `${counted}
-class Box<T> { k: origins<K, log>; item: origins<T, item>; constructor(log: Logs, d: int32, item: owned<T>) { this.k = new K(log, d); this.item = move(item); } }
+class Box<T> { k: K; item: origins<T, item>; constructor(d: int32, item: owned<T>) { this.k = new K(d); this.item = move(item); } }
 type W<T> = Tx | Box<T> | P | null;
-function madeOf<T extends Clone>(one: owned<T>, log: Logs, a: boolean, b: boolean, d: int32): origins<W<T>, one | log> { if (a) { if (b) return new Tx(log, d); return new Box<T>(log, d, move(one)); } if (b) return new P(d); return null; }
+function madeOf<T extends Clone>(one: owned<T>, a: boolean, b: boolean, d: int32): origins<W<T>, one> { if (a) { if (b) return new Tx(d); return new Box<T>(d, move(one)); } if (b) return new P(d); return null; }
 function putOf<T extends Clone>(x: owned<W<T>>): void { if (is<Tx>(x)) move(x).end(); }
-function f<T extends Clone>(log: Logs, one: T, a: owned<W<T>>, b: owned<W<T>>${inputs(count)}): void { ${boxed(body, "T")} }
-${each((type, one) => `const one: ${type} = ${one}; f<${type}>(log, one, ${first.map(text => boxed(text, type)).join(", ")}${answers(count)});`)}
-${main(`if (((way >> ${count}) & 1) === 0) first(log, way); else second(log, way);`)}`, more: 1 },
+function f<T extends Clone>(one: T, a: owned<W<T>>, b: owned<W<T>>${inputs(count)}): void { ${boxed(body, "T")} }
+${each((type, one) => `const one: ${type} = ${one}; f<${type}>(one, ${first.map(text => boxed(text, type)).join(", ")}${answers(count)});`)}
+${main(`if (((way >> ${count}) & 1) === 0) first(way); else second(way);`)}`, more: 1 },
     // Each field gets its last value at the end, so the object is always complete.
     constructor: { at: ["this.s", "this.t"], fresh: true, around: (body, first, count) =>
-        `${holder(`constructor(log: Logs${inputs(count)}) { this.log = log.clone(); this.w = 0; ${body} this.s = ${first[0]}; this.t = ${first[1]}; } ${done}`, true)}\n${main(`const h = new H(log${answers(count)}); move(h).done();`)}` },
+        `${holder(`constructor(${inputs(count).slice(2)}) { this.w = 0; ${body} this.s = ${first[0]}; this.t = ${first[1]}; } ${done}`)}\n${main(`const h = new H(${answers(count).slice(2)}); move(h).done();`)}` },
     finisher: { at: ["this.s", "this.t"], leaves: "nothing", around: (body, first, count) =>
-        `${holder(`${filled} @finish done(this: owned<H>): void { const log = this.log.clone(); const way = this.w; ${Array.from({ length: count }, (_, at) => `const c${at} = ((way >> ${at}) & 1) === 1; `).join("")}${body} }`)}\n${
-            main(`const h = new H(log, way, ${first.join(", ")}); move(h).done();`)}` },
+        `${holder(`${filled} @finish done(this: owned<H>): void { const way = this.w; ${Array.from({ length: count }, (_, at) => `const c${at} = ((way >> ${at}) & 1) === 1; `).join("")}${body} }`)}\n${
+            main(`const h = new H(way, ${first.join(", ")}); move(h).done();`)}` },
     object: { at: ["h.s", "h.t"], around: (body, first, count) =>
-        `${holder(`${filled} ${done}`)}\nfunction f(log: Logs${inputs(count)}): void { let h = new H(log, 0, ${first.join(", ")}); { ${body} } move(h).done(); }\n${main(`f(log${answers(count)});`)}` },
+        `${holder(`${filled} ${done}`)}\nfunction f(${inputs(count).slice(2)}): void { let h = new H(0, ${first.join(", ")}); { ${body} } move(h).done(); }\n${main(`f(${answers(count).slice(2)});`)}` },
 };
 export const forms = Object.keys(places);
 

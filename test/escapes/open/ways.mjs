@@ -1,4 +1,4 @@
-import { counterLog, startLog, items } from "../../support/owners.mjs";
+import { trace, items } from "../../support/owners.mjs";
 
 // Generic functions in which the error of one type parameter leads to a state that no other way leads to: a value that is gone,
 // that is only partly there, that has been finished, or that has another one in its place. Something is released afterwards. An
@@ -7,11 +7,10 @@ import { counterLog, startLog, items } from "../../support/owners.mjs";
 export const head = fixture => `
 async function none(): Task<void> { }
 ${fixture?.start ?? 'async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }'}
-${counterLog("int64")}
+${trace}
 ${items}
-function digitOf(log: Logs, d: int64): void { recordCount(log.value.n, countOf(log.value.n) * 10 + d); }
-class Quiet implements Clone { log: Logs; d: int64; constructor(log: Logs, d: int64) { this.log = log.clone(); this.d = d; } [operators.clone](this: Quiet): Quiet { return new Quiet(this.log, this.d); } @drop end(this: mut<Quiet>): void { digitOf(this.log, this.d); } }
-class Loud implements Clone { log: Logs; d: int64; constructor(log: Logs, d: int64) { this.log = log.clone(); this.d = d; } [operators.clone](this: Loud): Loud { return new Loud(this.log, this.d); } @drop end(this: mut<Loud>): void { digitOf(this.log, this.d); const t = start(); } }
+class Quiet implements Clone { d: int32; constructor(d: int32) { this.d = d; } [operators.clone](this: Quiet): Quiet { return new Quiet(this.d); } @drop end(this: mut<Quiet>): void { record(this.d); } }
+class Loud implements Clone { d: int32; constructor(d: int32) { this.d = d; } [operators.clone](this: Loud): Loud { return new Loud(this.d); } @drop end(this: mut<Loud>): void { record(this.d); const t = start(); } }
 type Good = Quiet;
 type Bad = Loud;
 class Box<X> { two: { a: X, b: X }; constructor(two: owned<{ a: X, b: X }>) { this.two = move(two); } }
@@ -25,7 +24,7 @@ const holders = [
     { name: "input", fixed: true, made: "", out: "kept.push(move(a));", back: x => `a = move(${x});`, all: "kept.push(move(a));", again: "a = move(e);" },
     { name: "record", made: "let p: { a: X, b: X } = { a: move(a), b: move(b) };", out: "kept.push(move(p.a));", back: x => `p.a = move(${x});`, all: "pairs.push(move(p));", again: "p = { a: move(e), b: move(f) };" },
     { name: "both parts", made: "let p: { a: X, b: X } = { a: move(a), b: move(b) };", out: "kept.push(move(p.a)); kept.push(move(p.b));", back: x => `p.b = move(${x}); p.a = move(g);`, all: "pairs.push(move(p));", again: "p = { a: move(e), b: move(f) };" },
-    { name: "object", made: "let p = new Side<X>(move(a), new Loud(log, 8));", out: "kept.push(move(p.a));", back: x => `p.a = move(${x});`, all: "sides.push(move(p));", again: "p = new Side<X>(move(e), new Shared<Loud>(new Loud(log, 7)));" },
+    { name: "object", made: "let p = new Side<X>(move(a), new Loud(8));", out: "kept.push(move(p.a));", back: x => `p.a = move(${x});`, all: "sides.push(move(p));", again: "p = new Side<X>(move(e), new Loud(7));" },
     { name: "nested", made: "let p = new Box<X>({ a: move(a), b: move(b) });", out: "kept.push(move(p.two.a));", back: x => `p.two.a = move(${x});`, all: "boxes.push(move(p));", again: "p.two = { a: move(e), b: move(f) };" },
     { name: "inner", made: "let p = new Box<X>({ a: move(a), b: move(b) });", out: "pairs.push(move(p.two));", back: x => `p.two = { a: move(${x}), b: move(g) };`, all: "boxes.push(move(p));", again: "p = new Box<X>({ a: move(e), b: move(f) });" },
     { name: "perhaps", made: "let p: X | null = move(a);", out: "maybes.push(move(p));", back: x => `p = move(${x});`, all: "maybes.push(move(p));", again: "p = move(e);" },
@@ -78,13 +77,13 @@ const gates = [
 ];
 
 const guards = [
-    { name: "handler", text: body => `try { ${body} } catch { digitOf(log, 8); return 2; }` },
-    { name: "finalizer", text: body => `try { ${body} } finally { digitOf(log, 9); }` },
+    { name: "handler", text: body => `try { ${body} } catch { record(8); return 2; }` },
+    { name: "finalizer", text: body => `try { ${body} } finally { record(9); }` },
 ];
 
 const types = ["int32", "Good", "Bad"];
 const classes = new Map([["Good", "Quiet"], ["Bad", "Loud"]]);
-const valueOf = (type, digit) => type === "int32" ? String(digit) : `new ${classes.get(type)}(log, ${digit})`;
+const valueOf = (type, digit) => type === "int32" ? String(digit) : `new ${classes.get(type)}(${digit})`;
 
 const values = ["a", "b", "c", "d", "e", "f", "g"];
 
@@ -96,7 +95,7 @@ function bodyOf({ holder, effect, end, gate, guard, outside }) {
         : `{ ${holder.made} ${steps} }`).replaceAll("HOLD", gate.text);
     const used = values.filter(name => new RegExp(`\\bmove\\(${name}\\)`).test(inside)), taken = gate.taken ? ", u: owned<T>" : "";
     const lists = "kept: mut<X[]>, others: mut<X[]>, pairs: mut<{ a: X, b: X }[]>, boxes: mut<Box<X>[]>, sides: mut<Side<X>[]>, maybes: mut<(X | null)[]>";
-    const text = `(log: Logs, n0: int32, t: mut<T>, us: mut<T[]>${taken}, ${lists}${used.map(name => `, ${name}: owned<X>`).join("")}): int32 { let n = n0; ${guard.text(inside)} return 7; }`;
+    const text = `(n0: int32, t: mut<T>, us: mut<T[]>${taken}, ${lists}${used.map(name => `, ${name}: owned<X>`).join("")}): int32 { let n = n0; ${guard.text(inside)} return 7; }`;
     return { text, used, taken: gate.taken };
 }
 
@@ -104,7 +103,7 @@ const written = (text, t, x) => text.replace(/\bT\b/g, t).replace(/\bX\b/g, x);
 
 function caller(call, { used, taken }, t, x) {
     const inputs = used.map(name => `, ${valueOf(x, values.indexOf(name) + 1)}`).join("");
-    return `export function run(n: int32): string { ${startLog()} let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let pairs: { a: ${x}, b: ${x} }[] = []; let boxes: Box<${x}>[] = []; let sides: Side<${x}>[] = []; let maybes: (${x} | null)[] = []; code = ${call}(log, n, t, us${taken ? `, ${valueOf(t, 3)}` : ""}, kept, others, pairs, boxes, sides, maybes${inputs}); digitOf(log, 0); } catch { code += 90; } return \`\${countOf(log.value.n)} \${code}\`; }`;
+    return `export function run(n: int32): string { let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let pairs: { a: ${x}, b: ${x} }[] = []; let boxes: Box<${x}>[] = []; let sides: Side<${x}>[] = []; let maybes: (${x} | null)[] = []; code = ${call}(n, t, us${taken ? `, ${valueOf(t, 3)}` : ""}, kept, others, pairs, boxes, sides, maybes${inputs}); record(0); } catch { code += 90; } return \`\${history()} \${code}\`; }`;
 }
 
 // Every one of them, or one of `every`: `{ name, template, generic, written }`.

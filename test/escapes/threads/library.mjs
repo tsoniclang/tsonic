@@ -18,10 +18,11 @@ const items = [
 ];
 
 // A project of one module that can import the library as "native".
-export function withLibrary(text) {
+export function withLibrary(text, names) {
+    const selected = Array.isArray(names) ? items.filter(row => names.includes(row.name)) : items;
     return {
         modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text }],
-        maps: [["app", "native", ["sys", "native"]]], library: true, ambient: { sys: ["lang:all"] },
-        libraries: [{ instance: "sys", module: "native", native: "Native", content: "1", items }],
+        maps: [["app", "native", ["sys", "native"]]], library: true,
+        libraries: [{ instance: "sys", module: "native", native: "Native", content: "1", items: selected }],
     };
 }

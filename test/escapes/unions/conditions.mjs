@@ -1,12 +1,11 @@
-import { counterLog, startLog } from "../../support/owners.mjs";
+import { numbered, startLog } from "../../support/owners.mjs";
 
 // Conditions of several parts about a union `w: Tx | K | null`, in which somebody has to finish the `Tx`. For each way of a condition
 // there are two programs. One needs the type of `w` to be `K | null` there, and the other one that nothing is owed. Both are right, or
 // both are wrong. `possible` says whether a `Tx` can be there when the condition runs, without asking the compiler.
-const head = `${counterLog("int32", ["made", "ended"])}
-function add(count: Word<int32>): void { recordCount(count, countOf(count) + 1); }
-class Tx { log: Logs; constructor(log: Logs) { this.log = log.clone(); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
-class K { log: Logs; constructor(log: Logs) { this.log = log.clone(); add(log.value.made); } @drop end(this: mut<K>): void { add(this.log.value.ended); } }
+const head = `${numbered}
+class Tx { id: int32; constructor(log: Logs) { this.id = fresh(log); } @finish end(this: owned<Tx>): void { record(this.id); } }
+class K { id: int32; constructor(log: Logs) { this.id = fresh(log); } @drop end(this: mut<K>): void { record(this.id); } }
 type U = Tx | K | null;
 function settle(w: owned<U>): void { if (is<Tx>(w)) { move(w).end(); } }
 function view(w: K | null): void { }
@@ -116,7 +115,7 @@ export function run(): int32 {
     for (let i: int32 = 0; i < 24; i += 1) {
         ${startLog()} const w = i % 3; const b = i % 2 === 0; const c = i % 4 < 2; const d = i % 8 < 4;
         { ${place.call} }
-        if (countOf(log.value.made) !== countOf(log.value.ended)) wrong += 1;
+        if (released() < 0) wrong += 1;
     }
     return wrong;
 }

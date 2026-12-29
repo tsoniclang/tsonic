@@ -1,11 +1,10 @@
-import { startLog } from "../../support/owners.mjs";
 
 // More generic functions of the kind of `open-ways.mjs`, one by one: what the error of a type parameter passes on the way to a
 // handler. Constructors, results that wait, functions, methods, arrows, sequences, tasks, unions and loans. What stands in ‹ › is
 // there in the generic text only. The twin has the types of the instance in its place.
 import { head } from "./ways.mjs";
 
-// `HOLD` is what can fail. The function has `log`, `n`, `us: mut<T[]>`, `t: mut<T>`, `kept`, `others` and `maybes` for values of X,
+// `HOLD` is what can fail. The function has `n`, `us: mut<T[]>`, `t: mut<T>`, `kept`, `others` and `maybes` for values of X,
 // and owns `a`, `b`, `c` and `d` of X.
 const both = "‹<T extends Clone, X extends Clone>›", given = "‹<T, X>›";
 const shapes = [
@@ -73,7 +72,7 @@ const shapes = [
     { name: "loan that ends", more: ["class Seen‹<X>› { r: borrow<X>; constructor(r: X) { this.r = r; } see(): int32 { return 1; } }"],
         body: "let p = move(a); try { const r = new Seen‹<X>›(p); HOLD n += r.see(); } catch { p = move(b); } p = move(c);" },
     { name: "throw that a release replaces", body: "try { const p = move(a); throw new Error(\"q\"); } catch { kept.push(move(b)); } HOLD" },
-    { name: "container", body: "let m = new Items<X>(); m.values.push(move(a)); try { HOLD m.values[0] = move(b); } catch { m.remove(0); } if (m.values.len() === 0) m.values.push(move(c)); else m.values[0] = move(c);" },
+    { name: "container", body: "let m = new Items<X>(); m.push(move(a)); try { HOLD m.set(0, move(b)); } catch { m.remove(0); } if (m.values.len() === 0) m.push(move(c)); else m.set(0, move(c));" },
     { name: "pattern", body: "const pair: { a: X, b: X } = { a: move(a), b: move(b) }; try { const { a: x, b: y } = move(pair); HOLD kept.push(move(x)); } catch { kept.push(move(c)); }" },
     { name: "choice", body: "const p = n === 5 ? move(a) : move(b); try { HOLD } catch { kept.push(move(p)); return 3; }" },
     { name: "condition", body: "if (n === 5) { try { HOLD } catch { kept.push(move(a)); } } else kept.push(move(a)); HOLD" },
@@ -81,33 +80,33 @@ const shapes = [
 
 const gates = [["elements", "us.clear();", false], ["store", "t = move(u);", true]];
 const guards = [
-    ["handler", body => `try { ${body} } catch { digitOf(log, 8); return 2; }`],
-    ["finalizer", body => `try { ${body} } finally { digitOf(log, 9); }`],
+    ["handler", body => `try { ${body} } catch { record(8); return 2; }`],
+    ["finalizer", body => `try { ${body} } finally { record(9); }`],
     ["nothing", body => body],
 ];
 const types = ["int32", "Good", "Bad"];
 const classes = new Map([["Good", "Quiet"], ["Bad", "Loud"]]);
-const valueOf = (type, digit) => type === "int32" ? String(digit) : `new ${classes.get(type)}(log, ${digit})`;
+const valueOf = (type, digit) => type === "int32" ? String(digit) : `new ${classes.get(type)}(${digit})`;
 const marked = text => text.replaceAll(/[‹›]/g, "");
 const twin = (text, t, x) => text.replaceAll(/‹[^›]*›/g, "").replaceAll(/\bT\b/g, t).replaceAll(/\bX\b/g, x);
 
 function textOf(shape, [, hold, taken], [, guard], waits) {
     if (waits) {
         const inside = guard(`try { const w = await later${given}(move(own), move(a)); n += w; } catch { kept.push(move(b)); }`);
-        const text = `async function g${both}(log: owned<Logs>, n0: int32, own: owned<T[]>, a: owned<X>, b: owned<X>): Task<int32> { let n = n0; let kept: X[] = []; ${inside} return n; }`;
-        const call = (t, x) => `code = await g‹<${t}, ${x}>›(log.clone(), n, [${valueOf(t, 4)}, ${valueOf(t, 5)}], ${valueOf(x, 6)}, ${valueOf(x, 7)});`;
+        const text = `async function g${both}(n0: int32, own: owned<T[]>, a: owned<X>, b: owned<X>): Task<int32> { let n = n0; let kept: X[] = []; ${inside} return n; }`;
+        const call = (t, x) => `code = await g‹<${t}, ${x}>›(n, [${valueOf(t, 4)}, ${valueOf(t, 5)}], ${valueOf(x, 6)}, ${valueOf(x, 7)});`;
         return { text: [...shape.more, text].join("\n"), call };
     }
     const held = shape.body.includes("HOLD") && taken;
     const inside = guard(`{ ${shape.body} }`).replaceAll("HOLD", hold);
     const used = ["a", "b", "c", "d"].filter(name => new RegExp(`\\bmove\\(${name}\\)|\\bf = move.*\\(${name}\\)`).test(inside));
-    const inputs = `log: Logs, n0: int32, t: mut<T>, us: mut<T[]>, kept: mut<X[]>, others: mut<X[]>, maybes: mut<(X | null)[]>${held ? ", u: owned<T>" : ""}${shape.owned ? ", own: owned<T[]>" : ""}${used.map(name => `, ${name}: owned<X>`).join("")}`;
+    const inputs = `n0: int32, t: mut<T>, us: mut<T[]>, kept: mut<X[]>, others: mut<X[]>, maybes: mut<(X | null)[]>${held ? ", u: owned<T>" : ""}${shape.owned ? ", own: owned<T[]>" : ""}${used.map(name => `, ${name}: owned<X>`).join("")}`;
     const parts = [...shape.more ?? [], `function g${both}(${inputs}): int32 { let n = n0; ${inside} return n; }`];
-    const call = (t, x) => `code = g‹<${t}, ${x}>›(log, n, t, us, kept, others, maybes${held ? `, ${valueOf(t, 3)}` : ""}${shape.owned ? `, [${valueOf(t, 4)}, ${valueOf(t, 5)}]` : ""}${used.map((name, i) => `, ${valueOf(x, i + 6)}`).join("")});`;
+    const call = (t, x) => `code = g‹<${t}, ${x}>›(n, t, us, kept, others, maybes${held ? `, ${valueOf(t, 3)}` : ""}${shape.owned ? `, [${valueOf(t, 4)}, ${valueOf(t, 5)}]` : ""}${used.map((name, i) => `, ${valueOf(x, i + 6)}`).join("")});`;
     return { text: parts.join("\n"), call };
 }
 
-const caller = (call, t, x, waits) => `export ${waits ? "async " : ""}function run(n: int32): ${waits ? "Task<string>" : "string"} { ${startLog()} let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let maybes: (${x} | null)[] = []; ${call} digitOf(log, 0); } catch { code += 90; } return \`\${countOf(log.value.n)} \${code}\`; }`;
+const caller = (call, t, x, waits) => `export ${waits ? "async " : ""}function run(n: int32): ${waits ? "Task<string>" : "string"} { let code: int32 = 0; try { let t: ${t} = ${valueOf(t, 1)}; let us: ${t}[] = [${valueOf(t, 2)}]; let kept: ${x}[] = []; let others: ${x}[] = [${valueOf(x, 9)}]; let maybes: (${x} | null)[] = []; ${call} record(0); } catch { code += 90; } return \`\${history()} \${code}\`; }`;
 
 export function* programs(every = 1, from = 0, fixture) {
     let count = 0;

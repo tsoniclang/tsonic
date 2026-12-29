@@ -1,4 +1,4 @@
-import { counterLog, startLog } from "../../support/owners.mjs";
+import { numbered, startLog } from "../../support/owners.mjs";
 
 // An owner whose type is a union with an arm that somebody has to finish. A program is a sequence of steps, and `follow` says what is
 // known after each step. That is the rule in its simplest form: how much a value can need at most, which arms the checker still allows,
@@ -7,12 +7,10 @@ import { counterLog, startLog } from "../../support/owners.mjs";
 // of the same function, and it can hit a return whose value nobody gets then.
 
 const log = "Logs";
-const counts = "recordCount(this.log.value.n, countOf(this.log.value.n) + ";
 const lines = fixture => [
-    counterLog(),
-    // Each object counts one when it is made, and a thousand when it ends in the way that belongs to its class.
-    ...["Tx", "Ty"].map(name => `class ${name} { log: ${log}; constructor(log: ${log}) { this.log = log.clone(); ${counts}1); } @finish end(this: owned<${name}>): void { ${counts}1000); } }`),
-    `class K { log: ${log}; constructor(log: ${log}) { this.log = log.clone(); ${counts}1); } @drop close(this: mut<K>): void { ${counts}1000); } }`,
+    numbered,
+    ...["Tx", "Ty"].map(name => `class ${name} { id: int32; constructor(log: ${log}) { this.id = fresh(log); } @finish end(this: owned<${name}>): void { record(this.id); } }`),
+    `class K { id: int32; constructor(log: ${log}) { this.id = fresh(log); } @drop close(this: mut<K>): void { record(this.id); } }`,
     "function may(fails: boolean): void { if (fails) throw new Error(\"on the way\"); }",
     "async function tick(): Task<void> { }",
     fixture?.start ?? "async function start(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
@@ -153,7 +151,7 @@ const places = [
 ];
 
 // What the program does with all sequences of answers that `work` can get.
-const run = n => `export function run(way: int32): int32 { ${startLog()} try { work(log${Array.from({ length: n }, (_, at) => `, ((way >> ${at}) & 1) === 1`).join("")}); } catch (e) {} return countOf(log.value.n); }`;
+const run = n => `export function run(way: int32): int32 { ${startLog()} try { work(log${Array.from({ length: n }, (_, at) => `, ((way >> ${at}) & 1) === 1`).join("")}); } catch (e) {} return released(); }`;
 
 export function* programs(count, fixture) {
     const pick = random(7), seen = new Set();
@@ -176,4 +174,4 @@ export function* programs(count, fixture) {
 }
 
 // Every object that was made has ended once.
-export const endedOnce = result => result % 1000 === Math.floor(result / 1000);
+export const endedOnce = result => result >= 0;

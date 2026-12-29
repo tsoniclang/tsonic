@@ -1,6 +1,7 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { boundary } from "../cases/boundary.mjs";
 import { least, programs as bodies } from "./unions/bodies.mjs";
 import { programs as conditions, small } from "./unions/conditions.mjs";
 import { programs as described } from "./described.mjs";
@@ -24,7 +25,21 @@ import { programs as waysIn } from "./ways-in.mjs";
 import { programs as waysOut } from "./ways-out.mjs";
 import { writes } from "./unions/writes.mjs";
 
-const alone = source => ({ source, library: true });
+// Keep the native effects identical to the case boundary. Only record and notes are called here.
+const lines = boundary.text.split("\n");
+const events = { ...boundary, text: lines.filter((line, i) =>
+    line.startsWith("import ") || /^export declare function (record|notes)\(/.test(line) ||
+    /^export declare function (record|notes)\(/.test(lines[i + 1])).join("\n") };
+const alone = source => source.includes('from "./boundary"') ? {
+    modules: [{ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: source }, events], library: true,
+} : { source, library: true };
+
+function ledProject(text, row) {
+    if (!row.native) return alone(text);
+    const project = withLibrary(text, ["free", "keep", "tied"]);
+    project.modules.push(events);
+    return project;
+}
 
 test("no way into an object that stays lets a loan of a local in", () => { assert.equal(check(waysIn(), alone), 1848); });
 test("no container takes a loan of a local out of its function", () => { assert.equal(check(waysOut(), alone), 2295); });
@@ -83,7 +98,7 @@ const some = usual => [Number(process.env.EVERY ?? usual), Number(process.env.FR
 const instances = row => [row.generic, row.written];
 
 test("a handler or a finalizer that only a failed release leads to counts like any other one", () => {
-    const { count, accepted } = agree(led(...some(61)), (text, row) => row.native ? withLibrary(text) : alone(text), row => [row.released, row.thrown]);
+    const { count, accepted } = agree(led(...some(61)), ledProject, row => [row.released, row.thrown]);
     assert.ok(count > 1000 && accepted > 500, `${accepted} of ${count}`);
 });
 test("a generic function is accepted for a type that can fail if it is with the type written into it", () => {

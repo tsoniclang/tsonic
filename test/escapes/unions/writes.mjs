@@ -1,4 +1,4 @@
-import { counterLog, startLog } from "../../support/owners.mjs";
+import { numbered, startLog } from "../../support/owners.mjs";
 
 // A write to a place behind a condition, with a statement between the two that can change the place, change the one beside it, or
 // leave. As in `conditions.mjs`, there are two programs for each way of a condition: one needs the type `K | null` of the place, and
@@ -6,16 +6,15 @@ import { counterLog, startLog } from "../../support/owners.mjs";
 // be lost, without asking the compiler.
 import { answers, branch, given, inputs, members, parts, random } from "./conditions.mjs";
 
-const head = `${counterLog("int32", ["made", "ended"])}
-function add(count: Word<int32>): void { recordCount(count, countOf(count) + 1); }
-class Tx { log: Logs; constructor(log: Logs) { this.log = log.clone(); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
-class D implements Clone { log: Logs; constructor(log: Logs) { this.log = log.clone(); add(log.value.made); } [operators.clone](this: D): D { return new D(this.log); } @drop end(this: mut<D>): void { add(this.log.value.ended); } }
+const head = `${numbered}
+class Tx { id: int32; constructor(log: Logs) { this.id = fresh(log); } @finish end(this: owned<Tx>): void { record(this.id); } }
+class D implements Clone { id: int32; constructor(id: int32) { this.id = id; } [operators.clone](this: D): D { return new D(this.id); } @drop end(this: mut<D>): void { record(this.id); } }
 type K = D;
 type U = Tx | K | null;
 function settle(w: owned<U>): void { if (is<Tx>(w)) { move(w).end(); } }
 function flip(b: boolean): boolean { return !b; }
 function may(b: boolean): void { if (b) throw new Error("may"); }
-function make(log: Logs, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new D(log) : null; }
+function make(log: Logs, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new D(fresh(log)) : null; }
 `;
 const closed = `function view(w: K | null): void { }
 function put(w: mut<U>): boolean { return true; }
@@ -79,7 +78,7 @@ export function run(): int32 {
     for (let i: int32 = 0; i < 72; i += 1) {
         ${startLog()} const w = i % 3; const v = i / 3 % 3; const at = i / 9; const b = at % 2 === 0; const c = at % 4 < 2; const d = at < 4;
         { ${call} }
-        if (countOf(log.value.made) !== countOf(log.value.ended)) wrong += 1;
+        if (released() < 0) wrong += 1;
     }
     return wrong;
 }
