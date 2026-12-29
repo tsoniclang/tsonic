@@ -12,7 +12,6 @@ import {
     ComputedName,
     type Convention,
     conventionEnd,
-    conventionPlace,
     CountName,
     MethodType,
     type OriginName,
@@ -151,12 +150,6 @@ export class TypePrinter {
 
     convention(this: mut<TypePrinter>, convention: Convention): void {
         this.out.text(convention.text);
-        if (!convention.same(conventionPlace)) {
-            return;
-        }
-        this.out.text("[");
-        this.intrinsic("ImmUnsafeAnyOrigin");
-        this.out.text("] ");
     }
 
     raises(this: mut<TypePrinter>, error: Id<Type> | null): void {
