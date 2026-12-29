@@ -406,7 +406,7 @@ export class Retained {
                 return;
             }
         }
-        if (!is<Branch<Child> | Choose<Child>>(op)) {
+        if (!is<Branch<Child> | Choose<Child> | Loop<Child>>(op)) {
             let inputs = statementInputs(row);
             while (rowCount(inputs) !== 0) {
                 this.use(popRow(inputs), waiting);
@@ -441,7 +441,7 @@ export class Retained {
             } else {
                 const selected = test ? op.yes : op.no;
                 this.queue(selected, waiting);
-                if (values.at(op.test.expression.position) === 3) {
+                if (blocks.at(id.position) === 3) {
                     this.use(op.test, waiting);
                 } else {
                     this.statements.replace(id.position, selected === null ? 0 : selected.position + 2);
@@ -451,6 +451,14 @@ export class Retained {
             this.choose(id, op, values, waiting);
         } else if (is<Loop<Child>>(op)) {
             this.queue(op.initial, waiting);
+            const test = op.test;
+            if (test !== null) {
+                const answer = this.answer(test);
+                this.predicate(test, answer, waiting);
+                if (!op.testAfterBody && answer !== null && !answer) {
+                    return;
+                }
+            }
             this.queue(op.body, waiting);
             this.queue(op.step, waiting);
         } else if (is<Traversal<Child, Pause, Point>>(op)) {

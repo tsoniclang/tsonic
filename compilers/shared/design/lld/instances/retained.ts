@@ -15,6 +15,10 @@
  * Take direct operands from core/bodies/children. Use the same child order during selection and verification.
  * Only an alternative with a recorded choice needs a narrower walk. A statement with unvisited proof work
  * still survives when one of its children ran before failure. A wholly unvisited suffix cannot add a demand.
+ * A folded branch retains an evaluation when either the predicate or the enclosing statement has
+ * surviving work, including the predicate scope even on an absent arm. Keep the loop predicate at
+ * its iteration point. An initially false test excludes both the body scope and step. A post-test
+ * cannot exclude its preceding body. Keep the saved count and skipped storage of a live pattern.
  * No dependence on the order in which a lowering visitor allocated its child rows.
  */
 

@@ -36,9 +36,15 @@ export class OperandSources {
      * its expression scope, follow the controlling statement’s installation
      * of that copy, never a different statement's saved condition.
      * For coalescence the decision reads the presence test, not the union
-     * itself. Require the enclosing coalescence's observation of the left
-     * child's own acquired loan, including its mode and source binding.
-     * Require one whole result and one exact dereference of the loan.
+     * itself. Require the enclosing coalescence's own observation. A test
+     * of the absent alternatives feeds its exact negation in the next
+     * observation. Trace each whole temporary to its unique producer.
+     * The left read either lends its place, observed through exactly one
+     * dereference, or owns a moved or copied value observed directly.
+     * Check the acquisition point, mode and original binding in both
+     * cases. An owned read of a module constant can borrow it for this
+     * observation. A known presence decision consumes a boolean answer
+     * at the left child's Test, distinct from the input literal.
      * A saved left operand may name the result of the copy at its own take
      * point. Match that result binding and the actual read of the source.
      * Do not mistake a place below a temporary for the whole temporary.
