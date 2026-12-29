@@ -216,7 +216,8 @@ lifetime queries through every built package root.
    two functions with the same type can have different input names. Expose
    the result binding's ordered origin paths and access without inferring
    them again from the declaration. Never duplicate the symbol or type table. Normal compilation
-   incurs no retention of tokens, syntax or typed bodies for clients.
+   retains no tokens, syntax or inference arenas for inspection. The
+   [executable structure](bodies.md) belongs to the closed program.
    For an inspection move the existing type relocation of a specialization
    with its projected group until verification. Keep only groups delivered
    to the program. Record their instance identities, selected keys and

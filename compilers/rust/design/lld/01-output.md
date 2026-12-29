@@ -95,15 +95,14 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           plain.ts              a declared function or a native one as a function value
           driver.ts           map selected driver operations to closed calls
         control/              control flow and suspension
-          control.ts            bind checked starts to native control blocks
+          control.ts            map typed departures to native control blocks
           finalizer.ts          save the selected waiting payload and render one finalizer
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
-          choices.ts            shared ordered tests and their Rust patterns
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
-          source.ts             slot uses, operand placement and temporaries that only name a place
-        operations/           operations of the checked body
+          source.ts             typed body, uses, saved observations and native bindings
+        operations/           selected meanings on typed expressions
           call.ts               calls: inputs, results, errors
           argument.ts           constant input modes and stable loan storage
           closure.ts            function values and calls of them
@@ -122,7 +121,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           step.ts               iterative destruction of recursive ownership groups
         slots/                storage and liveness
           operand.ts            apply shared placement before inlining a Rust expression
-          space.ts              slots whose owner Rust cannot follow, and how they are declared
+          space.ts              typed conditional bindings and component declarations
         types/                native types, function values and interfaces
           arrow.ts              the code of an arrow
           environment.ts        the struct of what an arrow has captured, and its two ends
@@ -138,7 +137,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks
           place.ts              a place as an expression of Rust
-          stable.ts             reuse of one evaluated place through a loan
           text.ts               text joins from checked parts
           union.ts              tests of an arm, a value in a wider union
           view.ts               interface values
@@ -175,7 +173,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         guard.rs              guard native calls, future polls and destruction
         machine.rs            typed blocks, initialized ranges and cell access
         place.rs              checked element and optional payload projection
-        space.rs              a variable that Rust does not follow
+        space.rs              lifetime-bound aggregate and zero-extent marker
         unknown.rs            opaque values at a native boundary
       text/                 UTF-8 text
         text.rs               the form of a text, copies, comparison, extension in place
@@ -381,7 +379,7 @@ Index only the selected demand, including End for a client-owned result at each 
 
 ## 4. Tree
 
-Give each output module a Tree. Rows refer to positions and lists in a pool. Emit supplies source names or hints for temporaries. The printer allocates local spellings.
+Give each output module a Tree. Rows refer to positions and lists in a pool. Emit supplies source binding names and hints for necessary unnamed bindings. Omitted events produce no declarations, assignments or placeholder lines. The printer allocates local spellings.
 
 | Kind | Rows |
 | --- | --- |
@@ -390,8 +388,8 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 | type | name with arguments, reference, array with its count, function pointer, `dyn` |
 | item | use, struct, enum, trait, impl block, function, `const`, `static`, type name |
 
-- **A call that can fail** uses `?` only for direct propagation with no intervening action or change of control. Otherwise the printer writes a match. Its error arm reaches the block for the checked failure route, including any required ends, finalizer or handler. No other row has a way out inside of an expression.
-- **A method** has a closed instance like a free function. Pass the receiver first. Keep the instance in its selected home so specializations and overloads cannot collide. Reserve impls for Rust interfaces and adapters.
+- **A call that can fail** uses `?` only for direct propagation with equivalent automatic ends under [part 4](04-functions.md#5-calls-and-results). Otherwise the printer writes a match. Its error arm reaches the block for the checked failure route, including any required ends, finalizer or handler. No other row has a way out inside of an expression.
+- **A method** has a closed instance like a free function. Pass the receiver first. Keep the instance in its selected home so specializations and overloads cannot collide. Use inherent impls for local members under part 4.
 - **A struct** has its fields in the order of the layout and a list of what is derived ([part 2](02-values.md#10-copies)).
 - Cast is numeric only. Use the access rows of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) for loans. BinaryOperator and Jump have distinct literal spellings in tree/operator and tree/statement. Convention carries independent wait, yield and contract facts. Only emit/routine for checked bodies and emit/adapters/foreign for native calls supply them.
 
@@ -462,8 +460,8 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `storage/function.rs` | A stored heterogeneous callable can owe an explicit capture end. Direct function items and closures need no handle. |
 | `storage/guard.rs` | Native panic containment covers entry, suspension and destruction at the host boundary. |
 | `storage/machine.rs` | Retain the allocation layout and typed holes. Each read, move or cell projection has the proof of part 10. |
-| `storage/place.rs` | Saved checked indices and disjoint typed projections. |
-| `storage/space.rs` | Conditional native storage for separately tracked initialized parts. |
+| `storage/place.rs` | Test saved indices and disjoint typed projections. |
+| `storage/space.rs` | Lifetime-bound aggregate and zero-extent marker. No raw local storage. |
 | `text/text.rs` | Static literals and retained ranges share a backing without copying. Prefer str for transient reads. |
 | `sharing/atomic.rs` | Provide a sequentially consistent cell for each supported scalar. |
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
@@ -609,12 +607,11 @@ A type, subject, state or origin row can constrain another row without emitting 
 | `Modules` | `export function run(): void {}` | Module, Entry, main, alias and selection | `mod main for main.ts` |
 | `ById` | `export function f(): void {}` | Chosen entry id | `crate::main::score(true)` |
 | `ByName` | `export function f(): void {}` | Chosen root and name | `score(true)` |
-| `Ordered` | `f(a(), b())` | nesting at site in operand order | `f(a(),b())` |
-| `Late` | `f(xs[i], change(xs))` | Late or mixed observation requires the late proof | `let x = a()` |
-| `Placement here` | `return f(x)` | At.here, consecutive safe suffix | `f(g())` |
-| `Placement saved` | `use(x, bump(x))` | Keep evaluation point without grant | `let x = g()` |
-| `Original` | `see(p.x)` | At.original, place and via, preserve conversions | `read(&x)` |
-| `Silent omission` | `!ok` | spares only | `()` |
-| `Construction` | `const p = { x: a, y: b }` | construction grant and ordered stores | `Row { x, y }` |
+| Ordered use | `f(a(), b())` | ordered children with handoff | `f(a(), b())` |
+| Early observation | `f(xs[i], change(xs))` | old observation required before mutation | `let x = xs[i]; f(x, change(xs))` after the check |
+| Direct result | `return f(x)` | result handoff, no pending work | `f(x)` |
+| Original backing | `see(p.x)` | place and supports, preserve conversions | `see(&p.x)` |
+| Unused value | `!ok` | omit only a pure observation with no duty | no statement |
+| Construction | `const p = { x: a, y: b }` | ordered field evaluations and prefix ends | `Row { x: a, y: b }` |
 | `PrefixSource.Direct` | `s = s + t` | prefix, canGive and runtime uniqueness at Replace | `s.push_str(t) only at Replace with an authorized prefix` |
 | `PrefixSource.Arm` | `s = ok ? s + a : s + b` | Choice way and store for each source | `Save the executed arm. Extend at its authorized Replace.` |

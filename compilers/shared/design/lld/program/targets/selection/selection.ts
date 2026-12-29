@@ -3,6 +3,7 @@
  * Excludes: Choosing the public platform facade
  */
 
+import type { Domain, SelectedBody } from "../control/bodies.js";
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
@@ -78,6 +79,12 @@ export class Selection {
     readonly driver: Driver;
 
     constructor(program: Program, entries: owned<List<Entry>>) {
+        design();
+    }
+
+    // The selected number must be reached in this domain. A failed coverage
+    // check withholds the selection before any writer can request its body.
+    body(number: uint32, domain: Domain): borrow<SelectedBody, this> {
         design();
     }
 
