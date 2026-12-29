@@ -131,15 +131,46 @@ const input = scalar + " v\\d+";
 const argument = "(?:in )?v\\d+(?: != 0)?";
 const stub = new RegExp(
     [
-        /^    \[global::System\.Runtime\.InteropServices\.UnmanagedCallersOnly\(EntryPoint = "(?:[^"\\\r\n]|\\["\\]|\\U[\da-fA-F]{8})+",\r?\n/
+        /^    \[global::System\.Runtime\.InteropServices\.UnmanagedCallersOnly\(EntryPoint = "([_a-zA-Z][_a-zA-Z0-9]*)",\r?\n/
             .source,
         /        CallConvs = new\[\] \{ typeof\(global::System\.Runtime\.CompilerServices\.CallConvCdecl\) \}\)\]\r?\n/
             .source,
-        "    public static (?:void|" + scalar + ") Symbol(\\d+)\\((?:" + input + "(?:, " + input + ")*)?\\)",
-        " => F\\1\\((?:" + argument + "(?:, " + argument + ")*)?\\)(?: \\? \\(byte\\)1 : \\(byte\\)0)?;$",
+        "    public static (void|" + scalar + ") Symbol\\d+\\(((?:" + input + "(?:, " + input + ")*)?)\\)",
+        " => M0\\.(@?[_a-zA-Z][_a-zA-Z0-9]*)\\(((?:" +
+            argument +
+            "(?:, " +
+            argument +
+            ")*)?)\\)( \\? \\(byte\\)1 : \\(byte\\)0)?;$",
     ].join(""),
     "gm",
 );
+
+// Require the fixture to name the selected entry and its exact managed destination.
+// Strip only the two attribute lines. All remaining text still passes inspectManaged.
+function checkedSymbol(file, source, expected) {
+    const matches = [...source.matchAll(stub)];
+    if (!expected || matches.length !== 1) {
+        throw new Error(file + " forbidden C entry");
+    }
+    const [text, entry, result, inputs, target, values, convert] = matches[0];
+    const params = inputs ? inputs.split(", ") : [];
+    const args = values ? values.split(", ") : [];
+    if (
+        entry !== expected.entry ||
+        target !== expected.method ||
+        args.length !== params.length ||
+        (convert && result !== "byte")
+    ) {
+        throw new Error(file + " forbidden C entry or destination");
+    }
+    for (const [i, param] of params.entries()) {
+        const [type, name] = param.split(" ");
+        if (args[i] !== name && args[i] !== "in " + name && !(type === "byte" && args[i] === name + " != 0")) {
+            throw new Error(file + " forbidden C argument");
+        }
+    }
+    return source.replace(text, "\n\n" + text.split("\n")[2]);
+}
 
 const image =
     /^    \[global::System\.Runtime\.InteropServices\.DllImport\("libts_[a-f0-9]{64}\.(?:so|dylib)", EntryPoint = "[_a-zA-Z][_a-zA-Z0-9]*", ExactSpelling = true, CallingConvention = global::System\.Runtime\.InteropServices\.CallingConvention\.Winapi\)\]$/;
@@ -181,7 +212,7 @@ function checkedImports(source) {
     return true;
 }
 
-export function inspectOutput(file, source) {
+export function inspectOutput(file, source, expected) {
     if (file === "generated/RawStorage.cs") {
         if (rawUnit(source)) {
             return;
@@ -194,7 +225,7 @@ export function inspectOutput(file, source) {
         }
         throw new Error(file + " forbidden managed import declaration");
     }
-    const text = file === "generated/NativeSymbols.cs" ? source.replace(stub, "\n\n") : source;
+    const text = file === "generated/NativeSymbols.cs" ? checkedSymbol(file, source, expected) : source;
     inspectManaged(file, text);
 }
 

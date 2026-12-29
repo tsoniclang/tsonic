@@ -202,8 +202,7 @@ export function main(): void {
     if (Left.read() !== 1 || Right.read() !== 2) throw new Error("wrong class");
 }`,
     );
-    const read = `import { attr, native } from "lang:attributes";
-attr(native({category:"value"}), {
+    const read = `attr(native({category:"value"}), {
     read:native({thread:"any",requires:"nothing",fails:false})
 });`;
     writeFileSync(
@@ -369,21 +368,31 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
         }),
     );
     const file = join(cwd, "src/main.ts");
-    writeFileSync(file, 'attr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }');
+    writeFileSync(
+        file,
+        'import { attr, cname } from "lang:attributes";\nattr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }',
+    );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(moduleSource(cwd), /UnmanagedCallersOnly/);
+    assert.doesNotMatch(moduleSource(cwd, { entry: "twice_i32", method: "twice" }), /UnmanagedCallersOnly/);
     const symbol = join(cwd, "out/csharp/generated/NativeSymbols.cs");
     const module = readFileSync(symbol, "utf8");
     assert.match(module, /UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
     assert.match(module, /CallConvCdecl/);
-    assert.match(module, /public static int Symbol\d+\(int v\d+\) => F\d+\(/);
-    writeFileSync(file, 'attr(cname("invert")); export function twice(n: boolean): boolean { return !n; }');
+    assert.match(module, /public static int Symbol\d+\(int (v\d+)\) => M0\.twice\(\1\);/);
+    writeFileSync(
+        file,
+        'import { attr, cname } from "lang:attributes";\nattr(cname("invert")); export function twice(n: boolean): boolean { return !n; }',
+    );
     invoke(cwd, "build", 0);
+    assert.doesNotMatch(moduleSource(cwd, { entry: "invert", method: "twice" }), /UnmanagedCallersOnly/);
     assert.match(
         readFileSync(symbol, "utf8"),
-        /public static byte Symbol\d+\(byte v\d+\) => F\d+\(v\d+ != 0\) \? \(byte\)1 : \(byte\)0;/,
+        /public static byte Symbol\d+\(byte (v\d+)\) => M0\.twice\(\1 != 0\) \? \(byte\)1 : \(byte\)0;/,
     );
-    writeFileSync(file, 'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
+    writeFileSync(
+        file,
+        'import { attr, cname } from "lang:attributes";\nattr(cname("twice_text")); export function twice(n: string): string { return n + n; }',
+    );
     assert.match(invoke(cwd, "build", 1), /CSHARP_ATTRIBUTE.*cname.*scalar bridge/);
 });
 
@@ -590,7 +599,10 @@ test("requests without a distinct CLR destination fail at the marker", () => {
             'attr(DefaultProperty("n")); class A { n: int32; constructor() { this.n = 1; } } export function main(): void { const a = new A(); }',
         ],
     ]) {
-        writeFileSync(file, `import { ${marker} } from "System.ComponentModel";\n${body}`);
+        writeFileSync(
+            file,
+            `import { attr } from "lang:attributes";\nimport { ${marker} } from "System.ComponentModel";\n${body}`,
+        );
         assert.match(invoke(cwd, "build", 1), /CSHARP_ATTRIBUTE/);
     }
 });
