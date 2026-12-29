@@ -109,7 +109,7 @@
         "libraries": [{
           "instance": "sys", "module": "lib", "native": "Lib", "content": "1",
           "items": [{
-            "id": "List", "name": "List", "text": "export declare class List<T> implements Copy", "facts": { "category": "handle", "identity": true },
+            "id": "List", "name": "List", "text": "export declare class List<T> implements Copy", "facts": { "category": "handle", "identity": true, "types": [{ "storage": "stored" }] },
             "members": [
               { "id": "L.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
               { "id": "L.add", "text": "add(x: T): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } },
@@ -126,7 +126,7 @@
         "libraries": [{
           "instance": "sys", "module": "lib", "native": "Lib", "content": "1",
           "items": [{
-            "id": "List", "name": "List", "text": "export declare class List<T> implements Copy", "facts": { "category": "handle", "identity": true },
+            "id": "List", "name": "List", "text": "export declare class List<T> implements Copy", "facts": { "category": "handle", "identity": true, "types": [{ "storage": "stored" }] },
             "members": [
               { "id": "L.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
               { "id": "L.add", "text": "add(x: T): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } },
