@@ -1,15 +1,5 @@
-import { type Signature, Task, type SelectedBody } from "@program/targets/control/bodies";
-import type { Suspension } from "@program/targets/control/events";
-import type { Reading } from "../frame/source.js";
-import { type borrow, is, type uint32, type mut } from "@platform/core";
-import { traversal } from "./traversal.js";
-import { absent } from "../../tree/literal.js";
-import type { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import { BindingRef } from "@core/bodies/structure";
-import { rowAt, rowCount, type List } from "@platform/list";
-import type { TypeId } from "@types/rows/type-rows";
 import {
+    runtimeStartTask,
     runtimeBase,
     runtimeFailure,
     runtimeMakeframe,
@@ -19,15 +9,9 @@ import {
     runtimeSuspended,
     runtimePlaceat,
 } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
-import { receiver, type Expression } from "../../tree/expression.js";
-import { copyNever, ElementTrait, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
-import type { Run } from "../../tree/run.js";
-import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import { conventionChange, Outcome, type Type, type Parameter } from "../../tree/type.js";
-import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
-import { fieldName, type Frame } from "../frame/frame.js";
+import { Specialize, receiver, type Expression } from "../../tree/expression.js";
 import {
+    invoke3,
     integer,
     invoke,
     invoke0,
@@ -41,6 +25,24 @@ import {
     typeValue,
     type ExpressionId,
 } from "../frame/expression.js";
+import { type Signature, Task, type SelectedBody } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import type { Reading } from "../frame/source.js";
+import { type borrow, is, type uint32, type mut } from "@platform/core";
+import { traversal } from "./traversal.js";
+import { absent } from "../../tree/literal.js";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { BindingRef } from "@core/bodies/structure";
+import { rowAt, rowCount, type List } from "@platform/list";
+import type { TypeId } from "@types/rows/type-rows";
+import { Binding } from "../../tree/binding.js";
+import { copyNever, ElementTrait, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
+import type { Run } from "../../tree/run.js";
+import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import { conventionChange, Outcome, type Type, type Parameter } from "../../tree/type.js";
+import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
+import { fieldName, type Frame } from "../frame/frame.js";
 import { ending } from "../releases/ending.js";
 import { sourceRoutine } from "../routine.js";
 import { writeStatement } from "../statements/statement.js";
@@ -138,12 +140,16 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const sig: borrow<Signature> = body.signature;
     const init = typeValue(frame.link.tree, base);
     const head = invoke0(frame.link.tree, init);
+    let ready = true;
     let args = new IdList<Expression>();
     args.append(named(frame.link.tree, "base", head));
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
         const field = rowAt(frame.storage, i);
         if (frame.fields.at(i) === 0 || field.type === null || field.field === null) {
             continue;
+        }
+        if (field.guarded && parameterAt(sig, i)) {
+            ready = false;
         }
         if (!field.guarded && parameterAt(sig, i)) {
             const name = frame.name(new BindingRef(body.owner, i));
@@ -158,6 +164,20 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const makeFrame = typeValue(frame.link.tree, form);
     const value = invoke(frame.link.tree, makeFrame, args);
     const number = integer(frame.link.tree, frame.link.names.frames.number(body.number, null));
+    if (ready && is<Task>(body.form)) {
+        const argument = loop ?? frame.link.tree.expressions.add(absent);
+        const inner = frame.link.program.types.argument(sig.result.type, 0);
+        const resultType = valueType(frame.link, inner);
+        let types = new IdList<Type>();
+        types.append(resultType);
+        const run = frame.link.tree.types.run(types);
+        const start = frame.link.runtime(runtimeStartTask);
+        const callee = frame.link.tree.expressions.add(new Specialize(start, run));
+        const task = invoke3(frame.link.tree, callee, value, number, argument);
+        frame.statement(new Return(task));
+        const initial = frame.end();
+        return sourceRoutine(frame.link, body, inputs, initial);
+    }
     const address = runtimeCall2(frame.link, runtimeMakeframe, value, number);
     const target = frame.temporary(address, false);
     if (sig.receiver !== null) {

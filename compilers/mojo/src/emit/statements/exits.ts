@@ -49,11 +49,6 @@ import type { Frame } from "../frame/frame.js";
 export function depart(reading: Reading, frame: mut<Frame>, exit: Departure): void {
     const outer = frame.context;
     const pending = exit.pending;
-    const payload = pending.payload;
-    if (payload !== null && is<Raise>(pending.reason) && frame.failure !== null) {
-        const failure = frame.failure;
-        frame.bind(payload, failure);
-    }
     enterCleanup(reading, frame, exit);
     arrive(reading, frame, exit.arrival, pending);
     frame.context = outer;
@@ -81,7 +76,10 @@ export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pe
             frame.statement(new Return(given));
         }
     } else if (is<Raise>(reason)) {
-        const error = payload === null ? frame.failure : frame.local(payload);
+        // Only the current native handler owns the implicit exception.
+        // A nested cleanup can reuse the logical payload with another name.
+        const active = frame.failure;
+        const error = active === null && payload !== null ? frame.local(payload) : active;
         if (error === null) {
             throw new Error("Missing pending failure");
         }

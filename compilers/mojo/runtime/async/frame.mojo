@@ -96,6 +96,19 @@ struct Head(Movable):
         self.rejecting = False
         self.failure = None
 
+    @always_inline
+    def end_child(mut self) raises Failure:
+        """The close chain took the child. Consume its failure at the selected end."""
+        if self.failure:
+            raise self.failure.take()
+
+
+# What `step` of a frame gives.
+comptime Step = UInt8
+comptime stepwaits = Step(0)
+comptime stepitem = Step(1)
+comptime stepends = Step(2)
+
 
 struct Base[T: Movable](Movable):
     """The first field of a frame. The value is the result or an item."""
@@ -107,12 +120,11 @@ struct Base[T: Movable](Movable):
         self.head = Head()
         self.value = Keep[Self.T]()
 
-
-# What `step` of a frame gives.
-comptime Step = UInt8
-comptime stepwaits = Step(0)
-comptime stepitem = Step(1)
-comptime stepends = Step(2)
+    @always_inline
+    def completed(mut self, var value: Self.T) -> Step:
+        """Publish the owned result before reporting completion to the poller."""
+        self.value.fill(value^)
+        return stepends
 
 
 trait Unopened(Movable):
@@ -329,13 +341,14 @@ def _closechain[E: AnyType](at: Address, loop: E, close: CloseFrame[E]) raises F
 
 
 @always_inline
-def waits(mut head: Head, state: UInt32) -> Bool:
+def waits(mut head: Head, state: UInt32, turn_required: Bool = False) -> Bool:
     """Whether the frame has to wait for its inner one. Then it goes on at this point."""
     # The wait transition installs the inner frame before testing readiness.
     ref inner = headat(head.inner.value())
     if inner.registration or inner.wake:
         abort("a defect of the compiler: a child was attached before takeover")
-    if inner.answered:
+    # For a mandatory turn even a ready child must lead back to its parent.
+    if inner.answered and not turn_required:
         return False
     inner.waiter = addressof(head)
     head.state = state
@@ -436,12 +449,31 @@ struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: 
             _reject(self.at, loop, close, failure^)
         return self.at
 
+    @always_inline
+    def attach[E: AnyType](
+        deinit self, mut head: Head, state: UInt32, loop: E, close: CloseFrame[E],
+    ) -> Step:
+        """Transfer the child and register the parent for the next turn."""
+        head.inner = self^.takeover(loop, close)
+        _ = waits(head, state, True)
+        return stepwaits
+
     def refused[E: AnyType](deinit self, loop: E, close: CloseFrame[E], var failure: Failure) -> Self:
         _reject(self.at, loop, close, failure^)
         return Self(self.at)
 
     def release[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) raises Failure:
         endframe(self.at, loop, close)
+
+
+@always_inline
+def start_task[F: Suspended, //, T: Movable](
+    var frame: F, number: UInt32, loop: F.StepInput,
+) -> Task[T]:
+    """Install a complete activation before exposing its address to the eager step."""
+    var at = makeframe(frame^, number)
+    runframe[F](at, loop)
+    return Task[T](at)
 
 
 struct AsyncSequence[T: Movable](Movable, not Deinitable else "a defect of the compiler: a sequence that is not closed"):

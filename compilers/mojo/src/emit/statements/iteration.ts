@@ -38,12 +38,18 @@ export function request(
         const body = frame.end();
         frame.statement(new For(name, source, body));
     } else {
-        const iterator = frame.temporary(source, !loop.source.mode.owned());
-        const zero = integer(frame.link.tree, 0);
-        const index = frame.temporary(zero, false);
+        // The cursor was installed at source.save. The advance call names
+        // that binding and performs its own receiver observation.
+        const iterator = is<Cursor<Use>>(protocol) ? source : frame.temporary(source, !loop.source.mode.owned());
+        let counter: ExpressionId | null = null;
+        if (is<Elements>(protocol)) {
+            const zero = integer(frame.link.tree, 0);
+            counter = frame.temporary(zero, false);
+        }
         frame.begin();
         complete(reading, frame, loop.request);
-        if (is<Elements>(protocol)) {
+        if (is<Elements>(protocol) && counter !== null) {
+            const index = counter;
             const size = counted(frame.link, iterator);
             const finished = binary(frame.link.tree, operatorGreaterEqual, index, size);
             stop(frame, finished);

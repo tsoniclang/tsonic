@@ -1,4 +1,4 @@
-import { Raise, Assign, If, Evaluate } from "../../tree/statement.js";
+import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { receiver, type Expression } from "../../tree/expression.js";
 import { member, method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
@@ -79,12 +79,8 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
             const self = frame.link.tree.expressions.add(receiver);
             const base = member(frame.link.tree, self, "base");
             const head = member(frame.link.tree, base, "head");
-            const error = member(frame.link.tree, head, "failure");
-            frame.begin();
-            const cause = method0(frame.link.tree, error, "take");
-            frame.statement(new Raise(cause));
-            const raise = frame.end();
-            frame.statement(new If(error, raise, null));
+            const endChild = method0(frame.link.tree, head, "end_child");
+            frame.statement(new Evaluate(endChild, true));
         }
         return;
     }

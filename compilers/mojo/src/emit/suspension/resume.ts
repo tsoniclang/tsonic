@@ -1,4 +1,5 @@
 import {
+    invoke,
     binary,
     integer,
     invoke3,
@@ -8,10 +9,10 @@ import {
     reference,
     type ExpressionId,
 } from "../frame/expression.js";
+import { type Expression, Specialize, receiver } from "../../tree/expression.js";
 import { operatorEqual, operatorAnd } from "../../tree/operator.js";
 import { IdList } from "@base/identity/list";
 import type { Type } from "../../tree/type.js";
-import { Specialize, receiver } from "../../tree/expression.js";
 import { passThrough, complete, follow, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import {
@@ -122,19 +123,36 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     }
     const name = frame.link.common(closeFrames);
     const dispatch = reference(frame.link.tree, name);
-    const child = method2(frame.link.tree, task, "takeover", loop, dispatch);
-    const inner = headField(frame, "inner");
-    frame.statement(new Assign(inner, child));
     const label = frame.destination(wait.resume, active.context);
     const number = integer(frame.link.tree, label);
     const head = baseField(frame, "head");
-    const pending = runtimeCall2(frame.link, runtimeWaits, head, number);
     if (wait.turnRequired) {
-        frame.statement(new Evaluate(pending, false));
-        suspend(reading, frame, wait, active);
+        let inputs = new IdList<Expression>();
+        inputs.append(head);
+        inputs.append(number);
+        inputs.append(loop);
+        inputs.append(dispatch);
+        const attach = member(frame.link.tree, task, "attach");
+        const signal = invoke(frame.link.tree, attach, inputs);
+        const point = eventAt(reading.body, wait.pending);
+        const edges = outcomesAt(point, frame.context);
+        if (rowCount(point.changes) === 0 && (edges.completed === null || !is<Path>(edges.completed))) {
+            frame.statement(new Return(signal));
+        } else {
+            const held = frame.temporary(signal, false);
+            complete(reading, frame, wait.pending);
+            frame.statement(new Return(held));
+        }
     } else {
+        const child = method2(frame.link.tree, task, "takeover", loop, dispatch);
+        const inner = headField(frame, "inner");
+        frame.statement(new Assign(inner, child));
+        const pending = runtimeCall2(frame.link, runtimeWaits, head, number);
         frame.begin();
-        suspend(reading, frame, wait, active);
+        complete(reading, frame, wait.pending);
+        const signalName = frame.link.runtime(runtimeStepwaits);
+        const signal = reference(frame.link.tree, signalName);
+        frame.statement(new Return(signal));
         const pause = frame.end();
         frame.statement(new If(pending, pause, null));
     }
@@ -199,9 +217,11 @@ export function offer(
 }
 export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
     if (item !== null) {
-        const place = baseField(frame, "value");
-        const given = method1(frame.link.tree, place, "fill", item);
-        frame.statement(new Evaluate(given, true));
+        const self = frame.link.tree.expressions.add(receiver);
+        const base = member(frame.link.tree, self, "base");
+        const finish = method1(frame.link.tree, base, "completed", item);
+        frame.statement(new Return(finish));
+        return;
     }
     const binding = frame.link.runtime(runtimeStepends);
     const signal = reference(frame.link.tree, binding);

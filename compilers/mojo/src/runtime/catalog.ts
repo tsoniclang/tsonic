@@ -221,6 +221,7 @@ export const runtimeEndframe = new RuntimeName(frameFile, "endframe", false);
 export const runtimeReceived = new RuntimeName(frameFile, "received", false);
 export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
+export const runtimeStartTask = new RuntimeName(frameFile, "start_task", false);
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);
 export const runtimeAsyncSequence = new RuntimeName(frameFile, "AsyncSequence", false);
 export const runtimeWalking = new RuntimeName(producerFile, "Walking", false);
