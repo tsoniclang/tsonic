@@ -79,6 +79,20 @@ test("the closure identity supplies its environment without a body number", () =
     `);
 });
 
+test("a writer reads module constant escape without tracing or indexing loans", () => {
+    const reader = `
+        import type { ModuleConstantId } from "@core/storage/key";
+        import type { Selection } from "@program/targets/control/select";
+        function escapes(selection: Selection, id: ModuleConstantId) {
+            return selection.constantLoanEscapes(id);
+        }
+    `;
+    check(reader);
+    const query = "selection.constantLoanEscapes(id)";
+    assert.throws(() => check(reader.replace(query, "selection.constantEscapes")), /Selection.constantEscapes/);
+    assert.throws(() => check(reader.replace(query, "selection.facts.loans.nodes")), /LoanFlow.nodes/);
+});
+
 test("only the writer record permits marking handled signals", () => {
     const read = `
         import type {Event} from "@program/targets/control/events";

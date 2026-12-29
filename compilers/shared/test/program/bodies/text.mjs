@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // Follow references through the five public reads. The host boxes unions with
 // build-specific numbers. The typed adapter names their alternatives instead.
 const schema = {
+    StoreOperand: { old: "Point", saved: "BindingRef" },
     Header: {
         id: "?Body",
         domain: "?Domain",
@@ -34,7 +35,14 @@ const schema = {
     Part: { selector: "Use", binding: "BindingRef", acquire: "Point" },
     PatternCheck: { limit: "Use", check: "Point", delivery: "PatternDelivery" },
     PatternDelivery: { staged: "BindingRef", binding: "BindingRef", acquire: "Point" },
-    Store: { place: "Use", value: "Use", replace: "Point", install: "Point", condition: "Condition" },
+    Store: {
+        previous: "StoreOperand",
+        place: "Use",
+        value: "Use",
+        replace: "Point",
+        install: "Point",
+        condition: "Condition",
+    },
     Condition: { old: "Point", decision: "Point" },
     Update: {
         place: "Use",

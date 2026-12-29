@@ -69,6 +69,9 @@ export class Observations {
      * home at handoff. Require a unique producer, the original consumer, no
      * independent backing or suspension and the same occurrence. The plan
      * verifies that each normal and residual installation matches that write.
+     * A direct Store.value counts as part of its store only under
+     * Homes.computed. Keep its source across any displaced end,
+     * including the installation after that end fails.
      * Otherwise retain the source binding or constant.
      */
     installSource(row: Install): BindingRef | ConstantId | null {
@@ -186,9 +189,15 @@ export class Observations {
      * A parent may read a whole temporary before its handoff phase,
      * without a separate take. Match that read to the unique producer
      * in the child. Apply the same interval test to reads and takes,
-     * including every earlier operand. A block change, suspension or
-     * intervening effect requires the observed binding. Uninterrupted
-     * copies and borrows need no snapshot.
+     * including every earlier operand. Use requiresSave for the interval.
+     * For a single direct use in the same evaluation, publish a null
+     * save if child order and evaluation count are unchanged and no
+     * address, selector, supporting right, guard, end or suspension
+     * needs that home. Account for failure as well as success. A last
+     * use alone does not establish any of these conditions.
+     * In left() + right() the left result may stay in its operand
+     * position even when right calls a function. Keep the home if
+     * failure of right must end that result. Never postpone left.
      * For a joined value held across a later operand's suspension,
      * name the common result slot in Use.save at observation. Keep
      * the supporting roots of all arms alive as required. Those roots
@@ -201,7 +210,7 @@ export class Observations {
      * When the parent widens a child before lending it, use the verified
      * whole backing of that argument at the conversion, never a sibling
      * or the newly issued loan. A loan of an existing place introduces no such save.
-     * A result needed by cleanup or a replacement needs storage even when discarded or handed
+     * A result needed by cleanup or an independent replacement step needs storage even when discarded or handed
      * off immediately. If no structural delivery supplies it, save the actual temporary filled
      * by its producer at observation. For a discarded result, use the
      * point that fills this home on success, before following any

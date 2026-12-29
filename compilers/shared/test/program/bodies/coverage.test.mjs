@@ -50,8 +50,16 @@ import {
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { missingDeparture } from "./outcomes.mjs";
+import { directOperands, lentOperand, preservedOperand, strictArguments } from "./operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
-import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
+import {
+    constantLoans,
+    sliceBacking,
+    storedExternal,
+    storedFields,
+    storedOrigins,
+    storedProjection,
+} from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
 import { checkTraversal, cursorDecisions, traversals } from "./traversal.mjs";
 
@@ -121,6 +129,10 @@ test("every admitted root publishes both cleanup projections in each reached dom
     // report, and a bad library must not suppress the other library results.
     await context.test("library comparisons", t => record(clients, comparisons(), "libraries", folder, t));
     await context.test("corpus", t => record(clients, corpus(), "corpus", folder, t));
+    await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
+    await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
+    await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
+    await context.test("save the owner needed on failure of a later argument", () => preservedOperand(api));
     await context.test("a user cursor names its null test and an async producer names exhaustion", () =>
         cursorDecisions(api),
     );
@@ -154,6 +166,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
+    await context.test("publish escaping module constants for each selection", () => constantLoans(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));
     await context.test("keep the saved base of a loan projected into a closure", () => storedProjection(api));
     await context.test("distinguish storing a loan from replacing a referent", () => storedFields(api));

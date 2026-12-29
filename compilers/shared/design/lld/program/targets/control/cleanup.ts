@@ -187,7 +187,8 @@ export class InstallValue {
     /** [lld]
      * Saved replacement or a constant. Null denotes the value just
      * computed by this operation for its own install, such as the result
-     * of Update.compute. Preserve that value across the old end and
+     * of Update.compute, or a Store.value installed directly without
+     * an intervening end. Preserve a computed update across the old end and
      * install it exactly once on either outcome. Never recompute it.
      */
     readonly source: BindingRef | ConstantId | null;

@@ -38,7 +38,9 @@ import type { CleanupPlan } from "./projection.js";
  * its root to the value being ended.
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
- * consumed solely by its install. Prove that correspondence on each
+ * consumed solely by its install. This includes the unique Store.value
+ * when Homes.computed proves immediate installation on every route.
+ * Prove that correspondence on each
  * path to Install, including residual work after a failed end. Preserve
  * a binding needed for another use, loan support or suspension. Missing
  * or ambiguous origin prevents publication.
