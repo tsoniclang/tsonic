@@ -144,12 +144,10 @@ export class Anonymous implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Yield the one item of a selected Offer. */
 export class YieldValue implements ImplicitlyCopyable {
-    readonly value: Id<Expression> | null;
-
-    /** [lld] Preserve the selected delegation on a native yield. */
-    readonly delegated: boolean;
-    constructor(value: Id<Expression> | null, delegated: boolean) {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
         design();
     }
 }

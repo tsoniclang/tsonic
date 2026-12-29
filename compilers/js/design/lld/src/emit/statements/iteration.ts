@@ -11,7 +11,7 @@ import type { Stored } from "../values/place.js";
 /** [lld] The selected traversal with its named request and exact access at delivery. */
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 /** [lld] For Cursor the source’s Use.save has initialized the cursor home. The selected advance reads it directly, with no extra source read. Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
-/** [lld] Use an explicit producer advance for request failure work. A cursor ends only on null. Exhaustion and abrupt close stay separate. */
+/** [lld] Use an explicit producer advance for a producer with request work or a selected close duty. This keeps next failure, exhaustion and early close distinct. A cursor ends only on null. Exhaustion and abrupt close stay separate. */
 export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): void {
     design();
 }
