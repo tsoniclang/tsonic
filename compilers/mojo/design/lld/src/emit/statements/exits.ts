@@ -3,12 +3,12 @@
  * Excludes: Replaying guard changes or pending work on arrival.
  */
 
+import type { EntryKey, Departure, Pending, Arrival, Outcome } from "@program/targets/control/events";
 import type { Installation } from "../statements/stores.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
-import type { Departure, Pending, Arrival, Outcome } from "@program/targets/control/events";
 import type { Point, StatementRef } from "@core/bodies/structure";
 import type { Handler } from "../../tree/statement.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -78,5 +78,10 @@ export function callResult(
 
 /** [lld] Emit the supplied bound or fault policy at its event. For a MeasuredLength, use the evaluated base once at length.at. Save its count into length.binding and supply that same length to the host or device. A Proven bound needs no measurement. */
 export function checkAt(reading: Reading, frame: mut<Frame>, point: Point, base: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] Follow an Entry.success chain through arrival. NoWork with no installation, changes or samples is transparent even when shared uses a separate empty terminal key. OrderedStart is transparent only for the root whose native protection is already in effect. Use the same criterion on redirected failures and normal residuals. */
+export function directEntries(reading: Reading, frame: Frame, first: EntryKey): boolean {
     design();
 }

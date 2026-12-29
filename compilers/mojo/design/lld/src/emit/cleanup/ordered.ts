@@ -32,7 +32,7 @@ export function writeTerminal(reading: Reading, frame: mut<Frame>, scope: ScopeR
     design();
 }
 
-/** [lld] Select a synchronous root with multiple exits only when every ordered end has an unconditional interval expressible as lexical nesting. Match starts at Enter or exact acquisition points in reverse end order. Reject guards, deferred changes, installations, nonempty success residuals or failure routing that requires other work. The projection alone proves continuity across replacement. A null interval always retains entry emission. */
+/** [lld] Select a synchronous root with multiple exits only when every ordered end has an unconditional interval expressible as lexical nesting. Match starts at Enter or exact acquisition points in reverse end order. Reject guards, deferred changes, installations, success residuals with any work after walking through empty terminal keys or failure routing that requires other work. The projection alone proves continuity across replacement. A null interval always retains entry emission. */
 export function lexicalEnds(reading: Reading, frame: Frame, root: Sequence): uint32 {
     design();
 }
