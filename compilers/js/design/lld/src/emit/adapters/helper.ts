@@ -14,6 +14,7 @@ export function copierOf(link: mut<Link>, layout: Layout, type: TypeId): Express
     design();
 }
 
+/** [lld] Copy independent data by field, preserving the selected arm. Native class layouts never require bypassing a constructor. */
 export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

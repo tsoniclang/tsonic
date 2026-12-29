@@ -1,28 +1,22 @@
 # 3. Loans and releases
 
-Read the checked slots, places, control flow, releases and verified bodies through P24 structure and control. Choose JS syntax and storage here.
+Use the [typed bodies](../../../shared/design/hld/bodies.md) and selected loan facts. Choose the JavaScript representation and spelling here.
 
 ## 1. Files
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| layout/loans/addresses | storage needed at a JS address | permission to change |
-| layout/loans/forms | JS passing convention by access | relations between loans |
-| layout/loans/place | expressions for supplied paths | origins and lifetime |
-| layout/model/input | root binding needed for a checked use, including projected writes | access order |
-| layout/model/place | the storage of a place, the type after each step, the type of a function or an interface value | expressions |
-| emit/operations/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
-| emit/values/place | a place as an expression, or as base and key | |
-| emit/releases/release | native statement for a retained action or type end | action order and effects |
-| emit/frame/source | access to P0 starts, actions, ordered uses and flags | deriving new control |
-| emit/releases/flags | the variables of flags, and the assignments on their edges | |
-| emit/releases/routes | case and waiting bindings shared by native edges and catches | deriving the destination or remaining work |
-| emit/releases/chain | common continuation of a straight run of ends in one interval | inferring a failure route from another end |
-| emit/releases/tails | shared JS syntax for identical remaining work in one lexical environment | deciding which work remains |
-| emit/control/scope | protected intervals and native branches | selecting the checked answer |
-| emit/releases/handler | catch, finally and in-place emission | handler eligibility and failed-end paths |
-| emit/releases/unwind | the release function of a type, and the step of one whose values can own each other ([section 9](#9-deep-structures)) | who calls it |
-| runtime/release.mjs | the loop over the pending work | |
+| layout/loans/forms | direct value or address ABI | propagation of loans |
+| layout/loans/place, layout/model/place | typed location and native address | lifetime |
+| emit/frame/bindings | one native home per selected binding | choosing acquisition order |
+| emit/frame/events | event and context lookup | deriving control |
+| emit/expressions/places, emit/values/place | selection, observation, saved key and native storage | access policy |
+| emit/statements/stores | replacement and installation | selecting the old end |
+| emit/statements/exits | native transfers and arrival | destination |
+| emit/cleanup/entries | projected entries and initial conditions | finding lifetimes |
+| emit/cleanup/ordered, emit/cleanup/general | native syntax for the supplied plan | deriving any suffix |
+| emit/cleanup/ends, emit/cleanup/release | guard changes and native work | action order |
+| emit/cleanup/unwind, runtime/release.mjs | type helpers and iterative unwinding | which types own one another |
 
 ## 2. The forms of a loan
 
@@ -57,94 +51,47 @@ The manifest reports Direct for an owner or a read and Location for Change. A ca
 
 ## 3. Which form a loan gets
 
-Use the slot content, supplied access and steps. `FieldStep` uses a layout key. `SharedStep` selects the common field of the active union member. `ArmStep` unwraps its tag. `TargetStep` follows the supplied loan, including a user projection. `ElementStep` uses the saved index with any slice offset. Never rerun a method or check to reconstruct the location.
-
-For `mut<int32>` on `part[i]` pass `part.data, part.start+i`. Save this pair before any later actual is evaluated. A result that lends the location uses the returned base and the saved key. Leaf, Common and Subtree origins need no native tags. P0 origins gives their input numbering. Use the instantiated support at this call. Keep the backing, parent when needed and evaluated indices of P0 support. A stable address holds the same native base. A movable view can be projected again on the saved backing. No reconstruction from other calls.
+Choose once from `Facts.loans`, the closed formal, `Use.access`, `Use.support`, `Result.origins` and the supplied storage requirements. A scalar stable read can use its bits when it needs neither identity nor a returned location. Preserve the backing, part, rights and selector for every live reborrow. Save the returned key before another call can reuse its key array.
 
 ### Change inputs and hooks
 
-Pass a stable class object directly for field mutation when the selected loan has no whole replacement, loss of its target, required address or incompatible caller. Apply the same decision at definition, call, reborrow and hook. For `inc(c)`, assignment to `c.n` changes the object. Assignment to c itself needs its location.
-
-Use selected LoanFlow. Seed whole replacements, outside nodes and mandatory address conventions, including unknown calls and returned locations. Follow the supplied connections towards origins, including forwards through receivers, arms, slots, captures and calls. A reborrow of a whole referent after a target step still needs its address. Stop at independent storage. A changed field alone does not require a replaceable receiver. Keep base and key on uncertain paths. A drop hook that only reads or changes fields receives the object. Preserve the owner's remaining fields and the failure continuation after the hook.
-
+Use a stable object directly only when the selected formal permits it and there is no replacement, required address, loss of target or incompatible caller. Updating `c.n` can mutate that object. Replacing `c` requires a location. Apply the same contract at definition, invocation, reborrow and hook. An unknown or outside caller uses the declared ABI. Read the supplied change, replacement, comparison and propagation facts without building a local loan graph.
 ## 4. Loans that can be missing
 
 Test the delivered absence discriminant. Only the present branch forms a referent, which may itself hold null. Keep the outer discriminant separate from the referent and never test its truthiness.
 
 ## 5. Checks of loans
 
-Compare generated calls with direct JS reads and writes. Exercise two reads, a returned key, a reborrow, a capture and a projected value read by a finalizer. The JS writer performs no legality check. Pin keeps the path available. Unpin needs no native instruction.
+Compare generated calls with direct JS reads and writes. Exercise two reads, a returned key, a reborrow, a capture and a projection read by a finalizer. Retain the supplied backing through its last use. The JS writer performs no loan legality check.
 
 ## 6. Moves, stores and exchange
 
-A return reads its operand, including an ordinary temporary returned directly
-by a checked body. Only a designated result slot has a separate implicit
-read at the exit. Count that read once. A call producing a returned temporary
-must still supply its result to the return.
+Select a destination once. Keep the original base and key through checks, callbacks and waits. `SelectOnly` forms a location without a load. A MoveValue transfers ownership at its handoff. A CopyValue obeys the selected copy rule. For exchange, evaluate both locations and complete both checks before either write.
 
-A Move transfers the native binding and the supplied flag changes. A moved arm also vacates its container. Copy uses [part 2](02-values.md#10-copies). Resolve a Write destination once. Preserve the held input while reading `replaced(start)` at Replace. FirstStore requires no old storage. Occupied holds the indicated parts. Conditional reads its flag before any detachment. Emit exactly the supplied store at Install with [permitted prefix reuse](02-values.md#growth-at-write).
-
-For `x = fresh()` a throw before Replace cannot change x by this assignment. A failed old end still reaches the store. Native `try { end(old) } finally { base[key] = held }` works if both routes require the same Install there. Only success enters Completed(write). For builtReplaceValue use a temporary and a direct store. The old owner is returned. For exchange check both indices and swap without a language end.
+A Store tests `condition.old` as directed, including presence separately from truth. Evaluate the right side only in the writing arm. For Update keep `old` before `right` and `compute`. At replacement, use `Outcomes.replacement`. When absent, install directly. Otherwise issue the installation only at the supplied `Entry.install`, even on a failed old end. No installation follows arrival. Keep an acquired replacement alive across suspension and release it on the specified abandonment path.
 
 ## 7. Releases
 
-Apply [protected work](#protected-work) to the projected work before choosing a native protected region.
+Read `body.cleanup([])` once after choosing the native homes. The engine reclaims storage. Hooks, expiry, unlock, lost values, producer close and held offers may still require work. The projection supplies a region by scope and an entry by transfer. Make the following choice locally.
 
-Dispatch on P0 `cleanup(type)` using the P24 projection.
+* With a null region or NoWork emit no cleanup finalizer. Still apply changes and the supplied onward transfer. An authored finally remains a source statement.
+* For Ordered use one native `try/finally` for the protected interval, starting at the supplied OrderedStart. For a single unconditional fallthrough the ends can follow the body directly. Keep later acquisitions inside the interval in which they become due. Emit the ordered suffix once. Inside the finalizer protect remaining work from a failing end, nesting only around a fallible part with a nonempty suffix. Successive unconditional ends stay straight-line.
+* For General use labelled blocks following the given StepRef, conditions and successor identities. Share each continuation by its supplied key. Save a pending payload only when a native transfer cannot carry it through the specified displacement. No runtime graph, action interpreter or suffix comparison.
 
-| EndKind | JS |
-| --- | --- |
-| NoEnd | no Release row can occur |
-| Storage | omit the plain storage return. Keep control and any changes used later |
-| Cleanup | call the given hook if present using one Change receiver and no result. Then run the ordered parts, even after failure |
-
-Preserve the ordered parts of the supplied plan, including the active union payload and live elements. An unopened cell ends its element. A block gives back empty storage. A user guard is an ordinary class. For dynamic ends use the closure environment or interface table. For tasks and producers use [part 5](05-tasks-and-threads.md#6-closing).
-
-Read the supplied start by site and active waiting and closing contexts. Use the current finalizer’s waiting selector, including its close, for Replace, Empty and branch flags as for edges. Dispatch before old work. The selected action alone supplies FailedEnd. For a possible failure or close save the affected flags outside the guarded assignments and restore on success before Completed. Use `starts` on operations and `boundaries` elsewhere. Emit Possible. Skip Impossible for Unreachable, ExcludedArm, ResolvedEffect, ProvedCheck or NoSuchOutcome. Missing answers fail.
-
-| Site | JS position |
-| --- | --- |
-| EnterBody, Empty | root prologue, empty block exit respectively |
-| Edge | dispatch completed after success, failed in the local catch, closed on disposal, left at Leave, yes and no on their branch and ended on exhaustion |
-| Replace, Shorten | use section 6 or the detached interval of a built-in |
-| Suspend | frame of [part 5](05-tasks-and-threads.md#3-where-a-frame-lies) |
-| FailedEnd | catch for that action in the still current context |
-
-Use P24 `project(body, retained)` with no extra retention for GC. Pass additional physical needs by type, place, remaining set or action id. Read work and possible failure at original ids. Follow `then`, selected arms and `FailedEnd`. Keep destination, uses, consumption and `Install` even without emitted ends. Use the guard on RunEnd, LiveParts on EndRemaining and replaced(start) at a write.
-
-| Work | Native form |
-| --- | --- |
-| RunEnd | Always is unconditional, ByFlag reads its bit, IfReady claims the item home as in part 5. Skip a false guard. Clear before calling. |
-| Select | one conditional. Both successful arms reach the common continuation. On failure leave the arm by its own route. |
-| Install | store the held input exactly once |
-| EndRemaining | cursor over the specified parts, advance before each potentially failing end |
-| Lose | consume the waiting result once. Void needs nothing, a Value ends an owner or gives up the loan. |
-
-Use the projected block’s `[first, after)` operations with descendants and listed boundary exits even at zero length. Dispatch by complete cases. Keep `Empty` at a zero-width boundary. Initialize flags in id order at each scope entry. At each start or action test guards on old bits, apply guarded then unconditional changes, including required clears before calls. `IfReady` reads item occupancy.
-
-Whole invokes the supplied cleanup once. Range takes the saved detached interval. UnpackList owns the partition. Follow individual guarded ends, Select and changes for partial construction. Never reverse an already ordered cleanup. DescendingIndex starts at the last present index. A builtPut hit installs its held value at the end of its one-value interval on either path. A miss has no such interval.
+Ordinary scalar code should have no cleanup syntax. A scoped resource normally needs Ordered. Expect General only for supplied non-linear work such as different residual paths on loss of a pending owner. These expectations select no paths.
 
 ### Protected work
 
-Use the projected actions from part 3. If no end remains, emit the body. If there is no body, emit the selected end once. With a single normal fallthrough and no possible failure, suspension, early exit or replacement, the same end can follow the body directly if bindings keep their scope. Retain the protected region on every other path that needs it. Evaluate the returned value before cleanup. Preserve loss, installation, close before delivery, last failure and the exact handler of a failed end.
+Initialize guards from `Region.initial`. At each departure sample `Entry.sample` before departure or entry changes. Apply both lists once in that order respecting `Change.unless`. A skipped end skips its before changes too. Clear an active duty before entering its end. Use independent samples on subsequent entries. Keep conditional acquisition separate from a nullable payload. Close a held offer only while it belongs to the producer.
 
 ## 8. Releases that fail
 
-Use the checked release failure facts. A nonthrowing `end(slot)` or `end(place)` can omit a catch for that occupant. A present null closure has no environment. A present closure names its proved environment. Absent proof keeps the full effect. NeverFails permits a direct call. ReleaseFailureOnly still needs the cleanup escape. WrittenFailurePossible preserves direct and cleanup paths at their respective cuts.
+Preserve the pending reason, payload, destination and fault origin through each protected region. `Entry.failure` supplies PassOn, EnterCleanup or Handler. Propagate directly, enter the named cleanup or use the full handler transfer respectively. A local catch is present only for a selected handler or necessary native recovery. Never infer handler eligibility from lexical proximity.
 
-Use nested finally when it implements the actions. Share code only for matching bindings, changes and continuations. Otherwise catch at the failing action. Index the supplied `FailedEnd` starts by action. Set the outer case and waiting bindings from that start, with closing intact. Run its local suffix and rethrow. A later error leaves instead. Read every crossed interval in order. An empty interval cannot hide a later loss in the same scope. Finish a detached range from its saved cursor. Keep the last error.
-
-**Case labels.** A native finally cannot enter itself. In a scope with a selector, emit a case label only for a value written to that binding. Record the pair of binding and route when writing the assignment. The handler is printed after all such writes, including catches in inner scopes. A FailedEnd handled inside this very finally still selects the outer cases. Never add a second copy of its suffix in a branch with no assignment.
-
-**One copy of a common suffix.** In one scope interval, write a straight run of ends once when every failing end has the very same next action on success and failure, including absence, and the failure routes agree on destination, error home, waiting and closing contexts and the cut of the interval. Compare checked ids, never the text of the ends. Do not join through a Select arm, Install, Lose, a change of bindings or a different rule for error priority.
-
-Catch only the end that can fail. Apply its own FailedEnd changes and select its outer cases only on failure. Keep one saved error with a separate presence bit, even for a thrown undefined. A later failure replaces it. After the run throw the saved error if present. Otherwise continue the original transfer. A differing suffix follows its own route as above.
-
-For `try { return file } finally { work() }` keep the owned result pending. A handled error inside work preserves it. An escaping error can lead to Lose. Protect that end in turn with its own failure answer. Preserve the displaced payload up to the exact loss boundary in the rules for an undelivered result. [Part 4](04-functions.md#8-control-flow) maps destinations. The only special collision is P0 asynchronous iteration.
-
+For Ordered run all remaining due ends after a failure. If the body fails with E and two successive ends fail with A and B, B escapes. Use `onFailure` after the suffix, or `success` on normal completion. For General take `Action.failure` to its exact residual work. A displaced result follows its own end before the onward transfer. An error during producer close must bypass any catch excluded by the closed path.
 ## 9. Deep structures
 
-Use the P24 ownership group even for plain members. Read Finish, Visible, hook and end failure from `contents`. Register each needed helper before its callees. Recursive ends of fields, lists, unions, interfaces and captures use an explicit stack in P0 cleanup order. A hook that releases a value itself, including Rc, Arc and Map, uses ordinary nested calls. Its depth is subject to the native stack limit. Never derive groups from helper calls.
+Use the selected ownership group even for plain members. Read Finish, Visible, hook and end failure from `Facts.contents`. Register each needed helper before its callees. Recursive ends of fields, lists, unions, interfaces and captures use an explicit stack in P0 cleanup order. A hook that releases a value itself, including Rc, Arc and Map, uses ordinary nested calls. Its depth is subject to the native stack limit. Never derive groups from helper calls.
 
 Pass the caller executor last when selected by the release demand of the
 type. Carry it through the existing work list loop and through every

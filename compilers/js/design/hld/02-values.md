@@ -1,6 +1,6 @@
 # 2. Values
 
-Read P0 slots, places and closed layouts through P24 `TypeContents`. JS chooses representation. Read ownership, finish, visibility and end effects even for native scalar storage.
+Use closed types, `Facts.contents`, selected bindings and the ordered uses of each typed expression. Read ownership, finish, visibility and end effects even for scalar storage.
 
 Numbers with an id such as J1 are in the [measurements](../measurements.md).
 
@@ -13,16 +13,15 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | layout/model/shape | the JavaScript form of a closed type, and whether two forms can be told apart by `typeof` | |
 | layout/model/union | which unions carry a tag, the tag of each arm | tests as code |
 | emit/frame/closed | the program, and the answers about its closed types | |
-| emit/operations/build | objects, arrays, and which file builds the other values | |
-| emit/operations/growth | index P0 prefix links per body, consume the prepared suffix at Replace and place [single ordinary spreads](#plain-spread) | permission to reuse |
-| emit/slots/literal | initial fields of an incomplete object | order of first stores |
+| emit/expressions/expression | dispatch Construct, Fill, Interpolate and Cast | placement of earlier effects |
+| emit/expressions/construction | install fields and ranges in order, preserve partial work | permission to reuse |
+| emit/statements/stores | use certified growth at the owning replacement | discovering a matching read |
 | emit/values/array | an array or a list from its elements, an array with the zero value of its type | |
-| emit/slots/induction | lexical operations, direct slots and the unit step shared by exact construction and sequence emission | choosing an array representation or a sequence implementation |
-| emit/slots/arrays | exact private construction by [exact construction](#exact-construction) | storage groups and shared placement |
-| emit/operations/list | bounds check at the supplied fault site, removal and delivery of a list item ([section 6](#6-lists-and-slices)) | how a list is released |
+| emit/expressions/bounds | apply the supplied check and fault site | proving an index |
+| emit/expressions/list | native list delivery, removal and growth | end policy |
 | emit/values/slice | a slice of the whole and of a part ([section 6](#6-lists-and-slices)) | the place of an element: `emit/values/place` |
-| emit/values/text | string concatenation and `Join` ([section 7](#7-text-and-characters)) | |
-| emit/values/union | the test whether an arm is active, and `Widen` | |
+| emit/values/text | string concatenation and `Interpolate` ([section 7](#7-text-and-characters)) | |
+| emit/values/union | the test whether an arm is active, and selected union delivery | |
 | emit/values/constant | constants as expressions, and constants of a module | |
 | runtime/collections/array.mjs | `change` for a constant, `cutList`, `appendAll`, `resizeList`, `gaps`, `leaveOut` | |
 | runtime/collections/bytes.mjs | a list of `uint8`: make, add, take away, change the size, copy from and to a library | |
@@ -49,7 +48,7 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | slice | an object `{ data, start, count }` ([section 6](#slices)) | the array with a start and an end |
 | Block, UnsafeCell, Word | [part 10](10-machine.md) selects slots, addresses and aligned words | arrays, fields and typed storage |
 | function | function. If the closure owns something that has to be released, it has a property `release`. | function |
-| interface | direct receiver under [interface delivery](04-functions.md#interface-delivery), otherwise a constructor per delivery, own `value`, prototype `$mN` by slot, `release` or `step` for cleanup | dispatch table of part 4 |
+| interface | direct receiver under [interface delivery](04-functions.md#interface-delivery), otherwise own `value` and a shared `methods` table per delivery, with `$mN`, `release` or `step` as required | dispatch table of part 4 |
 | task | an observed promise with the closing contract in [part 5](05-tasks-and-threads.md) | Promise |
 | sequence | a generator object | the same |
 | async sequence | unprimed async generator, guarded when inputs require it, or native iterable (part 5) | async generator |
@@ -109,21 +108,21 @@ pointer requirement before emission. Neither 128-bit integer is a word.
 
 ## 3. Classes and records
 
-Use [private classes](#private-classes) for native construction and copies. For plain data use one object literal for a P24 `construction` group when all values are available at its `Complete`, no protected range intervenes and no end needs the partial object. In this group the destination of a field write and the object of `Complete` denote the literal under construction. Neither reads an already built expression. At `Complete` take only the field expressions, none for an empty class. Preserve evaluation order even if keys must be reordered. Do not look for a group in the stores.
+Use [private classes](#private-classes) when every selected operation preserves that form. Use an object literal for plain data if `Construct.parts` already gives its field order and each initialization, partial acquisition, fault and completion occurs at the same instant.
 
-Otherwise, including a constructor without `Complete`, reserve all keys at `Begin` in `fieldsOf` order. For example `{ a: void 0, b: void 0 }` has the same shape whether b or a arrives first. Use computed keys for `__proto__`. At `Write` assign the selected field. Keep arrival order separately where a partial end needs it (part 3). `Complete` needs no new object. Constructor delivery uses [part 4](04-functions.md#3-instances). No store scan is needed. Record keys stay in layout order even if the producers run in a different order.
+Otherwise reserve one `Construct.receiver` with all keys in layout order. For example `{ a: void 0, b: void 0 }` has one shape whether b or a arrives first. Use a computed key for `__proto__`. Write the selected positions in initializer order, evaluating each FieldGroup source once. Expose only the acquired fields on a failure and publish the complete object at `Construct.complete`.
 
 ### Private classes
 
 Use the selected constructor as the class binding for its closed owner. Name it from the class, with the ordinary module collision rule. Emit `new Ticket(id)` at a construction call. A constructor and its methods share the defining module. Distinct closed instantiations have distinct bindings. Keep records as literals and keep the data convention of part 2 for a class without a unique selected constructor, outside data, provider values and types that can lose their prototype. This includes nested values passed through clone, worker and shared-memory representations. A module export of an internal binding for another generated module does not expose a data type.
 
-At Begin the receiver of a native constructor is `this`. Store each input at its checked position. Declare fields in layout order when a reservation is needed, including a computed key for `__proto__`. Never put input evaluations in field initializers. Preserve partial storage, completion and the original receiver through local handlers and delivery. A throw after b and a have arrived ends a before b. The whole hook runs only for a complete owner. A JS constructor returns its own receiver on ordinary completion.
+For Construct the receiver of a native constructor is `this`. Store each input at its checked position. Declare fields in layout order when a reservation is needed, including a computed key for `__proto__`. Never put input evaluations in field initializers. Preserve partial storage, completion and the original receiver through local handlers and delivery. A throw after b and a have arrived ends a before b. The whole hook runs only for a complete owner. A JS constructor returns its own receiver on ordinary completion.
 
-A copy that needs independent storage must preserve the prototype and copy each field by its selected rule. Allocate without running the user constructor. If any construction, copy or transfer cannot keep that prototype, use the plain layout for the type throughout. Never add a class at a public entry to repair an incoming object.
+Use a private class only if ordinary construction and all transfers preserve its methods. When a copy needs independent storage without running the user constructor, choose plain data and free functions for the whole closed type. Never fabricate a prototype or change it after construction.
 
 ## 4. Absence and unions
 
-**Unions.** The arms are told apart by `null` and `typeof` if every arm has a different form. Otherwise the union is `{ tag, value }`, and absence stays `null`. The tag is a small number that belongs to the arm type in the whole program, so a value that goes from one tagged union into another keeps its object. `Widen` gives a value the form of another type. It can start from one arm, from a union with fewer arms, from a union with more arms of which some are excluded by a test, and from a loan for reading, which is the value. If only the result has a tag, the arm is found first and its tag is added; an arm that the result does not have cannot be there and is not tested. If only the source has a tag, the result is `value.value`. If both have absence, it is `value !== null ? value.value : null`. If both have a tag, or neither, nothing is written. Taking an arm out of a tagged union reads `value`. Absence is `null` in both forms. In an instance of a generic function an arm can be a union itself: for `T | B` with `T = A | C` the arm has a tag as well and is the object of the whole union, and with `T = A | null` it is `value !== null ? value.value : null`. No loan for change can start at an arm that is a type parameter.
+**Unions.** The arms are told apart by `null` and `typeof` if every arm has a different form. Otherwise the union is `{ tag, value }`, and absence stays `null`. The tag is a small number that belongs to the arm type in the whole program, so a value that goes from one tagged union into another keeps its object. selected union delivery gives a value the form of another type. It can start from one arm, from a union with fewer arms, from a union with more arms of which some are excluded by a test, and from a loan for reading, which is the value. If only the result has a tag, the arm is found first and its tag is added; an arm that the result does not have cannot be there and is not tested. If only the source has a tag, the result is `value.value`. If both have absence, it is `value !== null ? value.value : null`. If both have a tag, or neither, nothing is written. Taking an arm out of a tagged union reads `value`. Absence is `null` in both forms. In an instance of a generic function an arm can be a union itself: for `T | B` with `T = A | C` the arm has a tag as well and is the object of the whole union, and with `T = A | null` it is `value !== null ? value.value : null`. No loan for change can start at an arm that is a type parameter.
 
 **Test.** See [union tests](#union-tests). Use `Test.arms` on the stored tag or discriminating native type. Preserve the source evaluation for a single type. Use `conversion(widen)` to select the new tag, bare payload or null. A read view keeps the original backing.
 
@@ -160,7 +159,7 @@ Measured with Node 26.13.1, each case in a process of its own and the middle one
 - `uint8` is a `Uint8Array` because of memory, one byte for each element, and because the functions of Node take and give this form. A small one is slow to make, as the first row shows for `int32`.
 - `int64` in large arrays is the one case where the array is clearly slower. Open: whether that matters in a program.
 - Use one fixed-array form in ordinary storage and constants. Convert at a foreign boundary or shared-memory load.
-- `new int32[4096]()` is `new Array(4096).fill(0)`. Apply P0 `ArrayFill` directly in the final array, including zero extent.
+- `new int32[4096]()` is `new Array(4096).fill(0)`. Apply `Fill` directly in the final array, including zero extent.
 - Keep `bfloat16` in its rounded representation. Use the domain rounder at the result site.
 
 Use the closed extent in the program as the numeric length of the array. No helper call or expression for the size remains at run time. Check the generated source for this property. The shared cases cover evaluation, fitting and diagnostics. For an extent from a class constant, read the number on the specialized field or signature. No table of constants indexed by class arguments is needed in the output.
@@ -184,7 +183,7 @@ Apply [discarded results](#discarded-results) and [plain spread](#plain-spread) 
 | `pop()` | `x.length ? x.pop() : null` with the selected present tag if needed | `popByte(x)` |
 | `remove(i)` | a test that calls `bounds`, then `x.splice(i, 1)[0]` | the same test, then `removeByte(x, i)` |
 | `swap(i, j)` | Check both indices before the first write, then exchange the elements with a temporary. Use this form for whole arrays and lists where the storage is a name and both indices are names or literals. Other inputs use `exchange(x, 0, x.length, i, j, …)` | `exchange(x.data, 0, x.count, i, j, …)` |
-| `insert(i, v)` | `x.splice(i, 0, v)` after the earlier Through check | `insertByte(x, i, v)` |
+| `insert(i, v)` | `x.splice(i, 0, v)` after the supplied inclusive check | `insertByte(x, i, v)` |
 | append | loop over prepared parts, push copied or taken items | reserve from count and extra. Store one byte directly. For several use `set`, with `subarray` only for a proper part |
 | `clear()` | set length to zero if plain, otherwise detach and end the old range | `clearBytes(x)` |
 | `reserve(n)` | nothing, because JavaScript has no such operation. `n` is still computed. | `reserveAdditional(x, n)` |
@@ -192,21 +191,13 @@ Apply [discarded results](#discarded-results) and [plain spread](#plain-spread) 
 
 Use a pre-removal length for presence. Never test a nullable payload. Shrink by detaching the suffix into a temporary before ending it. Clear detaches every live item. Traverse the detached parts by [part 3](03-loans-and-releases.md#7-releases), including FailedEnd.
 
-### Growth at Write
+### Growth at replacement
 
-At each Write read P0 `prefix(write)` by `step`. Use `Direct` or the selected `Arm` store. Keep the chosen payload, marks, operand order, snapshots and claims through calls and waits. Do not search neighboring rows.
+For `s = s + f()` use engine concatenation. Preserve the original read before `f()`, including its value if a callback changes the destination. A string is immutable.
 
-For `s = s + (p ? part() : ".")` use an engine string. Save the suffix. With `canGive` keep the native `s = s + suffix` at Replace for a local, using the saved base and key for a place. JS strings are immutable. A Copy already shares the prefix, and the engine can use its ordinary concatenation without a second spelling. A failing `part()` leaves the old string in the catch. Keep string storage and concatenation native.
+For `xs = [...xs, f()]` read `Event.giveTo` at `AppendRange.install`. It must name the current store. Preserve the full prefix observation and all selected element effects. With that permission and private outer storage, prepare the suffix alone and append it at replacement. Apply the permission only in the selected arm. For a shared representation, a different store or no permission, copy at the selected append. A callback retaining an independent copy cannot observe a mutation of that copy.
 
-For `xs = [...xs, f()]` index the supplying append by operation id. When it can give, consume the full view at that step but omit copying its elements. The literal now holds only the prepared suffix. Later fills, other spreads and their ownership work stay in order. A mixed choice remembers whether its selected arm gave. Never repeat the test. At Replace transfer that suffix once to the original list and keep its occupied place, including any enclosing tag. Only the matching end and installation become this in-place update. Preserve flag changes. Use array push or the byte append above, with geometric growth.
-
-JS list owners have private outer storage. Construction creates it, a list copy duplicates it, moves transfer it, and native boundaries copy or transfer the storage. Element claims can still be shared. P0 rules out live views at Replace. If storage can be shared, take one private copy and retain that storage until shared again. Permission alone does not prove uniqueness.
-
-Respect the capacity and cost requirements. Use engine array growth and geometric byte capacity on reuse. For a fresh controlled literal beginning with its only spread, allocate exactly prefix count plus supplied extra. Keep any other copy, count check, claim and end at its specified step. Publish at `Install`.
-
-On failure or close before Replace keep the old value and end prepared inputs on their route. Only the matching copy and disposal can be elided. Never repeat a completed store or release after a failure.
-
-Require linear repeated growth only for successful `canGive` chains. With false or no link use ordinary Copy and Join or copying append at their original positions. A callback retaining a copy still counts in the storage check.
+Use engine array growth or geometric byte capacity for a repeated giving chain. Include the supplied extra count for an exact fresh allocation. Keep checks, acquisitions and snapshots in their original order. A failure or close before replacement ends the prepared inputs and leaves the original intact. A failed old end follows the one required installation in [part 3](03-loans-and-releases.md#6-moves-stores-and-exchange).
 
 ### Slices
 
@@ -236,15 +227,11 @@ Once materialized, a `Slice<T>` is one object `{ data, start, count }` in every 
 
 ### Discarded results
 
-A native call needs no presence result when the checked call has no result reader, including action reads. Use `xs.pop()` and `xs.splice(i, 1)` directly in that case. Preserve the index check before splice. Keep the ordinary result and its pending end when removing an owner. An empty pop is still allowed. Never discard input evaluations.
+Use `xs.pop()` or checked `xs.splice(i, 1)` as an expression statement only for a discarded result without observable delivery or end. Preserve a removed owner and its selected end. Check presence using the old length.
 
 ### Exact construction
 
-Read `storage(program, selection)` once. Ask for the group of the selected loan node of a list slot, then its needs. An unknown group retains the general layout. Capacity, removal, a saved view, an incompatible forwarding use or an observable intermediate length prevents a fixed construction. A length change alone gives no proof of a final length.
-
-An exact construction needs a private empty list or a new fixed array followed by a proved complete set of first writes. For an indexed build use a zero initial counter, the shared guard with a fixed upper bound and the same counter incremented once, with no other counter write. One unconditional insertion or write to the corresponding index must occur per round. Exclude early exits, observers, unproved calls, missing indices, foreign aliases and any failure or end that could expose a prefix. No hole may be read. The ordinary representation and its checks apply when any proof is missing.
-
-For a plain list use `new Array(n)` and store at the index. For a completely overwritten fixed array omit the initial fill. Keep bounds and element conversions. Use a `Uint8Array(n)` for exact byte construction. If the general byte handle is needed after completion it must keep its data and logical count. Never expose capacity as a partial length. Preserve growth and outstanding views outside the proved construction.
+Allocate exactly for a closed Fill extent or complete Construct with supplied counts and private ordinary storage. Keep all checks, conversions, individual element effects and publication points. Use `new Array(n)` followed by the selected installations, or `new Uint8Array(n)` with a byte handle where required. Each mutable row is fresh. A zero fill has no operands. Ordinary loops and stores keep their supplied form. Never search a loop for a guessed first-write pattern.
 
 ### Plain spread
 
@@ -282,9 +269,7 @@ Retain the element type in the layout graph even when storage starts empty.
 
 Use `Copy` only for a representation copy. Duplicate independent fields in layout order, copy the active arm and keep each carried read loan with the same origin, access and backing. Preserve external handle identity. For a hook, interface dispatch or made structural copy emit the selected call. A failure follows the checked cleanup of its constructed prefix. Only the [prefix rule](#growth-at-write) permits substituting old storage at Write.
 
-**Sharing unchanged objects.** Layout may reuse the representation of a copied value only when no reached use can observe the sharing. In `function duplicate(p: Pixel): Pixel { return p.clone(); }` the two owners can outlive each other and share an unchanged GC object because JavaScript keeps it alive for both, whereas P24 `original` only permits a read in place of an implicit copy. A write, a borrow for change or an identity comparison that can distinguish the copies requires independent storage. Mark the object directly containing a changed field. Propagate the need to containing values through P24 type contents. Replacing `line.from` changes the line. Writing `line.from.red` also changes the pixel. Resources still obey section 9. Use `selection.outside` and `selection.contents` for exposure. Readonly fields alone do not make a mutable child safe to share.
-
-Construction writes to private storage cannot expose sharing. Use P24 `form.receiver` for the constructor result. It stays unfinished through every return. Even a second direct field write before return is private if no reached method borrows the whole receiver. A method can copy the receiver after all fields are set. In that case a later write must leave the copy unchanged. For a temporary the exception covers direct first stores between Begin and Complete. Never extend it to a nested write into a previously built child.
+**Sharing unchanged objects.** Use `layout/fixed` only with affirmative containment, identity, access and end facts permitting the same immutable representation for every copy. A changeable field, unknown exposure or observable identity requires independent storage. A constructor uses the supplied receiver and partial occupancy. Do not inspect method bodies to infer permission.
 
 ## 11. Constants
 
@@ -300,7 +285,7 @@ Named cases: `-0` in all four floating formats, in a template and as a constant;
 
 1. Compare the P0 execution evaluator subset on random programs. Check the others by native traces.
 2. Loans of elements, parts, halves and projected fields across a call and a suspension.
-3. Measure units appended and copied with true, false and absent links. Include an alias, a throwing suffix and an independent wait.
+3. Measure units appended and copied for a matching grant, a different destination and no grant. Include an alias, a throwing suffix and an independent wait.
 4. Each table above again as a cost test, and a program written by hand beside it.
 5. **Unions.** `test/output/layout/model/unions.test.mjs`: from every union of two classes, a text, a number and absence into every other one that has an arm of it, as an argument, a local, a field, an element, a capture, the result of a branch and the result of a function, and each of them as the type of a parameter `T` in `T | B`.
 6. Compare copied and independent storage with readonly and mutable uses, including foreign exposure.

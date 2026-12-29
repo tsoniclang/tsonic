@@ -2,7 +2,7 @@
 
 How the output is described as data, printed, named and put into files. The parts [2](02-values.md) to [5](05-tasks-and-threads.md) say what each form of the language becomes.
 
-    Program + choices → selection → JS layout and bindings → tree → text and maps
+    Assembly + choices → selection → JS layout and bindings → tree → text and maps
     project runs these steps and gives the files and the manifest
 
 Imports of a public file of the compiler use its path below `src`, prefixed with `@` and without the extension. The module map below fixes the JS boundaries. The build keeps the order of compiler roots when their paths change.
@@ -25,18 +25,18 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `runtime/async` | library conversions, iteration and promise observation | `runtime` | `entry.mjs`, `iterable.mjs`, `library.mjs`, `suspension.mjs` | 5 | `test/runtime/async` |
 | `src/runtime` | the runtime dependency closure | — | `catalog.ts`, `files.ts` | 1 | `test/runtime` |
 | `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/output/printer` |
-| `src/layout/model` | shapes and places of closed values | — | `input.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/output/layout/model` |
-| `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `forms.ts`, `place.ts` | 3 | `test/output/layout/loans` |
+| `src/layout/model` | shapes and places of closed values | — | `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/output/layout/model` |
+| `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `forms.ts`, `place.ts` | 3 | `test/output/layout/loans` |
 | `src/layout` | closed storage, sharing of unchanged objects and the combined layout | `src/layout/loans`, `src/layout/model` | `fixed.ts`, `layout.ts` | 2, 3 | `test/output/layout` |
 | `src/selection` | native entry checks, published roots, module names and native links | — | `async.ts`, `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `failure.ts`, `library.ts`, `links.ts`, `modules.ts`, `native.ts`, `options.ts`, `owners.ts`, `request.ts` | 1 | `test/selection` |
-| `src/emit/frame` | tree construction state and bindings of referenced modules | — | `closed.ts`, `expression.ts`, `frame.ts`, `link.ts`, `next.ts`, `source.ts` | 4 | `test/output/emit/frame` |
+| `src/emit/frame` | bindings, source marks, events, native state and links | — | `bindings.ts`, `closed.ts`, `events.ts`, `expression.ts`, `frame.ts`, `link.ts`, `source.ts` | 4 | `test/output/emit/frame` |
 | `src/emit/values` | the expression for each concrete operand and access to its representation | `src/emit/frame` | `array.ts`, `constant.ts`, `number.ts`, `place.ts`, `slice.ts`, `text.ts`, `union.ts`, `view.ts`, `word.ts` | 2 | `test/output/emit/values` |
-| `src/emit/releases` | checked actions, flags, handlers and recursive unwinding | `src/emit/frame`, `src/emit/values` | `flags.ts`, `handler.ts`, `release.ts`, `routes.ts`, `tails.ts`, `unwind.ts` | 3 | `test/output/emit/releases` |
-| `src/emit/adapters` | generation of reusable functions for the boundary of a type | `src/emit/frame`, `src/emit/releases`, `src/emit/values` | `helper.ts` | 2, 4 | `test/output/emit/adapters` |
-| `src/emit/slots` | slot storage, declaration blocks, assignment destinations and induction variables | `src/emit/adapters`, `src/emit/frame`, `src/emit/values` | `homes.ts`, `induction.ts`, `plan.ts`, `result.ts`, `variable.ts` | 3, 4 | `test/output/emit/slots` |
-| `src/emit/operations` | the statement sequence implementing a checked operation on values | `src/emit/adapters`, `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `growth.ts`, `parts.ts`, `transfer.ts` | 2, 4 | `test/output/emit/operations` |
-| `src/emit/control` | branching, completion and suspension of scopes | `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `closing.ts`, `control.ts`, `depth.ts`, `part.ts`, `scope.ts`, `step.ts`, `suspend.ts` | 4, 5 | `test/output/emit/control` |
-| `src/emit` | ordering operations within a body and assembling one output module | `src/emit/adapters`, `src/emit/control`, `src/emit/frame`, `src/emit/operations`, `src/emit/slots`, `src/emit/values` | `module.ts` | 4 | `test/output/emit` |
+| `src/emit/cleanup` | projected entries, actions and deep release | `src/emit/frame`, `src/emit/values` | `entries.ts`, `ends.ts`, `general.ts`, `ordered.ts`, `release.ts`, `unwind.ts` | 3 | `test/output/emit/releases` |
+| `src/emit/adapters` | reusable native type boundaries | `src/emit/frame`, `src/emit/cleanup`, `src/emit/values` | `helper.ts` | 2, 4 | `test/output/emit/adapters` |
+| `src/emit/suspension` | pause, delivery, closing | `src/emit/frame`, `src/emit/values`, `src/emit/cleanup` | `resume.ts`, `close.ts` | 5 | `test/output/emit/control` |
+| `src/emit/expressions` | typed expression and use, native calls and storage | `src/emit/frame`, `src/emit/values`, `src/emit/adapters`, `src/emit/cleanup`, `src/emit/suspension` | `expression.ts`, `places.ts`, `bounds.ts` | 2, 4 | `test/output/emit/operations` |
+| `src/emit/statements` | statements, loops, installation and exits | `src/emit/frame`, `src/emit/values`, `src/emit/expressions`, `src/emit/cleanup`, `src/emit/suspension` | `statement.ts` | 3, 4, 5 | `test/output/emit/control`, `test/output/emit/slots` |
+| `src/emit` | one traversal per selected body and assembly of each module | `src/emit/frame`, `src/emit/values`, `src/emit/adapters`, `src/emit/statements`, `src/emit/cleanup`, `src/emit/suspension` | `module.ts` | 4 | `test/output/emit` |
 | `src/project` | execution order, files, manifest and startup | — | `emission.ts`, `manifest.ts` | 1 | `test/selection` |
 | `src` | entry points available to a caller of the backend | — | `index.ts` | 1 | `test/selection` |
 | `reader` | discovery and descriptions of installed libraries | — | `describe.mjs`, `find.mjs`, `homes.mjs`, `package.mjs` | 6 | `test/reader` |
@@ -87,16 +87,16 @@ The folders have one order, and a folder imports only from earlier ones. No file
 | tree | `base` and `platform` |
 | runtime | `base` and type-only imports of `Copy`, `mut` and `uint32` from `@platform/core` for `catalog.ts` and `files.ts`. The `.mjs` files have no compiler imports. |
 | printer | `base` and `platform`. Identifier spelling uses the shared Unicode character data exposed for text output. No syntax or checking dependency. |
-| layout | `Program` |
-| selection | `Program` |
-| emit | `Program` |
-| project | `Program` |
+| layout | Program, selection facts, closed signatures and storage |
+| selection | Program, choices, selected facts and sites |
+| emit | Program, selection facts and typed bodies |
+| project | Assembly, Program, selection, published identities and driver |
 
-`Program` denotes P0 read through the shared import boundary. Enforce its closed list down to members and construction. Only selection readers supply checked answers. Part 8 rejects replacement proofs and routes.
+Use the closed [shared import boundary](../../../shared/design/hld/writers.md) down to members and construction. Part 8 rejects replacement proofs and routes.
 
 `tree` and `printer` do not know the language Tsonic. They could print any JavaScript that the tree can express.
 
-`layout` imports `Program` and nothing from `emit`. In `emit`, `body` knows the other files, and they know `frame`, `place` and `link`.
+`layout` has no dependency on `emit`. Follow the [emission order](LLD.md#module-boundaries). Test directory names in the table locate coverage independently of the source module names.
 
 `libraries` imports nothing from `src`, and `src` nothing from it. `command` is the only folder that knows both.
 
@@ -106,20 +106,18 @@ Group named imports with the same module request and attributes at their first o
 
 ## 3. What is read from Program
 
-The writer uses P0 bodies and P24 selection. A choice of representation covers every producer and consumer of the closed type. No choice changes the checked calls, native boundary, order of effects, addresses, fault sites or ends. An unknown use keeps the representation that carries the obligation.
-
-Scope body ids locally. Keep original slot and operation ids across omission. Iterate reached blocks in P24 read order. A source offset cannot identify a row.
+Read [the selected answers](answers.md) at the strength supplied. A representation must cover every producer and consumer of its type and preserve calls, native boundaries, order, address identity and fault sites. Keep each id with its family and stamped body. A source offset cannot identify a row.
 
 | JS work | Input | Owner |
 | --- | --- | --- |
-| ES roots and public signatures | `Selection.entries`, `names`, selected aliases, modules and closed forms | project |
-| storage and calls | `contents`, state, `inside`, crossings, access and support | layout |
-| used bindings | ordered `demand` by reason and home, `Supply` | selection |
-| expressions and loops | operations, placement, ordered uses, conversion, request and prefix | emit |
-| release and suspension | starts, arrival, `project`, replacement, frame and action uses | emit |
-| diagnostics and maps | origins, name, site and position | selection and emit |
+| ES roots and public signatures | Facts.entries, names, aliases, modules and closed forms | project |
+| storage and calls | contents, loans, storage, crossings, access and support | layout and frame |
+| used bindings | ordered demand by reason and home, Supply | selection |
+| expressions and loops | Use, Expression, Loop, Traversal and their events | emit |
+| release and suspension | Cleanup, Outcomes, initial and Resumption | emit |
+| diagnostics and maps | sites, name, first demand and related origin | selection and emit |
 
-Use P0 evidence at its stated strength. P24 `startsTask` and `uses(constants, externals)` answer call dependencies. Pass the hidden executor only on the P24 edges in [part 5](05-tasks-and-threads.md#10-threads). A reached nonreturning call still runs.
+Pass the executor only on selected edges in [part 5](05-tasks-and-threads.md#10-threads). Keep an independent task root where Invocation.retainsTask requires it.
 
 Use P24 selected source identities and checked attributes before erasure.
 Function, Class and Record use the subject. Method, Field and Constructor keep the member. Parameter also keeps the original input position. Keep those keys apart from layout offsets. `inline` is a hint to the engine. `align` needs no instruction for managed values. For a required external alignment check the provider layout or refuse there. `deprecated` is rendered below.
@@ -151,7 +149,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | expression.ts | the union `Expression` |
 | statement.ts | the union `Statement` |
 | routine.ts | `Routine { parameters, body }`, `RoutineForm { star, waits }` with the constants plain, generator, async and async generator |
-| module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ClassItem` with class binding, fields, constructor and named methods ([private classes](02-values.md#private-classes)), `ConstantItem`, `NamedDeprecation { name, message }` for an erased declaration, `StartItem { value }` for what runs when the module is loaded: the prototype of a constructor |
+| module.ts | `ModuleItem`: `Import`, `Export`, `Reexport`, `FunctionItem { binding, form, routine }`, `ClassItem` with class binding, fields, constructor and named methods ([private classes](02-values.md#private-classes)), `ConstantItem`, `NamedDeprecation { name, message }` for an erased declaration |
 | mark.ts | `Mark { source, line, column }`, the place in the source of a statement or an expression, and `RowMarks`, the marks of all rows of a table ([part 9](09-source-maps.md#2-marks)) |
 | tree.ts | `Tree`: the rows of every type |
 
@@ -184,6 +182,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | --- | --- |
 | `Evaluate` | value |
 | `Constant` | binding, value |
+| `ArrayPattern` | bindings, rest, value |
 | `Variable` | binding, value or null |
 | `Return` | value or null |
 | `Raise` | value |
@@ -285,7 +284,7 @@ Use the writer interface selection directly. Borrow its LoanFlow and resolve
 slot numbers through that flow. For each Owned demand of an interface
 delivery, require the table if the concrete value needs release.
 Keep that decision separate from the presence of borrowed deliveries.
-Call `select(program, choices)` once. Use `selection.index.target(body, operation, call)` for the actual callee, including a job whose supplies choose its wrapper. Reach its links, executor inputs and ends only through that selection. Read `driver` as in [part 10](10-machine.md#application-entry). Project the first issue with its optional choice position and source site. Resolve only reached externals against the exact selected module bytes.
+Call `select(assembly, choices)` once. Use `Invocation.target` for the selected callee and the supplied job and supplier identities for wrappers. Read `Facts.driver` as in [part 10](10-machine.md#application-entry). Project the first issue with its optional choice position and source site. Resolve only reached dependencies.
 
 A made copy has an ordinary instance id. Use `made()` before requesting any declaration. Name a made function from its closed owner. Keep the supplied module, first request origin and signature. Do not expose the function through a guessed export.
 
@@ -307,7 +306,7 @@ A made copy has an ordinary instance id. Use `made()` before requesting any decl
 | selection/owners.ts | whether JavaScript can do what a class of the category `owner` asks for ([part 6](06-libraries.md#8-native-files)); code JS_PROVIDER | whether the class is stated correctly: the frontend |
 | selection/links.ts | the names under which modules export to each other and to the caller | names inside a module, which the printer chooses |
 
-**Entries.** Use `Selection.entries` in order. Keep each root’s ES spelling, including `export { f as g }`. Check only JS boundary constraints. Record actual exports in the manifest.
+**Entries.** Use `Facts.entries` in order. Keep each root’s ES spelling, including `export { f as g }`. Check only JS boundary constraints. Record actual exports in the manifest.
 
 | Code | Message | Case |
 | --- | --- | --- |
@@ -323,7 +322,7 @@ Report a public JS conflict at `Entry.origin`, the name of the exported declarat
 
 **Entries.** Reject an exposed hidden tag with `JS_EXPORT` at the export. Check transparent fields, elements, tasks, sequences and callable signatures. Use the declared visibility of an ordinary class. A class whose fields would expose a tag becomes opaque in every public declaration, including nested uses. Keep internal field checks. For `Box.x: int32 | float64`, declare a branded Box without x.
 
-For each owned result ask P24 `Selection.hasDuty(type)`. This covers visible ends, required Finish, and hidden payloads of unknown outside origin. Do not inspect captures or implementations to decide again. A loan carries no public end. Outside code cannot call a lowered class method, including a drop or finish hook.
+For each owned result ask P24 `Facts.hasDuty(type)`. This covers visible ends, required Finish, and hidden payloads of unknown outside origin. Do not inspect captures or implementations to decide again. A loan carries no public end. Outside code cannot call a lowered class method, including a drop or finish hook.
 
 An entry selected with an owned parameter of that exact closed type can take the value back. List every match in selection order, then parameter order, and stop at this path. Otherwise descend through the paths in section 9, in P24 contents order. A task runs to delivery. A sequence has iterator return. Check the delivered values and items. A record permits taking back the owned fields separately. A class with a duty needs a receiver for the class, even when fields are readable. A callable or interface with a duty also needs a receiver for the whole value. For `Ticket[]`, take back the list or each Ticket.
 
@@ -331,7 +330,7 @@ Refuse the first uncovered duty with `JS_EXPORT` at `Entry.origin`, including a 
 
 **Output.** Assign files in module order from P24 `demand`. Keep each subject, reason, home and first origin. Serve every use, including hook-only dependencies from failures. Keep host and device demand distinct under `kernels`. Bind private JS helpers only where emitted.
 
-Keep the owning instance or closure with every operation. Locate its origin with `site` and `position`. For a generic body, include `textOfInstance` in a refusal. More than one application can have the same span. Take the instance from the checked body or its closure owner. Retain the first demanding body with each provider use, and the requesting instance with each helper. Do not search by source offset.
+Keep the definition or closure with each selected site. Retain its source identity, start and end. Include the originating closed instance in a generic refusal. Keep the first demanding body with each provider use and the requesting instance with each helper. Never search by source offset.
 
 Use the supplied cross-module links for calls, constants and ends. Choose ES import names locally. Each module uses its own layout helpers.
 
@@ -479,9 +478,9 @@ For `class Folder { children: Folder[]; }` in a public result with ordinary fiel
 | --- | --- |
 | `createOptions(worker)` | native bindings and worker profile. Test mode retains checks for acknowledged accesses. |
 | `createChoices()`, `selectEntry(choices, entry)`, `selectName(choices, root, name)` | collect the caller’s ordered choices |
-| `prepareJavaScript(program, choices)` | call P24 `select(program, choices)` once. JavaScriptPreparation contains the request or the first issue with position and reason. The other field is null. The internal union tag stays private. |
+| `prepareJavaScript(assembly, choices)` | call P24 `select(assembly, choices)` once. JavaScriptPreparation contains the request or the first issue with position and reason. The other field is null. The internal union tag stays private. |
 | `externals(request)` | ordered application positions including repeated declarations with distinct closed applications, origin and native arity |
-| `linkFunction(options, id, form, specifier, access, name)` | adds a link |
+| `libraryExport(specifier, access, name)`, `linkFunction(options, id, form, binding)` | validate the access and add a link with that LibraryExport |
 | `linkStatic(options, name)` | the function of the last link is a static one with this name, and the link names its class |
 | `linkValue(options, kind, parts)` | adds the next conversion of the last link or of the last field |
 | `linkObject(options, id)` | adds a class of plain data, by the id of its type |

@@ -1,6 +1,6 @@
 # JavaScript writer file inventory
 
-Paths are relative to `compilers/js/src`. Append `.ts` to each basename. The [declarations](lld/src/) specify the final tree. The [common outline](writer.md) gives the names used across languages.
+Paths are relative to `compilers/js/src`. Append `.ts` to each basename. The [declarations](../lld/src/) specify the final tree. The [common outline](../../../shared/design/hld/writers.md) gives the names used across languages.
 
 ## Destination tree
 
@@ -10,21 +10,21 @@ Stay means the source file can stay unchanged. Change includes callers whose sig
 | --- | ---: | --- | --- | --- | --- |
 | `src` | 1 | — | `index` | — | — |
 | `emit` | 3 | — | `attributes`, `body`, `module` | — | — |
-| `emit/adapters` | 4 | `helper`, `table` | `convert`, `library` | — | — |
+| `emit/adapters` | 4 | — | `convert`, `helper`, `library`, `table` | — | — |
 | `emit/cleanup` | 6 | — | — | `ends`, `entries`, `general`, `ordered` | `release`, `unwind` |
 | `emit/expressions` | 9 | — | — | `bounds`, `calls`, `closures`, `construction`, `expression`, `machine`, `places` | `instruction`, `list` |
-| `emit/frame` | 7 | `closed`, `expression` | `frame`, `link`, `source` | `bindings`, `events` | — |
+| `emit/frame` | 7 | `closed` | `expression`, `frame`, `link`, `source` | `bindings`, `events` | — |
 | `emit/statements` | 4 | — | — | `exits`, `iteration`, `statement`, `stores` | — |
 | `emit/suspension` | 2 | — | — | `close`, `resume` | — |
 | `emit/values` | 9 | `array`, `word` | `constant`, `number`, `place`, `slice`, `text`, `union`, `view` | — | — |
 | `layout` | 3 | — | `classes`, `fixed`, `layout` | — | — |
 | `layout/loans` | 2 | — | `forms`, `place` | — | — |
-| `layout/model` | 4 | `shape`, `union`, `view` | `place` | — | — |
-| `printer` | 9 | `mapping`, `module`, `names`, `numbers`, `repeats`, `strength`, `words`, `writer` | `code` | — | — |
+| `layout/model` | 4 | `shape`, `union` | `place`, `view` | — | — |
+| `printer` | 9 | `mapping`, `names`, `numbers`, `repeats`, `strength`, `words`, `writer` | `code`, `module` | — | — |
 | `project` | 6 | `files`, `start` | `declarations`, `emission`, `manifest`, `types` | — | — |
 | `runtime` | 2 | `catalog`, `files` | — | — | — |
 | `selection` | 13 | `conversion`, `exports`, `native`, `options` | `async`, `diagnostic`, `entries`, `failure`, `library`, `links`, `modules`, `owners`, `request` | — | — |
-| `tree` | 14 | `binding`, `block`, `expression`, `intrinsic`, `literal`, `mark`, `module`, `operator`, `precedence`, `routine`, `rows`, `run`, `tree` | `statement` | — | — |
+| `tree` | 14 | `binding`, `block`, `intrinsic`, `literal`, `mark`, `operator`, `precedence`, `routine`, `rows`, `run`, `tree` | `expression`, `module`, `statement` | — | — |
 
 ## Old paths
 
@@ -53,13 +53,15 @@ Count physical LF lines of the 112 TypeScript files in `compilers/js/src` at `f8
 
 | Disposition | Files | Current lines and share |
 | --- | ---: | ---: |
-| Stay | 38 | 3,858 (18.7%) |
-| Change | 37 | 9,778 (47.5%) |
+| Stay | 31 | 3,005 (14.6%) |
+| Change | 44 | 10,631 (51.6%) |
 | Relocate | 4 | 988 (4.8%) |
 | Retire | 33 | 5,969 (29.0%) |
 | Total | 112 | 20,593 (100.0%) |
 
-The retired count is the size of the files removed outright. The change and relocation rows include native logic that remains. They do not predict how many lines a diff will mark. The shared [early estimate](../../shared/design/hld/body-change.md#1-size-of-the-change) counted individual obsolete mechanisms before the replacement files had names.
+The changed files include the table writer, view names, plain object builders, copier and corresponding tree and printer files. Ordinary data tables remove prototype initialization and prototype-copy syntax.
+
+The retired count is the size of the files removed outright. The change and relocation rows include native logic that remains. They do not predict how many lines a diff will mark. The shared [early estimate](../../../shared/design/hld/body-change.md#1-size-of-the-change) counted individual obsolete mechanisms before the replacement files had names.
 
 Estimated additions are implementation lines, independent of how many lines the type-only skeleton takes. The ranges budget one implementation for each listed job. They exclude mechanical import edits and relocated native helpers.
 

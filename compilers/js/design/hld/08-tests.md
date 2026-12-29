@@ -268,7 +268,7 @@ Compile strict clients against recursive fields and shared subtrees over 128 lev
 
 Try both field arrival orders, replacement and refill in a constructor. Fail before and after the last field, while handling locally and in a finalizer. Check whole hook, surviving result and last error. For simultaneous change arguments check distinct backing and saved indices after a wait. Track JS size with increasing nesting.
 
-Test all Advance forms empty, early and exhausted, including slices, supplementary scalar, nullable item, failed next, finally reading a retained item and ordinary Indexed controls. Count copied bytes, elements and owner ends in text and list growth. Fail before and after Replace. Assert the old then the installed value and exact ends on each path. Cover waits, aliases and both arms. Require linear work only with `canGive`. Check ordinary copies otherwise.
+Test all Traversal protocols empty, early and exhausted, including slices, supplementary scalar, nullable item, failed next, finally reading a retained item and ordinary Loop controls. Count copied bytes, elements and owner ends in text and list growth. Fail before and after Replace. Assert the old then the installed value and exact ends on each path. Cover waits, aliases and both arms. Require linear work only with `canGive`. Check ordinary copies otherwise.
 
 The [shared adapter contract](../../../shared/test/cases/runner.mjs) applies to all four forms. `test/support/adapter.mjs` owns the following operations.
 
@@ -301,6 +301,7 @@ Read the emitted source against each representation in parts 1–5 and 10. Pair 
 
 Enforce the [module map and limits](01-output.md#modules) both ways. Check subject names, repeated first words, test locations, cycles, 1,050 lines per file and 20 units per folder. Put each test in its subject folder.
 
+Keep the test locations in section 1 while transferring assertions to the new module owners. A historical directory name cannot authorize a second backend. Exercise every statement and expression kind through shared selection. Reject reads of verification instructions, restoration of control from ids, an extra body visit, local loan propagation, and generation that depends on a missing answer. Enforce 120 lines and five inputs per function. Include direct dispatch and incompatible deliveries without prototype mutation. Check the five reads, an empty storage retention set, one cleanup projection, every supported signal and a handler reachable solely by a failed end.
 - The list of [part 1](01-output.md#1-directory-structure) and the disk agree in both directions, except in the folders that the list leaves open.
 - The other files of the tests are named in section 1, and no page names a test that is gone.
 - Enforce each module’s public imports and the shared import boundary through aliases, relative, type-only and literal dynamic imports, re-exports, generated files and transitive dependencies. Check members, constructors and unused declarations. Accept a reader per group. Reject the checker hidden by a re-export, unlisted public or private symbols, private construction, invented proofs or rows, mutation, raw tables, new ownership, reach or loop searches, missing answers defaulted to false and any second route choice including matching work lists.
@@ -313,6 +314,7 @@ C is forbidden. Handwritten C#, Mojo and Rust need the explicit approval of Jesw
 
 ## 6. Cost
 
+Apply [the shared size rule](../../../shared/design/hld/body-examples.md#4-size-tests) to each reached instance independently. Charge private helpers and closures to their owner. Record physical and nonblank lines and LF UTF-8 bytes. The greater of physical lines and bytes divided by 100 rounded up must be at most four times the physical source lines including the declaration. Reconcile all emitted text. Missing attribution, a missing fixture or a changed denominator without review fails. Check the [worked readings](readings.md) for native shape, evaluation, end order, fault sites and size. Vary call counts with fixed owners and require a constant number of end sites. Keep all existing time, trace and capability requirements.
 Use the same runner for the 37 shared comparisons, a JavaScript constructor and two recursive async calls.
 In `test/cost/construction` build a four-field class in a loop and read all fields. Compare with handwritten `new C(a, b, c, d)` under the ordinary 1.10 limit. Check the same allocation count in the emitted function, key order and partial release on failure in the object tests.
 The recursive calls use `test/cost/depth/input.ts` and `test/cost/depth/hand.js`, with 60,000 calls at depth 2

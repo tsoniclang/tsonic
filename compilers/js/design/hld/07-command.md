@@ -28,7 +28,7 @@ For a fixed field of a data class the reader reports the form of the value as `t
 
 ## 2. Settings
 
-Pass `--test` to the emitter. Apply P0 `Bound` in both modes. Keep its failure edge even when omitting an acknowledged check.
+Pass `--test` to the emitter. `BoundCheck.policy` selects Proven, AlwaysCheck or TestOnly. Keep evaluation of both operands in either mode and preserve the selected failure edge when a test is emitted.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ or writes `package.json`.
 
 ## 4. Check and build
 
-Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
+Pass `mut<Assembly>` to `emit` and `prepareJavaScript`. Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
 
 - `check` finds everything that `build` finds and writes nothing.
 - Both hosts use `read` for requested bindings and `link` for selected sites. Follow explicit and star re-exports for each requested name. Record each file spelling before resolving symlinks. Omit Node built-ins. In `links` pass the input paths to `output.uses` in discovery order. Shared part 21 checks both spellings and real paths.

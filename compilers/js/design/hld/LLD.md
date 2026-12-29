@@ -1,6 +1,6 @@
 # JavaScript compiler low-level design
 
-The [common outline](writer.md) fixes the names. The [file inventory and size](inventory.md) compares the implementation with the proposed tree. The [skeleton](lld/) is the declaration surface of that tree. The body contract is [shared typed bodies](../../shared/design/hld/bodies.md), including the additions at `96ed04d5c6`.
+The [common outline](../../../shared/design/hld/writers.md) fixes the names. The [file inventory and size](inventory.md) compares the implementation with the proposed tree. The [skeleton](../lld/) is the declaration surface of that tree. The body contract is [shared typed bodies](../../../shared/design/hld/bodies.md), including the additions at `96ed04d5c6`.
 
 ## Selection and layout
 
@@ -35,6 +35,8 @@ For open patterns keep every PatternCheck in sequence. Check the selected index 
 
 Read an event by point, then by the enclosing waiting and closing context. Keep success, failure, left, yes, no, exhausted and closed separate. Null means the signal does not apply. Impossible cannot run. ContinueHere reaches its named point. A Path carries the exact pending transfer and fault site. Preserve its arrival and subsequent destinations when control crosses a handler or finalizer. The native stack can carry a simple pending return or exception. Bind a payload explicitly when its displacement requires work.
 
+Use [part 3](03-loans-and-releases.md#7-releases) to choose no finalizer, an ordered finalizer or labelled blocks.
+
 1. Apply completion changes at their event. For a departure resolve its entry and sample that entry's guards **before** changing any transfer or entry state. Apply each departure change once, then each entry change once. Observe the supplied unless condition. On onward entries sample their own guards before their own changes.
 2. Use `Entry.failure` directly. PassOn needs no local catch. EnterCleanup names the entry to run. Handler keeps the full local transfer. Preserve distinct live intervals, including an acquisition that fails before a scope's first end becomes due. A null region still has the supplied onward destination.
 3. For Ordered start at the supplied index. A false condition skips both the end and its before changes. Otherwise clear the duty before executing the end. Use a lexical finalizer for each required suffix, sharing the end site across departures. A later end still runs after a failure. Carry the last escaping failure to onFailure after the suffix. On success use the supplied successor.
@@ -43,7 +45,7 @@ Read an event by point, then by the enclosing waiting and closing context. Keep 
 
 ## Suspension
 
-Use native async and generator control only when it preserves the selected start, required turns, ready and pending paths, cancellation, delivery and explicit close. Use the same native activation for resume. Where native control needs assistance, retain the selected live bindings, supports, pending values, outstanding request and held offer in that activation. Observe late completion exactly once. A resumed call cannot reenact a completed argument or handoff.
+Apply the [three assistance rules](05-tasks-and-threads.md#3-where-a-frame-lies) at the affected site only. Use native async and generator control when it preserves the selected start, required turns, ready and pending paths, cancellation, delivery and explicit close. Use the same native activation for resume. Where native control needs assistance, retain the selected live bindings, supports, pending values, outstanding request and held offer in that activation. Observe late completion exactly once. A resumed call cannot reenact a completed argument or handoff.
 
 Use an input guard only if the initial producer's closed path owes work. First request transfers the inputs from that guard. Closing before the first request must end them without entering the body. For a paused close, take the current resumption case's closed path with the active cleanup context. Do not end a transferred offer. Native iterator closing cannot stand in for a failure path whose exception priority differs.
 
@@ -51,7 +53,7 @@ Check SelectedBody.taskLoss once, using its site, optional field and related sit
 
 ## Module boundaries
 
-The layer order for types, selection, emission, the native tree, printer and project remains the [JS module order](hld/01-output.md#2-imports). Within emission use these immediate dependencies. The groups on the right contain no imports back to the left.
+The layer order for types, selection, emission, the native tree, printer and project remains the [JS module order](01-output.md#2-imports). Within emission use these immediate dependencies. The groups on the right contain no imports back to the left.
 
 | Directory | Other emission directories used |
 | --- | --- |
@@ -64,4 +66,4 @@ The layer order for types, selection, emission, the native tree, printer and pro
 | statements | frame, values, expressions, cleanup, suspension |
 | emit root | frame, values, adapters, statements, cleanup, suspension |
 
-The printer sees the JS tree, native bindings and marks. It has no access to selected bodies. Old path lists and step-based algorithms in the implementation-era JS high-level chapters need reconciliation with this design before implementation. They confer no permission to keep a second reader.
+The printer sees the JS tree, native bindings and marks. It has no access to selected bodies. See the [field choices](answers.md) and [worked emissions](readings.md).

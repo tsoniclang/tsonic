@@ -73,14 +73,6 @@ export class ConstantItem implements ImplicitlyCopyable {
     }
 }
 
-export class StartItem implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-
-    constructor(value: Id<Expression>) {
-        design();
-    }
-}
-
 export class NamedDeprecation implements ImplicitlyCopyable {
     readonly name: string;
     readonly message: string;
@@ -91,4 +83,4 @@ export class NamedDeprecation implements ImplicitlyCopyable {
 }
 
 export type ModuleItem =
-    NamedDeprecation | Import | Export | Reexport | FunctionItem | ClassItem | ConstantItem | StartItem;
+    NamedDeprecation | Import | Export | Reexport | FunctionItem | ClassItem | ConstantItem;

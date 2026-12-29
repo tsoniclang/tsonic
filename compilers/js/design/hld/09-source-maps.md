@@ -15,9 +15,9 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 
 ## 2. Marks
 
-Use the same position mapping for every OriginRole in the checked field vocabulary rules. Acknowledged, Written, Transfer, ImplicitCopy, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension describe attribution. None selects new JS work. In SlotName distinguish a missing declaration from a supplied origin without text. Neither needs a source spelling.
+Read the supplied `SourceSite.instance`, `source`, `start` and exclusive `end` for each statement, expression, check, delivery and end. Retain the range for faults and diagnostics. A compiler-generated operation keeps its requesting site. An origin never grants a transformation.
 
-Read P0 `Origin` and `site(origin)` through P24. At each reported mark use the path of its own module. A foreign mark never inherits the previous site. Keep only paths used by segments, home first when present, then the other paths in first segment order. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
+Use `siteOf` for program origins outside a body. At each reported mark use the path of its own module. A foreign mark never inherits the previous site. Keep only paths used by segments, home first when present, then the other paths in first segment order. Equal ranges do not identify an instance. Preserve the origin even on an unnamed slot.
 
 Keep the statement and expression mark on each row when built. Enter a child with its mark and restore the parent on exit, also after introducing a temporary or a block. For `return f(g(x),h());` the JS return statement, f, g and h retain their own sites. A check inserted for the second operand cannot reattribute the saved first call. A selector or shared end with no unique source ends the preceding mapped range.
 
@@ -39,7 +39,7 @@ A segment that has the mark of the one before it is left out only within one lin
 - **Scanning** a name or a quoted text uses the units of the compiler host. Advance by `unitWidth` per scalar, including when skipping an escaped character. A UTF-8 host needs three bytes to skip U+2028 or U+2029. The test in `test/output/printer/source-maps.test.mjs` compares both encodings for the same source, its mappings and a diagnostic on that line.
 - **Shared text.** Cache only unmarked tails. Emit the unmapped boundary even on cache hits. A repetition with marks would require replaying their relative offsets. Print it normally instead. Encode the source-index delta along with original line and column deltas on mapped segments. If a foreign path comes first, reserve zero for home. Only the first source delta depends on whether home ever occurs. Finish that delta with the path list. An unmapped segment changes only the generated position.
 - **A name** is not in the map. A function keeps the name that it has in the source, if that is free.
-- **Lowered syntax.** Map native loop tests to Advance and nested calls to their own origins. Retain the origin of a deferred prefix read or store on its emitted work. A synthetic helper has no invented origin. This includes the unnamed generated driver. Its diagnostic label identifies the launch registration. Only source files belong in the map. Keep real marks from the installed launch implementation.
+- **Lowered syntax.** Map native loop tests to the corresponding Loop test or Traversal request and nested calls to their own origins. Retain the origin of a deferred prefix read or store on its emitted work. A synthetic helper has no invented origin. This includes the unnamed generated driver. Its diagnostic label identifies the launch registration. Only source files belong in the map. Keep real marks from the installed launch implementation.
 
 ## 3. Files of the output
 
