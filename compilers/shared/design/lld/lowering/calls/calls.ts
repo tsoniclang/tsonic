@@ -4,6 +4,9 @@
  */
 
 import { design } from "../../design.js";
+import type { Child } from "../../core/bodies/links.js";
+import type { Call as CallExpression } from "../../core/bodies/expressions.js";
+import type { Origin } from "../../core/storage/origin.js";
 import type { Point } from "../../core/bodies/structure.js";
 import { EvaluationTarget, type Target } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -32,6 +35,25 @@ export class Invoked implements ImplicitlyCopyable {
     constructor(result: SlotId | null, target: Target, handoff: Point, invoke: Point) {
         design();
     }
+
+    /** [lld] Attach a value callee first, then a receiver if present, then the remaining inputs. */
+    expression(frame: mut<Frame>, count: uint32, receiver: boolean): CallExpression<Child, Target> {
+        design();
+    }
+}
+
+/** [lld]
+ * Reserve the handoff and invocation once for an ordinary or implicit call.
+ * A nonreturning input leaves no proof call but keeps the written selection.
+ */
+export function invocation(
+    frame: mut<Frame>,
+    origin: Origin,
+    target: Target,
+    result: SlotId | null,
+    inputs: Run<Taken, BodyPool> | null,
+): Invoked {
+    design();
 }
 
 /** [lld]
