@@ -1,6 +1,6 @@
 import { completeAt, completedAt, enterCleanup } from "../cleanup/entries.js";
 import { armType } from "../../layout/shape.js";
-import { unionRead } from "../values/union.js";
+import { deliverValue, unionRead } from "../values/union.js";
 import type { Fault } from "@types/domains/operators";
 import type { Invocation } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
@@ -65,8 +65,13 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return value;
     }
     const target = frame.routine.variables[index].type;
-    const initial =
-        target.keyword === "global::Tsonic.Runtime.UnionLoan" ? unionRead(frame, source, use, value) : value;
+    let initial = value;
+    if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        initial = unionRead(frame, source, use, value);
+    } else if (target.union && use.mode.owned()) {
+        const original = source.body.expression(use.expression).type;
+        initial = deliverValue(frame, source, original, source.body.binding(saved).type, value);
+    }
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";

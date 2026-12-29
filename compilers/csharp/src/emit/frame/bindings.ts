@@ -1,3 +1,4 @@
+import { spanType } from "../values/array.js";
 import type { Selection } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
@@ -36,14 +37,7 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
         !facts.escapes &&
         !binding.mode.owned()
     ) {
-        const name = binding.mode.mutable() ? "Span" : "ReadOnlySpan";
-        let range = new Type(`global::System.${name}<${type.viewItem}>`);
-        range.view = true;
-        range.stackOnly = true;
-        range.viewItem = type.viewItem;
-        range.writableView = binding.mode.mutable();
-        range.include(type);
-        return range;
+        return spanType(type, binding.mode.mutable());
     }
     const needs = binding.storage.list;
     const shapes: borrow<Shapes> = layout.shapes;

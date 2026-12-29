@@ -87,6 +87,8 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
         const input = target.source;
         if (installation !== null) {
             frame.emit(new Assign(destination, installation, "="));
+        } else if (input === null) {
+            throw new Error("Missing computed replacement at installation");
         } else if (is<BindingRef>(input)) {
             const index = frame.homes.local(input);
             const value = frame.add(new Reference(index));

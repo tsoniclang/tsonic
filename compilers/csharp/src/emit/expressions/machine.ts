@@ -1,3 +1,4 @@
+import { spanType } from "../values/array.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { OptionalElement } from "../../tree/expression.js";
 import type { Target } from "@program/targets/control/bodies";
@@ -68,6 +69,13 @@ export function emitMachine(
         }
         for (let i: uint32 = 1; i < values.len(); i += 1) {
             methodCall.arguments.push(new Child(values[i]));
+        }
+        if (is<SliceAction>(op) && (!list.inlineStorage.isEmpty() || list.stackOnly)) {
+            const outer = frame.type;
+            frame.type = spanType(list, action.name === "Part");
+            const result = frame.add(move(methodCall));
+            frame.type = outer;
+            return result;
         }
         return frame.add(move(methodCall));
     }

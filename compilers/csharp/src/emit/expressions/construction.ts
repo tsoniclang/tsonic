@@ -1,4 +1,5 @@
 import { completeAt } from "../cleanup/entries.js";
+import { fieldOf } from "../values/place.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldAt } from "../../layout/class.js";
 import { unionRead } from "../values/union.js";
@@ -74,6 +75,18 @@ export function installGroup(
     const current: borrow<Expression> = frame.routine.expressions[value];
     if (!is<Reference>(current) || current.constant || current.slot !== binding) {
         frame.emit(new Declare(binding, value, false));
+    }
+    if (rowCount(group.parts) !== 0) {
+        const outer = frame.type;
+        frame.type = frame.routine.variables[binding].type;
+        const owner = frame.add(new Reference(binding));
+        for (let i: uint32 = 0; i < rowCount(group.parts); i += 1) {
+            const part = frame.homes.local(rowAt(group.parts, i));
+            frame.type = frame.routine.variables[part].type;
+            const field = fieldOf(frame, owner, i);
+            frame.emit(new Declare(part, field, false));
+        }
+        frame.type = outer;
     }
     for (let i: uint32 = 0; i < rowCount(group.fields); i += 1) {
         const item = rowAt(group.fields, i);

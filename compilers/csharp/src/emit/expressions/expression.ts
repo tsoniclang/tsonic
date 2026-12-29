@@ -595,7 +595,11 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operato
 
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     const value = writeUse(frame, source, use);
-    const from = source.body.expression(use.expression).type;
+    const saved = use.save;
+    const from =
+        saved !== null && use.mode.owned() && frame.routine.expressionTypes[value].union
+            ? source.body.binding(saved).type
+            : source.body.expression(use.expression).type;
     return deliverValue(frame, source, from, target, value);
 }
 
@@ -662,19 +666,32 @@ export function writeStoredLoan(frame: mut<Frame>, source: Source, use: Use): ui
     frame.type.address = true;
     frame.requests.runtime.addresses = true;
     const row: borrow<Expression> = frame.routine.expressions[value];
+    const named = is<Reference>(row);
     const whole: borrow<Location | null> = use.wholeBacking;
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
-    if (whole === null && !is<Reference>(row) && is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind)) {
+    let temporary = is<Construct<Use> | Fill | Literal | FunctionValue<Use>>(kind);
+    if (is<Call<Use, Invocation>>(kind)) {
+        const signature = kind.target.signature;
+        temporary = use.place === null && is<CallSignature>(signature) && signature.content.owned();
+    }
+    if (whole === null && !named && temporary) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;
     }
     let selected = value;
+    if (
+        is<Call<Use, Invocation>>(kind) &&
+        !named &&
+        (whole !== null || (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow))
+    ) {
+        discard(frame, value);
+    }
     if (whole !== null) {
         selected = location(frame, source, whole);
     } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
         selected = location(frame, source, rowAt(use.support, 0).backing);
-    } else if (use.place === null && !is<Reference>(row)) {
+    } else if (use.place === null && !named) {
         selected = frame.keep(value);
     }
     const place: borrow<Location | null> = use.place;

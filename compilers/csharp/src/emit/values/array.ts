@@ -139,16 +139,22 @@ export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
     } else if (!type.inlineStorage.isEmpty()) {
         const entry: borrow<Expression> = frame.routine.expressions[collection];
         const read = is<Reference>(entry) && (entry.constant || frame.routine.variables[entry.slot].mode === "in ");
-        const name = read ? "ReadOnlySpan" : "Span";
-        frame.type = new Type(`global::System.${name}<${type.viewItem}>`);
-        frame.type.view = true;
-        frame.type.stackOnly = true;
-        frame.type.viewItem = type.viewItem;
-        frame.type.writableView = !read;
+        frame.type = spanType(type, !read);
         result = frame.add(new Syntax(["", read ? ".ReadPart()" : ".Part()"], [collection]));
     } else {
         result = frame.add(new Syntax(["", ".Part()"], [collection]));
     }
     frame.type = outer;
     return result;
+}
+
+export function spanType(type: Type, mutable: boolean): Type {
+    const name = mutable ? "Span" : "ReadOnlySpan";
+    let range = new Type(`global::System.${name}<${type.viewItem}>`);
+    range.view = true;
+    range.stackOnly = true;
+    range.viewItem = type.viewItem;
+    range.writableView = mutable;
+    range.include(type);
+    return range;
 }

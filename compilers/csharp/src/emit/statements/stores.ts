@@ -1,7 +1,5 @@
 import { completeAt, enterCleanup } from "../cleanup/entries.js";
-import { Read, Projection, Field, ArmValue, type ExpressionKind } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
-import type { Suspension } from "@program/targets/control/events";
+import { Reference, type Expression } from "../../tree/expression.js";
 import { writeUse } from "../expressions/expression.js";
 import { rowCount } from "@platform/list";
 import { Arrive, Install, Action, StepRef } from "@program/targets/control/cleanup";
@@ -76,18 +74,9 @@ export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated
     if (!repeated || use.save !== null) {
         return target;
     }
-    let current = use.expression;
-    while (true) {
-        const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(current).kind;
-        if (is<Read>(node)) {
-            return target;
-        }
-        if (!is<Projection<Use>>(node) || !is<Field | ArmValue>(node.part)) {
-            return frame.hold(target, "ref ");
-        }
-        if (node.base.save !== null) {
-            return target;
-        }
-        current = node.base.expression;
+    const operand: borrow<Expression> = frame.routine.expressions[target];
+    if (is<Reference>(operand)) {
+        return target;
     }
+    return frame.hold(target, "ref ");
 }
