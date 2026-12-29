@@ -209,7 +209,13 @@ function contains(program: Program, union: TypeId, arm: TypeId): boolean {
 
 // The input can be a selected owner even when the cast result is read.
 // Build the source pattern from its storage and the target from this use.
-function convertUnion(frame: mut<Frame>, page: Source, source: ArmSource, target: TypeId, read: boolean): ExpressionId {
+export function convertUnion(
+    frame: mut<Frame>,
+    page: Source,
+    source: ArmSource,
+    target: TypeId,
+    read: boolean,
+): ExpressionId {
     const forms = new Forms(page.program, page.layout);
     if (absence(page.program, source.type)) {
         return source.value;

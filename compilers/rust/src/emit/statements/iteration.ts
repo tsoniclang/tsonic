@@ -1,7 +1,7 @@
 import { written, handled } from "../frame/events.js";
 import { nativeSignal, signalCompleted, signalFailed, signalExhausted } from "@program/targets/control/bodies";
 import { proceed } from "../statements/exits.js";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, kindUnion } from "@types/domains/domains";
 import { NextItem } from "../../tree/statement.js";
 import { Point, samePoint } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -18,7 +18,9 @@ import { rowAt, rowCount } from "@platform/list";
 import { Cursor, Elements, Producer, Scalars } from "@core/bodies/statements";
 import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
 import { Evaluate, Request, RequestExits, Traversal as NativeLoop, Hold, exitLoop } from "../../tree/statement.js";
-import { Method } from "../../tree/expression.js";
+import { ArmSource } from "../values/arm.js";
+import { convertUnion } from "../values/union.js";
+import { Load, Method } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { suspend } from "../suspension/resume.js";
@@ -109,8 +111,14 @@ export function request(
     const scalar = is<Scalars>(kind);
     const changing = !scalar && !loop.deliver.sourceUnchanged;
     const binding = page.body.binding(loop.item);
+    const view =
+        !scalar &&
+        !is<MoveValue>(access) &&
+        binding.mode.read() &&
+        page.program.types.kind(binding.type).same(kindUnion);
     const copy =
         !scalar &&
+        !view &&
         !is<MoveValue>(access) &&
         (is<CopyValue>(access) || !pointer(page.program, binding.type, binding.mode, page.layout));
     let iter = source;
@@ -132,7 +140,18 @@ export function request(
             iter = frame.expression(new Method(source, binding.mode.mutable() ? "as_mut_array" : "as_array"));
         }
     }
-    return new NativeLoop(iter, target, index === null ? null : frame.name(index), copy, changing);
+    let item = target;
+    if (view) {
+        item = frame.fresh();
+        const reference = frame.tree.read(item);
+        const place = frame.expression(new Load(reference, true));
+        const stored = new ArmSource(binding.type, place, false, false);
+        const delivered = convertUnion(frame, page, stored, binding.type, true);
+        let handoff = new Hold(target, delivered);
+        handoff.authored = true;
+        frame.statement(handoff);
+    }
+    return new NativeLoop(iter, item, index === null ? null : frame.name(index), copy, changing);
 }
 
 export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {

@@ -21,8 +21,8 @@ import type { List } from "@platform/list";
 import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
-import { Variable } from "../../tree/expression.js";
-import { deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
+import { Variable, Optional } from "../../tree/expression.js";
+import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
@@ -154,10 +154,20 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
         return value;
     }
     let actual = value;
-    if (temporary !== null && use.mode.read() && is<Lend>(use.access)) {
+    if (temporary !== null) {
         const binding = page.body.binding(temporary);
-        if (binding.mode.read() && page.program.types.kind(binding.type).same(kindUnion)) {
-            actual = deliverUnion(frame, page, use, value, binding.type);
+        if (!binding.mode.mutable() && page.program.types.kind(binding.type).same(kindUnion)) {
+            const loan = storedView(page, use);
+            const read = binding.mode.read();
+            if (!source.type.same(binding.type) || loan !== read) {
+                const input = new ArmSource(source.type, value, loan, false);
+                actual = convertUnion(frame, page, input, binding.type, read);
+            }
+        } else if (absence(page.program, source.type) && is<Call<Use, Invocation>>(source.kind)) {
+            // A null-valued call returns Option<Infallible>. Keep its effects at
+            // observation and let the consumer supply the native type of None.
+            frame.statement(new Evaluate(value));
+            actual = frame.expression(new Optional(null));
         }
     }
     const delivered = temporary === null ? actual : save(frame, temporary, actual);

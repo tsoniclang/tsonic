@@ -10,6 +10,8 @@ import { MoveValue } from "@program/targets/control/events";
 import { Payload, Method, Extract } from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { absence } from "../../layout/union.js";
+import { kindUnion } from "@types/domains/domains";
+import { storedView } from "../values/union.js";
 import { kindArray } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
@@ -264,6 +266,15 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             return selected.pointer;
         }
         return frame.expression(new Address(value, false, true));
+    }
+    if (
+        is<CopyValue>(use.access) &&
+        page.program.types.kind(expression.type).same(kindUnion) &&
+        storedView(page, use)
+    ) {
+        // The payload is copied at conversion to the owner. The read enum
+        // carries only loans and scalars.
+        return value;
     }
     const observed = frame.tree.isReference(value) && is<CopyValue>(use.access) ? frame.tree.dereference(value) : value;
     if (

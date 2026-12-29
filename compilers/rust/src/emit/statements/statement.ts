@@ -190,7 +190,17 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
         if (i + 2 === rowCount(node.children) && terminalAwait(frame, page, node)) {
             return;
         }
-        writeStatement(frame, page, rowAt(node.children, i));
+        const child = rowAt(node.children, i);
+        const statement = page.body.statement(child);
+        if (!statement.reachable) {
+            continue;
+        }
+        if (is<Sequence>(statement.kind)) {
+            const nested = block(frame, page, child);
+            frame.statement(new Group(nested, true));
+        } else {
+            writeStatement(frame, page, child);
+        }
     }
     if (first < rowCount(node.children)) {
         writeChain(frame, page, node, first);
@@ -592,7 +602,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
         }
     }
     if (active === null) {
-        frame.statement(new Group(body));
+        frame.statement(new Group(body, false));
         point(frame, page, node.after);
         return;
     }
@@ -630,7 +640,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
                 frame.begin();
                 residual(frame, page, finish);
                 frame.context = outer;
-                frame.statement(new Group(arm.body));
+                frame.statement(new Group(arm.body, false));
                 const tail = frame.end();
                 routes.append(frame.tree.addStatement(new Resume(arm.number, tail, arm.error, arm.payload), false));
             } else {
@@ -876,7 +886,12 @@ function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Off
 function block(frame: mut<Frame>, page: Source, id: StatementRef | null): Block {
     frame.begin();
     if (id !== null) {
-        writeStatement(frame, page, id);
+        if (page.body.statement(id).reachable) {
+            writeStatement(frame, page, id);
+        } else {
+            const excluded = frame.expression(new Excluded());
+            frame.statement(new EvaluateValue(excluded));
+        }
     }
     return frame.end();
 }

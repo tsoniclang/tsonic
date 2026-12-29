@@ -453,8 +453,11 @@ export class CatchError implements ImplicitlyCopyable {
 
 export class Group implements ImplicitlyCopyable {
     readonly body: Block;
-    constructor(body: Block) {
+    readonly scoped: boolean;
+
+    constructor(body: Block, scoped: boolean) {
         this.body = body;
+        this.scoped = scoped;
     }
 }
 

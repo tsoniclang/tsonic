@@ -205,6 +205,9 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
         return;
     }
     if (is<Group>(row)) {
+        if (row.scoped) {
+            return block(out, tree, row.body);
+        }
         return sequence(out, tree, row.body);
     }
     if (is<CatchError>(row)) {

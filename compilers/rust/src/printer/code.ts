@@ -563,8 +563,14 @@ function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): voi
     out.text(", _ => unreachable!() }");
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    out.text(row.reference ? "match &" : "match ");
-    plain(out, tree, row.value, true);
+    const input = tree.expressions.at(row.value);
+    if (row.reference && is<Load>(input) && input.safe) {
+        out.text("match ");
+        plain(out, tree, input.pointer, true);
+    } else {
+        out.text(row.reference ? "match &" : "match ");
+        plain(out, tree, row.value, true);
+    }
     out.text(" { ");
     for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
         const mapping = tree.mappings.at(tree.mappings.item(row.mappings, i));
