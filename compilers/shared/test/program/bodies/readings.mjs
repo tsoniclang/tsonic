@@ -36,6 +36,45 @@ export function selection(api, content, entry) {
     return api.textSelection(checked(api, content), entry);
 }
 
+export function emptyArms(api) {
+    for (const arm of ["yes", "no"]) {
+        const take = "inspect(move(token))";
+        const source = `
+            @reference class Token { constructor() {} }
+            export function inspect(value: Token): boolean { return true; }
+            export function run(flag: boolean): void {
+                let token = new Token();
+                flag ? ${arm === "yes" ? "false" : take} : ${arm === "no" ? "false" : take};
+                token = new Token();
+                inspect(move(token));
+            }
+        `;
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        const root = api.textStatement(body, body.root).kind.value;
+        const evaluate = api.textStatement(body, root.children[1]).kind.value;
+        const conditional = api.textExpression(body, evaluate.value.expression);
+        const test = conditional.kind.value.test;
+        const predicate = api.textExpression(body, test.expression);
+        const event = predicate.events.find(row => api.eventAt(row, 0).yes !== null);
+        assert.ok(event);
+        const outcomes = api.eventAt(event, 0);
+        assert.equal(api.variantOutcome(outcomes[arm]), "Path");
+        assert.equal(api.variantOutcome(outcomes.completed), "Path");
+        const branch = outcomes[arm].value.transfer;
+        const common = outcomes.completed.value.transfer;
+        assert.equal(api.variantArrival(branch.arrival), "Point");
+        assert.deepEqual(branch.arrival.value, event.point);
+        assert.notDeepEqual(common.arrival, branch.arrival);
+        assert.ok(common.crossed.length > 0);
+        const plan = api.textFullCleanup(body);
+        const from = plan.entries[branch.entry.position];
+        assert.notDeepEqual(branch.entry, common.entry);
+        assert.equal(api.variantStart(from.start), "NoWork");
+        assert.equal(api.variantSuccess(from.success), "Arrive");
+        assert.notEqual(api.variantStart(plan.entries[common.entry.position].start), "NoWork");
+    }
+}
+
 export async function retainedPart(api) {
     const source = await readFile("test/cases/corpus/ownership/places/held/a-loan-of-an-element.ts", "utf8");
     const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);

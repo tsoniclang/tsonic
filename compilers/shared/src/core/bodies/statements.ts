@@ -255,6 +255,7 @@ export class Branch<U> {
 export class Arm<U> {
     readonly keys: List<U>;
     readonly constants: List<ConstantId> | null;
+    readonly labelPoints: List<Point> | null;
     readonly guard: origins<U | null, guard>;
     readonly body: StatementRef;
 
@@ -263,9 +264,11 @@ export class Arm<U> {
         guard: owned<U | null>,
         body: StatementRef,
         constants: owned<List<ConstantId> | null>,
+        labelPoints: owned<List<Point> | null>,
     ) {
         this.keys = move(keys);
         this.constants = move(constants);
+        this.labelPoints = move(labelPoints);
         this.guard = move(guard);
         this.body = body;
     }

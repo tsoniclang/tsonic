@@ -319,6 +319,13 @@ export class Arm<U> {
      * ordering and guard semantics. It never infers labels from predicates.
      */
     readonly constants: List<ConstantId> | null;
+    /** [lld]
+     * Null exactly when constants is null. Before selection, the points
+     * on Choose belonging to this arm's keys and their joint decision.
+     * At publication include all phases of the closed key expressions.
+     * Exclude the subject, guard, destination and other arms.
+     */
+    readonly labelPoints: List<Point> | null;
     /** [lld] Additional test after a matching key if present. */
     readonly guard: origins<U | null, guard>;
     /** [lld] Shared destination of the matching labels. */
@@ -329,6 +336,7 @@ export class Arm<U> {
         guard: owned<U | null>,
         body: StatementRef,
         constants: owned<List<ConstantId> | null>,
+        labelPoints: owned<List<Point> | null>,
     ) {
         design();
     }

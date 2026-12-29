@@ -96,6 +96,8 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
  * Carry constant ids with the retained keys, preserving key order through trimming. On specialization
  * use the same constant relocation as for literals. Require one id per key when present. Do not derive
  * a constant from a predicate. The default arm and computed predicates carry no constant list.
+ * With a surviving constant list relocate that original arm's label points once,
+ * dropping only erased phases. Otherwise discard the label points as well.
  * New impossible destinations are empty sequences. The original body may still be reachable on a miss.
  */
 function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra: mut<Additions>): Choose<Child> {
