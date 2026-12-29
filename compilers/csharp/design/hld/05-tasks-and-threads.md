@@ -369,8 +369,13 @@ its synchronous main directly. A library accepts the caller executor
 where required. A managed wrapper must preserve the same closed type,
 ownership and entry effects. Never install a second executor.
 Return Environment.ExitCode on success. If a Fault escapes main or start,
-including a replacement during shutdown, write one `Error: <text>` line
-to standard error and return 1. Route a detached task failure to the
+including a replacement during shutdown, write `Error: <message>` to
+standard error. If the fault has a source origin, write a second line
+`    at <file>:<line>:<column>` with four leading spaces and one-based
+coordinates. Return 1. Use the constant site selected for the throw.
+A rethrow retains the original site. A provider exception without a
+source origin has only the first line. No CLR trace or runtime stack
+collection is involved. Route a detached task failure to the
 selected package on its executor. Preserve its original site and
 never repeat a rejected claim.
 Neither entry creates a second event loop.

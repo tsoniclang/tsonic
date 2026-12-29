@@ -58,6 +58,9 @@ export class Routine {
     required: NativeFields;
     executor: string;
     authored: string;
+    /** [lld] Local names reserved after every authored name, for the task owner and the SDK async function. */
+    flow: string;
+    execute: string;
     /** [lld] Export symbol named by the selected cname attribute. */
     symbol: string | null;
     sourceModule: uint32;

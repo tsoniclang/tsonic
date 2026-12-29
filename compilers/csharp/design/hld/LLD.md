@@ -233,3 +233,47 @@ When the CLR itself owns the surrounding finalizer the normal return
 expression already has this property. No value copy is needed to compare
 borrowed text. Capture an update target only when its selection would
 otherwise evaluate a call or another observable operation more than once.
+
+## Acquisitions, transfers and native prefixes
+
+For one unconditional ordered end whose root has a local declaration in
+this sequence, enter CLR protection just after the declaration completes.
+A failing initializer has acquired nothing. For guarded or multiple
+bindings reserve storage for the actual roots outside the protected
+block. Assign inside it and keep the supplied guard changes in place.
+Do not move an initializer. An existing input is already in scope.
+An explicit departure uses its own native prefix block. If nonempty,
+evaluate the result first into a value or ref local, append that prefix
+and return or throw the held result. If empty, use the expression directly.
+A general plan starting with consecutive Actions emits those Actions in
+order until the first branch. Only the remaining branching graph needs
+labels. A residual failure with no native work needs no rethrow wrapper.
+
+Use the old observation of an Update at the left operand of the native
+operation. A right operand with a statement prefix requires the earlier
+observation before that prefix. Use the published saved home whenever
+present. The same left-to-right evaluation rule applies to a place whose
+selectors have already been saved. An int or uint binary result whose
+native type already matches uses `unchecked(a + b)` without another cast.
+
+## CLR suspension storage
+
+When AsyncTask has no required fields, no by-reference input or receiver
+and no capture environment, put its native body in a local async function.
+The surrounding function creates the runtime Execution and attaches the
+returned CLR task. The local function shares that Execution as caller.
+An explicit activation instead passes itself. A Job hands the child to
+Wait exactly once. A mandatory turn remains observable even for a ready
+child. A native producer request already has its awaitable. No CLR task
+scheduler owns language cancellation. A span enumerator cannot survive
+a yield or wait. For such a traversal use the supplied stable collection
+with a native index and form the short-lived element access per iteration.
+Keep foreach on an ordinary stable value traversal.
+
+## Source failures at entry
+
+Raise.located selects the constant site of the exception projection
+created at the throw statement. Fault.AtThrow(site) supplies this origin
+once on the same language fault. A residual CLR rethrow leaves it intact.
+The entry catch writes the message and optional site from the escaping
+fault. See [entry and executor](05-tasks-and-threads.md#11-entry).

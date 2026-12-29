@@ -113,6 +113,8 @@ export class Return {
 }
 
 export class Raise {
+    /** [lld] The indexed expression was created at an explicit source throw. Its constant site belongs to the fault. */
+    located: boolean;
     readonly failure: uint32 | null;
     constructor(failure: uint32 | null) {
         design();

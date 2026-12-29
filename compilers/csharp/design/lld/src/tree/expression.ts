@@ -74,7 +74,11 @@ export class Conditional {
 /** [lld] Await one selected native operation, with its continuation in the containing block. */
 export class Await {
     readonly value: uint32;
-    constructor(value: uint32) {
+    /** [lld] A language job needs its owner's gate. Native iteration supplies its own awaitable. */
+    readonly job: boolean;
+    readonly turn: boolean;
+    readonly inline: boolean;
+    constructor(value: uint32, job: boolean, turn: boolean, inline: boolean) {
         design();
     }
 }

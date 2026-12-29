@@ -160,3 +160,18 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
 function collectTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     design();
 }
+
+/** [lld] Write the selected Leave as a native prefix. Keep the payload first only when this prefix emits work. */
+function leaving(frame: mut<Frame>, source: Source, id: StatementRef, payload: uint32 | null, mode: string): uint32 | null {
+    design();
+}
+
+/** [lld] Resolve the innermost break or continue and name only a transfer intercepted by another construct. */
+function loopLabel(frame: mut<Frame>, loop: StatementRef, breaking: boolean): string {
+    design();
+}
+
+/** [lld] Place the condition prefix and negative break at the actual loop test point. */
+function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
+    design();
+}

@@ -26,6 +26,8 @@ export class Frame {
     nextLabel: uint32;
     switches: uint32[];
     protectedScopes: Set<uint32>;
+    /** [lld] Storage declared just outside a native try for references from its finally. */
+    outer: Set<uint32>;
 
     /** [lld] Append to the current block with the selected range. */
     emit(this: mut<Frame>, item: owned<Statement>): void {
@@ -54,6 +56,11 @@ export class Frame {
 
     /** [lld] Bind a native expression at its actual evaluation point before a later child emits statements. */
     keep(this: mut<Frame>, value: uint32): uint32 {
+        design();
+    }
+
+    /** [lld] Evaluate a pending result before a native statement prefix. Preserve a returned reference and its access. */
+    hold(this: mut<Frame>, value: uint32, mode: string): uint32 {
         design();
     }
 

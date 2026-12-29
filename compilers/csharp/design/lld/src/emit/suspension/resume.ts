@@ -10,7 +10,7 @@ export function execution(source: Source, routine: Routine): Execution {
 }
 
 /** [lld] Use native await or yield when legal. Take an immediate producer inline only under its supplied contract. Keep a required turn and cancellation opportunity. */
-export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32): uint32 {
+export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, job: boolean): uint32 {
     design();
 }
 
