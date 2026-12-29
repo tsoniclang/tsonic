@@ -1,3 +1,5 @@
+import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
+import { intrinsicArray } from "../../tree/intrinsic.js";
 import { canFail, checkResults, completed, left, payload as exitPayload, writeSignal } from "../cleanup/groups.js";
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
@@ -37,11 +39,11 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
 
-import { ArrayShape, ListShape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { Binding, Label } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Assign, Choice, Spread, Element, type Expression, YieldValue } from "../../tree/expression.js";
+import { Assign, Choice, Element, type Expression, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { operatorLess, operatorNot } from "../../tree/operator.js";
 import {
@@ -158,7 +160,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
     const input = writeUse(frame, source, node.source);
     const type = source.body.expression(node.source.expression).type;
     const shape = source.layout.shapes.at(type);
-    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
+    const dense = is<ArrayShape>(shape) ? !shape.packed && !shape.half : is<ListShape>(shape) && !shape.packed;
     const count = node.count;
     const skipped = node.skipped;
     const base = count === null ? input.value : frame.keep(input.value, "parts");
@@ -191,12 +193,15 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
         frame.statement(new ArrayPattern(run, rest, base));
     } else {
         const from = frame.keep(base, "parts");
-        let unused = new IdList<Expression>();
-        let tail = true;
+        const data = is<ListShape>(shape) && shape.packed ? member(frame.link.tree, from, "data") : from;
+        let holes = new IdList<Expression>();
+        let named = new IdList<Expression>();
+        let hasRest = false;
         for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
             const part = rowAt(node.parts, i);
             const select: borrow<Use | null> = part.selector;
-            const index = select === null ? integer(frame.link.tree, i) : writeUse(frame, source, select).value;
+            const position = select === null ? integer(frame.link.tree, i) : writeUse(frame, source, select).value;
+            const index = select === null ? position : frame.keep(position, "index");
             const field = part.field;
             const slot = part.binding;
             if (slot !== null) {
@@ -204,10 +209,17 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                 if (field !== null && !is<ArrayShape>(shape) && !is<ListShape>(shape)) {
                     value = member(frame.link.tree, from, fieldRow(source, type, field).name);
                 } else if (part.rest) {
-                    tail = false;
-                    value = interval(frame, from, i, null);
+                    hasRest = true;
+                    if (skipped !== null) {
+                        const gaps = skippedItems(frame, from, holes, true);
+                        declare(frame, source, skipped, new Stored(gaps, null));
+                    }
+                    value = restValue(frame, shape, from, i);
                 } else {
-                    value = frame.link.tree.addExpression(new Element(from, index));
+                    if (skipped !== null) {
+                        named.append(index);
+                    }
+                    value = frame.link.tree.addExpression(new Element(data, index));
                     if (count !== null) {
                         const exists = binary(frame.link.tree, operatorLess, index, frame.homes.value(count));
                         const absent = nothing(frame.link.tree);
@@ -216,17 +228,12 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                 }
                 declare(frame, source, slot, new Stored(value, null));
             } else if (skipped !== null) {
-                const hole = interval(frame, from, i, i + 1);
-                unused.append(frame.link.tree.addExpression(new Spread(hole)));
+                holes.append(index);
             }
             complete(frame, source, part.acquire);
         }
-        if (skipped !== null) {
-            if (tail) {
-                const left = interval(frame, from, rowCount(node.parts), null);
-                unused.append(frame.link.tree.addExpression(new Spread(left)));
-            }
-            const items = list(frame.link.tree, unused);
+        if (skipped !== null && !hasRest) {
+            const items = skippedItems(frame, from, named, false);
             declare(frame, source, skipped, new Stored(items, null));
         }
     }
@@ -827,11 +834,47 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
     frame.statement(new Group(done, result));
 }
 
-function interval(frame: mut<Frame>, value: ExpressionId, first: uint32, limit: uint32 | null): ExpressionId {
+function restValue(frame: mut<Frame>, shape: Shape, value: ExpressionId, first: uint32): ExpressionId {
+    const count = integer(frame.link.tree, first);
     let args = new IdList<Expression>();
-    args.append(integer(frame.link.tree, first));
-    if (limit !== null) {
-        args.append(integer(frame.link.tree, limit));
+    if (is<ListShape>(shape)) {
+        if (first !== 0) {
+            if (shape.packed) {
+                args.append(value);
+                args.append(count);
+                const drop = frame.link.invoke(runtimeDropBytes, args);
+                frame.effect(drop);
+            } else {
+                args.append(integer(frame.link.tree, 0));
+                args.append(count);
+                const drop = invokeMember(frame.link.tree, value, "splice", args);
+                frame.effect(drop);
+            }
+        }
+        return value;
     }
-    return invokeMember(frame.link.tree, value, "slice", args);
+    args.append(count);
+    const tail = invokeMember(frame.link.tree, value, "slice", args);
+    if (is<ArrayShape>(shape) && shape.packed) {
+        return frame.link.invoke1(runtimeMakeBytes, tail);
+    }
+    if (is<ArrayShape>(shape) && shape.half) {
+        const array = frame.link.tree.addExpression(intrinsicArray);
+        let inputs = new IdList<Expression>();
+        inputs.append(tail);
+        return invokeMember(frame.link.tree, array, "from", inputs);
+    }
+    return tail;
+}
+
+function skippedItems(
+    frame: mut<Frame>,
+    value: ExpressionId,
+    positions: IdList<Expression>,
+    rest: boolean,
+): ExpressionId {
+    let args = new IdList<Expression>();
+    args.append(value);
+    args.append(list(frame.link.tree, positions));
+    return frame.link.invoke(rest ? runtimeGaps : runtimeLeaveOut, args);
 }
