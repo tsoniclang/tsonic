@@ -20,6 +20,7 @@ import {
 } from "../tree/statement.js";
 import { childCode } from "./code.js";
 import { statement } from "./statement.js";
+import { GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
 import type { Routine, Block } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
@@ -100,8 +101,12 @@ function render(
         if (is<While | For | ForEach>(value)) {
             const label = row.blocks[value.body].label;
             if (!label.isEmpty()) {
-                lines.push(prefix + label + ":");
+                stack.push(new Piece(prefix, label + ": ;", null));
             }
+        }
+        if (is<Try>(value) && !value.delayed.isEmpty()) {
+            delayedHandler(stack, symbols, row, prefix, value);
+            continue;
         }
         const compact = is<Try>(value) ? simpleBlock(symbols, row, value.body) : null;
         const inlineBody = compact !== null && unitLength(prefix) + 4 + unitLength(compact) <= 100;
@@ -278,4 +283,87 @@ export function unopened(
     pushNodes(stack, row, "            ", block);
     render(symbols, lines, row, stack, tree);
     lines.push("        }");
+}
+
+function delayedHandler(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
+    const caught = guard.handler;
+    if (caught === null) {
+        throw new Error("A delayed handler needs a selected catch");
+    }
+    const last = guard.finalizer;
+    const indent = last === null ? prefix : prefix + "    ";
+    if (last !== null) {
+        braces(stack, row, prefix, last);
+        stack.push(new Piece(prefix, "finally", null));
+        stack.push(new Piece(prefix, "}", null));
+    }
+    const pending = guard.delayed;
+    const type = symbols.support("Fault");
+    const failure = symbols.cleanupFailure;
+    stack.push(new Piece(indent, "}", null));
+    pushNodes(stack, row, indent + "    ", caught);
+    const fault = guard.fault;
+    if (fault !== null) {
+        const saved = symbols.slots[fault];
+        const error = symbols.support("ErrorValue");
+        stack.push(new Piece(indent, `    var ${saved} = ${error}.Hold(${pending});`, null));
+    }
+    stack.push(new Piece(indent, "{", null));
+    stack.push(new Piece(indent, `if (${pending} is not null)`, null));
+    if (guard.reader === null) {
+        stack.push(new Piece(indent, `catch (${type} ${failure}) { ${pending} = ${failure}; }`, null));
+        braces(stack, row, indent, guard.body);
+        stack.push(new Piece(indent, "try", null));
+    } else {
+        caughtReader(stack, symbols, row, indent, guard);
+    }
+    stack.push(new Piece(indent, `${type} ${pending} = null!;`, null));
+    if (last !== null) {
+        stack.push(new Piece(prefix, "{", null));
+        stack.push(new Piece(prefix, "try", null));
+    }
+}
+
+function caughtReader(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: string, guard: Try): void {
+    const reader = guard.reader;
+    if (reader === null) {
+        throw new Error("Missing protected iterator");
+    }
+    const form: borrow<Execution> = row.execution;
+    const asynchronous = is<IteratorBody | GatedBody>(form) && form.asyncRequest;
+    const kind = asynchronous
+        ? "async global::System.Collections.Generic.IAsyncEnumerator"
+        : "global::System.Collections.Generic.IEnumerator";
+    const waiting = asynchronous ? "await " : "";
+    const advance = asynchronous ? "MoveNextAsync" : "MoveNext";
+    const item = symbols.spelling(row.result.item);
+    const cursor = reader.cursor;
+    const more = reader.more;
+    const selector = symbols.slots[reader.selector];
+    const pending = guard.delayed;
+    const fault = symbols.support("Fault");
+    const failure = symbols.cleanupFailure;
+    const nested = prefix + "    ";
+    stack.push(new Piece(prefix, "}", null));
+    pushNodes(stack, row, nested, reader.continuation);
+    stack.push(new Piece(nested, `if (${selector} == 0U) yield break;`, null));
+    stack.push(new Piece(prefix, "{", null));
+    stack.push(new Piece(prefix, `if (${pending} is null)`, null));
+    stack.push(new Piece(prefix, "}", null));
+    stack.push(new Piece(nested, "}", null));
+    stack.push(new Piece(nested, `    yield return ${cursor}.Current;`, null));
+    stack.push(new Piece(nested, `    if (!${more}) break;`, null));
+    stack.push(new Piece(nested, `    catch (${fault} ${failure}) { ${pending} = ${failure}; break; }`, null));
+    stack.push(new Piece(nested, `    try { ${more} = ${waiting}${cursor}.${advance}(); }`, null));
+    stack.push(new Piece(nested, `    bool ${more};`, null));
+    stack.push(new Piece(nested, "{", null));
+    stack.push(new Piece(nested, "while (true)", null));
+    stack.push(new Piece(prefix, "{", null));
+    stack.push(new Piece(prefix, `${waiting}using (var ${cursor} = ${reader.method}())`, null));
+    stack.push(new Piece(prefix, "}", null));
+    stack.push(new Piece(nested, `${selector} = 1U;`, null));
+    pushNodes(stack, row, nested, guard.body);
+    stack.push(new Piece(prefix, "{", null));
+    stack.push(new Piece(prefix, `${kind}<${item}> ${reader.method}()`, null));
+    stack.push(new Piece(prefix, `uint ${selector} = 0U;`, null));
 }

@@ -115,7 +115,24 @@ export class Switch {
     }
 }
 
+export class Reader {
+    readonly method: string;
+    readonly cursor: string;
+    readonly more: string;
+    readonly selector: uint32;
+    readonly continuation: uint32;
+    constructor(method: string, cursor: string, more: string, selector: uint32, continuation: uint32) {
+        this.method = method;
+        this.cursor = cursor;
+        this.more = more;
+        this.selector = selector;
+        this.continuation = continuation;
+    }
+}
+
 export class Try {
+    delayed: string;
+    reader: Reader | null;
     readonly body: uint32;
     readonly fault: uint32 | null;
     readonly handler: uint32 | null;
@@ -124,6 +141,8 @@ export class Try {
         this.body = body;
         this.fault = fault;
         this.handler = handler;
+        this.delayed = "";
+        this.reader = null;
         this.finalizer = finalizer;
     }
 }

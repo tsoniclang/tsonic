@@ -28,7 +28,7 @@ import { request, exhaust, close, implicitLeave, nativeRequest } from "./iterati
 import { deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
-import { leaving, overriding, nativeFinally, writeFallthrough, loopExit } from "./exits.js";
+import { leaving, overriding, nativeFinally, writeFallthrough, loopExit, protectedRegion } from "./exits.js";
 import { Type } from "../../tree/type.js";
 import { FieldAccess, Reference, Syntax, AsyncReader } from "../../tree/expression.js";
 import {
@@ -676,20 +676,16 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const last = node.finalizer;
     const live = handler !== null && source.body.statement(handler.body).reachable;
     const finish = last !== null && source.body.statement(last).reachable;
-    if (node.leavesFinalizer && finish && last !== null) {
+    if ((node.leavesFinalizer || node.offers.finalizer) && finish && last !== null) {
         overriding(frame, source, node, last);
     } else if (!live && !finish) {
         writeStatement(frame, source, node.body);
     } else {
         const finalizer = last === null || !finish ? null : nativeFinally(frame, source, last);
-        const body = child(frame, source, node.body);
-        const error = handler === null || !live ? null : handler.error;
-        const fault = error === null ? null : frame.homes.local(error);
-        const caught = handler === null || !live ? null : child(frame, source, handler.body);
+        protectedRegion(frame, source, node, finalizer);
         if (last !== null) {
             frame.waiting.remove(last.position);
         }
-        frame.emit(new Try(body, fault, caught, finalizer));
     }
     completeAt(frame, source, node.after);
 }
@@ -760,16 +756,14 @@ export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementR
     if (leaving(frame, source, id, null, "").redirected) {
         return;
     }
-    const exit = loopExit(frame, node.loop, true);
-    frame.emit(move(exit));
+    loopExit(frame, node.loop, true);
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
     if (leaving(frame, source, id, null, "").redirected) {
         return;
     }
-    const exit = loopExit(frame, node.loop, false);
-    frame.emit(move(exit));
+    loopExit(frame, node.loop, false);
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {

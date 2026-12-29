@@ -109,10 +109,10 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         return "throw " + childCode(symbols, row, failure) + origin + ";";
     }
     if (is<Break>(value)) {
-        return value.label.isEmpty() ? "break;" : "break " + value.label + ";";
+        return value.label.isEmpty() ? "break;" : "goto " + value.label + ";";
     }
     if (is<Continue>(value)) {
-        return value.label.isEmpty() ? "continue;" : (value.step ? "goto " : "continue ") + value.label + ";";
+        return value.label.isEmpty() ? "continue;" : "goto " + value.label + ";";
     }
     if (is<Yield>(value)) {
         const result = value.value;

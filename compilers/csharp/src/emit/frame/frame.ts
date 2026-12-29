@@ -1,3 +1,5 @@
+import type { StatementRef } from "@core/bodies/structure";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Emission } from "@program/targets/control/bodies";
 import { internal } from "../../selection/diagnostic.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -27,6 +29,7 @@ export class Frame {
     issue: Refusal | null;
     line: Line;
     type: Type;
+    readers: OpenReader[];
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
@@ -86,6 +89,7 @@ export class Frame {
         this.nextLabel = 0;
         this.switches = [];
         this.protectedScopes = new Set<uint32>();
+        this.readers = [];
         this.joins = [];
         this.waiting = new Map<uint32, uint32>();
         this.pendingResults = new Set<uint32>();
@@ -168,5 +172,29 @@ export class FinalizerJoin {
         this.selector = selector;
         this.results = new Set<uint32>();
         this.jumped = false;
+    }
+}
+
+export class ReaderExit implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly loop: StatementRef | null;
+    readonly breaking: boolean;
+    constructor(position: uint32, loop: StatementRef | null, breaking: boolean) {
+        this.position = position;
+        this.loop = loop;
+        this.breaking = breaking;
+    }
+}
+
+export class OpenReader {
+    readonly selector: uint32;
+    readonly loops: uint32;
+    readonly joins: uint32;
+    exits: ReaderExit[];
+    constructor(selector: uint32, loops: uint32, joins: uint32) {
+        this.selector = selector;
+        this.loops = loops;
+        this.joins = joins;
+        this.exits = [];
     }
 }

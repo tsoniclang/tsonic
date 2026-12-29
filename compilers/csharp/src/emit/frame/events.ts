@@ -76,6 +76,9 @@ export function handled(
 export function nativeEdges(frame: mut<Frame>, source: Source, events: List<Event>): void {
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
+        if (!event.reachable) {
+            continue;
+        }
         const groups = source.cleanup.nativeGroups(event);
         for (let j: uint32 = 0; j < rowCount(groups); j += 1) {
             const group = rowAt(groups, j);
@@ -89,14 +92,7 @@ export function nativeEdges(frame: mut<Frame>, source: Source, events: List<Even
 
 function nativeEdge(frame: mut<Frame>, source: Source, event: Event, group: NativeGroup, signal: Signal): void {
     const row = event.at(group.representative);
-    const answer: borrow<Outcome | null> =
-        signal.bit === signalCompleted.bit
-            ? row.completed
-            : signal.bit === signalFailed.bit
-              ? row.failed
-              : signal.bit === signalYes.bit
-                ? row.yes
-                : row.no;
+    const answer = signal.outcome(row);
     if (answer === null) {
         return;
     }

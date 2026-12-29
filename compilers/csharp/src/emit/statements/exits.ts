@@ -16,9 +16,20 @@ import {
     BreakTo,
     ContinueAt,
 } from "@program/targets/control/events";
-import { FinalizerJoin } from "../frame/frame.js";
+import { OpenReader, ReaderExit, FinalizerJoin } from "../frame/frame.js";
 import { child, writeStatement } from "./statement.js";
-import { Break, Continue, Declare, Assign, If, Try, BlockStatement, Goto, Label } from "../../tree/statement.js";
+import {
+    Reader,
+    Break,
+    Continue,
+    Declare,
+    Assign,
+    If,
+    Try,
+    BlockStatement,
+    Goto,
+    Label,
+} from "../../tree/statement.js";
 import { Syntax, DefaultValue } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { eventAt, emitGroup, handled } from "../frame/events.js";
@@ -255,9 +266,7 @@ export function redirect(
             frame.emit(new Assign(place, choice, "="));
         }
         if (prefix !== null) {
-            frame.joins[i].jumped = true;
-            const label = frame.joins[i].label;
-            frame.emit(new Goto(label));
+            jumpToJoin(frame, i);
         }
         return true;
     }
@@ -274,14 +283,15 @@ function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry
             raised = i;
         }
     }
+    const live = handler !== null && source.body.statement(handler.body).reachable;
+    const wrap = raised !== null && (node.offers.body || (live && node.offers.handler));
+    if (wrap) {
+        openReader(frame);
+    }
     const outside = frame.routine.child();
     frame.routine.enter(outside);
-    if (handler !== null && source.body.statement(handler.body).reachable) {
-        const body = child(frame, source, node.body);
-        const error = handler.error;
-        const fault = error === null ? null : frame.homes.local(error);
-        const caught = child(frame, source, handler.body);
-        frame.emit(new Try(body, fault, caught, null));
+    if (live) {
+        protectedRegion(frame, source, node, null);
     } else {
         writeStatement(frame, source, node.body);
     }
@@ -306,7 +316,12 @@ function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry
         redirect(frame, new FinalizeAt(last, raised), null, null, null);
     }
     frame.routine.leave();
-    frame.emit(new Try(outside, local, block, null));
+    let guard = new Try(outside, local, block, null);
+    if (wrap) {
+        guard.delayed = distinct("failure", frame.routine.taken);
+        guard.reader = closeReader(frame);
+    }
+    frame.emit(move(guard));
     return fault;
 }
 
@@ -358,13 +373,15 @@ function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, faul
         }
     }
     if (is<ReturnResult>(reason)) {
-        frame.emit(new Return(result, !frame.routine.result.refReturn.isEmpty()));
+        if (is<SequenceBody | AsyncSequence>(source.body.form)) {
+            frame.emit(new Yield(null));
+        } else {
+            frame.emit(new Return(result, !frame.routine.result.refReturn.isEmpty()));
+        }
     } else if (is<BreakTo>(reason)) {
-        const exit = loopExit(frame, reason.loop, true);
-        frame.emit(move(exit));
+        loopExit(frame, reason.loop, true);
     } else if (is<ContinueAt>(reason)) {
-        const exit = loopExit(frame, reason.loop, false);
-        frame.emit(move(exit));
+        loopExit(frame, reason.loop, false);
     } else if (is<Closing>(reason)) {
         frame.emit(new Yield(null));
     } else if (is<Raise>(reason) && fault !== null) {
@@ -373,23 +390,27 @@ function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, faul
     }
 }
 
-export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): Break | Continue {
+export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolean): void {
     let i = frame.loops.len();
     while (i !== 0) {
         i -= 1;
         if (frame.loops[i] !== loop.position) {
             continue;
         }
+        if (acrossReader(frame, new ReaderExit(i, loop, breaking))) {
+            return;
+        }
         const count = frame.switches.len();
         const intercepted = breaking && count !== 0 && frame.switches[count - 1] > i;
         const block = frame.loopBlocks[i];
         const explicitStep = !breaking && frame.routine.blocks[block].advanceAt !== null;
-        if (explicitStep) {
+        if (explicitStep || (!breaking && i + 1 !== frame.loops.len())) {
             if (frame.routine.blocks[block].advance.isEmpty()) {
                 const name = distinct("nextIteration", frame.routine.taken);
                 frame.routine.blocks[block].advance = name;
             }
-            return new Continue(frame.routine.blocks[block].advance, true);
+            frame.emit(new Continue(frame.routine.blocks[block].advance, true));
+            return;
         }
         let label = "";
         if (intercepted || i + 1 !== frame.loops.len()) {
@@ -399,7 +420,12 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
             }
             label = frame.routine.blocks[block].label;
         }
-        return breaking ? new Break(label) : new Continue(label, false);
+        if (breaking) {
+            frame.emit(new Break(label));
+        } else {
+            frame.emit(new Continue(label, false));
+        }
+        return;
     }
     throw new Error("Loop exit outside its target");
 }
@@ -501,5 +527,89 @@ function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): 
             frame.emit(new Declare(local, initial, false));
             frame.type = outer;
         }
+    }
+}
+
+export function protectedRegion(frame: mut<Frame>, source: Source, node: Protected, finalizer: uint32 | null): void {
+    const handler = node.handler;
+    const live = handler !== null && source.body.statement(handler.body).reachable;
+    if (live && node.offers.body) {
+        openReader(frame);
+    }
+    const body = child(frame, source, node.body);
+    let reader: Reader | null = null;
+    if (live && node.offers.body) {
+        reader = closeReader(frame);
+    }
+    const error = handler === null || !live ? null : handler.error;
+    const fault = error === null ? null : frame.homes.local(error);
+    const caught = handler === null || !live ? null : child(frame, source, handler.body);
+    let guard = new Try(body, fault, caught, finalizer);
+    if (live && (node.offers.body || node.offers.handler)) {
+        guard.delayed = distinct("failure", frame.routine.taken);
+        guard.reader = move(reader);
+    }
+    frame.emit(move(guard));
+}
+
+function openReader(frame: mut<Frame>): void {
+    const selector = frame.temporary(new Type("uint"), "departure");
+    frame.readers.push(new OpenReader(selector, frame.loops.len(), frame.joins.len()));
+}
+
+function closeReader(frame: mut<Frame>): Reader {
+    const reader = frame.readers.pop();
+    if (reader === null) {
+        throw new Error("Missing iterator boundary");
+    }
+    const continuation = frame.routine.child();
+    frame.routine.enter(continuation);
+    const selector = frame.add(new Reference(reader.selector));
+    for (let i: uint32 = 0; i < reader.exits.len(); i += 1) {
+        const exit = reader.exits[i];
+        const branch = frame.routine.child();
+        frame.routine.enter(branch);
+        const loop = exit.loop;
+        if (loop === null) {
+            jumpToJoin(frame, exit.position);
+        } else {
+            loopExit(frame, loop, exit.breaking);
+        }
+        frame.routine.leave();
+        const test = frame.add(new Syntax(["", ` == ${i + 2}U`], [selector]));
+        frame.emit(new If(test, branch, null));
+    }
+    frame.routine.leave();
+    const method = distinct("ReadProtected", frame.routine.taken);
+    const cursor = distinct("reader", frame.routine.taken);
+    const more = distinct("more", frame.routine.taken);
+    return new Reader(method, cursor, more, reader.selector, continuation);
+}
+
+function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
+    const depth = frame.readers.len();
+    if (depth === 0) {
+        return false;
+    }
+    const index = depth - 1;
+    const limit = exit.loop === null ? frame.readers[index].joins : frame.readers[index].loops;
+    if (exit.position >= limit) {
+        return false;
+    }
+    const slot = frame.readers[index].selector;
+    const code = frame.readers[index].exits.len() + 2;
+    frame.readers[index].exits.push(exit);
+    const selector = frame.add(new Reference(slot));
+    const value = frame.add(new Syntax([`${code}U`], []));
+    frame.emit(new Assign(selector, value, "="));
+    frame.emit(new Yield(null));
+    return true;
+}
+
+function jumpToJoin(frame: mut<Frame>, position: uint32): void {
+    if (!acrossReader(frame, new ReaderExit(position, null, false))) {
+        frame.joins[position].jumped = true;
+        const label = frame.joins[position].label;
+        frame.emit(new Goto(label));
     }
 }
