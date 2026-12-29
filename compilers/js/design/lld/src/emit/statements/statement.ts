@@ -65,7 +65,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     design();
 }
 
-/** [lld] Save the address, observe the old value inline only when no intervening statements or changes precede the computation, evaluate the right child and compute at the named points before replacement. */
+/** [lld] Evaluate the destination once. Bind Update.saved to the old observation before completing old and starting right, preserving the named value across a suspension or mutation. For null, use the old operand directly or name it before a native prefix. Compute at the supplied point before replacement. */
 export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }

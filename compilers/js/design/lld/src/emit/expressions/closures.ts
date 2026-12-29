@@ -28,14 +28,14 @@ function home(frame: mut<Frame>, binding: Binding, value: Stored): Stored {
     design();
 }
 
-/** [lld] Collect the owned visible end actions in reverse signature order. Keep the existing work list for recursive groups and take the selected executor at release. */
+/** [lld] For a closure with an owned end always return its release action. Collect the owned visible end actions in reverse signature order. Keep the existing work list for recursive groups and take the selected executor at release. */
 function endAction(
     frame: mut<Frame>,
     source: Source,
     body: SelectedBody,
     captures: List<Stored>,
     pending: Id<Native> | null,
-): ExpressionId | null {
+): ExpressionId {
     design();
 }
 
