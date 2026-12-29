@@ -20,7 +20,7 @@ import type { ScopeId } from "../../core/storage/marks.js";
 import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { Departure, Replacement } from "../places/journal.js";
+import { Departure, ReceiverInstall, Replacement } from "../places/journal.js";
 import { type ListId, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
 import { failedEnd, type Points } from "../state/recording.js";
@@ -98,6 +98,7 @@ export class WorkAt {
     private previous: Uint32Vector;
     private heads: Uint32Vector;
     private replacements: PairIndex;
+    private installations: PairIndex;
     private stores: List<Replacement>;
     private failures: PairIndex;
 
@@ -106,6 +107,7 @@ export class WorkAt {
         this.previous = new Uint32Vector(0xffff_ffff);
         this.exits = createList<Departure>();
         this.replacements = new PairIndex();
+        this.installations = new PairIndex();
         this.stores = createList<Replacement>();
         this.failures = new PairIndex();
         for (let i: uint32 = 0; i < points.count(); i += 1) {
@@ -124,6 +126,13 @@ export class WorkAt {
         let groups = createList<Crossing>();
         for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
             const row = records.journal.at(i);
+            if (is<ReceiverInstall>(row)) {
+                // Any incomplete exit prevents a common whole receiver. Otherwise one
+                // previously missing field suffices, even with already whole callers.
+                const state: uint32 = !row.whole ? 0 : row.missing ? 1 : 2;
+                this.installations.insert(records.journal.pointAt(i), state, 1);
+                continue;
+            }
             if (!is<Departure>(row) && !is<Replacement>(row)) {
                 continue;
             }
@@ -199,6 +208,19 @@ export class WorkAt {
         const owes = !row.releases.same(noReleases()) || !old.releases.same(noReleases());
         const work = owes ? records.lists.owner(subject, unsure(before)) : noReleases();
         exchangeRow(this.stores, index, new Replacement(row.operation, work, before, subject));
+    }
+
+    completesReceiver(point: uint32): boolean {
+        if (this.installations.lookup(point, 0) !== null) {
+            return false;
+        }
+        if (this.installations.lookup(point, 1) !== null) {
+            return true;
+        }
+        if (this.installations.lookup(point, 2) === null) {
+            throw new Error("Missing checked receiver installation");
+        }
+        return false;
     }
 
     replacement(points: Points, point: uint32): Replacement {

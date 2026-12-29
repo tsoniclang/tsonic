@@ -1,4 +1,6 @@
-import { CaptureSlot, isTemporary, type SlotId } from "../../core/storage/slot.js";
+import { Id } from "../../base/identity/id.js";
+import { FieldStep, type PlaceId } from "../../core/storage/place.js";
+import { CaptureSlot, isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -56,6 +58,20 @@ export class Records {
         this.recording = everything;
         this.spilled = null;
         this.returns = new Returns(body);
+    }
+
+    receiverAt(place: PlaceId): SubjectId | null {
+        const receiver = this.scopes.receiver;
+        if (receiver === null) {
+            return null;
+        }
+        const row = this.body.place(place);
+        const root = row.root;
+        if (!is<Id<Slot>>(root) || !root.same(receiver) || row.steps.count !== 1) {
+            return null;
+        }
+        const step = this.body.step(this.body.at(row.steps, 0));
+        return is<FieldStep>(step) ? this.subjects.slot(receiver) : null;
     }
 
     needsFrame(id: SlotId): boolean {

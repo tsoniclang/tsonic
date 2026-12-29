@@ -291,6 +291,8 @@ export class Facts {
     waiting: Arena<Waiting>;
     supports: Arena<Support>;
     saved: PairIndex;
+    /** [lld] Sparse set of reachable starts where the constructor receiver becomes whole. */
+    receiverCompletions: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -488,6 +490,11 @@ export class Verified {
     }
 
     uses(site: OperationId | ActionId): Run<Use, VerifiedPool> {
+        design();
+    }
+
+    /** [lld] A completion belongs to the checked start, including its continuation context. */
+    completesReceiver(start: StartId): boolean {
         design();
     }
 

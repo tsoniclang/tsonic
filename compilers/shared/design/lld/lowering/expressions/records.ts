@@ -5,6 +5,8 @@
 
 import { design } from "../../design.js";
 import { type Taken } from "../../core/storage/place.js";
+import type { BodyPool, Run } from "../../core/storage/run.js";
+import type { Slot } from "../../core/storage/slot.js";
 import type { Construct } from "../../core/bodies/expressions.js";
 import type { Child } from "../../core/bodies/links.js";
 import type { BindingRef, Point } from "../../core/bodies/structure.js";
@@ -20,8 +22,10 @@ export class Spread implements ImplicitlyCopyable {
     readonly binding: BindingRef;
     /** [lld] Event at which construction takes this one source. */
     readonly acquire: Point;
+    /** [lld] Exact output run of the emitted Unpack, null when none was emitted. */
+    readonly parts: Run<Slot, BodyPool> | null;
 
-    constructor(binding: BindingRef, acquire: Point) {
+    constructor(binding: BindingRef, acquire: Point, parts: Run<Slot, BodyPool> | null) {
         design();
     }
 }
@@ -30,6 +34,7 @@ export class Spread implements ImplicitlyCopyable {
  * Create one FieldGroup per spread. Bind the source once, including when
  * every field is replaced. Project its surviving fields in the chosen order.
  * Return the source acquisition point at the actual unpack or loan.
+ * Carry the complete output run before filtering replaced fields.
  */
 export function takeFields(
     frame: mut<Frame>,
@@ -46,6 +51,8 @@ export function takeFields(
  * point, and complete only after all parts. Preserve the installed prefix.
  * Consume this literal's acquisitions in order, leaving any enclosing
  * literal intact. Replace its inputs with the proof result on the stack.
+ * Bind every slot of each spread's run in order as FieldGroup.parts.
+ * A replaced part has storage and an end but no extra initializer.
  */
 export function buildRecord(
     frame: mut<Frame>,
