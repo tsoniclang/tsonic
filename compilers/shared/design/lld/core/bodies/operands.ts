@@ -16,6 +16,7 @@ export function sameNode(left: Occurrence, right: Occurrence): boolean {
     design();
 }
 
+/** [lld] Verify each use against the recorded producers of its own child. */
 export class OperandSources {
     /** [lld] Share the same unique producer index with implicit operands and support tracing. */
     readonly makers: borrow<Fillers, makers>;
