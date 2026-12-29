@@ -20,7 +20,7 @@ Tsonic, JavaScript and Mojo edges. Paths are relative to `src`.
 ## Positions
 
 `gpu:core` exports `At` and `Wave` from `src/device.ts`. They are native
-values in `src/device.mojo` with visible read-only fields. No constructor
+values in `platform/mojo/src/native/gpu_memory.mojo` with visible read-only fields. No constructor
 is available to an application. The launch constructs one `At(grid, note)`
 per thread. The positions are independent on copy. The private error
 note belongs to the launch and is shared. Nothing in a kernel takes an
@@ -60,7 +60,7 @@ conversions apply only to addresses from device allocations. A room reaches it
 as `Room[T]`, a byte offset and an element count. All operations below are
 device functions on NVIDIA, AMD and Apple.
 
-| Tsonic | Implementation in `src/device.mojo` | Check |
+| Tsonic | Implementation in `platform/mojo/src/native/gpu_memory.mojo` | Check |
 | --- | --- | --- |
 | `at.read(buffer)` | lend an immutable `Span` for the view | compare a whole view and a part, including an empty part |
 | `at.set(buffer, value)` | check `index` against the view count before storing | use a shorter output, check the note and the next run |
@@ -96,7 +96,7 @@ plain. A concurrent store without synchronization can produce mixed bits.
 
 ## Atomic operations
 
-`src/atomics.mojo` uses [Mojo atomic operations](https://github.com/modular/modular/blob/max/v26.8.0/Mojo/stdlib/std/atomic/atomic.mojo)
+`platform/mojo/src/native/gpu_memory.mojo` uses [Mojo atomic operations](https://github.com/modular/modular/blob/max/v26.8.0/Mojo/stdlib/std/atomic/atomic.mojo)
 on the element in its own address space. All return the old value. Check
 the index first as for `load`, including the zero result for an invalid
 index. Test the returned values of every operation, failed and successful
@@ -130,9 +130,9 @@ view over a nonzero value still gives zero on a rejected load. It reuses the dev
 the error. It runs on a physical card. Cross-compilation checks target
 availability separately from execution.
 
-`src/device.mojo` imports shape, memory, atomics, and cooperate. The native class
+The Mojo queue and device operations share their coordinates and memory layout. The native class
 fields use the same names as the declarations, with no application
-constructor. `src/atomics.mojo` uses the standard library and `tsonic_runtime.number.numeric_type`. The
+constructor. `platform/mojo/src/native/gpu_memory.mojo` uses the standard library and `tsonic_runtime.number.numeric_type`. The
 shared address keeps the shared space through reads and writes. For
 plain records the transfer copies exactly the bytes of the type, with no
 application copy, destructor or implicit conversion.
@@ -150,8 +150,7 @@ result. The same comparison loop supplies that result on every device.
 
 The numeric operations accept any of the twelve scalar numbers. The two
 bit operations accept integers. `tsonic_runtime.number.numeric_type` maps the declared
-numeric parameter to its Mojo scalar kind. Atomics, collectives and vectors use that same mapping. `src/device.mojo` gives the named
-methods and `src/cooperate.mojo` exchanges the values. All methods run
+numeric parameter to its Mojo scalar kind. Atomics, collectives and vectors use that same mapping. `platform/mojo/src/native/gpu_memory.mojo` defines the methods and exchanges the values. All methods run
 on the device, take the caller's position and return a scalar. Only
 `join` calls user code, a statically bound device function.
 

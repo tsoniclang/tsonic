@@ -125,9 +125,36 @@ async function prepare(directory, name, target) {
     writeFileSync(join(directory, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: [target] }));
 }
 
+// Compile the actual queue operations against a context that fails one submission.
+// This case needs neither MAX nor a device.
+function checkpoint(directory, job) {
+    const source = readFileSync(join(root, "../../platform/mojo/src/native/gpu_memory.mojo"), "utf8");
+    const fixture = readFileSync(join(root, "test/native/checkpoint.mojo"), "utf8");
+    function section(first, next) {
+        const start = source.indexOf(first);
+        const end = source.indexOf(next, start);
+        if (start < 0 || end < 0) {
+            throw new Error("Missing checkpoint source " + first);
+        }
+        return source.slice(start, end).trimEnd();
+    }
+    const cases = fixture
+        .replace("# SNAPSHOTS", () => section("struct Issued(", "struct _Limits("))
+        .replace("    # CHECKPOINT", () => section("    def checkpoint(mut self)", "struct NativeQueue("));
+    writeFileSync(join(directory, "checkpoint.mojo"), cases);
+    const tool = required(mojo, "GPU_MOJO or TSONIC_MOJO");
+    invoke(directory, job + "-build", [tool, "build", "-j", "3", "checkpoint.mojo", "-o", "checkpoint"]);
+    const output = invoke(directory, job + "-run", [join(directory, "checkpoint")]);
+    if (output.trim() !== "checkpoint checks passed") {
+        throw new Error("Unexpected checkpoint output " + output.slice(0, 300));
+    }
+}
+
 function buildNative(directory, name, job, native) {
     const file = native ? join(root, "test", name + ".mojo") : "out/mojo/start.mojo";
-    const includes = native ? ["-I", root, "-I", required(env.TSONIC_RUNTIME, "TSONIC_RUNTIME")] : ["-I", "out/mojo"];
+    const includes = native
+        ? ["-I", join(root, "../../platform/mojo/src"), "-I", required(env.TSONIC_RUNTIME, "TSONIC_RUNTIME")]
+        : ["-I", "out/mojo"];
     const tool = required(mojo, "GPU_MOJO or TSONIC_MOJO");
     invoke(directory, job + "-build", [tool, "build", ...includes, file, "-o", "app"]);
     const output = invoke(directory, job + "-run", [join(directory, "app")], true);
@@ -161,6 +188,9 @@ async function run(work, name, target) {
     const directory = join(work, target, name);
     mkdirSync(directory, { recursive: true });
     const job = target + "-" + name;
+    if (target === "native" && name === "native/checkpoint") {
+        return checkpoint(directory, job);
+    }
     if (target === "native") {
         return buildNative(directory, name, job, true);
     }

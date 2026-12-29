@@ -1,7 +1,5 @@
 from max.gpu import barrier, block_idx, external_memory, global_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext, DeviceEvent, HostBuffer
-from tsonic_runtime.loop import Loop
-from tsonic_runtime.task import Work
+from max.gpu.host import DeviceBuffer, DeviceContext
 from std.atomic import Atomic
 from std.math import exp
 from std.memory import unsafe_stack_allocation
@@ -196,21 +194,7 @@ def tile[op: Int](src: Values, dst: Values, count: UInt32, lanes: UInt32, note: 
             bad(note)
 
 
-@fieldwise_init
-struct Read(Work):
-    comptime Result = UInt32
-    var event: DeviceEvent
-    var host: HostBuffer[DType.uint32]
-    var value: HostBuffer[DType.uint32]
-
-    def run(deinit self) raises -> UInt32:
-        self.event.synchronize()
-        if self.host[0] != 0:
-            raise Error("Invalid index at ", self.host[1])
-        return self.value[0]
-
-
-def checked(ctx: DeviceContext, src: Words, note: Words, mut loop: Loop) raises -> UInt32:
+def checked(ctx: DeviceContext, src: Words, note: Words) raises -> UInt32:
     var value = ctx.enqueue_create_host_buffer[.uint32](1)
     var host = ctx.enqueue_create_host_buffer[.uint32](len(note))
     ctx.enqueue_copy(value, src)
@@ -218,13 +202,13 @@ def checked(ctx: DeviceContext, src: Words, note: Words, mut loop: Loop) raises 
     ctx.enqueue_memset(note, 0)
     var event = ctx.create_event()
     ctx.stream().record_event(event)
-    try:
-        return loop.finish(loop.work(Read(event, host, value)), "read")
-    except failure:
-        raise Error(failure.text)
+    event.synchronize()
+    if host[0] != 0:
+        raise Error("Invalid index at ", host[1])
+    return value[0]
 
 
-def folded[op: Int, direct: Bool](ctx: DeviceContext, data: Words, note: Words, mut loop: Loop) raises -> UInt32:
+def folded[op: Int, direct: Bool](ctx: DeviceContext, data: Words, note: Words) raises -> UInt32:
     var src = data.create_sub_buffer[.uint32](0, len(data))
     var n = len(src)
     var lanes = 128
@@ -245,15 +229,15 @@ def folded[op: Int, direct: Bool](ctx: DeviceContext, data: Words, note: Words, 
     comptime if direct:
         return point(src, 0)
     else:
-        return checked(ctx, src, note, loop)
+        return checked(ctx, src, note)
 
 
-def fold[op: Int, direct: Bool](ctx: DeviceContext, data: Words, note: Words, mut loop: Loop, name: String) raises:
+def fold[op: Int, direct: Bool](ctx: DeviceContext, data: Words, note: Words, name: String) raises:
     var expected = UInt32(536346624 if op == 0 else (0 if op == 1 else 1023))
     var value: UInt32 = 0
     var start = perf_counter_ns()
     for _ in range(40):
-        value = folded[op, direct](ctx, data, note, loop)
+        value = folded[op, direct](ctx, data, note)
     report(name, start, 40)
     if value != expected:
         raise Error(name)
@@ -372,7 +356,7 @@ def ordered(ctx: DeviceContext, data: Words, note: Words) raises:
         raise Error("sort")
 
 
-def measurements(mut loop: Loop) raises:
+def measurements() raises:
     var ctx = DeviceContext()
     var n = 1024
     var count = n * n
@@ -383,25 +367,18 @@ def measurements(mut loop: Loop) raises:
     ctx.synchronize()
     for _ in range(16):
         matrices(ctx, n, note)
-        fold[0, False](ctx, data, note, loop, "reduce")
-        fold[0, False](ctx, data, note, loop, "sum")
-        fold[1, False](ctx, data, note, loop, "min")
-        fold[2, False](ctx, data, note, loop, "max")
-        fold[0, True](ctx, data, note, loop, "direct-reduce")
-        fold[0, True](ctx, data, note, loop, "direct-sum")
-        fold[1, True](ctx, data, note, loop, "direct-min")
-        fold[2, True](ctx, data, note, loop, "direct-max")
+        fold[0, False](ctx, data, note, "reduce")
+        fold[0, False](ctx, data, note, "sum")
+        fold[1, False](ctx, data, note, "min")
+        fold[2, False](ctx, data, note, "max")
+        fold[0, True](ctx, data, note, "direct-reduce")
+        fold[0, True](ctx, data, note, "direct-sum")
+        fold[1, True](ctx, data, note, "direct-min")
+        fold[2, True](ctx, data, note, "direct-max")
         ordered(ctx, data, note)
         if point(note, 0) != 0:
             raise Error("index out of range")
 
 
 def main() raises:
-    var loop = Loop()
-    try:
-        measurements(loop)
-    finally:
-        try:
-            loop^.end()
-        except failure:
-            raise Error(failure.text)
+    measurements()
