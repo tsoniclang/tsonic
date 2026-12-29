@@ -3,7 +3,7 @@ import { before, test } from "node:test";
 import { compileClient, inlineDeclarations } from "./build.mjs";
 import { build } from "../cases/current.mjs";
 import { projectOf } from "../cases/read.mjs";
-import { storeCases } from "./bodies/store-cases.mjs";
+import { storeCases } from "./bodies/execution/store-cases.mjs";
 
 let api;
 before(async () => {

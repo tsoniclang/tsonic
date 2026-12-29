@@ -353,16 +353,26 @@ export class Sharing implements ImplicitlyCopyable {
     }
 }
 
-export class Lifetime implements ImplicitlyCopyable {
+export class Occupancy implements ImplicitlyCopyable {
     readonly conditional: boolean;
     readonly partial: boolean;
+    readonly movesOutOfCapture: boolean;
+
+    constructor(conditional: boolean, partial: boolean, movesOutOfCapture: boolean) {
+        this.conditional = conditional;
+        this.partial = partial;
+        this.movesOutOfCapture = movesOutOfCapture;
+    }
+}
+
+export class Lifetime implements ImplicitlyCopyable {
+    readonly occupancy: Occupancy;
     readonly suspended: boolean;
     readonly escapes: boolean;
     readonly directCallOnly: boolean;
-    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
+    constructor(occupancy: Occupancy, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
         this.directCallOnly = directCallOnly;
-        this.conditional = conditional;
-        this.partial = partial;
+        this.occupancy = occupancy;
         this.suspended = suspended;
         this.escapes = escapes;
     }
@@ -378,6 +388,7 @@ export class Storage {
     readonly changedAfterCapture: boolean;
     readonly conditional: boolean;
     readonly partial: boolean;
+    readonly movesOutOfCapture: boolean;
     readonly suspended: boolean;
     readonly escapes: boolean;
     readonly directCallOnly: boolean;
@@ -402,8 +413,9 @@ export class Storage {
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;
         this.changedAfterCapture = sharing.changedAfterCapture;
-        this.conditional = lifetime.conditional;
-        this.partial = lifetime.partial;
+        this.conditional = lifetime.occupancy.conditional;
+        this.partial = lifetime.occupancy.partial;
+        this.movesOutOfCapture = lifetime.occupancy.movesOutOfCapture;
         this.suspended = lifetime.suspended;
         this.escapes = lifetime.escapes;
         this.directCallOnly = lifetime.directCallOnly;

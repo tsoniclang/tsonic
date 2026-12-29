@@ -82,12 +82,15 @@ export function completed(code: Verified, op: OperationId, at: Context): StartId
 }
 
 /** [lld]
- * For a plain first initialization with one immediate Install and no
- * displaced work, assign its writes to the matching completed edge in
- * the same waiting and closing context. Preserve verified order and the
- * pre-change snapshot. Only the destination identified by replacementAt
- * retains the separate Store or Update replacement. Apply the same plain
- * initialization rule to every staging write within that statement.
+ * A plain initialization has just the non-failing Install of this
+ * write, no crossed scope and one possible completion in the same wait
+ * and close context. A staging slot may already be occupied on a loop
+ * back edge. Treat that write the same way if the installation makes
+ * no guard change. Occupancy alone requires no work on the old value.
+ * Preserve every displaced end and every change on reuse. For a first
+ * write carry the installation changes to completion in verified order
+ * with their pre-change snapshot. Keep the distinct Store or Update
+ * destination identified by replacementAt separate in every case.
  * Never publish both paths for the same installation.
  */
 export class Initializations {

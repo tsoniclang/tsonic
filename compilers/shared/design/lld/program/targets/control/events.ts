@@ -607,7 +607,9 @@ export class Outcomes {
      * Enter the supplied ends for contents removed by this operation,
      * including a cleared list or a truncated range, even without a failed outcome.
      * At a Store or Update replace point, enter this work before
-     * completing the store. A plain initialization has no replacement.
+     * completing the store. A plain initialization has no replacement,
+     * including reuse of a temporary when its installation is the only
+     * action and changes no guard.
      * Its successful completion carries the initialization's changes
      * before subsequent work, including the cleanup of temporaries.
      */

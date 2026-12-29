@@ -328,6 +328,12 @@ export class Observations {
      * Include whole writes through temporary loans when deciding whether
      * an owned binding permits replacement. A moved capture owns its own
      * binding. A write to it grants no permission on the enclosing one.
+     * Publish a whole move out of an owned capture on that capture's
+     * storage alone, and only when the closure is reusable. A once
+     * call consumes its environment. Use the closed callable type,
+     * never the number of calls made by this selection. No path join
+     * or suspension is required for the temporary absence. Keep
+     * conditional and partial independent.
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame

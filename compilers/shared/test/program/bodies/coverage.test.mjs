@@ -4,23 +4,38 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
-import { rejectChangedStart } from "./access-damage.mjs";
-import { compareCalls } from "./call-order.mjs";
+import { rejectChangedStart } from "./readings/access-damage.mjs";
+import { compareCalls } from "./execution/call-order.mjs";
+import { captureMoves } from "./capture-moves.mjs";
 import { discardedResults } from "./discarded.mjs";
 import { finalizerStorage, protectedOffers, terminalTransfers } from "./finalizer.mjs";
 import { relay } from "./relay.mjs";
-import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
-import { compareFlow, compareWaitingReturns } from "./flow-order.mjs";
-import { compareStores } from "./store-order.mjs";
-import { storeCases } from "./store-cases.mjs";
+import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./execution/scope-order.mjs";
+import { compareFlow, compareWaitingReturns } from "./execution/flow-order.mjs";
+import { compareStores } from "./execution/store-order.mjs";
+import { storeCases } from "./execution/store-cases.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
+import {
+    inputReplacement,
+    captureWrites,
+    narrowedAddress,
+    mutableAddresses,
+    indirectAddresses,
+    retainedAddresses,
+    returnedAddresses,
+    capturedAddress,
+    syntheticActivation,
+    projectedChanges,
+    entryHomes,
+} from "./readings/storage.mjs";
 import {
     accountReadings,
     traversalStorage,
     conditionalStorage,
     awaitedAccess,
     armInstalls,
+    repeatedTest,
     inputConversions,
     decidedTests,
     emptyArms,
@@ -29,28 +44,17 @@ import {
     callablePairs,
     presentConversions,
     switchSubjects,
-    captureWrites,
-    narrowedAddress,
-    mutableAddresses,
-    indirectAddresses,
-    retainedAddresses,
-    returnedAddresses,
-    capturedAddress,
     closureUses,
     closureExecutors,
     compileBodyClient,
-    projectedChanges,
-    syntheticActivation,
-    entryHomes,
     entryReachability,
     acquiredReads,
     indexedReading,
-    inputReplacement,
     nestedReading,
 } from "./readings.mjs";
-import { include, measure, summary, totals } from "./counts.mjs";
-import { missingDeparture } from "./outcomes.mjs";
-import { directOperands, lentOperand, preservedOperand, strictArguments } from "./operands.mjs";
+import { include, measure, summary, totals } from "./readings/counts.mjs";
+import { missingDeparture } from "./readings/outcomes.mjs";
+import { directOperands, lentOperand, preservedOperand, strictArguments } from "./readings/operands.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import {
     constantLoans,
@@ -165,8 +169,10 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("use one executor edge for a known callee and its caller", () => closureExecutors(api));
     await context.test("forward whole writes and stop at fields", () => inputReplacement(api));
     await context.test("publish only guard changes of the retained projection", () => projectedChanges(api));
+    await context.test("reuse a branch test slot without a replacement", () => repeatedTest(api));
     await context.test("initialize guards without a lexical sequence", () => syntheticActivation(api));
     await context.test("carry writes through a moved closure home", () => captureWrites(api));
+    await context.test("distinguish whole moves from reusable capture homes", () => captureMoves(api));
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
     await context.test("publish escaping module constants for each selection", () => constantLoans(api));
     await context.test("retain the backing through each slice that supplies a surviving view", () => sliceBacking(api));

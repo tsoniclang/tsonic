@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { selection } from "./readings.mjs";
+import { selection } from "../readings.mjs";
 
 function statement(api, body, index) {
     const root = api.textStatement(body, body.root).kind.value;

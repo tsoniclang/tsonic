@@ -41,7 +41,23 @@ export type Domain = Host | Device;
 export class Ordinary implements ImplicitlyCopyable {}
 
 /** [lld] A function with an eager start and task completion. */
-export class Task implements ImplicitlyCopyable {}
+export class Task implements ImplicitlyCopyable {
+    /** [lld]
+     * Stop the eager prefix immediately before this statement or event.
+     * Everything earlier in evaluation order has run, including prior
+     * operands of the same expression and the task supplied to a wait.
+     * A statement boundary precedes even its test. A point is the first
+     * possible suspension or an expression decision on the straight path.
+     * Null if there is no suspension or no single such boundary after
+     * all uses of caller loans and borrowed captures. Entry copies keep
+     * their own storage. Failure in the prefix still fails the task.
+     */
+    readonly prefix: StatementRef | Point | null;
+
+    constructor(prefix: StatementRef | Point | null) {
+        design();
+    }
+}
 
 /** [lld] A producer advanced by synchronous requests. */
 export class SequenceBody implements ImplicitlyCopyable {}
@@ -424,19 +440,30 @@ export class Sharing implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Initialization and escape facts across paths and suspensions. */
-export class Lifetime implements ImplicitlyCopyable {
+/** [lld] Independent ways that a home can lack all or part of its value. */
+export class Occupancy implements ImplicitlyCopyable {
     /** [lld] Supply `Storage.conditional` at construction. */
     readonly conditional: boolean;
     /** [lld] Supply `Storage.partial` at construction. */
     readonly partial: boolean;
+    /** [lld] Supply `Storage.movesOutOfCapture` at construction. */
+    readonly movesOutOfCapture: boolean;
+    constructor(conditional: boolean, partial: boolean, movesOutOfCapture: boolean) {
+        design();
+    }
+}
+
+/** [lld] Initialization and escape facts across paths and suspensions. */
+export class Lifetime implements ImplicitlyCopyable {
+    /** [lld] Preserve the three occupancy requirements independently. */
+    readonly occupancy: Occupancy;
     /** [lld] Supply `Storage.suspended` at construction. */
     readonly suspended: boolean;
     /** [lld] Supply `Storage.escapes` at construction. */
     readonly escapes: boolean;
     /** [lld] Supply Storage.directCallOnly for the occupant of this binding. */
     readonly directCallOnly: boolean;
-    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
+    constructor(occupancy: Occupancy, suspended: boolean, escapes: boolean, directCallOnly: boolean) {
         design();
     }
 }
@@ -510,6 +537,15 @@ export class Storage {
     readonly conditional: boolean;
     /** [lld] A partially initialized or partially moved owner must retain its individual live parts. */
     readonly partial: boolean;
+    /** [lld]
+     * A reached move takes the whole value from this owned capture
+     * while its closure environment remains live. The home must allow
+     * the interval without an occupant, even if every return restores it.
+     * An ordinary replacement, a move of only a field or a transfer
+     * into the closure at creation does not establish this fact.
+     * False for a once closure that consumes the environment itself.
+     */
+    readonly movesOutOfCapture: boolean;
     /** [lld] Some possible pause carries this binding. Each resumption gives its exact live list. */
     readonly suspended: boolean;
     /** [lld] The binding must survive its creating activation. */
