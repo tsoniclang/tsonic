@@ -295,10 +295,9 @@ contract in `platform/mojo/src/gpu.ts` assembles the returned records.
 
 | Files | Owner | Imports within the platform |
 | --- | --- | --- |
-| `gpu_memory.mojo` | MAX context, allocation and device layout | none |
+| `gpu_memory.mojo` | MAX context, allocation, launch coordinates, device layout and operations | none |
 | `gpu_transfer.mojo` | MAX pinned storage and device copy operations | gpu_memory |
 | `gpu_schedule.mojo` | MAX event, clock, fault and graph operations | gpu_memory |
-| `gpu_device.mojo`, `gpu_cooperate.mojo`, `gpu_atomics.mojo` | Device operations and the launch coordinates | gpu_memory, gpu_atomics, gpu_cooperate |
 
 ### 3.3 Opaque handle observations
 

@@ -446,6 +446,8 @@ are optional once another worker can drain the queue.
 The empty file `src/native/__init__.mojo` marks the Mojo package.
 Check its exact location, zero length and signed digest. It supplies
 no value. Every native body needs a value import from a header.
+Keep device access, atomics and collectives with their allocation and
+coordinate types in `gpu_memory.mojo`. They share `Note`, `View` and `Room`.
 
 Use the section 8 companion modules at the ordinary native declaration.
 Source declarations own the closed types, permissions and calling thread.
