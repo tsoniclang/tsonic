@@ -49,7 +49,7 @@ their lists. Their ordinary classes and records admit the same `is`,
 
     type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
 
-    @reference class BasicType { readonly name: string; }   // "boolean", "int8" … "float64", "string", "null"
+    @reference class BasicType { readonly name: string; }   // "boolean", "int8" … "float64", "char", "string", "null"
     @reference class ListType { readonly element: TypeReference; }
     @reference class ArrayType { readonly element: TypeReference; readonly length: uint32; }
     @reference class UnionType { readonly members: TypeReference[]; readonly absent: boolean; }
@@ -152,7 +152,7 @@ An order that a library sees is the same for every target, every order of files 
 - **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
 - **Members of a union:** `types/rows/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/descriptions/described-order` compares two types so:
 
-1. The kind: basic, array, list, map, record, class, union.
+1. The kind: basic, array, list, record, class, union.
 2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `int128`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`, `char`, `string`, `null`.
 3. Arrays by element, then length. Lists by element. Ordinary table classes use the class rule.
 4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
