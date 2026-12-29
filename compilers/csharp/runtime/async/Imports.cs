@@ -29,7 +29,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
     internal static Job<T, Policy> Queue(Func<T> run, Action cancel, Action<Fault> report)
     {
         var frame = new Imported<T, Policy>();
-        var wait = new Native<T>(frame, Task.Run(run), cancel, static value => Policy.End(ref value), report);
+        var wait = new Native<T>(frame, Task.Run(run), cancel, static value => default(Policy).Release(ref value), report);
         return frame.Attach(frame.Receive(wait, static value => value, true));
     }
 

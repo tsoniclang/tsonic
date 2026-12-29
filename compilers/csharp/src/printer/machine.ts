@@ -1,10 +1,11 @@
 // LLD 11. Inputs are already evaluated. A retained result keeps the original place.
+import type { ExecutorInputs } from "./runtime/executor.js";
 import type { MachineUnit } from "../tree/expression.js";
 import { wordCall } from "./word.js";
 
 const runtime = "global::Tsonic.Runtime.";
 
-function storage(row: MachineUnit, args: string[], kept: boolean): string {
+function storage(executor: ExecutorInputs, row: MachineUnit, args: string[], kept: boolean): string {
     const name = row.method.name;
     const block = args[0];
     if (name === "Create") {
@@ -29,7 +30,7 @@ function storage(row: MachineUnit, args: string[], kept: boolean): string {
         if (release === null) {
             return block + ".Take(" + args[1] + ")";
         }
-        return block + ".End(" + args[1] + ", M0.R" + `${release}` + ".End)";
+        return block + ".End(" + args[1] + ", " + executor.delegate(release) + ")";
     }
     let actuals = "";
     for (let i: uint32 = 1; i < args.len(); i += 1) {
@@ -63,14 +64,20 @@ function interior(row: MachineUnit, value: string, kept: boolean): string {
     return value + ".Value";
 }
 
-export function machineCall(row: MachineUnit, args: string[], site: string, kept: boolean): string {
+export function machineCall(
+    executor: ExecutorInputs,
+    row: MachineUnit,
+    args: string[],
+    site: string,
+    kept: boolean,
+): string {
     const owner = row.method.owner;
     const name = row.method.name;
     if (owner === "Place") {
         return runtime + "Place.Exchange(ref " + args[0] + ", " + args[1] + ")";
     }
     if (owner === "Block") {
-        return storage(row, args, kept);
+        return storage(executor, row, args, kept);
     }
     if (owner === "Interior") {
         return interior(row, args[0], kept);

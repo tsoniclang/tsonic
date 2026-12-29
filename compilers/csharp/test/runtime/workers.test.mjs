@@ -21,7 +21,7 @@ static class Probe {
     static int retired;
     static Action check = () => {};
     readonly struct Mark : ReleaseItem<int> {
-        public static void End(ref int value) {
+        public void Release(ref int value) {
             if (value != 42) throw new Exception("wrong result");
             check();
             Interlocked.Increment(ref retired);

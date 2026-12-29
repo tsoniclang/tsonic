@@ -3,12 +3,20 @@ import type { Invoke } from "../../tree/expression.js";
 
 // Part 5a. Dispatch can adapt a supplier with fewer hidden inputs.
 export class ExecutorInputs {
+    readonly releases: Set<uint32>;
     readonly methods: Set<uint32>;
     readonly adapters: Set<uint32>;
     private readonly values: Set<uint32>;
     private readonly requirements: Set<string>;
 
     constructor(tree: Tree) {
+        let releases = new Set<uint32>();
+        for (const row of tree.policies) {
+            if (!row.executor.isEmpty()) {
+                releases.insert(row.method);
+            }
+        }
+        this.releases = move(releases);
         let methods = new Set<uint32>();
         let adapters = new Set<uint32>();
         let values = new Set<uint32>();
@@ -38,6 +46,15 @@ export class ExecutorInputs {
         this.adapters = move(adapters);
         this.values = move(values);
         this.requirements = move(requirements);
+    }
+
+    policy(id: uint32 | null): string {
+        return id !== null && this.releases.contains(id) ? `new M0.R${id}(__executor)` : "";
+    }
+
+    delegate(id: uint32): string {
+        const value = this.policy(id);
+        return value.isEmpty() ? `M0.R${id}.End` : value + ".Release";
     }
 
     callable(id: uint32): boolean {

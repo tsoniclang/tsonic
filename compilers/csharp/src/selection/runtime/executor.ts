@@ -1,6 +1,8 @@
 // Part 5a. Keep hidden inputs separate from the positions of source arguments.
 import { Id } from "@base/identity/id";
+import { CaptureSlot, type Slot } from "@core/storage/slot";
 import type { ExternalKey } from "@core/storage/key";
+import type { Body } from "@core/bodies/body";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
@@ -33,6 +35,27 @@ export function executorInputs(
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (selected.needsExecutor(tree.methods[i].method)) {
             tree.methods[i].executor = type.keyword;
+        }
+    }
+    for (let i: uint32 = 0; i < tree.policies.len(); i += 1) {
+        if (selected.needsExecutorRelease(new Id<TypeRow>(tree.policies[i].method))) {
+            tree.policies[i].executor = type.keyword;
+        }
+    }
+    for (let i: uint32 = 0; i < tree.steps.len(); i += 1) {
+        if (selected.needsExecutorRelease(new Id<TypeRow>(tree.steps[i].method))) {
+            tree.steps[i].executor = type.keyword;
+        }
+    }
+    for (let i: uint32 = 0; i < tree.environments.len(); i += 1) {
+        const method = tree.environments[i].method;
+        const body: borrow<Body> = selected.bodies.code(program, method).body;
+        for (let j: uint32 = 0; j < body.slotCount(); j += 1) {
+            const slot = body.slot(new Id<Slot>(j));
+            if (is<CaptureSlot>(slot.role) && slot.content.owned() && selected.needsExecutorRelease(slot.type)) {
+                tree.environments[i].executor = type.keyword;
+                break;
+            }
         }
     }
     for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {

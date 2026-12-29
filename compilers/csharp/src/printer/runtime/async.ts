@@ -64,7 +64,9 @@ function block(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 }
 
 export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine, outcome: Type): void {
-    lines.push(`        var flow = new A${row.method}();`);
+    const policy = row.iterator || row.asyncIterator ? "" : symbols.executor.policy(row.result.policy);
+    const argument = policy.isEmpty() ? "" : "__executor";
+    lines.push(`        var flow = new A${row.method}(${argument});`);
     if (!row.executor.isEmpty()) {
         lines.push("        flow.__executor = __executor;");
     }
@@ -93,7 +95,9 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
         : row.iterator
           ? `Iterator<${row.result.item}>`
           : row.result.runner;
-    lines.push(`    private sealed class A${row.method} : ${symbols.spelling(base)}`);
+    const parameter = policy.isEmpty() ? "" : `(${row.executor} caller)`;
+    const init = policy.isEmpty() ? "" : `(new M0.R${row.result.policy ?? 0}(caller))`;
+    lines.push(`    private sealed class A${row.method}${parameter} : ${symbols.spelling(base)}${init}`);
     lines.push("    {");
     fields(symbols, lines, row);
     if (row.asyncIterator) {
