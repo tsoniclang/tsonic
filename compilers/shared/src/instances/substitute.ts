@@ -90,7 +90,7 @@ function readOperand(rows: mut<BodyRows>, call: Call, position: uint32, type: Ty
     if (!is<Id<Slot>>(value)) {
         return value;
     }
-    const path = rows.slots.at(value).content.value()
+    const path = rows.slots.at(value).content.owned()
         ? new Run<Step, BodyPool>(0, 0)
         : rows.pool.single(rows.steps.add(new TargetStep(type)));
     return rows.places.add(new Place(value, path, type));
@@ -110,7 +110,7 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
             if (kind.same(kindString)) {
                 return new Join(result, op.inputs);
             }
-            const operation = NumericOperation.select(target.operator, fields.types.numericDomain(left));
+            const operation = NumericOperation.select(target.requirement.operator, fields.types.numericDomain(left));
             const first = readOperand(rows, op, 0, left);
             const second = readOperand(rows, op, 1, right);
             return new Arithmetic(result, operation, first, second, arithmeticFails(operation, null));

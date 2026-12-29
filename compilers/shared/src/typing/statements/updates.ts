@@ -138,12 +138,13 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (is<Faulty>(value.meaning)) {
             return null;
         }
-        const bound = context.headers.types().bounds.operatorFor(left.type, this.operator, value.type);
+        const bound = context.headers.operatorFor(left.type, this.operator, value.type);
         if (bound !== null) {
             const call = rows.expression(this.node, bound.result, new BoundCalculation(bound, this.place, expression));
             if (context.exits.active) {
                 rows.fail(call);
-                fail(context, context.bindings.syntax().span(this.node), reports);
+                const site = context.bindings.syntax().span(this.node);
+                fail(context, site, reports);
             }
             return this.combine(context, rows, call, reports);
         }

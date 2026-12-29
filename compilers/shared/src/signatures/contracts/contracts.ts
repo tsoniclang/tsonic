@@ -1,3 +1,4 @@
+import { OperatorRequirement } from "../../names/declarations/core.js";
 import { type NumericOperator, opAdd, operatorSlot } from "../../syntax/tokens/operators.js";
 import { OperatorBound } from "../../types/formation/bounds.js";
 import { type TypeRange, noArguments } from "../../types/rows/type-rows.js";
@@ -259,6 +260,20 @@ function operatorMethod(
     return new OperatorEvidence(types.resultType(applied), method, scope.actuals);
 }
 
+export function requiredOperator(
+    types: Types,
+    left: TypeId,
+    operator: NumericOperator,
+    right: TypeId,
+): OperatorBound | null {
+    for (let index: uint32 = 0; ; index += 1) {
+        const bound = types.bounds.operatorAt(left, index);
+        if (bound === null || (bound.requirement.operator.same(operator) && bound.right.same(right))) {
+            return bound;
+        }
+    }
+}
+
 // Look up the two operand families once for each ordered pair. The expected result
 // never breaks a tie. A requirement can supply evidence only for an open parameter.
 export function operatorEvidence(
@@ -277,7 +292,7 @@ export function operatorEvidence(
             return new OperatorEvidence(left, null, noArguments);
         }
     }
-    const bound = types.bounds.operatorFor(left, operator, right);
+    const bound = requiredOperator(types, left, operator, right);
     if (bound !== null) {
         return new OperatorEvidence(bound.result, null, noArguments);
     }
@@ -349,17 +364,26 @@ export function missingOperator(
             ? actual
             : appliedOperatorType(types, formation.substitutions, bound.right, enclosing, scope, site, reports);
         if (right === null) {
-            return bound.site;
+            return bound.requirement.site;
         }
-        const found = operatorEvidence(bindings, types, formation, bound.operator, actual, right, site, reports);
+        const found = operatorEvidence(
+            bindings,
+            types,
+            formation,
+            bound.requirement.operator,
+            actual,
+            right,
+            site,
+            reports,
+        );
         if (found === null) {
-            return bound.site;
+            return bound.requirement.site;
         }
         const result = bound.result.same(variable)
             ? actual
             : appliedOperatorType(types, formation.substitutions, bound.result, enclosing, scope, site, reports);
         if (result === null || !found.result.same(result)) {
-            return bound.site;
+            return bound.requirement.site;
         }
     }
 }
@@ -438,13 +462,15 @@ export class Contracts {
                 right = inputs.at(0);
                 result = inputs.at(1);
             }
-            const bound = new OperatorBound(claim, operator, receiver, right, result);
+            const bound = new OperatorBound(new OperatorRequirement(claim, operator), receiver, right, result);
             if (types.kind(receiver).same(kindVariable)) {
                 const previous = types.bounds.declareOperator(bound);
                 return (
                     previous === null ||
                     previous.result.same(result) ||
-                    reports.report(Finding.plain(issueBIND01, syntax.span(claim), syntax.span(previous.site)))
+                    reports.report(
+                        Finding.plain(issueBIND01, syntax.span(claim), syntax.span(previous.requirement.site)),
+                    )
                 );
             }
             appendRow(this.operatorClaims, bound);
@@ -640,12 +666,12 @@ export class Contracts {
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < rowCount(this.operatorClaims); i += 1) {
             const bound: OperatorBound = rowAt(this.operatorClaims, i);
-            const site = syntax.span(bound.site);
+            const site = syntax.span(bound.requirement.site);
             const evidence = operatorEvidence(
                 bindings,
                 types,
                 formation,
-                bound.operator,
+                bound.requirement.operator,
                 bound.left,
                 bound.right,
                 site,

@@ -1,3 +1,4 @@
+import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     NumericOperator,
     opAdd,
@@ -164,6 +165,16 @@ type Meaning =
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
+
+export class OperatorRequirement implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly operator: NumericOperator;
+
+    constructor(site: NodeId, operator: NumericOperator) {
+        this.site = site;
+        this.operator = operator;
+    }
+}
 
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;

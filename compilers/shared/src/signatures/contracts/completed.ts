@@ -1,5 +1,6 @@
+import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import { operatorEvidence, missingOperator, type OperatorEvidence } from "./contracts.js";
+import { requiredOperator, operatorEvidence, missingOperator, type OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -433,6 +434,10 @@ export class Headers {
 
     bound(head: NodeId): Contract {
         return this.members.contracts.atHead(head);
+    }
+
+    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
+        return requiredOperator(this.table, left, operator, right);
     }
 
     operator(

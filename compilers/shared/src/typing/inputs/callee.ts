@@ -461,7 +461,7 @@ export class Callee implements ImplicitlyCopyable {
                     return move(found);
                 }
                 if (context.headers.types().open(result)) {
-                    const projected = new OperatorBound(bound.site, bound.operator, parameter, right, result);
+                    const projected = new OperatorBound(bound.requirement, parameter, right, result);
                     appendRow(found, new BoundPattern(slot, result, projected));
                 }
             }

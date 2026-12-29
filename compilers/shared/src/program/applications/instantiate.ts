@@ -431,7 +431,14 @@ class Filling {
             const bound = use.bound;
             const left = map.type(bound.left);
             const right = map.type(bound.right);
-            const evidence = headers.operator(demand.bindings, bound.operator, left, right, this.site, reports);
+            const evidence = headers.operator(
+                demand.bindings,
+                bound.requirement.operator,
+                left,
+                right,
+                this.site,
+                reports,
+            );
             if (evidence === null || !evidence.result.same(map.type(bound.result))) {
                 if (reports.stopped()) {
                     return false;

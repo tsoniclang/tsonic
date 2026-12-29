@@ -1,4 +1,3 @@
-import { OperatorBound } from "../../types/formation/bounds.js";
 import { cloneOf, MachineTarget } from "../../core/operations/machine.js";
 import { Arena } from "../../base/identity/arena.js";
 import { FailurePaths, FailureStep } from "../../core/bodies/verified.js";
@@ -21,9 +20,8 @@ import type { Body } from "../../core/bodies/body.js";
 import {
     bodyOfTarget,
     Call,
-    CopyTarget,
+    type OpenTarget,
     EvaluationTarget,
-    RequirementTarget,
     SlotTarget,
     type Target,
     ValueTarget,
@@ -39,7 +37,7 @@ import { type Effects, Escaped } from "./effects.js";
 // Whether the closed types say which function runs.
 function given(target: Target): boolean {
     return (
-        is<OperatorBound | CopyTarget | RequirementTarget>(target) ||
+        (is<OpenTarget>(target) && !is<EvaluationTarget>(target)) ||
         (is<ValueTarget>(target) && is<Id<Constant>>(target.callee))
     );
 }

@@ -276,13 +276,13 @@ export class Relocation {
     }
 
     supplyOperator(this: mut<Relocation>, bound: OperatorBound, target: Target): void {
-        if (this.operatorIndex.insert(bound.site.position, 0, rowCount(this.operators)) === null) {
+        if (this.operatorIndex.insert(bound.requirement.site.position, 0, rowCount(this.operators)) === null) {
             appendRow(this.operators, target);
         }
     }
 
     operator(bound: OperatorBound): Target {
-        const index = this.operatorIndex.lookup(bound.site.position, 0);
+        const index = this.operatorIndex.lookup(bound.requirement.site.position, 0);
         if (index === null) {
             throw new Error("Missing implementation of operator requirement");
         }

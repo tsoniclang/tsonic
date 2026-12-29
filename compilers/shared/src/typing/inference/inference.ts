@@ -154,7 +154,7 @@ export class Inference {
                 if (right !== null) {
                     const evidence = context.headers.operator(
                         context.bindings,
-                        operation.operator,
+                        operation.requirement.operator,
                         slot.type,
                         right,
                         span,

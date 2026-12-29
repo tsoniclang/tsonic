@@ -1,5 +1,4 @@
-import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { OperatorRequirement } from "../../names/declarations/core.js";
 import type { ImplicitlyCopyable } from "../../platform/core.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
@@ -40,15 +39,13 @@ export class ThreadPromise {
 }
 
 export class OperatorBound implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly operator: NumericOperator;
+    readonly requirement: OperatorRequirement;
     readonly left: TypeId;
     readonly right: TypeId;
     readonly result: TypeId;
 
-    constructor(site: NodeId, operator: NumericOperator, left: TypeId, right: TypeId, result: TypeId) {
-        this.site = site;
-        this.operator = operator;
+    constructor(requirement: OperatorRequirement, left: TypeId, right: TypeId, result: TypeId) {
+        this.requirement = requirement;
         this.left = left;
         this.right = right;
         this.result = result;
@@ -120,7 +117,7 @@ export class TypeBounds {
                 appendRow(this.operations, bound);
                 return null;
             }
-            if (prior.operator.same(bound.operator) && prior.right.same(bound.right)) {
+            if (prior.requirement.operator.same(bound.requirement.operator) && prior.right.same(bound.right)) {
                 return prior;
             }
         }
@@ -129,15 +126,6 @@ export class TypeBounds {
     operatorAt(left: TypeId, index: uint32): OperatorBound | null {
         const at = this.operatorIndex.lookup(left.position, index);
         return at === null ? null : rowAt(this.operations, at);
-    }
-
-    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
-        for (let index: uint32 = 0; ; index += 1) {
-            const bound = this.operatorAt(left, index);
-            if (bound === null || (bound.operator.same(operator) && bound.right.same(right))) {
-                return bound;
-            }
-        }
     }
 
     declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {

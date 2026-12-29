@@ -477,7 +477,7 @@ export class Operands implements ImplicitlyCopyable {
         if (operator === null) {
             throw new Error("Expected a numeric operator");
         }
-        const bound = types.bounds.operatorFor(first.type, operator, second.type);
+        const bound = context.headers.operatorFor(first.type, operator, second.type);
         if (bound !== null) {
             return rows.expression(node, bound.result, new BoundCalculation(bound, this.left, this.right));
         }

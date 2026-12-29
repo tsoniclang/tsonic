@@ -37,6 +37,7 @@ import {
     FunctionReference,
     type KnownBody,
     type ValueCall,
+    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -100,6 +101,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
 function unknown(
     _operation:
         | OpenNumber
+        | BoundCalculation
         | OpenCalculation
         | IdentityRead
         | StaticRead
@@ -332,7 +334,7 @@ export class Known {
         if (is<Comparison>(meaning)) {
             return this.both(meaning.left, meaning.right);
         }
-        if (is<Calculation>(meaning)) {
+        if (is<Calculation | BoundCalculation>(meaning)) {
             return this.both(meaning.left, meaning.right);
         }
         if (is<ShortCircuit>(meaning)) {
