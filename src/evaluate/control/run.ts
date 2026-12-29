@@ -2,8 +2,8 @@ import { Edge, wayEnded } from "../../core/bodies/edge.js";
 import { CaptureSlot } from "../../core/storage/slot.js";
 import type { Id } from "../../base/identity/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Call } from "../../core/operations/call.js";
+import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield, Produce } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
@@ -14,8 +14,6 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/tra
 import type { Verified } from "../../core/bodies/verified.js";
 import { Replace } from "../../core/bodies/release.js";
 import { Error, is, type mut } from "../../platform/core.js";
-import { familyList, familyMap } from "../../types/builtins/operations.js";
-import { hasEntries } from "../../types/domains/domains.js";
 import { compareExternal, type Fault, PlainSubject, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
 import { Captures, Growth, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
@@ -32,7 +30,6 @@ import { ListCall } from "../operations/lists.js";
 import { scalarUnit } from "../operations/scalars.js";
 import { Instruction, otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
-import { MapCall } from "../operations/maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "../state/outcome.js";
 import { capture, discard, element, release } from "./release.js";
 import { advance, divide } from "../operations/parts.js";
@@ -70,7 +67,6 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
         return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
     }
     if (is<Test>(operation)) return unready(machine, source, code, operation.place);
-    if (is<Find>(operation)) return unready(machine, source, code, operation.map) ?? unready(machine, source, code, operation.key);
     if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
     if (is<Unary>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
@@ -109,7 +105,7 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
         return null;
     }
     if (is<Arithmetic>(operation) || is<Unary>(operation) || is<Compare>(operation) || is<Not>(operation)
-        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation) || is<Find>(operation)) {
+        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation)) {
         return compute(machine, source, code, operation);
     }
     if (is<Parts>(operation)) return divide(machine, source, account, code, operation);
@@ -151,13 +147,6 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         if (is<MachineTarget>(target)) {
             const site = new Instruction(code, id, operation, target.type);
             return instruction(machine, source, account, site, target.operation);
-        }
-        if (!is<BuiltInTarget>(target)) return call(machine, source, account, code, operation);
-        const family = target.operation.family;
-        // Maps and sets share count, clear and reserve with lists.
-        if (family.same(familyMap) || (family.same(familyList) && hasEntries(source.types().kind(target.type)))) {
-            if (new MapCall(code, operation, target, id).run(machine, source, account)) machine.advance(source);
-            return null;
         }
         return call(machine, source, account, code, operation);
     }

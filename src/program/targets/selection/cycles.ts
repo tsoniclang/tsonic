@@ -1,11 +1,24 @@
+import type { TypeContents } from "../../types/type-contents.js";
 import type { InstanceId } from "../../../core/storage/key.js";
-import { type mut } from "../../../platform/core.js";
+import { type borrow, type mut } from "../../../platform/core.js";
 import { appendText, createText, finishText } from "../../../platform/unicode.js";
 import { kindTask } from "../../../types/domains/domains.js";
 import type { UseSite } from "../../rows/demand.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import type { Reached } from "./invocations.js";
+
+export class Context {
+    readonly program: borrow<Program, program>;
+    readonly bodies: borrow<BodyList, bodies>;
+    readonly contents: borrow<TypeContents, contents>;
+
+    constructor(program: Program, bodies: BodyList, contents: TypeContents) {
+        this.program = program;
+        this.bodies = bodies;
+        this.contents = contents;
+    }
+}
 
 // A request to construct the calling executor is cyclic only when the
 // selected constructor itself needs that executor. Ordinary recursion

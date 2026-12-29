@@ -9,7 +9,7 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { ForEach } from "../../syntax/nodes/statement.js";
-import { kindSequence, kindString, kindChar, insideAt, kindArray, kindMap, kindAsyncSequence, steps } from "../../types/domains/domains.js";
+import { kindSequence, kindString, kindChar, insideAt, kindArray, kindAsyncSequence, steps } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
@@ -55,7 +55,7 @@ export class Visited implements ImplicitlyCopyable {
             return null;
         }
         const start = rows.expressions.count();
-        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
+        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false), reports);
         if (id === null) return null;
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning)) return null;
@@ -115,13 +115,7 @@ export class Visited implements ImplicitlyCopyable {
         const parts = hasParts(syntax, name);
         const text = parts ? null : spelling(syntax, name);
         const local = new Local(name, text, this.element, content, false);
-        const id = parts ? rows.locals.hide(local) : rows.locals.declare(this.item, local);
-        const types = context.headers.types();
-        // The item of a map is the key of an entry, and the value is a local next to it.
-        if (bound !== null && !is<CursorCalls>(bound) && types.kind(bound).same(kindMap)) {
-            rows.locals.pair(id, new Local(name, text, types.argument(bound, 1), readPassing, false), null);
-        }
-        return id;
+        return parts ? rows.locals.hide(local) : rows.locals.declare(this.item, local);
     }
 }
 
@@ -133,7 +127,7 @@ export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: Nod
     const header = context.headers.at(context.declaration);
     if (modifier === null || !modifier.yields() || !is<CallableHeader>(header)) throw new Error("Expected a generator");
     const own = context.headers.types().resultType(header.signature);
-    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false,false), reports);
+    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false), reports);
     if (id === null) return null;
     const value: TypedExpression = rows.expressions.at(id);
     const types = context.headers.types();

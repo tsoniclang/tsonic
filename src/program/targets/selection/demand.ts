@@ -1,3 +1,4 @@
+import { Jobs } from "./jobs.js";
 import { cloneOf, ErrorAction, MachineTarget, NativeError } from "../../../core/operations/machine.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -7,7 +8,7 @@ import type { Application } from "../../../core/bodies/function.js";
 import type { Action } from "../../../core/bodies/release.js";
 import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
+import { bodyOfTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
 import { Background, Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
@@ -22,16 +23,15 @@ import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type u
 import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import type { BodyList } from "../../rows/body-list.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
 import { Demand, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
 import type { Program } from "../../rows/program.js";
-import { CapturePart, ImplementationPart, releasedElement, type TypeContents } from "../../types/type-contents.js";
+import { CapturePart, ImplementationPart, releasedElement } from "../../types/type-contents.js";
 import type { Reached } from "./invocations.js";
-import { Requests } from "./cycles.js";
+import { type Context, Requests } from "./cycles.js";
 
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
@@ -122,27 +122,17 @@ class Index {
     device(this: mut<Index>, index: uint32): boolean { return this.devices.insert(index, 0, 0) === null; }
 }
 
-export class Context {
-    readonly program: borrow<Program, program>;
-    readonly bodies: borrow<BodyList, bodies>;
-    readonly contents: borrow<TypeContents, contents>;
-
-    constructor(program: Program, bodies: BodyList, contents: TypeContents) {
-        this.program = program;
-        this.bodies = bodies;
-        this.contents = contents;
-    }
-}
-
 export class Discovery {
     private rows: mut<List<Demand>, rows>;
     private index: Index;
     private operands: Operands;
     private subjects: PairIndex | null;
 
+    jobs: Jobs;
     requests: Requests;
 
     constructor(rows: mut<List<Demand>>, context: Context) {
+        this.jobs = new Jobs();
         this.requests = new Requests();
         const program: borrow<Program> = context.program;
         this.subjects = program.attributes.count() === 0 ? null : new PairIndex();
@@ -227,7 +217,9 @@ export class Discovery {
 
     private call(this: mut<Discovery>, context: Context, op: Call, at: UseSite): void {
         const called = bodyOfTarget(op.target);
-        if (is<Id<InstanceKey>>(called)) this.instance(context, called, at);
+        if (is<Id<InstanceKey>>(called)) {
+            if (!this.jobs.defer(context, called, at)) this.instance(context, called, at);
+        }
         else if (called !== null) this.closure(context, called, at);
         const external = externalOfTarget(op.target);
         if (external !== null) this.put(external, host, at);
@@ -242,7 +234,7 @@ export class Discovery {
             }
             const clone = cloneOf(action);
             if (clone !== null) this.instance(context, clone, at);
-        } else if (is<BuiltInTarget>(target)) this.operandTypes(target.type, target.view, at);
+        }
         const part = releasedElement(context.program.types, op);
         if (part !== null) this.put(part, end, at);
         if (openTarget(target) !== null) throw new Error("Open target in a selected body");
@@ -375,13 +367,24 @@ export class Discovery {
             }
         } else this.put(context.program.alias(id.position).type, layout, use);
     }
-
     selected(context: Context, entries: List<Entry>): DemandIndex {
-        return new DemandIndex(context.program, context.bodies, entries, this.rows);
+        let index = new DemandIndex(context.program, context.bodies, entries, this.rows);
+        this.jobs.install(index);
+        return move(index);
+    }
+    admit(this: mut<Discovery>, context: Context, first: uint32): boolean {
+        const count = this.jobs.count();
+        if (first === count) return false;
+        const before = rowCount(this.rows);
+        for (let i = first; i < count; i += 1) {
+            const choice = this.jobs.choice(i);
+            const site = this.jobs.site(i);
+            this.instance(context, choice, site);
+        }
+        this.expandFrom(context, before);
+        return true;
     }
 
-    // The launch source can add calls, releases or background work.
-    // Expand everything it adds before selecting the hidden argument.
     driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached): boolean {
         if (rowCount(entries) === 0) return false;
         const first = rowCount(this.rows);

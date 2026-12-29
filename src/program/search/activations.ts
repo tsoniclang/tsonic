@@ -136,7 +136,7 @@ export class Activations {
             // What is wrong in this one is found again by the group.
             if (inner !== null) applying.ask(inner);
         }
-        return applying.reserve(headers, group, this.applied, templates.sources.at(application.key.declaration).rows(), reports);
+        return applying.reserve(headers, group, this.applied, templates.sources.at(application.key.declaration()).rows(), reports);
     }
 
     private apply(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, position: uint32,

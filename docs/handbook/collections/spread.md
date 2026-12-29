@@ -72,7 +72,7 @@ export function boxes(): uint32 {
 
 ```errors
 const second = [...first];
-                   ^ BODY04 expected ImplicitlyCopyable found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write ...move(…) to give the elements away, or add a copy(…) of each one in a loop.
+                   ^ BODY04 expected Copy found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write ...move(…) to give the elements away, or add a value.clone() of each one in a loop.
 ```
 
 Use `move` on the source to transfer its elements. This hands over the source as well, so it cannot be used afterwards. A fresh result from a call can transfer its elements directly.

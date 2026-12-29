@@ -275,18 +275,13 @@ export class RuntimeRole implements ImplicitlyCopyable {
     }
 
     static named(key: string): RuntimeRole | null {
-        if (key === "thread.handle" || key === "gpu.at" || key === "io.endpoint" || key === "io.lease" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
-        if (key === "thread.spawn" || key === "thread.join" || key === "task.suspend" || key === "task.spawn" || key === "task.background"
-            || key === "task.uncaught" || key === "task.microtask" || key === "loop.idle"
-            || key === "timer.start" || key === "diagnostics.stack"
-            || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.descriptor"
-            || key === "io.standard" || key === "io.close"
-            || key === "memory.list" || key === "memory.array" || key === "pointer.address"
-            || key === "pointer.view" || key === "pointer.edit"
-            || key === "pointer.heapAllocate" || key === "pointer.freeBlock" || key === "pointer.copyPrefix"
-            || key === "pointer.cast" || key === "pointer.read" || key === "pointer.write" || key === "pointer.offset"
-            || key === "gpu.launch" || key === "target.linux" || key === "failure.damaged" || key === "failure.host" || key === "failure.detail" || key === "failure.claim" || key === "simd.pack" || key === "simd.lanes"
-            || key === "simd.load" || key === "simd.store" || key === "simd.gather") return new RuntimeRole(key, false);
+        if (key === "gpu.at" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
+        if (key === "gpu.launch" || key === "target.linux" || key === "task.suspend" || key === "task.uncaught"
+            || key === "failure.host" || key === "failure.claim" || key === "memory.list" || key === "memory.array"
+            || key === "pointer.address" || key === "pointer.copyPrefix" || key === "pointer.cast"
+            || key === "pointer.read" || key === "pointer.write" || key === "pointer.offset"
+            || key === "simd.pack" || key === "simd.lanes" || key === "simd.load" || key === "simd.store"
+            || key === "simd.gather") return new RuntimeRole(key, false);
         return null;
     }
 }
@@ -331,7 +326,6 @@ export class BoundedInput implements ImplicitlyCopyable {
 
 export const boundFresh = new BoundedInput("fresh");
 export const boundReceiver = new BoundedInput("receiver");
-export const boundExclusiveGuard = new BoundedInput("exclusive");
 
 export class NoResultCalls implements ImplicitlyCopyable {}
 export class CallerExecutor implements ImplicitlyCopyable {}
@@ -341,7 +335,6 @@ export class CallbackExecutor implements ImplicitlyCopyable {
     readonly fresh: boolean;
     constructor(fresh: boolean) { this.fresh = fresh; }
 }
-
 
 // A reader-supplied static value of its declaring type.
 export class FixedValue implements ImplicitlyCopyable {}
@@ -458,7 +451,6 @@ export function fits(subject: Subject, fact: Fact): boolean {
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
     if (name === "region") return value === "fresh" ? boundFresh : value === "receiver" ? boundReceiver : null;
-    if (name === "guard") return value === "exclusive" ? boundExclusiveGuard : null;
     if (name === "foreignSymbol") return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
     if (name === "foreignArchive") return validLabel(value) ? new ForeignFact(name, value) : null;
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));

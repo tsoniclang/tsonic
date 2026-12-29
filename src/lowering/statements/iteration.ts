@@ -1,17 +1,16 @@
 import { Block } from "../../core/storage/block.js";
 import { Test } from "../../core/operations/compute.js";
-import { Advance, BreakExit, Choose, Element, Entry, Leave, Loop as Repeat, Produce, Scalar, Scope, Yield } from "../../core/operations/control.js";
+import { Advance, BreakExit, Choose, Element, Leave, Loop as Repeat, Produce, Scalar, Scope, Yield } from "../../core/operations/control.js";
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { ArmStep, ElementStep, type Taken, EntryStep } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, type Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindAbsence, kindChar, kindBoolean, kindUnion, kindString, kindUInt32, hasEntries, kindEntry, kindAsyncSequence } from "../../types/domains/domains.js";
+import { kindAbsence, kindChar, kindBoolean, kindUnion, kindString, kindUInt32, kindAsyncSequence } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { DirectCall, type ExpressionId } from "../../typing/rows/expressions.js";
-import type { LocalId } from "../../typing/rows/locals.js";
 import { CursorCalls, type Bound, type Iteration, type Relaying } from "../../typing/rows/statements.js";
 import { directed } from "../calls/calls.js";
 import { granted } from "../expressions/expressions.js";
@@ -77,17 +76,6 @@ export class Walk implements ImplicitlyCopyable {
         return frame.end();
     }
 
-    private part(frame: mut<Frame>, rows: TypedRows, item: LocalId, index: SlotId, key: boolean): void {
-        const local = rows.locals.at(item);
-        const map = through(frame, this.source);
-        const step = frame.builder.rows.steps.add(new EntryStep(index, key, local.type));
-        const place = extended(frame, map, step, local.type);
-        const value = read(frame, local.site, place, readPassing);
-        frame.declare(item, local);
-        const slot = frame.slot(item);
-        install(frame, new Origin(local.site, roleWritten), slot, value);
-    }
-
     // The next value of the sequence, in a temporary.
     step(frame: mut<Frame>, element: TypeId): SlotId {
         const end = this.leave(frame);
@@ -128,15 +116,6 @@ export class Walk implements ImplicitlyCopyable {
         else {
             const kind = frame.targets.kind(bound);
             const end = this.leave(frame);
-            if (hasEntries(kind)) {
-                const type = frame.targets.primitive(kindEntry);
-                const entry = frame.temporary(type);
-                frame.emit(this.origin, new Advance(this.source, new Entry(entry), end));
-                this.part(frame, rows, item, entry, true);
-                const other = rows.locals.valueOf(item);
-                if (other !== null) this.part(frame, rows, other, entry, false);
-                return;
-            }
             const type = kind.same(kindString) ? frame.targets.primitive(kindChar) : frame.targets.primitive(kindUInt32);
             const next = frame.temporary(type);
             if (kind.same(kindString)) {

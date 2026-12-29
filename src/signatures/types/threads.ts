@@ -3,11 +3,10 @@ import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type o
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindChar, kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
-    kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
-    kindBlock, kindUnsafeCell, kindWord, kindUnknown, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindMatch, kindNever, kindPosition,
-    kindRegExp, kindSet, kindString, numeric } from "../../types/domains/domains.js";
-import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
+import { kindChar, kindApplication, kindCallable, kindArray, kindInterface, kindNominal, kindSelf, kindStaticValue, kindTypeConstructor,
+    kindRecord, kindUnion, kindVariable, kindVoid, kindWildcard, lengthVaries, kindBlock, kindUnsafeCell, kindWord, produces, type Kind,
+    kindAbsence, kindBoolean, kindError, kindNever, kindString, numeric } from "../../types/domains/domains.js";
+import { shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
@@ -104,11 +103,9 @@ class Demand implements ImplicitlyCopyable {
     }
 }
 
-// One value that nobody can change, a set of such values, or a cell whose operations are safe on every thread.
 function free(kind: Kind): boolean {
     return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever)
-        || kind.same(kindIndex) || kind.same(kindPosition) || kind.same(kindError) || kind.same(kindRegExp) || kind.same(kindMatch)
-        || kind.same(kindSet) || kind.same(kindAtomic) || kind.same(kindWord);
+        || kind.same(kindError) || kind.same(kindWord);
 }
 
 function key(capability: ThreadCapability): uint32 {
@@ -301,25 +298,19 @@ class Derivation {
                 const count = types.partCount(type);
                 if (!reports.admitWork(chargeRelation, count, site)) return false;
                 for (let index: uint32 = 0; index < count; index += 1) {
-                    this.demand(receiver, types.part(type, index), capability);
+                    const read = kind.same(kindRecord) && types.fieldAccess(type, index).read();
+                    this.demand(receiver, types.part(type, index), read ? shareable : capability);
                 }
             } else if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
-            } else if (kind.same(kindMap)) this.demand(receiver, types.argument(type, 1), capability);
-            else if (lengthVaries(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
+            } else if (lengthVaries(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
                 if (kind.same(kindUnsafeCell) && !capability.send) return false;
                 this.demand(receiver, types.argument(type, 0), capability);
             }
-            else if (kind.same(kindShared) || kind.same(kindWeak)) {
-                this.demand(receiver, types.argument(type, 0), sendable);
-                this.demand(receiver, types.argument(type, 0), shareable);
-            } else if (kind.same(kindMutex)) {
-                this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (kind.same(kindCallable) || kind.same(kindInterface)) {
+            else if (kind.same(kindCallable) || kind.same(kindInterface)) {
                 if (!types.threadQualified(type, capability)) return false;
-            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindSelf) || kind.same(kindWildcard)
-                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
-                || kind.same(kindUnknown)) {
+            } else if (produces(kind) || kind.same(kindSelf) || kind.same(kindWildcard)
+                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
                 return false;
             } else if (!free(kind)) throw new Error("Missing thread transfer rule for this kind of type");
         }

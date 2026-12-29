@@ -27,7 +27,7 @@ test("an uncomputed type cannot supply an empty loan count or an empty layout", 
     assert.throws(() => api.uncomputedLoans(true), /Type has no loan positions/);
 });
 
-test("only a selected external carrying Shared exposes the payload, including its fields", () => {
+test("an entry input with nested lists exposes the element, including its fields", () => {
     assert.equal(api.crosses(false), false);
     assert.equal(api.crosses(true), true);
 });

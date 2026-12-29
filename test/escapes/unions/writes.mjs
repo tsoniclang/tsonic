@@ -6,8 +6,8 @@ import { answers, branch, given, inputs, members, parts, random } from "./condit
 
 const head = `class Log { made: Atomic<int32>; ended: Atomic<int32>; constructor() { this.made = new Atomic<int32>(0); this.ended = new Atomic<int32>(0); } }
 function add(count: Atomic<int32>): void { count.store(count.load() + 1); }
-class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
-class D { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @drop end(this: mut<D>): void { add(this.log.value.ended); } }
+class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = log.clone(); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
+class D { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = log.clone(); add(log.value.made); } @drop end(this: mut<D>): void { add(this.log.value.ended); } }
 type K = Shared<D>;
 type U = Tx | K | null;
 function settle(w: owned<U>): void { if (is<Tx>(w)) { move(w).end(); } }

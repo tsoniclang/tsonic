@@ -1,8 +1,8 @@
 import { Id } from "../../base/identity/id.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { ClosureKey } from "../../core/storage/key.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId,
-    FilledConstant, ScalarConstant, TextConstant, PatternConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, ScalarConstant,
+    TextConstant } from "../../core/storage/constant.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { NumericBits } from "../../platform/bits.js";
@@ -15,8 +15,7 @@ import { ownedCapture } from "./frame.js";
 import type { Memory } from "./memory.js";
 import { Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, FunctionValue, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue,
-    type Value, PatternValue } from "./value.js";
+import { Cell, CellPlace, FunctionValue, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue, type Value } from "./value.js";
 
 export function isUnion(types: Types, type: TypeId): boolean { return is<UnionType>(types.at(type).shape); }
 
@@ -46,7 +45,6 @@ export function zeroOf(types: Types, type: TypeId): Cell | null {
 export function armOf(source: Source, union: AggregateConstant): TypeId {
     const payload = source.value(source.component(union.components, 0));
     if (is<ScalarConstant>(payload)) return payload.type;
-    if (is<PatternConstant>(payload)) return payload.type;
     if (is<AbsentConstant>(payload)) return payload.type;
     if (is<AggregateConstant>(payload)) return payload.type;
     if (is<FilledConstant>(payload)) return payload.type;
@@ -62,7 +60,6 @@ export function armOf(source: Source, union: AggregateConstant): TypeId {
 export function flat(constant: Constant): Value | null {
     if (is<ScalarConstant>(constant)) return constant.value;
     if (is<TextConstant>(constant)) return new TextValue(constant.value);
-    if (is<PatternConstant>(constant)) return new PatternValue(constant.value);
     if (is<AbsentConstant>(constant)) return Scalar.absent();
     if (is<CallableConstant>(constant)) return new FunctionValue(constant.target, null);
     return null;

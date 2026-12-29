@@ -3,13 +3,13 @@ import type { Ways } from "../core/bodies/ways.js";
 import { Body, BodyRows, Result } from "../core/bodies/body.js";
 import { wholeSlot } from "../core/bodies/fillers.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
-import { Call, EvaluationTarget } from "../core/operations/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import { Call, CopyTarget, EvaluationTarget } from "../core/operations/call.js";
+import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
 import { type Operation, OperationRow } from "../core/operations/operation.js";
 import { NamedElement } from "../core/operations/parts.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, MemberField, PayloadStep, Place, SharedStep, type Step, type Taken, TargetStep } from "../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, MemberField, Place, SharedStep, type Step, type Taken, TargetStep } from "../core/storage/place.js";
 import { Run } from "../core/storage/run.js";
 import { ModuleConstantKey } from "../core/storage/key.js";
 import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
@@ -30,10 +30,8 @@ function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
     if (is<SharedStep>(row)) return new SharedStep(row.name, map.type(row.type), row.fields);
     if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type), row.bound);
-    if (is<EntryStep>(row)) return new EntryStep(row.entry, row.key, map.type(row.type));
     if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
-    if (is<TargetStep>(row)) return new TargetStep(map.type(row.type));
-    return new PayloadStep(map.type(row.type));
+    return new TargetStep(map.type(row.type));
 }
 
 function absent(fields: SharedFields, type: TypeId): boolean {
@@ -54,6 +52,16 @@ function idle(fields: SharedFields, rows: BodyRows, op: Write): boolean {
 
 function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
+    if (is<CopyTarget>(target)) {
+        const type = map.type(target.type);
+        const clone = map.copy(type);
+        if (clone !== null) return new Call(op.result, clone, op.inputs);
+        const value = rows.taken.at(rows.pool.at(op.inputs, 0));
+        if (op.result === null || !is<Id<Slot>>(value)) throw new Error("Missing input or result of an explicit copy");
+        const step = rows.steps.add(new TargetStep(type));
+        const path = rows.pool.single(step);
+        return new Copy(op.result, rows.places.add(new Place(value, path, type)));
+    }
     if (!is<EvaluationTarget>(target)) return new Call(output(fields, rows, op.result), map.target(fields.types, target), op.inputs);
     const value = map.answer(target);
     if (value === null) return op;
@@ -76,7 +84,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
     }
     if (is<Unary>(op)) {
         const unary = new NumericOperation(op.operator, op.domain, op.policy);
-        return new Unary(op.result, unary, map.operand(op.operand), map.fails(position, op.fails));
+        return new Unary(op.result, unary, map.operand(op.operand));
     }
     if (is<Compare>(op)) return new Compare(op.result, op.relation, op.subject, map.operand(op.left), map.operand(op.right));
     if (is<Not>(op)) return new Not(op.result, map.operand(op.operand));
@@ -87,7 +95,6 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
     if (is<Bound>(op)) {
         return new Bound(map.operand(op.index), map.operand(op.length), op.comparison, map.fails(position, op.fails), op.acknowledged);
     }
-    if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);

@@ -332,6 +332,8 @@ export class Discovery {
             if (!reports.admitWork(chargeResolution, 1, site)) return null;
             const known = file.unit().reference(slot);
             if (known !== null || (needed !== null && needed.at(slot) === 0)) {
+                // A source imported by a reader can be absent from every other import path.
+                if (known !== null) this.reach(known);
                 appendRow<Request>(row, known);
                 continue;
             }

@@ -30,7 +30,7 @@
         { "name": "repeated-whole-delivery", "library": true, "accepted": true },
         {
           "name": "external-origin-alone",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "view", "name": "view", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "ACCESS03", "at": "o", "start": 188, "end": 189, "related": [{ "at": "s", "start": 179, "end": 180 }] }]
         }

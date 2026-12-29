@@ -26,18 +26,14 @@ const operators = {
 test("integers of every width follow the policy and name the fault", () => {
     for (const type of Object.keys(widths)) {
         for (const [name, apply] of Object.entries(operators)) {
-            for (const checked of [true, false]) {
-                const values = samples(type), at = Object.keys(operators).indexOf(name);
-                for (const [position, left] of values.entries()) {
-                    const right = values[(position * 3 + at) % values.length], exact = apply(left, right);
-                    const program = new Program();
-                    const actual = result(program, program[type], code => code.compute(code.temporary(program[type]), name,
-                        constant(program, type, left), constant(program, type, right), { type, checked }));
-                    const bitwise = name.startsWith("Bit");
-                    const expected = typeof exact === "string" ? "escaped: " + exact
-                        : checked && !bitwise && wrap(type, exact) !== exact ? "escaped: Overflow" : wrap(type, exact);
-                    assert.equal(typeof actual === "number" ? BigInt(actual) : actual, expected, [type, name, left, right, checked].join(" "));
-                }
+            const values = samples(type), at = Object.keys(operators).indexOf(name);
+            for (const [position, left] of values.entries()) {
+                const right = values[(position * 3 + at) % values.length], exact = apply(left, right);
+                const program = new Program();
+                const actual = result(program, program[type], code => code.compute(code.temporary(program[type]), name,
+                    constant(program, type, left), constant(program, type, right), { type }));
+                const expected = typeof exact === "string" ? "escaped: " + exact : wrap(type, exact);
+                assert.equal(typeof actual === "number" ? BigInt(actual) : actual, expected, [type, name, left, right].join(" "));
             }
         }
     }
@@ -45,17 +41,17 @@ test("integers of every width follow the policy and name the fault", () => {
 
 test("a shift and a power have a uint32 on the right", () => {
     for (const [type, value, count, name, expected] of [["int8", -128, 7, "ShiftRight", -1], ["uint8", 128, 7, "ShiftRight", 1], ["uint8", 1, 8, "ShiftRight", "escaped: ShiftRange"],
-        ["int32", 1, 31, "ShiftLeft", "escaped: Overflow"], ["uint32", 1, 31, "ShiftLeft", 2147483648], ["int64", 1, 62, "ShiftLeft", 1n << 62n], ["int64", 1, 64, "ShiftLeft", "escaped: ShiftRange"],
+        ["int32", 1, 31, "ShiftLeft", -2147483648], ["uint32", 1, 31, "ShiftLeft", 2147483648], ["int64", 1, 62, "ShiftLeft", 1n << 62n], ["int64", 1, 64, "ShiftLeft", "escaped: ShiftRange"],
         ["int8", -128, 7, "ShiftRightUnsigned", 1], ["int32", -1, 32, "ShiftRightUnsigned", "escaped: ShiftRange"], ["int64", -1, 1, "ShiftRightUnsigned", (1n << 63n) - 1n],
-        ["int64", -3, 39, "Power", -(3n ** 39n)], ["int64", 3, 40, "Power", "escaped: Overflow"], ["uint8", 0, 0, "Power", 1]]) {
+        ["int64", -3, 39, "Power", -(3n ** 39n)], ["int64", 3, 40, "Power", BigInt.asIntN(64, 3n ** 40n)], ["uint8", 0, 0, "Power", 1]]) {
         const program = new Program();
         assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, value), constant(program, "uint32", count), { type })), expected);
     }
 });
 
 test("one operand", () => {
-    for (const [type, name, value, expected] of [["int32", "Negate", 5, -5], ["int32", "Negate", -2147483648, "escaped: Overflow"], ["uint8", "Complement", 1, 254],
-        ["int8", "Complement", 1, -2], ["float64", "Negate", 0, -0], ["int16", "Positive", -3, -3], ["uint32", "Negate", 1, "escaped: Overflow"]]) {
+    for (const [type, name, value, expected] of [["int32", "Negate", 5, -5], ["int32", "Negate", -2147483648, -2147483648], ["uint8", "Complement", 1, 254],
+        ["int8", "Complement", 1, -2], ["float64", "Negate", 0, -0], ["int16", "Positive", -3, -3], ["uint32", "Negate", 1, 4294967295]]) {
         const program = new Program();
         assert.equal(result(program, program[type], code => code.computeOne(code.temporary(program[type]), name, constant(program, type, value), type)), expected);
     }
@@ -77,15 +73,15 @@ test("the compiler does not work out the power of a float", () => {
 });
 
 test("conversions", () => {
-    for (const [from, to, value, checked, expected] of [["int32", "uint8", 300, false, 44], ["int32", "uint8", 300, true, "escaped: Overflow"], ["int32", "int64", -1, false, -1n],
-        ["float64", "int32", -2.9, false, -2], ["float64", "int32", 1e10, false, "escaped: ConversionRange"], ["float64", "int32", NaN, false, "escaped: ConversionRange"],
-        ["float64", "float16", 1.0004882812500002, false, 1.0009765625],
-        ["float64", "bfloat16", 1.0039062500000002, false, 1.0078125],
-        ["int32", "float16", -65520, false, -Infinity], ["float16", "bfloat16", -0, false, -0],
-        ["bfloat16", "int32", -2.5, false, -2], ["bfloat16", "float16", 2 ** -25, false, 0],
-        ["uint64", "float64", (1n << 64n) - 1n, false, 2 ** 64], ["int32", "float32", 16777217, false, 16777216], ["float64", "float32", 0.1, false, Math.fround(0.1)]]) {
+    for (const [from, to, value, expected] of [["int32", "uint8", 300, 44], ["int32", "int64", -1, -1n],
+        ["float64", "int32", -2.9, -2], ["float64", "int32", 1e10, "escaped: ConversionRange"], ["float64", "int32", NaN, "escaped: ConversionRange"],
+        ["float64", "float16", 1.0004882812500002, 1.0009765625],
+        ["float64", "bfloat16", 1.0039062500000002, 1.0078125],
+        ["int32", "float16", -65520, -Infinity], ["float16", "bfloat16", -0, -0],
+        ["bfloat16", "int32", -2.5, -2], ["bfloat16", "float16", 2 ** -25, 0],
+        ["uint64", "float64", (1n << 64n) - 1n, 2 ** 64], ["int32", "float32", 16777217, 16777216], ["float64", "float32", 0.1, Math.fround(0.1)]]) {
         const program = new Program();
-        assert.equal(result(program, program[to], code => code.convert(code.temporary(program[to]), from, to, constant(program, from, value), checked)), expected, [from, to, value].join(" "));
+        assert.equal(result(program, program[to], code => code.convert(code.temporary(program[to]), from, to, constant(program, from, value))), expected, [from, to, value].join(" "));
     }
 });
 

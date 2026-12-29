@@ -298,7 +298,7 @@ test("P1 checks an element on the same path, collection and index before use", (
         export function same(xs: int32[]): int32 { return xs[1] + xs[1]; }
         export function pattern(xs: int32[]): int32 { const [a, b = 5] = xs; return a + b; }
         export function branch(xs: int32[], c: boolean): int32 { return c ? xs[1] : xs[1]; }
-        export function fixed(xs: int32[3], k: Index<3>, i: uint32): int32 { return xs[k] + xs[2] + xs[i]; }
+        export function fixed(xs: int32[3], i: uint32): int32 { const k: uint32 = 1; return xs[k] + xs[2] + xs[i]; }
         export function loop(xs: int32[]): int32 { let sum = 0; for (const x of xs) sum += x; return sum; }
     `);
     function elements(rows) {
@@ -330,8 +330,8 @@ test("P1 checks an element on the same path, collection and index before use", (
         check.operation.value.left = first.index;
     });
     damage(program, "fixed", rows => {
-        const [finite, literal, dynamic] = elements(rows);
-        assert.equal(finite.bound, null);
+        const [known, literal, dynamic] = elements(rows);
+        assert.equal(known.bound, null);
         assert.equal(literal.bound, null);
         assert.notEqual(dynamic.bound, null);
         dynamic.bound = null;
@@ -350,8 +350,8 @@ test("P1 validates every step from the type of its parent", () => {
         export function field(x: A): int32 { return x.a; }
         export function both(x: A | B): int32 { return x.a; }
         export function arm(x: A | null): int32 { return x === null ? 0 : x.a; }
-        export function payload(x: Shared<A>): int32 { return x.value.a; }
-        export function maps(x: Map<string, int32>, y: Map<string, int32>): int32 { return x["a"] + y["b"]; }
+        class Box { value: A; constructor() { this.value = new A(); } }
+        export function payload(x: Box): int32 { return x.value.a; }
     `);
     damage(program, "field", rows => {
         rows.steps.rows.find(s => s.value.position === 0).value.position = 1;
@@ -371,10 +371,4 @@ test("P1 validates every step from the type of its parent", () => {
             prior.type = path.type;
         });
     }
-    damage(program, "maps", rows => {
-        // Retain the entry and all use ids. Change only the map being indexed.
-        const [first, second] = rows.places.rows.filter(p => p.steps.count === 2);
-        assert.notDeepEqual(first.root, second.root);
-        second.root = first.root;
-    });
 });

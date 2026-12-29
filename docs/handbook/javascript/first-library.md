@@ -19,8 +19,10 @@ If you have a JavaScript program and want to write part of it in Tsonic, start w
 Save this file as `src/postage.ts`. It charges 75 cents per box and a single handling fee of 25 cents. The result is a [whole number](../basics/numbers.md).
 
 ```ts {file="postage.ts" project="postage" target="js"}
+import { add, multiply } from "common:checked";
+
 export function charge(boxes: uint32): uint32 {
-    return checked(boxes * 75 + 25);
+    return add(multiply(boxes, 75), 25);
 }
 ```
 
@@ -100,11 +102,13 @@ The caller is responsible for giving the function values of the declared types. 
 
 ## Check what happens on overflow
 
-A large order can exceed the range of a `uint32`. The `checked` expression makes that a [failure](../errors/throwing.md) that a JavaScript caller can catch.
+A large order can exceed the range of a `uint32`. The functions of `common:checked` make that a [failure](../errors/throwing.md) that a JavaScript caller can catch.
 
 ```ts {file="postage.ts" call="charge(100000000)" throws="The result does not fit the type"}
+import { add, multiply } from "common:checked";
+
 export function charge(boxes: uint32): uint32 {
-    return checked(boxes * 75 + 25);
+    return add(multiply(boxes, 75), 25);
 }
 ```
 
@@ -113,12 +117,14 @@ export function charge(boxes: uint32): uint32 {
 A source file can export several functions. Put each selected name in the list for that source file in the `exports` table. Here the shipping cost and the full amount are separate operations. The call at the bottom of the example checks both.
 
 ```ts {file="delivery.ts" call="[shipping(4), total(4, 1200)]" gives="[325, 1525]"}
+import { add, multiply } from "common:checked";
+
 export function shipping(boxes: uint32): uint32 {
-    return checked(boxes * 75 + 25);
+    return add(multiply(boxes, 75), 25);
 }
 
 export function total(boxes: uint32, goods: uint32): uint32 {
-    return checked(goods + shipping(boxes));
+    return add(goods, shipping(boxes));
 }
 ```
 

@@ -69,13 +69,11 @@ export class Probe {
     private readonly attempt: Attempt;
     private readonly flow: FlowMark;
     private readonly exits: Detached;
-    readonly checks: uint32;
 
-    constructor(context: mut<Context>, rows: TypedRows, checks: uint32, reports: mut<Reports>) {
+    constructor(context: mut<Context>, rows: TypedRows, reports: mut<Reports>) {
         this.attempt = new Attempt(context, rows, reports);
         this.flow = new FlowMark(context);
         this.exits = context.exits.detach();
-        this.checks = checks;
     }
 
     // Whether there was no finding.

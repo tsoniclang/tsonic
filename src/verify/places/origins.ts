@@ -42,6 +42,7 @@ export class Origins {
 
     // The same for all cells in which this loan of the value can be.
     admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
+        if (ledger.storage.noSource(place.region)) return admissionNever;
         if (internal(ledger.storage, place.region, call.entry.region)) {
             // Replacement itself ends an overlapping origin. A disjoint
             // sibling survives the write but would move with the holder.
@@ -51,6 +52,7 @@ export class Origins {
         let result = admissionFits;
         for (let next: uint32 = 0; next < cells.count(position); next += 1) {
             const cell = cells.at(position, next);
+            if (ledger.storage.noSource(cell)) return admissionNever;
             if (this.fine(ledger, call, place, cell)) continue;
             if (call.returned || !outlives(ledger, cell)) return admissionNever;
             result = admissionIndependent;

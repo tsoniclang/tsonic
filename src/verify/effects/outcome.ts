@@ -1,8 +1,8 @@
-import { machineFails, MachineTarget } from "../../core/operations/machine.js";
+import { cloneOf, ListAction, machineFails, MachineTarget, Resize } from "../../core/operations/machine.js";
 import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
-import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { bodyOfTarget, Call, CopyTarget, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
+import { Arithmetic, Bound, type Compute, Convert, OpenCompute, Test } from "../../core/operations/compute.js";
 import { Advance, Await, Produce } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
@@ -10,7 +10,6 @@ import type { PlaceId } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
 import { is } from "../../platform/core.js";
-import { positions } from "../../types/domains/operators.js";
 import { calleeOf, type Course } from "./course.js";
 
 export const nowhere = new Outcome(false, false, false);
@@ -24,12 +23,9 @@ function continuing(fails: boolean): Outcome { return fails ? mayFail : complete
 
 export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
-    if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
     if (is<OpenCompute>(operation)) return operation.fails;
     // The texts of two positions can be different.
-    if (is<Compare>(operation)) return positions(operation.subject);
-    if (is<Find>(operation)) return operation.fails;
     return is<Bound>(operation) && operation.fails;
 }
 
@@ -37,12 +33,19 @@ function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body));
+    if (is<CopyTarget>(target)) return mayFail;
     if (is<EvaluationTarget>(target)) {
         const read = row.result;
         return read !== null && course.evidence.isNever(course.body.rows.slots.at(read).type) ? entered : completes;
     }
-    if (is<BuiltInTarget | MachineTarget>(target)) {
-        const fails = is<MachineTarget>(target) ? machineFails(target.operation, row.inputs.count) : target.operation.fails(row.inputs.count);
+    if (is<MachineTarget>(target)) {
+        const operation = target.operation;
+        if (is<ListAction>(operation) && is<Resize>(operation.action)) {
+            // No new element may be needed, even if the selected copy cannot return.
+            const clone = cloneOf(operation);
+            return continuing(clone === null ? course.opens() : course.fails(clone));
+        }
+        const fails = machineFails(operation, row.inputs.count);
         return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false);
     }
     const external = externalOfTarget(target);
@@ -56,7 +59,6 @@ export function readPlace(operation: Operation): PlaceId | null {
     if (is<Copy>(operation)) return operation.place;
     if (is<Move>(operation)) return operation.place;
     if (is<Borrow>(operation)) return operation.place;
-    if (is<Find>(operation)) return operation.map;
     return is<Test>(operation) ? operation.place : null;
 }
 

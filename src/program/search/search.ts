@@ -13,7 +13,7 @@ import { Demand, demandSearch, Followed } from "../applications/demand.js";
 import { Expansion } from "../applications/instantiate.js";
 import type { Applied } from "../templates/requests.js";
 import type { Templates } from "../templates/templates.js";
-import { generic, symbolic } from "../applications/translation.js";
+import { components, generic, symbolic } from "../applications/translation.js";
 import type { Template } from "../../instances/template.js";
 
 // Follows what a group of definitions needs, in a set of instances that nobody keeps. Whatever it finds wrong is found again by
@@ -56,13 +56,17 @@ export class Search {
             this.visited += 1;
             this.demand.asker = position;
             const key = this.demand.key(position);
-            if (!generic(this.bindings, headers, key.declaration)) {
-                templates.sources.translate(headers, this.demand, key.declaration, this.constants, reports);
+            if (key.made()) {
+                if (!components(headers, this.demand, position, reports)) return null;
                 continue;
             }
-            if (!templates.require(this.bindings, headers, key.declaration, reports)) continue;
+            if (!generic(this.bindings, headers, key.declaration())) {
+                templates.sources.translate(headers, this.demand, key.declaration(), this.constants, reports);
+                continue;
+            }
+            if (!templates.require(this.bindings, headers, key.declaration(), reports)) continue;
             if (!symbolic(this.bindings, headers, key)) return position;
-            this.bonds.define(headers, this.demand, templates.at(key.declaration), position, reports);
+            this.bonds.define(headers, this.demand, templates.at(key.declaration()), position, reports);
         }
         return null;
     }
@@ -78,8 +82,8 @@ export class Search {
     requests(this: mut<Search>, headers: mut<Headers>, templates: Templates, application: Applied, node: NodeId | null,
         reports: mut<Reports>): List<EvaluationTarget> | null {
         const key: InstanceKey = application.key;
-        const proof = templates.at(key.declaration);
-        const template: borrow<Template> = node === null ? proof.template(key.declaration) : proof.operand(node);
+        const proof = templates.at(key.declaration());
+        const template: borrow<Template> = node === null ? proof.template(key.declaration()) : proof.operand(node);
         let expansion = new Expansion(template, proof.shared, application.site);
         if (expansion.reach(headers, key, this.demand, reports) === null) return null;
         const found = expansion.requests();

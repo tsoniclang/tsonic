@@ -7,7 +7,7 @@ import { floating, Kind, kindBoolean, kindString } from "../domains/domains.js";
 import { arithmeticFails, conversionFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
 import { encodeLiteral, widthOf } from "../domains/numbers.js";
-import { convertingTo, modeChecked, NumericConversion, NumericOperation, Relation } from "../domains/operators.js";
+import { convertingTo, NumericConversion, NumericOperation, Relation } from "../domains/operators.js";
 import type { TypeId } from "../rows/type-rows.js";
 import { Scalar, zeroBits } from "../domains/value.js";
 
@@ -132,31 +132,17 @@ export type ClosedOperation = NumericOperation | ClosedRelation | NumericConvers
 export class OpenOperation implements ImplicitlyCopyable {
     readonly form: OpenForm;
     readonly type: TypeId;
-    readonly checked: boolean;
 
-    constructor(form: OpenForm, type: TypeId, checked: boolean) {
+    constructor(form: OpenForm, type: TypeId) {
         this.form = form;
         this.type = type;
-        this.checked = checked;
     }
 
     close(domain: NumericDomain): ClosedOperation {
         const form = this.form;
-        if (is<NumericOperator>(form)) return NumericOperation.select(form, domain, this.checked);
+        if (is<NumericOperator>(form)) return NumericOperation.select(form, domain);
         if (is<Relation>(form)) return new ClosedRelation(form, domain);
-        return convertingTo(domain, form, this.checked);
-    }
-
-    // Whether `checked` has a meaning for the operation in every member.
-    checkable(set: ScalarSet): boolean {
-        for (let position: uint32 = 0; position < numericTypes; position += 1) {
-            if (!set.at(position)) continue;
-            const closed = this.close(domainAt(position));
-            if (is<ClosedRelation>(closed)) return false;
-            const mode = is<NumericOperation>(closed) ? closed.policy : closed.policy;
-            if (!mode.same(modeChecked)) return false;
-        }
-        return true;
+        return convertingTo(domain, form);
     }
 
     // Whether the operation can fail in one member. Of the operands only the count of a shift is known.
@@ -164,7 +150,7 @@ export class OpenOperation implements ImplicitlyCopyable {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             if (!set.at(position)) continue;
             const closed = this.close(domainAt(position));
-            if (is<NumericOperation>(closed) && arithmeticFails(closed, null, count)) return true;
+            if (is<NumericOperation>(closed) && arithmeticFails(closed, count)) return true;
             if (is<NumericConversion>(closed) && conversionFails(closed, null)) return true;
         }
         return false;

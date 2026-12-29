@@ -14,7 +14,7 @@ test("a name has the letters of the pinned TypeScript, whatever Node has", async
     }
     // Ᲊ is new in Unicode 16.0.
     assert.deepEqual([identifierStart(0xe9), identifierStart(0x1c89)], [true, false]);
-    assert.equal(await readFile(new URL("../../src/patterns/name-rows.ts", import.meta.url), "utf8"), nameRows());
+    assert.equal(await readFile(new URL("../../src/syntax/tokens/name-rows.ts", import.meta.url), "utf8"), nameRows());
 });
 
 const data = unicode();

@@ -117,7 +117,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | core/bodies | Builds and traverses the control structure of a verified body | operations storage | body builder edge element-uses fillers function inputs release uses verified walk ways | — | 00 | program |
 | lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | — | construction errors frame required | — | 02 03 07 08 | program |
 | lowering/values | Produces the operand or result of a built-in expression | frame | conditions operators values | — | 02 | program/typing |
-| lowering/places | Identifies storage and transfers ownership or access to it | frame values | pins places transfers unions | — | 03 04 | program/ownership |
+| lowering/places | Identifies storage and transfers ownership or access to it | frame values | clones pins places transfers unions | — | 03 04 | program/ownership |
 | lowering/calls | Supplies the receiver and arguments in the form required by the selected call | frame values | calls interfaces joining | — | 02 05 | program/typing |
 | lowering/expressions | Emits the steps needed to produce a typed expression result | calls frame places values | arrays closures expressions resources suspension | coalesce records tasks | 02 03 04 06 09 20 | program/typing |
 | lowering/statements | Turns a typed statement into control edges and storage effects | calls expressions frame places values | lower | assignment failure iteration loops patterns splits | 02 08 17 20 | program/typing |
@@ -135,11 +135,11 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | program/projection | Interprets a choice in a template under a particular application | rows | answers applications decisions deliveries | — | 05 07 | program |
 | program/types | Calculates layouts and type contents used by the closed program | projection rows | contents declarations layouts outside placement public-names type-contents type-text | — | 00 02 03 09 24 | program |
 | program/targets | Determines which operations and storage a target must retain | rows targets/control targets/selection types | refusal releasing reliances supply | callers suppliers | 09 24 | program/ownership |
-| program/targets/selection | Select entries and close their demands over checked rows | loans rows types | cycles demand dispatch ends invocations selection storage | failures | 24 | program/ownership |
+| program/targets/selection | Select entries and close their demands over checked rows | loans rows types | cycles demand dispatch ends invocations jobs selection storage | failures | 24 | program/ownership |
 | program/targets/control | Projects required work and destinations and proves where frames may live | rows targets/selection | cases exits flags frames ready regions releases stays storage | — | 24 | program/ownership |
 | program/reads | Projects slot access, deferred reads, construction runs and list intervals | rows types | chain construction guard nesting pattern | late-reads read-rule slot-access | 00 24 | program |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | projection reads rows types | flow nodes promises sources table | place positions scan | 00 03 | program/ownership |
-| program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | demand entries instantiate pending requirements sites targets translation | — | 02 04 05 | program/entry |
+| program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | clones demand entries instantiate pending requirements sites targets translation | — | 02 04 05 | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | applications projection rows targets | bonds dependencies groups initializers needs remaining requests templates | sources | 02 05 06 07 09 | program |
 | program/search | Discovers the bodies and generated functions required by each entry | applications projection rows templates types | activations bodies waiting walk | group-tokens search workers | 02 05 07 09 23 | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | applications projection rows search templates types | constants outcomes prerequisites | evaluation execution fixed-values fragments private slash values | 07 13 | program |

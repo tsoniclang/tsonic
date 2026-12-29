@@ -106,7 +106,7 @@ export class Pending {
         const demand: borrow<Demand> = facts.demand;
         let summaries = new Summaries(demand.count());
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const header = demand.selected(i).header;
+            const header = demand.header(i);
             const form = formOf(header.suspension);
             summaries.effects.declare(!types.kind(header.bodyResult).same(kindNever), !form.same(ordinaryForm));
         }

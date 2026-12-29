@@ -12,7 +12,7 @@ spec: ["lld/14-descriptions.md", "BOUNDARIES.md"]
 
 For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
 or [Rust](../rust/native-files.md) setup. Choose just that target in
-`tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.
+`tsonic.json`. Keep the annotated Tsonic declarations and the caller.
 Use the implementation for that target and the corresponding
 [platform run command](../command-line/build.md).
 
@@ -41,35 +41,24 @@ export function fits(columns: int32): boolean { return columns <= width; }
 A handle lets the program call methods on an object the library owns. Here a label printer keeps its last ticket number in a JavaScript object or in a counter shared by the Mojo handles. The Tsonic declaration gives callers the constructor and two methods. It exposes no field.
 
 ```ts {file="printer.ts" project="tickets"}
-export declare class Printer implements ImplicitlyCopyable {
+import { attr, native } from "lang:attributes";
+attr(native({ category: "handle", identity: true }), {
+    constructor: native({ thread: "program", requires: "nothing" }),
+    issue: native({ thread: "program", requires: "nothing" }),
+    count: native({ thread: "program", requires: "nothing" })
+});
+export declare class Printer implements Copy {
     constructor(prefix: string);
     issue(): string;
     count(): int32;
 }
 ```
 
-`ImplicitlyCopyable` lets a caller bind a second name without writing `copy`. The class rule below gives both names the same identity. That means issuing a ticket through either handle advances the same counter.
+`Copy` lets a caller bind a second name without writing `clone()`. The class attribute gives both names the same identity. That means issuing a ticket through either handle advances the same counter.
 
 ## Describe the class and its members
 
-The class has a rule of its own. The other entries use the name of the class followed by `.constructor` or a method name. Each member follows the rules for an [external function](external.md).
-
-```json {file="src/printer.rules.json" project="tickets"}
-{
-    "Printer": {
-        "category": "handle",
-        "identity": true,
-        "sendable": false,
-        "shareable": false
-    },
-    "Printer.constructor": {
-        "thread": "program", "requires": "nothing",
-        "inputs": [{}]
-    },
-    "Printer.issue": { "thread": "program", "requires": "nothing" },
-    "Printer.count": { "thread": "program", "requires": "nothing" }
-}
-```
+The first argument describes the class. The second maps `constructor` and method names to their contracts. Each member follows the rules for an [external function](external.md).
 
 This printer works on the program thread. Giving the class identity allows `===` to compare two handles. It does not make the object safe to send to another thread.
 
@@ -112,7 +101,7 @@ struct Counter(Movable):
     var prefix: String
     var last: Int32
 
-struct Printer(ImplicitlyCopyable, Identifiable):
+struct Printer(Copy, Identifiable):
     var state: ArcPointer[Counter]
 
     def __init__(out self, prefix: String):
@@ -248,7 +237,7 @@ pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
 ./app
 ```
 
-A library can keep the handle in a private field of a class that implements [`Copyable`](../ownership/copying.md). The caller then writes `copy(front)` to give another owner access to the same printer.
+A library can keep the handle in a private field of a class that implements [`Clone`](../ownership/copying.md). The caller then writes `front.clone()` to give another owner access to the same printer.
 
 ## Choose the right category
 
@@ -267,7 +256,12 @@ An external owner describes anything it keeps from the program with private fiel
 A value with public fields must remain usable when a copy holds only the fields. See [native values in JavaScript](../javascript/libraries.md#native-values-and-owners). Mojo calls an instance method on a struct containing the two fields.
 
 ```ts {file="point.ts" project="point" call="sample()" gives="9"}
-export declare class Point implements ImplicitlyCopyable {
+import { attr, native } from "lang:attributes";
+attr(native({ category: "value" }), {
+    constructor: native({ thread: "any", requires: "nothing" }),
+    sum: native({ thread: "any", requires: "nothing" })
+});
+export declare class Point implements Copy {
     x: int32;
     y: int32;
     constructor(x: int32, y: int32);
@@ -296,7 +290,7 @@ For Mojo, put these two files in `src`. The first marks the folder as a Mojo pac
 ```
 
 ```mojo {file="src/point.mojo" project="point" target="mojo"}
-struct Point(ImplicitlyCopyable):
+struct Point(Copy):
     var x: Int32
     var y: Int32
 
@@ -339,14 +333,6 @@ impl Point {
     pub fn new(x: i32, y: i32) -> Self { Self { x, y } }
 
     pub fn sum(&self) -> i32 { self.x + self.y }
-}
-```
-
-```json {file="src/point.rules.json" project="point"}
-{
-    "Point": { "category": "value" },
-    "Point.constructor": { "thread": "any", "requires": "nothing" },
-    "Point.sum": { "thread": "any", "requires": "nothing" }
 }
 ```
 

@@ -84,7 +84,7 @@ These are the command's limits for one compilation. The work count measures comp
 
 | What the compiler measures | Maximum |
 | --- | ---: |
-| One settings or rules file | 1 MiB |
+| One settings file | 1 MiB |
 | Nesting in that file | 64 levels |
 | Modules | 4,096 |
 | Source text | 64 MiB |

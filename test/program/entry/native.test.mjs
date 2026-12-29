@@ -2,10 +2,9 @@ import { outsideSlots } from "./outside-slots.mjs";
 import { nativeReleaseTests } from "./native-releases.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
 import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 
 let api, slow;
 before(async () => {
@@ -24,8 +23,7 @@ function compile(text, { client = api, native = null, named = [], library = fals
     client.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     client.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (native !== null) {
-        client.addModule(project, "app", "native.ts", Buffer.from(native));
-        nameAll(client, project, { instance: "app", module: "native.ts" }, native, named);
+        client.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
     }
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);
@@ -74,7 +72,7 @@ class Job { task: Task<void>; constructor(task: owned<Task<void>>) { this.task =
 class Row { n: int32; constructor() { this.n = 1; } }
 async function step(): Task<void> { }
 function nameOf(p: Person): string { return p.name; }
-async function load(p: Person): Task<int32> { return nameOf(p).byteCount === 1 ? 1 : 2; }
+async function load(p: Person): Task<string> { return nameOf(p); }
 function each(list: Person[], f: (p: Person) => void): void { for (const p of list) f(p); }
 function start(): Job { return new Job(step()); }
 function drop(job: owned<Job>): void { }
@@ -108,8 +106,9 @@ function calm(f: (a: int32, b: int32) => int32): int32 { return f(1, 2); }
 function busy(f: (n: int32) => int32): int32 { return f(1); }
 function area(shape: Shape): int32 { return shape.area(); }
 function draw(shape: Shape): void { shape.draw(); }
-function rewrites(text: string): string { return text.replaceAll(/a/, m => "b"); }
-function keeps(rows: mut<((n: int32) => int32)[]>): void { rows.add(twice); }
+function apply(text: string, rewrite: (s: string) => string): string { return rewrite(text); }
+function rewrites(text: string): string { return apply(text, m => "b"); }
+function keeps(rows: mut<((n: int32) => int32)[]>): void { rows.push(twice); }
 function ends(f: owned<() => boolean>): void { }
 function drops(f: owned<(b: boolean) => boolean>): void { }
 export function main(): void {
@@ -127,7 +126,7 @@ export function main(): void {
 `);
     const found = reaching(program, api.startsTask(api.callers(program)));
     for (const name of ["begins", "busy", "draw", "main"]) assert.ok(found.bodies.includes(name), name);
-    for (const name of ["twice", "calm", "area", "rewrites", "keeps", "ends", "drops"]) assert.ok(!found.bodies.includes(name), name);
+    for (const name of ["twice", "calm", "area", "apply", "rewrites", "keeps", "ends", "drops"]) assert.ok(!found.bodies.includes(name), name);
     assert.deepEqual([found.value("(int32, int32) => int32"), found.value("(int32) => int32")], [false, true]);
     assert.deepEqual([0, 1].map(slot => found.requirement("Shape", slot)), [false, true]);
 });
@@ -155,9 +154,14 @@ test("a target says what it does not have yet, with the place in the source", ()
 test("the release inside a call reaches the constants used by its hook", () => {
     const program = compile(`
 class Item { @drop end(this: mut<Item>): void { const name = "marked"; } }
+class Bag {
+    items: Item[];
+    constructor() { this.items = []; }
+    drain(this: mut<Bag>): void { this.items.clear(); }
+}
 export function clear(items: mut<Item[]>): void { items.clear(); }
-export function empty(items: mut<Map<string, Item>>): void { items.clear(); }
-export function count(items: Item[]): uint32 { return items.count; }
+export function empty(bag: mut<Bag>): void { bag.drain(); }
+export function count(items: Item[]): uint32 { return items.len(); }
 `, { library: true });
     const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
     assert.ok(found.bodies.includes("clear"));
@@ -289,7 +293,7 @@ export function pick(s: string): string { return s; }
     for (const entry of entries) assert.ok(entry);
 });
 
-test("an owner of a Shared crosses threads only through code outside of the program", () => {
+test("an owner of a list crosses threads only through code outside of the program", () => {
     const native = "export declare function send(f: owned<() => int32>): void;";
     const named = [{ id: "native#send", name: "send", facts: { ...free, fails: true, inputs: [{ keeps: true, escapes: "no", calls: ["later"], accepts: "native" }] } }];
     const program = compile(`
@@ -297,9 +301,9 @@ import { send } from "./native.js";
 class Inside { n: int32; constructor() { this.n = 1; } }
 class Outside { n: int32; constructor() { this.n = 1; } }
 export function main(): void {
-    const kept = new Shared<Inside>(new Inside());
-    const sent = new Shared<Outside>(new Outside());
-    send(move(() => sent.value.n));
+    const kept: Inside[] = [new Inside()];
+    const sent: Outside[] = [new Outside()];
+    send(move(() => sent[0].n));
 }
 `, { native, named });
     const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
@@ -310,7 +314,7 @@ test("a function that a library exports can give an owner to another thread", ()
     const program = compile(`
 class Inside { n: int32; constructor() { this.n = 1; } }
 export class Outside { n: int32; constructor() { this.n = 1; } }
-export function make(): Shared<Outside> { const kept = new Shared<Inside>(new Inside()); return new Shared<Outside>(new Outside()); }
+export function make(): Outside[] { const kept: Inside[] = [new Inside()]; return [new Outside()]; }
 `, { library: true });
     const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
     assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
@@ -322,9 +326,9 @@ class Point { x: int32; constructor() { this.x = 1; } }
 class Node { next: Node[]; constructor() { this.next = []; } }
 class Tree { children: Branch[]; constructor() { this.children = []; } }
 class Branch { tree: Tree; constructor() { this.tree = new Tree(); } }
-class Linked { next: Shared<Cell> | null; constructor() { this.next = null; } }
+class Linked { next: Cell[] | null; constructor() { this.next = null; } }
 class Cell { link: Linked; constructor() { this.link = new Linked(); } }
-class Child { parent: Weak<Child> | null; constructor() { this.parent = null; } }
+class Child { parent: Point[] | null; constructor() { this.parent = null; } }
 class Waiting { next: Task<Waiting> | null; constructor() { this.next = null; } }
 interface Shape { size(this: this): int32; }
 class Group implements Shape { shapes: Shape[]; constructor() { this.shapes = []; } size(this: Group): int32 { return 1; } }

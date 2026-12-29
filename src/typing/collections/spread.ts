@@ -21,7 +21,7 @@ import { lends } from "../places/pattern-sources.js";
 import { Grant } from "../places/transfers.js";
 
 const noElements = "Only the elements of an array, a list or a slice can stand after ... here. Add the others in a loop, with add.";
-const moveSource = "Write ...move(…) to give the elements away, or add a copy(…) of each one in a loop.";
+const moveSource = "Write ...move(…) to give the elements away, or add each element with element.clone() in a loop.";
 
 // Whether this element of a literal is `...list`.
 export function spreadAt(syntax: Syntax, element: NodeId): boolean { return is<Spread>(syntax.production(element)); }

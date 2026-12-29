@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { frontend } from "../../bootstrap/project.mjs";
-import { namesOf } from "../../bootstrap/statements.mjs";
+import { inlineDeclarations, namesOf } from "../../bootstrap/statements.mjs";
 import { limits } from "../cases/read.mjs";
 
 const host = "@tsonic/host";
@@ -57,7 +57,7 @@ async function platform(backend) {
 }
 
 function moduleOf(instance, module, bytes, external) {
-    return { instance, module, logical: module, path: module, bytes, ...external && namesOf(external) };
+    return { instance, module, logical: module, path: module, bytes: external ? Buffer.from(inlineDeclarations(external).text) : bytes };
 }
 
 async function compiler(backend, combined) {

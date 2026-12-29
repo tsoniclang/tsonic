@@ -70,16 +70,14 @@ export class DriverInput implements ImplicitlyCopyable {
 export class DriverSource implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly registration: ModuleKey;
-    readonly launch: string | null;
+    readonly launch: string;
     readonly start: boolean;
-    readonly jobs: boolean;
 
-    constructor(key: ModuleKey, registration: ModuleKey, launch: string | null, application: boolean, jobs: boolean) {
+    constructor(key: ModuleKey, registration: ModuleKey, launch: string, application: boolean) {
         this.key = key;
         this.registration = registration;
         this.launch = launch;
-        this.start = launch !== null && application;
-        this.jobs = jobs;
+        this.start = application;
     }
 }
 

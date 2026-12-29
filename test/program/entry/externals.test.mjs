@@ -1,11 +1,12 @@
+import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
 import { addExecutor } from "./executor.mjs";
 import { platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll, stateFacts } from "../../../bootstrap/statements.mjs";
+import { stateFacts } from "../../../bootstrap/statements.mjs";
 import { suspensionTests } from "./suspension.mjs";
 import { jobTests } from "./suspension.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 
 let api;
 before(async () => { api = await compileClient("test/program/entry/externals.tsonic.ts", { roots: ["src/index.ts"] }); });
@@ -13,7 +14,7 @@ before(async () => { api = await compileClient("test/program/entry/externals.tso
 const range = count => Array.from({ length: count }, (_, i) => i);
 const whole = { fails: false, thread: "any", requires: "nothing" };
 
-function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false }) {
+function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false, launch = false }) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -21,9 +22,9 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
-    api.addModule(project, "app", "native.ts", Buffer.from(native));
+    api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
     if (executor) addExecutor(api, project);
-    nameAll(api, project, { instance: "app", module: "native.ts" }, native, named);
+    else if (launch) addLaunch(api, project);
     api.addRoot(project, "app", "entry.ts");
     if (publicNative) api.addRoot(project, "app", "native.ts");
     if (extra !== null) api.addModule(project, "app", "other.ts", Buffer.from(extra));
@@ -33,10 +34,8 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     }
     const result = api.checkSource(project);
     if (refused.length) {
-        if (refused[0] === "IN10") {
-            assert.equal(result.issue?.code, "IN10");
-            assert.deepEqual([...result.diagnostics], []);
-        } else assert.deepEqual([...result.diagnostics].map(row => row.code), refused);
+        assert.equal(result.issue, null);
+        assert.deepEqual([...result.diagnostics].map(row => row.code), refused);
         assert.equal(result.program, null);
         return null;
     }
@@ -64,11 +63,13 @@ test("a mutable slice lends elements on each exit while a list can be replaced",
 // The rows of a program with one file of external functions: the text of each application, and how often it is a value.
 function rowsOf(native, inputs, entry) {
     const named = Object.entries(inputs).map(([name, inputs]) => ({ id: "native#" + name, name, facts: { ...whole, inputs } }));
+    const source = inlineDeclarations(native, named);
     const program = compile(entry, { native, named });
     return range(api.externalCount(program)).map(i => {
         const actuals = range(api.argumentCount(program, i)).map(slot => api.argumentText(program, i, slot)).join(", ");
         const inputs = range(api.inputCount(program, i)).map(slot => api.inputText(program, i, slot)).join(", ");
-        assert.equal(api.externalLink(program, i), "native#" + api.externalName(program, i));
+        const offset = source.indexOf("export declare function " + api.externalName(program, i));
+        assert.equal(api.externalLink(program, i), "source:app/native.ts#" + offset);
         assert.equal(api.externalOwner(program, i), null);
         return api.externalName(program, i) + "<" + actuals + ">(" + inputs + "): " + api.resultText(program, i)
             + (api.externalEnds(program, i) ? "" : ", never ends") + (api.valueCount(program, i) > 0 ? ", a value" : "");
@@ -140,8 +141,8 @@ test("an external operation asks only for its explicit bounds, including forward
         const program = compile(`import { use } from "./native.js";
 class P {}
 function pass<T${bound}>(x: T): void { use<T>(x); }
-export function run(x: Shared<P>): void { pass<Shared<P>>(x); }`, { native, named: [use] });
-        assert.deepEqual(proofs(program, "Shared<P>"), expected, bound);
+export function run(x: P[]): void { pass<P[]>(x); }`, { native, named: [use] });
+        assert.deepEqual(proofs(program, "P[]"), expected, bound);
         assert.deepEqual(proofs(program, "P"), [false, false]);
         assert.equal(api.instanceCount(program), 2);
     }
@@ -163,10 +164,10 @@ test("method checks still decide which native applications have a proof", () => 
     const changing = "class A { m(this: mut<A>, k: () => void): void { k(); } }";
     for (const cap of ["Sync", "Send"]) {
         const native = `export declare function use<T extends ${cap}>(x: T): void;`;
-        const options = { native, named: [use], refused: cap === "Send" ? ["SEND01"] : [] };
+        const options = { native, named: [use] };
         const program = compile(`import { use } from "./native.js"; ${changing}
 export function run(a: A): void { use<A>(a); }`, options);
-        if (cap === "Sync") assert.deepEqual(proofs(program, "A"), [false, true]);
+        assert.deepEqual(proofs(program, "A"), [cap === "Send", cap === "Sync"]);
     }
     const native = "export declare function use<T extends Send>(x: T): void; export declare function local(): void;";
     const local = { name: "local", id: "lib#2", facts: { ...whole, thread: "program", reenters: false, inputs: [] } };
@@ -329,18 +330,17 @@ export function run(pid: int32): int32 {
     check(entry.replace("=> pid", "=> { const task = tick(); return pid; }") + " async function tick(): Task<void> {}", true);
 });
 
-test("the checked runtime role survives a local name and rejects incompatible declarations", () => {
-    const facts = { ...whole, thread: "program", reenters: false, fails: true, runtime: "loop.idle" };
+test("a library query asks for the caller executor through its declaration", () => {
+    const facts = { ...whole, thread: "program", executor: "caller", reenters: false, fails: true };
     const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';
     const native = "export declare function elapsed(): int64;";
-    const named = row => [{ name: "elapsed", id: "independent", facts: row }];
-    assert.equal(api.runtimeRole(compile(entry, { native, named: named(facts) }), 0), "loop.idle");
-    assert.equal(api.runtimeRole(compile(entry, { native, named: named(whole) }), 0), null);
-    for (const patch of [{ thread: "any" }, { reenters: true }, { fails: false }, { runtime: "io.endpoint" },
-        { runtime: "timer.start" }, { runtime: "diagnostics.stack" }]) {
-        compile(entry, { native, named: named({ ...facts, ...patch }), refused: ["EXTERNAL02"] });
-    }
-    compile(entry, { native, named: named({ ...facts, runtime: "unlisted" }), refused: ["IN10"] });
+    const named = [{ name: "elapsed", facts }];
+    const program = compile(entry, { native, named, executor: true });
+    const query = range(api.externalCount(program)).find(i => api.externalName(program, i) === "elapsed");
+    assert.notEqual(query, undefined);
+    assert.equal(api.runtimeRole(program, query), null);
+    assert.equal(api.needsExecutor(program), true);
+    assert.equal(api.startsTask(program), false);
 });
 
 test("unfilled storage requires a Plain element and a caller obligation", () => {
@@ -356,11 +356,11 @@ test("unfilled storage requires a Plain element and a caller obligation", () => 
 });
 
 test("no calls through a result covers hidden places without excusing an input", () => {
-    const native = "export declare function keep<T>(create: owned<() => T>): Shared<T>;";
+    const native = "export declare function keep<T>(create: owned<() => T>): T[];";
     const entry = `import { keep } from "./native.ts";
-class Listener { readonly call: origins<() => void, callback>; constructor(callback: owned<() => void>) { this.call = move(callback); } }
-class History { listener: Weak<Listener> | null; constructor() { this.listener = null; } }
-class Timeline { readonly history: Mutex<History>; constructor() { this.history = new Mutex<History>(new History()); } }
+class Listener { readonly call: origins<(f: owned<() => void>) => void, callback>; constructor(callback: owned<(f: owned<() => void>) => void>) { this.call = move(callback); } }
+class History { listener: Listener[] | null; constructor() { this.listener = null; } }
+class Timeline { readonly history: History[]; constructor() { this.history = [new History()]; } }
 function create(): Timeline { return new Timeline(); }
 export function use(): void { const owner = keep<Timeline>(create); }`;
     const facts = { ...whole, thread: "program", fails: true, reenters: true, types: [{ takes: "any" }],
@@ -370,8 +370,8 @@ export function use(): void { const owner = keep<Timeline>(create); }`;
     compile(entry, { native, named: named(facts), refused: ["LINK10"] });
     compile(entry, { native, named: named(quiet) });
     compile(entry, { native, named: named({ ...quiet, inputs: [{}] }), refused: ["LINK10"] });
-    compile(entry, { native, named: named({ ...quiet, runtime: "loop.slot" }), refused: ["IN10"] });
-    compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["IN10"] });
+    compile(entry, { native, named: named({ ...quiet, runtime: "loop.slot" }), refused: ["ATTR03"] });
+    compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["ATTR03"] });
 });
 
 for (const runtime of ["process.slot", "thread.slot"]) test(`ordinary storage consumes its factory on this caller without ${runtime}`, () => {
@@ -398,7 +398,7 @@ export function run(): int32 { const owner = keep<State>(make); return owner.ind
         const checked = compile(source, { native, named: named({}) });
         assert.equal(api.startsTask(checked), expected, source);
     }
-    compile(entry, { native, named: named({ runtime }), refused: ["IN10"] });
+    compile(entry, { native, named: named({ runtime }), refused: ["ATTR03"] });
 });
 
 test("a no-call promise conflicts with positive result calls", () => {
@@ -411,8 +411,10 @@ test("a no-call promise conflicts with positive result calls", () => {
         refused: ["EXTERNAL02"] });
 });
 
-suspensionTests(compile, whole);
+suspensionTests(compile, () => api, whole);
 jobTests(compile, () => api, whole);
+freshJobTests(compile, () => api, whole);
+workerTests(compile, whole);
 
 test("the target query is a typed imported operation and never a reserved identifier", () => {
     const entry = 'import { choose } from "./native.ts"; export function read(): boolean { return choose(); }';
@@ -469,15 +471,14 @@ test("a native reader offers a loan or the exact raw address at the same input",
         api.addModule(project, "app", "entry.ts", Buffer.from(entry));
         api.addRoot(project, "app", "entry.ts");
         const text = "export declare class Address<T extends Plain> implements Copy { cast<U extends Plain>(): Address<U>; }";
-        api.addModule(project, "app", "native.ts", Buffer.from(text));
         const types = [{ takes: "any" }];
-        nameAll(api, project, { instance: "app", module: "native.ts" }, text, [
+        api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(text, [
             { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] } },
             { name: "Address.cast", id: "c", facts: { ...whole, reenters: false, runtime: "pointer.cast", types, receiver: {}, inputs: [] } },
-        ]);
+        ])));
         api.mapModule(project, "app", "sys", "system", "m");
         api.describeModule(project, "system", "m", "sys", "1");
-        api.referRole(project, "Local", "pointer.Pointer");
+        api.referSource(project, "Local", "app", "native.ts", "Address");
         api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements Copy, Plain");
         api.stateFact(project, "r", "whole", 0, "category", "value");
         api.declareMember(project, "r.family", "family", "family: uint16;");
@@ -567,7 +568,7 @@ export declare class Position implements Copy {
 export declare function enqueue(q: Stream, g: Size, kernel: (at: Position) => void): void;`;
     const entry = 'import { enqueue } from "./native.ts"; export function run(): void {}';
     const named = Object.entries({
-        Stream: { category: "handle", identity: true, sendable: false, shareable: false },
+        Stream: { category: "handle", identity: true },
         Wave: { category: "value", device: true, deviceFeature: "waves" },
         Position: { category: "value", device: true, runtime: "gpu.at" },
         "Position.group": { deviceRole: "uniform" }, "Position.grid": { deviceRole: "uniform" },

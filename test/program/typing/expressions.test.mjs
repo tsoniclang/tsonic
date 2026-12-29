@@ -5,7 +5,7 @@ import { compileClient } from "../build.mjs";
 let check, routine, constructorBody, describe;
 before(async () => {
     const client = await compileClient("test/program/typing/expressions.tsonic.ts");
-    describe = (type, work) => client.descriptionFits(Buffer.from("type T = " + type + ";"), work);
+    describe = (type, work, extra = "") => client.descriptionFits(Buffer.from("type T = " + type + ";" + extra), work);
     constructorBody = (field, body) => client.expression(Buffer.from(
         "class Box { " + field + " constructor(i: mut<int32>, flag:boolean) { " + body + " } }"));
     routine = (body, result = "int32", parameters = "") => client.expression(Buffer.from(
@@ -39,14 +39,20 @@ test("known tests retain comparison, negation, conditional choice and string mea
     assert.equal(check("boolean", "true ? true : 1"), "BODY03");
 });
 
-test("the chosen function supplies input and result types and checked scopes require a real operation", () => {
+test("the chosen function supplies input and result types", () => {
     const declaration = "function widen(x: int8): int16 { return int16(x); }\n";
     assert.equal(check("int16", "widen(127)", declaration), "Int16");
     assert.equal(check("int16", "widen()", declaration), "CALL02");
     assert.equal(check("int16", "widen(128)", declaration), "CALL03");
     assert.equal(check("int16", "widen(true)", declaration), "CALL03");
-    assert.equal(check("int32", "checked(1 + 2)"), "Int32");
-    assert.equal(check("int32", "checked(checked(1 + 2))"), "NUM03");
+});
+
+test("ordinary functions can use the names checked and copy", () => {
+    for (const name of ["checked", "copy"]) {
+        assert.equal(check("int32", name + "(1 + 2)"), "BIND04");
+        const user = `function ${name}(n: int32): int16 { return int16(n); }`;
+        assert.equal(check("int16", name + "(1 + 2)", user), "Int16");
+    }
 });
 
 test("a flat chain does not use the host stack for typing", () => {
@@ -132,10 +138,10 @@ test("moving a whole const, a field, and a loan require different grants", () =>
     const box = "class Box { n:int32; constructor(){this.n=1;} } ";
     const run = (body, type) => check(type, body, box);
     assert.equal(run("move(new Box())", "Box"), "MOVE01");
-    assert.equal(run("copy(new Box())", "Box"), "CAP04");
+    assert.equal(run("new Box().clone()", "Box"), "CAP04");
     assert.equal(routine("const x=1; return move(x);"), "Int32");
     assert.equal(routine("return move(x);", "int32", "x:int32"), "MOVE01");
-    assert.equal(routine("return copy(x);", "int32", "x:int32"), "Int32");
+    assert.equal(routine("return x.clone();", "int32", "x:int32"), "Int32");
     assert.equal(routine("return move(x);", "int32", "x:owned<int32>"), "Int32");
 });
 
@@ -151,13 +157,14 @@ test("a direct field installation follows only paths that reach the store", () =
 });
 
 test("a description pays per position and visits equal types once", () => {
-    for (const [type, work] of [
-        ["int32", 1], ["int32[]", 3], ["int32[0]", 3], ["Map<int32, int32>", 4],
+    for (const [type, work, extra] of [
+        ["int32", 1], ["int32[]", 3], ["int32[0]", 3],
+        ["Pair", 4, "class Pair { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } }"],
         ["{a: int32, b: int32}", 4], ["{a: int32[], b: int32[]}", 6],
         // Three types, two arms, preparation of the union and both arms, one comparison.
         ["int32 | string", 9],
     ]) {
-        assert.equal(describe(type, work), true, type);
-        assert.equal(describe(type, work - 1), false, type);
+        assert.equal(describe(type, work, extra), true, type);
+        assert.equal(describe(type, work - 1, extra), false, type);
     }
 });

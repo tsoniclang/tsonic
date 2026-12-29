@@ -92,14 +92,14 @@ The order of travel comes from the links. No object has to contain its successor
 For a class instance, TypeScript's `const copy = original` gives another name for the same object. To get an independent value, allow copying and request it.
 
 ```ts {file="style.ts" call='widths()' gives='"80 120"'}
-class Style implements Copyable {
+class Style implements Clone {
     width: int32;
     constructor(width: int32) { this.width = width; }
 }
 
 export function widths(): string {
     const original = new Style(80);
-    let other = copy(original);
+    let other = original.clone();
     other.width = 120;
     return `${original.width} ${other.width}`;
 }
@@ -198,7 +198,7 @@ class Title {
 
 export function heading(): string {
     const first = new Shared<Title>(new Title("Sale"));
-    const second = copy(first);
+    const second = first.clone();
     return first.value.text + " " + second.value.text;
 }
 ```

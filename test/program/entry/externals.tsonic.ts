@@ -1,3 +1,5 @@
+import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
+import { Possible, RunEnd } from "../../../src/core/bodies/release.js";
 import { Split } from "../../../src/core/operations/split.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Call } from "../../../src/core/operations/call.js";
@@ -368,4 +370,76 @@ export function selectedResultEnd(program: Program): boolean {
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
     return selected.endWork(program.instance(rowAt(selected.entries, 0).instance).signature.result);
+}
+
+function endsOnFailure(code: Verified, id: Id<OperationRow>, slot: Id<Slot>): boolean {
+    const starts = code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        const site = code.start(start).site;
+        const answer = code.answer(start);
+        if (!is<Edge>(site) || !site.way.same(wayFailed) || !is<Possible>(answer)) continue;
+        let count: uint32 = 0;
+        for (let at = code.route(answer.route).first; at !== null; at = code.action(at).then) {
+            const work = code.action(at).work;
+            if (!is<RunEnd>(work)) continue;
+            const root = code.body.place(code.release(work.step).place).root;
+            if (is<Id<Slot>>(root) && root.same(slot)) count += 1;
+        }
+        if (count === 1) return true;
+    }
+    return false;
+}
+
+function deniedJobEnds(code: Verified, job: Id<Slot>): boolean {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (is<Call>(code.body.row(id).operation) && endsOnFailure(code, id, job)) return true;
+    }
+    return false;
+}
+
+export function jobs(program: Program, later: boolean): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) return selected.reason;
+    const number = selected.bodies.instance(program.entry(0).instance);
+    if (selected.needsExecutor(number)) return "Executor leaked to caller";
+    const code = selected.bodies.code(program, number);
+    const plain = program.rows.plainJob;
+    const fresh = program.rows.freshJob;
+    let result = createText();
+    let direct = false;
+    let wrapped = false;
+    let pending: Id<Slot> | null = null;
+    let retired = false;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (!is<Call>(op)) continue;
+        if (pending !== null && endsOnFailure(code, id, pending)) retired = true;
+        const original = op.target;
+        if (plain === null) {
+            if (!is<Id<ExternalKey>>(original) || op.inputs.count === 0) continue;
+            const job = code.body.taken(code.body.at(op.inputs, 0));
+            appendText(result, "D");
+            if (later && is<Id<Slot>>(job)) retired = deniedJobEnds(code, job);
+            continue;
+        }
+        if (!is<Id<InstanceKey>>(original) || !plain.same(original)) continue;
+        const target = selected.index.target(number, id, op);
+        if (!is<Id<InstanceKey>>(target)) return "Expected direct job call";
+        if (selected.failures.operation(program, number, id)) return "Fallible transfer";
+        pending = op.result;
+        if (plain.same(target)) {
+            appendText(result, "P");
+            direct = true;
+        } else if (fresh !== null && fresh.same(target)) {
+            appendText(result, "F");
+            wrapped = true;
+        } else return "Unknown job target";
+    }
+    if (later && !retired) return "No cleanup on failure";
+    if (plain !== null && direct !== selected.index.body(selected.bodies.instance(plain))) return "Plain demand";
+    if (fresh !== null && wrapped !== selected.index.body(selected.bodies.instance(fresh))) return "Fresh demand";
+    return finishText(result);
 }

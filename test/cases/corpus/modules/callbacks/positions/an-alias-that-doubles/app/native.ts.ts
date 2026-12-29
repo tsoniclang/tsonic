@@ -1,3 +1,4 @@
+import { attr, native } from "lang:attributes";
 type D0 = (n: int32) => void;
 type D1 = D0 | D0;
 type D2 = D1 | D1;
@@ -39,4 +40,5 @@ type D37 = D36 | D36;
 type D38 = D37 | D37;
 type D39 = D38 | D38;
 type D40 = D39 | D39;
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function get(): D40;

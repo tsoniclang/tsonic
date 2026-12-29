@@ -3,8 +3,8 @@
 // both are wrong. `possible` says whether a `Tx` can be there when the condition runs, without asking the compiler.
 const head = `class Log { made: Atomic<int32>; ended: Atomic<int32>; constructor() { this.made = new Atomic<int32>(0); this.ended = new Atomic<int32>(0); } }
 function add(count: Atomic<int32>): void { count.store(count.load() + 1); }
-class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
-class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @drop end(this: mut<K>): void { add(this.log.value.ended); } }
+class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = log.clone(); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
+class K { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = log.clone(); add(log.value.made); } @drop end(this: mut<K>): void { add(this.log.value.ended); } }
 type U = Tx | K | null;
 function settle(w: owned<U>): void { if (is<Tx>(w)) { move(w).end(); } }
 function view(w: K | null): void { }
@@ -83,7 +83,7 @@ const owned = around => (x, test, taken) => {
     return { typed: around(branch(test, taken, `view(${x}); ${end}`, end)), duty: around(branch(test, taken, "return;", end)) };
 };
 const lent = around => (x, test, taken) => ({ typed: around(branch(test, taken, `view(${x});`, "")), duty: around(branch(test, taken, `${x} = new Tx(log);`, "")) });
-const holder = method => `class H { w: U; log: Shared<Log>; b: boolean; c: boolean; constructor(w: owned<U>, log: Shared<Log>, b: boolean, c: boolean) { this.w = move(w); this.log = copy(log); this.b = b; this.c = c; }
+const holder = method => `class H { w: U; log: Shared<Log>; b: boolean; c: boolean; constructor(w: owned<U>, log: Shared<Log>, b: boolean, c: boolean) { this.w = move(w); this.log = log.clone(); this.b = b; this.c = c; }
     @finish close(this: owned<H>): void { settle(move(this.w)); } ${method} }`;
 
 // `call` runs the program with a member that `make` gives, and ends what is left.

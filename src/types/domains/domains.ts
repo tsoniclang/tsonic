@@ -2,12 +2,10 @@ import { Id } from "../../base/identity/id.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { ConversionRule as ConversionName, TypeKind } from "../../platform/vocabulary.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
-    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
-    libraryBlock, libraryUnsafeCell, libraryWord,
-    domainAt, libraryAt, numericTypes, standardTypes, Library } from "../../names/declarations/standard.js";
+import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
+    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryList, librarySlice, libraryTask,
+    librarySequence, libraryAsyncSequence, libraryError, NumericDomain, libraryBlock, libraryUnsafeCell, libraryWord, domainAt,
+    libraryAt, numericTypes, standardTypes, Library } from "../../names/declarations/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
     readonly position: uint32;
@@ -52,22 +50,10 @@ export const kindFloat64 = new Kind(domainFloat64);
 export const kindArray = new Kind(libraryArray);
 export const kindList = new Kind(libraryList);
 export const kindSlice = new Kind(librarySlice);
-export const kindIndex = new Kind(libraryIndex);
-export const kindShared = new Kind(libraryShared);
-export const kindWeak = new Kind(libraryWeak);
-export const kindAtomic = new Kind(libraryAtomic);
-export const kindMutex = new Kind(libraryMutex);
-export const kindGuard = new Kind(libraryGuard);
 export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindAsyncSequence = new Kind(libraryAsyncSequence);
 export const kindError = new Kind(libraryError);
-export const kindMap = new Kind(libraryMap);
-export const kindSet = new Kind(librarySet);
-export const kindPosition = new Kind(libraryPosition);
-export const kindRegExp = new Kind(libraryRegExp);
-export const kindMatch = new Kind(libraryMatch);
-export const kindUnknown = new Kind(libraryUnknown);
 export const kindBlock = new Kind(libraryBlock);
 export const kindUnsafeCell = new Kind(libraryUnsafeCell);
 export const kindWord = new Kind(libraryWord);
@@ -78,19 +64,17 @@ export const kindChar = new Kind(new Builtin(2));
 export const kindNever = new Kind(new Builtin(3));
 export const kindAbsence = new Kind(new Builtin(4));
 export const kindVoid = new Kind(new Builtin(5));
-// One entry of a map or a set, or none. Only the compiler has values of this type.
-export const kindEntry = new Kind(new Builtin(6));
-export const kindSelf = new Kind(new Builtin(7));
-export const kindTypeConstructor = new Kind(new Builtin(8));
-export const kindStaticValue = new Kind(new Builtin(9));
-export const kindCallable = new Kind(new Builtin(10));
-export const kindUnion = new Kind(new Builtin(11));
-export const kindRecord = new Kind(new Builtin(12));
-export const kindNominal = new Kind(new Builtin(13));
-export const kindInterface = new Kind(new Builtin(14));
-export const kindWildcard = new Kind(new Builtin(15));
-export const kindVariable = new Kind(new Builtin(16));
-export const kindApplication = new Kind(new Builtin(17));
+export const kindSelf = new Kind(new Builtin(6));
+export const kindTypeConstructor = new Kind(new Builtin(7));
+export const kindStaticValue = new Kind(new Builtin(8));
+export const kindCallable = new Kind(new Builtin(9));
+export const kindUnion = new Kind(new Builtin(10));
+export const kindRecord = new Kind(new Builtin(11));
+export const kindNominal = new Kind(new Builtin(12));
+export const kindInterface = new Kind(new Builtin(13));
+export const kindWildcard = new Kind(new Builtin(14));
+export const kindVariable = new Kind(new Builtin(15));
+export const kindApplication = new Kind(new Builtin(16));
 
 export function numeric(kind: Kind): NumericDomain | null { return kind.domain(); }
 
@@ -104,7 +88,6 @@ export function labelOf(kind: Kind): TypeKind {
     if (kind.same(kindNever)) return "Never";
     if (kind.same(kindAbsence)) return "Absence";
     if (kind.same(kindVoid)) return "Void";
-    if (kind.same(kindEntry)) return "Entry";
     if (kind.same(kindSelf)) return "Self";
     if (kind.same(kindTypeConstructor)) return "TypeConstructor";
     if (kind.same(kindStaticValue)) return "StaticValue";
@@ -122,9 +105,8 @@ export function labelOf(kind: Kind): TypeKind {
 // The number of elements is known only when the program runs.
 export function lengthVaries(kind: Kind): boolean { return kind.same(kindList) || kind.same(kindSlice); }
 export function hasElements(kind: Kind): boolean { return kind.same(kindArray) || lengthVaries(kind); }
-export function hasEntries(kind: Kind): boolean { return kind.same(kindMap) || kind.same(kindSet); }
 // It owns any number of values.
-export function grows(kind: Kind): boolean { return kind.same(kindList) || hasEntries(kind); }
+export function grows(kind: Kind): boolean { return kind.same(kindList); }
 
 // Its values are given one after another.
 export function steps(kind: Kind): boolean { return kind.same(kindSequence) || kind.same(kindAsyncSequence); }
@@ -134,10 +116,8 @@ export function produces(kind: Kind): boolean { return kind.same(kindTask) || st
 // A producer can fail on close. A callable or interface can hide a failing end.
 export function fallibleEnd(kind: Kind): boolean { return produces(kind) || kind.same(kindCallable) || kind.same(kindInterface); }
 
-// Which type argument is the type of what is inside: an element, the value of an entry, or the key in a set.
 export function insideAt(kind: Kind): uint32 | null {
-    if (kind.same(kindMap)) return 1;
-    if (hasElements(kind) || kind.same(kindSet) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) return 0;
+    if (hasElements(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) return 0;
     return null;
 }
 

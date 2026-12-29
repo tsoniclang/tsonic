@@ -1,6 +1,5 @@
 import { wordCall, wordInit } from "../resources/words.js";
 import { type Primitive, libraryWord, primInit, primCompareExchange, primAllocate, primEnclose } from "../../names/declarations/standard.js";
-import { boundExclusiveGuard } from "../../source/facts.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -16,37 +15,34 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { slotClone } from "../../syntax/tokens/operators.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Kind, kindNominal, kindInterface, kindNever, kindUInt32, kindVoid } from "../../types/domains/domains.js";
-import { builtLock } from "../../types/builtins/operations.js";
 import type { TypedRows } from "../rows/body.js";
-import { Collection, Subscript } from "../collections/arrays.js";
+import { Collection } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
 import { FunctionValue, noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
 import { madeForm } from "./computed.js";
-import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "../calls/calls.js";
+import { DeclaredCall, Invocation, OpenCall, type Selection } from "../calls/calls.js";
 import { PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
 import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
-import { misplacedLock } from "../branches/guards.js";
 import { IdentityRead, DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { writtenType, present } from "../inputs/static.js";
-import { Explicit } from "../places/transfers.js";
+import { Explicit, lasting } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { Apply, type Solving } from "../calls/application.js";
 import { Selector, Elements, FirstElement, Listed, Method, Ready, FirstInput, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
-import { inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
+import { Projector, inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
 import { offered } from "../rows/offers.js";
-import { argumentAt, hasPayload, ResourceMember, ResourceUse } from "../resources/resources.js";
+import { argumentAt, ResourceMember, ResourceUse } from "../resources/resources.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { ArraySite, waiting } from "../calls/waiting.js";
 import { Request } from "../choices/operands.js";
@@ -69,18 +65,15 @@ function fixed(context: Context, family: Family): boolean {
 
 export class Calls {
     stack: Stack;
-    // The call that may take a lock.
-    private readonly locking: NodeId | null;
     // Array literals inside of each other whose elements are being typed.
     private waiting: List<Brackets>;
     // Calls that were found and whose array literals are being made.
     private solving: List<Solving>;
 
-    constructor(locking: NodeId | null) {
+    constructor() {
         this.stack = new Stack();
         this.waiting = createList<Brackets>();
         this.solving = createList<Solving>();
-        this.locking = locking;
     }
 
     // A fixed native member uses the usual static lookup, overload selection and call lowering.
@@ -98,7 +91,7 @@ export class Calls {
             return true;
         }
         if (!fixed(context, family)) return false;
-        const read = new Invocation(node, node, new Siblings(0, 0), request.checked, request.expected);
+        const read = new Invocation(node, node, new Siblings(0, 0), request.expected);
         const selected = read.chosen(context, family, null, null, reports);
         this.arguments(context, rows, read, selected, reports);
         return true;
@@ -108,7 +101,7 @@ export class Calls {
         data: Call | Construct, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) return;
-        const invocation = new Invocation(request.node, request.node, data, request.checked, request.expected);
+        const invocation = new Invocation(request.node, request.node, data, request.expected);
         if (is<Construct>(data)) this.construct(context, rows, invocation, data, reports);
         else this.invoke(context, rows, invocation, data, reports);
     }
@@ -183,7 +176,7 @@ export class Calls {
             const name = direct ? context.bindings.value(site) : null;
             if (!is<Family | CoreDeclaration>(name)) {
                 this.stack.push(new Through(invocation, callee));
-                this.stack.push(new Request(callee, null, invocation.checked,false));
+                this.stack.push(new Request(callee, null, false));
                 return;
             }
             if (is<CoreDeclaration>(name) && this.core(context, rows, invocation, name, reports)) return;
@@ -196,13 +189,7 @@ export class Calls {
         const name = form.name.of(site);
         const root = ungroup(syntax, receiver);
         const binding = context.bindings.named(root) ? context.bindings.value(root) : null;
-        if (context.bindings.indexFactory(invocation.call) !== null) {
-            const selected = invocation.factory(context, callee, reports);
-            this.arguments(context, rows, invocation, selected, reports);
-        } else if (is<CoreDeclaration>(binding) && binding.hasMembers()) {
-            const selected = invocation.wrap(context, name, reports);
-            this.arguments(context, rows, invocation, selected, reports);
-        } else if (is<ClassValue>(binding)) {
+        if (is<ClassValue>(binding)) {
             const family = member(context, binding.owner, name, null, reports);
             if (family !== null && fixed(context, family)) {
                 reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"));
@@ -215,7 +202,7 @@ export class Calls {
         } else {
             this.stack.base = root;
             this.stack.push(new Method(invocation, site, name));
-            this.stack.push(new Request(receiver, null, invocation.checked,false));
+            this.stack.push(new Request(receiver, null, false));
         }
     }
 
@@ -237,7 +224,7 @@ export class Calls {
         }
         const expected = made === null ? invocation.expected : made.argument;
         this.stack.push(new Require(invocation.node, rows.expressions.count(), made));
-        this.stack.push(new Request(operand, expected, invocation.checked, false));
+        this.stack.push(new Request(operand, expected, false));
     }
 
     // The acknowledgement is for this operation only. A declaration fixes both arities.
@@ -277,7 +264,7 @@ export class Calls {
                         const types = context.headers.types();
                         const expected = primitive !== null && primitive.same(primInit) && goal !== null
                             && types.kind(goal).same(new Kind(libraryWord)) ? types.argument(goal, 0) : null;
-                        this.stack.push(new Request(first, expected, invocation.checked, false));
+                        this.stack.push(new Request(first, expected, false));
                     }
                     return;
                 }
@@ -316,10 +303,9 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
-        const checks = this.stack.checks;
-        this.stack.push(new Apply(invocation, use, checks));
+        this.stack.push(new Apply(invocation, use));
         for (let remaining = invocation.count(); remaining > 1; remaining -= 1) {
-            this.input(context, invocation, remaining - 1, use.expected(context, remaining - 1));
+            this.input(context, invocation, remaining - 1, use.expected(remaining - 1));
         }
         this.stack.push(new Ready(first));
     }
@@ -328,15 +314,43 @@ export class Calls {
     private input(this: mut<Calls>, context: Context, invocation: Invocation, position: uint32, input: Destination): void {
         const node = invocation.argument(context.bindings, position);
         const literal = writtenNumber(context.bindings.syntax(), node);
-        if (literal === null) this.stack.push(new Request(node, input.type, invocation.checked, false));
+        if (literal === null) {
+            let request = new Request(node, input.type, false);
+            request.changing = input.storage.mutable();
+            this.stack.push(request);
+        }
         else this.stack.push(new LiteralInput(node, input, literal));
     }
 
     // Evaluate receiver, then index. The mark belongs only to the last selection.
     subscript(this: mut<Calls>, request: Request, node: NodeId, data: Index, trusted: boolean): void {
-        this.stack.push(new Subscript(request.node, trusted));
-        this.stack.push(new Selector(request, data.index.of(node)));
-        this.stack.push(request.child(data.receiver.of(node), null));
+        this.stack.push(new Selector(request, data.index.of(node), trusted));
+        this.stack.push(request.receiver(data.receiver.of(node)));
+    }
+
+    // Keep the evaluated base and use the normal overload, argument and loan checks.
+    project(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Selector | SelectField,
+        reports: mut<Reports>): boolean {
+        if (is<Selector>(task) ? task.trusted : spelling(context.bindings.syntax(), task.name) !== "value") return false;
+        const node = is<Selector>(task) ? task.request.node : task.node;
+        const writing = is<Selector>(task) ? task.request.changing : task.changing;
+        const request = new Projector(node, is<Selector>(task), writing);
+        const receiver = this.stack.results.at(this.stack.results.count() - 1);
+        const value = rows.expressions.at(receiver);
+        if (is<Faulty>(value.meaning)) return false;
+        const base = new Receiver(receiver, value.type, null);
+        const family = request.family(context, rows, base, reports);
+        if (family === null) return false;
+        this.stack.results.pop();
+        const invocation = new Invocation(node, node, new Siblings(1, request.index ? 1 : 0), null);
+        if (!lasting(context, rows, receiver, reports)) {
+            this.stack.results.append(faulty(context, rows, node));
+            return true;
+        }
+        const target = is<Family>(family) ? invocation.chosen(context, family, base, null, reports)
+            : new Overloads(family, null, null, null, new LeftOut(null, null));
+        this.arguments(context, rows, invocation, target, reports);
+        return true;
     }
 
     // Acknowledging a call or a read does not invoke a closure.
@@ -347,7 +361,7 @@ export class Calls {
         if (inner !== null && !is<Invocation>(inner)) {
             const access = syntax.production(inner);
             if (is<Index>(access)) {
-                this.subscript(new Request(whole.node, whole.expected, whole.checked, false), inner, access, true);
+                this.subscript(new Request(whole.node, whole.expected, false), inner, access, true);
                 return;
             }
             this.stack.results.append(faulty(context, rows, whole.node));
@@ -405,7 +419,7 @@ export class Calls {
         for (let i: uint32 = 0; i < found.solution.arrayCount(); i += 1) {
             const position = found.solution.placeOf(i);
             const place = apply.invocation.place(context, found.call, position).type;
-            this.stack.push(new Request(apply.invocation.argument(context.bindings, position), place, apply.invocation.checked, false));
+            this.stack.push(new Request(apply.invocation.argument(context.bindings, position), place, false));
         }
         appendRow(this.solving, move(found));
     }
@@ -417,16 +431,9 @@ export class Calls {
         return solving.finish(context, rows, made, reports);
     }
 
-    // An operation of a library type. A lock needs its own place.
     private operate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, target: ResourceMember,
         reports: mut<Reports>): void {
-        const call = task.invocation.call;
-        let selected = task.invocation.member(context, rows, task.callee, target, reports);
-        const locking = this.locking;
-        if (selected !== null && target.offer.form.operation.same(builtLock) && (locking === null || !locking.same(call))) {
-            misplacedLock(context, call, reports);
-            selected = null;
-        }
+        const selected = task.invocation.member(context, rows, task.callee, target, reports);
         this.arguments(context, rows, task.invocation, selected, reports);
     }
 
@@ -440,12 +447,6 @@ export class Calls {
         if (kind.same(kindNominal) || kind.same(kindInterface)) {
             const owner = types.nominalOwner(value.type);
             if (context.bindings.instanceMember(owner, task.name) !== null) return false;
-            const hook = context.bindings.operatorFamily(owner, slotClone);
-            if (hook !== null) {
-                const call = task.invocation.chosen(context, hook, supplied, null, reports);
-                this.arguments(context, rows, task.invocation, call, reports);
-                return true;
-            }
         }
         const call = task.invocation;
         const copy = new Explicit(call.node, task.name, value.node, false);
@@ -461,20 +462,14 @@ export class Calls {
         const receiver = this.stack.results.pop();
         const value: TypedExpression = rows.expressions.at(receiver);
         const written = spelling(context.bindings.syntax(), task.name);
-        const selection = new SelectField(task.callee, task.name);
-        const part = selection.entry(context, rows, value, written, reports);
-        if (part !== null) {
-            this.stored(context, rows, task, part, reports);
-            return;
-        }
+        const selection = new SelectField(task.callee, task.name, false);
         const faulted = is<Faulty>(value.meaning);
         const offer = faulted ? null : offered(context.headers.types(), value.type, written);
         if (offer !== null && !offer.property) {
             this.operate(context, rows, task, new ResourceMember(offer, receiver), reports);
             return;
         }
-        const inside = offer !== null || (!faulted && (hasPayload(context.headers.types(), value.type, written)
-            || inRecord(context.headers.types(), value.type, written)));
+        const inside = offer !== null || (!faulted && inRecord(context.headers.types(), value.type, written));
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
@@ -557,7 +552,7 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
-        const apply = new Apply(invocation, target, this.stack.checks);
+        const apply = new Apply(invocation, target);
         this.stack.push(apply);
         const first = apply.begin(this.stack.results);
         for (let remaining = invocation.count(); remaining > first; remaining -= 1) {
@@ -565,29 +560,22 @@ export class Calls {
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {
                 const waits = waiting(context, target, invocation, position);
-                if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, invocation.checked, false), null));
+                if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, false), null));
                 if (waits !== null) continue;
-                const pattern = is<PartialCall>(target) ? invocation.place(context, target, position).type : null;
-                const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
-                this.stack.push(new Request(node, known, invocation.checked,known === null));
-            } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
+                const place = is<PartialCall>(target) ? invocation.place(context, target, position) : null;
+                const known = place === null || context.headers.types().open(place.type) ? null : place.type;
+                let request = new Request(node, known, known === null);
+                request.changing = place !== null && place.storage.mutable();
+                this.stack.push(request);
+            } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, false));
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
-                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, position)
+                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
-                if (is<DeclaredCall>(target) && target.target.header.external !== null) {
-                    const slot = invocation.parameterSlot(context.bindings, target.target.declaration, position);
-                    const rule = context.headers.rules(target.target.header.external).parameter(slot);
-                    if (rule.bound !== null && rule.bound.same(boundExclusiveGuard)) this.stack.base = node;
-                }
                 this.input(context, invocation, position, input);
-            } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
-            else if (is<CharacterCall>(target)) this.stack.push(new Request(node, target.codeInput(context, node), invocation.checked, false));
-            else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked, false));
-            else {
-                // The type of `copy(2)` comes from its operand alone.
-                const outer = is<CheckedCall>(target);
-                this.stack.push(new Request(node, outer ? invocation.expected : null, outer || invocation.checked,false));
-            }
+            } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, false));
+            else if (is<CharacterCall>(target)) this.stack.push(new Request(node, target.codeInput(context, node), false));
+            else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), false));
+            else this.stack.push(new Request(node, null, false));
         }
     }
 }

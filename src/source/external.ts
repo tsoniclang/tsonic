@@ -3,7 +3,7 @@ import { AboveMinimum, type Condition, None } from "./conditions.js";
 import type { Id } from "../base/identity/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-export { type BoundedInput, boundFresh, boundReceiver, boundExclusiveGuard } from "./facts.js";
+export { type BoundedInput, boundFresh, boundReceiver } from "./facts.js";
 import type { Item } from "./items.js";
 import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole } from "./facts.js";
 import { type CallbackExecutor, type BoundedInput, type AllowedValue, type Write, Writes } from "./facts.js";

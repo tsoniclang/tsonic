@@ -3,11 +3,8 @@ import { zeros, Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { IdList } from "../../base/identity/list.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { type OperationInputs, partSlots, resultOf } from "../../core/bodies/inputs.js";
-import { wholeSlot } from "../../core/bodies/fillers.js";
 import { Call } from "../../core/operations/call.js";
-import { FieldStep, PayloadStep, type Place, type Step } from "../../core/storage/place.js";
-import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { inputOf } from "../effects/course.js";
+import { appendRow, createList, editRow, type List, rowAt } from "../../platform/list.js";
 import type { Ledger } from "./access.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
@@ -16,7 +13,7 @@ import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import type { InstanceKey } from "../../core/storage/key.js";
-import { CaptureSlot, InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, isLoop, Slot } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
@@ -471,62 +468,4 @@ export function solveComparisons(course: Course, records: mut<Records>): void {
         }
     }
     if (!records.comparisons.solve()) throw new Error("No grounded comparison answer");
-}
-
-// A copy of a shared handle changes the storage of the handle. Its
-// payload is still the original payload. Only follow unique definitions.
-function copiedHandle(ledger: mut<Ledger>, held: Lending, slot: SlotId): RegionId | null {
-    let at = slot;
-    for (let i: uint32 = 0; i < ledger.body.rows.slots.count(); i += 1) {
-        ledger.work += 1;
-        const op = ledger.suppliers.fillers.only(at);
-        if (is<Write>(op)) {
-            const input = op.value;
-            if (!is<Id<Slot>>(input)) return null;
-            at = input;
-            continue;
-        }
-        if (!is<Copy | Move>(op)) {
-            if (!ledger.suppliers.fillers.original(at)) return null;
-            const original = ledger.behind(held, at);
-            return rowCount(original.ends) === 1 ? rowAt(original.ends, 0).region : null;
-        }
-        const place = is<Copy>(op) ? op.place : op.place;
-        const from = wholeSlot(ledger.body.rows, place);
-        if (from !== null) {
-            at = from;
-            continue;
-        }
-        const root = ledger.body.rows.places.at(place).root;
-        if (!is<Id<Slot>>(root) || !ledger.suppliers.fillers.original(root)) return null;
-        const source = ledger.reach(held, place);
-        if (source === null || rowCount(source.ends) !== 1) return null;
-        return rowAt(source.ends, 0).region;
-    }
-    return null;
-}
-
-export function lockIdentity(ledger: mut<Ledger>, held: Lending, entry: Entry): RegionId {
-    const grant = entry.status.grant;
-    if (grant === null) return entry.region;
-    const op = ledger.body.rows.operations.at(grant).operation;
-    if (!is<Call>(op) || op.inputs.count === 0) return entry.region;
-    const receiver = inputOf(ledger.body, op, 0);
-    if (!is<Id<Slot>>(receiver)) return entry.region;
-    const loan = ledger.suppliers.fillers.loan(receiver);
-    if (loan === null) return entry.region;
-    const place: Place = ledger.body.rows.places.at(loan.place);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count === 0) return entry.region;
-    const first: Step = ledger.body.rows.steps.at(ledger.body.rows.pool.at(place.steps, 0));
-    if (!is<PayloadStep>(first)) return entry.region;
-    const source = copiedHandle(ledger, held, root);
-    if (source === null || !ledger.storage.exact(source)) return entry.region;
-    let region = ledger.storage.payload(source, first.type);
-    for (let i: uint32 = 1; i < place.steps.count; i += 1) {
-        const step: Step = ledger.body.rows.steps.at(ledger.body.rows.pool.at(place.steps, i));
-        if (!is<FieldStep>(step)) return entry.region;
-        region = ledger.storage.field(region, step.position, step.type, true);
-    }
-    return ledger.storage.exact(region) ? region : entry.region;
 }

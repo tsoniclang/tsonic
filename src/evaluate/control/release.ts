@@ -134,7 +134,7 @@ export function discard(machine: mut<Machine>, source: Source, account: mut<Acco
     return null;
 }
 
-// An element that was never written is zero and owns nothing. Neither does the place of an entry that was removed.
+// An element that was never written is zero and owns nothing.
 export function element(machine: mut<Machine>, account: mut<Account>, elements: Elements): void {
     if (elements.left === 0) {
         machine.pop();

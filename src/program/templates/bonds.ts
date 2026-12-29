@@ -1,5 +1,4 @@
-import { type BodyId, type ClosureId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
+import { type BodyId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { Id } from "../../base/identity/id.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ThreadClaim } from "../../signatures/types/threads.js";
@@ -7,7 +6,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
-import { closureOwner, instanceOwner } from "../../verify/places/demands.js";
+import { instanceOwner } from "../../verify/places/demands.js";
 import type { Threads } from "../../verify/obligations/threads.js";
 import type { Demand } from "../applications/demand.js";
 import { reliedMethods } from "../targets/reliances.js";
@@ -53,7 +52,6 @@ export class Bonds {
     private links: List<Link>;
     private ties: List<Tie>;
     private wants: List<Want>;
-    private captures: PairIndex;
     // The number of the claims that have been answered.
     claimed: uint32;
 
@@ -61,19 +59,18 @@ export class Bonds {
         this.links = createList<Link>();
         this.ties = createList<Tie>();
         this.wants = createList<Want>();
-        this.captures = new PairIndex();
         this.claimed = 0;
     }
 
     // Null if the work is refused.
     private target(headers: Headers, demand: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
-        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration, reports);
+        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration(), reports);
         return demand.reserve(key, reports);
     }
 
     define(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, proof: Proof, position: uint32, reports: mut<Reports>): boolean {
         const caller = new Id<InstanceKey>(position);
-        const reach = proof.reach(proof.root(demand.key(position).declaration));
+        const reach = proof.reach(proof.root(demand.key(position).declaration()));
         const reason = reach.reason;
         if (reason !== null) appendRow(this.ties, new Tie(caller, reason));
         for (let i: uint32 = 0; i < reach.calls.count(); i += 1) {
@@ -82,10 +79,6 @@ export class Bonds {
             appendRow(this.links, new Link(caller, callee));
         }
         return true;
-    }
-
-    captured(this: mut<Bonds>, arrow: ClosureId, position: uint32): void {
-        this.captures.insert(closureOwner(arrow).number, position, 0);
     }
 
     worker(this: mut<Bonds>, site: Span, body: BodyId): void {
@@ -131,9 +124,6 @@ export class Bonds {
     }
 
     apply(threads: mut<Threads>): void {
-        for (let i: uint32 = 0; i < this.captures.count(); i += 1) {
-            threads.transferred(this.captures.leftAt(i), this.captures.rightAt(i));
-        }
         for (let i: uint32 = 0; i < rowCount(this.ties); i += 1) {
             const tie = rowAt(this.ties, i);
             threads.tie(instanceOwner(tie.body), tie.reason);

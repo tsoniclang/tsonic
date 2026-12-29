@@ -12,7 +12,7 @@ import type { ModuleKey } from "../../source/project.js";
 import { CursorMark, isLineBreak, type SourceCursor } from "../../source/cursor.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Span } from "../../source/span.js";
-import { decimal, identifierPart, identifierStart } from "../../patterns/characters.js";
+import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, passedText, QuotedText, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
 import { EscapedName, QuotedString, terminal, type Token } from "./token.js";

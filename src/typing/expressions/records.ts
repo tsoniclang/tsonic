@@ -146,15 +146,14 @@ export class RecordSite {
         this.probes = createList<Probe>();
     }
 
-    private discard(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, stack: mut<Stack>, reports: mut<Reports>): boolean {
+    private discard(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
         const probe = popRow(this.probes);
-        stack.checks = probe.checks;
         return probe.discard(context, rows, reports);
     }
 
     // The expression stopped before the pending sources and members could finish.
-    stop(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, stack: mut<Stack>, reports: mut<Reports>): void {
-        while (rowCount(this.probes) !== 0) this.discard(context, rows, stack, reports);
+    stop(this: mut<RecordSite>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
+        while (rowCount(this.probes) !== 0) this.discard(context, rows, reports);
     }
 
     // What the place asks for says which record it is. Several members of a union are tried one after the other.
@@ -180,7 +179,7 @@ export class RecordSite {
             return;
         }
         if (several) {
-            appendRow(this.probes, new Probe(context, rows, stack.checks, reports));
+            appendRow(this.probes, new Probe(context, rows, reports));
             stack.push(new Sources(task));
             for (let position = task.data.fields.count; position > 0; position -= 1) {
                 const inner = context.bindings.syntax();
@@ -216,7 +215,7 @@ export class RecordSite {
                 if (name !== null && names.find(name) === null) names.add(name, value.node);
             }
         }
-        const clean = this.discard(context, rows, stack, reports);
+        const clean = this.discard(context, rows, reports);
         if (reports.stopped()) return;
         if (clean && sound) this.choose(context, rows, stack, new Literal(task, move(names)), reports);
         else gather(context, stack, task, null);
@@ -244,7 +243,7 @@ export class RecordSite {
         if (members.count() === 1) gather(context, stack, task, members.at(0));
         else if (members.count() !== 0) {
             const first = members.at(0);
-            appendRow(this.probes, new Probe(context, rows, stack.checks, reports));
+            appendRow(this.probes, new Probe(context, rows, reports));
             appendRow(this.trials, new Trial(move(members)));
             stack.push(task);
             gather(context, stack, task, first);
@@ -261,11 +260,11 @@ export class RecordSite {
         const sound = !is<Faulty>(rows.expressions.at(stack.results.pop()).meaning);
         let trial = popRow(this.trials);
         const member = trial.members.at(trial.next);
-        if (this.discard(context, rows, stack, reports) && sound) trial.fitting.append(member);
+        if (this.discard(context, rows, reports) && sound) trial.fitting.append(member);
         trial.next += 1;
         if (trial.next < trial.members.count()) {
             const next = trial.members.at(trial.next);
-            appendRow(this.probes, new Probe(context, rows, stack.checks, reports));
+            appendRow(this.probes, new Probe(context, rows, reports));
             appendRow(this.trials, move(trial));
             stack.push(task);
             gather(context, stack, task, next);
@@ -411,8 +410,9 @@ export function gathered(context: mut<Context>, rows: mut<TypedRows>, task: Gath
         const place = types.fieldPosition(record, nameOf(syntax, field));
         if (place === null) throw new Error("The record has no such field");
         const type = types.argument(record, place);
-        const id = stored(context, rows, Destination.value(type, null), values.at(position), reports);
-        if (id !== null) appendRow(parts, new RecordPart(id, place, type));
+        const access = types.fieldAccess(record, place);
+        const id = stored(context, rows, Destination.field(type, access), values.at(position), reports);
+        if (id !== null) appendRow(parts, new RecordPart(id, place, type, access));
     }
     if (rowCount(parts) !== values.count()) return faulty(context, rows, task.node);
     const literal = rows.record(parts);

@@ -14,7 +14,7 @@ import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation } from "../types/domains/arithmetic.js";
 import { kindBoolean, kindString, kindArray, numeric } from "../types/domains/domains.js";
-import { arithmeticFails, conversionFails, isMinimum, shiftWidth, unaryFails } from "../types/builtins/faults.js";
+import { arithmeticFails, conversionFails, isMinimum, shiftWidth } from "../types/builtins/faults.js";
 import type { Types } from "../types/formation/formation.js";
 import { OpenNumber } from "../types/builtins/open-numbers.js";
 import { compareTruth, compareText, Relation, NumericConversion, NumericOperation, platformPower } from "../types/domains/operators.js";
@@ -44,7 +44,7 @@ export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmet
     const operation = op.operation.close(types.numericDomain(type));
     if (is<NumericConversion>(operation)) return new Convert(op.result, operation, op.left, op.fails);
     if (is<NumericOperation>(operation)) {
-        return right === null ? new Unary(op.result, operation, op.left, op.fails) : new Arithmetic(op.result, operation, op.left, right, op.fails);
+        return right === null ? new Unary(op.result, operation, op.left) : new Arithmetic(op.result, operation, op.left, right, op.fails);
     }
     if (right === null) throw new Error("Expected two operands");
     return new Compare(op.result, operation.relation, operation.domain, op.left, right);
@@ -170,10 +170,10 @@ export class Numbers {
         if (width !== null && right !== null && right.word3 >= width) return new InvalidShift(width, right.word3);
         if (left !== null && right !== null && !platformPower(op.operator, op.domain)) {
             let calculation = new Calculation();
-            const result = calculation.calculate(op.operator, op.domain, op.policy, left, right);
+            const result = calculation.calculate(op.operator, op.domain, left, right);
             this.record(op.result, result);
             if (op.fails && result !== null) map.prove(position);
-        } else if (op.fails && !arithmeticFails(operation, left, right)) map.prove(position);
+        } else if (op.fails && !arithmeticFails(operation, right)) map.prove(position);
         return null;
     }
 
@@ -186,18 +186,12 @@ export class Numbers {
                 if (op.fails && !conversionFails(new NumericConversion(op.from, op.to, op.policy), null)) map.prove(position);
                 return;
             }
-            const result = calculation.convert(bits, op.from, op.to, op.policy);
+            const result = calculation.convert(bits, op.from, op.to);
             this.record(op.result, result);
             if (op.fails && result !== null) map.prove(position);
         } else {
             const bits = this.value(types, map, op.operand);
-            if (bits === null) {
-                if (op.fails && !unaryFails(new NumericOperation(op.operator, op.domain, op.policy), null)) map.prove(position);
-                return;
-            }
-            const result = calculation.calculate(op.operator, op.domain, op.policy, bits, null);
-            this.record(op.result, result);
-            if (op.fails && result !== null) map.prove(position);
+            if (bits !== null) this.record(op.result, calculation.calculate(op.operator, op.domain, bits, null));
         }
     }
 }

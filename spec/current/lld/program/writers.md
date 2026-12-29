@@ -183,7 +183,11 @@ overload with `main`. The compiler admits a private source module with
 no path from a user import or ambient list. Import the registered launch
 export when present and the application main for `start`. Check, lower
 and verify these functions once with the rest of the sources. Attribute
-errors to the registration. A plain job requires no launch declaration.
+the generated module to the registration of `launch`. Without one,
+attribute it to the module of the admitted statement that asks for a
+fresh executor. If several qualify, use the smallest `ModuleKey`. The
+order of descriptions never changes a path or a finding. A plain job
+requires no launch declaration.
 
 At an executor receiver callback pass the receiver as its hidden executor.
 For a fresh callback emit an ordinary private call at the evaluation of

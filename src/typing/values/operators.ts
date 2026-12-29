@@ -73,13 +73,11 @@ export class ArithmeticRequest implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly operator: NumericOperator;
     readonly expected: Expectation;
-    readonly checked: boolean;
 
-    constructor(node: NodeId, operator: NumericOperator, expected: Expectation, checked: boolean) {
+    constructor(node: NodeId, operator: NumericOperator, expected: Expectation) {
         this.node = node;
         this.operator = operator;
         this.expected = expected;
-        this.checked = checked;
     }
 }
 
@@ -90,8 +88,8 @@ export function shiftInRange(context: Context, operation: SelectedOperation, row
 }
 
 // Whether the operation can fail with what is known about its operands. A value of a type parameter is never known.
-export function canFail(types: Types, operation: SelectedOperation, left: NumericBits | null, right: NumericBits | null): boolean {
-    if (is<NumericOperation>(operation)) return arithmeticFails(operation, left, right);
+export function canFail(types: Types, operation: SelectedOperation, right: NumericBits | null): boolean {
+    if (is<NumericOperation>(operation)) return arithmeticFails(operation, right);
     const set = types.numbers(operation.type);
     if (set === null) throw new Error("Expected numeric types");
     return operation.fails(set, right);
@@ -132,6 +130,6 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
         }
     }
     const domain = numeric(types.kind(type));
-    if (domain === null) return new OpenOperation(operator, type, request.checked);
-    return NumericOperation.select(operator, domain, request.checked);
+    if (domain === null) return new OpenOperation(operator, type);
+    return NumericOperation.select(operator, domain);
 }

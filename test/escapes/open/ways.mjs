@@ -6,8 +6,8 @@ export const head = fixture => `
 async function none(): Task<void> { }
 ${fixture?.start ?? 'async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }'}
 class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } add(this: Log, d: int64): void { this.n.store(this.n.load() * 10 + d); } }
-class Quiet { log: Shared<Log>; d: int64; constructor(log: Shared<Log>, d: int64) { this.log = copy(log); this.d = d; } @drop end(this: mut<Quiet>): void { this.log.value.add(this.d); } }
-class Loud { log: Shared<Log>; d: int64; constructor(log: Shared<Log>, d: int64) { this.log = copy(log); this.d = d; } @drop end(this: mut<Loud>): void { this.log.value.add(this.d); const t = start(); } }
+class Quiet { log: Shared<Log>; d: int64; constructor(log: Shared<Log>, d: int64) { this.log = log.clone(); this.d = d; } @drop end(this: mut<Quiet>): void { this.log.value.add(this.d); } }
+class Loud { log: Shared<Log>; d: int64; constructor(log: Shared<Log>, d: int64) { this.log = log.clone(); this.d = d; } @drop end(this: mut<Loud>): void { this.log.value.add(this.d); const t = start(); } }
 type Good = Shared<Quiet>;
 type Bad = Shared<Loud>;
 class Box<X> { two: { a: X, b: X }; constructor(two: owned<{ a: X, b: X }>) { this.two = move(two); } }

@@ -9,23 +9,11 @@ import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindCallable, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { children } from "../../types/relations/substitution.js";
-import { Application, ClassType, InterfaceType, LibraryType, PassingMode, RecordType, Signature, type TypeId,
+import { children, sameHead } from "../../types/relations/substitution.js";
+import { Application, PassingMode, Signature, type TypeId,
     type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { parameterCount, written } from "../closures/arrows.js";
 import type { Context } from "../context/context.js";
-
-// A constructor supplied in the prefix has already expanded. Never guess one by reversing an alias. Records have the same head
-// if they have the same names.
-function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
-    const p = types.at(pattern).shape;
-    const a = types.at(actual).shape;
-    if (is<ClassType>(p)) return is<ClassType>(a) && p.declaration.same(a.declaration);
-    if (is<InterfaceType>(p)) return is<InterfaceType>(a) && p.declaration.same(a.declaration);
-    if (is<LibraryType>(p)) return is<LibraryType>(a) && p.family.same(a.family);
-    if (is<RecordType>(p)) return is<RecordType>(a) && p.names.set === a.names.set;
-    return is<Application>(p) && is<Application>(a) && p.head.same(a.head);
-}
 
 // A slot without a site has no type yet.
 export class Slot implements ImplicitlyCopyable {

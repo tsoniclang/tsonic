@@ -264,10 +264,10 @@ test("an input of a closure whose body is known is followed too", () => {
 });
 
 test("an operation without loans still brings them to the handler", () => {
-    // let x = 1; const y = 1; const l: int32 = x; x = 1; try { y + y; } catch { one(l); }
-    const body = checked => ({ slots: [local(int), local(int), loan(int, "read"), temporary(int, 1), { kind: "error", type: int, scope: 2 }], scopes: 3,
+    // let x = 1; const y = 1; const l: int32 = x; x = 1; try { y / y; } catch { one(l); }
+    const body = divide => ({ slots: [local(int), local(int), loan(int, "read"), temporary(int, 1), { kind: "error", type: int, scope: 2 }], scopes: 3,
         operations: [set(0), set(1), lend(2, 0, "read"), set(0), { kind: "protect", error: 4,
-            body: [{ kind: "scope", mark: 1, body: [{ kind: "sum", to: 3, left: 1, right: 1, checked }] }],
+            body: [{ kind: "scope", mark: 1, body: [{ kind: "arithmetic", to: 3, left: 1, right: 1, divide }] }],
             handler: [{ kind: "scope", mark: 2, body: [call(0, [2])] }] }] });
     assert.deepEqual(check(body(true)), ["ACCESS03 3 2"]);
     assert.deepEqual(check(body(false)), []);

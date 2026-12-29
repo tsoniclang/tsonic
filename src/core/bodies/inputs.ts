@@ -4,10 +4,11 @@ import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../operations/build.js";
 import { type Body, bodyRows, type BodyRows } from "./body.js";
 import { Call, ValueTarget } from "../operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "../operations/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary } from "../operations/compute.js";
 import type { ModuleConstantId } from "../storage/key.js";
 import type { Constant, ConstantId } from "../storage/constant.js";
-import { Background, Advance, Element, Entry, Produce, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
+import { Background, Advance, Element, Produce, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start,
+    ThrowExit, Yield } from "../operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../operations/parts.js";
 import { ElementStep, type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "../storage/place.js";
@@ -158,10 +159,6 @@ function compute<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Co
     } else if (is<Unary>(operation)) operand(out, body, operation.operand);
     else if (is<Not>(operation)) operand(out, body, operation.operand);
     else if (is<Convert>(operation)) operand(out, body, operation.operand);
-    else if (is<Find>(operation)) {
-        place(out, body, operation.map, false, false);
-        operand(out, body, operation.key);
-    }
     else tested(out, body, operation);
 }
 
@@ -267,7 +264,6 @@ function computedSlot(operation: Compute): SlotId | null {
     if (is<Not>(operation)) return operation.result;
     if (is<Convert>(operation)) return operation.result;
     if (is<OpenCompute>(operation)) return operation.result;
-    if (is<Find>(operation)) return operation.result;
     return is<Test>(operation) ? operation.result : withoutResult(operation);
 }
 
@@ -282,7 +278,6 @@ export function resultOf(operation: Operation): SlotId | null {
     if (is<Advance>(operation)) {
         const item = operation.item;
         if (is<Element>(item)) return item.at;
-        if (is<Entry>(item)) return item.at;
         return is<Produce>(item) ? item.value : item.value;
     }
     if (is<Compute>(operation)) return computedSlot(operation);

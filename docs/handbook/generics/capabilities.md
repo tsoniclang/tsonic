@@ -6,16 +6,16 @@ spec: ["OWNERSHIP.md", "GENERICS.md", "lld/05-generics.md", "lld/09-concurrency.
 
 ## Ask to copy a value
 
-`Copyable` allows an explicit copy. The class opts in and the compiler checks that its contents support copying too.
+`Clone` allows an explicit copy. The class opts in and the compiler checks that its contents support copying too.
 
 ```ts {file="backup.ts" call='saved()' gives='6'}
-class Rate implements Copyable {
+class Rate implements Clone {
     cents: int32;
     constructor(cents: int32) { this.cents = cents; }
 }
 
-function backup<T extends Copyable>(value: T): T {
-    return copy(value);
+function backup<T extends Clone>(value: T): T {
+    return value.clone();
 }
 
 export function saved(): int32 {
@@ -29,8 +29,8 @@ export function saved(): int32 {
 An unrestricted type parameter might be a list. A list cannot supply this capability.
 
 ```ts {file="list.ts" refused="BOUND01"}
-function backup<T extends Copyable>(value: T): T {
-    return copy(value);
+function backup<T extends Clone>(value: T): T {
+    return value.clone();
 }
 
 export function count(): uint32 {
@@ -49,10 +49,10 @@ To keep both lists, [build a new list](../ownership/copying.md#build-a-fresh-lis
 
 ## Allow an implicit copy
 
-`ImplicitlyCopyable` also permits a copy in a value position without writing `copy`. This includes returning a field as an owned result.
+`Copy` also permits a copy in a value position without writing `clone()`. This includes returning a field as an owned result.
 
 ```ts {file="pick.ts" call='price()' gives='80'}
-function first<T extends ImplicitlyCopyable>(items: T[]): T {
+function first<T extends Copy>(items: T[]): T {
     return items[0];
 }
 
@@ -62,7 +62,7 @@ export function price(): int32 {
 }
 ```
 
-A type that only supports `Copyable` still requires the explicit operation.
+A type that only supports `Clone` still requires the explicit operation.
 
 ## Preserve a value that might need finishing
 
@@ -78,13 +78,13 @@ export function tidy(): void {
 
 ```errors
 function discard<T>(item: owned<T>): void {}
-                                           ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.
+                                           ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Clone>.
 ```
 
 Hand the value back, store it for the caller or give it to another owner. For a slot that must discard old contents a copy bound rules out types with a finish obligation.
 
 ```ts {file="slot.ts" call='last()' gives='12'}
-class Slot<T extends Copyable> {
+class Slot<T extends Clone> {
     value: T;
     constructor(value: owned<T>) { this.value = move(value); }
     set(this: mut<this>, next: owned<T>): void {
@@ -117,7 +117,7 @@ export function seats(): uint32 {
 
 ## Require a plain representation
 
-Use `T extends Plain` when the implementation stores values in a [device buffer](../gpu/buffers.md). Every bit pattern must represent a value. A fixed array of numbers is plain and still has one owner. A generic function that also needs to copy a value silently uses `T extends Plain & ImplicitlyCopyable`. See the [map example](../gpu/kernels.md#pass-a-function-through-a-wrapper).
+Use `T extends Plain` when the implementation stores values in a [device buffer](../gpu/buffers.md). Every bit pattern must represent a value. A fixed array of numbers is plain and still has one owner. A generic function that also needs to copy a value silently uses `T extends Plain & Copy`. See the [map example](../gpu/kernels.md#pass-a-function-through-a-wrapper).
 
 ## Pass a value to another thread
 

@@ -1,24 +1,33 @@
 import type { Id } from "../../base/identity/id.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 
 // Identities that bodies refer to. What they stand for is in `Program`.
 
-// A selected function, method, constructor or operator.
+// A selected function, method, constructor, operator or structural copy.
 export class InstanceKey implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
+    private readonly source: DeclarationId | null;
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;
     // The first arrow that the call gives to an `ast` parameter. Null for a function without one, and for its definition.
     readonly quotes: NodeId | null;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
-        this.declaration = declaration;
+    constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
+        if (declaration === null && (owner === null || actuals.count !== 0 || quotes !== null)) throw new Error("Invalid copy key");
+        this.source = declaration;
         this.owner = owner;
         this.actuals = actuals;
         this.quotes = quotes;
+    }
+
+    made(): boolean { return this.source === null; }
+
+    declaration(): DeclarationId {
+        const source = this.source;
+        if (source === null) throw new Error("A structural copy has no written declaration");
+        return source;
     }
 }
 

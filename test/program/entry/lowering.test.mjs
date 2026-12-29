@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 
 let api;
 before(async () => {
@@ -17,8 +16,7 @@ function compile(text, external = null) {
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (external !== null) {
-        api.addModule(project, "app", "native.ts", Buffer.from(external.text));
-        nameAll(api, project, { instance: "app", module: "native.ts" }, external.text, external.named);
+        api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(external.text, external.named)));
     }
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);

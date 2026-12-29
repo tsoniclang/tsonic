@@ -85,7 +85,7 @@ export class ValueCase implements ImplicitlyCopyable {
         let peers = new Peers();
         const bare = peers.inspect(context.bindings.syntax(), label, reports) !== null;
         const expected = bare && types.numbers(type) !== null ? type : null;
-        const right = checkExpression(context, rows, new Request(label, expected, false, false), reports);
+        const right = checkExpression(context, rows, new Request(label, expected, false), reports);
         if (right === null) return null;
         const row: TypedExpression = rows.expressions.at(right);
         const meaning = row.meaning;

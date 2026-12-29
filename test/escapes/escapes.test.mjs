@@ -131,7 +131,7 @@ test("a T of numeric types has an operation exactly if every type of its bound h
         if (String(found) !== String(wanted)) wrong.push(`${name}: ${found}, the rules say ${wanted}`);
     }
     assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} of ${position}`);
-    assert.equal(position, 66 * 806); // Each unordered pair of the twelve types with every operation.
+    assert.equal(position, 66 * 787); // Each unordered pair of the twelve types with every operation.
 });
 test("a random function with a bound of numeric types is accepted", () => {
     for (let seed = 1; seed <= 60; seed += 1) {

@@ -1,20 +1,49 @@
+import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function platformContracts(client, compile, whole, range, use) {
+    test("empty origins require an explicit no escape from every external input", () => {
+        const entry = `import { log } from "./native.ts";
+            export function run(a: string): origins<() => string, never> { return log(a, 5); }`;
+        const plain = "export declare function log(a: string, count: int32): origins<() => string, never>;";
+        const no = { escapes: "no" };
+        function check(inputs, refused = []) {
+            const named = [{ id: "log", name: "log", facts: { ...whole, inputs } }];
+            compile(entry, { native: plain, named, refused });
+        }
+        check([no, no]);
+        check([no, {}], ["EXTERNAL02"]);
+        check([{ escapes: "result" }, no], ["EXTERNAL02"]);
+        const native = "export declare function log(a: string): () => string;";
+        const named = [{ id: "log", name: "log", facts: { ...whole, inputs: [no] } }];
+        compile(entry.replace("log(a, 5)", "log(a)"), { native, named, refused: ["EXTERNAL02"] });
+    });
+
+    test("empty origins also check the receiver of an external method", () => {
+        const native = "export declare class Handle { reader(this: Handle): origins<() => string, never>; }";
+        const entry = `import { Handle } from "./native.ts";
+            export function run(h: Handle): origins<() => string, never> { return h.reader(); }`;
+        for (const receiver of [{ escapes: "no" }, { escapes: "result" }, {}]) {
+            const named = [
+                { name: "Handle", id: "handle", facts: { category: "owner", release: "platform" } },
+                { name: "Handle.reader", id: "reader", facts: { ...whole, receiver } }
+            ];
+            compile(entry, { native, named, refused: receiver.escapes === "no" ? [] : ["EXTERNAL02"] });
+        }
+    });
+
     test("failure detail reads one Error and returns an owned optional nominal value", () => {
         const native = "export class D {}\nexport declare function inspect(error: Error): D | null;";
         const entry = 'import { inspect } from "./native.ts"; export function run(e: Error): void { const d = inspect(e); }';
-        const facts = { ...whole, runtime: "failure.detail", reenters: false, inputs: [{ escapes: "no" }] };
+        const facts = { ...whole, reenters: false, inputs: [{ escapes: "no" }] };
         const named = [{ name: "inspect", id: "inspection", facts }];
-        assert.equal(client().runtimeRole(compile(entry, { native, named }), 0), "failure.detail");
-        for (const invalid of [native.replace("D | null", "D"), native.replace("D | null", "string | null"),
-            native.replace("error: Error", "error: string")]) {
-            compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
-        }
-        for (const invalid of [{ reenters: true }, { fails: true }]) {
-            compile(entry, { native, named: [{ ...named[0], facts: { ...facts, ...invalid } }], refused: ["EXTERNAL02"] });
-        }
+        const program = compile(entry, { native, named });
+        assert.equal(client().runtimeRole(program, 0), null);
+        assert.equal(client().entryFailure(program), false);
+        compile(entry, { native: native.replace("D | null", "string | null"), named });
+        facts.inputs[0].escapes = "result";
+        compile(entry, { native, named, refused: ["EXTERNAL02"] });
     });
 
     test("an uncaught failure transfers its owned report to the listener path", () => {
@@ -91,7 +120,9 @@ export function platformContracts(client, compile, whole, range, use) {
         const program = compile(entry, { native, named });
         assert.equal(client().externalCount(program), 0);
         const entries = range(client().typeCount(program)).map(i => range(3).map(field => client().classField(program, i, field)).join("/"));
-        for (const expected of ["reader#ptr/pointer.Pointer/open", "reader#time//closed", "local//closed", "none/none/none"])
+        const source = inlineDeclarations(native, named);
+        const link = name => "source:app/native.ts#" + source.indexOf("export declare class " + name);
+        for (const expected of [link("Address") + "/pointer.Pointer/open", link("Calendar") + "//closed", "local//closed", "none/none/none"])
             assert.ok(entries.includes(expected), expected);
     });
 
@@ -99,7 +130,7 @@ export function platformContracts(client, compile, whole, range, use) {
         const native = "export declare function root(value: float64): float64;";
         const foreign = { module: "std.math", name: "sqrt" };
         const named = [{ name: "root", id: "root", facts: { ...whole, foreign, inputs: [{}] } }];
-        compile('import { root } from "./native"; export function run(): void {}', { native, named, refused: ["IN10"] });
+        compile('import { root } from "./native"; export function run(): void {}', { native, named, refused: ["ATTR03"] });
     });
 
     test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
@@ -133,59 +164,51 @@ export function platformContracts(client, compile, whole, range, use) {
             compile(use, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
         }
         for (const change of [{ symbol: "copy bytes" }, { archive: "" }, { abi: "system" }, { archives: { linux: "../bad.a" } }, { archives: { macos: "/bad.a" } }]) {
-            compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["IN10"] });
+            compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["ATTR03"] });
         }
         for (const byteCount of [-1, 1.5, 4294967296]) {
-            compile(use, { native, named: named({ inputs: [{ escapes: "no", byteCount }, ...inputs.slice(1)] }), refused: ["IN10"] });
+            compile(use, { native, named: named({ inputs: [{ escapes: "no", byteCount }, ...inputs.slice(1)] }), refused: ["ATTR03"] });
         }
     });
 
     test("a damaged installation stops outside application failure", () => {
         const native = "export declare function stop(message: string): never;";
         const entry = 'import { stop } from "./native.ts"; export function run(): never { return stop("invalid answer"); }';
-        const facts = { ...whole, runtime: "failure.damaged", ends: false, reenters: false, inputs: [{ escapes: "no" }] };
+        const facts = { ...whole, ends: false, reenters: false, inputs: [{ escapes: "no" }] };
         const named = [{ name: "stop", id: "damaged", facts }];
         const program = compile(entry, { native, named });
-        assert.equal(client().runtimeRole(program, 0), "failure.damaged");
+        assert.equal(client().runtimeRole(program, 0), null);
         assert.equal(client().externalEnds(program, 0), false);
-        facts.fails = true;
+        assert.equal(client().entryFailure(program), false);
+        facts.ends = true;
         compile(entry, { native, named, refused: ["EXTERNAL02"] });
     });
 
-    test("endpoint adoption and a lease projection admit a closed union of nominal payloads", () => {
+    test("adoption consumes a payload and a lease lends it to the caller", () => {
         const native = `export declare class File {}
     export declare class Socket {}
     export declare class Token {}
-    type Payload = File | Socket | Token;
+    export type Payload = File | Socket | Token;
     export declare class Endpoint implements Copy {}
     export declare class Lease {}
     export declare function adopt(file: owned<Payload>): Endpoint;
     export declare function file(lease: Lease): borrow<Payload, lease>;`;
-        const entry = 'import { Endpoint } from "./native.ts"; export function run(): void {}';
+        const entry = `import { adopt, file, Endpoint, Lease, Payload } from "./native.ts";
+            export function take(f: owned<Payload>): Endpoint { return adopt(move(f)); }
+            export function get(l: Lease): borrow<Payload, l> { return file(l); }`;
         const owner = { category: "owner", release: "platform" };
         const rules = {
             File: owner, Socket: owner, Token: owner,
-            Endpoint: { category: "handle", identity: true, runtime: "io.endpoint" },
-            adopt: { ...whole, runtime: "io.adopt", reenters: false, inputs: [{}] },
-            Lease: { ...owner, runtime: "io.lease" },
-            file: { ...whole, runtime: "io.file", fails: true, reenters: false, inputs: [{ escapes: "result" }] }
+            Endpoint: { category: "handle", identity: true },
+            adopt: { ...whole, reenters: false, inputs: [{ keeps: true }] },
+            Lease: owner,
+            file: { ...whole, fails: true, reenters: false, inputs: [{ escapes: "result" }] }
         };
         const named = Object.entries(rules).map(([name, facts]) => ({ name, id: name, facts }));
         compile(entry, { native, named });
-        compile(entry, { native: native.replace(" | Token", " | int32"), named, refused: ["EXTERNAL02", "EXTERNAL02"] });
-        compile(entry, { native: native.replace("File | Socket | Token", "File"), named });
+        compile(entry.replace("return adopt", "adopt(move(f)); return adopt"), { native, named, refused: ["LOCAL01"] });
         compile(entry, { native: native.replace("owned<Payload>", "Payload"), named, refused: ["EXTERNAL02"] });
-        compile(entry, { native: native.replace("borrow<Payload, lease>", "Payload"), named, refused: ["EXTERNAL02"] });
-        compile(entry, { native: native.replace("lease: Lease", "lease: File"), named, refused: ["EXTERNAL02"] });
-        const members = native.slice(0, native.indexOf("export declare class Endpoint")) + `
-            export declare class Endpoint implements Copy { constructor(file: owned<Payload>); }
-            export declare class Lease { file(): borrow<Payload, this>; }`;
-        const old = named.slice(0, 3).concat([
-            { name: "Endpoint", id: "E", facts: rules.Endpoint },
-            { name: "Endpoint.constructor", id: "a", facts: rules.adopt },
-            { name: "Lease", id: "L", facts: rules.Lease },
-            { name: "Lease.file", id: "b", facts: { ...rules.file, receiver: { escapes: "result" }, inputs: [] } }
-        ]);
-        compile(entry, { native: members, named: old, refused: ["EXTERNAL02", "EXTERNAL02"] });
+        rules.file.inputs[0].escapes = "no";
+        compile(entry, { native, named, refused: ["EXTERNAL02"] });
     });
 }

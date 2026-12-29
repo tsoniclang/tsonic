@@ -5,13 +5,13 @@ import type { BodyRows } from "../../core/bodies/body.js";
 import { Inputs, resultOf } from "../../core/bodies/inputs.js";
 import { blocksOf } from "../../core/bodies/walk.js";
 import { InterfaceBuild, Join, Quoted } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, externalOfTarget, SlotTarget } from "../../core/operations/call.js";
-import { Find, OpenCompute } from "../../core/operations/compute.js";
+import { Call, externalOfTarget, SlotTarget } from "../../core/operations/call.js";
+import { OpenCompute } from "../../core/operations/compute.js";
 import { Advance, Await, Background, Choose, Element, Leave, Protect, Start, ThrowExit, Yield } from "../../core/operations/control.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { Block } from "../../core/storage/block.js";
-import { AbsentConstant, AggregateConstant, FilledConstant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, FilledConstant, ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { issueKERNEL01, issueKERNEL02, issueKERNEL06 } from "../../diagnostics/codes.js";
 import { chargePublication, chargeSpecialization } from "../../diagnostics/dimensions.js";
@@ -58,12 +58,12 @@ function enter(stack: mut<List<Guarded>>, plan: mut<KernelPlan>, block: Block, t
 
 function permitted(program: Program, operation: Operation): boolean {
     if (is<Advance>(operation)) return is<Element>(operation.item);
-    if (is<Await | Background | Start | Yield | Protect | Find | Join | InterfaceBuild | OpenCompute | Quoted>(operation)) return false;
+    if (is<Await | Background | Start | Yield | Protect | Join | InterfaceBuild | OpenCompute | Quoted>(operation)) return false;
     if (is<Leave>(operation)) return !is<ThrowExit>(operation.exit);
     if (!is<Call>(operation)) return true;
     const target = operation.target;
     if (is<SlotTarget>(target)) return false;
-    if (!is<MachineTarget>(target)) return !is<BuiltInTarget>(target);
+    if (!is<MachineTarget>(target)) return true;
     const action = target.operation;
     if (is<ReplaceValue>(action)) return true;
     const kind = program.types.kind(target.type);
@@ -149,8 +149,7 @@ class Inspection {
             const constant = this.program.rows.constants.at(this.operands.values.at(i));
             if (is<TextConstant>(constant)) {
                 if (!literal) return false;
-            } else if (is<PatternConstant>(constant)) return false;
-            else {
+            } else {
                 const type = is<ScalarConstant>(constant) ? constant.type : is<AggregateConstant>(constant) ? constant.type
                     : is<AbsentConstant>(constant) ? constant.type : is<FilledConstant>(constant) ? constant.type
                     : is<StaticConstant>(constant) ? constant.type : null;
@@ -173,7 +172,7 @@ class Inspection {
         if (!is<Call>(op)) return false;
         const external = externalOfTarget(op.target);
         if (external === null) {
-            if (!is<BuiltInTarget | MachineTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
+            if (!is<MachineTarget>(op.target) && instance.calls.lookup(id.position, 0) === null) {
                 return this.visits.refuse(issueKERNEL02, origin, index, reports);
             }
             this.visits.follow(index, id, guard, 0);

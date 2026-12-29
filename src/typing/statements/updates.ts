@@ -71,7 +71,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (known !== null && writtenNumber(context.bindings.syntax(), this.source) !== null) {
             return this.declared(context, rows, known, null, reports);
         }
-        const request = new Request(this.source, this.expected(context, left.type, known, reports), false,false);
+        const request = new Request(this.source, this.expected(context, left.type, known, reports), false);
         const expression = checkExpression(context, rows, request, reports);
         if (expression === null) return null;
         const value: TypedExpression = rows.expressions.at(expression);
@@ -87,7 +87,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
     private numeric(context: mut<Context>, rows: mut<TypedRows>, expression: ExpressionId, reports: mut<Reports>): Update | null {
         const left: TypedExpression = rows.expressions.at(this.place);
         const value: TypedExpression = rows.expressions.at(expression);
-        const request = new ArithmeticRequest(this.node, this.operator, null, false);
+        const request = new ArithmeticRequest(this.node, this.operator, null);
         const selected = arithmetic(context, request, left, value, reports);
         if (selected === null) return null;
         const outOfRange: Finding | null = shiftInRange(context, selected, rows, this.node, expression);
@@ -95,7 +95,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return null;
         }
-        const fails = canFail(context.headers.types(), selected, null, rows.known.bits(rows.expressions, expression));
+        const fails = canFail(context.headers.types(), selected, rows.known.bits(rows.expressions, expression));
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(this.node);
             rows.fail(expression);
@@ -108,7 +108,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
     // The old value is the first input.
     private declared(context: mut<Context>, rows: mut<TypedRows>, overloads: Overloads, right: ExpressionId | null,
         reports: mut<Reports>): Combine | null {
-        const use = new OperatorUse(this.node, false, overloads, this.place, right);
+        const use = new OperatorUse(this.node, overloads, this.place, right);
         const call = checkExpression(context, rows, use, reports);
         if (call === null) return null;
         const result: TypedExpression = rows.expressions.at(call);

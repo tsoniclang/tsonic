@@ -3,8 +3,8 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type ArrayBuild, type ArrayFill, type Begin, ClosureBuild, type Complete, InterfaceBuild, type Join, type Quoted, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
-import { type Arithmetic, type Bound, Compare, type Convert, type Find, type Not, type OpenCompute, type Test, type Unary } from "../../core/operations/compute.js";
+import { Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import { type Arithmetic, type Bound, Compare, type Convert, type Not, type OpenCompute, type Test, type Unary } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant } from "../../core/storage/constant.js";
 import type { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
 import { partSlots, resultOf } from "../../core/bodies/inputs.js";
@@ -23,7 +23,6 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { rowAt, rowCount } from "../../platform/list.js";
 import { grows, kindAbsence, kindCallable } from "../../types/domains/domains.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
-import { builtLock } from "../../types/builtins/operations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
@@ -75,9 +74,7 @@ class LoanBody {
         if (is<Id<ExternalKey>>(target)) return this.nodes.outside;
         if (is<ValueTarget>(target)) return this.nodes.functionInput(this.type(target.callee), position);
         if (is<SlotTarget>(target)) return position === 0 ? null : this.nodes.member(this.type(this.taken(call, 0)), target.position, position);
-        if (!is<BuiltInTarget>(target)) return null;
-        const result = call.result;
-        return target.operation.same(builtLock) && result !== null ? this.nodes.guard(this.body.rows.slots.at(result).type) : null;
+        return null;
     }
 
     // Where the result of the call comes from.
@@ -114,33 +111,31 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         }
     }
     const target = call.target;
-    if (!is<BuiltInTarget | MachineTarget>(target) || call.inputs.count === 0) return;
+    if (!is<MachineTarget>(target) || call.inputs.count === 0) return;
     const first = at.taken(call, 0);
     const list = at.loan(first);
     if (list === null) return;
-    if (is<MachineTarget>(target) && is<SliceAction>(target.operation)) {
+    if (is<SliceAction>(target.operation)) {
         // A part of a list, an array or another part.
         const part = result === null ? null : at.loan(result);
         if (part !== null) table.part(list, part, grows(at.program.types.kind(at.type(first))));
         return;
     }
-    if (is<MachineTarget>(target)) {
-        const action = target.operation;
-        if (is<ReplaceValue>(action)) {
-            table.replaced.replace(list, 1);
-            return;
-        }
-        if (is<Storage>(action)) {
-            if (is<Transfer>(action.action)) {
-                const other = at.taken(call, 2);
-                const source = at.loan(other);
-                if (source !== null) {
-                    table.same(list, source);
-                    table.changed.replace(source, 1);
-                }
-            } else if (elementUse(target) === null) return;
-        } else if (!is<ListAction>(action) || is<Len>(action.action)) return;
-    } else if (!target.operation.inputs.at(0).mutable()) return;
+    const action = target.operation;
+    if (is<ReplaceValue>(action)) {
+        table.replaced.replace(list, 1);
+        return;
+    }
+    if (is<Storage>(action)) {
+        if (is<Transfer>(action.action)) {
+            const other = at.taken(call, 2);
+            const source = at.loan(other);
+            if (source !== null) {
+                table.same(list, source);
+                table.changed.replace(source, 1);
+            }
+        } else if (elementUse(target) === null) return;
+    } else if (!is<ListAction>(action) || is<Len>(action.action)) return;
     table.changed.replace(list, 1);
     // Elements that go away are released in their place.
     const access = elementUse(target);
@@ -215,7 +210,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
 }
 
 // A new operation needs a decision here even if no test uses it to pass on a loan.
-function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Convert | OpenCompute | Bound | Test | Find
+function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Convert | OpenCompute | Bound | Test
     | Begin | Complete | ArrayBuild | ArrayFill | Join | Quoted | Unpack | UnpackList
     | Scope | Choose | Loop | Protect | Leave | Start | Background | Await | Yield | Advance): void {}
 
@@ -382,7 +377,8 @@ export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes, 
         if (selected !== null && !selected.body(number)) continue;
         const at = new LoanBody(program, bodies, known, number);
         for (let id = at.code.nextReached(0); id !== null; id = at.code.nextReached(id.position + 1)) {
-            const operation = at.body.row(id).operation;
+            const row = at.body.row(id).operation;
+            const operation = selected !== null && is<Call>(row) ? selected.call(number, id, row) : row;
             const first = rowCount(table.edges);
             scanOperation(table, at, operation, outside);
             checkResults(table, at, first, operation);

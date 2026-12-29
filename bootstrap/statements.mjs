@@ -24,7 +24,7 @@ function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
     for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),
         ...result.map((place, i) => ["result", i, place])]) {
-        for (const name of ["keeps", "escapes", "accepts", "region", "guard", "executor"]) {
+        for (const name of ["keeps", "escapes", "accepts", "region", "executor"]) {
             if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
         }
         if (input.byteCount !== undefined) yield ["stateFact", id, subject, position, "byteCount", String(input.byteCount)];
@@ -47,13 +47,6 @@ export function state(api, project, rows) {
     }
 }
 export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
-
-// The functions of a file that have no body: `named` has the id, the name and the facts of each.
-export function nameAll(api, project, { instance, module }, text, named) {
-    api.nameItems(project, instance, module, text);
-    for (const { id, name } of named) api.nameItem(project, name, id);
-    for (const { id, facts } of named) stateFacts(api, project, id, facts);
-}
 
 // The text that the compiler makes of a library. An item with `members` is the head of a type.
 export function textOf(items) {
@@ -161,22 +154,45 @@ export function namedOf(prefix, text, operations) {
 function literal(value) {
     if (Array.isArray(value)) return "[" + value.map(literal).join(", ") + "]";
     if (value === null || typeof value !== "object") return JSON.stringify(value);
-    return "{ " + Object.entries(value).map(([key, item]) => key + ": " + literal(item)).join(", ") + " }";
+    return "{ " + Object.entries(value).filter(([, item]) => item !== undefined).map(([key, item]) => key + ": " + literal(item)).join(", ") + " }";
+}
+
+function attribute({ facts, parameters, members = [] }) {
+    const fields = [];
+    for (const member of members) {
+        const parts = attribute(member);
+        fields.push(member.name + ": " + (parts.length === 1 ? parts[0] : "[" + parts.join(", ") + "]"));
+    }
+    const args = [];
+    if (facts) {
+        const { inputs = [], ...whole } = facts;
+        for (const key of ["receiver", "result", "types"]) {
+            if (whole[key] && !Object.keys(whole[key]).length) delete whole[key];
+        }
+        for (const [i, input] of inputs.entries()) {
+            if (!input || !Object.keys(input).length) continue;
+            fields.push(parameters[i].name + ": native(" + literal(input) + ")");
+        }
+        args.push("native(" + literal(whole) + ")");
+    }
+    if (fields.length) args.push("{ " + fields.join(", ") + " }");
+    return args;
 }
 
 export function inlineDeclarations(module) {
     const { source, text, operations } = module;
-    const { named } = namesOf(module);
-    let output = 'import { attr, native } from "lang:attributes";\n';
+    let declarations = module.declarations;
+    if (operations) {
+        const { named } = namesOf(module);
+        declarations = operations.map(({ start }, i) => ({
+            start, facts: named[i].facts, parameters: declarationAt(text, start).inputs,
+        }));
+    }
+    let output = text.includes('"lang:attributes"') ? "" : 'import { attr, native } from "lang:attributes";\n';
     let start = 0;
-    for (const [i, operation] of operations.entries()) {
-        const { inputs, ...whole } = named[i].facts;
-        const parameters = declarationAt(text, operation.start).inputs;
-        const fields = parameters.map(({ name }, index) => name + ": native(" + literal(inputs[index]) + ")");
-        output += text.slice(start, operation.start) + "attr(native(" + literal(whole) + ")";
-        if (fields.length) output += ", { " + fields.join(", ") + " }";
-        output += ");\n";
-        start = operation.start;
+    for (const declaration of declarations) {
+        output += text.slice(start, declaration.start) + "attr(" + attribute(declaration).join(", ") + ");\n";
+        start = declaration.start;
     }
     return { source, text: output + text.slice(start) };
 }
@@ -189,5 +205,5 @@ export function namesOf({ source, text, operations }) {
         parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
             callback: row.callback, condition: row.condition, obligation: row.obligation })),
     }));
-    return { said: text, named: namedOf(source + "#", text, rows) };
+    return { named: namedOf(source + "#", text, rows) };
 }

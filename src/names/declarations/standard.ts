@@ -70,28 +70,13 @@ export const libraryArray = new Library(14);
 export const libraryList = new Library(15);
 // A part of an array or a list. No value has this type, only a loan does.
 export const librarySlice = new Library(16);
-export const libraryIndex = new Library(17);
-export const libraryShared = new Library(18);
-export const libraryWeak = new Library(19);
-export const libraryAtomic = new Library(20);
-export const libraryMutex = new Library(21);
-export const libraryGuard = new Library(22);
-export const libraryTask = new Library(23);
-export const librarySequence = new Library(24);
-export const libraryAsyncSequence = new Library(25);
-export const libraryError = new Library(26);
-export const libraryMap = new Library(27);
-export const librarySet = new Library(28);
-// A place in a text.
-export const libraryPosition = new Library(29);
-export const libraryRegExp = new Library(30);
-// What a pattern has found in a text.
-export const libraryMatch = new Library(31);
-// A value of a library whose type the library does not say.
-export const libraryUnknown = new Library(32);
-export const libraryBlock = new Library(33);
-export const libraryUnsafeCell = new Library(34);
-export const libraryWord = new Library(35);
+export const libraryTask = new Library(17);
+export const librarySequence = new Library(18);
+export const libraryAsyncSequence = new Library(19);
+export const libraryError = new Library(20);
+export const libraryBlock = new Library(21);
+export const libraryUnsafeCell = new Library(22);
+export const libraryWord = new Library(23);
 
 // Carrier operations have one declaration each, shared by aliases and re-exports.
 export class Primitive implements ImplicitlyCopyable {
@@ -131,7 +116,7 @@ export const primStore = new Primitive("store", libraryWord, 2, false);
 export const primExchange = new Primitive("exchange", libraryWord, 2, false);
 export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
 export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
-export const standardTypes: uint32 = 36;
+export const standardTypes: uint32 = 24;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
@@ -153,22 +138,10 @@ function libraryInfo(family: Library): LibraryInfo {
     if (family.same(libraryArray)) return new LibraryInfo("Array", true, 2);
     if (family.same(libraryList)) return new LibraryInfo("List", true, 1);
     if (family.same(librarySlice)) return new LibraryInfo("Slice", false, 1);
-    if (family.same(libraryIndex)) return new LibraryInfo("Index", true, 1);
-    if (family.same(libraryShared)) return new LibraryInfo("Shared", true, 1);
-    if (family.same(libraryWeak)) return new LibraryInfo("Weak", false, 1);
-    if (family.same(libraryAtomic)) return new LibraryInfo("Atomic", true, 1);
-    if (family.same(libraryMutex)) return new LibraryInfo("Mutex", true, 1);
-    if (family.same(libraryGuard)) return new LibraryInfo("Guard", false, 1);
     if (family.same(libraryTask)) return new LibraryInfo("Task", false, 1);
     if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
     if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);
     if (family.same(libraryError)) return new LibraryInfo("Error", true, 0);
-    if (family.same(libraryMap)) return new LibraryInfo("Map", true, 2);
-    if (family.same(librarySet)) return new LibraryInfo("Set", true, 1);
-    if (family.same(libraryPosition)) return new LibraryInfo("Position", false, 0);
-    if (family.same(libraryRegExp)) return new LibraryInfo("RegExp", true, 0);
-    if (family.same(libraryMatch)) return new LibraryInfo("Match", false, 0);
-    if (family.same(libraryUnknown)) return new LibraryInfo("Unknown", false, 0);
     if (family.same(libraryBlock)) return new LibraryInfo("Block", false, 1);
     if (family.same(libraryUnsafeCell)) return new LibraryInfo("UnsafeCell", false, 1);
     if (family.same(libraryWord)) return new LibraryInfo("Word", false, 1);

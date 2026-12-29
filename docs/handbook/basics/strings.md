@@ -176,10 +176,12 @@ export function scale(zero: float64): string {
 Build each line separately. A [list](../collections/lists.md) stores the lines until `join` makes one string with a new line between each pair. This avoids copying a growing receipt on platforms where appending to a string copies the earlier text.
 
 ```ts {file="receipt.ts" call="receipt()" gives='"Tea 2 x 125 = 250\nBread 1 x 310 = 310\nTotal 560 cents"'}
+import { add, multiply } from "common:checked";
+
 type Item = { name: string, quantity: uint32, cents: uint32 };
 
 function cost(item: Item): uint32 {
-    return checked(item.quantity * item.cents);
+    return multiply(item.quantity, item.cents);
 }
 
 function line(item: Item, subtotal: uint32): string {
@@ -197,7 +199,7 @@ export function receipt(): string {
     for (const item of items) {
         const subtotal = cost(item);
         lines.add(line(item, subtotal));
-        total = checked(total + subtotal);
+        total = add(total, subtotal);
     }
 
     lines.add(`Total ${total} cents`);

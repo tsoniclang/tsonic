@@ -1,8 +1,7 @@
 import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
 import { traversalTests } from "./traversals.mjs";
 import { endTests } from "./ends.mjs";
 import { failureTests } from "./failures.mjs";
@@ -18,9 +17,8 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
     api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     for (const [path, text] of Object.entries(files)) {
-        api.addModule(project, "app", path, Buffer.from(text));
+        api.addModule(project, "app", path, Buffer.from(named[path] ? inlineDeclarations(text, named[path]) : text));
         api.nameModule(project, path.replace(".t.ts", ".ts"), path, path);
-        if (named[path]) nameAll(api, project, { instance: "app", module: path }, text, named[path]);
     }
     for (const [path, text] of Object.entries(forms)) {
         api.addForm(project, "app", path, Buffer.from(text));
@@ -121,9 +119,9 @@ class View { readonly text: borrow<string, text>; constructor(text: string) { th
 class CopiedView implements Clone { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
 class Editor { value: mut<Plain, value>; constructor(value: mut<Plain>) { this.value = value; } }
 export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: Editor, g: { a: Plain }, h: { a: Written }, i: { a: View },
-    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Shared<Plain>, o: { a: Shared<Plain>, b: int32 },
+    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Written | null, o: { a: Written | null, b: int32 },
     p: int32[], q: { a: int32[] }, r: Plain[2], s: () => int32): Written | null {
-    if (is<Written>(m)) return copy(m);
+    if (is<Written>(m)) return m.clone();
     return null;
 }
 `;
@@ -132,8 +130,8 @@ export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: E
         try { return [text, api.copies(program, i)]; } catch { return [text, null]; }
     }));
     const expected = { Plain: false, Written: true, Small: true, View: false, CopiedView: true, Editor: false, "{ a: Plain }": false,
-        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Shared<Plain>": true,
-        "{ a: Shared<Plain>, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
+        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Written | null": true,
+        "{ a: Written | null, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
         "() => int32": false, int32: true, string: true };
     for (const [name, answer] of Object.entries(expected)) assert.equal(answers[name], answer, `${name} in ${JSON.stringify(answers)}`);
     const union = parts => Object.entries(answers).find(([text]) => text.split(" | ").sort().join() === [...parts].sort().join())?.[1];
@@ -174,15 +172,16 @@ class Handler { readonly run: (n: int32) => int32; constructor() { this.run = n 
 interface Shown { show(): string; }
 class Screen { readonly item: Shown | null; constructor() { this.item = null; } }
 class Leaf { next: Tree | null; readonly plain: Plain; constructor() { this.next = null; this.plain = new Plain(); } }
-class Tree { leaf: Shared<Leaf> | null; parent: Weak<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
+class Marker<T> {}
+class Tree { leaf: Leaf[] | null; parent: Marker<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
 class Holder { readonly tree: Tree; constructor() { this.tree = new Tree(); } }
-class Upward { up: Weak<Upward> | null; constructor() { this.up = null; } }
+class Upward { up: Marker<Upward> | null; constructor() { this.up = null; } }
 export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handler, g: Screen, h: Holder, i: Upward): int32 { return 1; }
 ` });
     const known = types(program), rows = api.contents(program);
     const facts = name => {
         const type = known.get(name);
-        assert.ok(type !== undefined, name);
+        assert.notEqual(type, undefined, name);
         return ["reads", "changes", "functions", "interfaces"].filter(key => api[key](rows, type));
     };
     const all = Object.fromEntries(["Plain", "View", "Editor", "Outer", "Around", "Handler", "Screen", "Tree"].map(name => [name, facts(name)]));
@@ -190,9 +189,8 @@ export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handle
         Screen: ["interfaces"], Tree: [] });
     const group = name => api.group(rows, known.get(name));
     assert.notEqual(group("Tree"), null);
-    assert.equal(group("Leaf"), group("Tree"));
-    assert.equal(group("Shared<Leaf>"), group("Tree"));
-    for (const name of ["Plain", "Holder", "Upward", "Weak<Tree>", "View"]) assert.equal(group(name), null, name);
+    for (const name of ["Leaf", "Leaf[]"]) assert.equal(group(name), group("Tree"), name);
+    for (const name of ["Plain", "Holder", "Upward", "Marker<Tree>", "Marker<Upward>", "View"]) assert.equal(group(name), null, name);
 });
 
 test("a line and a column for each offset", () => {
@@ -296,11 +294,16 @@ export function* plain(): Sequence<Item> { yield new Item(); }
 test("the release of a value of an open type can fail only in the instances where it does", () => {
     // Whether a call in the function can fail.
     const functions = [["one", "items: mut<int32[]>", "clear", false], ["two", "items: mut<Task<void>[]>", "clear", true],
-        ["three", "items: mut<Map<string, int32>>", "forget", false], ["four", "items: mut<Map<string, Task<void>>>", "forget", true]];
+        ["three", "items: mut<Bag<int32>>", "forget", false], ["four", "items: mut<Bag<Task<void>>>", "forget", true]];
     for (const order of [functions, functions.toReversed()]) {
         const program = compile({ "entry.ts": `
 function clear<T>(items: mut<T[]>): void { items.clear(); }
-function forget<T>(items: mut<Map<string, T>>): void { items.clear(); }
+class Bag<T> {
+    values: T[];
+    constructor(values: owned<T[]>) { this.values = move(values); }
+    clear(this: mut<Bag<T>>): void { this.values.clear(); }
+}
+function forget<T>(items: mut<Bag<T>>): void { items.clear(); }
 ${order.map(([name, input, call]) => `export function ${name}(${input}): void { ${call}(items); }`).join("\n")}
 ` });
         const fails = new Map(range(api.instanceCount(program)).map(i => [api.instanceText(program, i), api.failing(program, i)]));

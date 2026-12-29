@@ -1,19 +1,20 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { IdList } from "../../base/identity/list.js";
 import { contractConversion } from "../../types/relations/relations.js";
-import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
+import { CopyTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Targets } from "../../lowering/frame/frame.js";
-import { Error, type borrow, type uint32 } from "../../platform/core.js";
+import { Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { insideAt, type Kind, kindInterface } from "../../types/domains/domains.js";
-import { passing } from "../../types/relations/keys.js";
-import type { BuiltIn } from "../../types/builtins/operations.js";
-import { type Input, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { type Kind, kindCallable, kindInterface } from "../../types/domains/domains.js";
+import { type TypeRow, type Input, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { selectedKey } from "../projection/applications.js";
-import { slotOf } from "../projection/deliveries.js";
+import { inside } from "../types/contents.js";
+import { requirements, slotOf } from "../projection/deliveries.js";
 import type { Demand } from "./demand.js";
 
 // Lowering can only look up an instance that collection has reserved.
@@ -38,6 +39,15 @@ export class ResolvedTargets implements Targets {
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) return new ScalarConstant(type, this.headers.types().staticValue(term));
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
+    }
+
+    copy(type: TypeId): InstanceId | CopyTarget | null {
+        return this.demand.symbolic ? new CopyTarget(type) : this.demand.followed.clones.at(type);
+    }
+
+    resize(list: TypeId): InstanceId | null {
+        if (this.demand.symbolic) return null;
+        return this.demand.followed.clones.at(this.headers.types().argument(list, 0));
     }
 
     call(target: Selected, quotes: NodeId | null): Target {
@@ -93,10 +103,6 @@ export class ResolvedTargets implements Targets {
 
     primitive(kind: Kind): TypeId { return this.headers.types().existingPrimitive(kind); }
 
-    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode {
-        return passing(this.headers.types(), operation, type, position);
-    }
-
     convertsContract(from: TypeId, to: TypeId): boolean { return contractConversion(this.headers.types(), to, from); }
     callableOnce(type: TypeId): boolean { return this.headers.types().callableOnce(type); }
     input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
@@ -108,12 +114,83 @@ export class ResolvedTargets implements Targets {
         return size;
     }
 
-    inside(type: TypeId): TypeId {
-        const position = insideAt(this.kind(type));
-        if (position === null) throw new Error("Expected a type with values inside");
-        return this.headers.types().argument(type, position);
-    }
-
     open(type: TypeId): boolean { return this.headers.types().open(type); }
     kind(type: TypeId): Kind { return this.headers.types().kind(type); }
+}
+
+// Values entering a library may themselves be callbacks. Their inputs
+// come back to the program and their results go to the library. Visit
+// each type once in each direction, including recursive interfaces.
+class Crossing {
+    private seen: PairIndex;
+    private sent: IdList<TypeRow>;
+    private received: IdList<TypeRow>;
+
+    constructor() {
+        this.seen = new PairIndex();
+        this.sent = new IdList<TypeRow>();
+        this.received = new IdList<TypeRow>();
+    }
+
+    add(this: mut<Crossing>, type: TypeId, incoming: boolean): void {
+        if (this.seen.insert(type.position, incoming ? 1 : 0, 0) !== null) return;
+        if (incoming) this.received.append(type);
+        else this.sent.append(type);
+    }
+
+    private callback(this: mut<Crossing>, headers: Headers, signature: TypeId, incoming: boolean): void {
+        const types = headers.types();
+        for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
+            const input = types.input(signature, i);
+            this.add(input.type, !incoming);
+            if (input.access.mutable()) this.add(input.type, incoming);
+        }
+        this.add(types.resultType(signature), incoming);
+    }
+
+    supplies(this: mut<Crossing>, headers: Headers, demand: Demand): boolean {
+        const types = headers.types();
+        while (this.received.count() !== 0 || this.sent.count() !== 0) {
+            const incoming = this.received.count() !== 0;
+            const type = incoming ? this.received.pop() : this.sent.pop();
+            const kind = types.kind(type);
+            if (kind.same(kindCallable) || kind.same(kindInterface)) {
+                const contract = types.at(type).contract;
+                if (incoming && (contract === null || !contract.sends)) return true;
+                if (kind.same(kindCallable)) this.callback(headers, type, incoming);
+                else if (!demand.symbolic) {
+                    const slots = requirements(demand.bindings, types.nominalOwner(type));
+                    for (let i: uint32 = 0; i < slots.count(); i += 1) {
+                        this.callback(headers, demand.promises.signatureOfSlot(type, i), incoming);
+                    }
+                }
+            } else {
+                const parts = inside(headers, demand.layouts, type);
+                for (let i: uint32 = 0; i < parts.count(); i += 1) this.add(parts.at(i), incoming);
+            }
+        }
+        return false;
+    }
+}
+
+export function supplies(headers: Headers, demand: Demand, external: ExternalId): boolean {
+    const header = demand.externals.header(external);
+    const signature = header.signature;
+    const rules = demand.externals.rules(external);
+    const types = headers.types();
+    let crossing = new Crossing();
+    crossing.add(types.resultType(signature), true);
+    const owner = demand.externals.at(external).owner;
+    if (rules.receiver !== null && owner !== null) {
+        const receiver = rules.input(0);
+        crossing.add(owner, false);
+        if (receiver.normal.changes() || receiver.failure.changes()) crossing.add(owner, true);
+    }
+    for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
+        const rule = rules.parameter(i);
+        const type = types.parameterType(signature, i);
+        crossing.add(type, false);
+        if (rule.normal.changes() || rule.failure.changes()) crossing.add(type, true);
+    }
+    return crossing.supplies(headers, demand);
 }

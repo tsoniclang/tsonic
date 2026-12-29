@@ -324,6 +324,18 @@ incoming origins. It grants no loan of the field's slot. Verify that
 every return is supported by those incoming loans. An erased cursor
 publishes the same origin substitution by source input position.
 
+For `type Entry<K,V> = { key: borrow<K>, value: borrow<V> }` the record
+owns its two loan cells. Each field binds its own referent. Keep the
+access of each field with its name in the canonical record shape. It
+participates in type identity and survives substitution. Check a literal
+in source order against the corresponding field access. Project the
+loan of each field through its own named path. Moving or unpacking a
+record transfers those cells, including at a `for...of` binding. Ending
+a loan cell releases its loan and never runs the referent's cleanup.
+Both the direct and destructured item must keep the same backing alive.
+The same rules apply outside a cursor and to a record with owned fields
+alongside the loans.
+
 ```ts
 class Walk {
     nodes: borrow<Slice<Node>, nodes>;

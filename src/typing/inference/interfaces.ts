@@ -1,3 +1,4 @@
+import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { sendable, shareable } from "../../names/declarations/standard.js";
@@ -50,21 +51,39 @@ export class BoundFamily implements ImplicitlyCopyable {
     }
 }
 
+export class RequiredOperator implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly key: SlotOperator;
+
+    constructor(node: NodeId, key: SlotOperator) {
+        this.node = node;
+        this.key = key;
+    }
+}
+
 // Keep the proving head even if two bounds project the same signature.
-export function requiredMembers(context: Context, receiver: Receiver, name: NodeId,
+export function requiredMembers(context: Context, receiver: Receiver, name: NodeId | RequiredOperator,
     rows: mut<List<Requirement>>, reports: mut<Reports>): BoundFamily | null {
     const type = receiver.type;
     if (!context.headers.types().kind(type).same(kindVariable)) return null;
     const first = rowCount(rows);
     const count = context.headers.claimCount(type);
-    if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(name))) return null;
+    const site = context.bindings.syntax().span(is<RequiredOperator>(name) ? name.node : name);
+    if (!reports.admitWork(chargeCandidate, count, site)) return null;
     for (let i: uint32 = 0; i < count; i += 1) {
         const bound = context.headers.claim(type, i);
-        const member = context.bindings.instanceMember(bound.environment.owner, name);
-        if (member === null) continue;
-        const signature = context.headers.requirement(bound.head, member);
-        if (signature === null) throw new Error("Missing projected interface requirement");
-        appendRow(rows, new Requirement(bound.head, member, signature));
+        const owner = bound.environment.owner;
+        const family = is<RequiredOperator>(name) ? context.bindings.operatorFamily(owner, name.key) : null;
+        const member = is<RequiredOperator>(name) ? null : context.bindings.instanceMember(owner, name);
+        if (family === null && member === null) continue;
+        const width: uint32 = family === null ? 1 : family.count();
+        for (let j: uint32 = 0; j < width; j += 1) {
+            const method = family === null ? member : context.bindings.overload(family, j);
+            if (method === null) throw new Error("Missing bound member");
+            const signature = context.headers.requirement(bound.head, method);
+            if (signature === null) throw new Error("Missing projected interface requirement");
+            appendRow(rows, new Requirement(bound.head, method, signature));
+        }
     }
     const width = rowCount(rows) - first;
     return width === 0 ? null : new BoundFamily(receiver.id, type, first, width);

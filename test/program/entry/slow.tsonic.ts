@@ -1,8 +1,9 @@
+import { cloneOf, MachineTarget } from "../../../src/core/operations/machine.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
+import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { Advance, Await, Background, Loop, Produce, Yield } from "../../../src/core/operations/control.js";
 import { Fillers, wholeSlot } from "../../../src/core/bodies/fillers.js";
@@ -23,7 +24,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { releasedElement, TypeContents } from "../../../src/program/types/type-contents.js";
-import { kindAsyncSequence, kindCallable, kindInterface, kindMutex, kindSequence, kindTask } from "../../../src/types/domains/domains.js";
+import { kindAsyncSequence, kindCallable, kindInterface, kindSequence, kindTask } from "../../../src/types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // The same answers as the files of `src/program`, by a search that begins again for each question.
@@ -131,7 +132,7 @@ class SlowOutside {
         if ((!given && !got) || program.types.open(type)) return;
         const kind = program.types.kind(type);
         const layout = program.rows.classLayout(type);
-        if (kind.same(kindMutex) || contents.changes(type) || (layout !== null && layout.form.reference)) {
+        if (contents.changes(type) || (layout !== null && layout.form.reference)) {
             this.mark(type, true);
             this.mark(type, false);
         }
@@ -291,15 +292,11 @@ class SlowSearch {
         if (is<SlotTarget>(target)) {
             return this.requirement(program, slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0))), target.position);
         }
-        if (!is<BuiltInTarget>(target)) return true;
+        if (!is<MachineTarget>(target)) return true;
+        const clone = cloneOf(target.operation);
+        if (clone !== null && this.body(program, new BodyList(program).instance(clone))) return true;
         const element = releasedElement(program.types, call);
-        if (element !== null && this.release(program, element)) return true;
-        if (!target.operation.effect.calls) return false;
-        for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
-            const type = slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, position)));
-            if (type !== null && program.types.kind(type).same(kindCallable) && this.value(program, type)) return true;
-        }
-        return false;
+        return element !== null && this.release(program, element);
     }
 
     // Every function of the program that has this type.

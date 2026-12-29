@@ -9,7 +9,7 @@ import { kindCallable } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { ArrowValue, Choice, DirectCall, Element, type ExpressionId, Payload, Projection, Read, Transfer, ValueCall } from "../rows/expressions.js";
+import { ArrowValue, Choice, DirectCall, Element, type ExpressionId, Projection, Read, Transfer, ValueCall } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import type { LocalId } from "../rows/locals.js";
 import { rights } from "../places/places.js";
@@ -110,8 +110,6 @@ export function stored(context: Context, rows: TypedRows, target: ExpressionId, 
 // Null means that the place has every arm of its type, or a function that can change a capture.
 export function factAfter(context: Context, rows: TypedRows, target: ExpressionId, value: ExpressionId): TypeId | null {
     const row = rows.expressions.at(target);
-    // What a guard protects can be another arm for whoever holds the lock next.
-    if (is<Payload>(row.meaning)) return null;
     const type = rows.expressions.at(value).type;
     if (!type.same(row.type)) return type;
     const place = row.meaning;
@@ -129,7 +127,8 @@ export class FunctionValue implements ImplicitlyCopyable {
     }
 
     input(context: Context, position: uint32): Destination {
-        return Destination.builtIn(context.headers.types().parameterType(this.type, position));
+        const input = context.headers.types().input(this.type, position);
+        return Destination.builtIn(input.type).passing(input.access);
     }
 
     grant(context: Context, position: uint32): Grant {

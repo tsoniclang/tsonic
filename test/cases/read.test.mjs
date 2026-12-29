@@ -157,18 +157,15 @@ test("a repeated part accepts source lines and substitutes the position in each"
 
 test("repeating a module preserves forms, source lines and declaration facts", () => {
     const repeat = {
-        instance: "app", module: "m{i}", form: true, text: ["export declare function f{i}(): int32;", ""],
-        named: [{ name: "f{i}", id: "m{i}#f{i}", facts: { fails: false, inputs: [] } }],
+        instance: "app", module: "m{i}", form: true, text: ['import { attr, native } from "lang:attributes";', "attr(native({ fails: false }));", "export declare function f{i}(): int32;", ""],
     };
     const { modules } = projectOf({ modules: [{ repeat, times: 2 }] });
     assert.equal(modules.length, 2);
     for (const [i, row] of modules.entries()) {
         assert.equal(row.module, "m" + i);
         assert.equal(row.form, true);
-        assert.equal(row.text, "export declare function f" + i + "(): int32;\n");
+        assert.equal(row.text, repeat.text.join("\n").replace("{i}", String(i)));
         assert.equal(row.bytes.toString(), row.text);
-        assert.equal(row.said, row.text);
-        assert.deepEqual(row.named, [{ name: "f" + i, id: "m" + i + "#f" + i, facts: { fails: false, inputs: [] } }]);
     }
 });
 
@@ -213,11 +210,10 @@ test("only a missing module defaults to the first root, also for related places"
 
 test("a second module keeps its form and declarations alongside project-wide descriptions", () => {
     const entry = { instance: "app", module: "entry", text: "export function main(): void {}" };
-    const extra = { instance: "app", module: "extra", text: "export declare function read(): void;", form: true,
-        named: [{ name: "read", id: "extra#read", facts: { fails: false, inputs: [] } }] };
+    const extra = { instance: "app", module: "extra", text: 'import { attr, native } from "lang:attributes"; attr(native({ fails: false })); export declare function read(): void;', form: true };
     const project = projectOf({ modules: [entry, extra], ambient: { app: ["meter"] }, libraries: [{ instance: "lib", module: "meter" }] });
     assert.equal(project.modules[1].form, true);
-    assert.deepEqual(project.modules[1].named, extra.named);
+    assert.equal(project.modules[1].text, extra.text);
     assert.equal(project.ambients[0].specifier, "meter");
     assert.equal(project.libraries[0].module, "meter");
 });

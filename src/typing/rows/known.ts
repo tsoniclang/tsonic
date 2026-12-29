@@ -11,8 +11,8 @@ import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { orderOf, type NumericOperation, platformPower, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
-import { MadeBody, ModuleRead, Required, type IdentityRead, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
-    Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, ListSource, ListValue, RecordSource, RecordValue, Element, IndexFrom, Present, Read, ShortCircuit, type Shown, type Undecided,
+import { MadeBody, ModuleRead, Required, type IdentityRead, StaticRead, type Awaiting, type Building, type Joining, type Projection, QuotedRead, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
+    Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, ListSource, ListValue, RecordSource, RecordValue, Element, Present, Read, ShortCircuit, type Shown, type Undecided,
     OpenCalculation, type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
 
@@ -43,11 +43,11 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     if (platformPower(operation.operator, operation.domain)) return null;
     let arithmetic = new Arithmetic();
     const second = right === null ? null : right.bits;
-    const result = arithmetic.calculate(operation.operator, operation.domain, operation.policy, left.bits, second);
+    const result = arithmetic.calculate(operation.operator, operation.domain, left.bits, second);
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: OpenNumber | OpenCalculation | IdentityRead | StaticRead | QuotedRead | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
+function unknown(_operation: OpenNumber | OpenCalculation | IdentityRead | StaticRead | QuotedRead | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | Element | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | ResourceCall | Joining | Awaiting | DefaultObject
     | ErrorValue | Shown | Undecided | Faulty): null { return null; }
 
 // What decides a value: running code, the source alone, or also the answer of a request.
@@ -304,7 +304,7 @@ export class Known {
             if (!is<Scalar>(operand)) return null;
             let arithmetic = new Arithmetic();
             const operation = meaning.operation;
-            const bits = arithmetic.convert(operand.bits, operation.from, operation.to, operation.policy);
+            const bits = arithmetic.convert(operand.bits, operation.from, operation.to);
             return bits === null ? null : Scalar.number(operation.to, bits);
         }
         return unknown(meaning);

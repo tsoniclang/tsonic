@@ -123,14 +123,14 @@ Use a [spread](spread.md) to build a separate list of elements that can be copie
 ```ts {file="batch.ts" refused="CAP04"}
 export function duplicate(): uint32 {
     const readings: int32[] = [2, 4, 8];
-    const second = copy(readings);
+    const second = readings.clone();
     return second.count;
 }
 ```
 
 ```errors
-const second = copy(readings);
-                    ^ CAP04 The value does not support the requested copy.
+const second = readings.clone();
+               ^ CAP04 The value does not support the requested copy.
 ```
 
 ## Record a week of deliveries
@@ -138,10 +138,12 @@ const second = copy(readings);
 The list starts empty. Each incoming quantity fills a new day. A loop reads the finished list to compute the total, then the program clears it for the next week.
 
 ```ts {file="deliveries.ts" call="report()" gives='"3 days, 26 parcels"'}
+import { add } from "common:checked";
+
 function total(days: uint32[]): uint32 {
     let result: uint32 = 0;
     for (const quantity of days) {
-        result = checked(result + quantity);
+        result = add(result, quantity);
     }
     return result;
 }

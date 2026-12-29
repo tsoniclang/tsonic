@@ -57,8 +57,6 @@ export class Locals {
     private outsides: List<Outside>;
     // The inputs that the body copies into a slot of its own.
     private own: IdList<Local>;
-    // For the name of an entry of a map, which is the local of its key, the local of its value.
-    private entries: PairIndex;
 
     constructor() {
         this.declarations = new PairIndex();
@@ -68,7 +66,6 @@ export class Locals {
         this.omitted = 0;
         this.outsides = createList<Outside>();
         this.own = new IdList<Local>();
-        this.entries = new PairIndex();
     }
 
     receiver(this: mut<Locals>, local: Local): void {
@@ -125,19 +122,6 @@ export class Locals {
     // The input at this position in the source, behind the receiver.
     written(slot: uint32): LocalId { return new Id<Local>(this.receivers + slot); }
 
-    // The other half of an entry has no name of its own.
-    pair(this: mut<Locals>, key: LocalId, value: Local, outside: Outside | null): LocalId {
-        const id = this.rows.add(value);
-        if (outside !== null) appendRow(this.outsides, outside);
-        this.entries.insert(key.position, 0, id.position);
-        return id;
-    }
-
-    valueOf(key: LocalId): LocalId | null {
-        const position = this.entries.lookup(key.position, 0);
-        return position === null ? null : new Id<Local>(position);
-    }
-
     outside(id: LocalId): Outside | null {
         if (id.position < this.inputs || id.position - this.inputs >= rowCount(this.outsides)) return null;
         return rowAt(this.outsides, id.position - this.inputs);
@@ -177,7 +161,6 @@ export class Locals {
     discardFrom(this: mut<Locals>, count: uint32, mark: uint32): void {
         while (this.declarations.count() > mark) this.declarations.pop();
         while (this.rows.count() > count) this.rows.pop();
-        while (this.entries.count() !== 0 && this.entries.leftAt(this.entries.count() - 1) >= count) this.entries.pop();
     }
 
     resolve(value: LocalValue | ParameterValue): LocalId | null {

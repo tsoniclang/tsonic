@@ -269,7 +269,7 @@ class Lists {
             if (is<Borrow>(op)) this.loan(groups, op);
             else if (is<Move>(op)) this.transfer(groups, op.place, op.result, true);
             else if (is<Write>(op)) this.transfer(groups, op.place, op.value, true);
-            else if (is<Call>(op)) this.call(groups, op);
+            else if (is<Call>(op)) this.call(groups, this.selected.index.call(this.number, id, op));
             else if (is<Copy>(op)) {
                 known = this.node(op.result) === null;
             } else if (!is<Pin | Unpin>(op) && !(is<Advance>(op) && is<Element>(op.item))) known = false;

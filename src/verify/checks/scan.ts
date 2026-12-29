@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Leave, ReturnExit } from "../../core/operations/control.js";
@@ -146,7 +147,8 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
 export function link(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence): void {
     for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
         const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        const callee = is<Call>(row) ? bodyOfTarget(row.target) : null;
+        if (!is<Call>(row)) continue;
+        const callee = is<MachineTarget>(row.target) ? cloneOf(row.target.operation) : bodyOfTarget(row.target);
         if (callee !== null) summaries.relies(id, callee);
     }
     releases(summaries, id, owning(body), evidence);

@@ -1,18 +1,24 @@
+import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function suspensionTests(compile, whole) {
+export function suspensionTests(compile, client, whole) {
     test("a pool job is one owned transferable consuming call with the task result", () => {
         const native = "export declare function start<T extends Send>(job: owned<once<() => T> & Send>): Task<T>;";
         const entry = 'import { start } from "./native.ts"; export function run(): void { start<int32>(() => 4); }';
-        const facts = { ...whole, runtime: "task.spawn", fails: true, failslater: true, failsclose: true, reenters: false,
+        const facts = { ...whole, fails: true, failslater: true, failsclose: true, reenters: false,
             types: [{ takes: "any" }],
             inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] };
         const named = [{ name: "start", id: "worker", facts }];
-        compile(entry, { native, named });
-        for (const wrong of [native.replace("=> T", "=> int32"), native.replace("T extends Send", "T"),
-            native.replace("once<() => T>", "(() => T)"), native.replace(" & Send", "")]) {
-            compile('import { start } from "./native.ts"; export function run(): void {}', { native: wrong, named, refused: ["EXTERNAL02"] });
+        const program = compile(entry, { native, named });
+        assert.equal(client().runtimeRole(program, 0), null);
+        assert.equal(client().entryFailure(program), true);
+        assert.equal(client().executionFailure(program), true);
+        assert.equal(client().closeFailure(program), true);
+        for (const extra of ["repeated", "overlapping"]) {
+            const input = facts.inputs[0];
+            const inputs = [{ ...input, calls: [...input.calls, extra] }];
+            compile(entry, { native, named: [{ ...named[0], facts: { ...facts, inputs } }], refused: ["EXTERNAL02"] });
         }
     });
 
@@ -22,24 +28,37 @@ export function suspensionTests(compile, whole) {
         }
         export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`;
         const named = [
-            { name: "Thread", id: "thread", facts: { runtime: "thread.handle", category: "owner",
+            { name: "Thread", id: "thread", facts: { category: "owner",
                 release: "platform", types: [{ takes: "any", storage: "pending" }] } },
-            { name: "Thread.join", id: "join", facts: { ...whole, runtime: "thread.join", fails: true, reenters: false, receiver: {}, inputs: [] } },
-            { name: "spawn", id: "spawn", facts: { ...whole, runtime: "thread.spawn", fails: true, reenters: false,
+            { name: "Thread.join", id: "join", facts: { ...whole, fails: true, reenters: false, receiver: {}, inputs: [] } },
+            { name: "spawn", id: "spawn", facts: { ...whole, fails: true, reenters: false,
                 types: [{ takes: "any" }], inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] } }
         ];
         const prefix = 'import { spawn } from "./native.ts"; ';
-        compile(prefix + "export function run():int32 {const t=spawn<int32>(()=>42);return move(t).join();}", { native, named });
+        const program = compile(prefix + "export function run():int32 {const t=spawn<int32>(()=>42);return move(t).join();}", { native, named });
+        const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Thread");
+        assert.equal(client().hiddenContent(program, id), "pending");
         compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();}", { native, named });
         compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();move(t).join();}",
             { native, named, refused: ["LOCAL01"] });
     });
 
-    test("readiness and reference are library operations, outside the runtime roles", () => {
-        for (const runtime of ["io.ready", "io.reference"]) {
-            const native = "export declare function wait(): void;";
-            const entry = 'import { wait } from "./native.ts"; export function run(): void { wait(); }';
-            compile(entry, { native, named: [{ name: "wait", id: "poll", facts: { ...whole, runtime, inputs: [] } }], refused: ["IN10"] });
+    test("package types and operations are unknown as runtime roles", () => {
+        for (const runtime of ["thread.handle", "io.endpoint", "io.lease"]) {
+            const native = "export declare class Resource {}";
+            const entry = 'import { Resource } from "./native.ts"; export function run(x: Resource): void {}';
+            const facts = { category: "owner", release: "platform", runtime };
+            compile(entry, { native, named: [{ name: "Resource", id: "resource", facts }], refused: ["ATTR03"] });
+        }
+        const native = "export declare function wait(): void;";
+        const entry = 'import { wait } from "./native.ts"; export function run(): void { wait(); }';
+        for (const runtime of [
+            "thread.spawn", "thread.join", "io.adopt", "io.acquire", "io.file", "io.descriptor", "io.standard", "io.close",
+            "task.spawn", "task.background", "task.microtask", "loop.idle", "timer.start", "diagnostics.stack",
+            "pointer.view", "pointer.edit", "pointer.heapAllocate", "pointer.freeBlock", "failure.damaged", "failure.detail",
+            "io.ready", "io.reference", "unlisted"
+        ]) {
+            compile(entry, { native, named: [{ name: "wait", id: "poll", facts: { ...whole, runtime, inputs: [] } }], refused: ["ATTR03"] });
         }
     });
 
@@ -83,18 +102,21 @@ export function jobTests(compile, client, whole) {
             const copy = category === "handle" ? " implements Copy" : "";
             const native = `export declare class Box<T>${copy} { ${field} }`;
             const facts = category === "owner" ? { category, release: "platform", types } : { category, types };
-            return compile(source, { native, named: [{ name: "Box", id: "box", facts }], refused });
+            const named = [{ name: "Box", facts }];
+            const program = compile(source, { native, named, refused });
+            const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Box");
+            return { program, id };
         }
         for (const storage of ["stored", "pending", "absent"]) {
-            const program = box([{ takes: "any", storage }]);
-            assert.equal(client().hiddenContent(program, "box"), storage);
+            const { program, id } = box([{ takes: "any", storage }]);
+            assert.equal(client().hiddenContent(program, id), storage);
         }
         box([{ takes: "any" }], ["EXTERNAL02"]);
         box([{ takes: "any" }], ["EXTERNAL02"], "", "handle");
         box([{ storage: "stored" }], ["EXTERNAL02"], "private item: T;");
         box([{ storage: "absent" }], ["EXTERNAL02"], "private items: T[];");
         box([{ storage: "pending" }, { storage: "absent" }], ["EXTERNAL02"]);
-        box([{ storage: "unknown" }], ["IN10"]);
+        box([{ storage: "unknown" }], ["ATTR03"]);
         box([{ takes: "any" }], [], "private items: T[];");
     });
 
@@ -112,7 +134,7 @@ export function jobTests(compile, client, whole) {
         ];
         const prefix = 'import { Runner, submit, wait } from "./native.ts"; ';
         for (const [name, body] of [["submit", "submit(()=>wait());"], ["enter","r.enter(()=>wait());"]]) {
-            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named, executor: true });
+            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named, executor: true, launch: name === "submit" });
             assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
             assert.equal(client().needsExecutor(program), false);
         }
@@ -140,7 +162,7 @@ export function jobTests(compile, client, whole) {
         assert.equal(client().needsExecutor(forwarded), true);
         assert.equal(client().needsExecutorValue(forwarded), true);
         assert.equal(client().needsExecutorValue(read(indirect, whole)), false);
-        compile(entry, {native, named:[{name:"wait", id:"wait", facts:{...whole, executor:"other"}}], refused:["IN10"]});
+        compile(entry, {native, named:[{name:"wait", id:"wait", facts:{...whole, executor:"other"}}], refused:["ATTR03"]});
     });
 
     test("the executor of an interface method is separate from its owned release", () => {

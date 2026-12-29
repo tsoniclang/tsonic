@@ -1,6 +1,6 @@
 import { boundFresh, boundReceiver } from "../../source/facts.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueACCESS02, issueNUM03 } from "../../diagnostics/codes.js";
+import { issueACCESS02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
@@ -13,7 +13,7 @@ import { choose, only } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "../closures/callables.js";
 import { PartialCall } from "../inputs/callee.js";
 import { Solution } from "./solutions.js";
-import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
+import { DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { type Context } from "../context/context.js";
 import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
@@ -27,7 +27,6 @@ import { Pattern } from "../values/patterns.js";
 import { takeQuotes } from "./quoting.js";
 import { ResourceUse } from "../resources/resources.js";
 import { copiesInput, Explicit, type Grant, takeCallee } from "../places/transfers.js";
-import { Wrapping } from "../resources/unknowns.js";
 import type { Destination } from "../places/findings.js";
 
 // An argument with what the parameter takes.
@@ -78,12 +77,10 @@ export class Solving {
 export class Apply implements ImplicitlyCopyable {
     readonly invocation: Invocation;
     readonly target: Selection;
-    readonly priorChecks: uint32;
 
-    constructor(invocation: Invocation, target: Selection, priorChecks: uint32) {
+    constructor(invocation: Invocation, target: Selection) {
         this.invocation = invocation;
         this.target = target;
-        this.priorChecks = priorChecks;
     }
 
     // The receiver of a module function was evaluated during member lookup.
@@ -95,7 +92,7 @@ export class Apply implements ImplicitlyCopyable {
     }
 
     finish(context: mut<Context>, rows: mut<TypedRows>, results: mut<IdList<TypedExpression>>,
-        checks: uint32, reports: mut<Reports>): ExpressionId {
+        reports: mut<Reports>): ExpressionId {
         const target = this.target;
         const node = this.invocation.node;
         if (is<Pattern>(target)) {
@@ -109,17 +106,9 @@ export class Apply implements ImplicitlyCopyable {
             if (target.moving && result !== null) emptied(context, rows, input, site, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
-        if (is<CheckedCall>(target)) {
-            const result = results.pop();
-            const protectedValue = checks !== this.priorChecks;
-            if (protectedValue || is<Faulty>(rows.expressions.at(result).meaning)) return result;
-            reports.report(Finding.plain(issueNUM03, context.bindings.syntax().span(node), null));
-            return faulty(context, rows, node);
-        }
-        if (is<Wrapping | NewError>(target)) {
+        if (is<NewError>(target)) {
             const input = results.pop();
-            const result = is<Wrapping>(target) ? target.apply(context, rows, node, input, reports)
-                : target.apply(context, rows, node, input, reports);
+            const result = target.apply(context, rows, node, input, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
         if (is<ScalarCall | CharacterCall>(target)) {

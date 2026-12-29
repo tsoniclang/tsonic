@@ -102,10 +102,10 @@ function pay(cart: Cart): Cart {
 
 ```errors
 return { ...cart, paid: true };
-            ^ BODY04 expected ImplicitlyCopyable found string[] This place needs a value of its own, and a value of this type is not copied by itself. The field items is not copied by itself. Write ...move(…) to take the value apart, or give the field its own value after the ... here.
+            ^ BODY04 expected Copy found string[] This place needs a value of its own, and a value of this type is not copied by itself. The field items is not copied by itself. Write ...move(…) to take the value apart, or give the field its own value after the ... here.
 ```
 
-A list cannot be copied with `copy`. To keep the original cart, build a new list from its strings. Replacing `items` keeps the spread from trying to copy the list itself.
+A list cannot be copied with `clone()`. To keep the original cart, build a new list from its strings. Replacing `items` keeps the spread from trying to copy the list itself.
 
 ```ts {file="receipt.ts" call="receipt()" gives='"2 paid, 3 in cart"'}
 type Cart = { items: string[], paid: boolean };

@@ -125,12 +125,12 @@ A generic result can carry a borrow. Even if the argument can be copied, the com
 
 ```ts {file="origin.ts" refused="ORIGIN01"}
 interface Backup {
-    take<T extends Copyable>(item: T): T;
+    take<T extends Clone>(item: T): T;
 }
 ```
 
 ```errors
-take<T extends Copyable>(item: T): T;
+take<T extends Clone>(item: T): T;
                                    ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.
 ```
 
@@ -138,12 +138,12 @@ Name the input as the [origin](../ownership/origins.md) in both signatures. The 
 
 ```ts {file="backup.ts" call="saved()" gives="8"}
 interface Backup {
-    take<T extends Copyable>(item: T): origins<T, item>;
+    take<T extends Clone>(item: T): origins<T, item>;
 }
 
 class Local implements Backup {
-    take<T extends Copyable>(item: T): origins<T, item> {
-        return copy(item);
+    take<T extends Clone>(item: T): origins<T, item> {
+        return item.clone();
     }
 }
 

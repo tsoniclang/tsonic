@@ -60,10 +60,10 @@ export function names(): string {
 }
 ```
 
-Here the input keeps all its items. The result needs copies of the selected ones. The [bound](../generics/capabilities.md) `ImplicitlyCopyable` allows the compiler to make these copies.
+Here the input keeps all its items. The result needs copies of the selected ones. The [bound](../generics/capabilities.md) `Copy` allows the compiler to make these copies.
 
 ```ts {file="places.ts" call="available()" gives='"Pier, Garden"'}
-function filter<T extends ImplicitlyCopyable>(
+function filter<T extends Copy>(
     items: Slice<T>,
     keep: (item: T) => boolean
 ): origins<T[], items> {
@@ -86,11 +86,13 @@ export function available(): string {
 A reduction carries a running result from one item to the next. Start at zero to add prices. For an empty input the function returns the starting value.
 
 ```ts {file="price.ts" call="sum()" gives="245"}
+import { add } from "common:checked";
+
 export function sum(): int32 {
     const prices = [30, 90, 125];
     let total = 0;
     for (const price of prices) {
-        total = checked(total + price);
+        total = add(total, price);
     }
     return total;
 }
@@ -99,6 +101,8 @@ export function sum(): int32 {
 Use an input for the starting value and another for the operation.
 
 ```ts {file="total.ts" call="sum()" gives="245"}
+import { add } from "common:checked";
+
 function reduce<T>(
     items: Slice<T>,
     start: int32,
@@ -114,7 +118,7 @@ function reduce<T>(
 export function sum(): int32 {
     const prices = [30, 90, 125];
     return reduce<int32>(
-        prices, 0, (total, price) => checked(total + price)
+        prices, 0, (total, price) => add(total, price)
     );
 }
 ```
@@ -225,7 +229,7 @@ function boundary(from: uint32, width: uint32, count: uint32): uint32 {
     return width >= count - from ? count : from + width;
 }
 
-function sort<T extends ImplicitlyCopyable>(
+function sort<T extends Copy>(
     items: mut<T[]>, before: (a: T, b: T) => boolean
 ): void {
     let width: uint32 = 1;

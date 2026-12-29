@@ -9,7 +9,6 @@ import { byteLimit } from "../../../src/program/assembly/packed-layouts.js";
 import { Calculation } from "../../../src/types/domains/arithmetic.js";
 import { whole } from "../../../src/types/domains/integers.js";
 import { numberIn } from "../../../src/types/domains/numbers.js";
-import { modeChecked, modeWrapping } from "../../../src/types/domains/operators.js";
 import { zeroBits } from "../../../src/types/domains/value.js";
 import { opAdd, opDivide, opRemainder, opShiftRightUnsigned } from "../../../src/syntax/tokens/operators.js";
 
@@ -24,19 +23,19 @@ export function boundary128(): boolean {
     const least = new NumericBits(0x8000_0000, 0, 0, 0);
     const last = new NumericBits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff);
     const one = new NumericBits(0, 0, 0, 1);
-    const sum = calc.calculate(opAdd, domainUInt128, modeWrapping, last, one);
+    const sum = calc.calculate(opAdd, domainUInt128, last, one);
     if (sum === null || !sum.same(zeroBits)) return false;
-    const quotient = calc.calculate(opDivide, domainInt128, modeWrapping, least, last);
+    const quotient = calc.calculate(opDivide, domainInt128, least, last);
     if (quotient === null || !quotient.same(least)) return false;
-    const rest = calc.calculate(opRemainder, domainInt128, modeChecked, least, last);
+    const rest = calc.calculate(opRemainder, domainInt128, least, last);
     if (rest === null || !rest.same(zeroBits)) return false;
-    const shift = calc.calculate(opShiftRightUnsigned, domainInt128, modeChecked, least, zeroBits);
+    const shift = calc.calculate(opShiftRightUnsigned, domainInt128, least, zeroBits);
     if (shift === null || !shift.same(least)) return false;
-    const rounded = calc.convert(new NumericBits(0, 1, 0, 2049), domainUInt128, domainFloat64, modeChecked);
+    const rounded = calc.convert(new NumericBits(0, 1, 0, 2049), domainUInt128, domainFloat64);
     if (rounded === null || !rounded.same(new NumericBits(0, 0, 0x43f0_0000, 1))) return false;
-    const infinity = calc.convert(last, domainUInt128, domainFloat32, modeChecked);
+    const infinity = calc.convert(last, domainUInt128, domainFloat32);
     if (infinity === null || !infinity.same(new NumericBits(0, 0, 0, 0x7f80_0000))) return false;
-    return calc.calculate(opDivide, domainInt128, modeChecked, least, last) === null;
+    return calc.calculate(opDivide, domainInt128, least, zeroBits) === null;
 }
 
 export function packedFacts(program: Program, input: uint32): List<uint32> {

@@ -22,7 +22,8 @@ import { Entry, External, Module, Overload, Site } from "../../src/program/rows/
 import { type Demand, DemandIndex } from "../../src/program/rows/demand.js";
 import { EntryPoints, noDriver } from "../../src/program/rows/driver.js";
 import { Program, ProgramRows } from "../../src/program/rows/program.js";
-import { Context, Discovery } from "../../src/program/targets/selection/demand.js";
+import { Context } from "../../src/program/targets/selection/cycles.js";
+import { Discovery } from "../../src/program/targets/selection/demand.js";
 import { Dispatch } from "../../src/program/targets/selection/dispatch.js";
 import { CallScope, Invocations } from "../../src/program/targets/selection/invocations.js";
 import { Outside } from "../../src/program/types/outside.js";

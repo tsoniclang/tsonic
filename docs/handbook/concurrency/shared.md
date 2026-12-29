@@ -16,12 +16,12 @@ class Style {
 
 export function headings(): string {
     const news = new Shared<Style>(new Style(18));
-    const weather = copy(news);
+    const weather = news.clone();
     return `News ${news.value.size}, Weather ${weather.value.size}`;
 }
 ```
 
-`copy(news)` makes a second handle for the same style. It leaves the first handle in place. Each handle is an owner. The value gets [cleaned up](../errors/cleanup.md) once when the last owner goes away.
+`news.clone()` makes a second handle for the same style. It leaves the first handle in place. Each handle is an owner. The value gets [cleaned up](../errors/cleanup.md) once when the last owner goes away.
 
 ## Give someone your handle
 
@@ -85,7 +85,7 @@ export function size(): int32 {
 
 ## Give two counters one stock of tickets
 
-Here each counter owns a handle to the same mutex. `copy` makes the extra handle. No ticket count is copied. Each sale checks the count and changes it under one lock.
+Here each counter owns a handle to the same mutex. `clone()` makes the extra handle. No ticket count is copied. Each sale checks the count and changes it under one lock.
 
 ```ts {file="tickets.ts" call="left()" gives="2"}
 type Stock = Shared<Mutex<int32>>;
@@ -114,7 +114,7 @@ class Counter {
 
 export function left(): int32 {
     const stock = new Shared<Mutex<int32>>(new Mutex<int32>(12));
-    const window = new Counter(copy(stock));
+    const window = new Counter(stock.clone());
     const phone = new Counter(move(stock));
     window.sell(7);
     phone.sell(3);

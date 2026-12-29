@@ -1,11 +1,9 @@
-import { kindWord } from "../types/domains/domains.js";
-import { ListAction, MachineTarget, wordTarget } from "../core/operations/machine.js";
-import { AtomicOrders, MemoryOrder, mismatch, type OrderArgument } from "../types/builtins/orders.js";
-import { builtCompareExchange } from "../types/builtins/operations.js";
+import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
+import { Atomic, ListAction, MachineTarget, Resize } from "../core/operations/machine.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
-import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
-import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant, PatternConstant } from "../core/storage/constant.js";
+import { EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/storage/key.js";
 import type { Operand, Taken } from "../core/storage/place.js";
 import { Scalar } from "../types/domains/value.js";
@@ -18,21 +16,6 @@ import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
 import type { Quotation, QuotationId } from "../types/formation/quotations.js";
 
-// Resolve pending order terms through the template's ordinary type projection.
-function project(types: Types, map: Relocation, value: OrderArgument): MemoryOrder {
-    if (is<MemoryOrder>(value)) return value;
-    return new MemoryOrder(types.staticValue(map.type(value)).bits.word3);
-}
-
-export function projectedOrders(types: Types, map: Relocation, target: BuiltInTarget): AtomicOrders | null {
-    const pending = target.pending;
-    if (pending === null) return target.orders;
-    const success = project(types, map, pending.success);
-    const failure = pending.failure;
-    if (failure !== null) return new AtomicOrders(success, project(types, map, failure));
-    return new AtomicOrders(success, target.operation.same(builtCompareExchange) ? mismatch(success) : null);
-}
-
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;
 
@@ -41,6 +24,7 @@ const ofModule: uint32 = 1;
 // The keys of all other fields are ids of the whole template or of the program, and `begin` leaves them.
 export class Relocation {
     types: PairIndex;
+    copies: PairIndex;
     targets: PairIndex;
     witnesses: Witnesses;
     externals: PairIndex;
@@ -64,6 +48,7 @@ export class Relocation {
         this.constants = new PairIndex();
         this.closures = new PairIndex();
         this.types = new PairIndex();
+        this.copies = new PairIndex();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
         this.externals = new PairIndex();
@@ -200,20 +185,35 @@ export class Relocation {
     taken(value: Taken): Taken { return is<Id<Constant>>(value) ? this.constant(value) : value; }
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
 
+    // Resolve pending order terms through the template's ordinary type projection.
+    projectOrder(types: Types, value: OrderArgument): MemoryOrder {
+        if (is<MemoryOrder>(value)) return value;
+        return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
+    }
+
+    copy(type: TypeId): InstanceId | null {
+        const entry = this.copies.lookup(type.position, 0);
+        if (entry === null) throw new Error("Unresolved explicit copy");
+        return entry === 0 ? null : new Id<InstanceKey>(entry - 1);
+    }
+
     target(types: Types, target: Target): Target {
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
         if (is<MachineTarget>(target)) {
             const op = target.operation;
             const view = target.view;
-            const action = is<ListAction>(op) && op.clone !== null ? new ListAction(op.action, this.instance(op.clone)) : op;
-            return new MachineTarget(action, this.type(target.type), view === null ? null : this.type(view));
-        }
-        if (is<BuiltInTarget>(target)) {
-            const view = target.view;
-            const orders = projectedOrders(types, this, target);
+            const closed = view === null ? null : this.type(view);
+            if (is<Atomic>(op)) {
+                const order = op.order === null ? null : this.projectOrder(types, op.order);
+                const failure = op.failure === null ? null : this.projectOrder(types, op.failure);
+                return new MachineTarget(new Atomic(op.action, order, failure), this.type(target.type), closed);
+            }
             const type = this.type(target.type);
-            if (types.kind(target.type).same(kindWord)) return wordTarget(target.operation, type, orders);
-            return new BuiltInTarget(target.operation, type, view === null ? null : this.type(view), orders);
+            if (is<ListAction>(op) && is<Resize>(op.action)) {
+                const clone = op.clone === null ? this.copy(types.argument(type, 0)) : this.instance(op.clone);
+                return new MachineTarget(new ListAction(op.action, clone), type, closed);
+            }
+            return new MachineTarget(op, type, closed);
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;
@@ -243,7 +243,6 @@ export class Relocation {
             return new ScalarConstant(type, row.value(types.numericDomain(type)));
         }
         if (is<TextConstant>(row)) return row;
-        if (is<PatternConstant>(row)) return new PatternConstant(this.type(row.type), row.value);
         if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
         if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));
         if (is<CallableConstant>(row)) {

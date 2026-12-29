@@ -6,7 +6,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import { type Body, Result } from "../../core/bodies/body.js";
 import { Builder } from "../../core/bodies/builder.js";
-import type { EvaluationTarget, Target } from "../../core/operations/call.js";
+import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
@@ -23,7 +23,6 @@ import type { RegionId } from "../../flow/regions.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
-import type { BuiltIn } from "../../types/builtins/operations.js";
 import { type PassingMode, type TypeId, type Input } from "../../types/rows/type-rows.js";
 import { BodyResult, TypedBody } from "../../typing/rows/body.js";
 import type { ExpressionId } from "../../typing/rows/expressions.js";
@@ -87,6 +86,8 @@ export interface Targets {
     // `made`: the node is `code<F>(…)`.
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
     // With the first arrow that the call gives to an `ast` parameter.
+    copy(type: TypeId): InstanceId | CopyTarget | null;
+    resize(list: TypeId): InstanceId | null;
     call(target: Selected, quotes: NodeId | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
@@ -97,7 +98,6 @@ export interface Targets {
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
     // How an operation on a value of this type gets the input at this position.
-    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode;
     // The inputs and the result of a function type.
     convertsContract(from: TypeId, to: TypeId): boolean;
     callableOnce(type: TypeId): boolean;
@@ -105,7 +105,6 @@ export interface Targets {
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
     // The type of the values of a map.
-    inside(type: TypeId): TypeId;
     kind(type: TypeId): Kind;
     open(type: TypeId): boolean;
     delivery(from: TypeId, seen: TypeId): DeliveryId;

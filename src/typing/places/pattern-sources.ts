@@ -14,7 +14,7 @@ import { hasElements, kindNominal, kindRecord, kindVariable } from "../../types/
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { Building, Choice, Element, type ExpressionId, ModuleRead, Payload, Present, Projection, Read, Shown, type TypedExpression, View } from "../rows/expressions.js";
+import { Building, Choice, Element, type ExpressionId, ModuleRead, Present, Projection, Read, Shown, type TypedExpression, View } from "../rows/expressions.js";
 import { term } from "./findings.js";
 import { lacks } from "./missing.js";
 import { mayLend, rights } from "./places.js";
@@ -35,7 +35,7 @@ export function lends(context: Context, rows: TypedRows, id: ExpressionId): bool
         } else if (is<Shown>(form)) pending.append(form.source);
         else if (mayLend(form)) {
             if (rights(context, rows, value).content.owned()) return false;
-        } else if (!is<Read | ModuleRead | Building | Projection | Element | View | Payload>(form)) return false;
+        } else if (!is<Read | ModuleRead | Building | Projection | Element | View>(form)) return false;
     }
     return true;
 }
@@ -48,7 +48,6 @@ export function stands(rows: TypedRows, id: ExpressionId): boolean {
         if (is<Read | ModuleRead>(form)) return true;
         if (is<Projection>(form)) current = form.base;
         else if (is<View>(form)) current = form.base;
-        else if (is<Payload>(form)) current = form.base;
         else if (is<Element>(form)) {
             if (form.known === null || form.bound !== null) return false;
             current = form.base;

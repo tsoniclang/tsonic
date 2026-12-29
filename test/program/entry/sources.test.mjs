@@ -27,7 +27,7 @@ async function own(edit = (path, text) => text) {
     const modules = files.map(({ path, bytes }) =>
         ({ instance, module: path, logical: path, path, bytes }));
     const project = { modules, roots: spec.roots.map(path => [instance, path]), library: true, maps: [], limits,
-        ambients: ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"].map(specifier =>
+        ambients: ["lang:defaults", "lang:classes", "lang:capabilities"].map(specifier =>
             ({instance, specifier, path: "tsonic.json", start: 0, end: 1})) };
     return { roots: spec.roots, result: host.checkSource(build(host, project)) };
 }

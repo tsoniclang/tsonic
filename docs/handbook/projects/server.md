@@ -14,15 +14,17 @@ The server and client run in one program, so you need only one
 Count a line for each line feed. Also count a last line with no line feed. Empty input has zero lines. The [character code](../basics/characters.md) of a line feed is 10.
 
 ```ts {file="lines.ts" call='[lines(""), lines("Tea\n"), lines("Tea\nRice")]' gives="[0, 1, 2]"}
+import { add } from "common:checked";
+
 export function lines(text: string): uint32 {
     let count: uint32 = 0;
     for (const character of text) {
         if (character === char("\n")) {
-            count = checked(count + 1);
+            count = add(count, 1);
         }
     }
     if (!text.isEmpty && !text.endsWith("\n")) {
-        count = checked(count + 1);
+        count = add(count, 1);
     }
     return count;
 }
@@ -33,6 +35,8 @@ export function lines(text: string): uint32 {
 An [HTTP request](../libraries/http.md) can split the body in the middle of a line. In UTF-8 the byte 10 occurs only as a line feed. Count that byte as you go. Remember whether anything follows the latest line feed. A pair of carriage return and line feed still ends just one line.
 
 ```ts {file="parts.ts" call="splitLine()" gives="2"}
+import { add } from "common:checked";
+
 export function splitLine(): uint32 {
     const parts: uint8[][] = [[84, 101], [97, 10, 82], [105, 99, 101]];
     let count: uint32 = 0;
@@ -41,11 +45,11 @@ export function splitLine(): uint32 {
         for (const byte of part) {
             unfinished = byte !== 10;
             if (!unfinished) {
-                count = checked(count + 1);
+                count = add(count, 1);
             }
         }
     }
-    return unfinished ? checked(count + 1) : count;
+    return unfinished ? add(count, 1) : count;
 }
 ```
 
@@ -66,6 +70,8 @@ export function status(method: string, path: string): uint32 {
 Create a [program](../modules/programs.md) with the [Node library](../modules/packages.md). Save the next two files under `src`, using `main.ts` as the entry. `input.values()` gives an [async sequence](../concurrency/async-sequences.md) of byte lists. The count survives each wait. The program needs no copy of the whole body.
 
 ```ts {file="serve.ts" project="lines"}
+import { add } from "common:checked";
+
 import { IncomingMessage, ServerResponse } from "node:http";
 
 export async function serve(input: owned<IncomingMessage>,
@@ -87,11 +93,11 @@ export async function serve(input: owned<IncomingMessage>,
         for (const byte of part) {
             unfinished = byte !== 10;
             if (!unfinished) {
-                count = checked(count + 1);
+                count = add(count, 1);
             }
         }
     }
-    if (unfinished) { count = checked(count + 1); }
+    if (unfinished) { count = add(count, 1); }
     output.setHeader("content-type", "text/plain; charset=utf-8");
     await output.end(`${count}`);
 }

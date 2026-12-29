@@ -131,7 +131,7 @@ test("all interior projections refer to the enclosed cell, Open takes the curren
 
 test("atomic addition wraps at each width, updates return the old value, CAS checks the expected bits", () => {
     for (const name of ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"]) {
-        const p = new Program(), c = p.code(), type = p.atomic(p[name]), out = c.output(p[name]);
+        const p = new Program(), c = p.code(), type = p.word(p[name]), out = c.output(p[name]);
         const val = n => ({ constant: p.number(n, name) });
         const word = c.machine("init", type, [val(3)], c.local(type));
         const act = (op, ...args) => c.machine(op, type, [c.loan([word], type), ...args], c.temporary(p[name]));

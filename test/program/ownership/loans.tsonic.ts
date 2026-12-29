@@ -55,7 +55,6 @@ export function parameterCount(program: Program, type: uint32): uint32 | null {
 }
 // The result comes after the inputs.
 export function functionNode(flow: LoanFlow, type: uint32, position: uint32): uint32 { return flow.nodes.functionInput(new Id<TypeRow>(type), position); }
-export function guardNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.guard(new Id<TypeRow>(type)); }
 export function viewNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.view(new Id<TypeRow>(type)); }
 export function releasedNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.released(new Id<TypeRow>(type)); }
 

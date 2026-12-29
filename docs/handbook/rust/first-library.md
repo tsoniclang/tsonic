@@ -37,8 +37,10 @@ The library also returns a record and consumes an implementation
 of the `Sink` interface.
 
 ```ts {file="main.ts" target="rust" result="compiles"}
+import { add, multiply } from "common:checked";
+
 export function charge(boxes: uint32): uint32 {
-    return checked(boxes * 75 + 25);
+    return add(multiply(boxes, 75), 25);
 }
 
 export async function quote(boxes: uint32): Task<uint32> {

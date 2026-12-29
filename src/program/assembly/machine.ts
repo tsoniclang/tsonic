@@ -1,12 +1,34 @@
-import { Atomic, Init, Store, validWord, Len, ListAction, MachineTarget, PartToChange, Pop, Remove, SliceAction, Swap } from "../../core/operations/machine.js";
+import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { ordinaryForm } from "../../core/bodies/function.js";
+import { Atomic, Init, Store, validWord, Len, ListAction, MachineTarget, PartToChange, Pop, Remove, Resize, SliceAction, Swap } from "../../core/operations/machine.js";
 import { type Call } from "../../core/operations/call.js";
-import { hasElements, kindList, kindNever, kindSlice, kindUInt32 } from "../../types/domains/domains.js";
+import { hasElements, kindList, kindNever, kindSlice, kindString, kindUInt32 } from "../../types/domains/domains.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type Slot } from "../../core/storage/slot.js";
 import { Id } from "../../base/identity/id.js";
 import { storedType } from "../../core/storage/constant.js";
 import { is, type uint32 } from "../../platform/core.js";
 import type { Program } from "../rows/program.js";
+
+function validResize(program: Program, body: Body, op: Call, action: ListAction, element: TypeId): boolean {
+    if (op.result !== null || !program.copies(element)) return false;
+    const fill = body.taken(body.at(op.inputs, 2));
+    if (is<Id<Slot>>(fill)) {
+        const slot = body.slot(fill);
+        if (!slot.type.same(element) || !slot.content.same(readPassing)) return false;
+    } else {
+        const type = storedType(program.value(fill));
+        if (type === null ? !program.types.kind(element).same(kindString) : !type.same(element)) return false;
+    }
+    const clone = action.clone;
+    if (clone === null) return program.implicit(element);
+    if (program.implicit(element) || clone.position >= program.instances()) return false;
+    const instance = program.instance(clone);
+    const signature = instance.signature;
+    if (!instance.form.same(ordinaryForm) || signature.inputs.count !== 1) return false;
+    const input = program.input(program.at(signature.inputs, 0));
+    return input.type.same(element) && input.content.same(readPassing) && signature.result.same(element) && signature.content.owned();
+}
 
 export function validCollection(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
     const action = target.operation;
@@ -31,6 +53,7 @@ export function validCollection(program: Program, body: Body, op: Call, target: 
     if (!receiver.mutable()) return false;
     if (is<Swap>(step)) return result === null;
     if (!kind.same(kindList)) return false;
+    if (is<Resize>(step)) return validResize(program, body, op, action, element);
     if (is<Pop>(step)) return result !== null;
     if (is<Remove>(step)) {
         // The bounds check still runs for never[]. There is no value on its normal edge.

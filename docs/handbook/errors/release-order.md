@@ -16,7 +16,7 @@ class Pass {
     log: Log;
     constructor(room: int32, log: Log) {
         this.room = room;
-        this.log = copy(log);
+        this.log = log.clone();
     }
 
     @drop
@@ -148,7 +148,7 @@ async function send(): Task<void> {
 export function left(): uint32 {
     const first = new Shared<Task<void>>(schedulerWait(1));
     let work: Shared<Task<void>>[] = [
-        copy(first), new Shared<Task<void>>(send())
+        first.clone(), new Shared<Task<void>>(send())
     ];
     try {
         work.resize(1, first);
@@ -209,7 +209,7 @@ type Log = Shared<Atomic<int32>>;
 
 class Power {
     log: Log;
-    constructor(log: Log) { this.log = copy(log); }
+    constructor(log: Log) { this.log = log.clone(); }
 
     @drop
     off(this: mut<Power>): void {

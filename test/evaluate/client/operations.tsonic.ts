@@ -1,13 +1,12 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { Allocate, Capacity, Edit, End, Free, Put, Read, Slide, Storage, Take, Transfer, Access, Enclose, Exclusive, Inspect,
     Interior, Open, Atomic, CompareExchange, Exchange, FetchAdd, Init, Load, Store, Clear, Len, ListAction, Push, Remove, Resize,
-    Error as MakeError, ErrorAction, MachineTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
-import { acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
+    Error as MakeError, ErrorAction, MachineTarget, wordTarget, type MachineOp, ReplaceValue, Part, PartToChange, SliceAction } from "../../../src/core/operations/machine.js";
+import { OrderChoice, acquire, acquireRelease, relaxed, release, sequential } from "../../../src/types/builtins/orders.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
-import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
-import { builtAtomic, builtCompareExchange, builtClear, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
-    builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
+import { Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
+import { builtWordInit, builtCompareExchange, type BuiltIn, builtLoad, builtStore } from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
 import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../../src/core/operations/control.js";
@@ -21,8 +20,8 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../src/core/operati
 import { appendRow, popRow } from "../../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
     opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../../src/syntax/tokens/operators.js";
-import { arithmeticFails, conversionFails, unaryFails } from "../../../src/types/builtins/faults.js";
-import { compareIdentity, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
+import { arithmeticFails, conversionFails } from "../../../src/types/builtins/faults.js";
+import { compareIdentity, type CompareSubject, compareText, compareTruth, convertingTo, NumericOperation,
     type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
     relationNotEqual } from "../../../src/types/domains/operators.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
@@ -127,22 +126,22 @@ function subject(name: string): CompareSubject {
     if (name === "text") return compareText;
     return name === "identity" ? compareIdentity : domain(name);
 }
-export function computes(draft: mut<Draft>, result: uint32, name: string, type: string, checked: boolean): void {
+export function computes(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const right = popRow(draft.operands);
     const left = popRow(draft.operands);
     const known = operator(name);
-    const operation = new NumericOperation(known, domain(type), policy(known, domain(type), checked));
-    add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null, null)));
+    const operation = NumericOperation.select(known, domain(type));
+    add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null)));
 }
-export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string, checked: boolean): void {
+export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const operand = popRow(draft.operands);
     const known = operator(name);
-    const operation = new NumericOperation(known, domain(type), policy(known, domain(type), checked));
-    add(draft, new Unary(slotAt(result), operation, operand, unaryFails(operation, null)));
+    const operation = NumericOperation.select(known, domain(type));
+    add(draft, new Unary(slotAt(result), operation, operand));
 }
-export function converts(draft: mut<Draft>, result: uint32, from: string, to: string, checked: boolean): void {
+export function converts(draft: mut<Draft>, result: uint32, from: string, to: string): void {
     const operand = popRow(draft.operands);
-    const conversion = new NumericConversion(domain(from), domain(to), checked ? modeChecked : modeWrapping);
+    const conversion = convertingTo(domain(from), domain(to));
     add(draft, new Convert(slotAt(result), conversion, operand, conversionFails(conversion, null)));
 }
 export function bounds(draft: mut<Draft>): void {
@@ -185,24 +184,19 @@ export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32)
     calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
-    if (name === "map") return builtMap;
-    if (name === "put") return builtPut;
-    if (name === "clear") return builtClear;
-    if (name === "shared") return builtShared;
-    if (name === "atomic") return builtAtomic;
-    if (name === "mutex") return builtMutex;
-    if (name === "weaken") return builtWeaken;
-    if (name === "upgrade") return builtUpgrade;
+    if (name === "init") return builtWordInit;
     if (name === "load") return builtLoad;
     if (name === "compare exchange") return builtCompareExchange;
-    return name === "store" ? builtStore : builtLock;
+    if (name === "store") return builtStore;
+    throw new Error("Unknown operation");
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
     if (name === "error") {
         calls(draft, result, new MachineTarget(new ErrorAction(new MakeError()), typeAt(type), null));
         return;
     }
-    calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type), null, null));
+    const orders = name === "init" ? null : new OrderChoice(relaxed, name === "compare exchange" ? relaxed : null);
+    calls(draft, result, wordTarget(builtIn(name), typeAt(type), orders));
 }
 export function buildsArray(draft: mut<Draft>, result: uint32, type: uint32): void {
     const elements = draft.code.pool.run(draft.taken);

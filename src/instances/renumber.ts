@@ -5,15 +5,15 @@ import type { Block } from "../core/storage/block.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../core/operations/build.js";
 import { Call, type Target, ValueTarget } from "../core/operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
-import { Background, Advance, Element, Entry, type Item, Produce, Scalar, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
-    ReturnExit, Scope, ThrowExit, Yield } from "../core/operations/control.js";
+import { Background, Advance, Element, type Item, Produce, Scalar, Await, BreakExit, Choose, ContinueExit, type Control, type Exit,
+    Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit, Yield } from "../core/operations/control.js";
 import { resultOf } from "../core/bodies/inputs.js";
 import type { ScopeId } from "../core/storage/marks.js";
 import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
 import { NamedElement, OtherElements, type Parts, Unpack, UnpackList } from "../core/operations/parts.js";
-import { ElementStep, EntryStep, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
+import { ElementStep, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
 import type { Pool } from "../core/storage/pool.js";
 import type { Run } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
@@ -121,7 +121,6 @@ export class Renumbering {
             const check = row.bound === null ? null : renumbered(this.operations, new Id<OperationRow>(row.bound)).position;
             return new ElementStep(this.value(row.index), row.type, check);
         }
-        if (is<EntryStep>(row)) return new EntryStep(this.slot(row.entry), row.key, row.type);
         if (is<SharedStep>(row)) return new SharedStep(row.name, row.type, this.run(pool, this.members, row.fields));
         return row;
     }
@@ -152,7 +151,7 @@ export class Renumbering {
             return new Arithmetic(result, pair, this.operand(op.left), this.operand(op.right), op.fails);
         }
         if (is<Unary>(op)) {
-            return new Unary(result, new NumericOperation(op.operator, op.domain, op.policy), this.operand(op.operand), op.fails);
+            return new Unary(result, new NumericOperation(op.operator, op.domain, op.policy), this.operand(op.operand));
         }
         if (is<Compare>(op)) return new Compare(result, op.relation, op.subject, this.operand(op.left), this.operand(op.right));
         if (is<Not>(op)) return new Not(result, this.operand(op.operand));
@@ -163,7 +162,6 @@ export class Renumbering {
             const right = op.right === null ? null : this.operand(op.right);
             return new OpenCompute(result, op.operation, this.operand(op.left), right, op.fails);
         }
-        if (is<Find>(op)) return new Find(result, this.place(op.map), this.operand(op.key), op.fails, op.misses);
         // The arms are types, and those have no new numbers.
         return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape, op.view);
     }
@@ -213,7 +211,6 @@ export class Renumbering {
 
     private item(item: Item): Item {
         if (is<Element>(item)) return new Element(this.slot(item.at));
-        if (is<Entry>(item)) return new Entry(this.slot(item.at));
         if (is<Scalar>(item)) return new Scalar(this.slot(item.value));
         return new Produce(this.slot(item.value), item.waits);
     }

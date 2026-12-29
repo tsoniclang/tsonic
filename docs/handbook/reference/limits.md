@@ -53,11 +53,11 @@ A [regular expression](../basics/regular-expressions.md) can nest groups 256 lev
 
 ## Check the project settings
 
-The [command](../command-line/limits.md#find-which-limit-applies) lists the budgets for a build. One settings or rules file can use 1 MiB and 64 levels of nesting. One MiB is 1,048,576 bytes.
+The [command](../command-line/limits.md#find-which-limit-applies) lists the budgets for a build. One settings file can use 1 MiB and 64 levels of nesting. One MiB is 1,048,576 bytes.
 
 | Code | Where to look |
 | --- | --- |
-| `SET01` | Check UTF-8, syntax, depth and size of the named settings or rules file. |
+| `SET01` | Check UTF-8, syntax, depth and size of the named settings file. |
 | `SET02` | Remove an unknown or repeated field. |
 | `SET03` | Supply a required field or correct its value. |
 | `FILE01` | Include the selected target in the package settings. |

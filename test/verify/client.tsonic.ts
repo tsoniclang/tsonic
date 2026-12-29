@@ -127,7 +127,7 @@ export class Answer {
 // Exercise the two loan queries directly. Normal dispatch handles a copy before pooling and checks handover before retention.
 export function checkProducer(body: Body, effects: Effects, evidence: Answers): void {
     const course = new Course(body, effects, evidence, askEffects);
-    const records = new Records(body, evidence, course.judges());
+    const records = new Records(body, evidence, course.judges(), null);
     const suppliers = new Suppliers(body.rows, course.fillers);
     let ledger = new Ledger(course, records, suppliers);
     const held = new FlowFacts<Region, Support>();

@@ -6,12 +6,11 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import type { Units } from "../../base/text/units.js";
-import { BuiltInTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
-import { builtLock } from "../../types/builtins/operations.js";
+import { CopyTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { type Bound, through } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
-import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { type BodyId, type DeliveryId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type Field, laidOut } from "../../core/storage/layout.js";
 import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../../core/storage/origin.js";
 import { issueLINK10 } from "../../diagnostics/codes.js";
@@ -37,12 +36,13 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindString, kindBlock, kindGuard, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
-import { type Input, mutablePassing, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { kindAbsence, kindString, kindBlock, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
 import { Contents } from "../types/contents.js";
 import { formOf } from "../types/declarations.js";
+import { supplies } from "./targets.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "../rows/externals.js";
 import { fits, lastingKind, placingOf } from "../types/placement.js";
@@ -111,7 +111,7 @@ export class DimensionSites implements Sites {
     refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
         const reason = this.externals.rules(target).effects.unsupported;
         if (reason === null) return false;
-        const declaration = this.externals.at(target).declaration;
+        const declaration = this.externals.at(target).declaration();
         const name = libraryName(this.syntax, this.bindings.definition(declaration), this.bindings.nameNode(declaration));
         reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), name, reason));
         return true;
@@ -138,7 +138,7 @@ export class DimensionSites implements Sites {
         // The source has no place for the receiver among the arguments and the parameters.
         const slot = this.externals.rules(target).receiver === null ? position : position - 1;
         const argument = ungroup(this.syntax, this.syntax.child(node, written.first + slot));
-        const definition = this.bindings.definition(this.externals.at(target).declaration);
+        const definition = this.bindings.definition(this.externals.at(target).declaration());
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
         return new Locations(this.syntax.span(argument), this.syntax.span(this.syntax.child(definition, list.first + slot)));
@@ -224,6 +224,12 @@ export class BodyEvidence implements Evidence {
         this.self = self;
         this.constants = constants;
         if (is<Id<InstanceKey>>(self)) {
+            if (demand.key(self.position).made()) {
+                this.finishing = false;
+                this.releasing = false;
+                this.definition = demand.requested(self.position);
+                return;
+            }
             const declaration = demand.at(self.position);
             this.finishing = demand.layouts.terminal(declaration);
             this.releasing = demand.layouts.hooked(declaration);
@@ -248,7 +254,7 @@ export class BodyEvidence implements Evidence {
         // A pattern gives its parts to the names without a call of `move`. A part can be any expression, also another call.
         const call = this.syntax().production(origin.node);
         const target = is<Call>(call) ? this.demand.bindings.callTarget(origin.node) : null;
-        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !(target.isMoveOperation() || target.isCopyOperation())) return origin.node;
+        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !target.isMoveOperation()) return origin.node;
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
@@ -343,17 +349,16 @@ export class BodyEvidence implements Evidence {
         return row.value.bits.word3;
     }
 
-    // A guard has one loan, of its mutex. An open type has one position, because nobody knows more about it.
+    // An open type has one position, because nobody knows more about it.
     loanCount(type: TypeId): uint32 {
         const kind = this.headers.types().kind(type);
         if (this.headers.types().arbitrary(type)) return 1;
         // A number, a text or no value has no part that could be a loan.
         if (!laidOut(kind)) return 0;
-        return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
+        return this.demand.promises.loans.count(type);
     }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        if (this.guard(type)) return new LoanPosition(readPassing, true, 0, false);
         if (this.headers.types().arbitrary(type)) return new LoanPosition(ownedPassing, false, 0, true);
         return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
@@ -364,7 +369,7 @@ export class BodyEvidence implements Evidence {
 
     openLoans(type: TypeId): boolean {
         const kind = this.headers.types().kind(type);
-        return this.headers.types().arbitrary(type) || (laidOut(kind) && !this.guard(type) && this.demand.promises.loans.open(type));
+        return this.headers.types().arbitrary(type) || (laidOut(kind) && this.demand.promises.loans.open(type));
     }
 
     fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
@@ -384,26 +389,28 @@ export class BodyEvidence implements Evidence {
     // A function that is a value has no receiver.
     parameter(body: BodyId | ExternalId, position: uint32): Span | null {
         const bindings: borrow<Bindings> = this.demand.bindings;
+        if (is<Id<InstanceKey>>(body) && this.demand.key(body.position).made()) return this.demand.requested(body.position);
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
-            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
+            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration()) : this.demand.arrows.node(body);
         const form = this.syntax().production(node);
         if (is<Arrow>(form) && position >= form.parameters.count) return null;
         return this.demand.span(bindings.inputNode(node, position));
     }
 
     named(body: InstanceId): Span {
+        if (this.demand.key(body.position).made()) return this.demand.requested(body.position);
         return this.demand.span(this.demand.bindings.nameNode(this.demand.at(body.position)));
     }
 
     returns(target: Target, callee: TypeId | null): boolean {
-        if (is<BuiltInTarget | MachineTarget>(target)) {
+        if (is<MachineTarget>(target)) {
             const access = elementUse(target);
             // A miss can return null even if no element can exist.
             if (access === null || !access.use.takes || access.use.misses) return true;
             const element = this.element(access.type);
             return element === null || !this.isNever(element);
         }
-        if (is<EvaluationTarget | Id<InstanceKey>>(target)) return true;
+        if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
         if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
@@ -430,21 +437,18 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
+        if (is<CopyTarget>(target)) return this.loanCount(target.type);
         if (is<EvaluationTarget>(target)) return 0;
         if (is<MachineTarget>(target)) return projection(target) === null ? 0 : 1;
-        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) || target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
+        if (is<CopyTarget>(target)) return new OriginPromise(position, 0, position, readPassing, true);
         if (is<MachineTarget>(target)) {
             const mode = projection(target);
             if (mode === null) throw new Error("Expected an operation that lends");
             return new OriginPromise(0, 0, null, mode, true);
-        }
-        if (is<BuiltInTarget>(target)) {
-            const lends = target.operation.effect.lends;
-            return new OriginPromise(0, 0, null, lends ? target.operation.inputs.at(0) : readPassing, true);
         }
         return rowAt(this.promises(target, callee), position);
     }
@@ -470,7 +474,7 @@ export class BodyEvidence implements Evidence {
     form(): BodyForm {
         const self = this.self;
         if (self === null) return ordinaryForm;
-        return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
+        return formOf(is<Id<InstanceKey>>(self) ? this.demand.header(self.position).suspension : this.demand.arrows.at(self).suspension);
     }
 
     isAbsence(type: TypeId): boolean { return this.headers.types().kind(type).same(kindAbsence); }
@@ -490,9 +494,11 @@ export class BodyEvidence implements Evidence {
     closeMayFail(external: ExternalId): boolean { return this.rules(external).effects.closeMayFail; }
     independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
 
+    supplies(external: ExternalId): boolean { return supplies(this.headers, this.demand, external); }
+    methods(delivery: DeliveryId): IdList<InstanceKey> { return this.demand.delivered(this.headers, delivery); }
+
     replaces(target: Target, input: uint32): boolean {
         if (is<MachineTarget>(target)) return input === 0 && is<ReplaceValue>(target.operation);
-        if (is<BuiltInTarget>(target)) return false;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
@@ -506,22 +512,20 @@ export class BodyEvidence implements Evidence {
         return bound !== null && bound.same(boundReceiver);
     }
 
-    // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
         if (is<MachineTarget>(target)) return false;
-        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).input(input).retained;
     }
 
     stores(target: Target): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<InstanceKey>>(target)) return false;
         const key = this.demand.key(target.position);
+        if (key.made()) return false;
         const owner = key.owner;
         if (owner === null || !this.demand.layouts.shared(this.headers, owner)) return false;
         const bindings: borrow<Bindings> = this.demand.bindings;
-        return is<Constructor>(bindings.syntax().production(bindings.definition(key.declaration)));
+        return is<Constructor>(bindings.syntax().production(bindings.definition(key.declaration())));
     }
 
     supplied(constant: ConstantId): InstanceId | ExternalId | null {
@@ -571,7 +575,6 @@ export class BodyEvidence implements Evidence {
         return false;
     }
 
-    guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     inside(type: TypeId): TypeId | null {
         const types = this.headers.types();
@@ -588,6 +591,7 @@ export class BodyEvidence implements Evidence {
         return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 0;
     }
     arm(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
+    noSource(type: TypeId, position: uint32): boolean { return this.demand.layouts.noSource(this.headers, type, position); }
     fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(this.headers, type); }
     field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(this.headers, type, position); }
 }

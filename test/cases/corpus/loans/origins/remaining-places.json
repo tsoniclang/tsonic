@@ -36,7 +36,7 @@
       "cases": [
         {
           "name": "incomplete-field-in-an-external-result", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]],
           "refused": [{ "code": "FIELD03", "module": ["app", "entry.ts"], "at": "this", "start": 96, "end": 100 }, { "code": "FIELD01", "module": ["app", "entry.ts"], "at": "}", "start": 102, "end": 103, "related": [{ "at": "text", "start": 49, "end": 53 }] }]
         },

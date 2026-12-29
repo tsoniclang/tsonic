@@ -229,7 +229,6 @@ export class Blame {
         return true;
     }
 
-    // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
     certain(this: mut<Blame>, ledger: Ledger, code: DiagnosticCode, operation: OperationId): void {
         const site = spanOf(ledger, operation);
         const waits = code.name === issueSUSPEND03.name;
