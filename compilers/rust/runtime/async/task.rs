@@ -58,8 +58,12 @@ pub fn close_frame<T>(
     frame: Pin<&mut (impl Future<Output = Delivery<T>> + ?Sized)>,
     release: fn(T) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
+    closing_poll(frame).end(release)
+}
+
+fn closing_poll<T>(frame: Pin<&mut (impl Future<Output = T> + ?Sized)>) -> T {
     match frame.poll(&mut close_context()) {
-        Poll::Ready(result) => result.end(release),
+        Poll::Ready(result) => result,
         Poll::Pending => panic!("task suspended during close"),
     }
 }
@@ -433,12 +437,28 @@ impl<S> Rights<S> {
     }
 }
 
-type Pending<T> = Pin<Box<dyn Future<Output = Delivery<T>>>>;
+// A native provider can finish before the consumer asks for the value. Keep
+// its answer and converter together until the one owner waits or ends it.
+enum Outcome<T> {
+    Ready(Delivery<T>),
+    Native(Box<dyn FnOnce() -> Delivery<T>>),
+}
+
+impl<T> Outcome<T> {
+    fn deliver(self) -> Delivery<T> {
+        match self {
+            Self::Ready(value) => value,
+            Self::Native(convert) => convert(),
+        }
+    }
+}
+
+type Pending<T> = Pin<Box<dyn Future<Output = Outcome<T>>>>;
 type Revoke = Box<dyn FnOnce() -> Result<(), Failure>>;
 
 struct Slot<T> {
     pending: RefCell<Option<Pending<T>>>,
-    outcome: RefCell<Option<Delivery<T>>>,
+    outcome: RefCell<Option<Outcome<T>>>,
     notify: RefCell<Option<(Waker, Revoke)>>,
     release: fn(T) -> Result<(), Failure>,
     detached: std::cell::Cell<bool>,
@@ -459,12 +479,12 @@ impl<T> Slot<T> {
         }
     }
 
-    fn publish(&self, result: Delivery<T>) -> Result<(), Failure> {
+    fn publish(&self, result: Outcome<T>) -> Result<(), Failure> {
         if !self.live.replace(false) {
-            return result.discard(self.release);
+            return result.deliver().discard(self.release);
         }
         if self.detached.get() {
-            return result.end(self.release);
+            return result.deliver().end(self.release);
         }
         self.outcome.replace(Some(result));
         Ok(())
@@ -498,7 +518,7 @@ impl<T> Root for Slot<T> {
     fn resume(&self) -> Result<Option<bool>, Failure> {
         if let Some(ready) = self.outcome.take() {
             debug_assert!(self.detached.get());
-            ready.end(self.release)?;
+            ready.deliver().end(self.release)?;
             return Ok(Some(true));
         }
         let waker = self.notify.borrow().as_ref().expect("admitted frame").0.clone();
@@ -510,11 +530,11 @@ impl<T> Root for Slot<T> {
         if !self.transferring.get() {
             if let Some(mut pending) = self.pending.take() {
                 self.live.set(false);
-                close_frame(pending.as_mut(), self.release)?;
+                closing_poll(pending.as_mut()).deliver().end(self.release)?;
             }
             if self.detached.get() {
                 if let Some(ready) = self.outcome.take() {
-                    ready.end(self.release)?;
+                    ready.deliver().end(self.release)?;
                 }
             }
         }
@@ -574,7 +594,7 @@ impl<T: 'static> Installed<T> {
             if let Err(reason) = self.slot.step(cx) { return Poll::Ready(Failed(reason)); }
         }
         match self.slot.outcome.take() {
-            Some(answer) => Poll::Ready(answer),
+            Some(answer) => Poll::Ready(answer.deliver()),
             None => Poll::Pending,
         }
     }
@@ -582,13 +602,20 @@ impl<T: 'static> Installed<T> {
     fn finish(&mut self) -> Result<(), Failure> {
         let retired = self.transfer();
         self.slot.end()?;
-        if let Some(value) = self.slot.outcome.take() { value.discard(self.slot.release)?; }
+        if let Some(value) = self.slot.outcome.take() { value.deliver().discard(self.slot.release)?; }
         retired
     }
 }
 
 pub fn started<T: 'static>(
     future: impl Future<Output = Delivery<T>> + 'static,
+    release: fn(T) -> Result<(), Failure>,
+) -> Result<Task<T>, Failure> {
+    start_slot(async move { Outcome::Ready(future.await) }, release)
+}
+
+fn start_slot<T: 'static>(
+    future: impl Future<Output = Outcome<T>> + 'static,
     release: fn(T) -> Result<(), Failure>,
 ) -> Result<Task<T>, Failure> {
     let slot = Rc::new(Slot::new(release));
@@ -602,11 +629,11 @@ pub fn started_with<T: 'static, U: 'static>(
     convert: impl FnOnce(U) -> Delivery<T> + 'static,
     release: fn(T) -> Result<(), Failure>,
 ) -> Result<Task<T>, Failure> {
-    started(async move {
+    start_slot(async move {
         match future.await {
-            Delivered(value) => convert(value),
-            Failed(error) => Failed(error),
-            Closed(result) => Closed(result),
+            Delivered(value) => Outcome::Native(Box::new(move || convert(value))),
+            Failed(error) => Outcome::Ready(Failed(error)),
+            Closed(result) => Outcome::Ready(Closed(result)),
         }
     }, release)
 }
@@ -875,6 +902,31 @@ mod installed {
             Err(Failure::new(crate::Text::literal("admit"), "frame"))
         }).unwrap_err();
         assert!(failure.to_string().contains("close"));
+    }
+
+    #[test]
+    fn completed_native_value_converts_and_ends_once_at_close_or_detached_delivery() {
+        for detach in [false, true] {
+            let stage = Rc::new(Cell::new(0));
+            let value = stage.clone();
+            let task = started_with(async move { Delivered(value) }, |value| {
+                assert_eq!(value.replace(1), 0);
+                Delivered(value)
+            }, |value| {
+                assert_eq!(value.replace(2), 1);
+                Ok(())
+            }).unwrap();
+            assert_eq!(stage.get(), 0);
+            if detach {
+                let queue = Queue::default();
+                task.detach(|p, e, i| queue.admit(p, e, i)).unwrap()(false).unwrap();
+                assert_eq!(stage.get(), 0);
+                assert!(queue.turn().unwrap());
+            } else {
+                task.close().unwrap();
+            }
+            assert_eq!(stage.get(), 2);
+        }
     }
 
     #[test]
