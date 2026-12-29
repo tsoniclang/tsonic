@@ -75,6 +75,11 @@ export class Link {
         design();
     }
 
+    /** [lld] Attach a target limit to the original site, even inside nested closures. */
+    limit(this: mut<Link>, message: string, site: SourceSite): void {
+        design();
+    }
+
     refuse(this: mut<Link>, message: string): void {
         design();
     }

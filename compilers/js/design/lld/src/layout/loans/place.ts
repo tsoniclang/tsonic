@@ -3,7 +3,7 @@ import { design } from "../../../design.js";
 import type { Component, Use } from "@program/targets/control/events";
 import type { Binding } from "@program/targets/control/bodies";
 
-/** [lld] A read can use its scalar value only while all required support, identity and storage obligations hold. Retain a returned loan's backing. */
+/** [lld] A read can use its scalar value only without storage.requiresBacking and while all required support, identity and storage obligations hold. Retain a returned loan's backing. */
 export function directRead(binding: Binding, use: Use): boolean {
     design();
 }

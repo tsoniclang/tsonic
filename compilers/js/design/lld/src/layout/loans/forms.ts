@@ -21,7 +21,7 @@ export function direct(facts: Facts, body: SelectedBody, position: uint32): bool
     design();
 }
 
-/** [lld] Use one cell for a local requiring a stable address or shared mutable identity. Reuse an incoming location. */
+/** [lld] Use one cell for a local requiring a stable address or shared mutable identity. Reuse an incoming location. Keep storage.requiresBacking through the last loan. */
 export function cell(binding: Binding): boolean {
     design();
 }
