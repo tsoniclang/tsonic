@@ -103,10 +103,10 @@ module map. A new file never gets a row in this table.
 | File | What it holds | Cut |
 | --- | --- | --- |
 | typing/branches/guards | The old form of a lock | S5 |
-| patterns/characters | The grammar of regular expressions, which moves into the package | S6 |
-| patterns/name-rows | The same, its table of names | S6 |
-| patterns/pattern | The same, its values | S6 |
-| patterns/property-names | The same, their names | S6 |
+| patterns/characters | The letters of names, which move to `syntax/tokens/characters` | S6 |
+| patterns/name-rows | Their table, which moves to `syntax/tokens/name-rows` | S6 |
+| patterns/pattern | The values of a regular expression, which are in the package | S6 |
+| patterns/property-names | The names of properties, which are in the package | S6 |
 | names/declarations/ast-source | Private declarations of the graph | S6 |
 
 Outside of `src` these leave as well. Their rows in
@@ -114,8 +114,8 @@ Outside of `src` these leave as well. Their rows in
 
 | File | What it holds | Cut |
 | --- | --- | --- |
-| command/project/rules | The reader of `<name>.rules.json` | S8 |
-| test/cost/clock.rules.json | A description in the old form | S8 |
+| `command/project/rules` | The reader of `<name>.rules.json` | S8 |
+| `test/cost/clock.rules.json` | A description in the old form | S8 |
 
 ### S1. Source admission and native facts
 
@@ -211,6 +211,9 @@ the call. All other inputs use the ordinary inference rules.
   `typing/resources/resources` type the storage calls and the clone
   selection. `lowering/places/transfers` and `lowering/expressions/resources`
   put each transfer at its one checked evaluation point.
+* `program/applications/clones` answers an explicit copy once for each
+  closed type. `lowering/places/clones` writes the body where the type
+  has neither `Copy` nor a hook.
 * `verify/state/evidence`, `verify/checks/occupancy`,
   `verify/checks/replacements`, `verify/checks/loans` and
   `verify/obligations/unfinished` verify live slots, transferred origins
