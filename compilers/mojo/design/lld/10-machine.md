@@ -132,8 +132,7 @@ wrapper once for an application requiring it. Otherwise enter synchronous main
 directly. Library entries retain the caller's executor and never start a loop.
 Both suspension overloads consume registration and install the stop
 function on the frame. Read effects.needsExecutor on the called external
-to pass the current executor. A driver id cannot distinguish the overloads. Route an unhandled failure to uncaught. Use host and
-claim for native failure conversion. Reject a missing required id. Pass the
+to pass the current executor. A driver id cannot distinguish the overloads. Pass detached task failures to uncaught on the owner executor. Report an escaping process failure at entry. Use host for native conversion and claim before an offer. Reject a missing required id. Pass the
 current executor exactly for a selected body or closed external needing it,
 including a zero-argument call. Preserve it through callbacks and returns.
 The checked Receiver input binds its callback to the receiver executor. Workers have their own executor. The package owns scheduling and

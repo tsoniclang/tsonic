@@ -234,7 +234,7 @@ Thread and process slots are package-owned. Preserve the selected native ownersh
 
 Use the selected synchronous zero-argument start exactly once if present. It is the ordinary checked launch of main. A synchronous application without launch demand calls main directly. A library exports only its selected signatures with caller executor loans where required. No second launch, search through main, private driver construction or branch on the source name.
 
-The launch body owns draining and final reporting. Preserve execution of main, outstanding background owners, a rejected failure, cancellation of remaining work, handlers and cleanup in the order of the selected bodies. On an unhandled task failure transfer the original error to the selected uncaught entry. Do not offer it again after a claim. Preserve shutdown replacements and final status. No target listener table.
+The selected launch body owns draining. If a failure escapes direct main or start after shutdown, the process entry reports the final error once on stderr with first line `Error: <text>` and exits 1. Preserve execution of main, outstanding background owners, a rejected failure, cancellation of remaining work, handlers and cleanup in the order of the selected bodies. On a detached task failure transfer the original error to the selected uncaught entry. Do not offer it again after a claim. Preserve shutdown replacements and final status. No target listener table.
 
 ## 12. Tests
 
