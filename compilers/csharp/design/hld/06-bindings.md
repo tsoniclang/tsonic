@@ -44,6 +44,12 @@ owner arrays and task results. Check delivery and disposal after matching.
 
 Keep each demand site with its selected binding through adapter creation and inspection in that order. Check each closed ABI at its first use. For `id<int32>(1)` then `id<string>("x")` an incompatible second substitution gives CSHARP_LINK at the second call. Test id<int32>(1) against where T : class in the SDK build.
 
+Read public instance fields of the original CLR definition from the inspected
+image. Compare visible names and types at the value declaration. Ignore
+private containment. Preserve the declared owner for construction and method
+receivers. For a tuple value check every ordered component recursively.
+Select a no-escape span or copy from the inspected parameter before calling.
+
 Read named scalar constructor fields in order. Only a value copy gets independent storage.
 For each exclusive receiver follow the write effect of the selected exit. Free functions returning tuples keep positional mapping.
 

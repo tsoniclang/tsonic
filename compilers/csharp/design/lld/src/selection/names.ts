@@ -37,6 +37,7 @@ export class OutputNames {
     images: Map<uint32, string>;
     declarations: Map<string, string>;
     sourceStorage: Map<string, string>;
+    sourceFields: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {

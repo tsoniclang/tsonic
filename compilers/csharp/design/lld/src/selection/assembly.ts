@@ -15,6 +15,10 @@ export class Mismatch implements ImplicitlyCopyable {
     }
 }
 
+export function productMatch(link: Supplier, adapter: Adapter): Mismatch | null {
+    design();
+}
+
 export function storageMatches(
     program: Program,
     layout: mut<Layout>,

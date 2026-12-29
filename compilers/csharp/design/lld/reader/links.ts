@@ -8,6 +8,7 @@ export class SourceBinding {
     readonly arity: uint32;
     readonly link: Link;
     alternatives: Link[];
+    fields: Map<string, string>;
     constructor(owner: string | null, name: string, form: string, arity: uint32, link: owned<Link>) {
         design();
     }
