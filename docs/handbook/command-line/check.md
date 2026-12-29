@@ -12,7 +12,7 @@ spec: ["lld/21-command.md", "lld/13-modules.md"]
 
 | 1. Tsonic writes the files | 2. The platform builds them |
 | --- | --- |
-| `npx tsonic build` writes the selected output and stops. | [Run the platform command](../command-line/build.md) separately. Node runs JavaScript directly. |
+| `npx tsonic build` writes the selected output and stops. | [Run the platform command](build.md) separately. Node runs JavaScript directly. |
 
 Run `check` in the directory with `tsonic.json`. The command takes no source file argument. Use `npx tsonic check mojo` to check only Mojo. Without a target key, the command runs every configured backend in order. For [Rust](../rust/build.md#build), reading a crate can run build scripts and macros. Here the command follows a relative import from the entry to a helper.
 

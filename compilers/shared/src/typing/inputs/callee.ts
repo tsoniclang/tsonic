@@ -47,21 +47,6 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Child, Siblings } from "../../syntax/nodes/children.js";
 import { Spread } from "../../syntax/nodes/expression.js";
 
-// The type argument of an operation that has exactly one. `callee` is what stands before the list.
-export function onlyArgument(
-    syntax: Syntax,
-    callee: NodeId,
-    list: NodeId | null,
-    reports: mut<Reports>,
-): NodeId | null {
-    const count: uint32 = list === null ? 0 : syntax.childCount(list);
-    if (list !== null && count === 1) {
-        return syntax.child(list, 0);
-    }
-    reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee), null, 1, count));
-    return null;
-}
-
 export class Argument implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     private readonly index: uint32;

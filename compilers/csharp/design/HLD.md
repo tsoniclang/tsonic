@@ -1,7 +1,7 @@
 # C# target for Tsonic
 
-[Shared part 0](../../shared/design/lld/program/checked-program.md) defines meaning.
-[Shared part 24](../../shared/design/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](../../shared/design/legacy/lld/program/checked-program.md) defines meaning.
+[Shared part 24](../../shared/design/legacy/lld/24-native-targets.md) supplies target queries.
 Other part numbers refer to this design.
 
 C# is output. A CLR value copy, safe context or collector root cannot
@@ -80,7 +80,7 @@ in the manifest. Regenerate after an input changes.
 
 ## 3. What is already decided when output begins
 
-Use the [shared writer contract](../../shared/design/lld/program/writers.md).
+Use the [shared writer contract](../../shared/design/legacy/lld/program/writers.md).
 Part 1 consumes a single selection including exported cleanup, driver
 demand and callable suppliers. The writer emits selected bodies, including
 structural copies with no source declaration. Parts 2–5 own CLR forms

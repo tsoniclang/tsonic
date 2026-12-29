@@ -1,0 +1,154 @@
+/** [lld]
+ * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
+ * Excludes: Which blocks run
+ */
+
+import { design } from "../design.js";
+import type { Arena } from "../base/identity/arena.js";
+import { IdList } from "../base/identity/list.js";
+import { Uint32Vector } from "../base/identity/uint32-vector.js";
+import type { Body } from "../core/bodies/body.js";
+import { EvaluationTarget, RequirementTarget } from "../core/operations/call.js";
+import { type Constant } from "../core/storage/constant.js";
+import { type ClosureKey, type DeliveryKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
+import type { Origin } from "../core/storage/origin.js";
+import type { Run } from "../core/storage/run.js";
+import { Ways } from "../core/bodies/ways.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type List } from "../platform/list.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
+import type { Kept } from "./kept.js";
+import type { Question } from "./question.js";
+import { Uses } from "./uses.js";
+
+export class BodyUse implements ImplicitlyCopyable {
+    readonly target: InstanceId;
+    readonly origin: Origin | null;
+
+    constructor(target: InstanceId, origin: Origin | null) {
+        design();
+    }
+}
+
+export class ExternalUse implements ImplicitlyCopyable {
+    readonly target: ExternalId;
+    readonly origin: Origin | null;
+
+    constructor(target: ExternalId, origin: Origin | null) {
+        design();
+    }
+}
+
+export class RequirementUse implements ImplicitlyCopyable {
+    readonly target: RequirementTarget;
+    readonly origin: Origin | null;
+
+    constructor(target: RequirementTarget, origin: Origin | null) {
+        design();
+    }
+}
+
+export class CopyUse implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly list: boolean;
+    readonly origin: Origin;
+
+    constructor(type: TypeId, list: boolean, origin: Origin) {
+        design();
+    }
+}
+
+export class References {
+    types: IdList<TypeRow>;
+    asked: IdList<TypeRow>;
+    calls: List<BodyUse>;
+    copies: List<CopyUse>;
+    externals: List<ExternalUse>;
+    deliveries: IdList<DeliveryKey>;
+    evaluations: List<EvaluationTarget>;
+    requirements: List<RequirementUse>;
+    constants: IdList<Constant>;
+
+    constructor() {
+        design();
+    }
+
+    collect(this: mut<References>, body: Body): void {
+        design();
+    }
+
+    named(this: mut<References>, constants: Arena<Constant>, run: Run<Constant>, marks: Uint32Vector): void {
+        design();
+    }
+}
+
+export interface Codes {
+    count(): uint32;
+    body(position: uint32): borrow<Body, this>;
+    ways(position: uint32): borrow<Ways, this>;
+}
+
+export class Code {
+    readonly body: Body;
+    readonly ways: Ways;
+
+    constructor(body: owned<Body>, ways: owned<Ways>) {
+        design();
+    }
+}
+
+export class Part implements Codes {
+    readonly closures: IdList<ClosureKey>;
+    readonly references: References;
+
+    constructor(codes: owned<List<Code>>, closures: owned<IdList<ClosureKey>>, references: owned<References>) {
+        design();
+    }
+
+    count(): uint32 {
+        design();
+    }
+    body(position: uint32): borrow<Body, this> {
+        design();
+    }
+    ways(position: uint32): borrow<Ways, this> {
+        design();
+    }
+}
+
+class Trimmed {
+    readonly kept: Kept;
+    readonly uses: Uses;
+
+    constructor(kept: owned<Kept>, uses: owned<Uses>) {
+        design();
+    }
+}
+
+export class Selection {
+    changed: boolean;
+
+    constructor(bodies: owned<List<Trimmed | null>>, changed: boolean) {
+        design();
+    }
+
+    part<C extends Codes>(
+        codes: C,
+        closures: IdList<ClosureKey>,
+        constants: Arena<Constant>,
+        range: Run<Constant>,
+    ): Part {
+        design();
+    }
+}
+
+export function select<Q extends Question, C extends Codes>(
+    question: mut<Q>,
+    codes: C,
+    closures: IdList<ClosureKey>,
+    constants: Arena<Constant>,
+    reports: mut<Reports>,
+): Selection | null {
+    design();
+}

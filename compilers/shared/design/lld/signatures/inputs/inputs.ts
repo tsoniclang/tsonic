@@ -1,0 +1,216 @@
+/** [lld]
+ * Data and work: Typed task identities, states, ordered prerequisites and validated answers
+ * Excludes: evaluating a constant
+ */
+
+import { design } from "../../design.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Id } from "../../base/identity/id.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { type NodeId } from "../../syntax/nodes/node.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { type List } from "../../platform/list.js";
+
+import type { DiagnosticCode } from "../../diagnostics/detail.js";
+import type { Dimension } from "../../platform/vocabulary.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+
+export type HeaderId = Id<HeaderTask>;
+
+export class HeaderPart implements ImplicitlyCopyable {
+    readonly index: uint32;
+
+    constructor(index: uint32) {
+        this.index = index;
+    }
+    same(other: HeaderPart): boolean {
+        design();
+    }
+}
+
+export const domainPart = new HeaderPart(0);
+export const defaultPart = new HeaderPart(1);
+
+export class Subject implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly part: HeaderPart;
+
+    constructor(declaration: DeclarationId, part: HeaderPart) {
+        design();
+    }
+}
+
+export class NeedConstant implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly constant: DeclarationId;
+
+    constructor(site: NodeId, constant: DeclarationId) {
+        design();
+    }
+}
+
+export class NeedHeader implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly header: HeaderId;
+
+    constructor(site: NodeId, header: HeaderId) {
+        design();
+    }
+}
+
+export type Prerequisite = NeedConstant | NeedHeader;
+
+export class Pending implements ImplicitlyCopyable {
+    readonly task: HeaderId;
+    readonly position: uint32;
+    readonly input: Prerequisite;
+
+    constructor(task: HeaderId, position: uint32, input: Prerequisite) {
+        design();
+    }
+
+    site(): NodeId {
+        design();
+    }
+}
+
+export class Finished implements ImplicitlyCopyable {
+    readonly header: Subject;
+
+    constructor(header: Subject) {
+        design();
+    }
+}
+
+export class Refused implements ImplicitlyCopyable {
+    readonly dimension: Dimension;
+
+    constructor(dimension: Dimension) {
+        design();
+    }
+}
+
+export class Failed implements ImplicitlyCopyable {
+    readonly reason: DiagnosticCode | Refused;
+    readonly site: NodeId;
+
+    constructor(reason: DiagnosticCode | Refused, site: NodeId) {
+        design();
+    }
+}
+
+export type HeaderState = Pending | Finished | Failed;
+
+export class ConstantAnswer implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly term: TypeId;
+
+    constructor(declaration: DeclarationId, term: TypeId) {
+        design();
+    }
+}
+
+export type Answer = ConstantAnswer | HeaderId | Failed;
+
+export class PrerequisiteAnswer implements ImplicitlyCopyable {
+    readonly request: Pending;
+    readonly answer: Answer;
+
+    constructor(request: Pending, answer: Answer) {
+        design();
+    }
+}
+
+export class HeaderTask {
+    readonly subject: Subject;
+    inputs: List<Prerequisite>;
+    state: HeaderState;
+
+    constructor(id: HeaderId, subject: Subject, input: Prerequisite) {
+        design();
+    }
+}
+
+export class HeaderInputs {
+    constructor() {
+        design();
+    }
+
+    count(): uint32 {
+        design();
+    }
+    argumentCount(): uint32 {
+        design();
+    }
+    argument(position: uint32): NeedConstant {
+        design();
+    }
+
+    input(site: NodeId): NeedConstant | null {
+        design();
+    }
+
+    consumer(site: NodeId): uint32 | null {
+        design();
+    }
+
+    state(id: HeaderId): HeaderState {
+        design();
+    }
+    subject(id: HeaderId): Subject {
+        design();
+    }
+
+    forDeclaration(id: DeclarationId): HeaderId | null {
+        design();
+    }
+
+    pending(id: DeclarationId): boolean {
+        design();
+    }
+
+    require(request: Pending): Prerequisite {
+        design();
+    }
+
+    fail(this: mut<HeaderInputs>, request: Pending, cause: Failed): Failed {
+        design();
+    }
+
+    advance(this: mut<HeaderInputs>, request: Pending): Pending | null {
+        design();
+    }
+
+    finish(this: mut<HeaderInputs>, request: Pending): Finished {
+        design();
+    }
+
+    assertComplete(): void {
+        design();
+    }
+
+    domains(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        design();
+    }
+
+    waitsForDomain(id: DeclarationId): boolean {
+        design();
+    }
+
+    defaults(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        design();
+    }
+
+    defaultsOf(id: DeclarationId): HeaderId | null {
+        design();
+    }
+
+    waitsForDefaults(id: DeclarationId): boolean {
+        design();
+    }
+
+    declaration(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        design();
+    }
+}

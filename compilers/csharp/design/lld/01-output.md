@@ -444,7 +444,7 @@ requests a runtime file.
 
 ## 8. Selection
 
-1. Call `select(program, choices)` once under [shared part 24, Selection](../../../shared/design/lld/24-native-targets.md#2-selection).
+1. Call `select(program, choices)` once under [shared part 24, Selection](../../../shared/design/legacy/lld/24-native-targets.md#2-selection).
    Pass no choices for an application. Keep library requests in order.
    Report the first SelectionIssue with its supplied position or whole request.
    Preserve ApplicationChoices, NoLibraryEntry, InvalidId, InvalidRoot,
@@ -537,7 +537,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Function, interface | Immediate delegate input or consuming single-method delegate input | Root through use. End the consumed target once. Return data instead of a callable. |
 | Bare null | No standalone representation | Use a nullable value for absence. |
 
-Follow [shared part 24, Public type names](../../../shared/design/lld/24-native-targets.md#15-public-type-names).
+Follow [shared part 24, Public type names](../../../shared/design/legacy/lld/24-native-targets.md#15-public-type-names).
 Use `selection.names` for selected roots, first alias, structural codes and collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.

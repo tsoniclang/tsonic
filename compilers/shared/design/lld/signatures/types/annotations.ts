@@ -1,0 +1,227 @@
+/** [lld]
+ * Data and work: Form annotations from resolved sites under an owner, receiver and allowed role
+ * Excludes: inferring a call
+ */
+
+import { design } from "../../design.js";
+import { type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { Requests, type BodyAnnotation } from "./requests.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { type ParameterList, type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type NodeId } from "../../syntax/nodes/node.js";
+import { type Reports } from "../../diagnostics/reports.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import type { Types } from "../../types/formation/formation.js";
+import { Kinds } from "../inputs/kinds.js";
+import { Substitutions } from "../../types/relations/substitution.js";
+import { Annotations } from "../inputs/type-syntax.js";
+
+class SignatureWork {
+    requests: Requests;
+    items: TypeList;
+    kinds: Kinds;
+
+    constructor() {
+        design();
+    }
+}
+
+export class SignatureFormation {
+    substitutions: Substitutions;
+    annotations: Annotations;
+
+    constructor(nodes: uint32) {
+        design();
+    }
+
+    components(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        type: TypeId,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    finishComponents(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        start: uint32,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    work(): borrow<SignatureWork> {
+        design();
+    }
+
+    editWork(this: mut<SignatureFormation>): mut<SignatureWork> {
+        design();
+    }
+
+    requireOpen(): void {
+        design();
+    }
+
+    publish(this: mut<SignatureFormation>): void {
+        design();
+    }
+
+    close(this: mut<SignatureFormation>): void {
+        design();
+    }
+
+    hasWork(): boolean {
+        design();
+    }
+    mark(): uint32 {
+        design();
+    }
+
+    rewind(this: mut<SignatureFormation>, mark: uint32, types: mut<Types>): void {
+        design();
+    }
+
+    inputs(root: NodeId): uint32 {
+        design();
+    }
+
+    input(root: NodeId, position: uint32): NodeId {
+        design();
+    }
+
+    resolve(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        root: NodeId,
+        terms: TypeList,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    binders(
+        this: mut<SignatureFormation>,
+        syntax: Syntax,
+        definition: NodeId,
+        id: DeclarationId,
+        types: mut<Types>,
+    ): void {
+        design();
+    }
+
+    declareKinds(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    defaultType(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        binder: NodeId,
+        own: TypeList,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    declareAggregate(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        definition: NodeId,
+        id: DeclarationId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    resume(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        range: BodyAnnotation,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    formedBound(bindings: Bindings, bound: NodeId): TypeId | null {
+        design();
+    }
+
+    boundType(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        bound: NodeId,
+        self: TypeId | null,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
+    constraintArguments(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        claim: NodeId,
+        self: TypeId | null,
+        reports: mut<Reports>,
+    ): TypeList | null {
+        design();
+    }
+
+    append(
+        this: mut<SignatureFormation>,
+        syntax: Syntax,
+        definition: NodeId,
+        closed: TypeList,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    computed(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        id: DeclarationId,
+        expected: TypeId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
+    header(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
+    openInputs(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        id: DeclarationId,
+        types: mut<Types>,
+        reports: mut<Reports>,
+    ): ParameterList | null {
+        design();
+    }
+}

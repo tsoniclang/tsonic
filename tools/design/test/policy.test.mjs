@@ -1,0 +1,101 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { policy, newTexts, dependencies } from "../src/policy.mjs";
+import { tree } from "../src/tree.mjs";
+const table = "| Folder | May use |\n| --- | --- |\n";
+function group(design, source = design, name = "shared") {
+    return { name, design: tree(new Map(design)), source: tree(new Map(source)), hld: table + "| . | |" };
+}
+const files = text => [["item.ts", text]];
+const errors = (...components) => [...policy(components).values()].flatMap(r => r.findings.map(f => f.rule));
+
+test("only a new file or public declaration needs text, including in a design-only commit", () => {
+    const item = "export class C { constructor() {} get id(): int32 {return this.n;} private n:int32; }";
+    const fresh = (text, source = files(text)) =>
+        newTexts(group(files(text), source), [group([])]).map(f => f.declaration);
+    const documented = "// [lld] Owns identity.\n" + item;
+    assert.deepEqual(fresh(documented), []);
+    assert.deepEqual(fresh(documented.replace("this.n", "run()")), ["C.id"]);
+    assert.deepEqual(fresh("// [lld] id: c\n" + item), ["<file>", "C", "C.constructor", "C.id"]);
+    assert.deepEqual(fresh('import { x } from "./other";\n' + documented), ["<file>"]);
+    assert.deepEqual(fresh("export function f():void{}", []), ["<file>", "f"]);
+    const old = group(files(item));
+    assert.deepEqual(errors(old), []);
+    assert.deepEqual(newTexts(old, [group([], files(item))]), []);
+    assert.deepEqual(
+        newTexts(group(files(item + " export class Added {}")), [old]).map(f => f.declaration),
+        ["Added"],
+    );
+});
+test("ids are unique and local citations and references into shared must resolve", () => {
+    const id = "/** [lld] The rule.\n * id: loan.storage\n */\nexport class A {}";
+    const reference = ref => files("// [lld] See storage.\n// [lld] cites: " + ref + "\nexport class B {}");
+    const shared = group(files(id));
+    assert.deepEqual(errors(shared, group(reference("shared#loan.storage"), undefined, "js")), []);
+    assert.deepEqual(errors(shared, group(reference("shared#missing"), undefined, "js")), [7]);
+    assert.deepEqual(errors(group(files(id + "\n" + id.replace("A", "B")))), [7]);
+    assert.deepEqual(errors(group(reference("missing"))), [7]);
+    assert.deepEqual(errors(group(files(id + "\n" + reference("loan.storage")[0][1]))), []);
+});
+test("folder table owns private imports, re-exports, longest prefixes and unused grants", () => {
+    const code = tree(
+        new Map([
+            ["a/run.ts", 'import {x} from "../b/file";'],
+            ["b/file.ts", "export const x=0;"],
+            ["a/n/private.ts", 'export {x} from "../../b/file";'],
+        ]),
+    );
+    const rows = table + "| a | b |\n| a/n | b |\n| b | |";
+    assert.deepEqual(dependencies(code, rows), []);
+    for (const bad of [
+        rows.replace("a/n | b", "a/n | "),
+        rows + "\n| missing | |",
+        rows.replace("b | |", "b | a |"),
+        undefined,
+    ]) {
+        assert.ok(dependencies(code, bad).some(f => f.rule === 8));
+    }
+    assert.deepEqual(dependencies(code, undefined, true), []);
+});
+test("onlyFor follows an alias through a permitted barrel", () => {
+    const code = [
+        ["a.ts", "export class A {}"],
+        ["ok/index.ts", 'export { A as B } from "../a";'],
+        ["ok/use.ts", 'import {B as C} from "./index"; function f(x:C){}'],
+    ];
+    function inspect(where, extra = []) {
+        const source = [...code, ...extra];
+        const design = source.map(([file, text]) => [
+            file,
+            "// [lld] Rule.\n" + (file === "a.ts" ? "// [lld] onlyFor: " + where + "\n" : "") + text,
+        ]);
+        return errors(group(design, source));
+    }
+    assert.deepEqual(inspect("ok"), []);
+    assert.deepEqual(inspect("ok/index.ts, ok/use.ts"), []);
+    assert.deepEqual(inspect("ok, gone"), [9]);
+    assert.deepEqual(inspect("ok", [["elsewhere.ts", 'import {B} from "./ok/index"; function f(x:B){}']]), [9]);
+});
+
+test("onlyFor rejects indirect exports and follows a shared declaration into a writer", () => {
+    const code = new Map([
+        ["a.ts", "export class A {}"],
+        ["ok/barrel.ts", 'export {A as B} from "../a";'],
+    ]);
+    const design = new Map(code).set("a.ts", "// [lld] onlyFor: ok\nexport class A {}");
+    const shared = group(design, code);
+    const writer = new Map([["use.ts", 'import { B as Alias } from "@ok/barrel"; function use(x:Alias){}']]);
+    const js = { name: "js", source: tree(writer, code), design: tree(writer, design) };
+    const findings = policy([shared, js], true).get("js").findings;
+    assert.deepEqual(
+        findings.map(f => f.rule),
+        [9],
+    );
+    const star = group(design, new Map(code).set("wrong.ts", 'export * from "./ok/barrel";'));
+    assert.deepEqual(
+        policy([star], true)
+            .get("shared")
+            .findings.map(f => f.rule),
+        [9],
+    );
+});

@@ -1,0 +1,357 @@
+/** [lld]
+ * Owns: `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and
+ *   takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows.
+ *   Repeated paths to the same instance agree. Absence and distinct answers give null.
+ * Excludes: Checking a driver or broker signature
+ */
+
+import { design } from "../../design.js";
+import type { Driver, EntryPoints } from "./driver.js";
+import { PackedStorage, type AddressDemand } from "./packed.js";
+import type { PackedPlacement } from "../../core/storage/packed.js";
+import type { ThreadPromise } from "../../types/formation/bounds.js";
+import { Attributes } from "./attributes.js";
+import { Kernels } from "./kernels.js";
+import { Arena } from "../../base/identity/arena.js";
+import { Id } from "../../base/identity/id.js";
+import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
+import { Table } from "../../base/identity/table.js";
+import type { ChangedElement, Constant } from "../../core/storage/constant.js";
+import type { Delivery } from "../../core/storage/delivery.js";
+import type { Closure, Instance } from "../../core/bodies/function.js";
+import {
+    type ClassForm,
+    type ClassLayout,
+    type Cleanup,
+    type CleanupPart,
+    type EndKind,
+    type Field,
+    type InterfaceLayout,
+    type RecordLayout,
+    type Requirement,
+} from "../../core/storage/layout.js";
+import type { Run } from "../../core/storage/run.js";
+import type { Input } from "../../core/storage/signature.js";
+import type {
+    ClosureKey,
+    DeliveryKey,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+    ModuleConstantKey,
+} from "../../core/storage/key.js";
+import { Pool } from "../../core/storage/pool.js";
+import type { Origin } from "../../core/storage/origin.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type List } from "../../platform/list.js";
+import type { Lines, Position } from "../../source/position.js";
+import type { ModuleId, ModuleKey } from "../../source/project.js";
+import type { Node } from "../../syntax/nodes/node.js";
+import { Descriptions } from "../../types/rows/described.js";
+import type { Types } from "../../types/formation/formation.js";
+import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
+
+export class ProgramRows {
+    plainJob: InstanceId | null;
+    freshJob: InstanceId | null;
+    modules: Table<ModuleKey, Module>;
+    instances: Table<InstanceKey, Instance>;
+    closures: Table<ClosureKey, Closure>;
+    deliveries: Table<DeliveryKey, Delivery>;
+    externals: Table<ExternalKey, External>;
+    moduleConstants: Table<ModuleConstantKey, ModuleConstant>;
+    constants: Arena<Constant>;
+    changes: Arena<ChangedElement>;
+    classes: Arena<ClassLayout>;
+    records: Arena<RecordLayout>;
+    interfaces: Arena<InterfaceLayout>;
+    requirements: Arena<Requirement>;
+    cleanups: Arena<Cleanup>;
+    fields: Arena<Field>;
+    parts: Arena<CleanupPart>;
+    inputs: Arena<Input>;
+    entries: Arena<Entry>;
+    aliases: Arena<ExportedAlias>;
+    pool: Pool;
+    descriptions: Descriptions;
+
+    constructor() {
+        design();
+    }
+
+    addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void {
+        design();
+    }
+    libraryRoot(id: ModuleId): boolean {
+        design();
+    }
+
+    classDeclaration(owner: DeclarationId): ClassForm | null {
+        design();
+    }
+
+    addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
+        design();
+    }
+
+    addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
+        design();
+    }
+
+    addRecord(this: mut<ProgramRows>, layout: RecordLayout): void {
+        design();
+    }
+
+    addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
+        design();
+    }
+
+    addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
+        design();
+    }
+
+    nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
+        design();
+    }
+
+    requested(type: TypeId, capability: ThreadCapability): boolean {
+        design();
+    }
+
+    addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
+        design();
+    }
+
+    hasEvidence(type: TypeId): boolean {
+        design();
+    }
+
+    layoutCopies(type: TypeId): boolean {
+        design();
+    }
+    implicit(type: TypeId): boolean {
+        design();
+    }
+
+    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
+        design();
+    }
+
+    declarationOrigin(declaration: DeclarationId): Origin | null {
+        design();
+    }
+
+    nameOfDeclaration(declaration: DeclarationId): borrow<string, this> {
+        design();
+    }
+
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> {
+        design();
+    }
+
+    className(type: TypeId): string {
+        design();
+    }
+
+    shared(type: TypeId): boolean {
+        design();
+    }
+
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
+        design();
+    }
+
+    fieldsOf(type: TypeId): Run<Field> | null {
+        design();
+    }
+
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
+        design();
+    }
+
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> {
+        design();
+    }
+
+    cleanup(type: TypeId): borrow<Cleanup | null, this> {
+        design();
+    }
+}
+
+export class Program {
+    kernels: Kernels;
+    attributes: Attributes;
+    placements: PackedStorage;
+    readonly types: Types;
+    readonly rows: ProgramRows;
+    readonly main: InstanceId | null;
+    readonly driverRoots: Driver;
+
+    constructor(
+        types: owned<Types>,
+        rows: owned<ProgramRows>,
+        sites: owned<Table<Node, Site>>,
+        lines: owned<List<Lines>>,
+        entry: EntryPoints,
+    ) {
+        design();
+    }
+
+    packed(type: TypeId): borrow<PackedPlacement | null, this> {
+        design();
+    }
+    addressCount(body: uint32): uint32 {
+        design();
+    }
+    address(body: uint32, index: uint32): AddressDemand {
+        design();
+    }
+
+    at<T>(run: Run<T>, position: uint32): Id<T> {
+        design();
+    }
+    entry(position: uint32): Entry {
+        design();
+    }
+    alias(position: uint32): ExportedAlias {
+        design();
+    }
+    instance(id: Id<InstanceKey>): borrow<Instance, this> {
+        design();
+    }
+    closure(id: Id<ClosureKey>): borrow<Closure, this> {
+        design();
+    }
+    external(id: Id<ExternalKey>): borrow<External, this> {
+        design();
+    }
+    delivery(id: Id<DeliveryKey>): Delivery {
+        design();
+    }
+    libraryRoot(id: ModuleId): boolean {
+        design();
+    }
+    module(id: Id<ModuleKey>): Module {
+        design();
+    }
+    constant(id: Id<ModuleConstantKey>): ModuleConstant {
+        design();
+    }
+    value(id: Id<Constant>): Constant {
+        design();
+    }
+    component(id: Id<ChangedElement>): ChangedElement {
+        design();
+    }
+    input(id: Id<Input>): Input {
+        design();
+    }
+    field(id: Id<Field>): Field {
+        design();
+    }
+    requirement(id: Id<Requirement>): Requirement {
+        design();
+    }
+    part(id: Id<CleanupPart>): CleanupPart {
+        design();
+    }
+    entries(): uint32 {
+        design();
+    }
+    aliases(): uint32 {
+        design();
+    }
+    modules(): uint32 {
+        design();
+    }
+    instances(): uint32 {
+        design();
+    }
+    closures(): uint32 {
+        design();
+    }
+    constants(): uint32 {
+        design();
+    }
+    values(): uint32 {
+        design();
+    }
+    deliveries(): uint32 {
+        design();
+    }
+    externals(): uint32 {
+        design();
+    }
+
+    classForm(type: TypeId): ClassForm | null {
+        design();
+    }
+
+    classLayout(type: TypeId): borrow<ClassLayout | null, this> {
+        design();
+    }
+    recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
+        design();
+    }
+    interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
+        design();
+    }
+    fieldsOf(type: TypeId): Run<Field> | null {
+        design();
+    }
+    requirementAt(type: TypeId, position: uint32): Id<Requirement> {
+        design();
+    }
+    name(id: DeclarationId): borrow<string, this> {
+        design();
+    }
+
+    threadBound(type: TypeId): boolean {
+        design();
+    }
+
+    callableOnce(type: TypeId): boolean {
+        design();
+    }
+
+    threadQualified(type: TypeId, capability: ThreadCapability): boolean {
+        design();
+    }
+
+    threadPromise(type: TypeId, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
+        design();
+    }
+
+    sendable(type: TypeId): boolean {
+        design();
+    }
+    shareable(type: TypeId): boolean {
+        design();
+    }
+
+    implicit(type: TypeId): boolean {
+        design();
+    }
+
+    copies(type: TypeId): boolean {
+        design();
+    }
+
+    cleanup(type: TypeId): EndKind {
+        design();
+    }
+
+    validOrigin(origin: Origin): boolean {
+        design();
+    }
+
+    site(origin: Origin): Site {
+        design();
+    }
+
+    position(module: ModuleId, offset: uint32): Position {
+        design();
+    }
+}

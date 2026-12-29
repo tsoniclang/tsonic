@@ -462,7 +462,7 @@ that requires a separate statement step enters that step exactly once.
 `request(loop)` selects the traversal. Null uses the ordinary
 Loop body and step. Otherwise use the indicated Advance and its Item.
 There is no search for counter, comparison, projection or cursor calls.
-See [part 0, Traversal](../../../shared/design/lld/program/checked-program.md#traversal).
+See [part 0, Traversal](../../../shared/design/legacy/lld/program/checked-program.md#traversal).
 The fragments show the native loop for a plain body with no additional
 round work. Each loop test implements one request. Initialize the round
 before the test where flags are required. Emit its checked end block on

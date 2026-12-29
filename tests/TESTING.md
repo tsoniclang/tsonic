@@ -2,7 +2,7 @@
 
 Keep a test if it checks a promise of the specification or handbook, a defect that occurred, or a result an ordinary program can depend on. Apply this rule to existing and new tests alike. Remove tests whose only purpose is to reach a line or branch. Keep one exact boundary test for each kind of limit.
 
-Each row names what must be observed for one or more decisions of the [index](../docs/language/README.md#decision-index), and an opposite that must be refused or must behave differently. The last column names cases that show it. The [case corpus](../compilers/shared/design/lld/12-cases.md) has more cases for most rows.
+Each row names what must be observed for one or more decisions of the [index](../docs/language/README.md#decision-index), and an opposite that must be refused or must behave differently. The last column names cases that show it. The [case corpus](../compilers/shared/design/legacy/lld/12-cases.md) has more cases for most rows.
 
 - A refused program must fail at the intended operation with its own code. An earlier unrelated finding does not count.
 - An accepted case with calls also runs: in the interpreter of the compiler, and as emitted JavaScript in a separate process.
@@ -230,19 +230,19 @@ The shared cases cover type rules, captures and calls on every backend. Verify d
 
 ## Observations across targets
 
-- For [attributes](../compilers/shared/design/lld/target-access/27-attributes.md), inspect the actual symbol,
+- For [attributes](../compilers/shared/design/legacy/lld/target-access/27-attributes.md), inspect the actual symbol,
   alignment or diagnostic at the marker. Check deprecation messages after
   erasure, including parameters. Compare effects with the unmarked program.
-- Compile the same [indexed operations](../compilers/shared/design/lld/target-access/28-access.md) with
+- Compile the same [indexed operations](../compilers/shared/design/legacy/lld/target-access/28-access.md) with
   and without `--test`. Inspect the selected bound and the other bounds in
   a nested access. Check the order of effects, fault handling and release.
   Run invalid acknowledged indices only with the check restored. On a
   device observe that a failed write leaves the destination unchanged.
-- Exercise [conditions](../compilers/shared/design/lld/14-descriptions.md) through direct calls, a
+- Exercise [conditions](../compilers/shared/design/legacy/lld/14-descriptions.md) through direct calls, a
   constructor, an interface and a type parameter. Refuse an unacknowledged
   call inside the arguments or the body and loss of a condition on delivery.
-- Run installed clients for [vectors](../compilers/shared/design/lld/target-access/29-simd.md) and
-  [storage and addresses](../compilers/shared/design/lld/target-access/30-memory.md). Include a partial
+- Run installed clients for [vectors](../compilers/shared/design/legacy/lld/target-access/29-simd.md) and
+  [storage and addresses](../compilers/shared/design/legacy/lld/target-access/30-memory.md). Include a partial
   block, a failed store, a partial fill and an allocator that records releases.
   Check the import failure where raw addresses are unavailable.
 - Check [editor declarations](../cli/command/design/21-command.md) from installed archives.

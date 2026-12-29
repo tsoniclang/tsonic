@@ -85,7 +85,7 @@ function callback(types: Types, type: TypeId, inputs: uint32): boolean {
 }
 
 // The broker takes exactly the live question that it hands to task.suspend.
-export function liveQuestion(types: Types, type: TypeId): boolean {
+function liveQuestion(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindBoolean);
 }
 

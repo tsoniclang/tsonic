@@ -1,0 +1,109 @@
+/** [lld]
+ * Owns: Read-only target queries during lowering for a reserved instance
+ * Excludes: Discovery of new instances
+ */
+
+import { design } from "../../design.js";
+import { CopyTarget, EvaluationTarget, type Target } from "../../core/operations/call.js";
+import { type Constant, type ConstantId } from "../../core/storage/constant.js";
+import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
+import type { Targets } from "../../lowering/frame/frame.js";
+import { type uint32 } from "../../platform/core.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
+import type { Span } from "../../source/span.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { type Kind } from "../../types/domains/domains.js";
+import { type Input, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import type { Selected } from "../../typing/rows/targets.js";
+import type { Demand } from "./demand.js";
+
+export class ResolvedTargets implements Targets {
+    constructor(headers: Headers, demand: Demand) {
+        design();
+    }
+
+    required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget {
+        design();
+    }
+
+    copy(type: TypeId): InstanceId | CopyTarget | null {
+        design();
+    }
+
+    resize(list: TypeId): InstanceId | null {
+        design();
+    }
+
+    call(target: Selected, quotes: NodeId | null): Target {
+        design();
+    }
+
+    target(target: Selected): InstanceId | ExternalId {
+        design();
+    }
+
+    delivery(from: TypeId, seen: TypeId): DeliveryId {
+        design();
+    }
+    receiver(node: NodeId): NodeId | null {
+        design();
+    }
+    span(node: NodeId): Span {
+        design();
+    }
+
+    job(target: Selected, position: uint32): InstanceId | null {
+        design();
+    }
+
+    access(target: Selected, position: uint32): PassingMode {
+        design();
+    }
+
+    parameter(target: Selected, position: uint32): TypeId | null {
+        design();
+    }
+
+    alternativeCount(type: TypeId): uint32 {
+        design();
+    }
+    alternative(type: TypeId, position: uint32): TypeId {
+        design();
+    }
+
+    resultAccess(target: Selected): PassingMode {
+        design();
+    }
+
+    primitive(kind: Kind): TypeId {
+        design();
+    }
+
+    convertsContract(from: TypeId, to: TypeId): boolean {
+        design();
+    }
+    callableOnce(type: TypeId): boolean {
+        design();
+    }
+    input(type: TypeId, position: uint32): Input {
+        design();
+    }
+    output(type: TypeId): PassingMode {
+        design();
+    }
+
+    size(extent: TypeId): uint32 {
+        design();
+    }
+
+    open(type: TypeId): boolean {
+        design();
+    }
+    kind(type: TypeId): Kind {
+        design();
+    }
+}
+
+export function supplies(headers: Headers, demand: Demand, external: ExternalId): boolean {
+    design();
+}

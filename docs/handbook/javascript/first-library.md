@@ -98,7 +98,7 @@ The script prints 325. Its check also stops the program if the result changes.
 node order.mjs
 ```
 
-The caller is responsible for giving the function values of the declared types. A `uint32` is a JavaScript number in the range 0 through 4,294,967,295 with no fractional part. The [JavaScript calling rules](../javascript/embedding.md) cover larger integers, changing inputs and tasks.
+The caller is responsible for giving the function values of the declared types. A `uint32` is a JavaScript number in the range 0 through 4,294,967,295 with no fractional part. The [JavaScript calling rules](embedding.md) cover larger integers, changing inputs and tasks.
 
 ## Check what happens on overflow
 
@@ -152,4 +152,4 @@ export function total(price: int32, count: int32): int32 {
 npx tsonic build
 ```
 
-See [calling Tsonic from JavaScript](../javascript/embedding.md) to load this output. The [settings page](../modules/settings.md) explains the other fields in `tsonic.json`.
+See [calling Tsonic from JavaScript](embedding.md) to load this output. The [settings page](../modules/settings.md) explains the other fields in `tsonic.json`.

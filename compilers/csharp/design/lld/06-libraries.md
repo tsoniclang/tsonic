@@ -38,7 +38,7 @@ Neither the reader nor the writer adds a native package dependency.
 
 ### Authored native declarations
 
-Use the [shared contract](../../../shared/design/lld/14-descriptions.md#authored-contracts)
+Use the [shared contract](../../../shared/design/legacy/lld/14-descriptions.md#authored-contracts)
 on the declaration. For example, a synchronous digest that reads the
 bytes only during the call has this declaration.
 
@@ -106,7 +106,7 @@ resolution hook. Report the path of a bad image. Omit an unrepresentable member 
 Describe the requested declaration inventory before emission. At emission use only selected link uses. Follow a closed source component by the
 supplied type path. For `xs:string[]` an adapter can require `string[]`.
 Keep CLR signature substitution and assembly identity in the provider.
-The [reader](../../../shared/design/lld/14-descriptions.md#2-the-interface) limits the graph for the whole project to 512 MiB of assembly images
+The [reader](../../../shared/design/legacy/lld/14-descriptions.md#2-the-interface) limits the graph for the whole project to 512 MiB of assembly images
 and 16,777,216 index and member work units. Coalesce all uses of one namespace before publication, describe a referenced type only once by assembly identity and use
 `refer` for its type-only imports. Keep provider paths for build inputs.
 

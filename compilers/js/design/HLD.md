@@ -2,7 +2,7 @@
 
 ## 1. Task
 
-[Part 0](../../shared/design/lld/program/checked-program.md) (P0) defines meaning. [Part 24](../../shared/design/lld/24-native-targets.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
+[Part 0](../../shared/design/legacy/lld/program/checked-program.md) (P0) defines meaning. [Part 24](../../shared/design/legacy/lld/24-native-targets.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
 
 **Native forms.** Use the platform directly where it implements the checked behavior. Otherwise state which observable difference needs the extra code. For wrapping `n+1` on int32, `(n+1)|0` restores the width. For a flat text result used immediately, `a+b` needs no helper. Diagnose a missing native capability at the operation that needs it.
 
@@ -146,7 +146,7 @@ the source with its attributes and verifies that same source on installation.
 
 ## 8. Writer boundary
 
-Follow [the writer interface](../../shared/design/lld/program/writers.md).
+Follow [the writer interface](../../shared/design/legacy/lld/program/writers.md).
 [Part 10](lld/10-machine.md) owns the JavaScript instructions for `MachineTarget`.
 Only a project with a `launch` input admits a private driver module. Use the
 selected start or call a synchronous main directly. A package supplies ordinary data, methods, callbacks and cleanup. A declared name

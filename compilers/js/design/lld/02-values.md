@@ -260,7 +260,7 @@ For `Join` evaluate parts in order and concatenate their spellings. Empty
 input gives the empty string. Use unpadded decimal integers and lowercase
 truth values. Choose `showDouble`, `showSingle`, `showHalf` or `showBFloat`
 by the source format. Use the shortest rounding decimal and the fixed
-and exponent thresholds of [P0](../../../shared/design/lld/program/checked-program.md#results).
+and exponent thresholds of [P0](../../../shared/design/legacy/lld/program/checked-program.md#results).
 Preserve negative zero and spell nonfinite values exactly.
 
 ## 8. Library values

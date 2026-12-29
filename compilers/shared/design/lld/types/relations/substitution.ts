@@ -1,0 +1,160 @@
+/** [lld]
+ * Data and work: Bind, expand, specialize and rename domains with an explicit work list
+ * Excludes: reranking a selected function
+ */
+
+import { design } from "../../design.js";
+import { type Type, type TypeRange, type TypeId, type TypeList } from "../rows/type-rows.js";
+import { type DeclarationId } from "../../names/declarations/declaration.js";
+import { type Reports } from "../../diagnostics/reports.js";
+import type { Span } from "../../source/span.js";
+import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type Environment } from "../rows/environments.js";
+import type { Types } from "../formation/formation.js";
+import { type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
+
+export class Renaming implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly representative: DeclarationId;
+    readonly arity: uint32;
+
+    constructor(owner: DeclarationId, representative: DeclarationId, arity: uint32) {
+        design();
+    }
+}
+
+export class Implementation implements ImplicitlyCopyable {
+    readonly contract: TypeId;
+    readonly receiver: TypeId;
+
+    constructor(contract: TypeId, receiver: TypeId) {
+        design();
+    }
+}
+
+export function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
+    design();
+}
+
+export function children(shape: Type): TypeRange | null {
+    design();
+}
+
+export function assembledType(
+    types: mut<Types>,
+    type: TypeId,
+    items: TypeList,
+    reports: mut<Reports>,
+    site: Span,
+): TypeId | null {
+    design();
+}
+
+export class Substitutions {
+    constructor(obligations: owned<ValueRequirements | null>) {
+        design();
+    }
+
+    requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {
+        design();
+    }
+
+    requirements(this: mut<Substitutions>): mut<ValueRequirements> {
+        design();
+    }
+
+    mark(this: mut<Substitutions>): SubstitutionMark {
+        design();
+    }
+
+    rewind(this: mut<Substitutions>, mark: SubstitutionMark): void {
+        design();
+    }
+
+    member(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        receiver: TypeId,
+        template: TypeId,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+
+    receiver(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        receiver: TypeId,
+        reports: mut<Reports>,
+        site: Span,
+    ): Environment | null {
+        design();
+    }
+
+    renamedDomain(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        rename: Renaming,
+        signature: TypeId,
+        reports: mut<Reports>,
+        site: Span,
+    ): uint32 | null {
+        design();
+    }
+
+    implementation(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        match: Implementation,
+        argumentsList: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): Environment | null {
+        design();
+    }
+
+    answers(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        owner: DeclarationId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): Environment | null {
+        design();
+    }
+
+    bind(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        owner: DeclarationId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): Environment | null {
+        design();
+    }
+
+    complete(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        owner: DeclarationId,
+        actuals: mut<TypeList>,
+        reports: mut<Reports>,
+        site: Span,
+    ): boolean {
+        design();
+    }
+
+    project(
+        this: mut<Substitutions>,
+        types: mut<Types>,
+        environment: Environment,
+        template: TypeId,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        design();
+    }
+}

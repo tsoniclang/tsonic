@@ -1,0 +1,98 @@
+/** [lld]
+ * Owns: Complete a typed expression from its checked children
+ * Excludes: Traversal of syntax
+ */
+
+import { design } from "../../design.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type Binary, type Unary } from "../../syntax/nodes/expression.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { TypedRows } from "../rows/body.js";
+import { receiver } from "../inputs/construction.js";
+import { type Context, type Expectation } from "../context/context.js";
+import { type ExpressionId } from "../rows/expressions.js";
+
+export class Request implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly expected: Expectation;
+    readonly waits: boolean;
+    changing: boolean;
+
+    constructor(node: NodeId, expected: Expectation, waits: boolean) {
+        design();
+    }
+
+    static destination(node: NodeId): Request {
+        design();
+    }
+
+    receiver(node: NodeId): Request {
+        design();
+    }
+
+    child(node: NodeId, expected: Expectation): Request {
+        design();
+    }
+
+    arm(node: NodeId, expected: Expectation): Request {
+        design();
+    }
+
+    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        design();
+    }
+
+    leaf(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        design();
+    }
+
+    unary(
+        context: Context,
+        rows: mut<TypedRows>,
+        data: Unary,
+        input: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId {
+        design();
+    }
+}
+
+export class Operands implements ImplicitlyCopyable {
+    readonly left: ExpressionId;
+    readonly right: ExpressionId;
+
+    constructor(left: ExpressionId, right: ExpressionId) {
+        design();
+    }
+
+    compared(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        node: NodeId,
+        equal: boolean,
+        reports: mut<Reports>,
+    ): ExpressionId {
+        design();
+    }
+
+    binary(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        request: Request,
+        data: Binary,
+        reports: mut<Reports>,
+    ): ExpressionId {
+        design();
+    }
+
+    choice(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        request: Request,
+        test: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId {
+        design();
+    }
+}

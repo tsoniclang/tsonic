@@ -1,0 +1,75 @@
+/** [lld]
+ * Owns: Destination, compound operation and result check
+ * Excludes: Write order
+ */
+
+import { design } from "../../design.js";
+import type { Reports } from "../../diagnostics/reports.js";
+import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { type AssignmentOperator } from "../../syntax/tokens/operation-roles.js";
+import { type Assignment, Local as Binding, type Uninitialized } from "../../syntax/nodes/statement.js";
+import type { TypedRows } from "../rows/body.js";
+import type { Context } from "../context/context.js";
+import { type ExpressionId } from "../rows/expressions.js";
+import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
+
+export function declare(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    data: Binding | Uninitialized,
+    reports: mut<Reports>,
+): Declaration | Sequence | null {
+    design();
+}
+
+export class Destined implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly read: ExpressionId;
+    readonly allowed: boolean;
+
+    private constructor(target: NodeId, id: ExpressionId, read: ExpressionId, initial: boolean, allowed: boolean) {
+        design();
+    }
+
+    static open(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        target: NodeId,
+        role: AssignmentOperator,
+        reports: mut<Reports>,
+    ): Destined | null {
+        design();
+    }
+
+    take(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        source: ExpressionId,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): Store | null {
+        design();
+    }
+}
+
+export function assign(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    data: Assignment,
+    reports: mut<Reports>,
+): Store | Update | Extend | Combine | null {
+    design();
+}
+
+export function store(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    target: NodeId,
+    source: ExpressionId,
+    reports: mut<Reports>,
+): Store | null {
+    design();
+}

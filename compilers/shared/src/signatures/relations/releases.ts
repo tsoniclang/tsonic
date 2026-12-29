@@ -41,7 +41,7 @@ export type { Release };
 
 export const releaseQuiet = new Release(0);
 // As far as the cleanup methods of its classes can fail.
-export const releaseMethods = new Release(1);
+const releaseMethods = new Release(1);
 // The type arguments decide. Verify asks again for each instance.
 export const releaseOpen = new Release(2);
 // It runs something that nobody knows, or a body that is suspended.
