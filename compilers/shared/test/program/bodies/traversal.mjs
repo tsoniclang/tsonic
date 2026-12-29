@@ -105,6 +105,38 @@ export const traversals = [
         unchanged: true,
     },
     {
+        name: "the complete cursor result supplies cleanup after its owned arm moves",
+        source: `
+            import { operators } from "lang:arithmetic";
+            class Item {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                @drop release(this: mut<Item>): void {}
+            }
+            class Walk {
+                n: borrow<int32, n>;
+                constructor(n: int32) { this.n = n; }
+                [operators.next](this: mut<Walk>): Item | null {
+                    if (this.n === 0) return null;
+                    return new Item(this.n);
+                }
+            }
+            class Bag {
+                n: int32;
+                constructor() { this.n = 1; }
+                [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.n); }
+            }
+            export function run(items: Bag): int32 {
+                for (const item of items) {
+                    if (item.n === 1) break;
+                    return item.n;
+                }
+                return 0;
+            }`,
+        protocol: "cursor",
+        access: "move",
+    },
+    {
         name: "an owned producer item is consumed",
         source: `
             class Item { n: int32; constructor(n: int32) { this.n = n; } }
