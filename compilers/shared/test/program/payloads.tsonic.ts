@@ -1,0 +1,200 @@
+import { Id } from "../../src/base/identity/id.js";
+import { Call } from "../../src/core/bodies/expressions.js";
+import type { Child } from "../../src/core/bodies/links.js";
+import { type BodyStamp, ExpressionRef } from "../../src/core/bodies/structure.js";
+import type { Target } from "../../src/core/operations/call.js";
+import { Await, Leave, ReturnExit, Yield } from "../../src/core/operations/control.js";
+import type { OperationRow } from "../../src/core/operations/operation.js";
+import type { Body } from "../../src/core/bodies/body.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
+import { appendText, createText, finishText } from "../../src/platform/unicode.js";
+import type { Entry } from "../../src/program/rows/boundary.js";
+import type { Assembly, Program } from "../../src/program/rows/program.js";
+import { Host, Device, Forward, Submissions, type TaskLoss } from "../../src/program/targets/control/bodies.js";
+import { callbacks, retainsTask } from "../../src/program/targets/control/callbacks.js";
+import { Deliveries, taskLoss } from "../../src/program/targets/control/delivery.js";
+import { Observations } from "../../src/program/targets/control/observations.js";
+import { select as publish, ById, type Choice, SelectionIssue } from "../../src/program/targets/control/select.js";
+import type { Slot } from "../../src/core/storage/slot.js";
+import { storage } from "../../src/program/targets/selection/storage.js";
+import { Facts } from "../../src/program/targets/selection/facts.js";
+import { Suppliers } from "../../src/program/targets/selection/suppliers.js";
+import { TaskFields } from "../../src/program/targets/selection/task-fields.js";
+
+export function nextStamp(assembly: mut<Assembly>): BodyStamp {
+    return assembly.stamps.next();
+}
+
+function select(program: Program): Facts {
+    let entries = createList<Entry>();
+    appendRow(entries, program.entry(0));
+    return new Facts(program, move(entries));
+}
+
+export function callbackTrace(program: Program, owner: BodyStamp): string {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const suppliers = new Suppliers(program, facts);
+    const tree = view.code.body.structure();
+    let trace = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (is<Call<Child, Target>>(row.kind)) {
+            const point = row.kind.invoke;
+            const inputs = callbacks(view, suppliers, point);
+            appendText(trace, retainsTask(view, point) ? "root(" : "(");
+            for (let j: uint32 = 0; j < rowCount(inputs); j += 1) {
+                const set = rowAt(inputs, j);
+                if (set === null) {
+                    appendText(trace, "?");
+                } else {
+                    appendText(trace, rowCount(set) === 0 ? "-" : "+");
+                }
+            }
+            appendText(trace, ")");
+        }
+    }
+    return finishText(trace);
+}
+
+export function loss(program: Program, owner: BodyStamp): TaskLoss | null {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const fields = new TaskFields(program, facts);
+    return taskLoss(view, fields);
+}
+
+export function deliveryTrace(program: Program, owner: BodyStamp): string {
+    const facts = select(program);
+    const view = new Observations(program, facts, facts.bodies.instance(program.entry(0).instance), new Host(), owner);
+    const events = new Deliveries(view);
+    let trace = createText();
+    for (let i: uint32 = 0; i < view.code.body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = view.code.body.row(id).operation;
+        const point = view.code.body.structure().link(id).point;
+        const starts = view.code.starts(id);
+        let given = false;
+        for (let j: uint32 = 0; j < starts.count; j += 1) {
+            if (events.at(view, point, view.code.at(starts, j)) !== null) {
+                given = true;
+            }
+        }
+        if (is<Leave>(op) && is<ReturnExit>(op.exit) && op.exit.value !== null) {
+            appendText(trace, given ? "return " : "displaced ");
+        } else if (given) {
+            appendText(trace, is<Await>(op) ? "wait " : is<Yield>(op) ? "offer " : "provider ");
+        }
+    }
+    return finishText(trace);
+}
+
+export function requirements(program: Program, name: string): string {
+    const facts = select(program);
+    const uses = storage(program, facts);
+    for (let i: uint32 = 0; i < facts.bodies.count; i += 1) {
+        if (!facts.index.body(i)) {
+            continue;
+        }
+        const body: borrow<Body> = facts.bodies.code(program, i).body;
+        for (let j: uint32 = 0; j < body.slotCount(); j += 1) {
+            const slot = new Id<Slot>(j);
+            const row = body.slot(slot);
+            const written = row.name;
+            const text = written === null ? null : written.text;
+            if (text === null || text !== name) {
+                continue;
+            }
+            const node = facts.loans.nodes.slot(i, slot);
+            const needs = uses.needs(i, node);
+            let trace = createText();
+            if (uses.requiresBacking(node)) appendText(trace, "backing ");
+            if (facts.contents.hasRestrictedField(row.type)) appendText(trace, "private ");
+            if (facts.contents.hasExplicitHook(row.type)) appendText(trace, "hook ");
+            if (needs !== null) {
+                if (needs.readInput) appendText(trace, "input ");
+                if (needs.capacity) appendText(trace, "capacity ");
+                if (needs.lengthChange) appendText(trace, "length ");
+                if (needs.readProjection) appendText(trace, "read ");
+            }
+            return finishText(trace);
+        }
+    }
+    return "missing";
+}
+
+export function kernels(assembly: mut<Assembly>): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = publish(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    let trace = createText();
+    const facts: borrow<Facts> = selected.facts;
+    for (let i: uint32 = 0; i < facts.kernels.hosts.count(); i += 1) {
+        const host = facts.kernels.hosts.at(i).position;
+        const body = selected.body(facts.kernels.hostNumber(host), new Host());
+        const number = rowAt(assembly.program.kernels.hosts, host).body;
+        const tree = facts.bodies.code(assembly.program, number).body.structure();
+        for (let j: uint32 = 0; j < rowCount(tree.expressions); j += 1) {
+            const key = new ExpressionRef(body.owner, j);
+            const answer: borrow<Forward | Submissions | null> = body.expression(key).kernel;
+            if (is<Forward>(answer)) {
+                const helper = selected.body(answer.number, new Host());
+                if (helper.owner.serial === body.owner.serial) return "wrong helper";
+                appendText(trace, "forward ");
+            } else if (is<Submissions>(answer)) {
+                for (let k: uint32 = 0; k < rowCount(answer.launches); k += 1) {
+                    const launch = rowAt(answer.launches, k);
+                    if (launch === null) {
+                        appendText(trace, "ordinary ");
+                    } else {
+                        const row = rowAt(
+                            assembly.program.kernels.launches,
+                            facts.kernels.launches.at(launch).position,
+                        );
+                        if (row.host !== host || row.input !== k) return "wrong launch";
+                        appendText(trace, "launch ");
+                    }
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < facts.kernels.devices.count(); i += 1) {
+        const body = selected.body(i, new Device());
+        for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
+            const supplier = body.binding(rowAt(body.signature.captures, j)).supplier;
+            if (supplier !== null) {
+                const target = selected.body(supplier.invocation, new Device());
+                if (target.owner.serial === body.owner.serial || supplier.callExecutor || supplier.endExecutor)
+                    return "wrong capture";
+                appendText(trace, "capture ");
+            }
+        }
+    }
+    return finishText(trace);
+}
+
+export function uncalled(assembly: Assembly): boolean {
+    const program: borrow<Program> = assembly.program;
+    const facts = select(program);
+    for (let i: uint32 = 0; i < facts.kernels.devices.count(); i += 1) {
+        const instance = rowAt(program.kernels.devices, facts.kernels.devices.at(i).position);
+        const body: borrow<Body> = facts.bodies.code(program, instance.body).body;
+        for (let j: uint32 = 0; j < body.captures.count; j += 1) {
+            const slot = body.at(body.captures, j);
+            const fixed = program.kernels.fixed(instance.bindings, slot);
+            if (fixed === null) continue;
+            const fn = rowAt(program.kernels.functions, fixed);
+            let found = false;
+            for (let k: uint32 = 0; k < facts.kernels.devices.count(); k += 1) {
+                const target = rowAt(program.kernels.devices, facts.kernels.devices.at(k).position);
+                if (target.body === fn.body && target.bindings === fn.bindings) found = true;
+            }
+            if (!found) return true;
+        }
+    }
+    return false;
+}
