@@ -22,10 +22,13 @@ attr(native({ binds: nativeFault, thread: "any", requires: "nothing", fails: fal
     { error: native({ escapes: "no" }) });
 export declare function fault(error: Error): Fault | null;
 
-attr(native({ binds: nativeClaim }),
+attr(native({ binds: nativeClaim, thread: "any", requires: "nothing", fails: false, reenters: false }),
     { error: native({ escapes: "no", writes: ["contents", "none"] }) });
 export declare function claim(error: mut<Error>): boolean;
-attr(native({ binds: nativeDamaged }));
+
+attr(native({ binds: nativeDamaged, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { message: native({ escapes: "no" }) });
 export declare function damaged(message: string): never;
-attr(native({ binds: nativeStack }));
+
+attr(native({ binds: nativeStack, thread: "program", requires: "nothing", fails: true, reenters: false }));
 export declare function stack(): string;

@@ -58,6 +58,22 @@ function forwardedCases() {
     }
     put("owner.csharp", valid.replace("io", "other"));
     assert.throws(() => checkDemand(root), /No consuming call/);
+    const direct = request + "export function read(): void { fetchBytes(); }";
+    put("owner.csharp", direct);
+    assert.equal(checkDemand(root).requested, 1);
+    for (const change of [
+        direct.replace("platform:io", "platform:other"),
+        direct.replace("read as", "write as"),
+        direct.replace("import", "import type"),
+        direct.replace("function read", "function readMore"),
+        direct.replace("void", "int32"),
+        direct.replace("fetchBytes();", "fetchBytes(0);"),
+        direct.replace("fetchBytes();", "fetchBytes(); fetchBytes();"),
+        direct.replace("fetchBytes();", "return fetchBytes();")
+    ]) {
+        put("owner.csharp", change);
+        assert.throws(() => checkDemand(root), /No consuming call/);
+    }
     put("owner.csharp", valid);
     put("sample", caller);
     assert.throws(() => checkDemand(root), /No consuming call/);

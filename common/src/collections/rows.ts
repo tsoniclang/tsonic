@@ -92,8 +92,8 @@ export class Rows<K extends Key, V> {
         this.tail = link;
     }
 
-    private detach(this: mut<Rows<K, V>>, link: uint32): uint32 {
-        const at = this.position(link);
+    private unlink(this: mut<Rows<K, V>>, at: uint32): void {
+        const link = at + 1;
         const previous = this.links[at].previous;
         const next = this.links[at].next;
         if (previous === 0) this.head = next;
@@ -102,26 +102,45 @@ export class Rows<K extends Key, V> {
         else this.links[next - 1].previous = previous;
         this.links[at] = { previous: link, next: this.free, hash: 0, chain: 0 };
         this.free = link;
-        return at;
     }
 
     remove(this: mut<Rows<K, V>>, link: uint32): origins<V, this> {
-        const at = this.detach(link);
+        const at = this.position(link);
+        this.unlink(at);
         const { key: retired, value } = unsafe(() => take(this.data, at));
         return move(value);
     }
 
-    clear(this: mut<Rows<K, V>>): void {
-        let last: Error | null = null;
-        while (this.tail !== 0) {
-            const at = this.detach(this.tail);
-            // Reverse field order ends the value and then its retained key.
-            try { unsafe(() => end(this.data, at)); }
-            catch (error) { last = move(error); }
+    private last(this: mut<Rows<K, V>>): void {
+        const at = this.tail - 1;
+        this.unlink(at);
+        // A failing end must not put the row back on the live chain.
+        unsafe(() => end(this.data, at));
+    }
+
+    private rest(this: mut<Rows<K, V>>, slots: uint32): void {
+        // Holes count towards the bound, but only live tails are visited.
+        if (slots === 0 || this.tail === 0) return;
+        if (slots === 1) {
+            this.last();
+            return;
         }
-        this.links.clear();
-        this.free = 0;
-        if (last !== null) throw move(last);
+        const half = slots / 2;
+        try { this.rest(half); }
+        finally { this.rest(slots - half); }
+    }
+
+    clear(this: mut<Rows<K, V>>): void {
+        try {
+            while (this.tail !== 0) this.last();
+        } finally {
+            try {
+                if (this.tail !== 0) this.rest(this.links.len());
+            } finally {
+                this.links.clear();
+                this.free = 0;
+            }
+        }
     }
 
     @drop close(this: mut<Rows<K, V>>): void { this.clear(); }

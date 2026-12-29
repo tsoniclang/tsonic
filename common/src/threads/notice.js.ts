@@ -1,8 +1,11 @@
 import { operators } from "lang:arithmetic";
-import { Clone } from "lang:capabilities";
+import { Clone, Send } from "lang:capabilities";
+import { once } from "lang:ownership";
+import { submit } from "platform:threads";
 import { Condvar, type MutexGuard } from "../mutex";
 import { Wake } from "../tasks/completion";
 
+type Job = once<() => void> & Send;
 export type Pending = { notice: Notice, task: Task<void> };
 
 export class Notice implements Clone {
@@ -34,4 +37,9 @@ export class Gate {
     wait<T>(g: mut<MutexGuard<T>>): void { new Condvar().wait(g); }
     notifyOne(): void {}
     notifyAll(): void {}
+}
+
+// A reached submission is unsupported. Importing threads is still valid.
+export async function dispatch(run: owned<Job>): Task<void> {
+    submit(move(run));
 }

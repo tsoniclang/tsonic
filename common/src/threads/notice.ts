@@ -1,9 +1,12 @@
 import { operators } from "lang:arithmetic";
-import { Clone } from "lang:capabilities";
+import { Clone, Send } from "lang:capabilities";
+import { once } from "lang:ownership";
+import { submit } from "platform:threads";
 export { Condvar as Gate } from "../mutex";
 import type { Port } from "../executor/posts";
 import { posted } from "../executor/broker";
 
+type Job = once<() => void> & Send;
 export type Pending = { notice: Notice, task: Task<void> };
 
 export class Notice implements Clone {
@@ -26,4 +29,16 @@ export class Notice implements Clone {
     }
 
     wake(): void { this.port.post(this.ticket); }
+}
+
+// Open the ticket before submission. If submit fails, ending the local
+// task withdraws the ticket. The worker only carries its notice.
+export function dispatch(run: owned<Job>): Task<void> {
+    const { notice, task } = Notice.open();
+    const job: Job = move((): void => {
+        try { run(); }
+        finally { notice.wake(); }
+    });
+    submit(move(job));
+    return move(task);
 }

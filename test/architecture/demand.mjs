@@ -47,7 +47,7 @@ function evidence(root, row, module, name) {
             const selected = stem + "." + target.slice("platform-".length) + ".ts";
             const entry = lstatSync(join(base, selected), { throwIfNoEntry: false });
             const path = entry ? selected : stem + ".ts";
-            if (!forwards(source(base, path), module, name)) return false;
+            if (!forwards(source(base, path), module, name, row)) return false;
         }
         return true;
     }

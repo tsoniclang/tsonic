@@ -144,11 +144,41 @@ function methodUse(tokens, type, method) {
     return false;
 }
 
+// An ordinary function can hide a platform import from a target with
+// its own body. Require the contract signature and a single direct call.
+function forwardingFunction(tokens, module, key, { inputs, result }) {
+    if (key.includes(".")) return false;
+    const bindings = imports(tokens);
+    const parameters = inputs.map(({ name, mode, type }) =>
+        name + ": " + (mode === "read" ? type : mode + "<" + type + ">"));
+    const args = inputs.map(({ name, mode }) => mode === "owned" ? "move(" + name + ")" : name);
+    const header = read("export function " + key + "(" + parameters.join(", ") + "): " + result + " {");
+    if (result !== "void") header.push("return");
+    const tail = read("(" + args.join(", ") + "); }");
+    let found = false;
+    for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i] === "{") {
+            i = endOf(tokens, i);
+            continue;
+        }
+        if (tokens[i] !== "export" || tokens[i + 1] !== "function" || tokens[i + 2] !== key) continue;
+        if (found || !header.every((token, j) => tokens[i + j] === token)) return false;
+        const at = i + header.length;
+        const callee = tokens[at];
+        const binding = bindings.get(callee);
+        if (callee === key || inputs.some(input => input.name === callee) ||
+            binding?.module !== "platform:" + module || binding.source !== key) return false;
+        if (!tail.every((token, j) => tokens[at + 1 + j] === token)) return false;
+        found = true;
+    }
+    return found;
+}
+
 // A target file can forward a named operation. Its public binding must
 // lead to the exact same declaration in every selected host.
-export function forwards(text, module, key) {
+export function forwards(text, module, key, row) {
     const tokens = read(text);
-    if (tokens[0] !== "export" || tokens[1] !== "{") return false;
+    if (tokens[0] !== "export" || tokens[1] !== "{") return forwardingFunction(tokens, module, key, row);
     const end = endOf(tokens, 1);
     if (tokens[end + 1] !== "from" || tokens[end + 2]?.slice(1, -1) !== "platform:" + module) return false;
     if (tokens.length !== end + 3 && !(tokens.length === end + 4 && tokens[end + 3] === ";")) return false;
