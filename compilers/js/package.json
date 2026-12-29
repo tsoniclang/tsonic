@@ -41,7 +41,8 @@
     "@tsonic/common": "0.3.0"
   },
   "devDependencies": {
-    "@tsonic/host": "file:../shared"
+    "@tsonic/host": "file:../shared",
+    "@tsonic/platform-js": "file:../../libs/platform/js"
   },
   "tsonic": {
     "target": "js",

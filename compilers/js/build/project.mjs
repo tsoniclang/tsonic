@@ -10,7 +10,7 @@ export const declaredFunctions = text =>
     Array.from(text.matchAll(/^export (?:declare )?function (\w+)/gm), ([, name]) => name);
 
 // These are the imports of the compiler package, including its platform declarations.
-export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"];
+export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "common:prelude"];
 
 function importsOf(api, project, instance, list) {
     const file = "tsonic.json";

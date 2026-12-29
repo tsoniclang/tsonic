@@ -80,7 +80,7 @@ export function installedSources(packages, projectSource = () => null) {
             dependency(common, root);
         }
         if (specifier.startsWith("platform:") && !packages.has("@tsonic/platform-js")) {
-            dependency("@tsonic/platform-js", packages.get(common) ?? root);
+            dependency("@tsonic/platform-js", root);
         }
         for (const [name, folder] of packages) {
             const prefix = settingsOf(name, folder).name;
