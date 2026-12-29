@@ -26,7 +26,7 @@ import type { Observations } from "./observations.js";
  */
 export class Reachability {
     /** [lld] Use verified operation links, operand ownership and selected answers. */
-    constructor(view: Observations) {
+    constructor(view: Observations, blocks: Outline) {
         design();
     }
 
@@ -55,6 +55,15 @@ export class Reachability {
 
     /** [lld] Mark every crossed finalizer on a possible originating leave. Stop at an internal loop. */
     cross(this: mut<Reachability>, view: Observations, blocks: Outline, start: Start): void {
+        design();
+    }
+
+    /** [lld]
+     * Mark every containing protected part of a reached Yield at an offer's
+     * suspension point, including outer regions. Stop on the first already
+     * marked block. Use the original child sequence, with false for absence.
+     */
+    offers(part: StatementRef | null): boolean {
         design();
     }
 

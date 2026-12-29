@@ -6,7 +6,15 @@ import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodi
 import { Possible, type Start } from "../../../core/bodies/release.js";
 import { type StatementKind, Sequence, Store, Protected } from "../../../core/bodies/statements.js";
 import { ExpressionRef, type Occurrence, Point, StatementRef, sameNode } from "../../../core/bodies/structure.js";
-import { BreakExit, ContinueExit, Leave, Loop as Repeat, ReturnExit } from "../../../core/operations/control.js";
+import {
+    BreakExit,
+    ContinueExit,
+    Leave,
+    Loop as Repeat,
+    Protect,
+    ReturnExit,
+    Yield,
+} from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { Target } from "../../../core/operations/call.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
@@ -145,6 +153,42 @@ function evidence(view: Observations, at: Point): uint32 {
     return result;
 }
 
+// Each marked block carries the offer through its containing operation once.
+// The next sibling can be separated by a whole subtree. Only the first and
+// last blocks can be identified directly, leaving the handler between them.
+function markOffer(
+    view: Observations,
+    blocks: Outline,
+    id: OperationId,
+    marked: mut<Uint32Vector>,
+    parts: mut<Uint32Vector>,
+): void {
+    let block = blocks.spot(id).block;
+    while (block !== 0 && marked.at(block) === 0) {
+        marked.replace(block, 1);
+        const owner = new Id<OperationRow>(blocks.owner(block) - 1);
+        if (is<Protect>(view.code.body.row(owner).operation)) {
+            const node = protect(view, owner);
+            const row = rowAt(view.code.body.structure().statements, node.position);
+            if (!is<Protected>(row.kind)) {
+                throw new Error("Missing protected statement for an offer");
+            }
+            const handler = row.kind.handler;
+            const finalizer = row.kind.finalizer;
+            if (blocks.inside(owner) === block) {
+                parts.replace(row.kind.body.position, 1);
+            } else if (finalizer !== null && blocks.last(block)) {
+                parts.replace(finalizer.position, 1);
+            } else if (handler !== null) {
+                parts.replace(handler.body.position, 1);
+            } else {
+                throw new Error("Missing handler for an offer");
+            }
+        }
+        block = blocks.spot(owner).block;
+    }
+}
+
 export class Reachability {
     private readonly loops: Uint32Vector;
     private crossed: Uint32Vector;
@@ -152,8 +196,12 @@ export class Reachability {
     private readonly statements: Uint32Vector;
     private readonly expressions: Uint32Vector;
 
-    constructor(view: Observations) {
+    private readonly offered: Uint32Vector;
+
+    constructor(view: Observations, blocks: Outline) {
         const tree = view.code.body.structure();
+        let marked = zeros(blocks.count());
+        let offered = zeros(rowCount(tree.statements));
         let loops = zeros(view.code.body.loopCount());
         let statements = zeros(rowCount(tree.statements));
         let expressions = zeros(rowCount(tree.expressions));
@@ -166,6 +214,9 @@ export class Reachability {
                 loops.replace(op.mark.position, i + 1);
             }
             const mark = view.code.reached(id) ? reached : excluded;
+            if (mark === reached && is<Yield>(op)) {
+                markOffer(view, blocks, id, marked, offered);
+            }
             let node = tree.link(id).point.node;
             while (is<ExpressionRef>(node) && expressions.at(node.position) < mark) {
                 expressions.replace(node.position, mark);
@@ -213,6 +264,7 @@ export class Reachability {
                 }
             }
         }
+        this.offered = move(offered);
         this.cuts = move(cuts);
         this.loops = move(loops);
         this.crossed = zeros(offset);
@@ -288,6 +340,10 @@ export class Reachability {
             this.crossed.replace(row.kind.finalizer.position, 1);
             at = active.parent;
         }
+    }
+
+    offers(part: StatementRef | null): boolean {
+        return part !== null && this.offered.at(part.position) !== 0;
     }
 
     leaves(finalizer: StatementRef | null): boolean {

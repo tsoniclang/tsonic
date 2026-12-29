@@ -156,6 +156,7 @@ export const sources = [
     "lowering/expressions/records.ts",
     "lowering/frame/required.ts",
     "lowering/expressions/resources.ts",
+    "lowering/expressions/results.ts",
     "lowering/statements/splits.ts",
     "lowering/expressions/suspension.ts",
     "lowering/expressions/tasks.ts",

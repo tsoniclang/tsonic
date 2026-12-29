@@ -2,13 +2,14 @@ import { Id } from "../../base/identity/id.js";
 import { Graph } from "../../base/order/graph.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import type { WorkAt } from "./sections.js";
+import type { Cut, WorkAt } from "./sections.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
 import {
     Action,
     type ActionId,
     ByFlag,
+    FailedEnd,
     Possible,
     Select,
     Start,
@@ -17,20 +18,21 @@ import {
     type FlagId,
     Install,
     Lose,
+    Route,
     RunEnd,
     type Work,
     type StartId,
 } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
-import { beforeOperation, type Points, replacing } from "../state/recording.js";
+import { beforeOperation, failedEnd, type Points, replacing } from "../state/recording.js";
 import { Scope } from "../../core/operations/control.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Run, VerifiedPool } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot } from "../../core/storage/slot.js";
-import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { Drain, Fill } from "../places/journal.js";
 import { ForkStep, type ListStep, OwnerStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
@@ -64,7 +66,16 @@ function arm(edges: mut<Graph>, last: Uint32Vector, choice: uint32, head: Action
     }
 }
 
-function residual(facts: Facts, live: mut<Uint32Vector>): void {
+// Each outgoing demand starts at the actual last action before control
+// passes to the next point. A failing action with no suffix is itself last.
+function resume(after: Graph, point: uint32, last: Uint32Vector, head: ActionId, demand: mut<PairIndex>): void {
+    const output = last.count() + last.at(head.position);
+    for (let link = after.first(point); link !== 0; link = after.next(link)) {
+        demand.insert(output, after.target(link), 1);
+    }
+}
+
+function residual(facts: Facts, graph: Routes, cuts: List<Cut>, after: Graph, live: mut<Uint32Vector>): void {
     const n = facts.actions.count();
     let edges = new Graph(n + n);
     let demand = new PairIndex();
@@ -94,6 +105,29 @@ function residual(facts: Facts, live: mut<Uint32Vector>): void {
             const first = facts.routes.at(failure.route).first;
             if (first !== null) {
                 edges.connect(first.position, n + i);
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < graph.count(); i += 1) {
+        const first = facts.routes.at(new Id<Route>(i)).first;
+        if (first !== null) {
+            resume(after, graph.at(i).point, last, first, demand);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(cuts); i += 1) {
+        const cut = rowAt(cuts, i);
+        const point = graph.at(cut.outside.position).point;
+        const suffix = cut.chain.head;
+        if (suffix !== null) {
+            resume(after, point, last, suffix, demand);
+        } else {
+            const site = facts.starts.at(cut.start).site;
+            if (!is<FailedEnd>(site)) {
+                throw new Error("A cleanup cut requires a failed end");
+            }
+            // The normal tail of this action did not run.
+            for (let edge = after.first(point); edge !== 0; edge = after.next(edge)) {
+                demand.insert(n + site.action.position, after.target(edge), 1);
             }
         }
     }
@@ -147,8 +181,8 @@ class Samples {
         if (flag !== null) {
             this.demand.insert(point, flag.position, 1);
         }
-        // Only installations survive the transfer. A consumption lasts
-        // until its scope ends or a replacement installs the next owner.
+        // Installation supplies the next occupant on both exits.
+        // Consumption depends on the actual path through cleanup.
         if (!is<Install>(work)) {
             return;
         }
@@ -181,7 +215,7 @@ class Samples {
         return definite;
     }
 
-    prove(this: mut<Samples>, records: Records, facts: mut<Facts>, graph: Routes): void {
+    prove(this: mut<Samples>, records: Records, facts: mut<Facts>, graph: Routes, cuts: List<Cut>): void {
         if (facts.changes.count() === 0) {
             return;
         }
@@ -197,8 +231,8 @@ class Samples {
             }
         }
         let live = zeros(facts.changes.count());
-        residual(facts, live);
         const points: borrow<Points> = records.points;
+        let after = new Graph(points.count());
         for (let i: uint32 = 0; i < this.demand.count(); i += 1) {
             const point = this.demand.leftAt(i);
             const flag = this.demand.rightAt(i);
@@ -210,11 +244,17 @@ class Samples {
             }
             for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
                 const from = points.from(points.predecessor(point, j));
+                // Failure reaches the outside through a cut, bypassing
+                // any remaining normal actions of the predecessor.
+                if (points.phase(point) !== failedEnd) {
+                    after.connect(from, flag);
+                }
                 if (!this.supply(facts, from, flag, live)) {
                     this.demand.insert(from, flag, 1);
                 }
             }
         }
+        residual(facts, graph, cuts, after, live);
         for (let i: uint32 = 0; i < live.count(); i += 1) {
             if (live.at(i) === 0) {
                 facts.unobserved.insert(i, 0, 1);
@@ -387,7 +427,7 @@ export class Changes {
         this.samples.action(facts, point, action.work, action.changes);
     }
 
-    publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes): void {
+    publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes, cuts: List<Cut>): void {
         let ids = new IdList<FlagChange>();
         for (let i: uint32 = 0; i < this.records.journal.count(); i += 1) {
             const row = this.records.journal.at(i);
@@ -431,6 +471,6 @@ export class Changes {
                 !is<ArrivalSubject>(this.records.subjects.at(subject)) && is<InputSlot | CaptureSlot>(slot.role);
             facts.flags.add(new Flag(slot.scope, present, facts.pool.run(this.groups.at(i))));
         }
-        this.samples.prove(this.records, facts, graph);
+        this.samples.prove(this.records, facts, graph, cuts);
     }
 }

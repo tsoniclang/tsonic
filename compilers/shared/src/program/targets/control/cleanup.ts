@@ -165,10 +165,13 @@ export class EndValue {
     readonly type: TypeId;
     readonly hook: InstanceId | ExternalId | null;
 
-    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null) {
+    readonly storageOnly: boolean;
+
+    constructor(value: owned<Location>, type: TypeId, hook: InstanceId | ExternalId | null, storageOnly: boolean) {
         this.value = move(value);
         this.type = type;
         this.hook = hook;
+        this.storageOnly = storageOnly;
     }
 }
 
@@ -495,7 +498,12 @@ function sameLocation(a: Location, b: Location): boolean {
 
 function sameWork(a: Work, b: Work): boolean {
     if (is<EndValue>(a)) {
-        if (!is<EndValue>(b) || !a.type.same(b.type) || !sameLocation(a.value, b.value)) {
+        if (
+            !is<EndValue>(b) ||
+            a.storageOnly !== b.storageOnly ||
+            !a.type.same(b.type) ||
+            !sameLocation(a.value, b.value)
+        ) {
             return false;
         }
         const left = a.hook;

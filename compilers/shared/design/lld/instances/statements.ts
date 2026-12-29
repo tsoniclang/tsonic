@@ -24,7 +24,8 @@ import type { Occurrences } from "./occurrences.js";
  * Drop the other subtree. A dynamic Branch keeps
  * the decision on the evaluated child and both actual successors. A silenced handler loses its error local.
  * Preserve finally and its after point independently. Splice the protected body only at an actual unwrap.
- * Keep leavesFinalizer false through specialization. Discarded arms cannot supply selected exits.
+ * Keep leavesFinalizer and all three Protected.offers flags false through
+ * specialization. Discarded arms cannot supply selected exits or offers.
  */
 export function statements(
     ids: Occurrences,

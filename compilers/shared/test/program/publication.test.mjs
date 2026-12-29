@@ -631,6 +631,19 @@ test("an unchecked finalizer cannot claim a selected exit", () => {
     });
 });
 
+test("raw protected children cannot claim a selected offer", () => {
+    for (const part of ["body", "handler", "finalizer"]) {
+        const program = candidate(
+            'export function run(): int32 { try { throw new Error("x"); } catch { return 1; } finally {} }',
+        );
+        damage(program, "run", rows => {
+            const block = rows.state.value.statements.find(row => row.kind.value.finalizer);
+            assert.equal(block.kind.value.offers[part], false);
+            block.kind.value.offers[part] = true;
+        });
+    }
+});
+
 test("a store requires its recorded destination and rejects a different place from its write", () => {
     const program = candidate(`
         export function run(a: int32, b: int32): int32 { let x = a; x = b; return x; }

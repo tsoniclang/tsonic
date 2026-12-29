@@ -22,7 +22,10 @@ import type { Occurrences } from "./occurrences.js";
 
 /**
  * [lld] Fill each selected row with its own site and type. A folded conditional, short circuit or coalescing
- * expression forwards only the selected result with the parent's actual take. For a nonempty surviving
+ * expression supplies only the selected result with the parent's actual take. A retained present
+ * extraction projects ArmValue of the result type from its one operand. Keep its acquisition on
+ * the projection so the typed result supplies its own save and the base keeps its own type.
+ * For a nonempty surviving
  * effect list keep Prefix at the original argument or child position. Preserve each use and its failure,
  * support and end before the next. Run the result only after all effects complete normally. Forward a bare
  * result when no effects remain. Remap existing prefixes on repeated selection. Preserve dynamic alternatives
@@ -39,6 +42,10 @@ export function expressions(ids: Occurrences, rows: BodyRows): List<ExpressionRo
  * values. Keep module roots distinct from local bindings. Preserve capture order. Close a type test with the
  * normalized arm list chosen for its own test, including collapsed unions and shapes. Map numeric conversions
  * and deliveries. When an identity conversion became a transfer, keep that transfer without a conversion effect.
+ * When substitution turns an arm projection into a view of the same type or
+ * of several arms, the resulting Cast takes its base at the projection's
+ * acquisition if present. A place-only view retains the original base take.
+ * Keep the base expression, mode and decision in either case.
  * Preserve an operand-free Fill. Its row type supplies both element type and extent.
  * A private OpenQuotation maps by Relocation.quotation just as the Quoted proof does. Tidy keeps that
  * position and coverage bars a quotation from publication. Neither row issues a second query.

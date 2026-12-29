@@ -22,7 +22,7 @@ export class CleanupPlan {
      * independently of the first effective scope in a returned projection.
      * The binder shares suffixes and numbers local successors before their
      * predecessors. Entry.success may refer to any outward entry. Only a
-     * physical duty's own changes belong to that ReleaseStorage. Independent
+     * physical duty's own changes belong to that duty. Independent
      * transfer changes stay on the first entry of their checked start.
      * Prove the unfiltered orders using the same rule as project. The
      * acquisition table has one row per binding. Publish Enter or the unique
@@ -38,7 +38,9 @@ export class CleanupPlan {
 
     /** [lld]
      * Check every binding's owner and range before treating retained as a set.
-     * Omit only unretained ReleaseStorage and its dependent changes. Preserve
+     * For physical duties select ReleaseStorage by its binding and
+     * storageOnly EndValue by its location's root binding. Omit only
+     * unretained physical duties and their dependent changes. Preserve
      * observable infallible ends, independent changes, samples and destinations.
      * Retain the guards read by surviving conditions and unless tests,
      * including the writes on which those guards depend. Project the samples

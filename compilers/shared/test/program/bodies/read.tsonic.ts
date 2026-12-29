@@ -25,7 +25,7 @@ import {
     type SelectedBody,
     type Statement,
 } from "../../../src/program/targets/control/bodies.js";
-import type { Context, Event, Outcomes } from "../../../src/program/targets/control/events.js";
+import type { Context, Event, Outcome, Outcomes } from "../../../src/program/targets/control/events.js";
 import type { Cleanup, NativeGroup } from "../../../src/program/targets/control/cleanup.js";
 import {
     ById,
@@ -157,6 +157,14 @@ function emissionSignal(name: string): Signal {
         return signalReplacement;
     }
     throw new Error("Unknown test signal");
+}
+
+export function emissionOutcome(row: Outcomes, name: string): borrow<Outcome | null, row> {
+    return emissionSignal(name).outcome(row);
+}
+
+export function emissionReplacing(name: string): boolean {
+    return emissionSignal(name).replacing();
 }
 
 export function emissionHandle(

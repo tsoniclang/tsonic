@@ -73,15 +73,20 @@ test("only the writer record permits marking handled signals", () => {
     const read = `
         import type {Event} from "@program/targets/control/events";
         import type {NativeGroup} from "@program/targets/control/cleanup";
-        import {Emission, SelectedBody, signalReplacement, writtenSignal} from "@program/targets/control/bodies";
+        import {Emission, SelectedBody, signalCompleted, signalReplacement, writtenSignal} from "@program/targets/control/bodies";
         function emit(body:SelectedBody,event:Event,group:NativeGroup) {
             const record:Emission=body.emission();
+            const row = event.at(group.representative);
+            const answer = signalCompleted.outcome(row);
+            const replacing = signalReplacement.replacing();
             record.handle(event,group,signalReplacement,writtenSignal);
             record.check();
         }
     `;
     check(read);
     assert.throws(() => check(read + "new Emission();"), /cannot construct Emission/);
+    assert.throws(() => check(read.replace("signalReplacement.replacing()", "signalReplacement.bit")), /Signal.bit/);
+    assert.throws(() => check(read.replace("signalCompleted.outcome(row)", "signalCompleted.name")), /Signal.name/);
     assert.throws(() => check(read + "new NativeGroup();"), /cannot construct NativeGroup/);
     assert.throws(() => check(read.replace("record.check()", "record.masks")), /Emission.masks/);
     assert.throws(() => check(read.replace("record.check()", "record.handle=null")), /write to Emission.handle/);
@@ -497,6 +502,39 @@ test("structurally similar shared variants keep distinct identities across succe
     `;
     check(reads);
     assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakTo.error/);
+});
+
+test("narrowing one kind of Id keeps other kinds distinct from the machine target", () => {
+    const read = `
+        import {is} from "@platform/core";
+        import {Id} from "@base/identity/id";
+        import type {ClosureKey, ExternalKey, InstanceKey} from "@core/storage/key";
+        import {type Target, Callable, DispatchSlot} from "@program/targets/control/bodies";
+        function method(target:Target) {
+            if (is<DispatchSlot>(target)) return false;
+            if (is<Callable>(target) || is<Id<ClosureKey>>(target)) return false;
+            if (is<Id<ExternalKey>>(target)) return false;
+            if (is<Id<InstanceKey>>(target)) return target.position === 0;
+            return false;
+        }
+    `;
+    check(read);
+    assert.throws(() => check(read.replace("is<Id<InstanceKey>>(target)", "true")), /MachineTarget.position/);
+});
+
+test("writers compare selected points and locate a provider issue through the existing demand", () => {
+    const read = `
+        import {samePoint, type Point} from "@core/bodies/structure";
+        import type {Program} from "@program/rows/program";
+        import type {Demand, Selection} from "@program/targets/control/select";
+        function issue(s:Selection, program:Program, demand:Demand, a:Point, b:Point) {
+            if (samePoint(a,b)) return s.facts.providerIssue(program,demand,"unavailable");
+            return null;
+        }
+    `;
+    check(read);
+    assert.throws(() => check(read.replaceAll("samePoint", "sameNode")), /unlisted .*sameNode/);
+    assert.throws(() => check(read.replace("s.facts.providerIssue", "s.facts.issue")), /Facts.issue/);
 });
 
 test("the target may report a shared refusal without changing any of its fields", () => {
