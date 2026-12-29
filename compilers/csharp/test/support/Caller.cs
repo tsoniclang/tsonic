@@ -66,7 +66,7 @@ internal static class Caller
         return value;
     }
 
-    private static async Task<object> Call(JsonElement call, CancellationTokenSource? executor)
+    private static async Task<object> Call(JsonElement call, CaseExecutor? executor)
     {
         var owner = typeof(Caller).Assembly.GetType(call.GetProperty("owner").GetString()!, true)!;
         var method = owner.GetMethod(call.GetProperty("name").GetString()!, BindingFlags.Public | BindingFlags.Static)!;
@@ -106,7 +106,7 @@ internal static class Caller
     {
         using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder,"calls.json")));
         var answers = new List<object>();
-        CancellationTokenSource? executor = null;
+        CaseExecutor? executor = null;
         try
         {
             foreach (var call in document.RootElement.GetProperty("inputs").EnumerateArray())

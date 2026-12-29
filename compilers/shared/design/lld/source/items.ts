@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: the ids of a project with their names and statements, what was left out, and where the text of each id begins,
  *   for the `item` of an IN10
+ * Callable forms with the same module or owner, side and name must differ
+ * in native arity. The name selects the group. The arity selects one id.
+ * For a described type distinguish the exported spelling from its local identifier.
  * Excludes: the meaning of a statement
  */
 
@@ -221,6 +224,18 @@ export class Items {
     }
 
     nativeMember(owner: uint32, name: string, shared: boolean): uint32 | null {
+        design();
+    }
+
+    nativeForm(group: uint32, arity: uint32): uint32 | null {
+        design();
+    }
+
+    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
+        design();
+    }
+
+    importedName(file: uint32, published: string): string | null {
         design();
     }
 

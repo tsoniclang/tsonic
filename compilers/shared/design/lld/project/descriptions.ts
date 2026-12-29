@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: the form of an answer, the text of a module, the place of each id
+ * The name supplied for a type is its export. Its head declares a legal
+ * local identifier used inside the description, including in members.
  * Excludes: meaning of a fact
  */
 

@@ -638,6 +638,7 @@ export function runtimeEffects(key: RuntimeRole, effects: OperationRule, reenter
     const independent =
         stops ||
         roleFailureClaim.same(key) ||
+        roleTaskSuspend.same(key) ||
         roleTargetLinux.same(key) ||
         pointer(key) ||
         unfilled(key) ||

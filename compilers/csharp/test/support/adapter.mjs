@@ -62,11 +62,15 @@ export function adapter(api) {
         options.internalOnly = internalOnly;
         for (const type of api.externalTypes(program)) {
             if (type.instance === "driver" && type.source === "executor.ts" && type.name === "Executor") {
-                api.supplySourceClass(options, type.id, "System.Threading.CancellationTokenSource");
+                api.supplySourceClass(options, type.id, "CaseExecutor");
             }
         }
         for (const site of api.externals(program)) {
             const { id, instance, source, constructs } = site;
+            if (instance === "driver" && source === "executor.ts") {
+                api.supplySerialSource(program, options, id, "CaseExecutor", constructs ? "constructor" : site.name);
+                continue;
+            }
             if (instance === "driver" && source === "frame.ts") {
                 api.supplySerialSource(program, options, id, "CaseFrames", site.name);
                 continue;

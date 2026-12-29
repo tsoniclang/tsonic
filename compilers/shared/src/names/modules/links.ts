@@ -93,6 +93,12 @@ class Asked implements ImplicitlyCopyable {
     }
 }
 
+function exportedKey(syntax: Syntax, file: uint32, name: string): NameId | null {
+    const source = syntax.file(file);
+    const local = source.parsed.unit().described() ? syntax.items.importedName(file, name) : name;
+    return local === null ? null : source.findName(local);
+}
+
 class Edge implements ImplicitlyCopyable {
     readonly asked: Asked;
     readonly source: ModuleTarget;
@@ -103,7 +109,12 @@ class Edge implements ImplicitlyCopyable {
         this.asked = asked;
         this.source = source;
         this.external = external;
-        this.key = asked.whole || source === null ? null : syntax.file(source.position).findName(asked.name);
+        this.key =
+            asked.whole || source === null
+                ? null
+                : external
+                  ? exportedKey(syntax, source.position, asked.name)
+                  : syntax.file(source.position).findName(asked.name);
     }
 }
 
@@ -633,7 +644,7 @@ export class Links {
     // The export behind `n.`. The answer is null if another place has the finding.
     member(syntax: Syntax, heads: Heads, source: Id<SyntaxFile>, name: string): Targets | MissingMember | null {
         const file = syntax.file(source.position);
-        const key = file.findName(name);
+        const key = exportedKey(syntax, source.position, name);
         const position = key === null ? null : this.group(key, true);
         if (position !== null && rowAt(this.groups, position).failed()) {
             return null;
@@ -659,7 +670,7 @@ export class Links {
         const key = syntax.file(source.position).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, source.position, key);
-            const word = row === null ? null : syntax.file(row.module.position).findName(name);
+            const word = row === null ? null : exportedKey(syntax, row.module.position, name);
             const group = word === null ? null : this.group(word, true);
             if (group === null) {
                 continue;

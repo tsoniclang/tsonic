@@ -8,7 +8,7 @@ type Referenced = () => boolean;
 attr(
     native({
         runtime: "task.suspend",
-        thread: "program",
+        thread: "any",
         executor: "caller",
         requires: "nothing",
         reenters: true,
@@ -25,7 +25,7 @@ export declare function suspend(register: owned<Register>, detach: owned<Detach>
 attr(
     native({
         runtime: "task.suspend",
-        thread: "program",
+        thread: "any",
         executor: "caller",
         requires: "nothing",
         reenters: true,

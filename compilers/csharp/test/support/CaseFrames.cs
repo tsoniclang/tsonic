@@ -3,6 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
+internal sealed class CaseExecutor : IDisposable
+{
+    internal void enter(Action<CaseExecutor> job) => job(this);
+    internal void close() => CaseFrames.Drain();
+    public void Dispose() => close();
+}
+
 // The clients run one case at a time, including those on a worker thread.
 // Producers mark a ticket under the lock. Only the caller touches delegates.
 internal static class CaseFrames
@@ -33,7 +40,7 @@ internal static class CaseFrames
     private static readonly Queue<int> marked = new();
     private static int issued;
 
-    internal static int registerFrame(Func<int> poll, Action end, bool independent, CancellationTokenSource executor)
+    internal static int registerFrame(Func<int> poll, Action end, bool independent, CaseExecutor executor)
     {
         ArgumentNullException.ThrowIfNull(executor);
         return Enqueue(new Frame(poll, end, independent));
@@ -63,7 +70,7 @@ internal static class CaseFrames
         }
     }
 
-    internal static void stopFrame(int ticket, CancellationTokenSource executor)
+    internal static void stopFrame(int ticket, CaseExecutor executor)
     {
         ArgumentNullException.ThrowIfNull(executor);
         Retire(ticket);

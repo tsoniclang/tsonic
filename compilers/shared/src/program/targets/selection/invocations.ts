@@ -169,7 +169,7 @@ export class Invocations {
         nativeWalks: Walks | null,
     ): void {
         const bodies: borrow<BodyList> = scope.bodies;
-        this.releases(program, bodies, selected);
+        this.releases(program, bodies, selected, scope.callerDemand);
         this.constants(program, selected);
         this.values(program, selected);
         let operands = new Operands();
@@ -181,14 +181,14 @@ export class Invocations {
             const rows: borrow<Body> = code.body;
             const form = bodies.form(program, body);
             const waits = form.waits;
-            // Next and end use one protocol, even if the caller advances the
-            // producer directly and never selects a separate release action.
-            if (scope.callerDemand && form.yields) {
-                const sequence =
+            // Close can resume a producer even before the first suspension.
+            // The caller need not have a separate release action for its result.
+            if (scope.callerDemand && (form.yields || waits)) {
+                const produced =
                     body < bodies.instances
                         ? program.instance(new Id<InstanceKey>(body)).signature.result
                         : program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
-                this.graph.connect(body, this.nodes.release(sequence));
+                this.graph.connect(body, this.nodes.release(produced));
             }
             let drives = waits;
             let walks: Uint32Vector | null = null;
@@ -270,7 +270,13 @@ export class Invocations {
         return new Reached(move(marks), this.nodes);
     }
 
-    private releases(this: mut<Invocations>, program: Program, bodies: BodyList, selected: DemandIndex | null): void {
+    private releases(
+        this: mut<Invocations>,
+        program: Program,
+        bodies: BodyList,
+        selected: DemandIndex | null,
+        callerDemand: boolean,
+    ): void {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             if (selected !== null && !selected.release(type)) {
@@ -298,11 +304,14 @@ export class Invocations {
         }
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
             const cleanup = program.rows.cleanups.at(new Id<Cleanup>(position));
-            if (selected !== null && !selected.release(cleanup.type)) {
+            const demanded = selected === null || selected.release(cleanup.type);
+            // A writer can need the close signature of a container whose
+            // elements are released by a machine operation such as clear.
+            if (!demanded && !callerDemand) {
                 continue;
             }
             const to = this.nodes.release(cleanup.type);
-            if (cleanup.hook !== null) {
+            if (demanded && cleanup.hook !== null) {
                 this.graph.connect(bodies.instance(cleanup.hook), to);
             }
             for (let part: uint32 = 0; part < cleanup.parts.count; part += 1) {
@@ -510,6 +519,9 @@ export class Invocations {
                 this.executor.replace(node, 1);
             }
             const signature = external.signature;
+            if (callerDemand && produces(program.types.kind(signature.result))) {
+                this.graph.connect(node, this.nodes.release(signature.result));
+            }
             const background = roleTaskBackground.same(external.rules.effects.runtime);
             if (background) {
                 this.frameInputs(program, node);

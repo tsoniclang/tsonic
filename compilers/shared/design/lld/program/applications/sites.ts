@@ -232,6 +232,9 @@ export class BodyEvidence implements Evidence {
     closeMayFail(external: ExternalId): boolean {
         design();
     }
+    externalName(external: ExternalId): string {
+        design();
+    }
     independent(external: ExternalId): boolean {
         design();
     }

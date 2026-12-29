@@ -50,6 +50,7 @@ export function links(request, options) {
     const native = functions.filter(
         site =>
             site.id.startsWith("boundary#") ||
+            (site.instance === "driver" && site.source === "executor.ts") ||
             (site.instance === "app" &&
                 (site.source === "boundary" ||
                     site.source === "native.ts" ||

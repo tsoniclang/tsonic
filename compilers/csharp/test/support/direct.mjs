@@ -16,7 +16,7 @@ export function direct(programs) {
     for (const { id, inputs, thread } of programs) {
         const calls = [];
         if (inputs.some(input => input.executor)) {
-            calls.push("        using var executor = new System.Threading.CancellationTokenSource();");
+            calls.push("        using var executor = new CaseExecutor();");
         }
         for (const { owner, name, args, executor } of inputs) {
             if (!args.every(Number.isSafeInteger)) {

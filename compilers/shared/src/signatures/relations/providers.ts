@@ -409,11 +409,11 @@ function nativeCallable(
     if (headers.rules(source.external).effects.needsExecutor) {
         arity += 1;
     }
-    const row = syntax.items.binding(target);
-    if (!row.kind.same(kind) || row.arity !== arity) {
+    const selected = syntax.items.nativeForm(target, arity);
+    if (selected === null || !syntax.items.binding(selected).kind.same(kind)) {
         return false;
     }
-    bindings.bindNative(id, target);
+    bindings.bindNative(id, selected);
     return true;
 }
 

@@ -8,7 +8,7 @@ import { design } from "../../design.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { type Call } from "../../core/operations/call.js";
-import type { ClosureId, DeliveryId } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, InstanceId } from "../../core/storage/key.js";
 import { type ConstantId } from "../../core/storage/constant.js";
 import { type Requirement } from "../../core/storage/layout.js";
 import { type borrow, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -143,6 +143,9 @@ export class TypeContents {
         design();
     }
     visible(type: TypeId): boolean {
+        design();
+    }
+    fallibleHook(type: TypeId): InstanceId | null {
         design();
     }
     hookThrows(type: TypeId): boolean {

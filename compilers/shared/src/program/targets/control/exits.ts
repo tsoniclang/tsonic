@@ -151,7 +151,10 @@ export class Actions {
             const omitted =
                 selected !== null && type !== null && selected.contents.visible(type) && !selected.ends.visible(type);
             const total =
-                selected !== null && type !== null && selected.contents.throws(type) && !selected.ends.throws(type);
+                selected !== null &&
+                type !== null &&
+                selected.contents.throws(type) &&
+                !selected.failures.release(type);
             if (is<Possible>(action.failure) && !total) {
                 this.failing.replace(i, 1);
             }
