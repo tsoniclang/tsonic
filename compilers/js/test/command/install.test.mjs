@@ -116,6 +116,7 @@ before(() => {
     needed = [];
     for (const [name, expected] of dependencies) {
         const entry = packages["node_modules/" + name];
+        assert.ok(entry, "Missing lockfile package " + name);
         const location = entry.link ? resolve(entry.resolved) : join(modules, name);
         const found = JSON.parse(readFileSync(join(location, "package.json")));
         assert.equal(found.name, name);
