@@ -157,6 +157,9 @@ export class Departures {
         design();
     }
 
+    /** [lld] Exact number of reserved entries before any terminal destinations. */
+    readonly entryCount: uint32;
+
     /** [lld] On success continue through the scope entries of a verified invisible completion. */
     onward(start: StartId): EntryKey | null {
         design();
