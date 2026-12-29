@@ -778,6 +778,17 @@ class Expressions {
             return;
         } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
             const right = popRow(this.values);
+            if (is<Comparison>(op) && frame.retained(op.left) !== null) {
+                if (is<Id<Constant>>(right)) {
+                    frame.label(right);
+                } else {
+                    const fixed = rows.known.constant(rows.expressions, op.right);
+                    if (fixed !== null) {
+                        const value = constant(frame, rows.expressions.at(op.right).type, fixed);
+                        frame.label(value);
+                    }
+                }
+            }
             value = binary(frame, row, popRow(this.values), right);
         } else {
             value = unary(frame, row, popRow(this.values));
