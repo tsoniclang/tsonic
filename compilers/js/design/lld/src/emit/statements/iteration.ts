@@ -17,7 +17,7 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
     design();
 }
 
-/** [lld] Use a native item binding only for stable, unpacked elements with no index, mutable cell, separate address or represented copy. */
+/** [lld] Use a native item binding only for stable, private unpacked elements with no index, mutable cell, separate address or represented copy. */
 export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: Shape): boolean {
     design();
 }

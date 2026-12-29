@@ -31,7 +31,7 @@ export function appendRange(
     design();
 }
 
-/** [lld] A dense literal can inline its items only when completion and every installation are silent. A whole dense spread requires no storage grant. Keep staged construction when an acquisition would otherwise run before an earlier item. */
+/** [lld] A dense literal can inline its items only when completion and every installation are silent. A whole dense spread requires private input and no storage grant. Keep staged construction when an acquisition would otherwise run before an earlier item. */
 export function directList(frame: Frame, source: Source, node: Construct<Use>, element: TypeId): boolean {
     design();
 }
