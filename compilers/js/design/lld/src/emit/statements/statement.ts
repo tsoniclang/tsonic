@@ -114,7 +114,7 @@ function finalizerBlock(frame: mut<Frame>, source: Source, id: StatementRef): Bl
     design();
 }
 
-/** [lld] Use native try, catch and finally when they carry the exact waiting context. Count guarded offers only while emitting native children. A source catch enclosing a guarded offer rethrows if closing. A catch skipped by a selected failure rethrows the same error before binding its payload. Its flag is local to this execution of the protected statement. Use preserveClose for an affected finalizer with a possible overriding leave or guarded offer of its own. Allocate the selected cell at catch entry when required. Bind the selected error and retain a pending payload when displacement has work. */
+/** [lld] Use native try, catch and finally when they carry the exact waiting context. Read Protected.offers.body for the source catch rethrow while closing. Read offers.body and offers.handler for a close reaching the finalizer, and offers.finalizer for a close inside it. A catch skipped by a selected failure rethrows the same error before binding its payload. Its flag is local to this execution of the protected statement. Use preserveClose for an affected finalizer with a possible overriding leave or guarded offer of its own. Allocate the selected cell at catch entry when required. Bind the selected error and retain a pending payload when displacement has work. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }

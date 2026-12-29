@@ -48,8 +48,6 @@ export class Frame {
     finalizerDepth: PairIndex;
     /** [lld] Local rethrow binding by handler body, only for a failure transferred beyond that catch. */
     bypasses: PairIndex;
-    /** [lld] Count the emitted offers guarded against close. A catch only needs a rethrow when this changes across its body. */
-    guardedOffers: uint32;
     /** [lld] Routine-local flag, allocated on the first offer enclosed by a source catch. */
     closing: Id<Binding> | null;
     /** [lld] Per-finalizer native selectors for entries with several destinations. */
