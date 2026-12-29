@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+
+// Runs are slices of two different pools. Never use the body pool to read a
+// verified frame. In particular the saved argument and its backing are live
+// even when the task is the only visible child at the pause.
+export function verifiedFlow(api, code, names, literal, script) {
+    const { body, facts } = code;
+    const rows = body.rows;
+    const slice = (pool, run) => pool.positions.rows.slice(run.first, run.first + run.count);
+    const positions = run => slice(rows.pool, run);
+    const frameRows = run => slice(facts.pool, run);
+    let slots = new Map(positions(body.inputs).map((p, i) => [p, script.inputs[i]]));
+    const opAt = i => rows.operations.rows[i].operation.value;
+    function read(id) {
+        assert.ok(slots.has(id.position), "uninitialized proof slot " + id.position);
+        return slots.get(id.position);
+    }
+    function place(id) {
+        const row = rows.places.rows[id.position];
+        let value = read(row.root.value);
+        for (const step of positions(row.steps)) {
+            const part = rows.steps.rows[step].value;
+            if (part.index) {
+                value = value[read(part.index.value)];
+                script.log.push("observe " + value);
+            } else if (part.position !== undefined) {
+                value = value.fields[part.position];
+            } else assert.ok(part.type, "expected a dereference");
+        }
+        return value;
+    }
+    const taken = x => (api.proofConstant(x) ? literal(x.value) : read(x.value));
+    const frames = new Map(facts.frames.rows.map(frame => [frame.point.position, frame]));
+    function route(start) {
+        const answer = facts.answers.facts[start.position].value;
+        const path = facts.routes.rows[answer.route.position];
+        assert.equal(path.first, null, "unexpected cleanup in flow route");
+        return path.to.value;
+    }
+    function depart(index, way, result) {
+        const at = facts.starts.rows.findIndex(
+            ({ site }) => site.value.operation?.position === index && site.value.way?.label === way,
+        );
+        if (at < 0) return result;
+        const answer = facts.answers.facts[at].value;
+        assert.ok(answer.route, "impossible executed departure");
+        let path = facts.routes.rows[answer.route.position];
+        let next = path.first;
+        const seen = new Set();
+        while (next !== null) {
+            assert.ok(!seen.has(next.position), "end cycle");
+            seen.add(next.position);
+            const action = facts.actions.rows[next.position];
+            const release = facts.releases.rows[action.work.value.step.position];
+            const failure = script.end(place(release.place), release.type);
+            if (failure) {
+                result = failure;
+                path = facts.routes.rows[action.failure.value.route.position];
+                next = path.first;
+            } else next = action.then;
+        }
+        if (result?.raised) assert.ok(path.to.value.error);
+        return result;
+    }
+    function pause(index, op) {
+        const frame = frames.get(index);
+        const deliveries = frameRows(frame.deliveries).map(i => facts.deliveries.rows[i]);
+        if (frame.outstanding === null) {
+            assert.equal(deliveries[0].kind.label, "Request");
+            if (frame.ready !== null) {
+                assert.ok(api.proofConstant(op.value));
+                script.log.push("offer " + taken(op.value));
+            }
+            if (script.pauseOnOffer && frame.ready !== null) return { close: closeFrame };
+            return closeFrame();
+            function closeFrame() {
+                if (script.request()) return null;
+                const finish = route(frame.close);
+                if (finish.waiting) {
+                    const waiting = facts.waiting.rows[finish.waiting.position];
+                    assert.equal(facts.closings.rows[waiting.closing.position].point.position, index);
+                    const protect = opAt(waiting.protect.position);
+                    const replacement = block(protect.finalizer.body);
+                    if (replacement) return replacement;
+                } else assert.equal(finish.error, null);
+                return { closed: true };
+            }
+        }
+        const task = taken(op.task);
+        assert.equal(read(frame.outstanding), task);
+        const saved = new Map([[frame.outstanding.position, task]]);
+        for (const i of frameRows(frame.live)) {
+            const live = facts.live.rows[i];
+            const root = rows.places.rows[live.place.position].root.value;
+            saved.set(root.position, read(root));
+        }
+        script.log.push(script.ready ? "ready" : "pending");
+        // Even immediate task completion has a scheduling turn.
+        script.log.push("turn");
+        slots = saved;
+        const delivery = deliveries.find(x => x.kind.label === "Value");
+        const target = route(delivery.start);
+        resume = { position: target.operation.position, result: op.result };
+        slots.set(op.result.position, read(frame.outstanding).result);
+        return null;
+    }
+    let resume = null;
+    function block(run) {
+        for (const index of positions(run)) {
+            if (resume !== null) {
+                assert.equal(index, resume.position, "proof did not resume after the wait");
+                script.log.push("resume " + read(resume.result));
+                resume = null;
+            }
+            const op = opAt(index);
+            let result = null;
+            if (frames.has(index)) {
+                result = pause(index, op);
+            } else if (op.body && op.step) {
+                for (;;) {
+                    result = block(op.body);
+                    if (result?.stop !== undefined) {
+                        assert.equal(result.stop, op.mark.position);
+                        result = null;
+                        break;
+                    }
+                    if (result) break;
+                    assert.equal(block(op.step), null);
+                }
+            } else if (op.body) {
+                result = block(op.body);
+                if (!result && op.finalizer) result = block(op.finalizer.body);
+                if (!result && script.end && op.mark) result = depart(index, "completed", null);
+            } else if (op.test) {
+                result = block(place(op.test.value) ? op.yes : op.no);
+            } else if (op.exit) {
+                const exit = op.exit.value;
+                if (exit.loop) return { stop: exit.loop.position };
+                if (exit.error) return { raised: taken(exit.error) };
+                const returned = exit.value === null ? undefined : read(exit.value);
+                return script.end ? depart(index, "left", { returned }) : { returned };
+            } else if (op.place && op.value) {
+                const id = rows.places.rows[op.place.position].root.value;
+                slots.set(id.position, taken(op.value));
+            } else if (op.result && op.place) {
+                slots.set(op.result.position, place(op.place));
+            } else if (op.target) {
+                const args = positions(op.inputs).map(i => taken(rows.taken.rows[i]));
+                const type = api.variantTarget(op.target);
+                let value;
+                if (type === "MachineTarget") {
+                    const action = op.target.value.operation.value.action;
+                    if (action.label === "Error") value = args[0];
+                    else {
+                        assert.equal(action.value.label, "Len");
+                        value = args[0].length;
+                    }
+                } else if (type === "External") {
+                    value = script.external(op.target.value, args);
+                } else {
+                    assert.equal(type, "Instance");
+                    value = script.invoke(names[op.target.value.position], args);
+                }
+                if (op.result !== null) slots.set(op.result.position, value);
+            } else if (op.relation) {
+                assert.equal(op.relation.label, "equal");
+                assert.ok(api.proofConstant(op.right));
+                slots.set(op.result.position, place(op.left.value) === literal(op.right.value));
+            } else if (op.comparison) {
+                if (!script.check(place(op.index.value), place(op.length.value)))
+                    return { raised: "The index is out of range" };
+            } else assert.ok(op.pin, "unknown control fixture operation " + index);
+            if (result) return result;
+        }
+        return null;
+    }
+    return block(body.root);
+}

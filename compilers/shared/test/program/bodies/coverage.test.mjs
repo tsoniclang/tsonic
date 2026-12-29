@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
+import { compare } from "../../cases/comparison/compare.mjs";
+import { compareCalls } from "./call-order.mjs";
+import { compareScope, rejectHiddenEnd } from "./scope-order.mjs";
+import { compareFlow } from "./flow-order.mjs";
+import { compareStores } from "./store-order.mjs";
+import { storeCases } from "./store-cases.mjs";
+import { build, outcomeOf } from "../../cases/current.mjs";
+import { projectOf, readCases } from "../../cases/read.mjs";
+import { accountReadings, compileBodyClient, indexedReading, nestedReading } from "./readings.mjs";
+import { include, measure, summary, totals } from "./counts.mjs";
+import { damageCases, rejectDamaged } from "./damage.mjs";
+import { checkTraversal, traversals } from "./traversal.mjs";
+
+async function* corpus() {
+    for (const { name, content } of await readCases()) {
+        const project = projectOf(content);
+        yield { name, project, check: outcome => assert.deepEqual(compare(project, content, outcome), [], name) };
+    }
+}
+
+async function* comparisons() {
+    for (const [name, load] of await libraries()) {
+        const project = await load();
+        yield { name, project, check: outcome => assert.equal(project.checkOutcome(outcome), null, name) };
+    }
+}
+
+async function record(api, inputs, group, folder, context) {
+    const totalsForGroup = totals();
+    const cases = [];
+    let accepted = 0;
+    let failed = 0;
+    for await (const { name, project, check } of inputs) {
+        try {
+            const result = api.checkSource(build(api, project));
+            const outcome = outcomeOf(api, result);
+            check(outcome);
+            if (outcome.accepted === undefined) {
+                assert.equal(result.assembly, null);
+                cases.push({ name, outcome: Object.keys(outcome)[0] });
+                continue;
+            }
+            assert.ok(result.assembly, "missing assembly");
+            const measured = measure(api, result.assembly, project.library);
+            if (project.library) {
+                assert.equal(measured.selections, outcome.accepted.length, "library roots");
+            }
+            accepted++;
+            include(totalsForGroup, measured);
+            cases.push({ name, outcome: "accepted", ...summary(measured) });
+        } catch (cause) {
+            failed++;
+            cases.push({ name, outcome: "failed", reason: cause.stack ?? String(cause) });
+        }
+    }
+    const total = summary(totalsForGroup);
+    const file = join(folder, group + ".json");
+    await writeFile(file, JSON.stringify({ group, accepted, failed, total, cases }, null, 2) + "\n");
+    context.diagnostic(file + " " + JSON.stringify(total));
+    assert.equal(failed, 0, group + " failed cases in " + file);
+    assert.ok(total.selections > 0 && total.bodies >= total.selections, group);
+    if (group === "corpus") {
+        assert.ok(accepted > 1000, String(accepted));
+    }
+}
+
+test("every admitted root publishes both cleanup projections in each reached domain", async context => {
+    const api = await compileBodyClient();
+    await mkdir(".temp", { recursive: true });
+    const folder = await mkdtemp(".temp/body-coverage-");
+    // Keep failures independent. A broken fixture must not hide the corpus
+    // report, and a bad library must not suppress the other library results.
+    await context.test("library comparisons", t => record(api, comparisons(), "libraries", folder, t));
+    await context.test("corpus", t => record(api, corpus(), "corpus", folder, t));
+    for (const example of traversals) {
+        await context.test(example.name, () => checkTraversal(api, example));
+    }
+    for (const [name, damage] of Object.entries(damageCases)) {
+        await context.test("reject " + name, () => rejectDamaged(api, damage));
+    }
+    await context.test("call order and replacement failures", () => compareCalls(api));
+    await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));
+    for (const n of [1, 2]) await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
+    for (const entry of ["loop", "values", "run"]) {
+        await context.test("control order " + entry, () => compareFlow(api, entry));
+    }
+    for (const fixture of storeCases) {
+        await context.test(fixture.name, () => compareStores(api, fixture));
+    }
+    await context.test("Account readings", async () => {
+        for (const [name, text] of accountReadings(api)) {
+            await writeFile(join(folder, name + ".txt"), text);
+        }
+    });
+    await context.test("indexed wait reading", async () => {
+        await writeFile(join(folder, "indexed.txt"), indexedReading(api));
+    });
+    await context.test("nested call reading", async () => {
+        await writeFile(join(folder, "nested.txt"), nestedReading(api));
+    });
+});
