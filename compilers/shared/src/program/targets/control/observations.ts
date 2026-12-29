@@ -38,7 +38,6 @@ import { PointUses } from "../../../core/bodies/uses.js";
 import {
     Callee,
     Thread,
-    type Subject,
     Use as ProofUse,
     useChange,
     useEnd,
@@ -100,7 +99,7 @@ import {
     UsePoints,
     ValueDelivery,
 } from "./events.js";
-import { jointActivation, wholeBacking } from "./storage.js";
+import { directCalls, jointActivation, slotOf, wholeBacking } from "./storage.js";
 
 // Bind the checked slots once. Some homes belong to the verifier and
 // have no source declaration. Keep these after the source bindings.
@@ -150,19 +149,6 @@ class Homes {
         }
         return new ScopeRef(owner, position - 1);
     }
-}
-
-function slotOf(code: Verified, subject: Subject): SlotId | null {
-    if (is<Id<Slot>>(subject)) {
-        return subject;
-    }
-    if (is<Id<Place>>(subject)) {
-        const root = code.body.place(subject).root;
-        if (is<Id<Slot>>(root)) {
-            return root;
-        }
-    }
-    return null;
 }
 
 class State {
@@ -650,6 +636,7 @@ export class Observations {
 
     bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
         let result = createList<Binding>();
+        const direct = directCalls(this.code, this.makers);
         for (let i: uint32 = 0; i < this.homes.slots.count(); i += 1) {
             const slot = new Id<Slot>(this.homes.slots.at(i));
             const row = this.code.body.slot(slot);
@@ -663,7 +650,13 @@ export class Observations {
                 state.changed,
                 replaces,
             );
-            const lifetime = new Lifetime(state.conditional, state.partial, state.suspended, state.escapes);
+            const lifetime = new Lifetime(
+                state.conditional,
+                state.partial,
+                state.suspended,
+                state.escapes,
+                direct.at(slot.position) !== 0,
+            );
             const required = new Storage(
                 sharing,
                 lifetime,
@@ -689,7 +682,7 @@ export class Observations {
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
             const sharing = new Sharing(true, false, false, false, false);
-            const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false);
+            const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false, false);
             const required = new Storage(sharing, lifetime, createList<Support>(), null, false);
             appendRow(result, new Binding(source, executor, readPassing, false, move(required)));
         }
