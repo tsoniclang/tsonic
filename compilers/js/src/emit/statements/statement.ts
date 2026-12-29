@@ -25,7 +25,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type BindingRef, type StatementRef, Enter, Leave, Observe } from "@core/bodies/structure";
+import { type BindingRef, type StatementRef, Convert, Enter, Install, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import {
     type Outcome,
@@ -660,7 +660,13 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef 
     const events: borrow<List<Event>> = source.body.statement(id).events;
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
-        if (is<Leave>(event.phase) && event.reachable) {
+        if (!event.reachable) {
+            continue;
+        }
+        if (is<Convert | Install>(event.phase)) {
+            complete(frame, source, event.point);
+        }
+        if (is<Leave>(event.phase)) {
             const outcomes = outcomesAt(event, frame.context, source.cleanup);
             if (is<Task>(source.body.form)) {
                 frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));

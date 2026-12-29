@@ -821,3 +821,32 @@ test("a saved narrowed argument has its receiving union tag before a later failu
         [5, 3],
     );
 });
+
+test("a pending result becomes live before entering finally and ends once on displacement", async () => {
+    const { api, seen } = await host(`
+        function choose(mode: int32): File {
+            try { return new File(1); }
+            finally {
+                record(3);
+                if (mode === 1) return new File(2);
+                if (mode === 2) throw new Error("failed");
+            }
+        }
+        export function close(mode: int32): void {
+            const selected = choose(mode);
+            record(selected.number + 10);
+        }
+    `);
+    assert.deepEqual(
+        seen(() => api.close(0)),
+        [3, 11, 1],
+    );
+    assert.deepEqual(
+        seen(() => api.close(1)),
+        [3, 1, 12, 2],
+    );
+    assert.deepEqual(
+        seen(() => api.close(2)),
+        [3, 1, "failed"],
+    );
+});
