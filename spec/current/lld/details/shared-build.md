@@ -340,6 +340,19 @@ S8 begins when S6 has taken out the library types. It adds no capability.
   no meaning: nothing looks for it.
 * `referSource` replaces `referRole` ([part 11](../11-interface.md)). The
   search for a source type by its runtime role goes with it.
+* A role key exists only for the first seven rows of the
+  [role dispositions](../program/writers.md#selected-boundaries), where a
+  writer implements the operation on a representation of the language.
+  Delete the other 23 keys with their checks in `signatures/inputs/runtime`,
+  `signatures/inputs/categories` and `source/facts`: `thread.*`, `io.*`,
+  `task.spawn`, `task.background`, `task.microtask`, `loop.idle`,
+  `timer.start`, `diagnostics.stack`, `pointer.view`, `pointer.edit`,
+  `pointer.heapAllocate`, `pointer.freeBlock`, `failure.damaged` and
+  `failure.detail`. A declaration states what it does with the ordinary
+  facts of [part 14](../14-descriptions.md), as every package can.
+* `MachineTarget` is the only target of a built-in call. Delete
+  `BuiltInTarget`. A template keeps orders that are still open in the
+  atomic action itself.
 * `lang:` declares exactly the 80 names of the
   [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
   with their typing, rows and diagnostics. Checked arithmetic that answers

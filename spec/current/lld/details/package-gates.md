@@ -152,7 +152,7 @@ for any permitted hit. A search error is a failed gate.
 
 ```sh
 rg -n 'Movable|ImplicitlyCopyable|Copyable|Sendable|Shareable|lang:(sharing|threads|text|interop)' src bootstrap scripts
-rg -n 'GuardSite|ExclusiveGuard|PayloadStep|EntryStep|built[A-Z]|SharedOwners|textWalks|boundExclusiveGuard' src bootstrap scripts
+rg -n 'GuardSite|ExclusiveGuard|PayloadStep|EntryStep|BuiltInTarget|SharedOwners|textWalks|boundExclusiveGuard' src bootstrap scripts
 rg -n 'runtimeFunctions?|addProvider|selectWithProviders|ProviderPlan|BrokerPlan|ExecutorPlan|FailurePlan|requestBroker|requestOffer' src bootstrap scripts
 rg -n 'LOCK0[12]|ORDER01|MAP0[12]|RESOURCE01|UNKNOWN01' src bootstrap scripts
 rg -n 'rules[.]json|project/rules|[oO]verflowScope|copyOperation|kind(Shared|Weak|Mutex|Guard|Atomic|Index)|patterns/' src bootstrap scripts command
