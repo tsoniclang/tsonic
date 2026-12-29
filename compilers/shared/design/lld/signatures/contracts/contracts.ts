@@ -64,7 +64,12 @@ class ClaimGroup {
     }
 }
 
-export function requiredOperator(types: Types, left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
+export function requiredOperator(
+    types: Types,
+    left: TypeId,
+    operator: NumericOperator,
+    right: TypeId,
+): OperatorBound | null {
     design();
 }
 
