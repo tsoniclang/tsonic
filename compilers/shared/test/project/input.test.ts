@@ -982,3 +982,18 @@ test("a root is found at the first, a middle and the last place, and one that is
     const [first = root(), second = root()] = keys;
     invalid(projectOf([first, second, first], rows), "IN07", "root", first);
 });
+
+test("all six private driver slots can be registered and none can be repeated", () => {
+    const key = root();
+    for (const names of [
+        ["install", "host", "claim", "executor", "launch", "uncaught"],
+        ["install", "install"],
+    ]) {
+        const project = projectOf(key, [main]);
+        for (const name of names) {
+            addDriver(project, name, key.instance, key.module, name);
+        }
+        if (names.length === 2) invalid(project, "IN03", "driver");
+        else assert.equal(accept(project).count(), 2);
+    }
+});

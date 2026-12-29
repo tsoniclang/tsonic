@@ -57,7 +57,7 @@ import type { ExternalKey, InstanceKey } from "../../src/core/storage/key.js";
 import { rootScope } from "../../src/core/storage/marks.js";
 import { Slot, temporarySlot } from "../../src/core/storage/slot.js";
 import { is, move, type owned, type uint32 } from "../../src/platform/core.js";
-import { Driver, validDriverIds } from "../../src/program/rows/driver.js";
+import { Driver, DriverBodies, noDriver, validDriverIds } from "../../src/program/rows/driver.js";
 import { AboveMinimum, None, Required, Residual, Stated, Unknown, validEvidence } from "../../src/source/conditions.js";
 import { MemoryOrder, acquire, acquireRelease, relaxed, release, sequential } from "../../src/types/builtins/orders.js";
 import {
@@ -148,7 +148,7 @@ export function fixtureCarrier(type: TypeId): Carrier | null {
 
 export function fixtureDriver(): Driver {
     return new Driver(
-        new Id<InstanceKey>(0),
+        new DriverBodies(new Id<InstanceKey>(0), null),
         foreignType,
         new Id<ExternalKey>(0),
         new Id<ExternalKey>(1),
@@ -602,7 +602,7 @@ export function validDriverAndConditions(): boolean {
     if (validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 1, 3, 13)) {
         return false;
     }
-    if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0, 0)) {
+    if (!validDriverIds(noDriver, 0, 0, 0)) {
         return false;
     }
     return (

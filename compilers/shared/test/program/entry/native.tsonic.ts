@@ -735,3 +735,32 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
     }
     return false;
 }
+
+// An installer is an ordinary selected body, private to the driver.
+export function installation(program: Program, entry: uint32): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const target = selected.driver.install;
+    if (target === null) {
+        return "unused";
+    }
+    const body = selected.bodies.instance(target);
+    const root = program.driverRoots.install;
+    if (root === null || !target.same(root) || !selected.index.body(body) || selected.index.entry(target)) {
+        return "wrong body";
+    }
+    const signature = program.instance(target).signature;
+    const callback = program.input(program.at(signature.inputs, 3)).type;
+    if (
+        !selected.outside.gives(callback) ||
+        !selected.outside.crosses(signature.result) ||
+        !selected.index.release(signature.result)
+    ) {
+        return "missing boundary";
+    }
+    return program.instance(target).name;
+}
