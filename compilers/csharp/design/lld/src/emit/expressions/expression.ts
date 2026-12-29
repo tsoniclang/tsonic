@@ -151,7 +151,7 @@ export function writeCall(
     design();
 }
 
-/** [lld] Start the task or transfer it to background once, keeping the selected executor, observer and stop right. */
+/** [lld] Start once. For a background statement report an admission fault after cleanup through driver.report with the task flag. */
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): uint32 {
     design();
 }

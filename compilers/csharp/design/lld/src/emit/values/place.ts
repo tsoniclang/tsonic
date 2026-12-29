@@ -14,7 +14,7 @@ export function fieldOf(frame: mut<Frame>, receiver: uint32, position: uint32): 
     design();
 }
 
-/** [lld] Read scalar bits or the actual arm of a sum descriptor, or select its concrete tagged payload. */
+/** [lld] Read scalar bits or the actual arm of a sum descriptor. An absent arm has no payload address. Preserve receiver evaluation. */
 export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: TypeId): uint32 {
     design();
 }

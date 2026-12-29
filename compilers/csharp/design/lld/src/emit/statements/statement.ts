@@ -97,7 +97,7 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Write a CLR try, filtered handler and compatible finally. Route overriding exits outside a CLR finally. */
+/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. Route overriding exits outside a CLR finally. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }

@@ -56,7 +56,7 @@ export function mode(content: PassingMode, interior: boolean): string {
     design();
 }
 
-/** [lld] Read ConstructorBody.receiver for constructed storage and Signature.receiver for ordinary members. Reserve the erased native signature once. Retain an authored hook on its record whenever representable. */
+/** [lld] Read ConstructorBody.receiver for constructed storage and Signature.receiver for ordinary members. Reserve the erased native signature once. Reserve a separate record’s empty CLR constructor for backing allocation. Retain an authored hook on its record whenever representable. */
 export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     design();
 }

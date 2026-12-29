@@ -394,8 +394,8 @@ use. A producer's `MoveNext` and `Current` belong to the producer protocol.
 
 A constructor writes `ConstructorBody.receiver`. This binding denotes
 `this` inside a CLR constructor. It is not a parameter to the constructor.
-For a static factory the same binding is a local initialized to default
-and returned after normal completion. A constructor invocation uses
+A static factory initializes the same binding according to its storage
+and returns it after normal completion. A constructor invocation uses
 the selected CLR signature in either case. Native adapter methods are
 internal members of `M0`. Qualify those calls in a generated struct.
 Apply this visibility to foreign, supplied, machine and runtime methods.
@@ -759,3 +759,29 @@ The enabled action still consumes its own `before` list.
 A constructor whose identity uses `Owner` starts with
 `Owner.Create<T>()` so its fields address an allocated payload.
 An ordinary struct constructor keeps CLR initialization.
+
+
+### Backing storage, absent arms and admission
+
+A separate record keeps its generated empty CLR constructor as the
+single allocator of its storage. A source constructor with inputs
+chains to it using `: this()`. A source constructor that would occupy
+that same empty signature uses the existing static factory form.
+A separate record factory initializes its receiver with `new T()`.
+This ensures that the first write through a ref property has a
+destination, including in recursive aggregates. Neither case changes
+how inline records are passed.
+
+For `UnionLoan` the absent alternative has tag zero and no address.
+An observation of this alternative preserves receiver evaluation and
+returns the empty representation. It never asks `As<T>()` for an
+absent payload. The typed descriptor carries the absence through a
+subsequent loan to another optional.
+
+A background statement evaluates its task once before attempting
+admission. Only the admission runs inside a catch of `Fault`. The root
+ends the work on rejection. Pass the resulting fault once to
+`selection.facts.driver.report` with `true` using that method's normal
+executor argument. Continue the containing block if reporting returns.
+A failure of the report itself escapes, as does rejection of an explicit
+`task.background` invocation. Once admitted, the frame owns failures.
