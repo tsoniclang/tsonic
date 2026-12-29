@@ -1,4 +1,5 @@
 import { IdList } from "../../../src/base/identity/list.js";
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Application, MadeText } from "../../../src/diagnostics/made.js";
 import type { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
@@ -151,7 +152,8 @@ function run(bindings: mut<Bindings>, texts: List<string>, reports: mut<Reports>
     }
     let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
-    let bodies = new Bodies(null);
+    let stamps = new BodyStamps();
+    let bodies = new Bodies(null, stamps);
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!prepare(bindings, tasks, bodies, constants, reports)) {
         return null;
