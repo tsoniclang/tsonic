@@ -354,3 +354,10 @@ The input conversion relates two conventions. The adapter may receive a borrowed
 even when the selected Rust parameter takes that value by value. In that case use the ordinary copy read. For
 example, a borrowed pointer passed to a native by-value pointer parameter must pass `*input`. Keep a real Rust
 reference parameter borrowed. Never take an owner out of a shared reference.
+
+### Worker selection
+
+The Rust signature supplies evidence about call count, result, Send and lifetime. A matching signature alone never
+selects a worker. In command/links project the conversion from the actual checked input's contract. A worker
+requires a retained single foreign invocation with its own fresh executor. Selection uses the same rule for
+explicit links. A sendable local retirement action stays local even if its shape agrees with a worker.
