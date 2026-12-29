@@ -96,7 +96,7 @@ function location(source: Location): Location {
 
 function end(work: Work): End {
     if (is<EndValue>(work)) {
-        return new EndValue(location(work.value), work.type, work.hook);
+        return new EndValue(location(work.value), work.type, work.hook, work.storageOnly);
     }
     if (is<EndRange>(work)) {
         return work;
@@ -125,7 +125,20 @@ function installation(value: InstallValue | null): InstallValue | null {
 }
 
 function retained(work: Work, keep: Uint32Vector | null): boolean {
-    return keep === null || !is<ReleaseStorage>(work) || keep.at(work.binding.position) !== 0;
+    if (keep === null) {
+        return true;
+    }
+    if (is<ReleaseStorage>(work)) {
+        return keep.at(work.binding.position) !== 0;
+    }
+    if (is<EndValue>(work) && work.storageOnly) {
+        const root = work.value.root;
+        if (!is<BindingRef>(root)) {
+            throw new Error("Physical end has no binding");
+        }
+        return keep.at(root.position) !== 0;
+    }
+    return true;
 }
 
 // References within one general plan point to earlier rows. Zero means
