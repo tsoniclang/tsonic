@@ -82,6 +82,16 @@ export class Observations {
         design();
     }
 
+    /** [lld]
+     * Retain the point from the same verified load that determines the access.
+     * A destructive load at Acquire before observation discharges its source
+     * there, independently of the later handoff. Translate it into this body's
+     * owner. No such acquisition follows from a take of the result alone.
+     */
+    acquisition(expression: ExpressionRef): Point | null {
+        design();
+    }
+
     /** [lld] Resolve a read against the original binding for a proven direct switch predicate. */
     read(expression: ExpressionRef, root: BindingRef): BindingRef {
         design();
