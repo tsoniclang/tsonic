@@ -2,6 +2,9 @@
  * Owns: reading the operations, function types, interfaces and releases of a program for the edges and uses.
  * Unpack transfers each borrowed field's loan unchanged to its own result slot in layout order.
  * Include the slots for fields that the pattern leaves unnamed.
+ * At a callable widening, each input of the seen type flows to the corresponding
+ * supplier input. Its result flows from the supplier to the seen type. Keep the
+ * direction of each loan across the conversion, including any retained loan.
  */
 
 import { design } from "../../design.js";

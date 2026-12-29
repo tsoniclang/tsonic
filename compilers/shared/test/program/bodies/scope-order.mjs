@@ -13,11 +13,57 @@ const visit =
     }
 `;
 
-function checked(api) {
-    const project = projectOf({ library: true, source: visit, boundary: true, ambient: { app: ["lang:all"] } });
+function checked(api, source = visit) {
+    const project = projectOf({ library: true, source, boundary: true, ambient: { app: ["lang:all"] } });
     const result = api.checkSource(build(api, project));
     assert.deepEqual(result.diagnostics, []);
     return result.assembly;
+}
+
+const conditional = `
+    import { record } from "./boundary";
+    class File {
+        number: int32;
+        constructor(number: int32) { this.number = number; }
+        @drop close(this: mut<File>): void { record(this.number); }
+    }
+    export function discard(it: owned<File>): void {}
+    function take(early: boolean, close: boolean): File | null {
+        const guard = new File(1);
+        const item = new File(2);
+        if (close) discard(move(guard));
+        if (early) return null;
+        return move(item);
+    }
+    export function choose(early: boolean, close: boolean): void {
+        const item = take(early, close);
+        if (item !== null) record(item.number + 10);
+    }
+`;
+
+export function compareConditionalEnd(api) {
+    const assembly = checked(api, conditional);
+    const entry = assembly.program.rows.entries.rows.find(row => row.name === "choose").instance;
+    const proof = execution(api, assembly, null);
+    const selected = execution(api, assembly, api.textSelection(assembly, "choose"));
+    for (const [early, close, expected] of [
+        [true, false, [2, 1]],
+        [true, true, [1, 2]],
+        [false, false, [1, 12, 2]],
+        [false, true, [1, 12, 2]],
+    ]) {
+        for (const reader of [proof, selected]) {
+            const log = [];
+            const result = reader.call(entry, [early, close], undefined, log);
+            assert.deepEqual(result, { returned: undefined });
+            const name = reader === proof ? "verified" : "selected";
+            assert.deepEqual(
+                log.filter(x => typeof x === "number"),
+                expected,
+                name + " choose(" + early + ", " + close + ")",
+            );
+        }
+    }
 }
 
 export function compareScope(api, n) {

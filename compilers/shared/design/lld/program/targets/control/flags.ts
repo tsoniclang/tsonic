@@ -18,13 +18,20 @@ import type { Actions } from "./exits.js";
  * pre-change snapshot. Store and Update retain their separate replacement.
  * Never publish both paths for the same installation.
  */
-export class Flags {
-    constructor(code: Verified, actions: Actions) {
+export class Initializations {
+    constructor(code: Verified) {
         design();
     }
 
-    /** [lld] True when normal completion owns the entire initialization. */
-    initialization(start: StartId): boolean {
+    /** [lld] The exact completion owning this start or action, or null for a separate replacement. */
+    owner(at: StartId | ActionId): StartId | null {
+        design();
+    }
+}
+
+/** [lld] Place each guard change at its supplied completion or its own separate start or action. */
+export class Flags {
+    constructor(code: Verified, actions: Actions, initial: Initializations) {
         design();
     }
 

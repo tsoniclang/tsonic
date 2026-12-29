@@ -88,15 +88,30 @@ function initializations(code: Verified, completions: mut<Uint32Vector>): Uint32
     return move(direct);
 }
 
+export class Initializations {
+    private readonly direct: Uint32Vector;
+    private readonly completions: Uint32Vector;
+
+    constructor(code: Verified) {
+        let completions = zeros(code.actionCount());
+        this.direct = initializations(code, completions);
+        this.completions = move(completions);
+    }
+
+    owner(at: StartId | ActionId): StartId | null {
+        const to = is<Id<Start>>(at) ? this.direct.at(at.position) : this.completions.at(at.position);
+        return to === 0 ? null : new Id<Start>(to - 1);
+    }
+}
+
 // Arrival order tests presence. Change arrival bits before updating presence,
 // including the clear before a failing end.
 export class Flags {
-    private readonly direct: Uint32Vector;
     private scopes: Groups<Flag>;
     private starts: Groups<FlagChange>;
     private steps: Groups<FlagChange>;
 
-    constructor(code: Verified, actions: Actions) {
+    constructor(code: Verified, actions: Actions, initial: Initializations) {
         this.scopes = new Groups<Flag>(code.body.scopeCount());
         this.starts = new Groups<FlagChange>(code.facts.starts.count());
         this.steps = new Groups<FlagChange>(code.facts.actions.count());
@@ -107,17 +122,15 @@ export class Flags {
             const id = new Id<Flag>(i);
             this.scopes.add(code.flag(id).scope.position, id);
         }
-        let completions = zeros(code.actionCount());
-        this.direct = initializations(code, completions);
-        this.collect(code, actions, completions, true);
-        this.collect(code, actions, completions, false);
+        this.collect(code, actions, initial, true);
+        this.collect(code, actions, initial, false);
     }
 
     private collect(
         this: mut<Flags>,
         code: Verified,
         actions: Actions,
-        completions: Uint32Vector,
+        initial: Initializations,
         guarded: boolean,
     ): void {
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
@@ -128,8 +141,8 @@ export class Flags {
                 continue;
             }
             if ((change.unless !== null) === guarded) {
-                const to = this.direct.at(at.position);
-                this.starts.add(to === 0 ? at.position : to - 1, id);
+                const to = initial.owner(at);
+                this.starts.add(to === null ? at.position : to.position, id);
             }
         }
         for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {
@@ -141,19 +154,15 @@ export class Flags {
                     continue;
                 }
                 if ((change.unless !== null) === guarded) {
-                    const to = completions.at(i);
-                    if (to === 0) {
+                    const to = initial.owner(new Id<Action>(i));
+                    if (to === null) {
                         this.steps.add(i, id);
                     } else {
-                        this.starts.add(to - 1, id);
+                        this.starts.add(to.position, id);
                     }
                 }
             }
         }
-    }
-
-    initialization(start: StartId): boolean {
-        return this.direct.at(start.position) !== 0;
     }
 
     flags(scope: ScopeId): borrow<IdList<Flag>, this> {

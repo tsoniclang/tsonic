@@ -79,6 +79,11 @@ export class ScopeRef implements ImplicitlyCopyable {
 /** [lld] The statement or expression that owns a phase. */
 export type Occurrence = StatementRef | ExpressionRef;
 
+/** [lld] Compare family, body stamp and position. */
+export function sameNode(left: Occurrence, right: Occurrence): boolean {
+    design();
+}
+
 /** [lld] Names one semantic event without a proof instruction number. */
 export class Point implements ImplicitlyCopyable {
     /** [lld] Evaluated construct. */

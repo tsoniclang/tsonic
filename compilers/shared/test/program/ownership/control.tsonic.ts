@@ -34,7 +34,7 @@ import { rootScope } from "../../../src/core/storage/marks.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
 import type { Region } from "../../../src/program/targets/control/regions.js";
 import { Actions } from "../../../src/program/targets/control/exits.js";
-import { Flags } from "../../../src/program/targets/control/flags.js";
+import { Flags, Initializations } from "../../../src/program/targets/control/flags.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
 import { ticketProgram, ticketFacts, ticketBody } from "./ticket.tsonic.js";
 
@@ -238,7 +238,7 @@ export function storage(mode: string): boolean {
         return false;
     }
     const actions = new Actions(program, code, kept, null);
-    const flags = new Flags(code, actions);
+    const flags = new Flags(code, actions, new Initializations(code));
     const needed = mode !== "none";
     if (actions.work(a) !== needed || actions.work(pick) !== needed) {
         return false;
@@ -276,7 +276,7 @@ export function afterClear(old: boolean): boolean {
     const never = facts.actions.at(new Id<Action>(0)).failure;
     facts.actions.add(new Action(scope, new Select(f, new Id<Action>(0), null), null, never, empty));
     const code = new Verified(ticketBody(), move(facts));
-    const flags = new Flags(code, new Actions(program, code, createList<Retained>(), null));
+    const flags = new Flags(code, new Actions(program, code, createList<Retained>(), null), new Initializations(code));
     const changes = flags.changes(at);
     let presence = old;
     let result = true;
