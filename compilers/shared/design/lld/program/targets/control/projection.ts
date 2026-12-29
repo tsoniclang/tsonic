@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { BindingRef, Point } from "../../../core/bodies/structure.js";
+import type { BindingRef, Enter, Point } from "../../../core/bodies/structure.js";
 import type { owned } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Cleanup } from "./cleanup.js";
@@ -25,10 +25,11 @@ export class CleanupPlan {
      * physical duty's own changes belong to that ReleaseStorage. Changes
      * required independently of the duty stay on their entry or transfer.
      * Prove the unfiltered orders using the same rule as project. The
-     * acquisition table has one row per binding. Publish a unique completed
-     * acquisition only for a whole, unconditional owner duty in its region.
+     * acquisition table has one row per binding. Publish Enter or the unique
+     * completed acquisition only for a whole, unconditional owner duty
+     * in its region. Removing storage cannot strengthen this proof.
      */
-    constructor(all: owned<Cleanup>, acquisitions: owned<List<Point | null>>) {
+    constructor(all: owned<Cleanup>, acquisitions: owned<List<Enter | Point | null>>) {
         design();
     }
 
