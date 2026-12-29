@@ -9,6 +9,10 @@
         "url": "git+https://github.com/tsoniclang/tsonic.git",
         "directory": "libs/service"
     },
+    "dependencies": {
+        "@tsonic/platform-csharp": "0.3.0",
+        "@tsonic/platform-mojo": "0.3.0"
+    },
     "files": [
         "src",
         "tsonic.json",

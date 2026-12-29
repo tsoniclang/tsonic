@@ -1,7 +1,8 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -60,7 +61,7 @@ function library(tool, name, mode) {
     if (mode === "expanded") {
         return read(tool.bin, [...args, "--crate-type=lib", "-Zunpretty=expanded"], { env });
     }
-    const work = mkdtempSync(join(tmpdir(), "rust-std-json-"));
+    const work = temporaryDirectory("rust-std-json-");
     read(join(root, "bin/rustdoc"), [...args, "-Zunstable-options", "--output-format=json", "-o", work], { env });
     return JSON.parse(readFileSync(join(work, name + ".json"), "utf8"));
 }
@@ -131,7 +132,7 @@ test("fully qualified item types and active additions agree with the pinned stan
             "--crate-type=lib",
             "--emit=metadata",
             "--out-dir",
-            mkdtempSync(join(tmpdir(), "rust-std-type-")),
+            temporaryDirectory("rust-std-type-"),
             "-",
         ],
         { input: lines.join("\n") },

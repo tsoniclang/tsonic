@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -79,7 +79,7 @@ export function main(): void {
 }
 
 test("reached siblings share a probe, repeated package modules have one manifest row", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust native "));
+    const dir = temporaryDirectory("rust native ");
     const cli = await executable();
     const app = join(dir, "app");
     const write = project(app);
@@ -108,7 +108,7 @@ test("reached siblings share a probe, repeated package modules have one manifest
 });
 
 test("Rust traits have separate requirement rows and re-exported types remain usable in local signatures", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust trait "));
+    const dir = temporaryDirectory("rust trait ");
     const cli = await executable();
     const write = project(dir, true);
     cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
@@ -156,7 +156,7 @@ export function main(): uint32 {
 });
 
 test("an installed package accepts a detached future but refuses one capturing its argument", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust installed "));
+    const dir = temporaryDirectory("rust installed ");
     const cli = await executable();
     const app = join(dir, "app");
     const write = project(app);
@@ -262,7 +262,7 @@ export declare class Pair implements Copy { left: int32; }`,
 }
 
 test("a macro implementation discharges the bound only for its closed scalar", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust trait "));
+    const app = temporaryDirectory("rust trait ");
     const write = project(app);
     write(
         "src/lane.ts",
@@ -296,7 +296,7 @@ export declare function width<T extends int32 | int64>(): uint32;`,
 });
 
 test("a native closure can borrow a function during the call", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust callback "));
+    const app = temporaryDirectory("rust callback ");
     const write = project(app);
     write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Failure; pub struct Text;");
     write(
@@ -325,7 +325,7 @@ pub fn run(mut visit: impl FnMut(Text) -> Result<(), Failure>) -> Result<(), Fai
 });
 
 test("static methods with the same name retain distinct owners without instances", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust static "));
+    const app = temporaryDirectory("rust static ");
     const write = project(app);
     const operation = 'native({ thread: "program", requires: "nothing", fails: false, reenters: false })';
     const names = ["First", "Second"];
@@ -358,7 +358,7 @@ export declare class ${n} { private constructor(); static read(): int32; }`,
 });
 
 test("an unreachable first overload keeps its source position", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust overload "));
+    const app = temporaryDirectory("rust overload ");
     const write = project(app);
     const tag = 'attr(native({ thread: "any", requires: "nothing" }));\n';
     write(
@@ -383,7 +383,7 @@ test("an unreachable first overload keeps its source position", async () => {
 });
 
 test("native Send and Sync need the corresponding closed language proof", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust proofs "));
+    const app = temporaryDirectory("rust proofs ");
     const write = project(app);
     write("src/lane.rs", "pub fn width<T: Send + Sync>() -> u32 { std::mem::size_of::<T>() as u32 }");
     const cli = await executable();
@@ -416,7 +416,7 @@ export declare function width<T extends ${bound}>(): uint32;`,
 });
 
 test("the adapter lends a temporary option containing a copied native handle", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust option "));
+    const app = temporaryDirectory("rust option ");
     const write = project(app);
     const operation = 'native({ thread: "program", requires: "nothing", fails: false, reenters: false })';
     write(
@@ -451,7 +451,7 @@ export function main(): void {
 });
 
 test("owned nullable scalars use Rust Option by value", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust scalar option "));
+    const app = temporaryDirectory("rust scalar option ");
     const write = project(app);
     write(
         "src/set.ts",
@@ -470,7 +470,7 @@ export declare function set(flag: owned<boolean | null>, size: owned<uint32 | nu
 });
 
 test("native Text distinguishes a shared read from a consumed handle", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust owned text "));
+    const app = temporaryDirectory("rust owned text ");
     const write = project(app);
     write("node_modules/@tsonic/rust/runtime/src/lib.rs", "pub struct Text;");
     write(
@@ -487,7 +487,7 @@ export declare function put(a: string, b: owned<string>): void;`,
 });
 
 test("fresh Rustdoc output shares Cargo intermediates only within the same graph", () => {
-    const folder = mkdtempSync(join(tmpdir(), "rustdoc reuse "));
+    const folder = temporaryDirectory("rustdoc reuse ");
     const write = project(folder);
     write("math/build.rs", "fn main() {}");
     const build = join(folder, "target/tsonic/read/build");
@@ -511,7 +511,7 @@ test("fresh Rustdoc output shares Cargo intermediates only within the same graph
 });
 
 test("a mismatched native field fails at the declaration before output", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust native field "));
+    const app = temporaryDirectory("rust native field ");
     const cli = await executable();
     const write = project(app);
     write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i64 }");
@@ -525,7 +525,7 @@ test("a mismatched native field fails at the declaration before output", async (
 });
 
 test("private containment needs no Rust field but a public readonly field does", async () => {
-    const app = mkdtempSync(join(tmpdir(), "rust field visibility "));
+    const app = temporaryDirectory("rust field visibility ");
     const cli = await executable();
     const write = project(app);
     write(
@@ -548,7 +548,7 @@ export declare class Pair implements Copy {
 
 test("the manifest distinguishes async entries, returned tasks and ordinary values", async () => {
     for (const command of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust export flags "));
+        const root = temporaryDirectory("rust export flags ");
         const write = project(root, true);
         const exports = { "src/main.ts": ["work", "later", "plain"] };
         write("tsonic.json", JSON.stringify({ targets: { rust: { exports } } }));
@@ -574,7 +574,7 @@ export function plain(): int32 { return 2; }`,
 // Rust HLD version rules and command project contract. The parent owns the path.
 test("workspace inheritance in a real application honors versions and the installed runtime", async () => {
     for (const command of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust inherited application "));
+        const root = temporaryDirectory("rust inherited application ");
         const child = join(root, "members/app");
         const write = project(child);
         const file = join(root, "Cargo.toml");
@@ -627,7 +627,7 @@ tsonic_runtime.workspace=true
 
 test("the Cargo reader admits both mutable elements and whole mutable inputs", async () => {
     for (const command of await commandsForInputs()) {
-        const app = mkdtempSync(join(tmpdir(), "rust mut slice ")),
+        const app = temporaryDirectory("rust mut slice "),
             write = project(app);
         write("math/src/lib.rs", "pub fn change(a:&mut [i32], b:&mut i32) { a[0]=7; *b=8; }");
         write(
@@ -641,7 +641,7 @@ test("the Cargo reader admits both mutable elements and whole mutable inputs", a
 // that would collide if every non-ASCII character became an underscore.
 test("two distinct Unicode Rust functions keep their names at the call site", async () => {
     for (const command of await commandsForInputs()) {
-        const app = mkdtempSync(join(tmpdir(), "rust unicode provider "));
+        const app = temporaryDirectory("rust unicode provider ");
         const write = project(app);
         write("math/src/lib.rs", "pub fn café()->i32 { 17 } pub fn cafè()->i32 { 25 }");
         write(
@@ -660,7 +660,7 @@ test("two distinct Unicode Rust functions keep their names at the call site", as
 // since a mismatched input and a mismatched result can mention the same types.
 test("native link diagnostics distinguish the two complete rendered signatures", async () => {
     for (const command of await commandsForInputs()) {
-        const app = mkdtempSync(join(tmpdir(), "rust link details "));
+        const app = temporaryDirectory("rust link details ");
         const write = project(app);
         write(
             "src/main.ts",
@@ -695,7 +695,7 @@ test("native link diagnostics distinguish the two complete rendered signatures",
 
 test("tuple ordinals, nested absence, unit elements and failures in Rust imports", async () => {
     for (const command of await commandsForInputs()) {
-        const app = mkdtempSync(join(tmpdir(), "rust tuples "));
+        const app = temporaryDirectory("rust tuples ");
         const write = project(app);
         const tuple = length => "(" + Array(length).fill("i32").join(",") + ")";
         write(
@@ -732,7 +732,7 @@ pub fn nested() -> Result<Result<i32,String>,String> { Ok(Ok(1)) }
 
 test("private and public native C names are reserved before output", async () => {
     for (const command of await commandsForInputs()) {
-        const app = mkdtempSync(join(tmpdir(), "rust symbols "));
+        const app = temporaryDirectory("rust symbols ");
         const write = project(app);
         write(
             "src/render.rs",
@@ -759,36 +759,53 @@ export function main(): void { const x = render(twice(1)); }`;
     }
 });
 
-test("Rust shutdown saves work only after an accepted failure", async () => {
-    const shared = new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
-    const { shutdown } = await import(shared);
-    const command = await executable();
+async function platformProject(context, name, source) {
     const libs = process.env.TSONIC_LIBS ?? fileURLToPath(new URL("../../../../libs", import.meta.url));
-    for (const item of shutdown) {
-        const dir = mkdtempSync(join(tmpdir(), "rust-" + item.name + "-"));
-        const dependencies = await installProvider(dir, runtime, libs);
-        mkdirSync(join(dir, "src"));
-        const write = (name, text) => writeFileSync(join(dir, name), text);
-        write("src/main.ts", item.source);
-        write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-        write("package.json", JSON.stringify({ name: "shutdown", private: true, dependencies }));
-        write(
-            "Cargo.toml",
-            `[package]
-name = "shutdown"
+    const dir = temporaryDirectory("rust-" + name + "-");
+    const dependencies = await installProvider(dir, runtime, libs);
+    mkdirSync(join(dir, "src"));
+    const write = (name, text) => writeFileSync(join(dir, name), text);
+    write("src/main.ts", source);
+    write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+    write("package.json", JSON.stringify({ name, private: true, dependencies }));
+    write(
+        "Cargo.toml",
+        `[package]
+name = "${name}"
 version = "0.1.0"
 edition = "2024"
 [[bin]]
-name = "shutdown"
+name = "${name}"
 path = "out/rust/main.rs"
 [dependencies]
 tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
 platform_rust = { path = "node_modules/@tsonic/platform-rust" }
 libc = "0.2"
 `,
-        );
-        const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
-        assert.equal(lock.status, 0, lock.stderr);
+    );
+    const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);
+    assert.equal(lock.status, 0, lock.stderr);
+    return dir;
+}
+
+test("Rust resolves common allocation and pointer contracts with their native providers", async context => {
+    const dir = await platformProject(
+        context,
+        "memory",
+        `import { Allocation } from "common:allocation";
+import { Heap } from "common:pointers";
+export function memory(a: Allocation<int32, int32>, h: Heap<int32>): void {}
+export function main(): void {}`,
+    );
+    commandResult([process.execPath, await executable()], dir, "check", 0);
+});
+
+test("Rust shutdown saves work only after an accepted failure", async context => {
+    const shared = new URL("../../../cli/command/test/shutdown.mjs", import.meta.resolve("@tsonic/host/build"));
+    const { shutdown } = await import(shared);
+    const command = await executable();
+    for (const item of shutdown) {
+        const dir = await platformProject(context, item.name, item.source);
         const built = execute(dir, process.execPath, [command, "build"]);
         assert.equal(built.status, 0, built.stderr);
         const run = execute(dir, "cargo", ["run", "--offline", "--locked", "--quiet"]);
@@ -804,7 +821,7 @@ libc = "0.2"
 
 test("a native file beside a folder and two paths with one Rust spelling keep their own calls", async () => {
     for (const command of await commandsForInputs()) {
-        const dir = mkdtempSync(join(tmpdir(), "rust paths "));
+        const dir = temporaryDirectory("rust paths ");
         const write = project(dir);
         cpSync(runtime, join(dir, "node_modules/@tsonic/rust/runtime"), { recursive: true });
         const lock = execute(dir, "cargo", ["generate-lockfile", "--offline"]);

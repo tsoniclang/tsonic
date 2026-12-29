@@ -1,6 +1,6 @@
 import { Mutex } from "../mutex";
 import { process, slot } from "../threads";
-import { type File, intoDescriptor } from "platform:io";
+import { type Endpoint, type File, adopt, intoDescriptor } from "platform:io";
 import { invalidSignal } from "platform:process";
 import { Slot, register, unregister } from "platform:process/signals";
 
@@ -22,13 +22,17 @@ function createSignals(): Signals {
     return new Signals();
 }
 
-export function signalFile(number: int32, nativeCode: (error: Error) => int32 | null): File {
+function signalFile(number: int32, nativeCode: (error: Error) => int32 | null): File {
     if (number <= 0 || number >= 128) {
         invalidSignal();
     }
     const table = slot<Signals>(process, createSignals);
     let guard = table.value.channels.lock();
     return register(guard.value[uint32(number)], number, nativeCode);
+}
+
+export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
+    return adopt(signalFile(number, nativeCode));
 }
 
 export function signalDescriptor(number: int32, nativeCode: (error: Error) => int32 | null): int32 {

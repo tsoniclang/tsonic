@@ -203,6 +203,7 @@ test("the drop diagnostic also explains failure leaving cleanup", () => {
     compile(
         {
             "main.ts": `
+        import { drop } from "lang:classes";
         class Item {
             n:int32;
             constructor(n:int32) { this.n=n; }

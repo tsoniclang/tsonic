@@ -1,15 +1,6 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import {
-    copyFileSync,
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    readdirSync,
-    realpathSync,
-    writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
@@ -19,7 +10,7 @@ import { symlink } from "node:fs/promises";
 import { manifest, roots, version } from "../../reader/tool.mjs";
 
 test("staging without the backend API reports the build step before creating any output", async () => {
-    const root = mkdtempSync(join(tmpdir(), "rust unbuilt "));
+    const root = temporaryDirectory("rust unbuilt ");
     const scripts = join(root, "build");
     mkdirSync(scripts);
     await symlink(fileURLToPath(new URL("../../node_modules", import.meta.url)), join(root, "node_modules"), "dir");
@@ -36,7 +27,7 @@ test("staging without the backend API reports the build step before creating any
 });
 
 test("the command package finds its native files through linked script and output folders", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-command-"));
+    const folder = temporaryDirectory("tsonic-rust-command-");
     const scripts = join(folder, "scripts"),
         parent = join(folder, "deep", "inside"),
         link = join(folder, "link");
@@ -53,14 +44,14 @@ test("the command package finds its native files through linked script and outpu
 });
 
 function fields(toml) {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-manifest-"));
+    const folder = temporaryDirectory("tsonic-rust-manifest-");
     writeFileSync(join(folder, "Cargo.toml"), toml);
     return manifest(folder);
 }
 
 test("the runtime is the crate in the installed backend", () => {
     const head = '[package]\nedition = "2024"\nrust-version = "1.98.1"\n[dependencies]\n';
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-path-"));
+    const folder = temporaryDirectory("tsonic-rust-path-");
     const runtime = "node_modules/@tsonic/rust/runtime";
     mkdirSync(join(folder, runtime), { recursive: true });
     writeFileSync(join(folder, runtime, "Cargo.toml"), `[package]\nname = "tsonic_runtime"\nversion = "${version()}"`);
@@ -74,7 +65,7 @@ test("the runtime is the crate in the installed backend", () => {
 });
 
 test("Cargo roots distinguish every binary from the library and ignore panic profiles", () => {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-roots-"));
+    const folder = temporaryDirectory("tsonic-rust-roots-");
     writeFileSync(
         join(folder, "Cargo.toml"),
         `
@@ -95,7 +86,7 @@ panic = "abort"`,
 });
 
 test("workspace fields and runtime paths resolve from the declaring root", () => {
-    const root = mkdtempSync(join(tmpdir(), "rust-workspace-"));
+    const root = temporaryDirectory("rust-workspace-");
     const folder = join(root, "members/app");
     const runtime = "members/app/node_modules/@tsonic/rust/runtime";
     mkdirSync(join(root, runtime), { recursive: true });
@@ -139,7 +130,7 @@ function setupText(lines) {
 
 test("version, help and package creation need neither a Cargo project nor tools", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust fresh "));
+        const root = temporaryDirectory("rust fresh ");
         const info = commandResult(cmd, root, "--version", 0, withoutTools);
         assert.equal(info.trim(), "tsonic-rust " + version());
         assert.match(commandResult(cmd, root, "--help", 0, withoutTools), /tsonic-rust check/);
@@ -163,7 +154,7 @@ test("version, help and package creation need neither a Cargo project nor tools"
 
 test("new preserves the Cargo project and its sample", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust application "));
+        const root = temporaryDirectory("rust application ");
         execFileSync("cargo", ["init", "--vcs", "none", "--bin", "--name", "app"], { cwd: root, stdio: "pipe" });
         const read = name => readFileSync(join(root, name), "utf8");
         const cargo = read("Cargo.toml"),
@@ -177,7 +168,7 @@ test("new preserves the Cargo project and its sample", async () => {
 });
 
 function inspectionProject(kind) {
-    const root = mkdtempSync(join(tmpdir(), "rust inspect "));
+    const root = temporaryDirectory("rust inspect ");
     const write = (name, text) => writeFileSync(join(root, name), text);
     const runtime = "node_modules/@tsonic/rust/runtime";
     for (const dir of ["src", "math/src", runtime + "/src"]) {
@@ -414,7 +405,7 @@ test("a missing documentation tool or Cargo names that tool", async () => {
 
 test("a source library needs Cargo only for a crate request", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust library "));
+        const root = temporaryDirectory("rust library ");
         setupText(commandResult(cmd, root, ["new", "--library", "tools"], 0, withoutTools));
         assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), {
             name: "tools",
@@ -442,7 +433,7 @@ function missingCargo(cmd, root) {
 
 test("both kinds of output validate Cargo even with no native imports", async () => {
     for (const cmd of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust output "));
+        const root = temporaryDirectory("rust output ");
         commandResult(cmd, root, "new", 0, withoutTools);
         missingCargo(cmd, root);
         const exports = { "src/main.ts": ["main"] };
@@ -453,7 +444,7 @@ test("both kinds of output validate Cargo even with no native imports", async ()
 
 test("standard rename resolves two path inputs, replacement and a missing source", async () => {
     for (const command of await commandsForInputs()) {
-        const root = mkdtempSync(join(tmpdir(), "rust rename "));
+        const root = temporaryDirectory("rust rename ");
         const runtime = "node_modules/@tsonic/rust/runtime";
         mkdirSync(join(root, "node_modules/@tsonic/rust"), { recursive: true });
         await symlink(fileURLToPath(new URL("../../dist/runtime", import.meta.url)), join(root, runtime), "dir");

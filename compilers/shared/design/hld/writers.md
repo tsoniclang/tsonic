@@ -203,7 +203,7 @@ signatures. A failed settlement stops construction. The next demand
 starts after these layouts and may rely on their facts.
 
 ```text
-Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?,
+Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?, report: InstanceId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
@@ -249,6 +249,14 @@ the closure `() => launch(job)` with the job moved into it. Both consume
 the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
+
+For a retained one-shot native input, inspect the possible suppliers at
+that selected operation and input through `Suppliers.input`. Keep each
+supplier's source, its invoked body and the executor demands of invoking
+it and of ending the owned captures without invocation. An unresolved
+path establishes no proof. Two actions with the same type can have
+different requirements. Keep the ordinary calling convention of the
+type for indirect calls.
 
 Before demanding either body, close the suppliers of the original input
 at that call site. The proof follows values through construction, direct
@@ -299,6 +307,7 @@ imports and re-exports.
 | `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
 | `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
 | `frame` | `common:tasks/frame` | `frame` | One common function admits a [pending frame](#pending-frames) on its owner. |
+| `report` | `common:executor/loop` | `reportUncaught` | The common executor receives a failed background statement after cleanup. |
 | `host` | `common:host-failure` | `raise` | Re-export of `platform:diagnostics` with role `failure.host`. |
 | `claim` | `common:host-failure` | `claim` | Re-export of `platform:diagnostics` with role `failure.claim`. |
 | `executor` | `common:executor/driver` | `Executor` | Re-export of the `platform:loop` class with a receiver callback. |
@@ -461,7 +470,24 @@ result for its parent. A writer must neither consume a root failure
 inside the callback nor install a second reporting path.
 An abandoned stop right does not cancel background work. A late wake
 cannot reach a retired or later frame. Reject admission without leaving
-a live registration. Test immediate and delayed completion, a wake during
+a live registration. After cleanup, store an admission failure as the
+retained task's failed outcome, report it through the common unhandled
+task failure path for a background statement, or propagate it to the
+caller of `task.background`.
+
+Register `report` as a private synchronous function with a body, no
+receiver, no type or quoted inputs and the signature
+`(error: owned<Error>, task: boolean) => void`. Check the registration
+even when unused. Only a reached core `Background` requests
+`selection.driver.report`. A missing binding fails selection at that
+statement. A retained call, an explicit `task.background` or an
+ordinary call to the same package function alone leaves the slot empty.
+On failed admission, finish cleanup and pass the final error, including
+any replacement from a failing release, and `true` to the selected
+body once. Follow its ordinary executor requirement. After successful
+admission the frame alone reports poll and end failures.
+
+Test immediate and delayed completion, a wake during
 poll, repeated wake, stop during poll, stale wake after close, an
 unreferenced background task and foreign publication during shutdown.
 

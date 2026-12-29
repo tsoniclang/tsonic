@@ -1,8 +1,8 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
 import { runtime, execute, runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -316,7 +316,7 @@ test("an exported task finishes its initial read at call and stays on its loop t
         export async function identity(n: int32): Task<int32> { return n; }
     `);
     assert.equal(diagnostic, null);
-    const dir = mkdtempSync(join(tmpdir(), "rust-future-"));
+    const dir = temporaryDirectory("rust-future-");
     for (const file of project.files) {
         const path = join(dir, file.path);
         mkdirSync(dirname(path), { recursive: true });

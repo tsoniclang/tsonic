@@ -21,10 +21,5 @@ export function diagnostics(api, project) {
 
 export function readerDependencies(api, project, instance) {
     api.mapModule(project, instance, "platform:diagnostics", "platform", "diagnostics.ts");
-    for (const unit of ["utf8", "utf16", "units"]) {
-        const path = "text/" + unit + ".ts";
-        api.addModule(project, "common", path, readFileSync(new URL("common/src/" + path, libraries)));
-    }
-    api.mapModule(project, instance, "common:text/utf8", "common", "text/utf8.ts");
     diagnostics(api, project);
 }

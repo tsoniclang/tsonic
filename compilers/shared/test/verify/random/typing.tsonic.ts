@@ -213,7 +213,7 @@ function layoutOf(bindings: Bindings, headers: mut<Headers>, kind: uint32, repor
     if (kind === 2) {
         return originsOf(bindings, headers, root, reports);
     }
-    const contents = new Contents(headers, layouts, root, false);
+    const contents = new Contents(headers, layouts, root, null);
     let seen: uint32 = 0;
     for (let i: uint32 = 0; i < contents.count(); i += 1) {
         if (contents.at(i).same(root)) {

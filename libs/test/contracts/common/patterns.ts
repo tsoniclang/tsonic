@@ -16,6 +16,30 @@ import { translate as build } from "./patterns/translate";
 import { PatternMistake, readFlags } from "./patterns/flags";
 import { spelling } from "./patterns/reader";
 
+import { literal, type RegExp, type Problem } from "./pattern";
+type ParsedPattern = { value: RegExp; error: null };
+type RejectedPattern = { value: null; error: Problem };
+
+function verifyLiterals(): void {
+    const parsed = literal("(?<π>\\p{Letter}+)\\k<π>", "ims");
+    if (!is<ParsedPattern>(parsed)) {
+        throw new Error("refused");
+    }
+    const syntax = literal("😀)", "i");
+    if (!is<RejectedPattern>(syntax) || syntax.error.flags || syntax.error.offset !== 2) {
+        throw new Error("place");
+    }
+    const flag = literal("a", "mii");
+    if (
+        !is<RejectedPattern>(flag) ||
+        !flag.error.flags ||
+        flag.error.offset !== 2 ||
+        flag.error.reason !== "This flag stands twice"
+    ) {
+        throw new Error("flag");
+    }
+}
+
 function translate(text: string, flags: string): Pattern {
     const codes = spelling(text);
     const options = readFlags(flags);
@@ -169,6 +193,7 @@ function names(): void {
 }
 
 function check(): boolean {
+    verifyLiterals();
     branches();
     assertions();
     bounds();

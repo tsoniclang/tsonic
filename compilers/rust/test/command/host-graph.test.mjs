@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCommand } from "../../build/bootstrap.mjs";
 import test from "node:test";
@@ -13,7 +13,7 @@ const libs = process.env.TSONIC_LIBS;
 const run = (cwd, command, ...args) => execFileSync(command, args, { cwd, timeout: 180000 });
 
 test("only explicit staging selects the service reader", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust command ordinary "));
+    const dir = temporaryDirectory("rust command ordinary ");
     await commandPackage(dir);
     assert.equal(json(join(dir, "tsonic.json")).main, "src/backend/command/main.ts");
     assert.equal(existsSync(join(dir, "src/backend/command/reader.ts")), false);
@@ -144,7 +144,7 @@ test(
         skip: libs ? false : "Set TSONIC_LIBS to the matching library source for the service integration test",
     },
     async () => {
-        const dir = mkdtempSync(join(tmpdir(), "rust command service "));
+        const dir = temporaryDirectory("rust command service ");
         const cli = join(dir, "compiler");
         const compiler = await buildCommand(cli, join(libs, "host/src/index.ts"));
         supplier(dir);
