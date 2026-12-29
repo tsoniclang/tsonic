@@ -104,12 +104,32 @@ function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId
 function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
     const start = roots.start;
     return new Driver(
-        new DriverBodies(start !== null && index.body(bodies.instance(start)) ? start : null, index.install),
+        new DriverBodies(
+            start !== null && index.body(bodies.instance(start)) ? start : null,
+            index.install,
+            index.frame,
+        ),
         executor.any() ? roots.executor : null,
         selectedExternal(index, roots.uncaught),
         selectedExternal(index, roots.host),
         selectedExternal(index, roots.claim),
     );
+}
+
+// A wake may run and end on a foreign thread without a caller executor.
+// Check the final graph, including all selected callable suppliers and ends.
+function wakeIssue(program: Program, index: DemandIndex, executor: Reached): string | null {
+    const frame = index.frame;
+    if (frame === null) {
+        return null;
+    }
+    const result = program.instance(frame).signature.result;
+    const field = program.types.fieldPosition(result, "wake");
+    if (field === null) {
+        return "Missing frame wake";
+    }
+    const wake = program.types.argument(result, field);
+    return executor.value(wake) || executor.release(wake) ? "Frame wake requires an executor" : null;
 }
 
 export class Selection {
@@ -159,12 +179,12 @@ export class Selection {
             if (discovery.admit(context, first)) {
                 continue;
             }
-            if (!discovery.driver(context, entries, executor)) {
+            if (!discovery.driver(context, entries, executor, outside)) {
                 break;
             }
         }
         discovery.attributes(program, attributes);
-        const reason = discovery.jobs.issue ?? discovery.requests.reason;
+        const reason = discovery.jobs.issue ?? discovery.requests.reason ?? wakeIssue(program, index, executor);
         const source = discovery.requests.site;
         this.issue = reason === null ? null : new SelectionIssue(source === null ? null : source.body, reason);
         this.attributes = move(attributes);

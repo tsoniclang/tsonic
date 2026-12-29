@@ -8,6 +8,7 @@ import { IdList } from "../../base/identity/list.js";
 import { type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { Duty } from "../../verify/state/evidence.js";
 import type { Layouts } from "./layouts.js";
 
 export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList<TypeRow> {
@@ -15,7 +16,8 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
 }
 
 export class Contents {
-    constructor(headers: Headers, layouts: Layouts, type: TypeId, owing: boolean) {
+    // Follow all storage with null, finish obligations with dutyFinish, and cleanup with dutyRelease.
+    constructor(headers: Headers, layouts: Layouts, type: TypeId, only: Duty | null) {
         design();
     }
 

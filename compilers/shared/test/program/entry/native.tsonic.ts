@@ -736,25 +736,46 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
     return false;
 }
 
-// An installer is an ordinary selected body, private to the driver.
 export function installation(program: Program, entry: uint32): string {
+    return registration(program, entry, false);
+}
+
+export function rootFrame(program: Program, entry: uint32): string {
+    return registration(program, entry, true);
+}
+
+// Either installer is an ordinary selected body, private to the driver.
+function registration(program: Program, entry: uint32, frame: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
-    const target = selected.driver.install;
+    const target = frame ? selected.driver.frame : selected.driver.install;
     if (target === null) {
         return "unused";
     }
     const body = selected.bodies.instance(target);
-    const root = program.driverRoots.install;
+    const root = frame ? program.driverRoots.frame : program.driverRoots.install;
     if (root === null || !target.same(root) || !selected.index.body(body) || selected.index.entry(target)) {
         return "wrong body";
     }
     const signature = program.instance(target).signature;
-    const callback = program.input(program.at(signature.inputs, 3)).type;
+    const slot: uint32 = frame ? 0 : 3;
+    const callback = program.input(program.at(signature.inputs, slot)).type;
+    if (frame) {
+        const close = program.input(program.at(signature.inputs, 1)).type;
+        if (!selected.outside.gives(close)) {
+            return "missing end";
+        }
+        for (let i: uint32 = 0; i < 2; i += 1) {
+            const right = program.types.argument(signature.result, i);
+            if (!selected.outside.crosses(right) || !selected.index.release(right)) {
+                return "missing right";
+            }
+        }
+    }
     if (
         !selected.outside.gives(callback) ||
         !selected.outside.crosses(signature.result) ||

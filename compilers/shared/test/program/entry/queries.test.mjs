@@ -1,4 +1,4 @@
-import { addExecutor } from "./executor.mjs";
+import { addExecutor, addFrame } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient, inlineDeclarations } from "../build.mjs";
@@ -19,6 +19,7 @@ function compile(
     instances = 1000,
     application = false,
     executor = false,
+    frame = executor,
 ) {
     const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, 100);
@@ -36,6 +37,9 @@ function compile(
     }
     if (executor) {
         addExecutor(api, project);
+    }
+    if (frame) {
+        addFrame(api, project);
     }
     for (const path of roots) {
         api.addRoot(project, "app", path);
@@ -450,13 +454,22 @@ test("constant and slot yields both account for their offer homes", () => {
     agrees(compile({ "entry.ts": "export function* give(x: owned<int32>): Sequence<int32> { yield 1; yield x; }" }));
 });
 test("an asynchronous sequence releases an item that nobody took", () => {
-    const program = compile({
-        "entry.ts": `
+    const program = compile(
+        {
+            "entry.ts": `
 class Item { constructor() {} @drop close(this: mut<Item>): void {} }
 export async function* asynchronous(): AsyncSequence<Item> { yield new Item(); }
 export function* plain(): Sequence<Item> { yield new Item(); }
 `,
-    });
+        },
+        ["entry.ts"],
+        {},
+        {},
+        1000,
+        false,
+        false,
+        true,
+    );
     const texts = range(api.instanceCount(program)).map(i => api.instanceText(program, i)),
         close = texts.indexOf("Item.close");
     const entries = [...api.programEntries(program)].map(row => row.name);

@@ -16,6 +16,7 @@ import {
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { type Duty, dutyFinish, dutyRelease } from "../../verify/state/evidence.js";
 import type { Layouts } from "./layouts.js";
 
 // What a value of the type holds directly.
@@ -60,20 +61,26 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
     return move(found);
 }
 
-// Include the type itself and each owned part once. With `owing` include only parts that need finishing.
+// A storage check traverses every part. An obligation follows only edges carrying that duty.
 export class Contents {
     private seen: PairIndex;
     private types: IdList<TypeRow>;
 
-    constructor(headers: Headers, layouts: Layouts, type: TypeId, owing: boolean) {
+    // Follow all storage with null, finish obligations with dutyFinish, and cleanup with dutyRelease.
+    constructor(headers: Headers, layouts: Layouts, type: TypeId, only: Duty | null) {
         this.seen = new PairIndex();
         this.types = new IdList<TypeRow>();
         this.add(type);
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
             const found = inside(headers, layouts, this.types.at(next));
             for (let position: uint32 = 0; position < found.count(); position += 1) {
-                if (!owing || layouts.owes(headers, found.at(position))) {
-                    this.add(found.at(position));
+                const part = found.at(position);
+                if (
+                    only === null ||
+                    (only.same(dutyFinish) && layouts.owes(headers, part)) ||
+                    (only.same(dutyRelease) && layouts.releasesValue(part))
+                ) {
+                    this.add(part);
                 }
             }
         }
