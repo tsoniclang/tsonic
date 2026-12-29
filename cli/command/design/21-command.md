@@ -146,7 +146,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
-| `project/availability` | targets of each selected library source, the import edges that remove a target and the resulting chains | typing a body or guessing from errors |
+| `project/availability` | targets of each selected library source, one dependency question per source position, path and form, the import edges that remove a target and the resulting chains | typing a body or guessing from errors |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
@@ -170,7 +170,7 @@ and reopening them around an escaped apostrophe. A relative path starting
 with a dash gets a leading `./` before quoting so it stays a path.
 A library build prints no command.
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/rows/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the program and refusal rows in `@program/rows/program`, the types in `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 
