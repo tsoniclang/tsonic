@@ -310,6 +310,10 @@ export class Observations {
      * release before choosing a cleanup projection. Include storage-only
      * ends. A guard on an individual part alone does not prove absence of
      * the containing binding, nor does readiness of an offered item.
+     * Publish SlotState.readOnlyInput through Lifetime on the matching
+     * incoming signature binding only. Leave it false on locals, entry
+     * homes, captures and implicit bindings. Keep the caller's CopyValue
+     * and save independent of this proof.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
      * calls, receiver dispatch and declared external writes on success or
