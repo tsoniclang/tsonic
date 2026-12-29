@@ -3,6 +3,7 @@ import {
     type StatementRef,
     type Point,
     Acquire,
+    Test,
     Complete,
     Enter,
     Leave as LeavePhase,
@@ -38,8 +39,9 @@ import { type Fragment, freePlaces } from "../frame/required.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { Body } from "../../core/bodies/body.js";
-import { type Constant, ScalarConstant } from "../../core/storage/constant.js";
-import type { Block } from "../../core/storage/block.js";
+import { type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
+import { Write } from "../../core/operations/transfer.js";
+import { Block } from "../../core/storage/block.js";
 import {
     Choose,
     Finalizer,
@@ -105,7 +107,7 @@ import { guard, jump } from "./loops.js";
 import { split } from "./splits.js";
 import { give, own, start } from "../expressions/suspension.js";
 import { widen } from "../places/unions.js";
-import { install } from "../values/values.js";
+import { constant, install } from "../values/values.js";
 
 function nested(frame: mut<Frame>): ScopeId {
     const parent = frame.scope();
@@ -215,8 +217,6 @@ function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
     }
 }
 
-// The proof follows the miss spine. Labels that select one clause share
-// its body and the typed arm retains their individual decisions.
 class Label {
     readonly origin: Origin;
     readonly operand: Operand;
@@ -231,6 +231,15 @@ class Label {
     }
 }
 
+// Each suspended miss owns the next test. No body appears in two proof blocks.
+function decisions(frame: mut<Frame>, labels: mut<List<Label>>): void {
+    while (rowCount(labels) !== 0) {
+        const key = popRow(labels);
+        const no = frame.end();
+        frame.emitAt(key.origin, new Choose(key.operand, key.body, no), key.point);
+    }
+}
+
 function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: SwitchChoice): void {
     const origin = new Origin(node, roleWritten);
     const scope = nested(frame);
@@ -241,64 +250,98 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
     if (frame.stopped()) {
         return;
     }
-    const kept = frame.builder.kept(source.type, readPassing, scope);
-    install(frame, origin, kept, held);
     const subject = frame.occurrences.child(frame.builder.point(new Acquire()));
+    if (held === null) {
+        frame.endExpression(origin);
+        frame.occurrences.endStatement(frame.builder, new Evaluate<Child>(subject));
+        return;
+    }
+    const kept = frame.builder.loan(source.type, readPassing, scope);
+    const place = frame.builder.place(kept);
+    frame.emitAt(origin, new Write(place, held, null), subject.take);
     const cases = rows.switches.at(action.arms);
     let arms = createList<Arm<Child>>();
     let labels = createList<Label>();
     let miss: StatementRef | null = null;
-    let fallback: Block | null = null;
     for (let i: uint32 = 0; i < rowCount(cases); i += 1) {
         const arm = rowAt(cases, i);
+        const site = new Origin(arm.node, roleCondition);
+        const last = i + 1 === rowCount(cases);
+        const count = rowCount(arm.keys);
+        const grouped = count > 1 && !last;
+        const logical = frame.targets.primitive(kindBoolean);
+        const matched = grouped ? frame.temporary(logical) : null;
         let keys = createList<Child>();
-        let tests = createList<Operand>();
-        for (let k: uint32 = 0; k < rowCount(arm.keys); k += 1) {
+        let constants = createList<ConstantId>();
+        let pending = createList<Label>();
+        let test: Operand | null = null;
+        let point: Point | null = null;
+        for (let k: uint32 = 0; k < count; k += 1) {
             const key = rowAt(arm.keys, k);
+            const keySite = new Origin(rows.expressions.at(key.test).node, roleCondition);
             frame.retain(key.subject, kept);
-            const test = condition(frame, rows, key.test);
-            frame.release();
+            const answer = condition(frame, rows, key.test);
+            const value = frame.release();
             if (frame.stopped()) {
                 return;
             }
-            if (test === null) {
+            if (answer === null) {
                 throw new Error("Missing checked switch key");
             }
-            const point = frame.occurrences.decision();
-            appendRow(keys, frame.occurrences.child(point));
-            appendRow(tests, test);
+            if (value !== null) {
+                appendRow(constants, value);
+            }
+            const at = frame.occurrences.decision();
+            appendRow(keys, frame.occurrences.child(at));
+            if (last || grouped) {
+                frame.arm();
+                if (matched !== null) {
+                    const yes = constant(frame, logical, truth(true));
+                    install(frame, keySite, matched, yes);
+                }
+                const hit = frame.end();
+                appendRow(pending, new Label(keySite, answer, at, hit));
+                frame.arm();
+            } else {
+                test = answer;
+                point = at;
+            }
+        }
+        if (matched !== null) {
+            const no = constant(frame, logical, truth(false));
+            install(frame, site, matched, no);
+            test = frame.builder.place(matched);
+            point = frame.builder.point(new Test());
+        }
+        decisions(frame, pending);
+        // Typing proved that there is no miss beyond the final clause.
+        if (!last) {
             frame.arm();
         }
-        frame.arm();
         statement(frame, rows, arm.body);
         if (frame.stopped()) {
             return;
         }
-        const block = frame.end();
         const body = frame.occurrences.branch();
+        if (!last) {
+            if (test === null || point === null) {
+                throw new Error("Non-final switch clause has no test");
+            }
+            const block = frame.end();
+            appendRow(labels, new Label(site, test, point, block));
+            frame.arm();
+        }
         if (arm.otherwise) {
             miss = body;
-            fallback = block;
         }
-        for (let k: uint32 = 0; k < rowCount(keys); k += 1) {
-            const site = rows.expressions.at(rowAt(arm.keys, k).test).node;
-            const key = rowAt(keys, k);
-            appendRow(labels, new Label(new Origin(site, roleCondition), rowAt(tests, k), key.take, block));
+        if (!arm.otherwise && count !== 0 && rowCount(constants) === count) {
+            appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants)));
+        } else {
+            appendRow(arms, new Arm<Child>(move(keys), null, body, null));
         }
-        appendRow(arms, new Arm<Child>(move(keys), null, body));
     }
-    while (rowCount(labels) !== 0) {
-        const key = popRow(labels);
-        const later = frame.end();
-        const no = fallback ?? later;
-        frame.emitAt(key.origin, new Choose(key.operand, key.body, no), key.point);
-        fallback = null;
-    }
-    if (fallback !== null) {
-        frame.emit(origin, new Scope(scope, fallback), new ProofOnlyPhase());
-    }
-    const block = frame.end();
-    frame.emit(origin, new Scope(scope, block), new ProofOnlyPhase());
+    decisions(frame, labels);
+    frame.endExpression(origin);
     frame.occurrences.endStatement(frame.builder, new Switch<Child>(subject, move(arms), miss));
 }
 
