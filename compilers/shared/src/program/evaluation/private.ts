@@ -377,6 +377,7 @@ export class PrivateGroup {
         reports: mut<Reports>,
     ): boolean {
         const asked: borrow<Asked | null> = this.asked;
+        const empty: Source | null = null;
         for (let i = this.count(); i < this.operands.end(); i += 1) {
             const input = this.operands.at(i).origin;
             const first = group.arrows.count();
@@ -386,7 +387,7 @@ export class PrivateGroup {
                 ? this.inputs.source(owner)
                 : asked !== null && asked.owner.same(owner)
                   ? asked.source
-                  : null;
+                  : empty;
             const operand = new OperandSource(input, fragment);
             const body = bodies.lowerOperand(headers, group, operand, rows, reports);
             if (body === null) {
