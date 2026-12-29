@@ -134,7 +134,7 @@ export class Project implements ImplicitlyCopyable {
             const destination = this.path.next === null ? row.type : rows.expressions.at(this.visit.id).type;
             if (!transfer.moving && !stored.same(destination)) {
                 // The excluded arms of a narrowed place need not even support Clone.
-                const loan = viewed(frame, node, place, readPassing, destination);
+                const loan = viewed(frame, node, place, readPassing, destination).slot;
                 const source = widen(frame, row, stored, destination, loan);
                 if (!is<Id<Slot>>(source)) {
                     return null;
@@ -166,7 +166,7 @@ export class Project implements ImplicitlyCopyable {
             return takePresent(frame, row, place, stored);
         }
         // The rows of a path behind a choice do not say what each arm holds.
-        const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored);
+        const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored).slot;
         if (frame.targets.kind(stored).same(kindNever)) {
             return null;
         }

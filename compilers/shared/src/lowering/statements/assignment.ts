@@ -1,7 +1,6 @@
 import {
     Test as DecisionPhase,
     Activate,
-    Acquire,
     ProofOnly,
     Complete as CompletePhase,
     Install as InstallPhase,
@@ -12,6 +11,7 @@ import { type Child, OpenScalar } from "../../core/bodies/links.js";
 import {
     StoreCondition,
     StoreOperand,
+    StorePoints,
     Declare,
     Store as StoreValue,
     Update as UpdateValue,
@@ -32,7 +32,7 @@ import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { kindNever } from "../../types/domains/domains.js";
-import { mutablePassing, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { BoundCalculation, DirectCall, type ExpressionId, Projection, Tested } from "../../typing/rows/expressions.js";
 import { type Combine, Declaration, Extend, Settling, Store, Update } from "../../typing/rows/statements.js";
@@ -43,7 +43,7 @@ import { partsOf } from "../calls/joining.js";
 import { pinParent, unpin } from "../places/pins.js";
 import { projected, through } from "../places/places.js";
 import { test, widen, widenArm } from "../places/unions.js";
-import { deliverSlot, read, viewedAt } from "../places/transfers.js";
+import { copied, deliverSlot, read, viewed } from "../places/transfers.js";
 import { operand } from "../values/values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
@@ -66,21 +66,19 @@ function closeStore(
     frame: mut<Frame>,
     origin: Origin,
     selected: Child,
-    place: PlaceId,
-    value: Taken | null,
-    view: TypeId | null,
+    write: Write | null,
     previous: StoreOperand | null,
 ): void {
     const replace = frame.builder.point(new Activate());
     const input = frame.occurrences.child(replace);
     const install = frame.builder.point(new InstallPhase());
-    if (value !== null) {
-        frame.emitAt(origin, new Write(place, value, view), install);
+    if (write !== null) {
+        frame.emitAt(origin, write, install);
     }
     frame.endExpression(origin);
     frame.occurrences.endStatement(
         frame.builder,
-        new StoreValue<Child>(selected, input, replace, install, null, previous),
+        new StoreValue<Child>(selected, input, new StorePoints(replace, install), null, previous),
     );
 }
 
@@ -112,7 +110,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
     if (!frame.stopped()) {
-        closeStore(frame, origin, selected, place, value, action.view, null);
+        closeStore(frame, origin, selected, value === null ? null : new Write(place, value, action.view), null);
     }
 }
 
@@ -165,7 +163,7 @@ function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Sett
         );
     }
     frame.endExpression(origin);
-    const store = new StoreValue<Child>(selected, child, replace, install, condition, null);
+    const store = new StoreValue<Child>(selected, child, new StorePoints(replace, install), condition, null);
     frame.occurrences.endStatement(frame.builder, move(store));
 }
 
@@ -210,7 +208,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
         const right = frame.occurrences.child(compute);
         frame.occurrences.endExpression(frame.builder, new OpenScalar(operation, left, right), ownedPassing, null);
         const operand = new StoreOperand(old, frame.builder.binding(previous));
-        closeStore(frame, origin, selected, held, value === null ? null : result, null, operand);
+        closeStore(frame, origin, selected, value === null ? null : new Write(held, result, null), operand);
         return;
     }
     const right = frame.occurrences.child(compute);
@@ -237,18 +235,17 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     const held = through(frame, loan);
     frame.occurrences.expression(frame.builder, origin, target.type);
     let inputs = new IdList<Taken>();
-    const old = frame.builder.point(new ObservePhase());
-    const previous = viewedAt(frame, target.node, held, ownedPassing, target.type, old);
-    const operand = new StoreOperand(old, frame.builder.binding(previous));
-    retainedRead(frame, origin, previous);
-    inputs.append(frame.builder.rows.taken.add(previous));
+    const previous = copied(frame, target.node, held);
+    const operand = new StoreOperand(previous.at, frame.builder.binding(previous.slot));
+    retainedRead(frame, origin, previous.slot);
+    inputs.append(frame.builder.rows.taken.add(previous.slot));
     const parts = partsOf(rows, action.value);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value = expression(frame, rows, parts.at(position));
         if (value === null) {
             if (!frame.stopped()) {
                 frame.occurrences.stopExpression(frame.builder, ownedPassing);
-                closeStore(frame, origin, selected, held, null, null, operand);
+                closeStore(frame, origin, selected, null, operand);
             }
             return;
         }
@@ -260,7 +257,7 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     frame.emitAt(origin, new Join(result, all), complete);
     const values = frame.occurrences.children(parts.count() + 1, complete);
     frame.occurrences.endExpression(frame.builder, new Interpolate<Child>(move(values)), ownedPassing, null);
-    closeStore(frame, origin, selected, held, result, null, operand);
+    closeStore(frame, origin, selected, new Write(held, result, null), operand);
 }
 
 // The old value is held from its reading until the result is installed.
@@ -279,17 +276,16 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const loan = read(frame, target.node, place, mutablePassing, new ProofOnly());
     const held = through(frame, loan);
     const mode = is<DirectCall>(call) ? frame.targets.access(call.target, 0) : readPassing;
-    const copied = is<DirectCall>(call) && rows.copies(rows.argument(call.first, 0));
-    const access = copied ? ownedPassing : mode;
-    const old = frame.builder.point(access.owned() ? new ObservePhase() : new Acquire());
+    const copies = is<DirectCall>(call) && rows.copies(rows.argument(call.first, 0));
+    const access = copies ? ownedPassing : mode;
     const stored = frame.builder.rows.places.at(held).type;
-    const previous = viewedAt(frame, target.node, held, access, stored, old);
-    const lent = deliverSlot(frame, target.node, previous, mode, new ProofOnly());
-    const operand = new StoreOperand(old, frame.builder.binding(lent));
+    const previous = viewed(frame, target.node, held, access, stored);
+    const lent = deliverSlot(frame, target.node, previous.slot, mode, new ProofOnly());
+    const operand = new StoreOperand(previous.at, frame.builder.binding(lent));
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
     if (!frame.stopped()) {
-        closeStore(frame, origin, selected, held, value, null, operand);
+        closeStore(frame, origin, selected, value === null ? null : new Write(held, value, null), operand);
     }
 }
 

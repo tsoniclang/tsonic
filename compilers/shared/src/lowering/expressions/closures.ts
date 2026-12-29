@@ -198,7 +198,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         const value = frame.builder.loan(source.type, capture.access, scope);
         const stored = frame.builder.rows.places.at(place).type;
         if (target !== null) {
-            const input = viewed(frame, arrow.arrow, place, readPassing, source.type);
+            const input = viewed(frame, arrow.arrow, place, readPassing, source.type).slot;
             const kind = pathKind(frame, rows, leaf);
             frame.occurrences.endExpression(frame.builder, move(kind), readPassing, null);
             const cloned = unary(frame, origin, target, value, input);

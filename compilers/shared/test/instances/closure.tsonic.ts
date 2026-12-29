@@ -17,7 +17,15 @@ import {
     Read,
 } from "../../src/core/bodies/expressions.js";
 import { Child, type OpenScalar, OpenQuotation, type Pause } from "../../src/core/bodies/links.js";
-import { type StatementKind, Branch, Declare, Evaluate, Sequence, Store } from "../../src/core/bodies/statements.js";
+import {
+    type StatementKind,
+    Branch,
+    Declare,
+    Evaluate,
+    Sequence,
+    Store,
+    StorePoints,
+} from "../../src/core/bodies/statements.js";
 import {
     Activate,
     SelectPlace,
@@ -329,7 +337,7 @@ export function declared(mode: uint32): boolean {
         builder.append(block, at(4), new Write(place, constant, null), install);
         const target = new Child(left, ownedPassing, select, null);
         const input = new Child(value, ownedPassing, replace, null);
-        builder.endStatement(later, new Store<Child>(target, input, replace, install, null, null));
+        builder.endStatement(later, new Store<Child>(target, input, new StorePoints(replace, install), null, null));
         appendRow(children, later);
     }
     const done = builder.point(new Complete());

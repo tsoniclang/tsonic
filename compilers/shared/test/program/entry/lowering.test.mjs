@@ -491,7 +491,7 @@ export function run(stop: boolean): void {
     if (stop) return;
     throw new Error("leave");
 }`);
-    const ends = name => api.endsOf(assembly.program, body(assembly, "run"), name);
+    const ends = name => api.endsOf(assembly, body(assembly, "run"), name);
     assert.match(ends("simple"), /^\++$/);
     // Replacement ends only b. After repairing a, the exit can end the complete record.
     assert.match(ends("parts"), /-/);
